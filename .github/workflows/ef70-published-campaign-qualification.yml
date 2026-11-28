@@ -10,9 +10,9 @@ permissions:
 
 jobs:
   real-managed-campaign:
-    uses: agent-teams-ai/engineering-foundation/.github/workflows/ef70-managed-campaign.yml@039cabeac5348eaaeab25cdeec59cfe138ba8c5f
+    uses: agent-teams-ai/engineering-foundation/.github/workflows/ef70-managed-campaign.yml@4a420558e68cb7a5782452e4392b147adbcd09eb
     with:
-      harness_revision: 039cabeac5348eaaeab25cdeec59cfe138ba8c5f
-      preflight_run_id: "46153807754"
-      authority_revision: "a9d0b5edc5a98337276a1f213dc8663fdb295beb"
+      harness_revision: 4a420558e68cb7a5782452e4392b147adbcd09eb
+      preflight_run_id: "46174873366"
+      authority_revision: "f18bc15cc5fc649e4a1ca32780de82ab907f7d70"
 
