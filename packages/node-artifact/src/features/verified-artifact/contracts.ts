@@ -83,8 +83,22 @@ export interface EvaluatedArtifact<Value> {
   readonly facts: VerifiedArtifactFacts;
 }
 
+/** Detached caller-owned bytes. Mutating or transferring them cannot change the verifier's capture. */
+export interface ArtifactContentFile {
+  readonly path: string;
+  readonly bytes: Uint8Array;
+}
+
+/** Inert content in manifest order. Its facts are not current authority or a receiver's trust route. */
+export interface CapturedArtifactContent {
+  readonly facts: VerifiedArtifactFacts;
+  readonly files: readonly ArtifactContentFile[];
+}
+
 export interface VerifiedNodeArtifact {
   readonly facts: VerifiedArtifactFacts;
+  /** Copies the complete captured closure without evaluation, refetching or exposing staging paths. */
+  readonly copyContent: () => CapturedArtifactContent;
   /** Returns a copy. Assets are inert bytes, never executable module requests. */
   readonly readAsset: (path: string) => Uint8Array;
   /** Evaluates captured bytes, never reopens a staging path. No unload claim. */

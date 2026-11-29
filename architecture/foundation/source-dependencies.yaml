@@ -229,6 +229,7 @@ boundaries:
       - tests/qualification/artifact/install-native-tools.ts
       - tests/qualification/artifact/install-consumer.ts
       - tests/qualification/artifact/packed.qualification.ts
+      - tests/qualification/artifact/content-transfer.ts
       - tests/fixtures/packaged-artifact
       - tests/admission-evidence-repository.test.ts
       - tests/source-boundary-fixture.ts
@@ -301,6 +302,21 @@ boundaries:
         - node:worker_threads
         - node:process
       runtimeReferences: []
+  - id: repository.artifact-content-recipient
+    dependencyMode: development
+    roots:
+      - tests/qualification/artifact/content-recipient.ts
+    entrypoints: []
+    allow:
+      boundaries: []
+      packages: []
+      builtins:
+        - node:assert/strict
+        - node:crypto
+        - node:fs/promises
+        - node:util
+      runtimeReferences:
+        - dynamic
   - id: repository.admission-evidence
     dependencyMode: development
     roots:
