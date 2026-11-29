@@ -47,3 +47,19 @@ printf 'EF70_TARGET_LOCK_SHA256=sha256:%s\n' "$digest"
   --prepare --restoration-proof "$owned/restoration-proof.json" \
   --target-lockfile "$owned/target-lock.yaml" \
   --target-lockfile-sha256 "sha256:$digest" --json
+# The source checkout is intentionally disposable; the original EF PR branch,
+# protected main and live H1 source are never written by this workflow.
+preparation="$owned/restoration-proof.json.prepared"
+test -s "$preparation"
+expect="sha256:$(sha256sum "$preparation" | cut -d ' ' -f1)"
+"$EF70_NODE24" "$cli" finalize --consumer "$source_root" \
+  --from docs-2026-10-03-stable31 --to docs-2026-11-28-stable36 \
+  --source-generation 2 --target-generation 3 \
+  --preparation "$preparation" --expect "$expect" \
+  --proof "$owned/restoration-proof.json" --json
+test -s "$owned/restoration-proof.json"
+git -C "$source_root" diff --binary -- > "$owned/consumer.patch"
+test "$(wc -c < "$owned/consumer.patch")" -le 16777216
+git -C "$source_root" diff --name-only > "$owned/consumer-changed-files.txt"
+printf 'EF70_GENUINE_MANAGED_FINALIZE_SUCCEEDED preparation=%s\n' "$expect"
+

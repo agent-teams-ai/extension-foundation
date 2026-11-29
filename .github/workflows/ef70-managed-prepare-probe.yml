@@ -54,6 +54,8 @@ jobs:
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/restoration-proof.json.prepared
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/observation.txt
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/controller/package-lock.json
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer.patch
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer-changed-files.txt
           if-no-files-found: warn
           include-hidden-files: true
           retention-days: 14
