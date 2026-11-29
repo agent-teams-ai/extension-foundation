@@ -190,6 +190,14 @@ for (const [i, path] of expected.entries()) {
 }
 console.log("EF70_MIGRATED_FILE_PROJECTION_COMPLETE_V1 "+JSON.stringify({files:expected.length,totalBytes:total}));
 JS
+# Restore only the temporary diagnostic test-contract changes made by this
+# fixture, not any managed file or transaction image. The retained controller
+# itself owns the genuine inverse of the six selected Cohort3 postimages.
+git -C "$source_root" restore --source=HEAD --worktree -- \
+  tests/docs-protocol-qualification.test.mjs tests/node-compatibility.test.mjs
+git -C "$source_root" diff --exit-code -- \
+  tests/docs-protocol-qualification.test.mjs tests/node-compatibility.test.mjs
+printf 'EF70_DIAGNOSTIC_TEST_PREIMAGES_RESTORED\n'
 printf 'EF70_GENUINE_RESTORE_START\n'
 "$EF70_NODE24" "$cli" restore --consumer "$source_root" \
   --from docs-2026-11-28-stable36 --to docs-2026-10-03-stable31 \
