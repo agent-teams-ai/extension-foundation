@@ -69,8 +69,7 @@ import { join } from "node:path";
 const [root, proofPath, changedPath] = process.argv.slice(2);
 const proof = JSON.parse(readFileSync(proofPath, "utf8"));
 const receipt = proof.receipt;
-if (proof.schemaVersion !== 1 || proof.activation?.outcome !== "activated" &&
-  proof.activation?.state !== "activated" || receipt?.outcome !== "applied") {
+if (proof.schemaVersion !== 1 || proof.activation !== "verified-current-v3" || receipt?.outcome !== "applied") {
   throw new Error("Live managed activation and receipt must be complete");
 }
 const expectedPaths = [
