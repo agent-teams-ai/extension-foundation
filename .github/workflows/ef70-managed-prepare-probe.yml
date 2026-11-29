@@ -1,7 +1,7 @@
-name: EF70 managed prepare diagnostic
+name: EF70 managed rollback and restoration diagnostic
 on:
   push:
-    branches: [test/ef70-managed-prepare-20261129]
+    branches: [test/ef70-managed-rollback-20261129]
 permissions:
   contents: read
 jobs:
@@ -46,7 +46,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ef70-preparation-evidence
+          name: ef70-rollback-evidence
           path: |
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/target-lock.yaml
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/composed/composition.json
@@ -56,6 +56,8 @@ jobs:
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/controller/package-lock.json
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer.patch
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer-changed-files.txt
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/restore-outcome.json
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/restored-source-census.txt
           if-no-files-found: warn
           include-hidden-files: true
           retention-days: 14

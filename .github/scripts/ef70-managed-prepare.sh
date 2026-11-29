@@ -63,3 +63,16 @@ test "$(wc -c < "$owned/consumer.patch")" -le 16777216
 git -C "$source_root" diff --name-only > "$owned/consumer-changed-files.txt"
 printf 'EF70_GENUINE_MANAGED_FINALIZE_SUCCEEDED preparation=%s\n' "$expect"
 
+
+# Use the authentic retained preparation for the explicit reverse operation.
+# A fresh transaction is never manufactured by deleting or rewriting the receipt.
+"$EF70_NODE24" "$cli" restore --consumer "$source_root" \
+  --from docs-2026-11-28-stable36 --to docs-2026-10-03-stable31 \
+  --source-generation 3 --target-generation 2 \
+  --preparation "$preparation" --expect "$expect" --json \
+  | tee "$owned/restore-outcome.json"
+git -C "$source_root" diff --exit-code
+test -z "$(git -C "$source_root" status --porcelain)"
+{ git -C "$source_root" rev-parse HEAD; git -C "$source_root" status --porcelain; } \
+  > "$owned/restored-source-census.txt"
+printf 'EF70_REAL_GENERATION3_TO_GENERATION2_ROLLBACK_VERIFIED\n'
