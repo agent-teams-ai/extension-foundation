@@ -11,7 +11,7 @@ mkdir -m 700 "$owned"
 trap '{ git -C "$source_root" rev-parse HEAD; git -C "$source_root" status --porcelain; } > "$owned/observation.txt"' EXIT
 controller="$owned/controller"
 mkdir -m 700 "$controller"
-printf '%s\n' '{"name":"ef70-controller","private":true,"type":"module","dependencies":{"@agent-teams/docs-protocol-agent-teams":"0.8.0","corepack":"0.36.0","pnpm":"11.20.0"}}' > "$controller/package.json"
+printf '%s\n' '{"name":"ef70-controller","private":true,"type":"module","dependencies":{"@agent-teams/docs-protocol-agent-teams":"0.8.0","corepack":"0.36.0","pnpm":"11.20.0","pnpm-source":"npm:pnpm@11.18.0"}}' > "$controller/package.json"
 npm install --prefix "$controller" --ignore-scripts --no-audit --no-fund
 resolver="$controller/node_modules/pnpm/bin/pnpm.cjs"
 export AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT="$controller/node_modules/corepack/dist/corepack.js"
@@ -20,6 +20,17 @@ export AGENT_TEAMS_DOCS_UPGRADE_NODE26_EXECUTABLE="$EF70_NODE26"
 cli="$controller/node_modules/@agent-teams/docs-protocol-agent-teams/dist/cli.js"
 test -f "$cli" && test -f "$resolver" && test -f "$AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT"
 (cd "$owned" && test "$("$EF70_NODE26" "$resolver" --version)" = "11.20.0")
+sourceManager="$controller/node_modules/pnpm-source/bin/pnpm.cjs"
+test -f "$sourceManager"
+(
+  cd "$source_root"
+  test "$("$EF70_NODE24" "$sourceManager" --version)" = "11.18.0"
+  "$EF70_NODE24" "$sourceManager" install --frozen-lockfile --prefer-offline \
+    --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+)
+# Source store is now legitimately warm; later RESTORE stays frozen and OFFLINE.
+git -C "$source_root" diff --exit-code
+printf 'EF70_SOURCE_PNPM_11_18_OFFLINE_STORE_WARM\n'
 central_root="$(realpath "$2")"
 producer_root="$(realpath "$3")"
 test "$(git -C "$central_root" rev-parse HEAD)" = 14a30449f4dc9736fd680b62aa3ea86567cc10e5
