@@ -20,6 +20,18 @@ jobs:
           path: source
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/engineering-foundation
+          ref: 609046eed305ead920287e08ba217aebf283da6c
+          path: producer
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/.github
+          ref: 14a30449f4dc9736fd680b62aa3ea86567cc10e5
+          path: central
+          persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "24.22.3"
@@ -29,7 +41,7 @@ jobs:
           node-version: "26.12.1"
       - run: printf 'EF70_NODE26=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
       - name: Run genuine published managed preparation on immutable source
-        run: bash .github/scripts/ef70-managed-prepare.sh "$GITHUB_WORKSPACE/source"
+        run: bash .github/scripts/ef70-managed-prepare.sh "$GITHUB_WORKSPACE/source" "$GITHUB_WORKSPACE/central" "$GITHUB_WORKSPACE/producer"
       - name: Retain exact external preparation diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -37,6 +49,7 @@ jobs:
           name: ef70-preparation-evidence
           path: |
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/target-lock.yaml
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/composed/composition.json
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/restoration-proof.json
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/restoration-proof.json.prepared
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/observation.txt
