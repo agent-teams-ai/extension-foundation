@@ -1,0 +1,114 @@
+name: EF70 real managed prepare diagnostic
+on:
+  push:
+    branches: [test/ef70-managed-prepare-20261129]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: ${{ github.repository == 'agent-teams-ai/extension-foundation' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: eb27d6c24fdda2951f06b000bb8f28a8169d559b
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "24.22.3" }
+      - name: Capture source Node
+        run: printf 'EF70_NODE24=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "26.12.1" }
+      - name: Capture target Node
+        run: printf 'EF70_NODE26=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        env: { pnpm_config_pm_on_fail: ignore }
+        with: { version: "11.20.0", install: false }
+      - name: Bind immutable PR source and private scratch
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = eb27d6c24fdda2951f06b000bb8f28a8169d559b
+          test -z "$(git status --porcelain)"
+          test "$("$EF70_NODE24" --version)" = v24.22.3
+          test "$("$EF70_NODE26" --version)" = v26.12.1
+          owned="$RUNNER_TEMP/ef70-prepare-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -m 700 "$owned"
+          printf 'EF70_OWNED=%s\n' "$owned" >> "$GITHUB_ENV"
+      - name: Install genuine controller 0.8.0 and Corepack 0.36.0
+        run: |
+          set -Eeuo pipefail
+          ctl="$EF70_OWNED/controller"
+          mkdir -m 700 "$ctl"
+          cat > "$ctl/package.json" <<'EOF'
+          {"name":"ef70-private-controller","private":true,"type":"module","dependencies":{"@agent-teams/docs-protocol-agent-teams":"0.8.0","corepack":"0.36.0"}}
+          EOF
+          npm install --prefix "$ctl" --ignore-scripts --no-audit --no-fund --package-lock
+          cli="$ctl/node_modules/@agent-teams/docs-protocol-agent-teams/dist/cli.js"
+          corepack="$ctl/node_modules/corepack/dist/corepack.js"
+          test -f "$cli" && test -f "$corepack"
+          printf 'EF70_CLI=%s\nAGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT=%s\n' "$cli" "$corepack" >> "$GITHUB_ENV"
+      - name: Generate exact candidate lock outside consumer via pnpm 11.20
+        env:
+          pnpm_config_pm_on_fail: ignore
+          pnpm_config_ignore_pnpmfile: "true"
+          PNPM_CONFIG_IGNORE_PNPMFILE: "true"
+        run: |
+          set -Eeuo pipefail
+          target="$EF70_OWNED/target"
+          mkdir -m 700 "$target"
+          cp -a package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc "$target/"
+          cp -a packages "$target/"
+          node --input-type=module - "$target/package.json" <<'NODE'
+          import {readFileSync,writeFileSync} from "node:fs";
+          const file=process.argv[2],p=JSON.parse(readFileSync(file,"utf8"));
+          for(const [key,expected] of Object.entries({
+            "@agent-teams/docs-protocol":"0.6.2",
+            "@agent-teams/docs-protocol-agent-teams":"0.3.2",
+            "@agent-teams/engineering-foundation":"1.7.2"
+          })) if(p.devDependencies?.[key]!==expected) throw new Error("Original dependency drift: "+key);
+          Object.assign(p.devDependencies,{
+            "@agent-teams/docs-protocol":"0.6.9",
+            "@agent-teams/docs-protocol-agent-teams":"0.8.0",
+            "@agent-teams/engineering-foundation":"4.0.3"
+          });
+          p.packageManager="pnpm@11.20.0";
+          writeFileSync(file,JSON.stringify(p,null,2)+"\n");
+          NODE
+          pnpm --dir "$target" install --lockfile-only --ignore-scripts --ignore-pnpmfile --no-frozen-lockfile --strict-peer-dependencies --engine-strict
+          cp "$target/pnpm-lock.yaml" "$EF70_OWNED/selected-target-lock.yaml"
+          printf 'EF70_LOCK_SHA=sha256:%s\n' "$(sha256sum "$EF70_OWNED/selected-target-lock.yaml" | cut -d ' ' -f1)" >> "$GITHUB_ENV"
+      - name: Execute genuine retained generation2-to3 prepare
+        env:
+          pnpm_config_pm_on_fail: ignore
+          pnpm_config_ignore_pnpmfile: "true"
+          PNPM_CONFIG_IGNORE_PNPMFILE: "true"
+        run: |
+          set -Eeuo pipefail
+          export AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE="$EF70_NODE24"
+          export AGENT_TEAMS_DOCS_UPGRADE_NODE26_EXECUTABLE="$EF70_NODE26"
+          "$EF70_NODE24" "$EF70_CLI" upgrade --consumer "$GITHUB_WORKSPACE" \
+            --to docs-2026-11-28-stable36 --source-generation 2 --target-generation 3 \
+            --prepare --restoration-proof "$EF70_OWNED/restoration-proof.json" \
+            --target-lockfile "$EF70_OWNED/selected-target-lock.yaml" \
+            --target-lockfile-sha256 "$EF70_LOCK_SHA" --json
+      - name: Record source state
+        if: always()
+        run: |
+          set -Eeuo pipefail
+          { git rev-parse HEAD; git status --porcelain; } > "$EF70_OWNED/source-state.txt"
+      - name: Retain scoped diagnostic evidence
+        if: ${{ always() && env.EF70_OWNED != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ef70-preparation-evidence
+          path: |
+            ${{ env.EF70_OWNED }}/selected-target-lock.yaml
+            ${{ env.EF70_OWNED }}/restoration-proof.json
+            ${{ env.EF70_OWNED }}/restoration-proof.json.prepared
+            ${{ env.EF70_OWNED }}/source-state.txt
+            ${{ env.EF70_OWNED }}/controller/package-lock.json
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 14
