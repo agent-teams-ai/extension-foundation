@@ -19,6 +19,17 @@ export AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE="$EF70_NODE24"
 export AGENT_TEAMS_DOCS_UPGRADE_NODE26_EXECUTABLE="$EF70_NODE26"
 cli="$controller/node_modules/@agent-teams/docs-protocol-agent-teams/dist/cli.js"
 test -f "$cli" && test -f "$resolver" && test -f "$AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT"
+# Seed the genuine source lock's package store using its exact original
+# manager. The controller must still do the inverse activation offline.
+(
+  cd "$source_root"
+  test "$(node -p 'require("./package.json").packageManager')" = pnpm@11.18.0
+  test "$("$EF70_NODE26" "$AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT" pnpm --version)" = 11.18.0
+  "$EF70_NODE26" "$AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT" pnpm install \
+    --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+  test -z "$(git status --porcelain)"
+  printf 'EF70_ORIGINAL_FROZEN_SOURCE_STORE_SEEDED\n'
+)
 (cd "$owned" && test "$("$EF70_NODE26" "$resolver" --version)" = "11.20.0")
 central_root="$(realpath "$2")"
 producer_root="$(realpath "$3")"
