@@ -1060,6 +1060,19 @@ export async function validatePackageTopology({
 
 async function runCli() {
   const root = fileURLToPath(new URL("../..", import.meta.url));
+  // A malformed package catalog is rejected before opening any online evidence
+  // port. Valid catalogs still require the unchanged authenticated verifier.
+  let policyErrors;
+  try {
+    policyErrors = (await loadPackagePolicy(root)).errors;
+  } catch (error) {
+    policyErrors = [`package policy: ${error instanceof Error ? error.message : String(error)}`];
+  }
+  if (policyErrors.length > 0) {
+    for (const error of policyErrors) console.error(`ERROR ${error}`);
+    process.exitCode = 1;
+    return;
+  }
   const verifyAdmissionEvidence = await repositoryAdmissionVerifier(root, process.env.GITHUB_TOKEN);
   const errors = await validatePackageTopology({ root, verifyAdmissionEvidence });
   if (errors.length === 0) {

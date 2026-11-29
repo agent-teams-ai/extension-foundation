@@ -58,7 +58,10 @@ jobs:
       - name: Qualify the same artifact on the LMU consumer runtime
         env:
           EF_QUALIFICATION_ARTIFACT_DIR: ${{ runner.temp }}/ef-qualified-packages-node24
-        run: pnpm qualification:artifact-packed:check
+          EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/extension-foundation-node-artifact-0.0.0.tgz
+        run: |
+          node --test packages/node-artifact/qualification/native-process.qualification.ts packages/node-artifact/qualification/staging.qualification.ts
+          node tests/qualification/artifact/packed.qualification.ts
       - name: Require identical tested artifacts across runtimes
         shell: bash
         run: cmp "$EF_QUALIFICATION_ARTIFACT_DIR/extension-foundation-node-artifact-0.0.0.tgz" "$RUNNER_TEMP/ef-qualified-packages-node24/extension-foundation-node-artifact-0.0.0.tgz"

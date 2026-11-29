@@ -5,10 +5,10 @@
   "description": "Product-neutral extension artifact, trust, distribution, isolation, and conformance primitives for Agent Teams products.",
   "license": "Apache-2.0",
   "type": "module",
-  "packageManager": "pnpm@11.18.0",
+  "packageManager": "pnpm@11.20.0",
   "engines": {
-    "node": ">=24.22.1 <25 || >=26.12.1 <27",
-    "pnpm": ">=11.17.0 <12"
+    "node": ">=26.12.1 <27",
+    "pnpm": "11.20.0"
   },
   "repository": {
     "type": "git",
@@ -66,9 +66,9 @@
     "tooling:qualified:check": "node architecture/checks/toolchain-qualification.ts"
   },
   "devDependencies": {
-    "@agent-teams/docs-protocol": "0.6.2",
-    "@agent-teams/docs-protocol-agent-teams": "0.3.2",
-    "@agent-teams/engineering-foundation": "1.7.2",
+    "@agent-teams/docs-protocol": "0.6.9",
+    "@agent-teams/docs-protocol-agent-teams": "0.8.0",
+    "@agent-teams/engineering-foundation": "4.0.3",
     "@dagrejs/graphlib": "catalog:",
     "@deepseek-ai/cordis": "catalog:",
     "@extism/extism": "catalog:",
