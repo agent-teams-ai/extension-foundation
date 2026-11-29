@@ -1,0 +1,81 @@
+name: EF70 authenticated six-file postimage materialization
+on:
+  push:
+    branches: [test/ef70-postimage-materialize-20261129]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  materialize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: eb27d6c24fdda2951f06b000bb8f28a8169d559b
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.12.1"
+      - name: Verify published managed receipt and stage exactly six official postimages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = eb27d6c24fdda2951f06b000bb8f28a8169d559b
+          test -z "$(git status --porcelain)"
+          test "$(node --version)" = v26.12.1
+          owned="$RUNNER_TEMP/ef70-official-materialization"
+          mkdir -m 700 "$owned"
+          gh api /repos/agent-teams-ai/extension-foundation/actions/artifacts/15318389095/zip > "$owned/artifact.zip"
+          printf '%s  %s\n' 5aa3334cc2c440dd19f0c6fd4ff9266dda1de6cba94e60ff8cc43f9063061108 "$owned/artifact.zip" | sha256sum --check --strict
+          unzip -p "$owned/artifact.zip" consumer.patch > "$owned/consumer.patch"
+          printf '%s  %s\n' 561cdbb8faf6a7a017db1860bc003a5ad8b679334f03a5d063e86d9b9e306d39 "$owned/consumer.patch" | sha256sum --check --strict
+          unzip -p "$owned/artifact.zip" restoration-proof.json > "$owned/restoration-proof.json"
+          git apply --check --index "$owned/consumer.patch"
+          git apply --index "$owned/consumer.patch"
+          node --input-type=module - "$owned/restoration-proof.json" <<'NODE'
+          import {createHash} from "node:crypto";
+          import {readFileSync} from "node:fs";
+          import {execFileSync} from "node:child_process";
+          const digest=(b,alg="sha256")=>createHash(alg).update(b).digest("hex");
+          const proof=JSON.parse(readFileSync(process.argv[2],"utf8"));
+          const wanted=[
+            [".github/workflows/docs-protocol.yml","3caa5fb2a0e8e2e871d11d9ab1c25d3ab29cf7d676f12e7b2c2f25baf63378f1","311437e"],
+            ["architecture/foundation/docs-consumer-integration.json","8c5593a76f9e085820bac8e7fd2c49d9d09020464d5380a41f18c0b667022500","ed00a96"],
+            ["architecture/foundation/docs-protocol-managed-state.json","518cb75210c444341b720593f9edac6a7529daff405338f34e4526c52aa00541","ab89635"],
+            ["package.json","15f9d6c8b936e5decc51607b70a96ccd2afa768cc457070edb79370e70cb6028","487f8a3"],
+            ["pnpm-lock.yaml","121a0dff6707c5e78f4776b95bc94c4c79fb0fa0173c3581e01346469f9b5d15","a9f352b"],
+            ["pnpm-workspace.yaml","4cdce6a092fd56141449aac7bcbe06f8424c339dae66e130a649bae3ca448cb4","7394d40"],
+          ];
+          if(proof.schemaVersion!==1||proof.activation!=="verified-current-v3"||
+            proof.receipt?.outcome!=="applied"||
+            proof.receipt?.receiptDigest!=="sha256:95e45fcdb34d7365cc28f0137fbc405c0376926724fb387ee48e3930149aef45"||
+            JSON.stringify(proof.receipt.operations?.map(x=>x.path))!==JSON.stringify(wanted.map(x=>x[0]))){
+              throw Error("Unmatched original official managed operation receipt");
+          }
+          const changed=execFileSync("git",["diff","--cached","--name-only"],{encoding:"utf8"}).trim().split("\n");
+          if(JSON.stringify(changed)!==JSON.stringify(wanted.map(x=>x[0])))throw Error("Original patch changed unowned source");
+          for(const [path,sha,blobPrefix] of wanted){
+            const bytes=readFileSync(path),current=digest(bytes),op=proof.receipt.operations.find(x=>x.path===path);
+            const gitblob=digest(Buffer.concat([Buffer.from("blob "+bytes.length+"\0"),bytes]),"sha1");
+            const mode=execFileSync("git",["ls-files","--stage","--",path],{encoding:"utf8"}).split(" ")[0];
+            if(current!==sha||op?.outcome!=="replaced"||op?.resultDigest!=="sha256:"+sha||
+               !gitblob.startsWith(blobPrefix)||mode!=="100644"||
+               !Buffer.from(bytes.toString("utf8"),"utf8").equals(bytes)){
+                 throw Error("Official exact byte or Git mode mismatch for "+path);
+            }
+            const content=bytes.toString("utf8"),step=2800,total=Math.ceil(content.length/step);
+            console.log("EF70_MATERIALIZED_META_V1 "+JSON.stringify({path,sha256:sha,blob:gitblob,bytes:bytes.length,parts:total}));
+            for(let i=0;i<total;i++){
+              console.log("EF70_MATERIALIZED_CHUNK_V1 "+JSON.stringify({path,index:i,text:content.slice(i*step,(i+1)*step)}));
+            }
+          }
+          console.log("EF70_MATERIALIZATION_COMPLETE_V1 "+JSON.stringify({
+            source:"eb27d6c24fdda2951f06b000bb8f28a8169d559b",
+            patchSha256:"561cdbb8faf6a7a017db1860bc003a5ad8b679334f03a5d063e86d9b9e306d39",
+            authorityRecord:"sha256:d9bdd022e9f4b6c79aeb013d268c9e1f94fabfcd479f4dea8bd2d0d2b2f0829b",
+            sixOfficialFiles:true
+          }));
+          NODE
