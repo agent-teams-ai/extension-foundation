@@ -21,6 +21,12 @@ export function publish(title) {
 `;
 
 async function pnpm(args: readonly string[], cwd: string): Promise<void> {
+  // The Node 24 consumer installs the retained Node 26 producer archive
+  // outside the producer workspace with its strict Node 26 engine.
+  if (env.EF_QUALIFICATION_INPUT_ARCHIVE !== undefined) {
+    await runFile("pnpm", [...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
+    return;
+  }
   const executable = env.npm_execpath;
   assert.ok(executable && isAbsolute(executable), "Run qualification through the repository's pinned pnpm");
   await runFile(execPath, [executable, ...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
@@ -48,7 +54,17 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   });
   const archives = join(temporary, "archives");
   await mkdir(archives);
-  await pnpm(["--dir", "packages/node-artifact", "pack", "--pack-destination", archives], repository);
+  const inputArchive = env.EF_QUALIFICATION_INPUT_ARCHIVE;
+  if (inputArchive === undefined) {
+    await pnpm(["--dir", "packages/node-artifact", "pack", "--pack-destination", archives], repository);
+  } else {
+    assert.ok(isAbsolute(inputArchive), "The retained producer archive must have an absolute path");
+    const manifest: unknown = JSON.parse(await readFile(join(repository, "package.json"), "utf8"));
+    assert.ok(object(manifest) && typeof manifest.packageManager === "string");
+    const active = await runFile("pnpm", ["--version"], { cwd: temporary, timeout: 30_000 });
+    assert.equal(`pnpm@${active.stdout.trim()}`, manifest.packageManager);
+    await copyFile(inputArchive, join(archives, "extension-foundation-node-artifact-0.0.0.tgz"), constants.COPYFILE_EXCL);
+  }
   const names = (await readdir(archives)).filter(name => name.endsWith(".tgz"));
   assert.equal(names.length, 1);
   const name = names.at(0);
