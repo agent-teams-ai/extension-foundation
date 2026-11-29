@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-test("managed integration owns a data-only v3 qualification contract and external gate", async () => {
+test("managed integration owns a data-only v4 qualification contract and external gate", async () => {
   const [integration, qualification, activeProfile] = await Promise.all([
     readFile(
       new URL("../architecture/foundation/docs-consumer-integration.json", import.meta.url),
@@ -17,11 +17,11 @@ test("managed integration owns a data-only v3 qualification contract and externa
       "utf8",
     ),
   ]);
-  assert.equal(integration.schemaVersion, 3);
-  assert.equal(integration.cohort.schemaVersion, 2);
-  assert.equal(integration.cohort.cohortId, "docs-2026-10-03-stable31");
-  assert.equal(integration.cohort.schemas.managedState, 2);
-  assert.equal(integration.cohort.workflow.revision, "b30455e32cf5d54ade6d8301637701347e4ce57c");
+  assert.equal(integration.schemaVersion, 4);
+  assert.equal(integration.cohort.schemaVersion, 3);
+  assert.equal(integration.cohort.cohortId, "docs-2026-11-28-stable36");
+  assert.equal(integration.cohort.schemas.managedState, 3);
+  assert.equal(integration.cohort.workflow.revision, "8d8f541470be450ec850f31599749b30197bcf37");
   assert.deepEqual(integration.qualification, {
     contractPath: "architecture/foundation/docs-protocol-qualification.json",
     gateCommand: "pnpm docs:protocol:check",
