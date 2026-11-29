@@ -22,7 +22,7 @@ test -f "$cli" && test -f "$resolver" && test -f "$AGENT_TEAMS_DOCS_UPGRADE_CORE
 (cd "$owned" && test "$("$EF70_NODE26" "$resolver" --version)" = "11.20.0")
 central_root="$(realpath "$2")"
 producer_root="$(realpath "$3")"
-test "$(git -C "$central_root" rev-parse HEAD)" = 14a30449f4dc9736fd680b62aa3ea86567cc10e5
+test "$(git -C "$central_root" rev-parse HEAD)" = 3312954a5cb94624917bb59810ffa4731ea5bfa6
 test "$(git -C "$producer_root" rev-parse HEAD)" = 609046eed305ead920287e08ba217aebf283da6c
 # Only disposable untracked symlinks to the one verified controller dependency set.
 # No tracked source, Central authority, or source lock bytes are edited.
@@ -192,7 +192,7 @@ for (const [i, path] of expected.entries()) {
   console.log("EF70_MIGRATED_FILE_V1 "+JSON.stringify({
     repository:"agent-teams-ai/extension-foundation",
     originalRevision:"eb27d6c24fdda2951f06b000bb8f28a8169d559b",
-    sourceAuthority:"14a30449f4dc9736fd680b62aa3ea86567cc10e5",
+    sourceAuthority:"3312954a5cb94624917bb59810ffa4731ea5bfa6",
     receiptDigest:receipt.receiptDigest,
     path,sha256:digest,bytes:bytes.length,content
   }));
