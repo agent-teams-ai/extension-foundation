@@ -92,6 +92,36 @@ for (const step of receipt.operations) {
 }
 console.log("EF70_REAL_MANAGED_RECEIPT_AND_SIX_POSTIMAGES_QUALIFIED");
 JS
+# Update only the old test's version expectations after verifying the
+# authentic six-file receipt. All behavioral assertions remain unchanged.
+"$EF70_NODE26" --input-type=module - "$source_root" "$central_root" <<'JS'
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const [root, central] = process.argv.slice(2);
+const registry = JSON.parse(readFileSync(join(central, "governance/docs-qualified-cohorts.json"), "utf8"));
+const target = registry.cohorts.find(x => x.cohort_id === "docs-2026-11-28-stable36");
+if (target?.record_digest !== "sha256:d9bdd022e9f4b6c79aeb013d268c9e1f94fabfcd479f4dea8bd2d0d2b2f0829b" ||
+    target.cohort_generation !== 3 || target.schemas.consumer_integration !== 4 ||
+    target.schemas.managed_state !== 3) throw Error("Unexpected protected target");
+const test = join(root, "tests/docs-protocol-qualification.test.mjs");
+const old = readFileSync(test, "utf8");
+let next = old;
+for (const [before, after] of [
+  ["data-only v3 qualification", "data-only v4 qualification"],
+  ["assert.equal(integration.schemaVersion, 3);", "assert.equal(integration.schemaVersion, 4);"],
+  ["assert.equal(integration.cohort.schemaVersion, 2);", "assert.equal(integration.cohort.schemaVersion, 3);"],
+  ['assert.equal(integration.cohort.cohortId, "docs-2026-10-03-stable31");', 'assert.equal(integration.cohort.cohortId, "docs-2026-11-28-stable36");'],
+  ["assert.equal(integration.cohort.schemas.managedState, 2);", "assert.equal(integration.cohort.schemas.managedState, 3);"],
+  ["b30455e32cf5d54ade6d8301637701347e4ce57c", target.reusable_workflow.revision],
+]) {
+  if (next.split(before).length !== 2) throw Error("Unexpected old test preimage: " + before);
+  next = next.replace(before, after);
+}
+writeFileSync(test, next);
+JS
+git -C "$source_root" diff --binary -- tests/docs-protocol-qualification.test.mjs > "$owned/test-contract.patch"
+cat "$owned/test-contract.patch"
+node --test "$source_root/tests/docs-protocol-qualification.test.mjs"
 # Qualify the actual migrated source, not an external fake package image.
 # The published controller owns the offline activation; the consumer gate owns
 # its complete effective TypeScript 7/docs/architecture quality.
