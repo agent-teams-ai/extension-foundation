@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "currentRevision": "2bd126a722b04bc5a642784dae677b2dc34ccb27",
+  "currentTree": "e44251ac90f54b87c78a344b4e411dc81f42e039",
+  "authorityRevision": "b83d72c9bf53226700e40af6a167672602390c7c",
+  "note": "Sole publisher fills actual PR70 HEAD/tree and actual protected Q after the current H1 caller is fixed. Null is deliberately non-executable."
+}

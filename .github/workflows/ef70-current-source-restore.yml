@@ -1,0 +1,126 @@
+name: EF70 genuine corrective committed restore
+run-name: EF70 corrective restore wrapper @${{ github.sha }} attempt ${{ github.run_attempt }}
+
+on:
+  push:
+    branches: [test/ef70-current-source-restore-20261129]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ef70-corrective-restore-${{ github.repository_id }}
+  cancel-in-progress: false
+
+jobs:
+  restore-current:
+    if: ${{ github.repository == 'agent-teams-ai/extension-foundation' && github.repository_id == '1333298097' && github.event_name == 'push' && github.ref == 'refs/heads/test/ef70-current-source-restore-20261129' && github.event.deleted == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      EF70_HOSTED_CWD_READLINK: "1"
+      PNPM_MAX_WORKERS: "1"
+      GOMAXPROCS: "2"
+      RAYON_NUM_THREADS: "2"
+      NX_DAEMON: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: wrapper
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Require actual publication inputs
+        id: selected
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          selected=json.loads(Path('wrapper/.github/ef70-current-source-restore/inputs.json').read_text())
+          assert selected['schemaVersion']==1
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              for key in ('currentRevision','currentTree','authorityRevision'):
+                  value=selected[key]
+                  assert isinstance(value,str) and re.fullmatch(r'(?!0{40}$)[0-9a-f]{40}',value), key
+                  output.write(key+'='+value+'\n')
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.selected.outputs.currentRevision }}
+          path: source
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/engineering-foundation
+          ref: 65fec62e709b3c021a7115d40de7a737a56561b0
+          path: producer
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/.github
+          ref: ${{ steps.selected.outputs.authorityRevision }}
+          path: central
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        env: { pnpm_config_pm_on_fail: ignore }
+        with: { version: "11.20.0", install: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        id: bun
+        with: { bun-version: "1.4.3" }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "24.22.3" }
+      - name: Capture real Node24
+        run: printf 'EF70_NODE24_EXECUTABLE=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "26.12.1" }
+      - name: Capture real Node26 and two actual CPUs
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          printf 'EF70_NODE26_EXECUTABLE=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
+          selected_cpus="$(python3 -c 'import os; cpus=sorted(os.sched_getaffinity(0)); assert len(cpus)>=2; print(",".join(map(str,cpus[:2])))')"
+          printf 'EF70_CPUSET=%s\n' "$selected_cpus" >> "$GITHUB_ENV"
+      - name: Install the exact helper source with its existing ordinary route
+        working-directory: producer
+        env:
+          AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.bun.outputs.bun-path }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 65fec62e709b3c021a7115d40de7a737a56561b0
+          taskset -c "$EF70_CPUSET" bun tools/dev.mts install
+          git diff --exit-code
+      - name: Admit the one original diagnostic artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          intake="$RUNNER_TEMP/ef70-corrective-intake-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -m 700 "$intake"
+          gh api /repos/agent-teams-ai/extension-foundation/actions/runs/46282357548/attempts/1 > "$intake/original-run.json"
+          gh api /repos/agent-teams-ai/extension-foundation/actions/artifacts/15318389095 > "$intake/original-artifact.json"
+          gh api /repos/agent-teams-ai/extension-foundation/actions/artifacts/15318389095/zip | python3 wrapper/.github/scripts/ef70-current-source-restore-intake.py "$intake"
+      - name: Execute one actual public current-selection inverse
+        env:
+          EF70_GITHUB_READ_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" wrapper/.github/scripts/ef70-current-source-restore.mjs
+      - name: Retain original intake and actual corrective results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ef70-corrective-restore-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ef70-corrective-intake-${{ github.run_id }}-${{ github.run_attempt }}
+            ${{ runner.temp }}/ef70-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14

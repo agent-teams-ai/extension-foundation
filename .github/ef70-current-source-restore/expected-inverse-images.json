@@ -1,0 +1,60 @@
+{
+  "originalP": "sha256:fbc08ca521f5127b5fa2a751d12c3d00997c4b4a3bd07c1aa20ca75359ed8891",
+  "images": [
+    {
+      "path": ".github/workflows/docs-protocol.yml",
+      "requiredCurrentPostBlob": "311437e480c4ff21f6852e6b8727bf4a775a4292",
+      "requiredCurrentPostDigest": "sha256:3caa5fb2a0e8e2e871d11d9ab1c25d3ab29cf7d676f12e7b2c2f25baf63378f1",
+      "expectedRestoredBlob": "7ebfa3fdad403362a46bf0ad0968bf1304a560fa",
+      "expectedRestoredSha256": "sha256:27d2ec2d28219b5d0a3aeaf2bf45480694ea317003799e9e43c04f8d3b73d8b7",
+      "bytes": 262,
+      "mode": "100644"
+    },
+    {
+      "path": "architecture/foundation/docs-consumer-integration.json",
+      "requiredCurrentPostBlob": "ed00a9639f6a2ad30c3a3a410f60773b61e5a127",
+      "requiredCurrentPostDigest": "sha256:8c5593a76f9e085820bac8e7fd2c49d9d09020464d5380a41f18c0b667022500",
+      "expectedRestoredBlob": "0fa8649efef139e4262d312bb4d09c07b0283757",
+      "expectedRestoredSha256": "sha256:a7a8be4ac9b7af4e292718ef564a9ffa7eac2ccbe3fbb317b618180d04d824bd",
+      "bytes": 3219,
+      "mode": "100644"
+    },
+    {
+      "path": "architecture/foundation/docs-protocol-managed-state.json",
+      "requiredCurrentPostBlob": "ab896350f49601cdad92ad1ffeaf8ece785f5847",
+      "requiredCurrentPostDigest": "sha256:518cb75210c444341b720593f9edac6a7529daff405338f34e4526c52aa00541",
+      "expectedRestoredBlob": "3b853dc70f50de7c4f71c2743ee6538cc7fe4756",
+      "expectedRestoredSha256": "sha256:e4158564848f7c8f67e2f9fbfddcd6130f011cb8482104d5e05b6e073d104933",
+      "bytes": 2535,
+      "mode": "100644"
+    },
+    {
+      "path": "package.json",
+      "requiredCurrentPostBlob": "487f8a3d37a6f650e4d5dcfcaf8fe7977eafceb3",
+      "requiredCurrentPostDigest": "sha256:15f9d6c8b936e5decc51607b70a96ccd2afa768cc457070edb79370e70cb6028",
+      "expectedRestoredBlob": "a83101776ca7356895302f118d994f3c04d25441",
+      "expectedRestoredSha256": "sha256:d38ae9a847d63c66a7a968ab265839a5944a9f932de3d5a24467438c6e98b6ac",
+      "bytes": 8081,
+      "mode": "100644"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "requiredCurrentPostBlob": "a9f352b247c81cd8f5c03e5150b796dcf0e828ce",
+      "requiredCurrentPostDigest": "sha256:121a0dff6707c5e78f4776b95bc94c4c79fb0fa0173c3581e01346469f9b5d15",
+      "expectedRestoredBlob": "044c491f77a051cce6980203f4e7d65db50a4e34",
+      "expectedRestoredSha256": "sha256:abc88528117429ac3f5e84c57e7475965f0222ad848da689b65d0b72fb2465fb",
+      "bytes": 145648,
+      "mode": "100644"
+    },
+    {
+      "path": "pnpm-workspace.yaml",
+      "requiredCurrentPostBlob": "7394d40c7c09a22aebd01e3142781b41dcdc9860",
+      "requiredCurrentPostDigest": "sha256:4cdce6a092fd56141449aac7bcbe06f8424c339dae66e130a649bae3ca448cb4",
+      "expectedRestoredBlob": "39a459ea1f5dbd9be175dafc78fffc38fc8634d5",
+      "expectedRestoredSha256": "sha256:320222b35b77d5ed4d0750e4fa3bd278dbfbe78e0a8a4017b323d1eecc7b61af",
+      "bytes": 661,
+      "mode": "100644"
+    }
+  ],
+  "nodePin": "Unchanged .node-version26.12.1/mode100644 is a read guard, not a seventh managed mutation."
+}
