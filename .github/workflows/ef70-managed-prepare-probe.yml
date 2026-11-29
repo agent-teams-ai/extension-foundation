@@ -22,14 +22,21 @@ jobs:
         with:
           node-version: "26.12.1"
       - run: printf 'NODE26=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
-      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
-        env:
-          pnpm_config_pm_on_fail: ignore
-        with:
-          version: "11.20.0"
-          install: false
-      - name: Verify physical native tool setup
+      - name: Install exact controller and target resolver in external directory
         run: |
-          echo "NODE24=$NODE24"
-          echo "NODE26=$NODE26"
-          pnpm --version
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = eb27d6c24fdda2951f06b000bb8f28a8169d559b
+          test -z "$(git status --porcelain)"
+          test "$("$NODE24" --version)" = v24.22.3
+          test "$("$NODE26" --version)" = v26.12.1
+          owned="$RUNNER_TEMP/ef70-prepare-$GITHUB_RUN_ID"
+          mkdir -m 700 "$owned"
+          mkdir -m 700 "$owned/controller"
+          printf '%s\n' '{"name":"ef70-controller","private":true,"type":"module","dependencies":{"@agent-teams/docs-protocol-agent-teams":"0.8.0","corepack":"0.36.0","pnpm":"11.20.0"}}' > "$owned/controller/package.json"
+          npm install --prefix "$owned/controller" --ignore-scripts --no-audit --no-fund
+          cli="$owned/controller/node_modules/@agent-teams/docs-protocol-agent-teams/dist/cli.js"
+          resolver="$owned/controller/node_modules/pnpm/bin/pnpm.cjs"
+          corepack="$owned/controller/node_modules/corepack/dist/corepack.js"
+          test -f "$cli" && test -f "$resolver" && test -f "$corepack"
+          test "$("$NODE26" "$resolver" --version)" = "11.20.0"
+          echo EF70_NATIVE_CONTROLLER_AND_RESOLVER_INSTALLED
