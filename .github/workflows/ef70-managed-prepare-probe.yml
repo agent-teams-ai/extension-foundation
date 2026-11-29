@@ -37,6 +37,7 @@ jobs:
           cli="$owned/controller/node_modules/@agent-teams/docs-protocol-agent-teams/dist/cli.js"
           resolver="$owned/controller/node_modules/pnpm/bin/pnpm.cjs"
           corepack="$owned/controller/node_modules/corepack/dist/corepack.js"
+          ls -l "$cli" "$resolver" "$corepack"
           test -f "$cli" && test -f "$resolver" && test -f "$corepack"
-          test "$("$NODE26" "$resolver" --version)" = "11.20.0"
+          (cd "$owned" && test "$("$NODE26" "$resolver" --version)" = "11.20.0")
           echo EF70_NATIVE_CONTROLLER_AND_RESOLVER_INSTALLED
