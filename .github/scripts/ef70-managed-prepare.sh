@@ -133,10 +133,19 @@ if (target?.runtime?.qualification_runtime?.pnpm_version!=="11.20.0" ||
     JSON.parse(readFileSync(join(root,"package.json"),"utf8")).packageManager!=="pnpm@11.20.0")
   throw Error("Manager test contract does not match genuine selected Cohort3");
 const path=join(root,"tests/node-compatibility.test.mjs"),old=readFileSync(path,"utf8");
-if (old.split("pnpm@11.18.0").length!==6 || old.includes("pnpm@11.20.0"))
-  throw Error("Unexpected original native compatibility test inventory");
-writeFileSync(path,old.replaceAll("pnpm@11.18.0","pnpm@11.20.0"));
-console.log("EF70_COHORT3_NODE_COMPATIBILITY_CONTRACT_UPDATED_V1");
+const rootManifest=JSON.parse(readFileSync(join(root,"package.json"),"utf8"));
+if (rootManifest.engines?.node!==">=26.12.1 <27" || rootManifest.engines?.pnpm!=="11.20.0")
+  throw Error("Qualified managed runtime policy differs from real installed source");
+if (old.split("pnpm@11.18.0").length!==6 || old.includes("pnpm@11.20.0") ||
+    old.split('"11.18.0"').length!==11)
+  throw Error("Unexpected original native compatibility test pin inventory");
+let next=old.replaceAll("pnpm@11.18.0","pnpm@11.20.0")
+  .replaceAll('"11.18.0"','"11.20.0"');
+const originalEngine="Expected version: >=24.22.1 <25 || >=26.12.1 <27";
+if (next.split(originalEngine).length!==2) throw Error("Unexpected original native engine oracle");
+next=next.replace(originalEngine,"Expected version: >=26.12.1 <27");
+writeFileSync(path,next);
+console.log("EF70_COHORT3_NODE_COMPATIBILITY_CONTRACT_UPDATED_V2");
 JS
 git -C "$source_root" diff --binary -- tests/node-compatibility.test.mjs > "$owned/node-compatibility-contract.patch"
 git -C "$source_root" diff --binary -- tests/docs-protocol-qualification.test.mjs > "$owned/test-contract.patch"
