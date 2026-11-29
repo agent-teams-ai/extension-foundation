@@ -1,12 +1,81 @@
-name: EF70 managed prepare validation
+name: EF70 managed prepare diagnostic
 on:
   push:
     branches: [test/ef70-managed-prepare-20261129]
 permissions:
   contents: read
 jobs:
-  validate:
+  prepare:
     runs-on: ubuntu-24.04
+    timeout-minutes: 75
     steps:
-      - name: Validate exact temporary runner route
-        run: echo EF70_PREP_PROBE_WORKFLOW_LOADED
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: eb27d6c24fdda2951f06b000bb8f28a8169d559b
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "24.22.3"
+      - run: printf 'NODE24=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "26.12.1"
+      - run: printf 'NODE26=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b
+        env:
+          pnpm_config_pm_on_fail: ignore
+        with:
+          version: "11.20.0"
+          install: false
+      - name: Run original published managed prepare
+        env:
+          pnpm_config_pm_on_fail: ignore
+          pnpm_config_ignore_pnpmfile: "true"
+          PNPM_CONFIG_IGNORE_PNPMFILE: "true"
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = eb27d6c24fdda2951f06b000bb8f28a8169d559b
+          test -z "$(git status --porcelain)"
+          test "$("$NODE24" --version)" = v24.22.3
+          test "$("$NODE26" --version)" = v26.12.1
+          owned="$RUNNER_TEMP/ef70-prep-$GITHUB_RUN_ID"
+          mkdir -m 700 "$owned"
+          ctl="$owned/controller"
+          mkdir -m 700 "$ctl"
+          printf '%s\n' '{"name":"ef70-controller","private":true,"type":"module","dependencies":{"@agent-teams/docs-protocol-agent-teams":"0.8.0","corepack":"0.36.0"}}' > "$ctl/package.json"
+          npm install --prefix "$ctl" --ignore-scripts --no-audit --no-fund --package-lock
+          cli="$ctl/node_modules/@agent-teams/docs-protocol-agent-teams/dist/cli.js"
+          export AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT="$ctl/node_modules/corepack/dist/corepack.js"
+          export AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE="$NODE24"
+          export AGENT_TEAMS_DOCS_UPGRADE_NODE26_EXECUTABLE="$NODE26"
+          test -f "$cli" && test -f "$AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT"
+          target="$owned/target"
+          mkdir -m 700 "$target"
+          cp -a package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc packages "$target/"
+          node --input-type=module - "$target/package.json" <<'NODE'
+          import {readFileSync,writeFileSync} from "node:fs";
+          const file=process.argv[2],obj=JSON.parse(readFileSync(file,"utf8"));
+          for(const [key,expected] of Object.entries({
+            "@agent-teams/docs-protocol":"0.6.2",
+            "@agent-teams/docs-protocol-agent-teams":"0.3.2",
+            "@agent-teams/engineering-foundation":"1.7.2"
+          })) {
+            if(obj.devDependencies?.[key]!==expected) throw new Error("Original dependency drift: "+key);
+          }
+          Object.assign(obj.devDependencies,{
+            "@agent-teams/docs-protocol":"0.6.9",
+            "@agent-teams/docs-protocol-agent-teams":"0.8.0",
+            "@agent-teams/engineering-foundation":"4.0.3"
+          });
+          obj.packageManager="pnpm@11.20.0";
+          writeFileSync(file,JSON.stringify(obj,null,2)+"\n");
+          NODE
+          pnpm --dir "$target" install --lockfile-only --ignore-scripts --ignore-pnpmfile --no-frozen-lockfile --strict-peer-dependencies --engine-strict
+          cp "$target/pnpm-lock.yaml" "$owned/target-lock.yaml"
+          hash="$(sha256sum "$owned/target-lock.yaml" | cut -d ' ' -f1)"
+          "$NODE24" "$cli" upgrade --consumer "$GITHUB_WORKSPACE" \
+            --to docs-2026-11-28-stable36 --source-generation 2 --target-generation 3 \
+            --prepare --restoration-proof "$owned/restoration-proof.json" \
+            --target-lockfile "$owned/target-lock.yaml" \
+            --target-lockfile-sha256 "sha256:$hash" --json
