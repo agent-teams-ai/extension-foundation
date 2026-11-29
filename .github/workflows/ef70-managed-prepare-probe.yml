@@ -1,4 +1,4 @@
-name: EF70 managed prepare diagnostic
+name: EF70 stable37 managed transaction diagnostic
 on:
   push:
     branches: [test/ef70-managed-prepare-20261129]
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/.github
-          ref: 3312954a5cb94624917bb59810ffa4731ea5bfa6
+          ref: b83d72c9bf53226700e40af6a167672602390c7c
           path: central
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -40,7 +40,7 @@ jobs:
         with:
           node-version: "26.12.1"
       - run: printf 'EF70_NODE26=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
-      - name: Run genuine published managed preparation on immutable source
+      - name: Run genuine stable37 prepare finalize and inverse on immutable source
         run: bash .github/scripts/ef70-managed-prepare.sh "$GITHUB_WORKSPACE/source" "$GITHUB_WORKSPACE/central" "$GITHUB_WORKSPACE/producer"
       - name: Retain exact external preparation diagnostics
         if: always()
@@ -56,8 +56,6 @@ jobs:
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/controller/package-lock.json
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer.patch
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer-changed-files.txt
-            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer-check-fast.log
-            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/node-compatibility-contract.patch
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/restoration-result.json
           if-no-files-found: warn
           include-hidden-files: true
