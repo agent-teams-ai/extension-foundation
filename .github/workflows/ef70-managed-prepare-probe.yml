@@ -41,3 +41,20 @@ jobs:
           test -f "$cli" && test -f "$resolver" && test -f "$corepack"
           (cd "$owned" && test "$("$NODE26" "$resolver" --version)" = "11.20.0")
           echo EF70_NATIVE_CONTROLLER_AND_RESOLVER_INSTALLED
+      - name: Resolve source-preserving target lock with installed pnpm 11.20
+        env:
+          pnpm_config_pm_on_fail: ignore
+          pnpm_config_ignore_pnpmfile: "true"
+          PNPM_CONFIG_IGNORE_PNPMFILE: "true"
+        run: |
+          set -Eeuo pipefail
+          owned="$RUNNER_TEMP/ef70-prepare-$GITHUB_RUN_ID"
+          resolver="$owned/controller/node_modules/pnpm/bin/pnpm.cjs"
+          target="$owned/target"
+          mkdir -m 700 "$target"
+          cp -a package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc packages "$target/"
+          "$NODE26" -e 'const fs=require("node:fs");const file=process.argv[1];const p=JSON.parse(fs.readFileSync(file,"utf8"));for(const [key,expected] of Object.entries({"@agent-teams/docs-protocol":"0.6.2","@agent-teams/docs-protocol-agent-teams":"0.3.2","@agent-teams/engineering-foundation":"1.7.2"})){if(p.devDependencies?.[key]!==expected)throw Error("Unexpected old pin: "+key);}Object.assign(p.devDependencies,{"@agent-teams/docs-protocol":"0.6.9","@agent-teams/docs-protocol-agent-teams":"0.8.0","@agent-teams/engineering-foundation":"4.0.3"});p.packageManager="pnpm@11.20.0";fs.writeFileSync(file,JSON.stringify(p,null,2)+"\n");' "$target/package.json"
+          (cd "$target" && "$NODE26" "$resolver" install --lockfile-only --ignore-scripts --ignore-pnpmfile --no-frozen-lockfile --strict-peer-dependencies --engine-strict)
+          cp "$target/pnpm-lock.yaml" "$owned/target-lock.yaml"
+          sha256sum "$owned/target-lock.yaml"
+          echo EF70_REAL_TARGET_LOCK_RESOLVED
