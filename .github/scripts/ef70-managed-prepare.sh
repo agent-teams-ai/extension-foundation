@@ -134,3 +134,53 @@ node --test "$source_root/tests/docs-protocol-qualification.test.mjs"
 ) 2>&1 | tee "$owned/consumer-check-fast.log"
 printf 'EF70_MIGRATED_CONSUMER_CHECK_FAST_SUCCESS\n'
 
+
+# The exact accepted six-file migration is projected as bounded machine-readable
+# public repository source evidence for the separate owner PR; no secret values or
+# arbitrary filesystem paths are emitted. This is not a merged-branch receipt.
+"$EF70_NODE26" --input-type=module - "$source_root" "$owned/restoration-proof.json" <<'JS'
+import {createHash} from "node:crypto";
+import {readFileSync} from "node:fs";
+import {join} from "node:path";
+const [root, proofPath] = process.argv.slice(2);
+const receipt = JSON.parse(readFileSync(proofPath, "utf8")).receipt;
+const expected = [".github/workflows/docs-protocol.yml",
+  "architecture/foundation/docs-consumer-integration.json",
+  "architecture/foundation/docs-protocol-managed-state.json",
+  "package.json","pnpm-lock.yaml","pnpm-workspace.yaml"];
+if (receipt?.outcome !== "applied" ||
+    JSON.stringify(receipt.operations?.map(v=>v.path)) !== JSON.stringify(expected)) {
+  throw Error("No authentic six-postimage receipt for transfer");
+}
+let total=0;
+for (const [i, path] of expected.entries()) {
+  const bytes=readFileSync(join(root,path));
+  const digest="sha256:"+createHash("sha256").update(bytes).digest("hex");
+  if (digest!==receipt.operations[i]?.resultDigest) throw Error("Postimage mismatch: "+path);
+  const content=bytes.toString("utf8");
+  if (!Buffer.from(content,"utf8").equals(bytes) || bytes.length>300000 || (total+=bytes.length)>500000)
+    throw Error("Migration projection has non-text or unbounded bytes");
+  console.log("EF70_MIGRATED_FILE_V1 "+JSON.stringify({
+    repository:"agent-teams-ai/extension-foundation",
+    originalRevision:"eb27d6c24fdda2951f06b000bb8f28a8169d559b",
+    sourceAuthority:"14a30449f4dc9736fd680b62aa3ea86567cc10e5",
+    receiptDigest:receipt.receiptDigest,
+    path,sha256:digest,bytes:bytes.length,content
+  }));
+}
+console.log("EF70_MIGRATED_FILE_PROJECTION_COMPLETE_V1 "+JSON.stringify({files:expected.length,totalBytes:total}));
+JS
+printf 'EF70_GENUINE_RESTORE_START\n'
+"$EF70_NODE24" "$cli" restore --consumer "$source_root" \
+  --from docs-2026-11-28-stable36 --to docs-2026-10-03-stable31 \
+  --source-generation 3 --target-generation 2 \
+  --preparation "$preparation" --expect "$expect" --json \
+  | tee "$owned/restoration-result.json"
+# Verify the actual inverse output against original tracked source bytes.
+git -C "$source_root" diff --exit-code -- \
+  .github/workflows/docs-protocol.yml \
+  architecture/foundation/docs-consumer-integration.json \
+  architecture/foundation/docs-protocol-managed-state.json \
+  package.json pnpm-lock.yaml pnpm-workspace.yaml
+test -s "$owned/restoration-result.json"
+printf 'EF70_GENUINE_INVERSE_RESTORATION_AND_ORIGINAL_SIX_IMAGES_PASSED\n'

@@ -57,6 +57,7 @@ jobs:
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer.patch
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer-changed-files.txt
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer-check-fast.log
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/restoration-result.json
           if-no-files-found: warn
           include-hidden-files: true
           retention-days: 14
