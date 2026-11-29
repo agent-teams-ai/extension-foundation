@@ -98,6 +98,8 @@ JS
 (
   cd "$source_root"
   test "$(node --version)" = v26.12.1
+  export PATH="$controller/node_modules/.bin:$PATH"
+  test "$(pnpm --version)" = 11.20.0
   "$EF70_NODE26" "$resolver" check:fast
 ) 2>&1 | tee "$owned/consumer-check-fast.log"
 printf 'EF70_MIGRATED_CONSUMER_CHECK_FAST_SUCCESS\n'
