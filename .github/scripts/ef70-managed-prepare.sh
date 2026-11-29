@@ -119,6 +119,26 @@ for (const [before, after] of [
 }
 writeFileSync(test, next);
 JS
+
+# The authentic Cohort3 transaction changed the consumer's exact packageManager.
+# Retain the same runtime/engine/peer negative tests, only select the qualified
+# root manager version in their assertions and synthetic pinned fixture manifests.
+"$EF70_NODE26" --input-type=module - "$source_root" "$central_root" <<'JS'
+import {readFileSync,writeFileSync} from "node:fs";
+import {join} from "node:path";
+const [root,central]=process.argv.slice(2);
+const target=JSON.parse(readFileSync(join(central,"governance/docs-qualified-cohorts.json"),"utf8"))
+  .cohorts.find(x=>x.cohort_id==="docs-2026-11-28-stable36");
+if (target?.runtime?.qualification_runtime?.pnpm_version!=="11.20.0" ||
+    JSON.parse(readFileSync(join(root,"package.json"),"utf8")).packageManager!=="pnpm@11.20.0")
+  throw Error("Manager test contract does not match genuine selected Cohort3");
+const path=join(root,"tests/node-compatibility.test.mjs"),old=readFileSync(path,"utf8");
+if (old.split("pnpm@11.18.0").length!==6 || old.includes("pnpm@11.20.0"))
+  throw Error("Unexpected original native compatibility test inventory");
+writeFileSync(path,old.replaceAll("pnpm@11.18.0","pnpm@11.20.0"));
+console.log("EF70_COHORT3_NODE_COMPATIBILITY_CONTRACT_UPDATED_V1");
+JS
+git -C "$source_root" diff --binary -- tests/node-compatibility.test.mjs > "$owned/node-compatibility-contract.patch"
 git -C "$source_root" diff --binary -- tests/docs-protocol-qualification.test.mjs > "$owned/test-contract.patch"
 cat "$owned/test-contract.patch"
 node --test "$source_root/tests/docs-protocol-qualification.test.mjs"
