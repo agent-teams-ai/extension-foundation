@@ -62,4 +62,44 @@ git -C "$source_root" diff --binary -- > "$owned/consumer.patch"
 test "$(wc -c < "$owned/consumer.patch")" -le 16777216
 git -C "$source_root" diff --name-only > "$owned/consumer-changed-files.txt"
 printf 'EF70_GENUINE_MANAGED_FINALIZE_SUCCEEDED preparation=%s\n' "$expect"
+"$EF70_NODE26" --input-type=module - "$source_root" "$owned/restoration-proof.json" "$owned/consumer-changed-files.txt" <<'JS'
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+const [root, proofPath, changedPath] = process.argv.slice(2);
+const proof = JSON.parse(readFileSync(proofPath, "utf8"));
+const receipt = proof.receipt;
+if (proof.schemaVersion !== 1 || proof.activation?.outcome !== "activated" &&
+  proof.activation?.state !== "activated" || receipt?.outcome !== "applied") {
+  throw new Error("Live managed activation and receipt must be complete");
+}
+const expectedPaths = [
+  ".github/workflows/docs-protocol.yml",
+  "architecture/foundation/docs-consumer-integration.json",
+  "architecture/foundation/docs-protocol-managed-state.json",
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+];
+const actualPaths = readFileSync(changedPath, "utf8").trim().split("\n");
+if (JSON.stringify(actualPaths) !== JSON.stringify(expectedPaths) ||
+  JSON.stringify(receipt.operations?.map(x => x.path)) !== JSON.stringify(expectedPaths)) {
+  throw new Error("Managed output changed the selected six-path scope");
+}
+for (const step of receipt.operations) {
+  if (step.outcome !== "replaced") throw new Error("Incomplete managed output: " + step.path);
+  const digest = "sha256:" + createHash("sha256").update(readFileSync(join(root, step.path))).digest("hex");
+  if (digest !== step.resultDigest) throw new Error("Managed postimage digest mismatch: " + step.path);
+}
+console.log("EF70_REAL_MANAGED_RECEIPT_AND_SIX_POSTIMAGES_QUALIFIED");
+JS
+# Qualify the actual migrated source, not an external fake package image.
+# The published controller owns the offline activation; the consumer gate owns
+# its complete effective TypeScript 7/docs/architecture quality.
+(
+  cd "$source_root"
+  test "$(node --version)" = v26.12.1
+  "$EF70_NODE26" "$resolver" check:fast
+) 2>&1 | tee "$owned/consumer-check-fast.log"
+printf 'EF70_MIGRATED_CONSUMER_CHECK_FAST_SUCCESS\n'
 

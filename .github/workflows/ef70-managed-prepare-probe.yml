@@ -56,6 +56,7 @@ jobs:
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/controller/package-lock.json
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer.patch
             ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer-changed-files.txt
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}/consumer-check-fast.log
           if-no-files-found: warn
           include-hidden-files: true
           retention-days: 14
