@@ -6,7 +6,6 @@ permissions:
   contents: read
 jobs:
   prepare:
-    if: ${{ github.repository == 'agent-teams-ai/extension-foundation' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -99,16 +98,16 @@ jobs:
           set -Eeuo pipefail
           { git rev-parse HEAD; git status --porcelain; } > "$EF70_OWNED/source-state.txt"
       - name: Retain scoped diagnostic evidence
-        if: ${{ always() && env.EF70_OWNED != '' }}
+        if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ef70-preparation-evidence
           path: |
-            ${{ env.EF70_OWNED }}/selected-target-lock.yaml
-            ${{ env.EF70_OWNED }}/restoration-proof.json
-            ${{ env.EF70_OWNED }}/restoration-proof.json.prepared
-            ${{ env.EF70_OWNED }}/source-state.txt
-            ${{ env.EF70_OWNED }}/controller/package-lock.json
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}-${{ github.run_attempt }}/selected-target-lock.yaml
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}-${{ github.run_attempt }}/restoration-proof.json
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}-${{ github.run_attempt }}/restoration-proof.json.prepared
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}-${{ github.run_attempt }}/source-state.txt
+            ${{ runner.temp }}/ef70-prepare-${{ github.run_id }}-${{ github.run_attempt }}/controller/package-lock.json
           if-no-files-found: warn
           include-hidden-files: true
           retention-days: 14
