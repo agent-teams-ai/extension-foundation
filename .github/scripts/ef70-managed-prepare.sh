@@ -154,14 +154,42 @@ node --test "$source_root/tests/docs-protocol-qualification.test.mjs"
 # Qualify the actual migrated source, not an external fake package image.
 # The published controller owns the offline activation; the consumer gate owns
 # its complete effective TypeScript 7/docs/architecture quality.
-(
+online_admission_pending=0
+if (
   cd "$source_root"
   test "$(node --version)" = v26.12.1
   export PATH="$controller/node_modules/.bin:$PATH"
   test "$(pnpm --version)" = 11.20.0
   "$EF70_NODE26" "$resolver" check:fast
-) 2>&1 | tee "$owned/consumer-check-fast.log"
-printf 'EF70_MIGRATED_CONSUMER_CHECK_FAST_SUCCESS\n'
+) 2>&1 | tee "$owned/consumer-check-fast.log"; then
+  printf 'EF70_MIGRATED_CONSUMER_FULL_CHECK_FAST_SUCCESS\n'
+else
+  # This disposable uncommitted checkout cannot have the new GitHub
+  # source-bound producer proof/admission record yet. Require the precise
+  # existing online gate refusal, retain it as FAILED, and exercise all later
+  # independent gates without weakening the actual protected PR route.
+  grep -Fq 'Package admission requires GITHUB_TOKEN with read access to this repository' \
+    "$owned/consumer-check-fast.log"
+  grep -Fq 'architecture/checks/package-topology.mjs' "$owned/consumer-check-fast.log"
+  printf 'EF70_ONLINE_SOURCE_ADMISSION_FAILED_PENDING_COMMITTED_PROOF\n'
+  online_admission_pending=1
+  (
+    cd "$source_root"
+    export PATH="$controller/node_modules/.bin:$PATH"
+    "$EF70_NODE26" "$resolver" architecture:source-dependencies:check
+    "$EF70_NODE26" "$resolver" evidence:custody:test
+    "$EF70_NODE26" --import="data:text/javascript,process.env.PACKAGE_POLICY_TEST_MODE='fast'" \
+      --test --test-concurrency=1 \
+      tests/architecture-topology.test.mjs \
+      tests/package-policy-characterization.test.mjs \
+      tests/package-policy-source-boundaries.test.mjs \
+      tests/scaffolding.test.mjs tests/foundation-upgrade.test.mjs
+    "$EF70_NODE26" "$resolver" typecheck
+    "$EF70_NODE26" "$resolver" packages:check
+    "$EF70_NODE26" "$resolver" qualification:core-packed:check
+  ) 2>&1 | tee "$owned/deferred-admission-independent-gates.log"
+  printf 'EF70_OTHER_NONONLINE_QUALITY_GATES_SUCCEEDED\n'
+fi
 
 
 # The exact accepted six-file migration is projected as bounded machine-readable
@@ -221,3 +249,10 @@ git -C "$source_root" diff --exit-code -- \
   package.json pnpm-lock.yaml pnpm-workspace.yaml
 test -s "$owned/restoration-result.json"
 printf 'EF70_GENUINE_INVERSE_RESTORATION_AND_ORIGINAL_SIX_IMAGES_PASSED\n'
+# A disposable uncommitted source cannot substitute for the required
+# protected-repository online package admission. Keep this workflow red until
+# a committed PR head obtains real completed producer/collector receipts.
+if [ "$online_admission_pending" -ne 0 ]; then
+  printf 'EF70_GENUINE_SOURCE_AND_RESTORE_OBSERVED_BUT_ONLINE_ADMISSION_STILL_FAILED\n' >&2
+  exit 86
+fi
