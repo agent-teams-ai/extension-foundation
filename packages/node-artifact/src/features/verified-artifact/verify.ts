@@ -127,15 +127,18 @@ export function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArti
       if (config.toString("utf8") !== "{}") throw new ArtifactError("artifact.manifest", "Unsupported OCI configuration content");
       const assets = new Map<string, Uint8Array>();
       let source: string | undefined;
+      let moduleBytes: Uint8Array | undefined;
       for (const file of manifest.files) {
         const bytes = await fetchBlob(file.digest, file.size);
         const path = await stageFile(directory, `payload/${file.path}`, bytes);
         stagingFiles.push(path);
         const captured = await captureStaged(path, bytes);
-        if (file.kind === "module") source = executableSource(captured);
-        else assets.set(file.path, captured);
+        if (file.kind === "module") {
+          moduleBytes = captured;
+          source = executableSource(captured);
+        } else assets.set(file.path, captured);
       }
-      if (source === undefined) throw new ArtifactError("artifact.manifest", "Executable entry is absent");
+      if (source === undefined || moduleBytes === undefined) throw new ArtifactError("artifact.manifest", "Executable entry is absent");
       await assertStagingEntries(directory, stagingFiles);
       const facts: VerifiedArtifactFacts = Object.freeze({
         repository: request.repository, digest: request.digest,
@@ -143,7 +146,7 @@ export function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArti
         ...request.expected, entry: manifest.entry, files: manifest.files,
         signatureProfile: "cosign-direct-key", executableProfile: "self-contained-esm-v1",
       });
-      return createVerifiedArtifact(facts, source, assets);
+      return createVerifiedArtifact(facts, source, assets, moduleBytes);
     }).catch((error: unknown) => {
       if (error instanceof ArtifactError) throw error;
       throw new ArtifactError("artifact.staging", "Artifact staging did not complete successfully");

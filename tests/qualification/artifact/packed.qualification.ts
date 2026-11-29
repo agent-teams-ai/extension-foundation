@@ -8,12 +8,14 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createRegistryFixture, type SignedFixture } from "./registry-fixture.ts";
 import { installConsumer } from "./install-consumer.ts";
+import { qualifyContentTransfer } from "./content-transfer.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const source = `globalThis.efArtifactWitness.evaluations++;
+const source = `\uFEFF// Original UTF-8: Привет Мир 🚀
+globalThis.efArtifactWitness.evaluations++;
 export function publish(title) {
   globalThis.efArtifactWitness.effects++;
   return { title, slug: title.toLowerCase().replaceAll(" ", "-") };
@@ -131,8 +133,10 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   await mkdir(stagingRoot);
   await symlink(stagingRoot, symlinkStagingRoot, "dir");
   await copyFile(join(repository, "tests", "fixtures", "packaged-artifact", "consumer.ts"), join(directory, "consumer.ts"));
+  await copyFile(join(repository, "tests", "fixtures", "packaged-artifact", "content-copy.ts"), join(directory, "content-copy.ts"));
+  await copyFile(join(repository, "tests", "qualification", "artifact", "content-recipient.ts"), join(directory, "content-recipient.ts"));
   const inputs = { tools: { oras: tools.oras, cosign: tools.cosign }, stagingRoot, symlinkStagingRoot,
-    originalModuleBlob: await registry.moduleBlob(good), good, failures };
+    originalModuleBlob: await registry.moduleBlob(good), expectedModuleBytes: [...Buffer.from(source, "utf8")], good, failures };
   await writeFile(join(directory, "inputs.ts"), 'import type { FixtureInputs } from "./consumer.js";\nexport const inputs = '
     + JSON.stringify(inputs, null, 2) + " satisfies FixtureInputs;\n");
   await writeFile(join(directory, "tsconfig.json"), JSON.stringify({
@@ -140,7 +144,7 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
       target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2024"], types: ["node"],
       strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true,
       skipLibCheck: false, noEmitOnError: true, declaration: true, outDir: "output",
-    }, files: ["consumer.ts", "inputs.ts"],
+    }, files: ["consumer.ts", "inputs.ts", "content-copy.ts", "content-recipient.ts"],
   }, null, 2));
   await installConsumer(repository, directory, archive, types.version, join(temporary, "pnpm-metadata-cache"), pnpm);
   const compile = await runFile(execPath, [compiler, "--project", "tsconfig.json", "--listFiles", "--pretty", "false"],
@@ -148,6 +152,9 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   const files = compile.stdout.trim().split(/\r?\n/u);
   assert.ok(files.some(file => file.includes("@extension-foundation") && file.endsWith("index.d.ts")), "Installed declarations must be actual compiler inputs");
   assert.ok(files.every(file => !file.includes(`${sep}packages${sep}node-artifact${sep}src${sep}`)), "No provider checkout source may satisfy the external consumer");
+  assert.ok(["content-copy.ts", "content-recipient.ts"].every(name => files.includes(join(directory, name))),
+    "Both transfer fixtures must be actual inputs to the strict external compiler");
+  const transfer = await qualifyContentTransfer(directory);
   const execution = await runFile(execPath, ["--input-type=module", "-e",
     'import { observe } from "./output/consumer.js"; import { inputs } from "./output/inputs.js"; console.log(JSON.stringify(await observe(inputs)));'],
   { cwd: directory, timeout: 120_000, maxBuffer: 1024 * 1024 });
@@ -180,5 +187,6 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
     await mkdir(env.EF_QUALIFICATION_ARTIFACT_DIR, { recursive: true });
     await copyFile(archive, join(env.EF_QUALIFICATION_ARTIFACT_DIR, "extension-foundation-node-artifact-0.0.0.tgz"), constants.COPYFILE_EXCL);
   }
+  context.diagnostic(`captured-content transfer ${JSON.stringify(transfer)}`);
   context.diagnostic(`node-artifact archive ${archiveDigest}; TypeScript ${metadata.version}; ORAS ${releases.oras.version}; Cosign ${releases.cosign.version}; Distribution ${releases.registry.version}; ${failures.length} genuine signed/transport rejection cases passed`);
 });
