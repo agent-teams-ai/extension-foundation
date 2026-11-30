@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "currentRevision": "c74e66d806850b09eed58d10fa6c2a83abf31567",
-  "currentTree": "9eaf61d9573979735f586f937914565e9b88477a",
+  "currentRevision": "ee03e3d99987916343bfbef419eaf0b142bc4545",
+  "currentTree": "eadca5af7152093884b2c04fdf7559cebf45f59e",
   "authorityRevision": "1784dbe5fcf41e1f3329e8aa0c563fc4346f7f4b",
-  "note": "Bound to exact live PR70 HEAD/tree and current protected Central main for one published corrective restore. This is diagnostic restoration evidence only; it does not claim H1, H2, H3, enrollment, qualification, or merge."
+  "note": "Prepared only. Publish to the operational branch strictly after successful exact-current H1, with live PR70 HEAD/tree, protected Central Q and original P reverified. This is a corrective diagnostic inverse, not H1/H2/H3 acceptance."
 }
