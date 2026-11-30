@@ -1,0 +1,106 @@
+name: EF70 anonymous protected-authority read diagnostic
+
+on:
+  push:
+    branches: [prep/ef70-anonymous-authority-probe-20261130]
+
+permissions:
+  contents: read
+
+jobs:
+  authority-probe:
+    if: ${{ github.repository == 'agent-teams-ai/extension-foundation' && github.repository_id == '1333298097' && github.event_name == 'push' && github.ref == 'refs/heads/prep/ef70-anonymous-authority-probe-20261130' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "24.22.3" }
+      - name: Observe the original read-only anonymous GitHub authority route
+        env:
+          EF70_SELECTED_CENTRAL_SHA: "6621fe57f25f4fbb44afb81733b6edaba2495832"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(node --version)" = "v24.22.3"
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { writeFileSync } from "node:fs";
+          import { join } from "node:path";
+          const q = process.env.EF70_SELECTED_CENTRAL_SHA;
+          assert.match(q, /^[a-f0-9]{40}$/);
+          const root = "https://api.github.com/repos/agent-teams-ai/.github";
+          const checks = [
+            { id: "commits-main", url: root + "/commits/main", acceptsJson: true },
+            { id: "registry", url: "https://raw.githubusercontent.com/agent-teams-ai/.github/" + q + "/governance/docs-qualified-cohorts.json", acceptsJson: false },
+            { id: "protected-main", url: root + "/branches/main", acceptsJson: true },
+          ];
+          const results = [];
+          for (const { id, url, acceptsJson } of checks) {
+            try {
+              const response = await fetch(url, {
+                headers: {
+                  Accept: id === "registry" ? "application/json" : "application/vnd.github+json",
+                  "User-Agent": "agent-teams-docs",
+                },
+                redirect: "error",
+                signal: AbortSignal.timeout(20000),
+              });
+              const h = response.headers;
+              const observation = {
+                id,
+                status: response.status,
+                "x-ratelimit-remaining": h.get("x-ratelimit-remaining"),
+                "x-ratelimit-reset": h.get("x-ratelimit-reset"),
+                "x-ratelimit-resource": h.get("x-ratelimit-resource"),
+                "retry-after": h.has("retry-after") ? "present" : "absent",
+                "x-github-request-id": h.get("x-github-request-id"),
+                revisionMatch: null,
+                protected: null,
+              };
+              if (response.ok && acceptsJson) {
+                const length = Number(h.get("content-length") ?? "0");
+                assert(Number.isFinite(length) && length <= 1024 * 1024);
+                const data = await response.text();
+                assert(Buffer.byteLength(data) <= 1024 * 1024);
+                const record = JSON.parse(data);
+                const actual = id === "commits-main" ? record.sha : record.commit?.sha;
+                observation.revisionMatch = actual === q;
+                if (id === "protected-main") observation.protected = record.protected === true;
+              } else {
+                await response.body?.cancel();
+              }
+              results.push(observation);
+            } catch (error) {
+              results.push({id, transportError: error?.name === "TimeoutError" ? "timeout" : "transport", status: null});
+            }
+          }
+          const report = {
+            schemaVersion: 1,
+            scope: "Anonymous read-only endpoint observation only; no authority acceptance, mutation, reservation, retry or H1/H2/H3 proof",
+            selectedCentral: q,
+            sourceRevision: process.env.GITHUB_SHA,
+            node: process.version,
+            credentialsSupplied: false,
+            results,
+          };
+          const out = join(process.env.RUNNER_TEMP, "ef70-anonymous-authority-probe.json");
+          writeFileSync(out, JSON.stringify(report, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+          console.log(JSON.stringify(report));
+          assert.equal(results.length, 3);
+          for (const check of results) assert.equal(check.status, 200, "Current anonymous authority read failed at " + check.id);
+          assert.equal(results[0].revisionMatch, true, "Protected main advanced or revision differs");
+          assert.equal(results[2].revisionMatch, true, "Protected main revision differs");
+          assert.equal(results[2].protected, true, "Protected main is not admitted");
+          JS
+      - name: Retain bounded original read-only observation
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ef70-anonymous-authority-probe-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ef70-anonymous-authority-probe.json
+          if-no-files-found: warn
+          retention-days: 14
