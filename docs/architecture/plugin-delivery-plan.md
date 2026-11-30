@@ -426,6 +426,7 @@ from another plugin.
 
 Use one base plugin A, extension plugin B, optional integration C and unrelated
 plugin D in one independently wired Host. Prove:
+
 1. B consumes A's separate public contract package and requires A's artifact
    only where the runtime extension point needs it.
 2. A's private implementation can change without breaking B when the public
@@ -449,6 +450,7 @@ manager, installer, event bus or updater.
 #### Cost and confidence
 
 The earlier estimate for one representative Host remains provisional:
+
 - Artifact metadata + bounded exact-lock resolver adapter: 250–600 production
   LOC and 500–1,000 test LOC.
 - Add-only extension-point contract/adapter: 200–450 production LOC and
