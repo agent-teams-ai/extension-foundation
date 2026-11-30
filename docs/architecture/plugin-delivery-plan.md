@@ -189,7 +189,7 @@ a separate identity/state/isolation proof rather than accidental duplication.
 A plugin dependency does **not** inherit another plugin's grants. Every artifact
 is independently verified/admitted; each plugin receives only its own
 Host-approved capabilities. A transitive dependency cannot silently acquire
-credentials or authority from its depender. Dependency resolution is not user
+credentials or authority from its dependent plugin. Dependency resolution is not user
 consent.
 
 #### Recommended extension semantics
