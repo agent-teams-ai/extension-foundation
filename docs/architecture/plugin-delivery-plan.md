@@ -501,7 +501,7 @@ Keep separate contract/implementation packages at the independently consumed
 public or replaceable module/plugin boundary, including a static provider
 with independent consumers. For a cohesive internal feature with the same
 dependency, release and lifecycle boundary and no independent contract-only
-consumer, one package with explicit public subpaths or private types is
+consumer, one package with explicit public subpath exports or private types is
 sufficient unless its accepted local profile requires more. This is a
 scope clarification, not permission to weaken adopted CMS/FMS requirements.
 A package split is not a separate repository, separate release pipeline or
@@ -631,7 +631,7 @@ facts: decision status, evidence class and execution status.
 The [PF-03 executed finite counterexample](https://github.com/agent-teams-ai/engineering-research/blob/881a2279c8e0fd617d951c33d2771cae8d847acf/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#pf-03-evidence-update--newest-first-is-not-a-complete-resolver)
 passed 3/3 assertions with npm's local SemVer library. The newest A version
 and the selected B require incompatible C versions, but a lower A version
-gives one valid lock; a tighter root range gives genuine unsatisfiability.
+gives one valid lock; a tighter root range gives a genuine absence of compatible versions.
 Use that independent example in the actual planner tests; the spike does
 not qualify EF or select a solver. Follow the current
 [research PR](https://github.com/agent-teams-ai/engineering-research/pull/34)
