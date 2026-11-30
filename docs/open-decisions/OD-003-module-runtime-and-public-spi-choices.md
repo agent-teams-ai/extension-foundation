@@ -1128,3 +1128,39 @@ Owner choices still to accept:
 This entry records the recommendation and work plan only. It does not amend
 accepted ADRs, publish a manifest schema/SPI, change Get Modular APIs, or
 authorize a production resolver before the applicable owner decision.
+
+## Owner-confirmed contract-first authoring and ecosystem scale, 2026-11-30
+
+The owner confirms the previous package-management reuse and tiered extension
+direction, and requires separate packages for contracts and implementations
+of independently consumable modules and plugins. Target scale is 10–100
+million LOC across projects and a catalog of 10,000–100,000 plugins. This
+is a long-term design envelope, not an installed/active count, throughput
+guarantee or mandate to implement every future profile now.
+
+Record the authoring standard and early safeguards in the maintained
+[Plugin Delivery Plan](../architecture/plugin-delivery-plan.md#owner-confirmed-direction-and-scale-safeguards-2026-11-30).
+The owner direction is settled; the specific public SPI/admission, version
+support policy, artifact metadata, constraint solver and runtime remain
+subject to existing accepted decisions and explicit scoped qualification.
+Do not rewrite an immutable ADR/FMS or automatically migrate unrelated
+modules. For the prior choices use one version per plugin ID per installation
+scope, Configure + Add first and exact artifact lock as initial
+recommendations; the broader direction does not approve arbitrary replacement,
+unqualified side-by-side versions or a new generic package manager.
+
+Before dependent public implementation, preserve independent semantic
+contract identity/ownership, explicit package exports, implementation-free
+contract dependency closure, public behavior/compatibility, state revision,
+target artifact identity, profile and authority boundaries. A contract
+package is not a second Host or a transport DTO in the domain layer.
+
+The next decision packet must distinguish a bounded planner's supported
+constraint set from general solving, conflict from unsupported/timeout,
+metadata catalog size from installation size, and artifact selection from
+authorization. Compare a reusable solver if a valid graph cannot be
+handled by the bounded profile. For concrete rejection/qualification order
+and provisional scale probes use the linked plan, not another roadmap.
+Owner-approved design direction does not prove implementation, release,
+security isolation or capacity.
+
