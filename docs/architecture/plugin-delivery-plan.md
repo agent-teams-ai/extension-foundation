@@ -263,10 +263,10 @@ GM/EF/LMU mechanisms; they are not additive to the existing E0–E6 budget.
 
 | Slice | Reliability | Confidence | Complexity | Production LOC | Test LOC |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Artifact dependency metadata + exact resolved lock adapter | 9/8 | 5/10 | 250–600 | 500–1,000 |
-| Public extension-point contract + add-only composition | 9/8 | 4/10 | 200–450 | 350–700 |
-| Decorator/replace semantics after first real consumer | 8/7 | 6/10 | 200–500 | 400–800 |
-| Host adapter from verified artifact contributions to GM/Host graph | 9/8 | 5/10 | 150–350 | 300–600 |
+| Artifact dependency metadata + exact resolved lock adapter | 9 | 8 | 5 | 250–600 | 500–1,000 |
+| Public extension-point contract + add-only composition | 9 | 8 | 4 | 200–450 | 350–700 |
+| Decorator/replace semantics after first real consumer | 8 | 7 | 6 | 200–500 | 400–800 |
+| Host adapter from verified artifact contributions to GM/Host graph | 9 | 8 | 5 | 150–350 | 300–600 |
 
 **Recommended order:** first settle the semantic contract and one fixture;
 then add required/optional/peer/bundle resolution plus add-only extension
