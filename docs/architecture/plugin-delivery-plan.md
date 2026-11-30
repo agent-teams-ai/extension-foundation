@@ -465,6 +465,175 @@ research, sources, trade-offs and anti-patterns are recorded in the linked
 Engineering Research study. This section does not amend accepted ADRs or
 authorize implementation by itself.
 
+### Owner-confirmed direction and scale safeguards, 2026-11-30
+
+The owner confirms the dependency/composition direction above and explicitly
+requires separate contract and implementation packages for independently
+consumable plugins and modules, with maintained authoring best practices.
+Design for a 10–100 million LOC multi-repository ecosystem and a catalog of
+10,000–100,000 independently authored plugins. Catalog population, installed
+scope, active execution, concurrent work and number of tenants are different
+dimensions; these figures are design targets, not supported capacity.
+
+The first useful profile remains static/headless where possible, Configure +
+Add for contributions, an exact artifact lock, explicit Host provider selection
+and no inherited authority. Do not implement the stronger profiles merely to
+anticipate the catalog size. The exact versioned schema, public SPI, runtime
+selection, compatibility window and publication/admission decisions remain
+with their accepted owners. The [145-round study](https://github.com/agent-teams-ai/engineering-research/blob/7d433b0f4b212d443b3dfe33b7fe43ed64ee5382/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#sixth-research-campaign--irreversible-contracts-and-failure-at-ecosystem-scale-rounds-116145)
+records 30 additional research lenses and their counterexamples.
+
+#### Contract-first authoring profile
+
+A new independently composable module/plugin has separately addressable
+contract and implementation packages, not merely two source folders or barrel
+exports in one runtime package. A package boundary need not be a separate
+repository, process, database, or independent release pipeline. The same
+workspace may contain both. Keep ordinary private functions and cohesive
+feature slices inside their actual module; do not split every interface or
+endpoint into a package. Preserve the existing Feature Module Standard (FMS)
+and repository admission rules. A changed immutable standard requires its
+own successor/adoption; no unrelated legacy migration is assigned.
+
+Use the following division of responsibility. Package names are illustrative,
+not a newly approved naming scheme or manifest format.
+
+| Surface | Responsibility | Dependency direction |
+| --- | --- | --- |
+| Contract package | Owner-scoped capability and extension-point identity, public semantic inputs/results/errors, stability, relevant schemas and behavioral semantics | No implementation, composition engine, product-private domain, UI, or infrastructure SDK imports; narrow owned public contracts only |
+| Implementation package | Portable behavior, feature-private domain/application ports, implementation factories and actual effects through injected ports | Implements the public contract through explicit mapping where necessary; never the reverse |
+| Optional adapter package | Host assembly, transport, persistence, renderer or target-specific integration | Depends on the applicable contract and implementation/Host boundary; optional for ordinary headless consumers |
+| Testing surface | Independent expected cases, negative cases, contract fixtures and conformance | Separate testing entrypoint or package when justified; no test framework in the production contract closure |
+| Installed plugin artifact | Declared contributions and exact executable artifact identity, target, dependency and evidence metadata | Uses EF/Host admission and GM/LMU only at their proper seams; not an npm contract dependency |
+
+A public semantic contract is not automatically a wire schema. At a transport
+boundary, keep outer DTOs distinct from domain/application models and map them
+in adapters under FMS. Pure static use need not pay for serialization or a
+registry lookup. Contract packages may export inert runtime validators or
+identifiers; importing one must not acquire resources, register effects,
+initialize a Host, load an implementation, or grant permissions. Do not use
+JavaScript class, Symbol or singleton identity across independent package
+copies, realms or artifacts as the public identity. Use explicit scoped IDs,
+and record the version relationship at the real crossing seam.
+
+Every public contract needs an owner, declared exports, version/stability
+policy, and meaningful compatibility definition. Document behavior where
+callers can rely on it: default values, ordering, cardinality, nullability,
+errors, cancellation, timeouts, retry safety, state/effect ownership,
+authorization, privacy, limits, and delivery semantics as applicable. Public
+semantic API, artifact, supported Host API, state/schema revision, generation,
+configuration and invocation identities must remain distinguishable.
+Do not require these fields for a private pure helper. Preserve the accepted
+MVP/release policy and actual existing commitments; do not silently introduce
+a fixed support period before the owner selects one.
+
+Use explicit package exports and prohibit cross-module deep imports. Qualify
+the built package with an external consumer that sees no workspace aliases,
+source checkout or foreign private implementation. An ordinary consumer of
+the contracts must not install the implementation transitively. Independently
+built implementations must satisfy the same meaningful behavioral and negative
+contract cases. Separate compile checks, API surface review, schema checks,
+behavior, and actual security/Host evidence. Reuse existing FMS/CMS/Foundation
+checks and test runners; evaluate declaration-diff tooling against the pinned
+TypeScript toolchain rather than introducing a second checker. No Go or other
+upstream toolchain migration follows from this direction.
+
+At first stable publication, declare supported consumer/Host ranges,
+deprecation, remediation and compatibility tests. Preserve old supported
+readers and data where promised; never reuse retired persisted identities.
+Strict admission/authority inputs and additive public outputs require distinct
+unknown-field policies. A successful typecheck or unchanged SemVer is not
+proof of behavior compatibility. State migration remains the data owner's
+decision; LMU coordinates the qualified operation and recovery, not a second
+state writer. No indefinite compatibility shim or speculative v2 package.
+
+#### Scale pre-mortem and earliest irreversible boundaries
+
+| Failure after widespread authoring | Establish before public exposure | Later, only if measured or required |
+| --- | --- | --- |
+| Mega-contract SDK, cyclic contracts, accidental API exports | Narrow semantic owner, curated exports, explicit dependency closure and negative import checks | Automated cross-catalog compatibility reporting |
+| Version lock fails or greedy newest selection rejects a solvable graph | Explicit bounded constraint model, deterministic selection, frozen metadata and exact digests, reasons and independent oracle | Reusable general solver engine if bounded first profile is insufficient |
+| Popular dependency changes affect thousands of plugins | Exact requirement/provider distinction, scoped reverse closure, reproducible impact plan, stable behavior contracts | Incremental indexing and cohort rollout when qualified |
+| Mutating plugins interfere or stall Host | Add-only baseline, explicit slot identity/cardinality, no ambient mutation, receiver checks, classified failure/deadline behavior | Owner-declared Decorate/Replace and interaction tests |
+| UI and runtime lock authoring to one platform | Headless API, optional adapters, selected target artifacts and trust profile | Additional renderer, IPC, Wasm or language adapters |
+| Hot reload corrupts state or silently changes active work | Durable state owner, explicit version/generation/effect identities and recovery boundary | Qualified LMU profiles; no promise every module can be hot-unloaded |
+| Catalog and governance become operational bottlenecks | Metadata-only planning, scopes, reproducible evidence, bounded diagnostics, simple local static use | Large catalog indexes, self-service dashboard and graph-aware troubleshooting |
+
+The first dependency planner must not claim full general SemVer solving if its
+constraint subset is narrower. A parser only validates ranges. A greedy
+latest-version selection is insufficient for a graph with compatible lower
+choices. Test the satisfiable diamond, unsatisfiable diamond, greedy-failure
+diamond and forbidden runtime cycle. If the first profile does not support
+branching, reject the unsupported constraint/profile before evaluation, not
+as a proven unsatisfiable graph. Distinguish genuine conflicts from metadata
+unavailability, unsupported requirements and exhausted planning budgets.
+Reuse existing libraries and compare a maintained solver (for example PubGrub)
+only when the bounded profile warrants it; no new solver dependency is selected
+here. One selected version per plugin identity per installation scope remains
+the initial recommendation. Keep version, target variant, provider and scope
+identities distinct so future side-by-side versions can be qualified without
+pretending that the current state/authority model already supports them.
+
+Keep planning deterministic over explicit metadata snapshot, policy revision,
+Host capabilities, desired installation and prior lock. Runtime never
+re-resolves the lock. Bound explored candidates, metadata bytes, memory,
+elapsed work and diagnostic size; a resource stop must have no partial
+installation or execution. Preflight dependent impact and permissions
+separately. Reverse dependency indices and memoization are implementation
+choices; verify incremental output against full recomputation before skipping
+required work. Do not scan or activate every catalog plugin on startup.
+
+#### Qualification and implementation ordering
+
+Extend existing E0–E6 fixtures and admission, not a second roadmap or gate.
+
+1. E0: approve scoped contract/implementation boundaries, actual owners,
+   supported profile and the minimum identity/compatibility/state semantics.
+   Define the A/B/C/D fixture and rejecting observations before code.
+2. E1/E2: qualify packed contract-only consumer, separate implementation,
+   private import rejection, declarations/exports, alternative implementation
+   and old consumer behavior against a compatible revision. Demonstrate that
+   independent implementations conform rather than merely sharing a mock.
+3. E2/E3: prove artifact versus build dependencies, exact deterministic lock,
+   required/optional/peer/bundle meanings, conflict/unsupported/budget reasons,
+   variant identity and no code evaluation until admission. Reuse existing
+   GM composition fixtures instead of reimplementing them.
+4. E3/E4/E5: integrate the already planned Host admission, authorization,
+   contribution activation, affected update/removal, state custody, cleanup and
+   restart/rollback evidence. Show unrelated D remains unaffected.
+5. E6: qualify only advertised independent Host, runtime/trust, compatibility
+   and optional UI/live profiles. Public SPI remains subject to accepted
+   independent-implementation and admission rules.
+
+After the first useful slice, measure synthetic catalogs at 10k and 100k
+entries, and independent installed graphs at 10, 100 and 1,000 plugins; include
+deep, wide, sparse, shared-diamond, adversarial branching and hub topologies.
+Measure cold/warm plan, p95 under declared load, memory, metadata requests,
+affected closure, diagnostics, activation and cleanup. Compare incremental
+and full results. Record hardware, fixture distribution and the boundary
+between metadata and executable tests. These are candidate qualification tiers,
+not verified capacity or fixed SLOs. Establish real numerical budgets from
+baseline evidence before promising them.
+
+Maintain this authoring profile with versioned runnable examples and a
+short developer checklist in the existing owner documentation. Changes to
+public contracts need compatibility assessment, migration notes where
+applicable and rejecting cases; update examples with the change. Common
+organization guidance belongs in the existing Engineering Quality Standard
+and evolution-readiness route; EF owns the installed-extension specifics,
+feature owners own semantic contracts and state, and Engineering Foundation
+owns reusable development-only checks. No new portal, global registry,
+universal SDK, test engine, release train or mandatory runtime is selected.
+
+The incremental qualification effort above the prior A/B/C/D estimate is
+provisionally 150–400 production LOC for narrow contract/boundary adapters
+and 300–900 test LOC, plus a 200–600 LOC synthetic graph harness only when
+the first planner exists. These are planning ranges, not a full solver or
+platform budget. Complexity 7/10, target reliability 9/10, confidence 9/10
+for the direction; actual reliability and scale remain unqualified. The
+larger solver, custom UI isolation and live-replacement profiles keep their
+separate owner estimates.
+
 ### Intended consumers and acceptance
 
 Before implementation, record concrete scope for Runtime v3, Orchestrator, Platform, a future frontend host and an independent external library consumer as applicable. Use small real seams and independent fixtures, not full applications as incubators. Prove neutral dependency closure and packed imports, different consumer-defined contribution schemas, no execution on discovery, denial before protected effects, generation/custody failure cases, and the chosen replacement profiles. Keep actual adoption separate from intended coverage. Stabilization/publication still requires the accepted independent implementation and conformance floor. Resolve the specific ADR-0015/OD-003 admission delta before production code; do not silently reinterpret immutable decisions or start a competing lifecycle library.
