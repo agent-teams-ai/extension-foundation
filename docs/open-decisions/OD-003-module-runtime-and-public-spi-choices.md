@@ -1039,3 +1039,93 @@ registry is authorized. The exact manifest field names, SemVer policy, bundle
 semantics, multi-version support and whether decorate/replace belong in the
 first public contract remain unresolved until the independent fixture results
 and an owner decision are recorded.
+
+
+## Owner-requested package manager reuse and customization review, 2026-11-30
+
+**Status: recommended direction, still an open owner decision.** The
+[115-round research corpus](https://github.com/agent-teams-ai/engineering-research/blob/d91d4a5c6061e27ab84be1fa5d394f9f4b7d9a03/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md)
+adds 20 focused rounds on Backstage, npm/pnpm, OCI/ORAS, Cosign/TUF, SemVer,
+Cargo, Bazel, OSGi, Eclipse p2, extension-point semantics, Module Federation,
+SBOM/provenance and supply-chain governance.
+
+### Recommended package-management decision
+
+Do **not** build a bespoke package manager or registry.
+
+- Preserve accepted [ADR-0002](../decisions/0002-oci-oras-and-cosign-distribution-baseline.md):
+  OCI Distribution + ORAS, GHCR and Harbor, Cosign, immutable digests.
+- Preserve accepted [ADR-0003](../decisions/0003-postgresql-canonical-catalog-state-and-signed-snapshots.md):
+  PostgreSQL canonical catalog state, immutable signed snapshots, OCI stores bytes.
+- Continue using pnpm/npm for source/build dependencies and published contract/SDK
+  packages. Do not use npm Arborist or pnpm lockfiles as the runtime plugin lock.
+- Reuse a maintained SemVer implementation, Cosign/SLSA provenance, CycloneDX
+  or SPDX SBOMs, existing vulnerability scanners and dependency review.
+- Evaluate TUF for catalog/update metadata freshness, rollback/freeze and
+  delegated trust only where the concrete threat model requires it. TUF and
+  Cosign solve complementary problems.
+- Build only a bounded EF/Host dependency planner that emits a versioned lock
+  of exact plugin identities, versions, publisher/source identities, contract
+  revisions and OCI digests. It does not own blob transport, signatures,
+  catalog canonical state, activation, grants or runtime lifecycle.
+- A thin product CLI/API can provide search, inspect, add, update, remove, list,
+  why, lock diff, verify and doctor. It is a facade over existing owners, not
+  a second package-management service.
+
+The package resolver should begin with one selected version per plugin identity
+per Host scope, declared compatibility ranges resolved once to exact digests,
+and fail-closed cycle/conflict/unsupported-contract diagnostics before code
+evaluation. Do not use latest-wins, install-order selection, arbitrary OSGi
+filters, or a general SAT solver before a real consumer proves the need.
+
+### Recommended customization decision
+
+Use **tiered, owner-governed extensibility**: broad composability through
+explicit contracts, not arbitrary mutation. This is a refined hybrid direction,
+not a first-party trust bypass.
+
+| Tier | Operation | Initial policy |
+| --- | --- | --- |
+| Configure | Declarative configuration | Supported |
+| Add | Typed contribution to an owner-published slot | First public customization operation |
+| Observe | Read-only lifecycle/telemetry hook | Only where needed; cannot suppress effects |
+| Decorate | Typed transforming pipeline | Opt-in later, explicit ordering/errors/cancellation |
+| Replace | Owner-declared replaceable singleton | Opt-in later, Host explicitly selects one |
+| Custom UI | Arbitrary renderer contribution | Separate isolated UI profile |
+
+Any publisher may use a public extension point subject to the same artifact,
+compatibility, Host and capability policies. Trust tier selects execution
+isolation and installation policy; it does not grant business permissions.
+Internal/private extension points may be more specialized but remain explicitly
+owned. Arbitrary monkey-patching, private implementation imports, a universal
+mutable service bag and last-installed-wins remain rejected.
+
+Backstage is a developer-portal platform with a useful plugin architecture,
+not a neutral GM replacement. Its strongest transferable lessons are separate
+public contract packages, small extension points, modules that extend through
+those contracts, and additions-only APIs where uninstall removes the contribution.
+Its one-target/same-backend module restriction is a Backstage-specific constraint,
+not a universal rule for our product Hosts.
+
+### First qualification and unresolved choices
+
+Use one base plugin A, extension B, optional integration C and unrelated D.
+Prove required/optional/peer/bundle semantics, public contract separation,
+add-only extension, version lock and cycle/conflict rejection, no permission
+inheritance, update impact, required-dependent removal refusal and unrelated
+plugin survival. Add one Decorate or Replace case only if a real consumer needs it.
+
+Owner choices still to accept:
+1. The first runtime lock is one version per plugin identity per Host scope
+   (recommended) or explicitly supports side-by-side versions.
+2. The first public customization profile is Configure + Add, with read-only
+   Observe only where needed (recommended), or includes Decorate/Replace now.
+3. A compatibility range is resolved once to exact OCI digests (recommended);
+   no runtime re-resolution.
+4. TUF is a later threat-driven addition, not a prerequisite to start the first
+   artifact/extension fixture.
+
+This entry records the recommendation and work plan only. It does not amend
+accepted ADRs, publish a manifest schema/SPI, change Get Modular APIs, or
+authorize a production resolver before the applicable owner decision.
+
