@@ -1172,7 +1172,7 @@ The [delivery plan](../architecture/plugin-delivery-plan.md#contract-first-autho
 now records the recommendation and the limited executed package experiment.
 Retain separate packages at genuinely independent public/module/plugin
 boundaries; allow a cohesive internal same-release module to use explicit
-subpaths where no independent contract-only installation is needed and the
+subpath exports where no independent contract-only installation is needed and the
 accepted local profile permits it. Do not infer a change to adopted GM CMS
 rules or publish a weaker stable SPI. The actual pinned TS7/pnpm/bundler
 and packed declaration comparison remains open. The
