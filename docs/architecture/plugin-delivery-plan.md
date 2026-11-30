@@ -628,6 +628,15 @@ facts: decision status, evidence class and execution status.
 | P1 — next applicable foundation evidence | PF-07–11: independent packed author task, actual Headless/UI, installed lifecycle, selected isolated profile and real build/authoring measurements | Reuse existing owner-qualified slices; strategic Browser/Desktop/untrusted targets remain planned, not universally blocking static authoring |
 | P2 — after concrete demand | PF-12–15: Decorate/Replace, multi-version graph, solver expansion, index optimization and scaled support | Trigger on an actual owner extension point, unrepresentable valid graph, measured bottleneck or support burden; no new universal subsystem |
 
+The [PF-03 executed finite counterexample](https://github.com/agent-teams-ai/engineering-research/blob/881a2279c8e0fd617d951c33d2771cae8d847acf/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#pf-03-evidence-update--newest-first-is-not-a-complete-resolver)
+passed 3/3 assertions with npm's local SemVer library. The newest A version
+and the selected B require incompatible C versions, but a lower A version
+gives one valid lock; a tighter root range gives genuine unsatisfiability.
+Use that independent example in the actual planner tests; the spike does
+not qualify EF or select a solver. Follow the current
+[research PR](https://github.com/agent-teams-ai/engineering-research/pull/34)
+for successor evidence; the pinned links preserve the exact observations.
+
 When new research or a spike changes a claim, update the PF row and the
 applicable owner decision/plan; retain exact old evidence. For current
 GM/EF/LMU work consult the owner ledger before opening implementation.
