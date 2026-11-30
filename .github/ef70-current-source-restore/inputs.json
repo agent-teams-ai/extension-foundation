@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "currentRevision": "ee03e3d99987916343bfbef419eaf0b142bc4545",
-  "currentTree": "eadca5af7152093884b2c04fdf7559cebf45f59e",
-  "authorityRevision": "1784dbe5fcf41e1f3329e8aa0c563fc4346f7f4b",
+  "currentRevision": "4a6abaf1e18fa7a6826c443d8e74528653070ddf",
+  "currentTree": "b6cd987b8673f8d12f97a6dcbcd97178bfead28f",
+  "authorityRevision": "6621fe57f25f4fbb44afb81733b6edaba2495832",
   "note": "Prepared only. Publish to the operational branch strictly after successful exact-current H1, with live PR70 HEAD/tree, protected Central Q and original P reverified. This is a corrective diagnostic inverse, not H1/H2/H3 acceptance."
 }
