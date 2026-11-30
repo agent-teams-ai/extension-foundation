@@ -1,0 +1,77 @@
+name: EF70 corrective H2 npm11 config native regression
+
+on:
+  push:
+    branches: [prep/ef70-h2-npm11-native-check-20261130]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: ${{ github.repository == 'agent-teams-ai/extension-foundation' && github.repository_id == '1333298097' && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "26.12.1" }
+      - name: Qualify native npm 11.19.1 against exact wrapper configuration
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm install --global npm@11.19.1 --ignore-scripts --no-audit --no-fund
+          test "$(node --version)" = "v26.12.1"
+          test "$(npm --version)" = "11.19.1"
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { createHash } from "node:crypto";
+          import { spawnSync } from "node:child_process";
+          import { chmodSync, closeSync, mkdtempSync, openSync, readFileSync, statSync } from "node:fs";
+          import { tmpdir } from "node:os";
+          import { join } from "node:path";
+
+          const source = readFileSync(".github/scripts/ef70-current-source-restore.mjs");
+          const script = source.toString("utf8");
+          assert.match(script, /const userConfig = join\(roots\.root, "npm-user\.npmrc"\)/u);
+          assert.match(script, /const globalConfig = join\(roots\.root, "npm-global\.npmrc"\)/u);
+          assert.match(script, /writeFileSync\(path, "", \{ flag: "wx", mode: 0o600 \}\)/u);
+          const root = mkdtempSync(join(tmpdir(), "ef70-npm11-"));
+          chmodSync(root, 0o700);
+          const user = join(root, "npm-user.npmrc");
+          const global = join(root, "npm-global.npmrc");
+          for (const path of [user, global]) closeSync(openSync(path, "wx", 0o600));
+          assert.notEqual(statSync(user).ino, statSync(global).ino);
+          for (const path of [user, global]) {
+            const s = statSync(path);
+            assert(s.isFile() && (s.mode & 0o777) === 0o600);
+            assert.equal(s.size, 0);
+            assert.throws(() => openSync(path, "wx", 0o600), { code: "EEXIST" });
+          }
+          const clean = { ...process.env };
+          for (const key of Object.keys(clean)) {
+            if (/^npm_config_(?:userconfig|globalconfig)$/iu.test(key)) delete clean[key];
+          }
+          function check(usr, glb) {
+            return spawnSync("npm", ["config", "get", "registry"], {
+              env: { ...clean, npm_config_userconfig: usr, npm_config_globalconfig: glb },
+              encoding: "utf8", timeout: 15000, maxBuffer: 262144,
+            });
+          }
+          const original = check("/dev/null", "/dev/null");
+          assert.notEqual(original.status, 0, "The original same-file bug must reproduce");
+          assert.match(original.stderr + original.stdout, /double-loading config/u);
+          const corrected = check(user, global);
+          assert.equal(corrected.error, undefined);
+          assert.equal(corrected.status, 0, corrected.stderr);
+          assert.equal(corrected.stdout.trim(), "https://registry.npmjs.org/");
+          console.log(JSON.stringify({
+            result: "PASS", platform: process.platform, node: process.version,
+            npm: "11.19.1", sameFile: "REJECTED", separateFiles: "ACCEPTED",
+            privateFiles: true, originalWrapperSha256: createHash("sha256").update(source).digest("hex"),
+            scope: "npm configuration RED/GREEN only; not inverse-CAS, H1, H2 or H3 acceptance",
+          }));
+          JS
