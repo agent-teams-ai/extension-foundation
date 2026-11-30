@@ -1164,3 +1164,18 @@ and provisional scale probes use the linked plan, not another roadmap.
 Owner-approved design direction does not prove implementation, release,
 security isolation or capacity.
 
+### Packaging question and maintained research priorities
+
+The owner asked to compare separate packages with tree shaking and keep
+research status, priority, outstanding evidence and timing structured.
+The [delivery plan](../architecture/plugin-delivery-plan.md#contract-first-authoring-profile)
+now records the recommendation and the limited executed package experiment.
+Retain separate packages at genuinely independent public/module/plugin
+boundaries; allow a cohesive internal same-release module to use explicit
+subpaths where no independent contract-only installation is needed and the
+accepted local profile permits it. Do not infer a change to adopted GM CMS
+rules or publish a weaker stable SPI. The actual pinned TS7/pnpm/bundler
+and packed declaration comparison remains open. The
+[PF evidence register](https://github.com/agent-teams-ai/engineering-research/blob/5e12b42fd467490f799c0e11137ac29b0c38211d/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#maintained-evidence-and-priority-register-2026-11-30)
+routes first-contract, selected profile and conditional scale tests to their
+existing owners; exact scope/qualification stays in the existing plans.
