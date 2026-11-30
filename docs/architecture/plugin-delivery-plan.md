@@ -495,12 +495,41 @@ endpoint into a package. Preserve the existing Feature Module Standard (FMS)
 and repository admission rules. A changed immutable standard requires its
 own successor/adoption; no unrelated legacy migration is assigned.
 
+**Packaging clarification — tree shaking is complementary.** The owner asked
+whether unused implementation code can simply be eliminated by a bundler.
+Keep separate contract/implementation packages at the independently consumed
+public or replaceable module/plugin boundary, including a static provider
+with independent consumers. For a cohesive internal feature with the same
+dependency, release and lifecycle boundary and no independent contract-only
+consumer, one package with explicit public subpaths or private types is
+sufficient unless its accepted local profile requires more. This is a
+scope clarification, not permission to weaken adopted CMS/FMS requirements.
+A package split is not a separate repository, separate release pipeline or
+security isolation requirement.
+
+The [package-boundary spike and priority register](https://github.com/agent-teams-ai/engineering-research/blob/5e12b42fd467490f799c0e11137ac29b0c38211d/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#maintained-evidence-and-priority-register-2026-11-30)
+observed Node/npm 5/5 passing cases on local packed fixtures: a contract
+subpath avoided evaluating the implementation but did not remove the
+implementation's required dependency from npm installation. Separate
+contract packaging removed that dependency from the contract consumer.
+Tree shaking may remove unreferenced ESM code from a particular bundle;
+it cannot determine the installation closure, independent version identity
+or authorization. Do not rely on tree shaking for admission or containment.
+The target TS7, pnpm and actual selected bundler verification is still open.
+
+Preserve the adopted [GM CMS contract descriptor rules](https://github.com/agent-teams-ai/get-modular/blob/main/docs/architecture/common-assembly.md#module-packages-and-contracts):
+the narrow approved GM authoring descriptor dependency is not a product
+implementation or Host/loader dependency. Portable semantic contracts need
+not depend on a composition engine; do not add a second descriptor protocol
+or change exact current revision matching. Reuse admitted GM mechanisms
+where they apply.
+
 Use the following division of responsibility. Package names are illustrative,
 not a newly approved naming scheme or manifest format.
 
 | Surface | Responsibility | Dependency direction |
 | --- | --- | --- |
-| Contract package | Owner-scoped capability and extension-point identity, public semantic inputs/results/errors, stability, relevant schemas and behavioral semantics | No implementation, composition engine, product-private domain, UI, or infrastructure SDK imports; narrow owned public contracts only |
+| Contract package | Owner-scoped capability and extension-point identity, public semantic inputs/results/errors, stability, relevant schemas and behavioral semantics | No implementation, Host/loader, product-private domain, UI, or infrastructure SDK imports; narrow owned public contracts and admitted profile-specific descriptor authoring API only |
 | Implementation package | Portable behavior, feature-private domain/application ports, implementation factories and actual effects through injected ports | Implements the public contract through explicit mapping where necessary; never the reverse |
 | Optional adapter package | Host assembly, transport, persistence, renderer or target-specific integration | Depends on the applicable contract and implementation/Host boundary; optional for ordinary headless consumers |
 | Testing surface | Independent expected cases, negative cases, contract fixtures and conformance | Separate testing entrypoint or package when justified; no test framework in the production contract closure |
@@ -582,6 +611,29 @@ installation or execution. Preflight dependent impact and permissions
 separately. Reverse dependency indices and memoization are implementation
 choices; verify incremental output against full recomputation before skipping
 required work. Do not scan or activate every catalog plugin on startup.
+
+#### Evidence triage and conditional implementation
+
+The research register above is the maintained cross-topic evidence index
+(PF-01–PF-15). Product delivery remains in the existing E0–E6 and
+[LMU competitive plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/competitive-extension-implementation-plan.md);
+do not make a second implementation backlog or gate. Keep three distinct
+facts: decision status, evidence class and execution status.
+
+| Priority / gate | First useful work in the applicable owner scope | Stop / defer condition |
+| --- | --- | --- |
+| P0 — before first public contract | PF-01/02: separate packages or justified private subpath, stable ID and current revision semantics, packed dependency/declaration closure and behavior | No stable public SPI/admission claim until the applicable owner gate; no speculative version window |
+| P0 — before interdependent installed artifacts | PF-03/06: bounded artifact planner, exact lock and Configure + Add, explicit required/optional/peer/bundle and rejecting cases | No generic solver or mutation pipeline unless real constraints demand it; distinguish unsupported profile, conflict and resource stop |
+| P0 — before protected execution / durable mutation | PF-04/05: receiver authorization, state custody, generation, recovery and trust invariants | Do not publish an unqualified trust/continuity or rollback promise |
+| P1 — next applicable foundation evidence | PF-07–11: independent packed author task, actual Headless/UI, installed lifecycle, selected isolated profile and real build/authoring measurements | Reuse existing owner-qualified slices; strategic Browser/Desktop/untrusted targets remain planned, not universally blocking static authoring |
+| P2 — after concrete demand | PF-12–15: Decorate/Replace, multi-version graph, solver expansion, index optimization and scaled support | Trigger on an actual owner extension point, unrepresentable valid graph, measured bottleneck or support burden; no new universal subsystem |
+
+When new research or a spike changes a claim, update the PF row and the
+applicable owner decision/plan; retain exact old evidence. For current
+GM/EF/LMU work consult the owner ledger before opening implementation.
+Record independently applicable test gaps and run the smallest discriminator
+before expanding a profile. Research or a green document check is not
+implementation, qualification or new work authorization.
 
 #### Qualification and implementation ordering
 
