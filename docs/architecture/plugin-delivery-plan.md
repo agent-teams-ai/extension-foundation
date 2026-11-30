@@ -283,6 +283,186 @@ dependent production API work. This proposal does not alter accepted ADRs,
 Get Modular's current API, the public SPI evidence floor or any existing
 release/qualification gate.
 
+### Package-management reuse and tiered customization — owner review, 2026-11-30
+
+**Status: recommended target architecture, pending owner decision; not an accepted ADR,
+runtime implementation, package-manager product or public SPI.** This section
+incorporates the fifth 20-round research campaign in
+[Engineering Research #34](https://github.com/agent-teams-ai/engineering-research/pull/34)
+and preserves the accepted EF/GM/Host/LMU boundaries.
+
+#### Backstage clarification
+
+Backstage is a developer-portal platform with a substantial plugin architecture,
+not a neutral general-purpose module kernel. Its frontend plugin/extension tree
+and backend plugin/module system are useful precedents. Backend modules extend
+one target plugin through exported Extension Points and are installed in the
+same backend instance. The target plugin's extension-point contract is exported
+separately from its backend implementation package. This is a valuable pattern,
+not a model to copy as our universal runtime.
+
+#### No bespoke package manager
+
+Do not build a new artifact registry, blob protocol, signing format, package
+manager, archive format or general-purpose dependency engine.
+
+| Concern | Reuse | Our owner-specific work |
+| --- | --- | --- |
+| Source/build dependencies and SDK packages | Existing pnpm/npm workspace, package manifests and lockfiles | Keep build-time dependencies distinct from runtime plugin requirements |
+| Plugin artifact storage/transport | Accepted OCI Distribution, ORAS, GHCR and Harbor baseline (ADR-0002) | Plugin metadata profile, registry conformance and user-friendly orchestration |
+| Artifact signatures and identity | Accepted Cosign baseline | Verify the exact immutable OCI digest and approved publisher/build identity |
+| Update metadata freshness | Evaluate TUF for repository metadata rollback/freeze/delegation threats | Do not duplicate TUF unless a concrete threat-model gap remains; Cosign and TUF are complementary |
+| Version/range parsing | Maintained SemVer implementation | Plugin compatibility policy and clear diagnostics |
+| SBOM/provenance/security signals | CycloneDX/SPDX, SLSA provenance, existing vulnerability scanners, GitHub Dependency Review and OpenSSF Scorecard | Define required evidence, freshness, severity and exception policy |
+| User experience | Small product CLI/API facade | Search, inspect, add, update, remove, list, why, lock diff, verify and doctor |
+
+Do not use npm Arborist as the authoritative plugin runtime resolver: it models
+npm's logical dependency graph over a physical \`node_modules\` tree and npm
+installation semantics. Do not treat pnpm's lockfile as our plugin lock. Do not
+use Webpack Module Federation as a security boundary or plugin manager. These
+tools remain useful in their own build/frontend contexts.
+
+A small deterministic EF/Host resolver is still needed for plugin-specific
+metadata and policy. That is not a bespoke package manager: it does not store
+blobs, publish registries, invent signatures, run lifecycle scripts, install
+Node dependency trees or own product activation. It resolves a bounded graph
+and emits a versioned immutable lock containing publisher/plugin identity,
+selected version, OCI digest, contract revisions, dependency edges and target
+profile. Host owns the selected installation lock and state.
+
+#### Keep four graph domains distinct
+
+1. **Build dependency graph:** pnpm/npm dependencies used to build the plugin
+   and its contract/SDK packages.
+2. **Artifact dependency graph:** EF/Host graph of installable OCI plugin
+   artifacts and required/optional/peer/bundle relationships.
+3. **Module/capability graph:** Get Modular graph of already selected typed
+   providers, explicit required/optional/ordered-many bindings, cycles and
+   deterministic composition.
+4. **Extension contribution graph:** product-owned graph of contributions
+   attached to public extension points and their effective selection/order.
+
+Authorization is not inherited along any of these edges. It is evaluated by
+the actual product authority/receiver for the current actor, tenant, resource
+and operation. An artifact dependency, contract package, bundle or extension
+relationship never grants access to secrets or effects.
+
+#### Dependency resolution policy for the first useful profile
+
+- Authors declare tested compatibility ranges; resolution chooses exact versions
+  and immutable artifact digests. Runtime never resolves floating tags or
+  fetches "latest".
+- Use one selected version per plugin identity per Host installation scope in
+  the first profile. Side-by-side versions require explicit identity, state,
+  isolation and compatibility proof.
+- Reject missing required dependencies, cycles, conflicting constraints,
+  unsupported Host/contract revisions and invalid target profiles before
+  candidate code evaluation.
+- Optional capability absence is valid only with explicit degraded behavior;
+  it must not leave an unconditional import or undefined service.
+- Peer/Host requirements refer to a Host-supplied contract/runtime and do not
+  bundle a second Host.
+- Bundles are co-install convenience only; they do not create functional
+  dependency or authority.
+- Do not silently use latest-wins, nearest-wins or install order to resolve
+  incompatible plugin versions. Return the full conflict path and remediation.
+- Keep the first solver bounded and deterministic. OSGi's generic
+  requirement/capability model is a useful future reference, but a full
+  expression language/general SAT resolver is not justified by the first
+  consumer.
+
+#### Contract package versus runtime artifact
+
+A plugin may build against a small public contract/SDK package (types, schemas,
+identifiers, error definitions and conformance fixtures) without importing the
+target plugin's private implementation. If the target artifact must actually
+provide the runtime extension point, declare that artifact requirement
+separately. A compile-time peer dependency is not proof that the runtime
+provider is installed, compatible, active or authorized.
+
+Each extension point has one owner and a small versioned contract. Prefer
+multiple narrow extension points over one universal plugin service API.
+Contract package version, plugin artifact version, contribution contract
+revision and Host API version remain distinct identities.
+
+#### Recommended customization model: tiered, owner-governed openness
+
+The recommendation is a hybrid of controlled public contracts and progressively
+more powerful opt-in operations. It is not a first-party trust bypass.
+
+| Tier | Operation | Default contract |
+| --- | --- | --- |
+| 0 | Configure | Declarative settings/policies; no code interception |
+| 1 | Add | Default public contribution operation; multi-provider or explicit singleton slot |
+| 2 | Observe | Read-only lifecycle/telemetry hooks; cannot suppress or authorize effects |
+| 3 | Decorate | Explicit transforming pipeline with order, errors, cancellation and short-circuit semantics |
+| 4 | Replace | Explicit replaceable singleton slot selected by the Host in an immutable profile |
+| Separate profile | Arbitrary custom UI | Own renderer/sandbox/asset/lifecycle boundary; not business-code replacement |
+
+Any publisher may implement a public extension contract if it passes the same
+artifact admission, compatibility, capability and Host policy. Trust level
+selects execution isolation and installation policy; it does not grant wider
+business permissions or change the semantics of an extension point. Internal
+first-party/private extension points may be more specialized, but remain
+explicitly owner-controlled.
+
+**First implementation:** Configure + Add. Read-only Observe may be included
+only where an actual consumer needs it and ordering is unambiguous. Keep
+Decorate and Replace in the contract roadmap but do not expose them until a
+real independent consumer requires the semantics. Arbitrary monkey-patching,
+private-class imports, mutable global service bags, last-installed-wins and
+unrestricted interception remain rejected.
+
+For Decorate, define a typed pipeline and explicit ordering constraints;
+never let registration/install order become business semantics. Separate
+read-only observers from mutating decorators. A decorator cannot swallow
+authorization failures or change the authenticated actor. For Replace, the
+owner must explicitly mark a slot replaceable and the Host selects exactly one
+provider; duplicate or ambiguous replacements fail before activation. Removal
+of a contribution is Host-owned uninstall/disable, not an arbitrary API call
+from another plugin.
+
+#### Lifecycle and first qualification
+
+Use one base plugin A, extension plugin B, optional integration C and unrelated
+plugin D in one independently wired Host. Prove:
+1. B consumes A's separate public contract package and requires A's artifact
+   only where the runtime extension point needs it.
+2. A's private implementation can change without breaking B when the public
+   contract remains compatible.
+3. B adds one contribution; C is absent and B degrades explicitly; D remains
+   unaffected.
+4. A version conflict/cycle/unknown contract is refused before evaluation and
+   the exact lock is reproducible.
+5. B does not inherit A's credentials or grants; receiver denial remains final.
+6. Updating A reports affected dependents; removing A is blocked while required
+   B remains unless an explicit cascade is approved.
+7. In-flight work stays pinned to its admitted artifact/generation/effect
+   identity; LMU coordinates the supported replacement.
+8. Uninstalling B removes only B's contribution and preserves canonical user
+   data, A, C and D.
+
+Reuse current GM graph/conformance, EF artifact admission, Host authority and
+LMU lifecycle fixtures. Do not create a second resolver, registry, plugin
+manager, installer, event bus or updater.
+
+#### Cost and confidence
+
+The earlier estimate for one representative Host remains provisional:
+- Artifact metadata + bounded exact-lock resolver adapter: 250–600 production
+  LOC and 500–1,000 test LOC.
+- Add-only extension-point contract/adapter: 200–450 production LOC and
+  350–700 test LOC.
+- Decorate/Replace only after evidence: an additional 200–500 production LOC
+  and 400–800 test LOC, depending on the selected semantics.
+
+These are incremental estimates, not a complete product Host or a second
+lifecycle-engine budget. Reusing OCI/ORAS/Cosign/registry tooling means no custom
+registry, signing system or artifact store is included. The full 20-round
+research, sources, trade-offs and anti-patterns are recorded in the linked
+Engineering Research study. This section does not amend accepted ADRs or
+authorize implementation by itself.
+
 ### Intended consumers and acceptance
 
 Before implementation, record concrete scope for Runtime v3, Orchestrator, Platform, a future frontend host and an independent external library consumer as applicable. Use small real seams and independent fixtures, not full applications as incubators. Prove neutral dependency closure and packed imports, different consumer-defined contribution schemas, no execution on discovery, denial before protected effects, generation/custody failure cases, and the chosen replacement profiles. Keep actual adoption separate from intended coverage. Stabilization/publication still requires the accepted independent implementation and conformance floor. Resolve the specific ADR-0015/OD-003 admission delta before production code; do not silently reinterpret immutable decisions or start a competing lifecycle library.
