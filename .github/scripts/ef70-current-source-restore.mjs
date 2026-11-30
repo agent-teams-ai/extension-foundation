@@ -116,13 +116,23 @@ try {
   const environment = owned.observationChildEnvironment(process.env);
   for (const key of ["ACTIONS_RUNTIME_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL", "NPM_TOKEN", "NPM_AUTH_TOKEN"]) delete environment[key];
   for (const name of ["corepack-cache", "pnpm-store", "npm-cache", "tmp"]) mkdirSync(join(roots.root, name), { mode: 0o700 });
+  // npm loads user and global configuration independently; the same path is rejected.
+  // Keep both files empty, separate and private to this fresh operation root.
+  const userConfig = join(roots.root, "npm-user.npmrc");
+  const globalConfig = join(roots.root, "npm-global.npmrc");
+  for (const path of [userConfig, globalConfig]) {
+    writeFileSync(path, "", { flag: "wx", mode: 0o600 });
+  }
+  for (const key of Object.keys(environment)) {
+    if (/^npm_config_(?:userconfig|globalconfig)$/iu.test(key)) delete environment[key];
+  }
   Object.assign(environment, {
     PATH: dirname(node26) + ":" + required("PATH"),
     AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE: node24,
     AGENT_TEAMS_DOCS_UPGRADE_NODE26_EXECUTABLE: node26,
     COREPACK_HOME: join(roots.root, "corepack-cache"), pnpm_config_store_dir: join(roots.root, "pnpm-store"),
     npm_config_cache: join(roots.root, "npm-cache"), npm_config_registry: "https://registry.npmjs.org/",
-    npm_config_userconfig: "/dev/null", npm_config_globalconfig: "/dev/null", TMPDIR: join(roots.root, "tmp"),
+    npm_config_userconfig: userConfig, npm_config_globalconfig: globalConfig, TMPDIR: join(roots.root, "tmp"),
     NODE_OPTIONS: "--import=" + pathToFileURL(join(harness, "tools/ef70-managed-campaign/compiler-guard.ts")).href,
     EF70_COMPILER_GUARD_LOG: join(roots.evidenceRoot, "runtime-guard.jsonl"),
     PNPM_MAX_WORKERS: "1", GOMAXPROCS: "2", RAYON_NUM_THREADS: "2",
