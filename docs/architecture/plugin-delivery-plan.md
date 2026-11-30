@@ -515,7 +515,16 @@ contract packaging removed that dependency from the contract consumer.
 Tree shaking may remove unreferenced ESM code from a particular bundle;
 it cannot determine the installation closure, independent version identity
 or authorization. Do not rely on tree shaking for admission or containment.
-The target TS7, pnpm and actual selected bundler verification is still open.
+A [hosted synthetic follow-up](https://github.com/agent-teams-ai/engineering-research/blob/a978e81682f1221af791b4b3f1177281facb6b8f/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#hosted-follow-up--pinned-ts7-pnpm-and-representative-bundler-s) now passes
+ten cases with Node 24.22.1, pnpm 11.25.0, native TypeScript 7.0.2 and
+esbuild 0.28.1. Pure combined and split contracts produce identical
+31-byte bundles, but only the separate contract excludes the required
+implementation dependency from the installation lock. Correct side
+effects survive, an incorrect sideEffects declaration loses behavior,
+and the browser-target Node-only root fails while the contract subpath
+works. This is a bounded synthetic result; actual owner packages, selected
+product bundlers and supported runtime profiles still require their own
+qualification. It is not product UI or security evidence.
 
 Preserve the adopted [GM CMS contract descriptor rules](https://github.com/agent-teams-ai/get-modular/blob/main/docs/architecture/common-assembly.md#module-packages-and-contracts):
 the narrow approved GM authoring descriptor dependency is not a product
