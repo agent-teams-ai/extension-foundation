@@ -955,3 +955,89 @@ promised dirty-state/client-asset continuity require their own evidence.
 Record time to first useful plugin, required glue, actionable refusal messages
 and upgrade/recovery steps. A facade or preset is justified only by this
 comparison; no new universal renderer, plugin DSL or duplicate SDK is selected.
+
+
+## Owner-requested plugin dependency and non-fork extension model, 2026-11-30
+
+**Status: open design choice.** The owner is considering npm-like dependencies
+between independently authored plugins, richer dependency relationships, and
+the ability for one plugin to extend or customize another without maintaining a
+fork. The maintained [plugin delivery plan](../architecture/plugin-delivery-plan.md#plugin-dependency-and-non-fork-extension-composition--owner-discussion-2026-11-30)
+contains the proposed relationship model, owner boundaries, first qualification
+slice and estimates. This entry records the decision boundary; it does not
+accept a manifest schema, public SPI, resolver, or production API.
+
+### What is already decided
+
+- Get Modular already owns the neutral module/capability graph semantics:
+  explicit required, optional and ordered-many dependencies, provider bindings,
+  deterministic graph validation, cycle rejection and immutable plans. See
+  [Get Modular ADR-0001](https://github.com/agent-teams-ai/get-modular/blob/main/docs/decisions/0001-product-neutral-deterministic-module-composition.md)
+  and [Extension Foundation ADR-0015](../decisions/0015-authorize-get-modular-semantic-extraction.md).
+- Get Modular does not own plugin artifact identity, version resolution,
+  catalog discovery, installation, grants, activation or product extension
+  semantics. EF does not compile a second module graph. Product Hosts own
+  extension-point contracts, effective provider selection, permissions,
+  canonical state and runtime authority. LMU owns the shared replacement
+  operation and affected-generation coordination.
+- One artifact may contain several narrow contributions. A contribution is
+  not automatically a new plugin or a new runtime module. Public extension
+  points are owner-defined, typed and versioned; installation does not grant
+  permissions.
+- The owner-approved direction is composable, headless and progressively
+  complex. No global service bag, ambient container lookup, direct import of
+  private provider implementation, or install-order winner is acceptable.
+
+### Proposed model to qualify
+
+Keep artifact requirements, Host/peer capability requirements, optional
+capability integrations, co-install bundles and extension relationships as
+distinct relation types. In particular:
+
+- a functional artifact requirement must resolve and verify the required
+  immutable artifact closure;
+- a peer/Host requirement means the Host or selected provider supplies a
+  compatible contract, not that another runtime is bundled;
+- an optional integration must have an explicit degraded behavior;
+- a bundle is an install-together convenience, not a functional dependency;
+- an extension relationship targets a public extension point and declares
+  whether it adds, decorates or replaces a supported slot.
+
+Prefer add-only contributions for the first useful public profile. Decoration
+and replacement are powerful but should be opt-in contracts with deterministic
+order/cardinality and explicit Host selection. Do not promise arbitrary
+monkey-patching, class inheritance from private code or mutable global
+interception.
+
+### Alternatives
+
+| Option | Advantages | Risks / cost | Current recommendation |
+| --- | --- | --- | --- |
+| A. Required/optional/peer artifact dependencies plus owner-defined extension points | Familiar authoring, transitive composition and reuse without forks | Resolver, compatibility, uninstall and update closure need proof | Preferred target; qualify one narrow slice |
+| B. Only bundle related plugins together | Very simple installation UX | Cannot express true functional requirements or independent extensions | Insufficient as the only model; retain bundles as a separate relation |
+| C. Direct imports/monkey-patching of another plugin | Lowest initial authoring friction | Couples private implementation, breaks independent versioning and security; hidden load-order behavior | Reject |
+| D. One universal plugin inheritance/composition framework | Broad theoretical flexibility | Duplicates GM, product extension points, lifecycle and DI; high compatibility burden | Reject |
+
+### First decisions and proof
+
+1. Prove one required dependency and one optional capability dependency.
+2. Prove a plugin contributes to another plugin's public extension point
+   without depending on private implementation classes.
+3. Prove add, and only if a real consumer needs it, one explicitly declared
+   decorator or replaceable-single-provider slot.
+4. Resolve exact artifact digests from author-declared compatibility ranges;
+   reject cycles, incompatible transitive constraints and unsupported contract
+   revisions before executable evaluation.
+5. Prove permission non-inheritance, provider-update impact, required-dependent
+   removal refusal, optional degradation and preservation of in-flight work.
+6. Keep one selected version per plugin identity per Host installation scope
+   for the first profile. Side-by-side versions require a separate isolation,
+   identity and state proof.
+
+The first implementation should reuse the existing GM graph, EF artifact
+admission and LMU update fixtures. No second dependency solver or runtime
+registry is authorized. The exact manifest field names, SemVer policy, bundle
+semantics, multi-version support and whether decorate/replace belong in the
+first public contract remain unresolved until the independent fixture results
+and an owner decision are recorded.
+
