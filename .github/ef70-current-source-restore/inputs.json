@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "currentRevision": "2bd126a722b04bc5a642784dae677b2dc34ccb27",
-  "currentTree": "e44251ac90f54b87c78a344b4e411dc81f42e039",
-  "authorityRevision": "b83d72c9bf53226700e40af6a167672602390c7c",
-  "note": "Sole publisher fills actual PR70 HEAD/tree and actual protected Q after the current H1 caller is fixed. Null is deliberately non-executable."
+  "currentRevision": "c74e66d806850b09eed58d10fa6c2a83abf31567",
+  "currentTree": "9eaf61d9573979735f586f937914565e9b88477a",
+  "authorityRevision": "1784dbe5fcf41e1f3329e8aa0c563fc4346f7f4b",
+  "note": "Bound to exact live PR70 HEAD/tree and current protected Central main for one published corrective restore. This is diagnostic restoration evidence only; it does not claim H1, H2, H3, enrollment, qualification, or merge."
 }
