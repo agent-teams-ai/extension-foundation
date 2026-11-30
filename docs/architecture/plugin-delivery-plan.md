@@ -114,6 +114,175 @@ the selected scope and current LMU plan; do not budget a duplicate operation.
 
 Extensible, owner-defined typed contributions are the confirmed direction. A closed category enum and arbitrary untyped payloads are rejected counterexamples, not open alternatives. A namespaced versioned envelope remains a candidate contract shape; keep its exact schema and required/optional compatibility negotiation open in OD-003 for the selected boundary. Contribution identity and compatibility must be explicit; artifact installation does not grant an effect. Product-specific extension point semantics, trust tier, data and invocation remain at the owner. Support only the negotiated required/optional capabilities. A new independent consumer's typed contribution must not require editing the neutral core or exposing a global service bag. UI remains optional and headless behavior may also be used as an ordinary library.
 
+### Plugin dependency and non-fork extension composition — owner discussion, 2026-11-30
+
+**Status: proposed architecture to qualify; not an accepted ADR, public manifest schema,
+Get Modular API change, production dependency resolver or current release gate.**
+The owner is evaluating whether independent plugins should be able to build on,
+extend, decorate or deliberately replace other plugins without maintaining forks.
+The recommended direction is yes, through public contracts and typed extension
+points, not through direct imports of another plugin's private implementation.
+
+#### Keep four relationship types separate
+
+The word "dependency" is overloaded. Do not encode all of these as one edge:
+
+| Relationship | Meaning | Resolving/owning authority |
+| --- | --- | --- |
+| Artifact requirement | Plugin B requires an installable artifact A at a compatible version; transitive artifact closure is required to install/run B | EF verifies artifact identity, versions, provenance and immutable bytes; the product Host owns installation intent and selected lock |
+| Host/peer capability requirement | B requires a semantic capability/contract supplied by the Host or one selected provider; the provider need not be bundled into B | Product Host owns provider selection and grants; GM validates the selected module/capability graph |
+| Optional capability integration | B gains a feature when a compatible provider is present; B remains useful without it | Consumer contract defines explicit degraded behavior and reports an omission; no unsafe optional static import |
+| Bundle/co-install set | A group is suggested or installed together for convenience, but members have no functional dependency on each other | Catalog/Host owns bundle UX; each member remains independently manageable |
+| Extension relationship | B contributes to a public extension point owned by A or the product, using a declared operation such as add, decorate or replace | Extension-point owner defines semantics; product Host composes, selects and authorizes contributions |
+
+Required and extends are not synonyms. A plugin may depend on a capability
+without modifying it; another plugin may extend a public slot without importing
+the target plugin's implementation. A co-install bundle must never be treated as
+a dependency edge.
+
+#### Separate the three graphs
+
+1. **Artifact graph (EF + Host):** immutable publisher/plugin identity, compatible
+   artifact version constraints, transitive dependencies, source/provenance and
+   selected artifact digests. Resolve this graph before executable evaluation.
+2. **Module/capability graph (GM):** already-selected module declarations,
+   required/optional/ordered-many slots, explicit provider bindings, cycle and
+   compatibility validation, deterministic immutable plan. GM must not learn
+   OCI artifacts, catalogs, registry discovery, publisher trust or SemVer
+   package resolution.
+3. **Extension composition graph (product Host):** target extension point,
+   contract revision, contribution identity, permitted operation/cardinality,
+   explicit ordering and selected effective implementation. It is product
+   behavior, not a global plugin registry or a second GM compiler.
+
+The consumer-owned adapter maps verified and selected artifact contributions
+to GM module declarations and Host-owned extension-point contracts. Get Modular
+does not resolve or install plugins; EF does not decide product behavior or
+compile a second module graph; LMU coordinates only the selected affected
+replacement cohort and generations.
+
+#### Recommended dependency semantics
+
+The first useful profile should distinguish:
+
+- **Required artifact dependency:** the exact publisher-scoped plugin identity
+  must be installed at a compatible version. Missing or incompatible
+  dependencies reject the candidate before evaluation.
+- **Optional capability dependency:** absence is allowed only when the feature
+  has a declared degraded behavior. The Host reports the omission; code must
+  not import/use the optional provider unconditionally.
+- **Peer/Host requirement:** a supported Host or capability contract must be
+  supplied by the selected Host/provider. Avoid bundling a duplicate Host
+  runtime or relying on an accidental second copy.
+- **Bundle:** convenience only; not a runtime requirement.
+
+Authoring may declare tested compatibility ranges, but the Host resolves the
+chosen set to a lock snapshot containing exact immutable artifact digests,
+publisher/source identity, contract revisions and dependency edges. Runtime
+must not re-resolve a floating range or fetch "latest". Reject dependency cycles,
+unsatisfied required edges, conflicting constraints and unsupported contract
+revisions before executing plugin code. Do not silently choose by install order
+or "latest wins". For the first supported Host profile, prefer one selected
+version per plugin identity per installation scope; side-by-side versions need
+a separate identity/state/isolation proof rather than accidental duplication.
+
+A plugin dependency does **not** inherit another plugin's grants. Every artifact
+is independently verified/admitted; each plugin receives only its own
+Host-approved capabilities. A transitive dependency cannot silently acquire
+credentials or authority from its depender. Dependency resolution is not user
+consent.
+
+#### Recommended extension semantics
+
+The extension-point owner publishes a small, versioned contract separately
+from private implementation details. A dependent plugin compiles against that
+contract package/port, not the target plugin's internal classes or mutable
+container. If runtime functionality truly requires target A to be installed,
+declare that artifact requirement separately.
+
+| Operation | Meaning | Default policy |
+| --- | --- | --- |
+| Add | Add an independent action/provider/processor/panel/strategy to a multi-provider slot | Preferred first implementation; owner declares cardinality and deterministic order |
+| Decorate | Wrap a supported operation with a typed before/after/around contract | Opt-in only when the owner explicitly publishes a decorator contract, error/short-circuit semantics and deterministic chain order |
+| Replace | Supply an alternative for a replaceable single-provider slot | Opt-in only when the owner declares the slot replaceable and the Host explicitly selects exactly one implementation |
+| Remove | Remove another plugin's contribution | Not an arbitrary third-party operation; uninstall/disable is Host-owned. Any administrative override must be an explicit owner contract |
+
+Add is the recommended minimum. Do not promise arbitrary monkey-patching,
+subclassing private classes, runtime prototype mutation, global interception,
+or last-installed-wins. Decorate and replace must not be inferred from
+installation order. Extension-point conflicts, ordering constraints and cycles
+must be rejected or resolved by explicit owner policy before activation.
+
+This approach should permit a useful third-party plugin to add review strategies
+to a GitHub integration, add a renderer to a data provider, or replace a
+deliberately replaceable strategy without forking the provider itself.
+
+#### Lifecycle and compatibility consequences
+
+- Installing B resolves and verifies the full required artifact closure before
+  any candidate code runs; the user can inspect which transitive plugins will
+  be installed and which capabilities each requests.
+- Updating A computes the affected dependent and extension-point closure. A
+  change that breaks B's required contract is rejected or requires a coordinated
+  compatible update; optional consumers may enter their declared degraded mode.
+- Removing A is refused while required dependents remain unless the user
+  explicitly approves a cascade plan. Optional dependents are disabled/degraded
+  with an actionable reason. User data is not deleted by dependency removal.
+- In-flight work remains pinned to its admitted artifact/generation and original
+  effect identity. LMU handles safe replacement; a dependency range does not
+  authorize switching code underneath an invocation.
+- Revocation, quarantine or a changed permission request is applied by the
+  actual Host/receiver, not inferred from dependency presence or a signed bundle.
+
+#### Smallest qualification slice
+
+Before implementing a general resolver, use one independent base plugin A, one
+extension plugin B, one unrelated plugin C and one Host. Prove:
+
+1. B requires A through a public contract; install/activation refuses when A is
+   absent or incompatible.
+2. B optionally integrates with another provider and remains useful without it.
+3. B adds a contribution to A's public extension point without importing A's
+   private implementation; A's public contract can evolve independently.
+4. A's replaceable strategy accepts one explicit replacement; duplicate or
+   ambiguous replacements fail, and installation order does not change outcome.
+5. Missing/transitive/cyclic/conflicting dependencies fail before code
+   evaluation; the resolved lock records exact artifact digests.
+6. B does not inherit A's permissions; denied receiver effects remain denied.
+7. Updating/removing A reports B's impact, preserves admitted work and data, and
+   never deletes unrelated C or borrowed resources.
+
+Reuse existing GM graph/conformance, EF artifact admission and LMU lifecycle
+fixtures. Do not create a second dependency solver, plugin manager, event bus or
+update engine merely to prove the relationship.
+
+#### Estimates and unresolved owner choices
+
+Estimates are incremental for one representative Host after reuse of current
+GM/EF/LMU mechanisms; they are not additive to the existing E0–E6 budget.
+
+| Slice | Reliability | Confidence | Complexity | Production LOC | Test LOC |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Artifact dependency metadata + exact resolved lock adapter | 9/8 | 5/10 | 250–600 | 500–1,000 |
+| Public extension-point contract + add-only composition | 9/8 | 4/10 | 200–450 | 350–700 |
+| Decorator/replace semantics after first real consumer | 8/7 | 6/10 | 200–500 | 400–800 |
+| Host adapter from verified artifact contributions to GM/Host graph | 9/8 | 5/10 | 150–350 | 300–600 |
+
+**Recommended order:** first settle the semantic contract and one fixture;
+then add required/optional/peer/bundle resolution plus add-only extension
+points; only implement decorator/replace where a real consumer proves value.
+Do not make every package a plugin or every module an independently
+distributable artifact.
+
+Open owner choices: whether the first public contribution contract is add-only
+(recommended) or includes one explicit decorator/replace case; whether the first
+artifact dependency range is exact or a narrow tested SemVer range resolved to
+an immutable lock; and whether the first Host needs more than one selected
+version per plugin identity (recommend no). Record these in OD-003 before
+dependent production API work. This proposal does not alter accepted ADRs,
+Get Modular's current API, the public SPI evidence floor or any existing
+release/qualification gate.
+
 ### Intended consumers and acceptance
 
 Before implementation, record concrete scope for Runtime v3, Orchestrator, Platform, a future frontend host and an independent external library consumer as applicable. Use small real seams and independent fixtures, not full applications as incubators. Prove neutral dependency closure and packed imports, different consumer-defined contribution schemas, no execution on discovery, denial before protected effects, generation/custody failure cases, and the chosen replacement profiles. Keep actual adoption separate from intended coverage. Stabilization/publication still requires the accepted independent implementation and conformance floor. Resolve the specific ADR-0015/OD-003 admission delta before production code; do not silently reinterpret immutable decisions or start a competing lifecycle library.
