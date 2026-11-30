@@ -140,7 +140,10 @@ without modifying it; another plugin may extend a public slot without importing
 the target plugin's implementation. A co-install bundle must never be treated as
 a dependency edge.
 
-#### Separate the three graphs
+#### Separate the three runtime graphs
+
+Source/build dependencies are a fourth, separate graph as described in the
+later four-domain refinement. The runtime graphs are:
 
 1. **Artifact graph (EF + Host):** immutable publisher/plugin identity, compatible
    artifact version constraints, transitive dependencies, source/provenance and
@@ -236,22 +239,24 @@ deliberately replaceable strategy without forking the provider itself.
 
 #### Smallest qualification slice
 
-Before implementing a general resolver, use one independent base plugin A, one
-extension plugin B, one unrelated plugin C and one Host. Prove:
+Use the same A/B/C/D fixture as the refined qualification plan below: base
+plugin A, extension plugin B, optional integration C, unrelated plugin D and
+one independently wired Host. Before generalizing resolution, prove:
 
 1. B requires A through a public contract; install/activation refuses when A is
    absent or incompatible.
-2. B optionally integrates with another provider and remains useful without it.
+2. B optionally integrates with C and remains useful without C.
 3. B adds a contribution to A's public extension point without importing A's
    private implementation; A's public contract can evolve independently.
 4. If a real consumer needs replacement in this profile, A's replaceable
    strategy accepts one explicit replacement; duplicate or ambiguous replacements
    fail, and installation order does not change outcome. Otherwise defer this case.
-5. Missing/transitive/cyclic/conflicting dependencies fail before code
-   evaluation; the resolved lock records exact artifact digests.
+5. Missing required dependencies (including transitive ones), forbidden runtime
+   cycles and genuinely incompatible constraints fail before code evaluation;
+   a successful lock records exact artifact digests.
 6. B does not inherit A's permissions; denied receiver effects remain denied.
 7. Updating/removing A reports B's impact, preserves admitted work and data, and
-   never deletes unrelated C or borrowed resources.
+   never deletes unrelated D or borrowed resources.
 
 Reuse existing GM graph/conformance, EF artifact admission and LMU lifecycle
 fixtures. Do not create a second dependency solver, plugin manager, event bus or
@@ -286,8 +291,9 @@ release/qualification gate.
 
 ### Package-management reuse and tiered customization — owner review, 2026-11-30
 
-**Status: recommended target architecture, pending owner decision; not an accepted ADR,
-runtime implementation, package-manager product or public SPI.** This section
+**Status: earlier recommended target architecture; see the owner-confirmed
+direction below for the current scope and remaining choices.** Not an accepted
+ADR, runtime implementation, package-manager product or public SPI. This section
 incorporates the fifth 20-round research campaign in
 [Engineering Research #34](https://github.com/agent-teams-ai/engineering-research/pull/34)
 and preserves the accepted EF/GM/Host/LMU boundaries.
@@ -375,8 +381,9 @@ relationship never grants access to secrets or effects.
 #### Contract package versus runtime artifact
 
 A plugin may build against a small public contract/SDK package (types, schemas,
-identifiers, error definitions and conformance fixtures) without importing the
-target plugin's private implementation. If the target artifact must actually
+identifiers and error definitions) without importing the target plugin's private
+implementation. Keep conformance fixtures in the testing surface, outside the
+production contract dependency closure. If the target artifact must actually
 provide the runtime extension point, declare that artifact requirement
 separately. A compile-time peer dependency is not proof that the runtime
 provider is installed, compatible, active or authorized.
@@ -627,8 +634,9 @@ required work. Do not scan or activate every catalog plugin on startup.
 
 #### Evidence triage and conditional implementation
 
-The research register above is the maintained cross-topic evidence index
-(PF-01–PF-15). Product delivery remains in the existing E0–E6 and
+The [maintained research register](https://github.com/agent-teams-ai/engineering-research/blob/main/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#maintained-evidence-and-priority-register-2026-11-30)
+is the cross-topic evidence index (PF-01–PF-15); pinned links above retain
+historical observations. Product delivery remains in the existing E0–E6 and
 [LMU competitive plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/competitive-extension-implementation-plan.md);
 do not make a second implementation backlog or gate. Keep three distinct
 facts: decision status, evidence class and execution status.

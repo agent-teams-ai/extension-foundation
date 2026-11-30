@@ -1042,7 +1042,8 @@ and an owner decision are recorded.
 
 ## Owner-requested package manager reuse and customization review, 2026-11-30
 
-**Status: recommended direction, still an open owner decision.** The
+**Status: earlier recommendation.** See the owner-confirmed direction below
+for the current scope and remaining choices. The
 [115-round research corpus](https://github.com/agent-teams-ai/engineering-research/blob/d91d4a5c6061e27ab84be1fa5d394f9f4b7d9a03/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md)
 adds 20 focused rounds on Backstage, npm/pnpm, OCI/ORAS, Cosign/TUF, SemVer,
 Cargo, Bazel, OSGi, Eclipse p2, extension-point semantics, Module Federation,
@@ -1181,6 +1182,6 @@ rules or publish a weaker stable SPI. The [hosted packed comparison](https://git
 now passes ten synthetic cases on native TS7/pnpm/esbuild. Actual owner
 package compatibility, product bundler and target profile evidence remain
 open. The
-[PF evidence register](https://github.com/agent-teams-ai/engineering-research/blob/5e12b42fd467490f799c0e11137ac29b0c38211d/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#maintained-evidence-and-priority-register-2026-11-30)
+[maintained PF evidence register](https://github.com/agent-teams-ai/engineering-research/blob/main/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#maintained-evidence-and-priority-register-2026-11-30)
 routes first-contract, selected profile and conditional scale tests to their
 existing owners; exact scope/qualification stays in the existing plans.
