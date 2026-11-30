@@ -1040,7 +1040,6 @@ semantics, multi-version support and whether decorate/replace belong in the
 first public contract remain unresolved until the independent fixture results
 and an owner decision are recorded.
 
-
 ## Owner-requested package manager reuse and customization review, 2026-11-30
 
 **Status: recommended direction, still an open owner decision.** The
@@ -1116,6 +1115,7 @@ inheritance, update impact, required-dependent removal refusal and unrelated
 plugin survival. Add one Decorate or Replace case only if a real consumer needs it.
 
 Owner choices still to accept:
+
 1. The first runtime lock is one version per plugin identity per Host scope
    (recommended) or explicitly supports side-by-side versions.
 2. The first public customization profile is Configure + Add, with read-only
@@ -1128,4 +1128,3 @@ Owner choices still to accept:
 This entry records the recommendation and work plan only. It does not amend
 accepted ADRs, publish a manifest schema/SPI, change Get Modular APIs, or
 authorize a production resolver before the applicable owner decision.
-
