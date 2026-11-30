@@ -14,5 +14,5 @@ jobs:
     with:
       harness_revision: d61404f960dcb9497ddede45a1c9443580c00e89
       preflight_run_id: "46463919828"
-      authority_revision: "1784dbe5fcf41e1f3329e8aa0c563fc4346f7f4b"
+      authority_revision: "6621fe57f25f4fbb44afb81733b6edaba2495832"
 
