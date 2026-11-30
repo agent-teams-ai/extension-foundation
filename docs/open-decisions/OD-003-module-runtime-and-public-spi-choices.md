@@ -956,7 +956,6 @@ Record time to first useful plugin, required glue, actionable refusal messages
 and upgrade/recovery steps. A facade or preset is justified only by this
 comparison; no new universal renderer, plugin DSL or duplicate SDK is selected.
 
-
 ## Owner-requested plugin dependency and non-fork extension model, 2026-11-30
 
 **Status: open design choice.** The owner is considering npm-like dependencies
@@ -1040,4 +1039,3 @@ registry is authorized. The exact manifest field names, SemVer policy, bundle
 semantics, multi-version support and whether decorate/replace belong in the
 first public contract remain unresolved until the independent fixture results
 and an owner decision are recorded.
-
