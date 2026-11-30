@@ -1174,8 +1174,10 @@ Retain separate packages at genuinely independent public/module/plugin
 boundaries; allow a cohesive internal same-release module to use explicit
 subpath exports where no independent contract-only installation is needed and the
 accepted local profile permits it. Do not infer a change to adopted GM CMS
-rules or publish a weaker stable SPI. The actual pinned TS7/pnpm/bundler
-and packed declaration comparison remains open. The
+rules or publish a weaker stable SPI. The [hosted packed comparison](https://github.com/agent-teams-ai/engineering-research/blob/a978e81682f1221af791b4b3f1177281facb6b8f/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#hosted-follow-up--pinned-ts7-pnpm-and-representative-bundler-s)
+now passes ten synthetic cases on native TS7/pnpm/esbuild. Actual owner
+package compatibility, product bundler and target profile evidence remain
+open. The
 [PF evidence register](https://github.com/agent-teams-ai/engineering-research/blob/5e12b42fd467490f799c0e11137ac29b0c38211d/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#maintained-evidence-and-priority-register-2026-11-30)
 routes first-contract, selected profile and conditional scale tests to their
 existing owners; exact scope/qualification stays in the existing plans.
