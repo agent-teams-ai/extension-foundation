@@ -123,7 +123,7 @@ extend, decorate or deliberately replace other plugins without maintaining forks
 The recommended direction is yes, through public contracts and typed extension
 points, not through direct imports of another plugin's private implementation.
 
-#### Keep four relationship types separate
+#### Keep five relationship types separate
 
 The word "dependency" is overloaded. Do not encode all of these as one edge:
 
@@ -244,8 +244,9 @@ extension plugin B, one unrelated plugin C and one Host. Prove:
 2. B optionally integrates with another provider and remains useful without it.
 3. B adds a contribution to A's public extension point without importing A's
    private implementation; A's public contract can evolve independently.
-4. A's replaceable strategy accepts one explicit replacement; duplicate or
-   ambiguous replacements fail, and installation order does not change outcome.
+4. If a real consumer needs replacement in this profile, A's replaceable
+   strategy accepts one explicit replacement; duplicate or ambiguous replacements
+   fail, and installation order does not change outcome. Otherwise defer this case.
 5. Missing/transitive/cyclic/conflicting dependencies fail before code
    evaluation; the resolved lock records exact artifact digests.
 6. B does not inherit A's permissions; denied receiver effects remain denied.
@@ -606,8 +607,11 @@ branching, reject the unsupported constraint/profile before evaluation, not
 as a proven unsatisfiable graph. Distinguish genuine conflicts from metadata
 unavailability, unsupported requirements and exhausted planning budgets.
 Reuse existing libraries and compare a maintained solver (for example PubGrub)
-only when the bounded profile warrants it; no new solver dependency is selected
-here. One selected version per plugin identity per installation scope remains
+when the bounded profile warrants it. If the first profile promises arbitrary
+transitive compatibility ranges, correct solving for that constraint set is
+required before public exposure; defer only unsupported broader semantics.
+See the [resolver comparison and trigger](https://github.com/agent-teams-ai/engineering-research/blob/d37b2407507087270a5b352b6cb28461ccc281a7/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#maintained-evidence-and-priority-register-2026-11-30).
+No new solver dependency is selected here. One selected version per plugin identity per installation scope remains
 the initial recommendation. Keep version, target variant, provider and scope
 identities distinct so future side-by-side versions can be qualified without
 pretending that the current state/authority model already supports them.

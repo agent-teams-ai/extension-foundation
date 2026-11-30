@@ -1159,7 +1159,10 @@ The next decision packet must distinguish a bounded planner's supported
 constraint set from general solving, conflict from unsupported/timeout,
 metadata catalog size from installation size, and artifact selection from
 authorization. Compare a reusable solver if a valid graph cannot be
-handled by the bounded profile. For concrete rejection/qualification order
+handled by the bounded profile. If arbitrary transitive ranges are promised
+by the first public profile, correct solving for them is required before
+publication; do not defer that requirement as a scale optimization.
+For concrete rejection/qualification order
 and provisional scale probes use the linked plan, not another roadmap.
 Owner-approved design direction does not prove implementation, release,
 security isolation or capacity.
