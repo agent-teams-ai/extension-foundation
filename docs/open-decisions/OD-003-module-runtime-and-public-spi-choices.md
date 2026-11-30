@@ -997,8 +997,10 @@ distinct relation types. In particular:
   immutable artifact closure;
 - a peer/Host requirement means the Host or selected provider supplies a
   compatible contract, not that another runtime is bundled;
-- an optional integration must have an explicit degraded behavior;
+- an optional integration must have an explicit degraded behavior; absence
+  does not authorize provider installation or turn a denied effect into absence;
 - a bundle is an install-together convenience, not a functional dependency;
+  bundle membership alone must not create removal or update cascades;
 - an extension relationship targets a public extension point and declares
   whether it adds, decorates or replaces a supported slot.
 
@@ -1113,7 +1115,9 @@ Use one base plugin A, extension B, optional integration C and unrelated D.
 Prove required/optional/peer/bundle semantics, public contract separation,
 add-only extension, version lock and cycle/conflict rejection, no permission
 inheritance, update impact, required-dependent removal refusal and unrelated
-plugin survival. Add one Decorate or Replace case only if a real consumer needs it.
+plugin survival. Include the bundle-only removal and optional-provider denial
+controls in the linked plan. Add one Decorate or Replace case only if a real
+consumer needs it.
 
 Owner choices still to accept:
 

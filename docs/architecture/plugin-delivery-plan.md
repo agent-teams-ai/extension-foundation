@@ -171,9 +171,11 @@ The first useful profile should distinguish:
 - **Required artifact dependency:** the exact publisher-scoped plugin identity
   must be installed at a compatible version. Missing or incompatible
   dependencies reject the candidate before evaluation.
-- **Optional capability dependency:** absence is allowed only when the feature
+- **Optional capability integration:** absence is allowed only when the feature
   has a declared degraded behavior. The Host reports the omission; code must
-  not import/use the optional provider unconditionally.
+  not import/use the optional provider unconditionally. An absent optional
+  capability does not itself authorize installing a provider. A receiver's
+  authorization denial must not be disguised as optional absence.
 - **Peer/Host requirement:** a supported Host or capability contract must be
   supplied by the selected Host/provider. Avoid bundling a duplicate Host
   runtime or relying on an accidental second copy.
@@ -275,8 +277,9 @@ GM/EF/LMU mechanisms; they are not additive to the existing E0–E6 budget.
 | Host adapter from verified artifact contributions to GM/Host graph | 9 | 8 | 5 | 150–350 | 300–600 |
 
 **Recommended order:** first settle the semantic contract and one fixture;
-then add required/optional/peer/bundle resolution plus add-only extension
-points; only implement decorator/replace where a real consumer proves value.
+then qualify artifact resolution, optional/peer capability checks, co-install
+intent and add-only extension points; only implement decorator/replace where a
+real consumer proves value.
 Do not make every package a plugin or every module an independently
 distributable artifact.
 
@@ -342,7 +345,10 @@ profile. Host owns the selected installation lock and state.
 1. **Build dependency graph:** pnpm/npm dependencies used to build the plugin
    and its contract/SDK packages.
 2. **Artifact dependency graph:** EF/Host graph of installable OCI plugin
-   artifacts and required/optional/peer/bundle relationships.
+   artifacts, explicit required artifact edges and exact selected digests.
+   Peer/Host and optional capability requirements are compatibility predicates
+   over selected providers, not implicit artifact edges. Co-install bundles
+   describe desired installation intent, not dependency closure.
 3. **Module/capability graph:** Get Modular graph of already selected typed
    providers, explicit required/optional/ordered-many bindings, cycles and
    deterministic composition.
@@ -449,7 +455,10 @@ plugin D in one independently wired Host. Prove:
 7. In-flight work stays pinned to its admitted artifact/generation/effect
    identity; LMU coordinates the supported replacement.
 8. Uninstalling B removes only B's contribution and preserves canonical user
-   data, A, C and D.
+   data, A, C and D. Co-install B and D in a bundle for the negative control:
+   bundle membership alone must not block removal of B or cause removal of D.
+   With C absent, B must not silently install it; a denied effect remains a
+   receiver denial even if the integration is optional.
 
 Reuse current GM graph/conformance, EF artifact admission, Host authority and
 LMU lifecycle fixtures. Do not create a second resolver, registry, plugin
