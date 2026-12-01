@@ -10,10 +10,10 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Purpose
 
-**Delivery map updated 2026-11-26.** This is the plugin-specific workstream for
+**Delivery map updated 2026-12-01.** This is the plugin-specific workstream for
 Extension Foundation. The shared [foundation delivery plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)
-in Live Module Updates owns the cross-repository sequence and proposed complete
-update operation. Its proposed consolidation was published in
+in Live Module Updates owns the cross-repository sequence and supported complete
+update profiles. Its original proposed consolidation was published in
 [PR #1](https://github.com/agent-teams-ai/live-module-updates/pull/1); the fixture-first
 qualification successor was merged in [PR #2](https://github.com/agent-teams-ai/live-module-updates/pull/2)
 at [`9c9952ad`](https://github.com/agent-teams-ai/live-module-updates/commit/9c9952ad1edac0c773921e6aa3db73777ce04c10).
@@ -23,9 +23,10 @@ provides the shared operation steps. The [joint review record](https://github.co
 retains independent critiques and their corrections. These are current navigation
 links; the source and execution baselines below retain their exact identities.
 
-The [implementation sequence](#implementation-sequence-2026-11-25) makes the
-remaining work actionable. The [qualification successor](#qualification-successor-2026-11-25)
-updates current status while retaining the dated source observations below.
+Use the [current work and phase handoff](#current-work-and-agent-handoff-2026-12-01)
+to select the assigned scope. The [implementation sequence](#implementation-sequence-2026-11-25)
+provides detailed steps; the [qualification successor](#qualification-successor-2026-11-25)
+retains its dated source observations.
 The [scoped authoring qualification](#scoped-authoring-qualification-2026-11-26)
 adds executable exact-revision contribution evidence without admitting a package.
 
@@ -44,11 +45,55 @@ observable failure cases; it need not become a product. Browser, Desktop and
 untrusted extensions constrain the architecture now. Successful execution,
 isolation and later product adoption each retain their own evidence.
 
-Current implementation status is **architecture and bounded qualification
-research**. The package catalog has no production packages; there is no released
-public extension SPI or complete production plugin Host. Test helpers are not
-shipping admission, installation or lifecycle implementations. The November 23
-70–75% rubric concerns bounded live-update planning, not plugin completion.
+The checked main baseline and the open package implementation have different
+delivery states, recorded below. Neither supplies a released public extension
+SPI or complete production plugin Host. Test helpers are not shipping admission,
+installation or lifecycle implementations. The November 23 70–75% rubric
+concerns bounded live-update planning, not plugin completion.
+
+## Current work and agent handoff, 2026-12-01
+
+This is the execution entry for existing E0–E6, not another roadmap or admission
+gate. The source review inspected main `65233d072c7010938b1d641ff70b1341769d76fb`
+and the following open changes. Refresh their actual state before an edit,
+handoff or merge; the recorded hashes identify observations, not adoption pins.
+
+| Source and scope | What can be reused | Next boundary and owner |
+| --- | --- | --- |
+| Inspected EF main | Accepted decisions, bounded qualification and an intentionally empty production package catalog | Follow the effective owner decision in the actual checkout; do not import unpublished candidate packages as if released |
+| [EF #70](https://github.com/agent-teams-ai/extension-foundation/pull/70), inspected `8e267427c96013a29f66521f7b2e0ddc565a8969` | Private core `matchContributions`, Node adapter `createNodeArtifactVerifier` / `verify` / `evaluate`, evidence verifier and its scoped ADR-0016 packet; candidate [execution table](https://github.com/agent-teams-ai/extension-foundation/blob/8e267427c96013a29f66521f7b2e0ddc565a8969/docs/architecture/plugin-delivery-plan.md#workstream-a-execution-2026-11-26) and [public package guide](https://github.com/agent-teams-ai/extension-foundation/blob/8e267427c96013a29f66521f7b2e0ddc565a8969/packages/node-artifact/README.md) | Existing EF owner closes applicable package/repository acceptance and ordinary merge for E0–E3 and its E6 subset; durable installation and production Host remain separate |
+| [EF #75](https://github.com/agent-teams-ai/extension-foundation/pull/75), inspected `9ae84346952d66ef60070f94598828530a2d005f` | Candidate `VerifiedNodeArtifact.copyContent()` transfer through the Node adapter's public root | Reconcile the stacked source with accepted EF delivery, then qualify the exact transferred artifact with the LMU owner; no process-isolation claim follows from a byte-copy API |
+| [EF #76](https://github.com/agent-teams-ai/extension-foundation/pull/76), reviewed planning source `8c1e493931d5225a423d1d3e3c0acb02a027c842` | Contract-first packaging, dependency/extension semantics and cross-owner acceptance proposals in this plan | Resolve the applicable OD-003 choice before dependent public exposure; a merged proposal or green document check does not accept a new ADR or qualify implementation |
+
+After an owning change merges, route current work to its maintained owner file
+and keep its original source/artifact/run links as evidence. Do not copy an old
+success into a new head, confuse intended consumers with adoption, or reopen an
+already accepted scoped decision because an older paragraph describes it as
+open. Accepted ADR bytes and historical observations remain unchanged.
+
+### Handoff for the selected E phase
+
+Record the following in the existing implementation plan/PR for one assigned
+slice. Reuse already accepted owner decisions while retaining the applicable
+review and admission requirements; do not create a parallel work register. The
+current implementation executor owns the entry.
+
+| Handoff item | Minimum concrete content |
+| --- | --- |
+| Useful outcome and scope | Existing E phase, selected runtime/trust/update profile, observable user or fixture behavior, and excluded stronger claims |
+| Owner and public seam | Owning repository and source, applicable accepted decision, existing public entrypoints/ports and files to change; name a demonstrated missing primitive before adding one |
+| Prerequisites and parallel work | Exact required upstream artifact or contract, unresolved owner choice, next dependent action and independently useful work that can continue |
+| Acceptance | Named positive and refusing scenarios, independently observed effects/state, relevant command or workflow, and limits of its supported environment |
+| Evidence and completion | Implementation source, tested package/artifact, original run/receipt, remaining acceptance, merge/release/adoption state and the next owner action |
+
+For E4/E5, first identify the actual installation, state, grant, custody and
+restart-recovery implementations and their public ports. Keep any absent
+primitive as bounded work at that owner; do not hide a new database, authority
+or lifecycle engine in an EF adapter estimate. The
+[E4 steps](#e4-durable-installation-and-owner-state) and
+[E5 steps](#e5-invocation-disable-and-removal) already define their required
+observations. Ordinary static library work selects only its relevant route and
+does not wait for those stronger profiles.
 
 ## Boundaries
 
@@ -59,7 +104,7 @@ shipping admission, installation or lifecycle implementations. The November 23
 | Consumer composition adapter | Concrete declarations, profiles and mapping from core ports to GM and product services | Keep framework types at this edge; no second graph or service locator |
 | Extension Foundation | Artifact identity, trust, distribution, installation/admission vocabulary and separately qualified extension primitives | No consumer domain model, duplicate composition core or implicit public SPI |
 | Product feature and Host | Product authority, canonical state and transactions, grants, loading, admitted execution, migrations and actual custody | An artifact or successful construction does not authorize a product effect |
-| Live Module Updates, proposed | Shared implementation of a supported complete update operation | Reuses the real authority, state and lifetime owners; no second canonical control plane |
+| Live Module Updates | Shared implementation of its supported complete update profiles; stronger profiles retain their own decisions | Reuses the real authority, state and lifetime owners; no second canonical control plane |
 
 The Get Modular and Extension Foundation neutral cores do not import one another
 under [ADR-0015](../decisions/0015-authorize-get-modular-semantic-extraction.md).
@@ -604,15 +649,24 @@ state writer. No indefinite compatibility shim or speculative v2 package.
 
 #### Scale pre-mortem and earliest irreversible boundaries
 
-| Failure after widespread authoring | Establish before public exposure | Later, only if measured or required |
+Before the corresponding boundary is used widely, close these six decisions
+in the applicable E0/owner packet or link its existing accepted resolution.
+They define the smallest supported profile, not a demand to implement every
+future profile before an ordinary feature can ship. The counterexample belongs
+to existing conformance or the selected E phase; it is not a new global gate.
+
+| Decision before the boundary spreads | Owner and concrete discriminator | Later, only if measured or required |
 | --- | --- | --- |
-| Mega-contract SDK, cyclic contracts, accidental API exports | Narrow semantic owner, curated exports, explicit dependency closure and negative import checks | Automated cross-catalog compatibility reporting |
-| Version lock fails or greedy newest selection rejects a solvable graph | Explicit bounded constraint model, deterministic selection, frozen metadata and exact digests, reasons and independent oracle | Reusable general solver engine if bounded first profile is insufficient |
-| Popular dependency changes affect thousands of plugins | Exact requirement/provider distinction, scoped reverse closure, reproducible impact plan, stable behavior contracts | Incremental indexing and cohort rollout when qualified |
-| Mutating plugins interfere or stall Host | Add-only baseline, explicit slot identity/cardinality, no ambient mutation, receiver checks, classified failure/deadline behavior | Owner-declared Decorate/Replace and interaction tests |
-| UI and runtime lock authoring to one platform | Headless API, optional adapters, selected target artifacts and trust profile | Additional renderer, IPC, Wasm or language adapters |
-| Hot reload corrupts state or silently changes active work | Durable state owner, explicit version/generation/effect identities and recovery boundary | Qualified LMU profiles; no promise every module can be hot-unloaded |
-| Catalog and governance become operational bottlenecks | Metadata-only planning, scopes, reproducible evidence, bounded diagnostics, simple local static use | Large catalog indexes, self-service dashboard and graph-aware troubleshooting |
+| Public identity and ownership | Semantic owner names stable contract/slot identities and the existing revision rule; distinguish package version, artifact digest, provider, installation and generation. Independent packed copies identify the same declared contract without singleton or class identity | Additional namespaces or side-by-side versions only with an owner-qualified need; no identity reuse to disguise a breaking contract |
+| Behavioral compatibility | Contract owner states supported revisions and required/optional, error and cancellation behavior. An independently built old consumer must still observe the promised result, or receive the declared incompatibility outcome | Broader negotiation or a support window only after actual compatibility evidence; no perpetual compatibility promise |
+| Import and dependency closure | Contract/implementation owners prove contract-only installation excludes implementation/Host/UI dependencies. EF/Host distinguish build, artifact and selected runtime requirements; a supported satisfiable diamond must produce an exact lock and unrelated D stays outside impact | General solver, incremental indexing, additional renderers and language adapters only when the declared profile or measured load requires them |
+| Extension semantics | Extension-point owner starts with Configure + Add and explicit cardinality, configuration precedence and order. Two independent contributors produce the declared order or a clear pre-activation conflict; optional absence differs from denied or failed execution | Read-only Observe when useful; Decorate/Replace only through a selected behavioral and lifetime contract, with explicit replacement authority |
+| State and continuity | Actual state/resource owners define durable data, version/generation/effect identities, rollback compatibility and cleanup custody. Restart or an unknown result preserves the original operation and never claims that restoring old code reverses committed data | Stronger LMU continuity, migration and cross-process recovery only for a selected qualified profile; no arbitrary hot-unload promise |
+| Authority and execution profile | Host and effect receiver keep requested permissions, artifact trust, current grants and supported target distinct. Changed grant/provider/contract/state inputs invalidate a stale preview; importing a package or depending on a plugin grants no extra authority | Additional isolation, federation and fleet policy only after separate owner evidence; no new shared authority store |
+
+Catalog capacity and active execution scale remain separate measurements.
+Bound metadata work and diagnostics now; add large indexes, fleet rollout and
+operational UI after the selected graph and real operating evidence justify them.
 
 The first dependency planner must not claim full general SemVer solving if its
 constraint subset is narrower. A parser only validates ranges. A greedy

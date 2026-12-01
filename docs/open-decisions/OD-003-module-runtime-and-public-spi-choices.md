@@ -14,6 +14,14 @@ related:
 
 # OD-003: Extension Host, Public SPI, And State Migration Choices
 
+For current work selection, use the delivery plan's
+[source states and phase handoff](../architecture/plugin-delivery-plan.md#current-work-and-agent-handoff-2026-12-01).
+The dated entries below preserve their decision and evidence scope. Resolve an
+assigned choice at its actual owner and link an existing accepted resolution
+instead of treating older open wording as a new decision request. The plan's
+[six boundaries before wider authoring](../architecture/plugin-delivery-plan.md#scale-pre-mortem-and-earliest-irreversible-boundaries)
+organize the next scoped packet; they do not adopt a public API or supersede an ADR.
+
 ## Scoped authoring profile, 2026-11-26
 
 The owner authorized the modular authoring foundation after three review rounds
