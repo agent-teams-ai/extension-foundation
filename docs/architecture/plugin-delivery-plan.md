@@ -727,7 +727,7 @@ separate owner estimates.
 
 ### Cross-owner coherence and authoring acceptance, 2026-12-01
 
-**Status: preimplementation proposal and critical review of the existing plan.**
+**Status: proposal and critical review of the existing plan before implementation.**
 Preserve the owner-confirmed contract-first, headless and non-fork direction.
 The following refinements make E0–E6 and the existing A–J programme coherent;
 they neither adopt a public SPI nor introduce a second release gate.
