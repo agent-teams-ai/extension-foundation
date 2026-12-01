@@ -133,6 +133,10 @@ does not publish a package or select a universal plugin interface.
   independently authored implementations of a claimed public SPI. Record any
   needed admission successor in OD-003 before implementing that changed scope.
 
+## Review and Reviewer Assignment
+
+Follow the repository's [agent review and reviewer-assignment policy](.github/agent-review-policy.md) for every pull request. Reviewer requests are prohibited unless the owner explicitly asks for a named person or team to be assigned. By default, agents perform the complete self-review, fix all in-scope findings, and repeat review and E2E until clean. Self-review is not an independent APPROVED; never bypass a protected approval gate.
+
 ## Engineering Workflow
 
 Engineering Foundation is an exact development dependency and must never enter
