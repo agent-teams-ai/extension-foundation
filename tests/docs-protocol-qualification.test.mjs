@@ -19,9 +19,9 @@ test("managed integration owns a data-only v4 qualification contract and externa
   ]);
   assert.equal(integration.schemaVersion, 4);
   assert.equal(integration.cohort.schemaVersion, 3);
-  assert.equal(integration.cohort.cohortId, "docs-2026-11-28-stable36");
+  assert.equal(integration.cohort.cohortId, "docs-2026-11-29-stable37");
   assert.equal(integration.cohort.schemas.managedState, 3);
-  assert.equal(integration.cohort.workflow.revision, "8d8f541470be450ec850f31599749b30197bcf37");
+  assert.equal(integration.cohort.workflow.revision, "3312954a5cb94624917bb59810ffa4731ea5bfa6");
   assert.deepEqual(integration.qualification, {
     contractPath: "architecture/foundation/docs-protocol-qualification.json",
     gateCommand: "pnpm docs:protocol:check",
