@@ -1189,3 +1189,23 @@ open. The
 [maintained PF evidence register](https://github.com/agent-teams-ai/engineering-research/blob/main/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#maintained-evidence-and-priority-register-2026-11-30)
 routes first-contract, selected profile and conditional scale tests to their
 existing owners; exact scope/qualification stays in the existing plans.
+
+## Cross-owner coherence review, 2026-12-01
+
+The owner requested another critical planning review before further
+implementation. The
+[delivery plan's coherence and authoring section](../architecture/plugin-delivery-plan.md#cross-owner-coherence-and-authoring-acceptance-2026-12-01)
+records the proposed refinements without superseding accepted ADRs.
+
+Keep ordinary authoring, artifact delivery, runtime placement/trust,
+presentation and replacement as independent profile decisions. A selected
+Host joins existing artifact, GM, extension-point and policy/state facts
+at its actual operation boundary; it does not create a second graph compiler,
+authority or canonical store. This leaves the exact published metadata/SPI,
+compatibility window, allowed ordering/extension contracts, owner-local
+publication basis and state/recovery profile open for their scoped decisions.
+The existing [LMU competitive programme](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/competitive-extension-implementation-plan.md)
+owns the joined authoring and operational evidence. Prove the useful external
+author path and comparable behavior before claiming industry superiority.
+No new runtime, universal SDK, governance change or implementation assignment
+is adopted by this review.

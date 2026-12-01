@@ -725,6 +725,174 @@ for the direction; actual reliability and scale remain unqualified. The
 larger solver, custom UI isolation and live-replacement profiles keep their
 separate owner estimates.
 
+### Cross-owner coherence and authoring acceptance, 2026-12-01
+
+**Status: preimplementation proposal and critical review of the existing plan.**
+Preserve the owner-confirmed contract-first, headless and non-fork direction.
+The following refinements make E0–E6 and the existing A–J programme coherent;
+they neither adopt a public SPI nor introduce a second release gate.
+[LMU's competitive plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/competitive-extension-implementation-plan.md)
+owns the joined author, update, management and competitive measurement journey.
+The actual product owners remain responsible for their contracts and state.
+
+#### Progressive profiles without a mandatory framework
+
+Treat authoring/composition, delivery, execution trust, presentation and update
+continuity as independent choices, not five cumulative certification tiers.
+A plain library can be statically composed, a built-in implementation can be
+eligible for replacement, and an installed plugin can require restart rather
+than live overlap. An isolated plugin may be static or replaceable. Its trust
+profile never follows merely from package layout, language, or update mode.
+
+| Profile decision | Minimum author obligation | Must not become a dependency by default |
+| --- | --- | --- |
+| Ordinary semantic library | Public contract and ordinary typed implementation | EF artifact tooling, GM, LMU, UI, catalog or product runtime |
+| Selected static composition | Explicit provider requirements and the owner's existing composition adapter | Registry, artifact installer, process supervisor or dynamic lifecycle |
+| Independently installed artifact | Inert metadata, public contract, verified target and explicit grant requests | Live replacement, a universal renderer or one process per feature |
+| Qualified replacement | Owner-supported continuity/state boundary and existing LMU adapter | New author-written update algorithm or provider-specific business logic |
+| Selected isolated execution or UI | Narrow transport/presentation adapter and separately qualified placement | Framework, IPC or sandbox implementation in portable contracts |
+
+Keep one semantic implementation for ordinary use and the installed use case.
+Do not force private internal helpers through package publication or admission.
+A small author example must remain runnable without a product fleet, remote
+catalog, production credentials or mandatory UI. Build-time tools may emit
+inert metadata from one declared owner fact; verify the emitted result and
+avoid requiring authors to transcribe the same semantic declaration into
+several independent manifests. Explicitly preserve distinct ownership of
+permissions, artifact identity, provider selection and contract compatibility.
+A development watch/rebuild route is a separate local trust profile; a local
+source change must not be represented as a qualified production artifact.
+
+#### One coherent selected scope, not another global compiler
+
+The four graph domains above stay independent. The product-owned adapter
+joins their existing outputs for the selected installation or replacement
+scope. Before evaluating candidate code, the Host needs an inspectable,
+reproducible basis containing the applicable owner facts below. These are
+responsibilities and acceptance conditions, not a new common data schema.
+
+| Fact needed at the seam | Existing authority or mechanism |
+| --- | --- |
+| Semantic API and compatibility | Contract owner, versioned public exports and actual independent conformance |
+| Artifact and required closure | EF verification, selected catalog authority and Host's exact artifact lock |
+| Target placement and selected providers | Product Host and GM's validated selected bindings/plan |
+| Contributions and configuration | Product/extension-point owner, explicit slot selection, cardinality, order and configuration revision |
+| Current policy, grants and state eligibility | Actual product authority and receiver, applicable owner-owned state/schema revision |
+| Execution and continuity | Selected runtime/resource owner, original generation/attempt identities and LMU operation evidence |
+
+Keep the selected artifact digests, compatibility result and plan input
+identities distinguishable. Bind the applicable facts to the existing Host
+preview and expected publication basis, rather than introduce a new global
+snapshot store, global transaction, shared mutable graph, or second active
+head. Build dependencies explain the packaged closure but are not runtime
+provider bindings. Preserve existing EF/GM independence: a consumer adapter
+may use both, neither core imports the other to implement this join.
+
+If a required owner fact is absent, unavailable, stale or unsupported, return
+the corresponding reason before admitting a new candidate. Re-read the
+applicable mutable basis at the existing publication/receiver boundary. A
+changed grant, provider choice, contract or state revision must invalidate a
+stale preview; do not quietly install a different candidate. An acknowledged
+or unknown operation is reconciled under its original identity, not silently
+replanned and retried as another effect. Runtime authorization is still
+current at the receiver; a valid preview is not a lasting grant.
+
+Affected scope is the closure of actual selected runtime and contribution
+relationships under the owner-approved operation, including explicit state or
+resource coupling. Do not derive impact from all npm transitive build
+dependencies or every available catalog entry. If impact cannot be bounded
+soundly, refuse the proposed narrow operation or explicitly select a supported
+larger scope. Preserve unrelated D's admitted work, configuration and data.
+No extension code belongs in the publication transaction. LMU retains the
+complete operation; it does not become an artifact solver or authority store.
+
+#### Compatibility and independent extension authors
+
+Record the minimum supported contract and artifact compatibility profile
+before publication. Artifact SemVer, semantic contract revision, Host API,
+data schema, configuration and active generation are not one version. Check
+behavior with the independently built old consumer, not just TypeScript
+assignability or a declaration diff. Define required/optional output and
+input evolution at the relevant boundary; keep authorization inputs closed.
+Choose a tested compatibility window with the actual owner before promising
+support. Do not automatically promise perpetual old versions or side-by-side
+runtime copies. A deliberate incompatible revision gets a declared migration
+or refusal, not a silent fallback to another provider.
+
+Configure + Add remains the first profile. Configuration has one semantic
+owner and explicit precedence among supported sources; do not invent a
+cross-plugin settings cascade. For an ordered contribution slot, tie-breaking
+is permitted only when the owner defines that order as semantically
+interchangeable. Conflicting priorities or constraints otherwise produce
+a deterministic diagnostic; installation order cannot settle them. An
+optional absence is not the same as a denied capability or failed provider.
+A future Decorate/Replace profile still needs an owner-defined behavioral,
+failure, authority and lifetime contract, with one explicit selected
+replacement and no arbitrary removal or interception.
+
+Use the existing A/B/C/D reference, not new parallel fixtures. Add the
+following distinctions to its existing E0–E6 acceptance as applicable:
+
+| Discriminator | Required useful and refusing observation | Owner route |
+| --- | --- | --- |
+| Independent package use | Contract-only consumer excludes implementation dependencies; ordinary and installed implementations give the same semantic result without private imports | E0/E1/E2 and existing packed author route |
+| Independent extensions | B and a separately authored contribution both attach to A; declared order is reproducible, conflict/unsupported revision refuses before evaluation | E2/E3 and Product Host; C remains optional |
+| Coherent lock and preview | Satisfiable and incompatible diamond cases, distinct failure reasons; changed provider/contract/configuration or grant invalidates a stale preview without silently choosing another artifact | EF/Host E3, GM public plan, LMU A–C |
+| Affected closure | Updating or removing A evaluates actual B/C implications; unrelated D remains useful; previously admitted operations retain their original identity | LMU B–G and product state/resource owners |
+| Reuse across presentations | Headless behavior is independently usable; presentation adapters do not own or duplicate business state, grants or replacement | LMU J and actual presentation owner |
+
+Keep the first required subset explicit; do not turn conditional UI,
+Decorate/Replace, general solver, or multi-version support into a prerequisite
+for a useful static library. Reuse existing negative controls before adding a
+new case. No new test framework or universal integration SDK is selected.
+
+#### Ecosystem and governance pressure
+
+The catalog target and the active runtime graph require different capacity
+measurements. Install and discovery should touch bounded metadata and the
+selected scope; startup and ordinary invocation must not enumerate or resolve
+the entire catalog. Keep stable identities, provenance, admission facts and
+diagnostics usable when packages, teams and policies evolve independently.
+An authority failure is not permission to select a different catalog or
+stale grant. Record availability separately from trust/admission.
+
+The current shared Docs Protocol dependency demonstrates why compatible
+evolution of qualification infrastructure also deserves attention: a
+documentation-only change can depend on a shared authority transition.
+Investigate bounded per-repository adoption and explicitly supported
+contract/cohort versions with the existing Engineering Foundation/Central
+owners. Measure affected repositories, transition lead time and the number of
+unrelated eligible releases delayed by a change. This is an owner research
+handoff, not authority to alter any current gate, ruleset, receipt or
+protected transition. Shared mandatory policy and incompatible transitions
+remain subject to their existing qualification.
+
+#### Critical review and completion boundary
+
+Round 1 (structure): the previous five-level author ladder could imply
+mandatory layering or conflate containment with replacement. Independent
+profiles and explicit contract closure remove that implication. Four graph
+outputs can individually be valid but jointly stale; the selected-scope join
+and receiver revalidation make the counterexample testable.
+
+Round 2 (interaction and economy): optional absence, authority denial, update
+impact, ordering and unknown acknowledgement can produce different valid
+outcomes. Keep their meanings distinct; no global override registry, new
+package manager, extra lifecycle engine, or speculative solver is justified.
+The existing A–J programme and the PF register own implementation and
+evidence, respectively. A plan-only change cannot claim improved DX, scale,
+security or competitor superiority.
+
+Planning assessment of this direction: reliability target 9/10, confidence
+8/10, complexity 7/10. These are engineering judgments, not achieved
+availability. Keep existing E0–E6/A–J estimates; the join and its checks are
+part of their owner adapters. Inventory any actual missing primitive before
+estimating new production code; do not add these review notes as a second
+budget. Before stable publication, resolve the applicable OD-003 choices and
+show the first independent author/consumer journey with measured friction,
+actual admission and useful behavior. If a comparison favors a simpler
+implementation, use it instead of preserving an unnecessary layer.
+
 ### Intended consumers and acceptance
 
 Before implementation, record concrete scope for Runtime v3, Orchestrator, Platform, a future frontend host and an independent external library consumer as applicable. Use small real seams and independent fixtures, not full applications as incubators. Prove neutral dependency closure and packed imports, different consumer-defined contribution schemas, no execution on discovery, denial before protected effects, generation/custody failure cases, and the chosen replacement profiles. Keep actual adoption separate from intended coverage. Stabilization/publication still requires the accepted independent implementation and conformance floor. Resolve the specific ADR-0015/OD-003 admission delta before production code; do not silently reinterpret immutable decisions or start a competing lifecycle library.
