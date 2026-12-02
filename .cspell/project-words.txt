@@ -53,6 +53,7 @@ OpenClaw
 OpenCode
 ORAS
 overfitting
+Paradev
 Pluggability
 prebuilds
 predeclared
