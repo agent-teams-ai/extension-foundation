@@ -71,6 +71,7 @@
     "fast-check": "catalog:",
     "markdownlint-cli2": "catalog:",
     "oxc-parser": "catalog:",
+    "stack-toolchain": "0.4.0",
     "typescript": "catalog:",
     "yaml": "catalog:"
   }
