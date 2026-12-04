@@ -581,7 +581,7 @@ test("installed Docs public V2 failures cannot become ownership evidence", async
   }
 });
 
-test("managed roots retain exact development coordinates while release-age waiting stays disabled", async () => {
+test("adopted tooling roots retain exact development coordinates while release-age waiting stays disabled", async () => {
   const manifest = JSON.parse(await readFile(join(repositoryRoot, "package.json"), "utf8"));
   const workspace = parseYaml(await readFile(join(repositoryRoot, "pnpm-workspace.yaml"), "utf8"));
   const roots = {
