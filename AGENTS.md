@@ -175,6 +175,13 @@ supported types, owners, metadata, placement, and reachability. Preview is
 non-mutating, creation requires explicit `--apply`, and the protocol never edits
 indexes.
 
+The current ordinary CI route is `.github/workflows/docs-protocol.yml`; it calls
+Central's qualified `docs-protocol-authoring.yml` and keeps local
+`pnpm docs:protocol:check` mandatory. The stable31 records in
+`tests/fixtures/docs-managed-stable31/` are historical fixtures, not active
+installation or recovery authority. See [Docs checks and managed history](README.md#docs-checks-and-managed-history)
+before changing that boundary.
+
 Accepted ADRs are immutable. A changed decision requires a superseding ADR.
 Keep unresolved implementation choices in `docs/open-decisions/`.
 
