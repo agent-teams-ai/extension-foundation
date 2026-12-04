@@ -11,4 +11,4 @@ permissions:
 
 jobs:
   docs-protocol:
-    uses: agent-teams-ai/.github/.github/workflows/docs-protocol-check.yml@3312954a5cb94624917bb59810ffa4731ea5bfa6
+    uses: agent-teams-ai/.github/.github/workflows/docs-protocol-authoring.yml@3f83ff6bed739c35aa730416f31af9031bc81ecb
