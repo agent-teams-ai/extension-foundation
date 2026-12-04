@@ -31,6 +31,27 @@ test("the public factory admits its execution profile and bounds the native comm
   }
 });
 
+test("malformed public options and requests fail with typed input errors before native IO", async () => {
+  if (platform !== "linux" || arch !== "x64") {
+    throws(() => createNodeArtifactVerifier(options),
+      (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
+    return;
+  }
+  for (const invalid of [null, [], {}, { ...options, tools: null },
+    { ...options, tools: { oras: null, cosign: options.tools.cosign } },
+    { ...options, stagingRoot: null }]) {
+    throws(() => createNodeArtifactVerifier(invalid as NodeArtifactOptions),
+      (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
+  }
+  const verifier = createNodeArtifactVerifier(options);
+  for (const invalid of [null, [], {}, { signatureBundle: "not-bytes" },
+    { signatureBundle: new Uint8Array(), trustedPublisher: null, expected: {} },
+    { signatureBundle: new Uint8Array(), trustedPublisher: {}, expected: null }]) {
+    await rejects(verifier.verify(invalid as ArtifactRequest),
+      (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
+  }
+});
+
 test("oversized signature material is refused before allocating a snapshot", async context => {
   if (platform !== "linux" || arch !== "x64") {
     throws(() => createNodeArtifactVerifier(options),
