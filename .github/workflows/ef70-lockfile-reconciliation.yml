@@ -1,0 +1,48 @@
+name: EF70 lockfile reconciliation (temporary)
+
+on:
+  push:
+    branches:
+      - docs/coordinated-module-foundation-20261126
+
+permissions:
+  contents: read
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 11.20.0
+          cache: true
+      - name: Regenerate lockfile from exact package graph and accepted main overrides
+        run: pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile --engine-strict --strict-peer-dependencies
+      - name: Verify only the lockfile changed and current main security refresh is retained
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "$(git status --porcelain -- . ':!pnpm-lock.yaml')"
+          git diff --check
+          grep -F "minimatch@11.0.10:" pnpm-lock.yaml
+          grep -F "katex@0.18.4:" pnpm-lock.yaml
+          grep -F "markdown-it@14.3.3:" pnpm-lock.yaml
+          grep -F "smol-toml@1.9.1:" pnpm-lock.yaml
+          grep -F "js-yaml@5.4.3:" pnpm-lock.yaml
+          grep -F "es-module-lexer@3.0.5" pnpm-lock.yaml
+          grep -F "@extension-foundation/core" pnpm-lock.yaml
+          grep -F "@extension-foundation/node-artifact" pnpm-lock.yaml
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ef70-reconciled-pnpm-lock
+          path: pnpm-lock.yaml
+          if-no-files-found: error
+          compression-level: 0
