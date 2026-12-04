@@ -1012,7 +1012,6 @@ are not silently rewritten.
 - [ADR-0015: independent composition and admission](../decisions/0015-authorize-get-modular-semantic-extraction.md).
 - [OD-003: unresolved Host, SPI and migration choices](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md).
 
-
 ## 2026-12-04 package qualification checkpoint
 
 The two provisional ordinary-library packages have now passed a fresh source-bound package-conformance campaign after reconciling the EF #70 branch with current main and regenerating the lockfile on the exact Node 26.12.1 / pnpm 11.20.0 toolchain.
