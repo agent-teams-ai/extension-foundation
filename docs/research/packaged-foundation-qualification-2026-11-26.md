@@ -592,7 +592,7 @@ read set. Only its generated plan and adapter tsconfig were transferred.
 
 ## 2026-12-04 successor package qualification — exact refreshed source
 
-The package graph was reconciled with the current main dependency policy and requalified. This section supersedes the earlier pending package-evidence status above for the exact source inputs recorded here; it does not change the accepted production Host/SPI limits.
+The package graph was reconciled with the current main dependency policy and qualified again. This section supersedes the earlier pending package-evidence status above for the exact source inputs recorded here; it does not change the accepted production Host/SPI limits.
 
 **Exact package source:** \`cb30119089f5e05541b8bd923f05ac5d3a18158e\` (merge commit with current main \`d0594cc50f2165fb8cb3c6a510159ce9e0191b41\` as second parent). Node 26.12.1 and pnpm 11.20.0.
 
