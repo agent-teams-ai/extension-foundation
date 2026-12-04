@@ -590,7 +590,6 @@ read set. Only its generated plan and adapter tsconfig were transferred.
 - Actual apply receipt: `sha256:465465d5e829e5f2bfa2a04c5d01e7dc40176a4ea55877b5158111531bb0f7a0`.
 - Main managed pins, managed state and transaction journals were unchanged.
 
-
 ## 2026-12-04 successor package qualification — exact refreshed source
 
 The package graph was reconciled with the current main dependency policy and requalified. This section supersedes the earlier pending package-evidence status above for the exact source inputs recorded here; it does not change the accepted production Host/SPI limits.
