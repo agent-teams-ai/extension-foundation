@@ -14,6 +14,7 @@ export interface FixtureInputs {
   readonly stagingRoot: string;
   readonly symlinkStagingRoot: string;
   readonly originalModuleBlob: string;
+  readonly expectedModuleBytes: readonly number[];
   readonly good: SignedInput;
   readonly failures: readonly {
     readonly name: string; readonly request: SignedInput; readonly code: ArtifactErrorCode;

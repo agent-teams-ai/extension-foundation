@@ -72,9 +72,9 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.signed-artifact-host",
       "implementationId": "extension.node-artifact.verified-artifact",
-      "conformanceSha256": "sha256:124b5eb2a40ee7528f897d6802e762c56388dde74cbdb8493ec09fd4681f619b",
+      "conformanceSha256": "sha256:a23a9792de08ed4a0f95bb0f8906d79552d3dbdd3dc443bf6d466a5936acca56",
       "artifactName": "extension-foundation-node-artifact-0.0.0.tgz",
-      "artifactSha256": "sha256:151890f5a69798d4098cd557f03c249678c18f4feb77cdff7563202b935882f9",
+      "artifactSha256": "sha256:9f86a7464506a5532f5d9df7f54a58339f6d2b98d3bb264fe86c51f44cd70ab9",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
