@@ -26,7 +26,7 @@ jobs:
           version: 11.20.0
           cache: true
       - name: Regenerate lockfile from exact package graph and accepted main overrides
-        run: pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile --engine-strict --strict-peer-dependencies
+        run: pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile --ignore-pnpmfile --engine-strict --strict-peer-dependencies
       - name: Verify only the lockfile changed and exact relevant updates are present
         shell: bash
         run: |
