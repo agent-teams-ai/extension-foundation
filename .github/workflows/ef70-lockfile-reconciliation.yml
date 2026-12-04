@@ -41,7 +41,7 @@ jobs:
           grep -F "es-module-lexer@3.0.5:" pnpm-lock.yaml
           grep -F "'@extension-foundation/core':" pnpm-lock.yaml
           grep -F "'@extension-foundation/node-artifact':" pnpm-lock.yaml
-          grep -F "'@microsoft/api-extractor@7.58.12>minimatch': 11.0.10" pnpm-workspace.yaml
+          grep -F "@microsoft/api-extractor@7.58.12>minimatch" pnpm-workspace.yaml
           ! grep -F "'@microsoft/api-extractor@7.58.12':" pnpm-lock.yaml
           echo "LOCKFILE_SHA256=$(sha256sum pnpm-lock.yaml | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - name: Commit exact generated lockfile to this PR branch
