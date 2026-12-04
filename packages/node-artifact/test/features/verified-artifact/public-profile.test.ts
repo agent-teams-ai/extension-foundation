@@ -47,7 +47,7 @@ test("malformed public options and requests fail with typed input errors before 
   for (const invalid of [null, [], {}, { signatureBundle: "not-bytes" },
     { signatureBundle: new Uint8Array(), trustedPublisher: null, expected: {} },
     { signatureBundle: new Uint8Array(), trustedPublisher: {}, expected: null }]) {
-    await rejects(verifier.verify(invalid as ArtifactRequest),
+    await rejects(verifier.verify(invalid as unknown as ArtifactRequest),
       (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
   }
 });
