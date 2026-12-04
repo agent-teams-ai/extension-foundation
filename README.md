@@ -39,11 +39,13 @@ Two private `0.0.0` package implementations are now materialized under
 | `@extension-foundation/core` | Owner-defined contribution contracts, exact revisions, explicit omissions and bounded inert metadata | [Core guide](packages/core/README.md), [two installed consumers](tests/packaged-core.test.ts) |
 | `@extension-foundation/node-artifact` | Digest-pinned OCI retrieval, direct-key Cosign verification, captured bundle evaluation and a typed Host binding | [Node artifact guide](packages/node-artifact/README.md), [real native campaign](tests/qualification/artifact/packed.qualification.ts) |
 
-These are provisional libraries. Their current execution and admission state is
-recorded in the [qualification report](docs/research/packaged-foundation-qualification-2026-11-26.md).
-The managed tooling transition, authenticated package-admission receipts and the
-joint LMU fixture are separate completion requirements. A compiled archive does
-not establish any of those requirements. Public npm publication remains deferred.
+These remain provisional private libraries. The [2026-12-04 qualification successor](docs/research/packaged-foundation-qualification-2026-11-26.md#2026-12-04-successor-package-qualification--exact-refreshed-source)
+records successful frozen installation, independent core consumers, native signed
+OCI qualification, the same-artifact LMU consumer runtime and fresh authenticated
+package-admission receipts on the reconciled source. This is ordinary-library
+admission only: it does not admit a public plugin SPI or production Host, and it
+does not prove product authorization or hostile-code containment. Public npm
+publication remains deferred.
 
 Production Host admission, durable installation/grants, stable public SPI and
 hostile-code containment retain the existing owner gates. The
