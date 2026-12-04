@@ -11,7 +11,17 @@ import { command, inspectExecutable, sha256 } from "./native.ts";
 import { assertStagingEntries, captureStaged, stageFile, withStaging } from "./staging.ts";
 import { createVerifiedArtifact } from "./evaluate.ts";
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
 function snapshotRequest(input: ArtifactRequest): ArtifactRequest {
+  if (!isPlainRecord(input) || !isPlainRecord(input.trustedPublisher) || !isPlainRecord(input.expected)
+      || !(input.signatureBundle instanceof Uint8Array)) {
+    throw new ArtifactError("artifact.input", "A plain artifact request and byte signature bundle are required");
+  }
   const signatureBundle = input.signatureBundle;
   if (signatureBundle.length === 0 || signatureBundle.length > limits.bundle) {
     throw new ArtifactError("artifact.input", "Signature material exceeds the admitted input bounds");
@@ -70,6 +80,13 @@ function executableSource(bytes: Uint8Array): string {
 }
 
 export function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArtifactVerifier {
+  if (!isPlainRecord(input) || !isPlainRecord(input.tools)
+      || !isPlainRecord(input.tools.oras) || !isPlainRecord(input.tools.cosign)
+      || typeof input.tools.oras.path !== "string" || typeof input.tools.oras.digest !== "string"
+      || typeof input.tools.cosign.path !== "string" || typeof input.tools.cosign.digest !== "string"
+      || typeof input.stagingRoot !== "string" || (input.commandTimeoutMs !== undefined && typeof input.commandTimeoutMs !== "number")) {
+    throw new ArtifactError("artifact.input", "Plain native tool identities and an absolute staging root are required");
+  }
   if (platform !== "linux" || arch !== "x64") {
     throw new ArtifactError("artifact.input", "The admitted native artifact profile currently requires Linux x64");
   }
