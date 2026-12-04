@@ -110,3 +110,23 @@ Protocol profile at `architecture/foundation/docs-protocol.yaml`. Start with
 `--apply --expect <reviewed-result.planDigest>` and keep all intent inputs identical.
 The writer never edits indexes; add the exact reported link to the reported
 index. See the [authoring Skill](.agents/skills/docs-authoring/SKILL.md).
+
+### Docs checks and managed history
+
+The current `.github/workflows/docs-protocol.yml` uses the qualified ordinary
+`docs-protocol-authoring.yml` source. It keeps the required
+`docs-protocol / docs-protocol-check` result and runs the existing native
+`pnpm docs:protocol:check`: the released Docs check, Markdown/spelling checks and
+all authoring contract tests. Exact development dependencies, the native lock,
+the portable profile and the four qualification scenarios remain locally owned.
+Compatible package updates use their producer qualification and normal native
+checks; they do not need a new managed Cohort rollout.
+
+The exact stable31 integration and managed-state records from
+[the prior main](https://github.com/agent-teams-ai/extension-foundation/tree/65233d072c7010938b1d641ff70b1341769d76fb)
+are retained under `tests/fixtures/docs-managed-stable31/`. Their original paths,
+digests and workflow pin describe that historical installation. They are not
+current managed qualification, recovery authority or a recipe to restore the
+old caller. The qualification test preserves their bytes and scenarios while
+checking the current ordinary caller. Any future managed installation or recovery
+still needs its own explicit authority; the archive grants none.
