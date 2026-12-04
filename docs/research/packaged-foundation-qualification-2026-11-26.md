@@ -589,3 +589,45 @@ read set. Only its generated plan and adapter tsconfig were transferred.
 - Final adapter plan: `sha256:85da3a8e92267dd2fe5c236aba002d99d510d54c292b7c0975fede359a95458a`.
 - Actual apply receipt: `sha256:465465d5e829e5f2bfa2a04c5d01e7dc40176a4ea55877b5158111531bb0f7a0`.
 - Main managed pins, managed state and transaction journals were unchanged.
+
+
+## 2026-12-04 successor package qualification — exact refreshed source
+
+The package graph was reconciled with the current main dependency policy and requalified. This section supersedes the earlier pending package-evidence status above for the exact source inputs recorded here; it does not change the accepted production Host/SPI limits.
+
+**Exact package source:** \`cb30119089f5e05541b8bd923f05ac5d3a18158e\` (merge commit with current main \`d0594cc50f2165fb8cb3c6a510159ce9e0191b41\` as second parent). Node 26.12.1 and pnpm 11.20.0.
+
+### Completed qualification
+
+The push workflow [47383572327](https://github.com/agent-teams-ai/extension-foundation/actions/runs/47383572327) completed its \`package-conformance\` job [145217819284](https://github.com/agent-teams-ai/extension-foundation/actions/runs/47383572327/job/145217819284) successfully:
+
+- Frozen install with the repository's exact flags, including \`--ignore-pnpmfile\`: PASS.
+- Admission/feature-module architecture tests and profile checks: PASS.
+- Tooling typecheck, qualification checks and recursive package checks: PASS.
+- Independently installed core consumers (headline and quota): PASS.
+- Signed OCI artifact through the installed public package: PASS.
+- Same artifact through the LMU consumer runtime: PASS.
+- Byte-identical artifact comparison between the native and LMU consumer runtime: PASS.
+- Core and Node artifact conformance proof steps: PASS.
+- Exact package archives retained: PASS.
+
+The collector [job 145219031866](https://github.com/agent-teams-ai/extension-foundation/actions/runs/47383572327/job/145219031866) successfully retrieved the exact completed step evidence.
+
+### New source-bound proof
+
+Both proofs bind the same source-input digest \`sha256:66b0fa0fe01573a3c0d925a6c13ed24d7534719bde706b70f9f1a3dace6d497c\` and exact source revision \`cb30119089f5e05541b8bd923f05ac5d3a18158e\`.
+
+| Package | Evidence step | Proof identity | Artifact SHA-256 |
+|---|---|---|---|
+| \`extension.core\` | [job 145217819284, step 17](https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/145217819284/steps/17/logs#sha256=c16a1f97bbf6b67162f160997b271f61d288cc1611a30bc441b47a335653327f) | run 47383572327 / attempt 1; \`qualification.headline-and-quota\`; \`extension.core.contributions\` | \`69e28e28eb7e134598903cbc09edd637599f69a4681581b2e93d4af388ef6802\` |
+| \`extension.node-artifact\` | [job 145217819284, step 18](https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/145217819284/steps/18/logs#sha256=400700a5974ee90334062565d0be1f9210a646d9122e16630bba1262bd613918) | run 47383572327 / attempt 1; \`qualification.signed-artifact-host\`; \`extension.node-artifact.verified-artifact\` | \`151890f5a69798d4098cd557f03c249678c18f4feb77cdff7563202b935882f9\` |
+
+The [qualified package artifact](https://github.com/agent-teams-ai/extension-foundation/actions/runs/47383572327/artifacts/15867055311) was downloaded independently. SHA-256 of the extracted core and Node artifact tarballs matched the proof values above.
+
+### Admission revalidation on the current PR head
+
+The two admission records were updated to the new exact push-run proof references and source revision. The required \`package-admission\` verifier then passed on current PR head \`f8d12e2e49e5286ef1863ed1d218c0a4f4d2c458\` in [run 47384161596 / job 145219926304](https://github.com/agent-teams-ai/extension-foundation/actions/runs/47384161596/job/145219926304).
+
+The only changes between the proof source \`cb301190\` and the verifier head \`f8d12e2e\` were the two admission-record evidence references; those records are intentionally outside the package source-input selection. The verifier independently re-read the authenticated GitHub run, exact job/step logs, workflow bytes, repository identity, source revision and current selected source inputs. It returned PASS without weakening the gate.
+
+This qualifies the two provisional ordinary-library packages for the existing repository admission basis. It does **not** publish them, admit a public plugin SPI, prove a production Host, authorize product effects, establish hostile-code containment or make the broader live-update product production-ready.
