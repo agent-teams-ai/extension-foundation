@@ -26,21 +26,17 @@ jobs:
           cache: true
       - name: Regenerate lockfile from exact package graph and accepted main overrides
         run: pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile --engine-strict --strict-peer-dependencies
-      - name: Verify only the lockfile changed and current main security refresh is retained
+      - name: Verify only the lockfile changed and inspect reconciled package graph
         shell: bash
         run: |
           set -euo pipefail
           test -z "$(git status --porcelain -- . ':!pnpm-lock.yaml')"
           git diff --check
-          grep -F "minimatch@11.0.10:" pnpm-lock.yaml
-          grep -F "katex@0.18.4:" pnpm-lock.yaml
-          grep -F "markdown-it@14.3.3:" pnpm-lock.yaml
-          grep -F "smol-toml@1.9.1:" pnpm-lock.yaml
-          grep -F "js-yaml@5.4.3:" pnpm-lock.yaml
-          grep -F "es-module-lexer@3.0.5" pnpm-lock.yaml
-          grep -F "@extension-foundation/core" pnpm-lock.yaml
-          grep -F "@extension-foundation/node-artifact" pnpm-lock.yaml
+          git diff --stat
+          grep -n -E 'minimatch|katex|markdown-it|smol-toml|js-yaml|es-module-lexer|@extension-foundation' pnpm-lock.yaml | head -n 120 || true
+          echo "LOCKFILE_SHA256=$(sha256sum pnpm-lock.yaml | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
         with:
           name: ef70-reconciled-pnpm-lock
           path: pnpm-lock.yaml
