@@ -1011,3 +1011,16 @@ are not silently rewritten.
 - [ADR-0014: product declarations and generations](../decisions/0014-product-local-module-authoring-composition-and-generation-guardrails.md).
 - [ADR-0015: independent composition and admission](../decisions/0015-authorize-get-modular-semantic-extraction.md).
 - [OD-003: unresolved Host, SPI and migration choices](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md).
+
+
+## 2026-12-04 package qualification checkpoint
+
+The two provisional ordinary-library packages have now passed a fresh source-bound package-conformance campaign after reconciling the EF #70 branch with current main and regenerating the lockfile on the exact Node 26.12.1 / pnpm 11.20.0 toolchain.
+
+- Core contribution package: two independent installed consumers passed; proof and artifact are recorded in the [qualification successor](../research/packaged-foundation-qualification-2026-11-26.md#new-source-bound-proof).
+- Node artifact package: signed OCI artifact qualification passed through the installed public package; the same exact artifact passed the LMU consumer runtime and byte-identity comparison.
+- The current package admission verifier re-read the exact push run, job-step log bytes, immutable workflow, repository identity and current source-input digest and passed on the updated PR head.
+
+This closes the existing ordinary-library package evidence/admission increment only. It does not select or admit the production extension Host, public SPI, durable installation/grant store, hostile-code isolation profile, revocation/retirement guarantees, production UI renderer or product authorization path. Those remain governed by OD-003 and their respective owner plans.
+
+The next EF integration work should use these admitted package artifacts in the smallest independent Host fixture that exercises one real owner-defined contribution through verify, install, invoke, disable and remove, with effect denial and cleanup observed independently. Use LMU's existing operation for update behavior; do not duplicate its lifecycle. A test Host proves only its named profile. Production product adoption remains separate.
