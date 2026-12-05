@@ -43,7 +43,7 @@ async function createRepositoryFixture(root) {
     `${JSON.stringify({
       name: "fixture",
       private: true,
-      packageManager: "pnpm@11.18.0",
+      packageManager: "pnpm@11.20.0",
       repository: {
         type: "git",
         url: "git+https://github.com/agent-teams-ai/extension-foundation.git",
@@ -1672,7 +1672,7 @@ captureTest("capture preserves required runtime bytes and decodes lastOutputSumm
     clean: true,
     platform: `${process.platform}/${process.arch}`,
     nodeVersion: process.versions.node,
-    pnpmVersion: "11.18.0",
+    pnpmVersion: "11.20.0",
     capturedAt: "2026-08-26T01:00:00.000Z",
   });
   assert.equal(validateManifest(result.manifest).valid, true);

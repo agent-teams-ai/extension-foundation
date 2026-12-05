@@ -1,0 +1,18 @@
+name: EF70 published controller H1 E2E
+
+on:
+  push:
+    branches: [docs/coordinated-module-foundation-20261126]
+    paths: [.github/workflows/ef70-published-campaign-qualification.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  real-managed-campaign:
+    uses: agent-teams-ai/engineering-foundation/.github/workflows/ef70-managed-campaign.yml@d61404f960dcb9497ddede45a1c9443580c00e89
+    with:
+      harness_revision: d61404f960dcb9497ddede45a1c9443580c00e89
+      preflight_run_id: "46463919828"
+      authority_revision: "6621fe57f25f4fbb44afb81733b6edaba2495832"
+

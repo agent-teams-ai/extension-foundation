@@ -27,7 +27,7 @@ async function pnpmCliPath() {
   const repositoryManifest = JSON.parse(
     await readFile(join(repositoryRoot, "package.json"), "utf8"),
   );
-  assert.equal(repositoryManifest.packageManager, "pnpm@11.18.0");
+  assert.equal(repositoryManifest.packageManager, "pnpm@11.20.0");
   const directories = [
     ...(process.env.npm_execpath ? [dirname(process.env.npm_execpath)] : []),
     ...(process.env.PATH ?? "").split(delimiter),
@@ -175,7 +175,7 @@ async function pnpmCliPath() {
             storePackage[0] !== "links" ||
             storePackage[1] !== "@" ||
             storePackage[2] !== "pnpm" ||
-            storePackage[3] !== "11.18.0" ||
+            storePackage[3] !== "11.20.0" ||
             !/^[a-zA-Z0-9_-]+$/u.test(storePackage[4]) ||
             storePackage[5] !== "node_modules" ||
             storePackage[6] !== "pnpm"
@@ -251,7 +251,7 @@ test("pnpm CLI discovery skips file shims and resolves the pinned package", asyn
   await writeFile(cli, "// pinned pnpm fixture\n");
   await writeFile(
     join(packageDirectory, "package.json"),
-    JSON.stringify({ name: "pnpm", version: "11.18.0" }),
+    JSON.stringify({ name: "pnpm", version: "11.20.0" }),
   );
 
   // Corepack can supply npm_execpath while action-setup supplies a file shim on PATH.
@@ -301,7 +301,7 @@ test("pnpm CLI discovery resolves action-setup's package-root bin layout", async
   await writeFile(cli, "#!/usr/bin/env node\n// pinned pnpm fixture\n");
   await writeFile(
     join(binDirectory, "package.json"),
-    JSON.stringify({ name: "pnpm", version: "11.18.0" }),
+    JSON.stringify({ name: "pnpm", version: "11.20.0" }),
   );
 
   const corepackCli = join(root, "corepack", "dist", "pnpm.js");
@@ -320,7 +320,7 @@ test("pnpm CLI discovery resolves action-setup's package-root bin layout", async
   await writeFile(cli, "#!/usr/bin/env node\n// pinned pnpm fixture\n");
   await writeFile(
     join(binDirectory, "package.json"),
-    JSON.stringify({ name: "corepack", version: "11.18.0" }),
+    JSON.stringify({ name: "corepack", version: "11.20.0" }),
   );
   await assert.rejects(pnpmCliPath(), /Cannot resolve the pinned pnpm JavaScript CLI/u);
   await writeFile(
@@ -355,7 +355,7 @@ test("pnpm CLI discovery resolves action-setup's self-updated global/v11 CLI", a
     "links",
     "@",
     "pnpm",
-    "11.18.0",
+    "11.20.0",
     "store-hash",
     "node_modules",
     "pnpm",
@@ -374,7 +374,7 @@ test("pnpm CLI discovery resolves action-setup's self-updated global/v11 CLI", a
   await mkdir(dirname(shim), { recursive: true });
   await mkdir(dirname(corepackCli), { recursive: true });
   await writeFile(cli, "#!/usr/bin/env node\n// pinned pnpm fixture\n");
-  await writeFile(manifest, JSON.stringify({ name: "pnpm", version: "11.18.0" }));
+  await writeFile(manifest, JSON.stringify({ name: "pnpm", version: "11.20.0" }));
   await writeFile(shim, `#!/bin/sh\n# cmd-shim-target=${cli}\n`);
   await writeFile(corepackCli, "// Corepack fixture\n");
   await writeFile(
@@ -389,9 +389,9 @@ test("pnpm CLI discovery resolves action-setup's self-updated global/v11 CLI", a
 
   await writeFile(manifest, JSON.stringify({ name: "pnpm", version: "11.17.0" }));
   await assert.rejects(pnpmCliPath(), /Cannot resolve the pinned pnpm JavaScript CLI/u);
-  await writeFile(manifest, JSON.stringify({ name: "corepack", version: "11.18.0" }));
+  await writeFile(manifest, JSON.stringify({ name: "corepack", version: "11.20.0" }));
   await assert.rejects(pnpmCliPath(), /Cannot resolve the pinned pnpm JavaScript CLI/u);
-  await writeFile(manifest, JSON.stringify({ name: "pnpm", version: "11.18.0" }));
+  await writeFile(manifest, JSON.stringify({ name: "pnpm", version: "11.20.0" }));
   await writeFile(cli, "#!/bin/sh # node\n# shell shim\n");
   await assert.rejects(pnpmCliPath(), /Cannot resolve the pinned pnpm JavaScript CLI/u);
   await writeFile(cli, "#!/usr/bin/env node\n// pinned pnpm fixture\n");
@@ -411,7 +411,7 @@ test("pnpm CLI discovery resolves action-setup's self-updated global/v11 CLI", a
   await writeFile(join(unrelatedPackage, "bin", "pnpm.mjs"), "#!/usr/bin/env node\n");
   await writeFile(
     join(unrelatedPackage, "package.json"),
-    JSON.stringify({ name: "pnpm", version: "11.18.0" }),
+    JSON.stringify({ name: "pnpm", version: "11.20.0" }),
   );
   await rm(packageRoot);
   await symlink(unrelatedPackage, packageRoot, "dir");
@@ -428,7 +428,7 @@ test("pnpm CLI discovery resolves action-setup's self-updated global/v11 CLI", a
   await rm(cli);
   await writeFile(cli, "#!/usr/bin/env node\n// pinned pnpm fixture\n");
   const outsideManifest = join(root, "outside", "package.json");
-  await writeFile(outsideManifest, JSON.stringify({ name: "pnpm", version: "11.18.0" }));
+  await writeFile(outsideManifest, JSON.stringify({ name: "pnpm", version: "11.20.0" }));
   await rm(manifest);
   await symlink(outsideManifest, manifest);
   await assert.rejects(pnpmCliPath(), /Cannot resolve the pinned pnpm JavaScript CLI/u);
@@ -449,8 +449,8 @@ test("runtime policy defaults to Node 26", async () => {
   ]);
   const manifest = JSON.parse(manifestText);
 
-  assert.equal(defaultVersion.trim(), "26.11.1");
-  assert.equal(manifest.packageManager, "pnpm@11.18.0");
+  assert.equal(defaultVersion.trim(), "26.12.1");
+  assert.equal(manifest.packageManager, "pnpm@11.20.0");
 });
 
 test("pinned pnpm strictly installs the runtime policy under the executing Node 24 or 26", async (t) => {
@@ -506,7 +506,7 @@ test("pinned pnpm rejects Node 25 and 27 and versions below each supported minim
   );
   // pnpm's engine-policy input simulates unsupported versions without changing
   // the actual test runtime or relaxing strictness. Positive installs use it unset.
-  for (const version of ["24.20.0", "25.0.0", "26.9.0", "27.0.0"]) {
+  for (const version of ["24.22.0", "25.0.0", "26.12.0", "27.0.0"]) {
     await assert.rejects(
       runPnpm(root, [
         "install",
@@ -520,7 +520,7 @@ test("pinned pnpm rejects Node 25 and 27 and versions below each supported minim
         const output = `${error.stdout}\n${error.stderr}`;
         assert.match(output, /ERR_PNPM_UNSUPPORTED_ENGINE/u);
         assert.ok(output.includes(root));
-        assert.ok(output.includes("Expected version: >=24.21.0 <25 || >=26.11.1 <27"));
+        assert.ok(output.includes("Expected version: >=26.12.1 <27"));
         assert.ok(output.includes(`Got: ${version}`));
         return true;
       },
@@ -544,7 +544,7 @@ test("pnpm 11 workspace engine policy rejects an incompatible local dependency",
       name: "@agent-teams/engine-policy-fixture",
       version: "1.0.0",
       private: true,
-      packageManager: "pnpm@11.18.0",
+      packageManager: "pnpm@11.20.0",
       devDependencies: { "@agent-teams/incompatible-engine-fixture": "file:./incompatible" },
     })}\n`,
   );
@@ -580,7 +580,7 @@ test("pnpm 11 workspace peer policy rejects an incompatible local dependency", a
       name: "@agent-teams/peer-policy-fixture",
       version: "1.0.0",
       private: true,
-      packageManager: "pnpm@11.18.0",
+      packageManager: "pnpm@11.20.0",
       dependencies: { host: "file:./host", consumer: "file:./consumer" },
     })}\n`,
   );
@@ -637,7 +637,7 @@ test("strict frozen install is followed by rejecting locked peer graph validatio
       name: "@agent-teams/frozen-peer-policy-fixture",
       version: "1.0.0",
       private: true,
-      packageManager: "pnpm@11.18.0",
+      packageManager: "pnpm@11.20.0",
       dependencies: { host: "file:./host-1.0.0.tgz", consumer: "file:./consumer-1.0.0.tgz" },
     })}\n`,
   );
