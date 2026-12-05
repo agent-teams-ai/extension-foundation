@@ -236,6 +236,54 @@ and qualification are maintained in strict TypeScript. The substantial FMS
 checker and its tests were migrated together; no parallel parser or module
 resolver was added.
 
+## Captured-content successor preparation, 2026-11-29
+
+The selected I.2 follow-up in the
+[LMU competitive implementation plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/competitive-extension-implementation-plan.md)
+uses the existing verified-artifact owner. The bounded candidate is prepared
+against EF #70 source `a44b97e3d2d753ddfea713bb879ffd7227b32cce` separately from
+its active delivery. It must be rebased and qualified after that delivery's
+actual acceptance before publication or dependent integration. No existing
+receipt is carried forward as proof of these changed bytes. ADR-0016 and the
+accepted custody/authority decisions remain unchanged.
+
+The candidate adds `VerifiedNodeArtifact.copyContent()`: existing frozen facts
+plus fresh caller-owned module and companion byte copies in original manifest
+order. Verification retains the raw module before decoding; `evaluate()` and
+`readAsset()` keep their current behavior. There is no refetch, path handoff,
+loader callback, additional verification owner, lifecycle registry or new
+package. Copying is inert and confers no receiver authority.
+
+The existing packed qualification will compile the actual installed public
+declarations and exercise raw UTF-8/BOM preservation, mutation isolation,
+structured-clone buffer transfer and useful execution in an ordinary Node child.
+The TEST recipient checks separately supplied expected facts and the exact
+closure before import, rejecting changed module/assets, missing, duplicate,
+extra or reordered files, and substituted facts. An actual emitted copy-alias
+mutation must pass its useful baseline, fail the exact isolation oracle and be
+restored before the clean baseline passes again. Native setup/import failures
+cannot qualify that rejection.
+
+All new maintained logic is TypeScript. The one TEST recipient has an exact
+development boundary for its checked data import; production source policy and
+the original native, semantic, compiler and package gates are preserved.
+Source review, strict compilation, docs checks, the complete installed native
+campaign and source-bound admission remain pending for this prepared successor.
+The ordinary child proves byte delivery, not native keeper/init custody,
+sandboxing, current grants or the later joint consumer profile. Those owners
+must bind the received bytes to their accepted protocol and actual release proof.
+
+### Current delivery route, 2026-12-05
+
+EF #70 is accepted at [protected main `e9f8871`](https://github.com/agent-teams-ai/extension-foundation/commit/e9f8871fe0505f2312a8c4e18a48e2035f0c700f).
+[The captured-content successor, PR #75](https://github.com/agent-teams-ai/extension-foundation/pull/75),
+is reconciled onto that source. Its current qualification uses the accepted
+ordinary portable Docs 0.7.1 route and requires fresh package conformance/admission
+receipts for its own source and archives. The November 29 preparation above
+retains its historical source and pending observations; it is not current
+delivery evidence. Dependent adoption follows accepted #75 and remains subject
+to the receiving owner's native custody, authority and cleanup gates.
+
 ## Workstream A: packaged extension foundation, 2026-11-26
 
 The owner requested two substantial implementation plans before broad module
