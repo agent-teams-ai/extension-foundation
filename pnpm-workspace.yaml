@@ -5,6 +5,10 @@ packages:
 engineStrict: true
 strictPeerDependencies: true
 
+# Bun is a transitive tooling dependency; this Node workspace does not run its installer.
+allowBuilds:
+  bun: false
+
 catalogMode: strict
 
 catalog:
