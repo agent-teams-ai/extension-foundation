@@ -1,8 +1,13 @@
+ignorePnpmfile: true
 packages:
   - "packages/**"
 
 engineStrict: true
 strictPeerDependencies: true
+
+# Bun is a transitive tooling dependency; this Node workspace does not run its installer.
+allowBuilds:
+  bun: false
 
 catalogMode: strict
 
@@ -13,6 +18,7 @@ catalog:
   "@types/node": 24.13.3
   cspell: 10.0.1
   fast-check: 4.9.0
+  es-module-lexer: 3.0.5
   markdownlint-cli2: 0.23.2
   oxc-parser: 0.146.0
   typescript: 7.0.2
@@ -25,10 +31,11 @@ overrides:
   "markdownlint-cli2@0.23.2>smol-toml": "1.9.1"
   "markdownlint-cli2@0.23.2>js-yaml": "5.4.3"
 
+
 minimumReleaseAge: 0
 minimumReleaseAgeExclude:
-  - "@agent-teams/repository-mutation@0.2.2"
-  - "@agent-teams/document-authoring@0.3.2"
-  - "@agent-teams/docs-protocol@0.6.2"
-  - "@agent-teams/docs-protocol-agent-teams@0.3.2"
-  - "@agent-teams/engineering-foundation@1.7.2"
+  - "@agent-teams/repository-mutation@0.5.2"
+  - "@agent-teams/document-authoring@0.3.9"
+  - "@agent-teams/docs-protocol@0.6.9"
+  - "@agent-teams/docs-protocol-agent-teams@0.8.0"
+  - "@agent-teams/engineering-foundation@4.0.3"

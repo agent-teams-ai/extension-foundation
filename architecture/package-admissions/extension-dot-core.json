@@ -1,0 +1,23 @@
+{
+  "admission_basis": "independent-replacement-or-release-lifecycle",
+  "schema_version": 4,
+  "conformance_version": "0.1.0",
+  "consumer_evidence": [
+    {
+      "conformance_result": "passed",
+      "consumer_id": "qualification.headline-and-quota",
+      "consumer_repository": "agent-teams-ai/extension-foundation",
+      "evidence_kind": "independent-conformance",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/145752811491/steps/17/logs#sha256=df5a6a1613ccd89d19cefff470a42c5c819ff8c2b1c822275ce2a5ae262e59c4",
+      "implementation_id": "extension.core.contributions",
+      "source_revision": "0c90c7da5e6e3214675515d0c33b915be9b47019"
+    }
+  ],
+  "extraction_decision": "ADR-0016",
+  "neutrality_claim": "Ordinary library for consumer-owned contribution contracts. Contract identity, payload meaning and trusted payload validators remain with the consuming extension-point owner. The package has no product, Get Modular, Live Module Updates, Node adapter, credential or Host policy dependency.",
+  "owner_repository": "agent-teams-ai/extension-foundation",
+  "package_id": "extension.core",
+  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0016, with an independent replacement or release lifecycle. Public npm publication is deferred and must reverify immutable package evidence through the applicable publication gate.",
+  "semantic_classification": "ordinary-library",
+  "semantic_extraction_decision": "not-applicable"
+}

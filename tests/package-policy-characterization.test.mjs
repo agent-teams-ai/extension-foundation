@@ -130,7 +130,7 @@ test(`catalog policy diagnostics are characterized at ${BASE_SHA}`, async () => 
     assert.deepEqual(policy.errors, [
       "bad/id: package id is invalid",
       "bad/id: unknown role unknown",
-      "bad/id: package_name must use the @agent-teams scope",
+      "bad/id: package_name must use an owned package scope",
       "bad/id: owner_document must be an ADR identity",
       "bad/id: package path overlaps module.example",
       "module.example: duplicate id module.example",
@@ -438,6 +438,15 @@ test(
   "production CLIs preserve process output and exit codes",
   { skip: skipExpensiveIntegration },
   async () => {
+    // The artifact CLI requires real compiled exports; full architecture checks
+    // also run before packages:check, so qualify the exact installed compiler output.
+    const compiler = join(repositoryRoot, "node_modules", "typescript", "bin", "tsc");
+    for (const name of ["core", "node-artifact"]) {
+      await execFileAsync(process.execPath, [
+        compiler, "--project", join(repositoryRoot, "packages", name, "tsconfig.json"),
+        "--pretty", "false",
+      ], { cwd: repositoryRoot, maxBuffer: 4 * 1024 * 1024 });
+    }
     for (const [path, expected] of [
       ["architecture/checks/package-topology.mjs", "Package topology check passed.\n"],
       ["architecture/checks/package-artifacts.mjs", "Built package artifact check passed.\n"],
@@ -576,9 +585,9 @@ test("adopted tooling roots retain exact development coordinates while release-a
   const manifest = JSON.parse(await readFile(join(repositoryRoot, "package.json"), "utf8"));
   const workspace = parseYaml(await readFile(join(repositoryRoot, "pnpm-workspace.yaml"), "utf8"));
   const roots = {
-    "@agent-teams/engineering-foundation": "1.7.2",
-    "@agent-teams/docs-protocol": "0.6.2",
-    "@agent-teams/docs-protocol-agent-teams": "0.3.2",
+    "@agent-teams/engineering-foundation": "4.0.3",
+    "@agent-teams/docs-protocol": "0.7.1",
+    "@agent-teams/docs-protocol-agent-teams": "0.8.0",
   };
   for (const [name, version] of Object.entries(roots)) {
     assert.equal(manifest.devDependencies[name], version);

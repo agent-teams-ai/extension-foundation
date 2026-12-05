@@ -1,0 +1,23 @@
+{
+  "admission_basis": "independent-replacement-or-release-lifecycle",
+  "schema_version": 4,
+  "conformance_version": "0.1.0",
+  "consumer_evidence": [
+    {
+      "conformance_result": "passed",
+      "consumer_id": "qualification.signed-artifact-host",
+      "consumer_repository": "agent-teams-ai/extension-foundation",
+      "evidence_kind": "independent-conformance",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/145752811491/steps/18/logs#sha256=7b67d6cf08c7d58f8e0530e51de62ec71a6cad91c348740f500c9976e69fa8e8",
+      "implementation_id": "extension.node-artifact.verified-artifact",
+      "source_revision": "0c90c7da5e6e3214675515d0c33b915be9b47019"
+    }
+  ],
+  "extraction_decision": "ADR-0016",
+  "neutrality_claim": "Node-only ordinary library for digest-bound artifact verification, captured-source evaluation and disposal under caller-owned trust and loading policy. Product permissions, grants, runtime lifecycle, migration and live update orchestration remain outside this package.",
+  "owner_repository": "agent-teams-ai/extension-foundation",
+  "package_id": "extension.node-artifact",
+  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0016, with an independent replacement or release lifecycle. Public npm publication is deferred and must reverify immutable package evidence through the applicable publication gate.",
+  "semantic_classification": "ordinary-library",
+  "semantic_extraction_decision": "not-applicable"
+}
