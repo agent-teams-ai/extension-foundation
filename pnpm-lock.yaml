@@ -52,8 +52,8 @@ importers:
   .:
     devDependencies:
       '@agent-teams/docs-protocol':
-        specifier: 0.6.9
-        version: 0.6.9
+        specifier: 0.7.1
+        version: 0.7.1
       '@agent-teams/docs-protocol-agent-teams':
         specifier: 0.8.0
         version: 0.8.0
@@ -121,6 +121,11 @@ packages:
 
   '@agent-teams/docs-protocol@0.6.9':
     resolution: {integrity: sha512-rZ7Ie43dmN+m8LjCdXt5iqOP5h41M/TWNFg7bwvV05/XuSJrJF4udBLXIReqqVfeqdoYrFNxPbTknKJ30N6aTA==}
+    engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
+    hasBin: true
+
+  '@agent-teams/docs-protocol@0.7.1':
+    resolution: {integrity: sha512-0cMXTDO1zUS4wQOurTbm/Nun9fEF6lVHQ8Rk/RQBSncm79UosUpUBdQhGggwmcljRU+5z/9MfQZs7OWuR7gHqg==}
     engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
     hasBin: true
 
@@ -2245,6 +2250,15 @@ snapshots:
       yaml: 2.9.0
 
   '@agent-teams/docs-protocol@0.6.9':
+    dependencies:
+      '@agent-teams/document-authoring': 0.3.9
+      '@agent-teams/repository-mutation': 0.5.2
+      ajv: 8.20.0
+      ajv-formats: 3.0.1(ajv@8.20.0)
+      minisearch: 7.2.0
+      yaml: 2.9.0
+
+  '@agent-teams/docs-protocol@0.7.1':
     dependencies:
       '@agent-teams/document-authoring': 0.3.9
       '@agent-teams/repository-mutation': 0.5.2

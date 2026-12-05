@@ -66,7 +66,7 @@
     "tooling:qualified:check": "node architecture/checks/toolchain-qualification.ts"
   },
   "devDependencies": {
-    "@agent-teams/docs-protocol": "0.6.9",
+    "@agent-teams/docs-protocol": "0.7.1",
     "@agent-teams/docs-protocol-agent-teams": "0.8.0",
     "@agent-teams/engineering-foundation": "4.0.3",
     "@dagrejs/graphlib": "catalog:",
