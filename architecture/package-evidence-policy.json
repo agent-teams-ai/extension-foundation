@@ -74,7 +74,7 @@
       "implementationId": "extension.node-artifact.verified-artifact",
       "conformanceSha256": "sha256:124b5eb2a40ee7528f897d6802e762c56388dde74cbdb8493ec09fd4681f619b",
       "artifactName": "extension-foundation-node-artifact-0.0.0.tgz",
-      "artifactSha256": "sha256:a8ae3cb0ed9dc0b017a84f01fcdf0f5494e7fce98ef9d4fa2a4133ac1423ce5f",
+      "artifactSha256": "sha256:e56b35cb999c0c6b78e7518fd17ec560e7417a756ae5ef9fb79800d02787a3b3",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
