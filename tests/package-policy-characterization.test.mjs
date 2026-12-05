@@ -586,7 +586,7 @@ test("adopted tooling roots retain exact development coordinates while release-a
   const workspace = parseYaml(await readFile(join(repositoryRoot, "pnpm-workspace.yaml"), "utf8"));
   const roots = {
     "@agent-teams/engineering-foundation": "4.0.3",
-    "@agent-teams/docs-protocol": "0.6.9",
+    "@agent-teams/docs-protocol": "0.7.1",
     "@agent-teams/docs-protocol-agent-teams": "0.8.0",
   };
   for (const [name, version] of Object.entries(roots)) {
