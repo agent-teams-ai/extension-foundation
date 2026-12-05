@@ -125,6 +125,46 @@ receiver. Export validation runs **after trusted code evaluation**: rejection of
 an export shape cannot undo top-level JavaScript effects. The Host's contract
 must define acceptable initialization behavior.
 
+## Captured-content successor candidate
+
+The selected I.2 follow-up in the
+[LMU competitive implementation plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/competitive-extension-implementation-plan.md)
+prepares an inert handoff from this existing verifier. The successor is
+reconciled onto [accepted EF #70 main](https://github.com/agent-teams-ai/extension-foundation/commit/e9f8871fe0505f2312a8c4e18a48e2035f0c700f).
+Each changed source requires its own installed-package qualification and
+source-bound admission; #70's original receipts do not qualify changed bytes
+or a native provider.
+
+`artifact.copyContent()` returns the existing frozen verified facts and a frozen
+array of `{ path, bytes }` rows in manifest order. Every declared module or asset
+appears once. Each `Uint8Array` is a fresh caller-owned copy, including the raw
+module bytes captured before UTF-8 decoding. The carrier and rows are frozen;
+the byte arrays deliberately remain mutable and transferable. Mutation or
+transfer of those copies cannot change the original capability, a later copy,
+`readAsset()` or `evaluate()`.
+
+Copying performs no evaluation, registry access, signature verification or
+staging acquisition, and exposes no filesystem path or evaluator callback.
+The original verifier retains one bounded raw module in addition to its decoded
+source. One copy is bounded by the existing 16-file / 8 MiB payload limit; the
+Host owns cumulative copy admission and release.
+
+The returned data is neither fresh authority nor an authenticated transport.
+A recipient must receive expected facts through its selected trusted route,
+check the exact closure and byte identities before use, and obtain current
+receiver authority through its existing owner. This candidate defines no
+native wire protocol, keeper/init API, hostile-code isolation or physical
+release proof.
+
+The existing packed campaign includes strict installed-declaration checks,
+actual buffer transfer, a useful Unicode invocation in a real Node child,
+independent TEST-recipient corruption refusals and an emitted byte-alias control
+with exact restoration. That ordinary child qualifies detached data transfer
+only. Existing native custody, compiler, package-admission and complete
+repository gates remain required. [PR #75](https://github.com/agent-teams-ai/extension-foundation/pull/75)
+records the exact current source, original qualification receipts and acceptance
+status; a passing data-transfer witness does not establish native custody.
+
 ## Artifact format
 
 An OCI image manifest with schema version 2 uses artifact type

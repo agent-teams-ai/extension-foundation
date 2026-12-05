@@ -7,10 +7,18 @@ import {
 
 /** Internal capability: only the verifier supplies captured, verified source. */
 export function createVerifiedArtifact(
-  facts: VerifiedArtifactFacts, source: string, assets: ReadonlyMap<string, Uint8Array>,
+  facts: VerifiedArtifactFacts, source: string, assets: ReadonlyMap<string, Uint8Array>, moduleBytes: Uint8Array,
 ): VerifiedNodeArtifact {
   return Object.freeze({
     facts,
+    copyContent: () => Object.freeze({
+      facts,
+      files: Object.freeze(facts.files.map(file => {
+        const bytes = file.kind === "module" ? moduleBytes : assets.get(file.path);
+        if (bytes === undefined) throw new ArtifactError("artifact.closure", "Captured content is incomplete");
+        return Object.freeze({ path: file.path, bytes: Uint8Array.from(bytes) });
+      })),
+    }),
     readAsset: (path: string): Uint8Array => {
       const value = assets.get(path);
       if (value === undefined) throw new ArtifactError("artifact.input", "Unknown inert asset");
