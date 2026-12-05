@@ -1,4 +1,7 @@
 import { equal, fail, ok, rejects, throws } from "node:assert/strict";
+import childProcess from "node:child_process";
+import fs from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { arch, platform } from "node:process";
 import test from "node:test";
 import { ArtifactError, createNodeArtifactVerifier, type ArtifactRequest, type NodeArtifactOptions } from "../../../src/features/verified-artifact/index.ts";
@@ -50,6 +53,43 @@ test("malformed public options and requests fail with typed input errors before 
     await rejects(verifier.verify(invalid as unknown as ArtifactRequest),
       (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
   }
+});
+
+
+test("non-string registry configuration refuses before native or staging I/O", async context => {
+  if (platform !== "linux" || arch !== "x64") {
+    throws(() => createNodeArtifactVerifier(options),
+      (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
+    return;
+  }
+  const verifier = createNodeArtifactVerifier(options);
+  let ioCalls = 0;
+  const unexpectedIo = (): never => {
+    ioCalls++;
+    fail("Rejected registry configuration must not reach native or staging I/O");
+  };
+  const probes = [
+    context.mock.method(fs, "lstat", unexpectedIo),
+    context.mock.method(fs, "readFile", unexpectedIo),
+    context.mock.method(fs, "mkdtemp", unexpectedIo),
+    context.mock.method(childProcess, "execFile", unexpectedIo),
+  ];
+  context.after(() => {
+    for (const probe of probes) probe.mock.restore();
+    syncBuiltinESMExports();
+  });
+  syncBuiltinESMExports();
+  const request: ArtifactRequest = {
+    repository: "example.org/fixture", digest: `sha256:${"0".repeat(64)}`, transport: "https",
+    signatureBundle: Uint8Array.of(1),
+    trustedPublisher: { id: "fixture/publisher", publicKeyPem: "unused", keyDigest: `sha256:${"0".repeat(64)}` },
+    expected: { target: "node/linux/x64", scope: "fixture/scope", contract: "fixture/contract", revision: 1, loader: "fixture-loader" },
+  };
+  for (const registryConfig of [null, false, 0, {}, [], "", "relative/registry.json"]) {
+    await rejects(verifier.verify({ ...request, registryConfig } as unknown as ArtifactRequest),
+      (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
+  }
+  equal(ioCalls, 0);
 });
 
 test("oversized signature material is refused before allocating a snapshot", async context => {

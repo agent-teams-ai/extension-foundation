@@ -41,7 +41,9 @@ function snapshotRequest(input: ArtifactRequest): ArtifactRequest {
   if (request.transport === "loopback-http" && !/^127\.0\.0\.1:[1-9][0-9]{0,4}\//.test(repo)) {
     throw new ArtifactError("artifact.input", "Plain HTTP is restricted to an explicit IPv4 loopback fixture registry");
   }
-  if (request.registryConfig !== undefined && !isAbsolute(request.registryConfig)) throw new ArtifactError("artifact.input", "Registry configuration path must be absolute");
+  if (request.registryConfig !== undefined && (typeof request.registryConfig !== "string" || !isAbsolute(request.registryConfig))) {
+    throw new ArtifactError("artifact.input", "Registry configuration path must be an absolute string");
+  }
   const expected = request.expected;
   if (![expected.target, expected.scope, expected.contract, expected.loader, request.trustedPublisher.id].every(validIdentifier)
       || !Number.isSafeInteger(expected.revision) || expected.revision < 1
