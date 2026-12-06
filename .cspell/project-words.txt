@@ -52,6 +52,7 @@ nonblank
 OpenClaw
 OpenCode
 ORAS
+Paradev
 overfitting
 Pluggability
 prebuilds
