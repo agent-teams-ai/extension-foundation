@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { matchContributions, type OwnerContract } from "@extension-foundation/core";
+import {
+  ArtifactError, createNodeArtifactVerifier, type NodeArtifactTools, type VerifiedNodeArtifact,
+} from "@extension-foundation/node-artifact";
+import type { SignedInput } from "./consumer.js";
+import type { ReviewPlugin, ReviewSettings } from "./review-contract.js";
+
+export interface ReviewInputs {
+  readonly tools: NodeArtifactTools;
+  readonly stagingRoot: string;
+  readonly base: SignedInput;
+  readonly alternateBase: SignedInput;
+  readonly extension: SignedInput;
+  readonly invalidSettings: SignedInput;
+  readonly unrelated: SignedInput;
+}
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+function settings(value: unknown): value is ReviewSettings {
+  return record(value) && Object.keys(value).length === 1 && typeof value.limit === "number" &&
+    Number.isSafeInteger(value.limit) && value.limit >= 1 && value.limit <= 200;
+}
+
+const plugin = (value: unknown): value is ReviewPlugin =>
+  record(value) && typeof value.review === "function" && typeof value.publishFinding === "function";
+
+function metadata(artifact: VerifiedNodeArtifact, identity: string) {
+  const decoded: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(artifact.readAsset("data/labels.json")));
+  assert.ok(record(decoded) && Object.keys(decoded).sort().join(",") === "contributions,pluginId,requiredDigest");
+  assert.equal(decoded.pluginId, identity);
+  assert.ok(decoded.requiredDigest === null || typeof decoded.requiredDigest === "string" &&
+    /^sha256:[a-f0-9]{64}$/u.test(decoded.requiredDigest));
+  return { requiredDigest: decoded.requiredDigest, contributions: decoded.contributions };
+}
+
+/** A disposable, trusted cooperative TEST Host. No durable installation, resolver or sandbox. */
+export async function observeReview(input: ReviewInputs) {
+  const verifier = createNodeArtifactVerifier({ tools: input.tools, stagingRoot: input.stagingRoot });
+  const verify = ({ signatureBytes, ...request }: SignedInput) =>
+    verifier.verify({ ...request, signatureBundle: Uint8Array.from(signatureBytes) });
+  let evaluationRequests = 0;
+  const evaluate = (artifact: VerifiedNodeArtifact) => artifact.evaluate({
+    contract: "document/review-rule", revision: 1, loader: "document-review-v1",
+    authorize: facts => { evaluationRequests++; return facts.digest === artifact.facts.digest; },
+    validate: plugin,
+  });
+  const contracts = (formatAvailable: boolean): readonly OwnerContract<unknown>[] => [
+    { id: "document/review-rule", revision: 1, validate: settings },
+    ...(formatAvailable ? [{ id: "document/format", revision: 1,
+      validate: (value: unknown): value is Record<string, never> => record(value) && Object.keys(value).length === 0 }] : []),
+  ];
+
+  // This fixture selects exactly one A and B. It checks a single owner-declared
+  // exact requirement against verified identities; it does not resolve ranges or graphs.
+  async function admit(baseRequest: SignedInput | undefined, request: SignedInput, formatAvailable: boolean, override?: unknown) {
+    if (baseRequest === undefined) throw new Error("dependency-missing");
+    const base = await verify(baseRequest);
+    const baseMetadata = metadata(base, "publisher/fixture/a");
+    if (baseMetadata.requiredDigest !== null) throw new Error("unsupported-dependency-profile");
+    const candidate = await verify(request);
+    const declaration = metadata(candidate, "publisher/fixture/b");
+    if (declaration.requiredDigest !== base.facts.digest) throw new Error("dependency-conflict");
+    const selected = matchContributions(declaration.contributions, contracts(formatAvailable));
+    if (!selected.ok) throw new Error(selected.reason);
+    const rule = selected.selected.find(item => item.contract === "document/review-rule");
+    if (rule === undefined || !settings(rule.payload)) throw new Error("missing-review-rule");
+    const effective = override === undefined ? rule.payload : override;
+    if (!settings(effective)) throw new Error("invalid-settings");
+    const hasFormat = selected.selected.some(item => item.contract === "document/format");
+    const evaluated = await evaluate(candidate);
+    return { value: evaluated.value, effective, omitted: selected.omitted, hasFormat, digest: candidate.facts.digest };
+  }
+
+  const unrelated = await verify(input.unrelated);
+  assert.equal(metadata(unrelated, "publisher/fixture/d").requiredDigest, null);
+  const independent = await evaluate(unrelated);
+  const unrelatedBefore = independent.value.review("123456789", { limit: 5 });
+  assert.equal(unrelatedBefore, "Title length 9 exceeds 5");
+  const initialEvaluations = evaluationRequests;
+  const refusal = (code: string) => (error: unknown) => error instanceof ArtifactError && error.code === code;
+  await assert.rejects(admit(input.base, { ...input.extension, signatureBytes: input.base.signatureBytes }, false),
+    refusal("artifact.signature"));
+  await assert.rejects(admit(input.base, { ...input.extension, digest: `sha256:${"0".repeat(64)}` }, false),
+    refusal("artifact.transport"));
+  await assert.rejects(admit(input.base, { ...input.extension,
+    expected: { ...input.extension.expected, revision: 2 } }, false), refusal("artifact.identity"));
+  await assert.rejects(admit(undefined, input.extension, false), /dependency-missing/u);
+  await assert.rejects(admit(input.alternateBase, input.extension, false), /dependency-conflict/u);
+  await assert.rejects(admit(input.base, input.invalidSettings, false), /invalid-contribution-payload/u);
+  await assert.rejects(admit(input.base, input.extension, false, { limit: 0 }), /invalid-settings/u);
+  assert.equal(evaluationRequests, initialEvaluations, "Refusing preflight must not request candidate evaluation");
+
+  const admitted = await admit(input.base, input.extension, false);
+  assert.deepEqual(admitted.effective, { limit: 80 });
+  assert.equal(admitted.value.review("123456789", admitted.effective), null);
+  assert.equal(admitted.hasFormat, false);
+  assert.deepEqual(admitted.omitted, [{ id: "document/format", contract: "document/format", revision: 1, reason: "unknown-contract" }]);
+  const configured = await admit(input.base, input.extension, false, { limit: 5 });
+  const finding = configured.value.review("123456789", configured.effective);
+  assert.equal(finding, "Title length 9 exceeds 5");
+  assert.equal(configured.value.review("abc", configured.effective), null);
+  const formatted = await admit(input.base, input.extension, true, { limit: 5 });
+  assert.equal(formatted.hasFormat, true);
+  assert.deepEqual(formatted.omitted, []);
+  assert.equal(formatted.value.review("123456789", formatted.effective, text => `[format] ${text}`),
+    "[format] Title length 9 exceeds 5");
+
+  // Receiver owns current effect authority; A's permission is not B's.
+  // These local TEST values are not a production grant store or generation engine.
+  let grantB = false;
+  let generation = 1;
+  const admittedGeneration = generation;
+  const writes: string[] = [];
+  const receive = (text: string) => {
+    if (!grantB || generation !== admittedGeneration || configured.digest !== input.extension.digest) return false;
+    writes.push(text);
+    return true;
+  };
+  assert.equal(configured.value.publishFinding(finding, receive), false);
+  assert.deepEqual(writes, []);
+  grantB = true;
+  assert.equal(configured.value.publishFinding(finding, receive), true);
+  assert.deepEqual(writes, [finding]);
+  grantB = false;
+  assert.equal(configured.value.publishFinding(finding, receive), false);
+  grantB = true;
+  generation++;
+  assert.equal(configured.value.publishFinding(finding, receive), false);
+  assert.deepEqual(writes, [finding]);
+  assert.equal(independent.value.review("123456789", { limit: 5 }), unrelatedBefore);
+  assert.equal(evaluationRequests - initialEvaluations, 3);
+  return { finding, omitted: admitted.omitted, writes, preflightRefusals: 7, receiverRefusals: 3,
+    unrelatedUnchanged: true, selected: { base: input.base.digest, extension: configured.digest } };
+}

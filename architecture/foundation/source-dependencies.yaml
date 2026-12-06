@@ -229,6 +229,7 @@ boundaries:
       - tests/qualification/artifact/install-native-tools.ts
       - tests/qualification/artifact/install-consumer.ts
       - tests/qualification/artifact/packed.qualification.ts
+      - tests/qualification/artifact/author-host.ts
       - tests/qualification/artifact/content-transfer.ts
       - tests/fixtures/packaged-artifact
       - tests/admission-evidence-repository.test.ts
