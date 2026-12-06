@@ -953,10 +953,6 @@ show the first independent author/consumer journey with measured friction,
 actual admission and useful behavior. If a comparison favors a simpler
 implementation, use it instead of preserving an unnecessary layer.
 
-### Intended consumers and acceptance
-
-Before implementation, record concrete scope for Runtime v3, Orchestrator, Platform, a future frontend host and an independent external library consumer as applicable. Use small real seams and independent fixtures, not full applications as incubators. Prove neutral dependency closure and packed imports, different consumer-defined contribution schemas, no execution on discovery, denial before protected effects, generation/custody failure cases, and the chosen replacement profiles. Keep actual adoption separate from intended coverage. Stabilization/publication still requires the accepted independent implementation and conformance floor. Resolve the specific ADR-0015/OD-003 admission delta before production code; do not silently reinterpret immutable decisions or start a competing lifecycle library.
-
 ## Structure
 
 ### Minimum authoring contract for a representative fixture
