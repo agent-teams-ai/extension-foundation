@@ -323,6 +323,14 @@ executable conformance. Two Hosts using one artifact do not satisfy the
 independent-SPI-implementation gate; test-Host evidence is not product adoption.
 This note changes no accepted ADR, pin, production API or publication policy.
 
+**Owner clarification, 2026-12-07:** defer product-specific plugin work and
+real plugin releases until the reusable system is finished. Use the existing
+[bounded experimental plugin continuation](../architecture/plugin-delivery-plan.md#first-useful-experimental-plugin-2026-12-07)
+with its explicit fixture stop rule. Simulate consumer behavior, not the
+shared mechanism being qualified. This supersedes any earlier suggestion to
+begin the Sandbox Manifest Summary product implementation now; it does not
+change its owner's accepted future profile or admission requirements.
+
 ## Decision Required
 
 Production extension Host/runtime admission, public SPI publication, invocation

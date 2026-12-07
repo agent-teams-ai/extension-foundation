@@ -10,7 +10,7 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Purpose
 
-**Delivery map updated 2026-12-06.** This is the plugin-specific workstream for
+**Delivery map updated 2026-12-07.** This is the plugin-specific workstream for
 Extension Foundation. The shared [foundation delivery plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)
 in Live Module Updates owns the cross-repository sequence and supported complete
 update profiles. Its original proposed consolidation was published in
@@ -56,7 +56,8 @@ public extension SPI or complete production plugin Host. The November 23
 
 This is the execution entry for existing E0–E6, not another roadmap or admission
 gate. The original source review inspected main `65233d072c7010938b1d641ff70b1341769d76fb`.
-The package implementation in #70 and content transfer in #75 subsequently merged.
+The package implementation in #70, content transfer in #75, planning proposal
+in #76 and independent author qualification in #79 subsequently merged.
 Refresh actual main and remaining open changes before any edit,
 handoff or merge; the recorded hashes identify observations, not adoption pins.
 
@@ -65,7 +66,9 @@ handoff or merge; the recorded hashes identify observations, not adoption pins.
 | Inspected EF main | Accepted decisions, two private provisional libraries and verified package/byte-transfer qualification | Follow the effective owner decision in the actual checkout; do not import unpublished candidate packages as if released |
 | [EF #70](https://github.com/agent-teams-ai/extension-foundation/pull/70), inspected `8e267427c96013a29f66521f7b2e0ddc565a8969` | Private core `matchContributions`, Node adapter `createNodeArtifactVerifier` / `verify` / `evaluate`, evidence verifier and its scoped ADR-0016 packet; candidate [execution table](https://github.com/agent-teams-ai/extension-foundation/blob/8e267427c96013a29f66521f7b2e0ddc565a8969/docs/architecture/plugin-delivery-plan.md#workstream-a-execution-2026-11-26) and [public package guide](https://github.com/agent-teams-ai/extension-foundation/blob/8e267427c96013a29f66521f7b2e0ddc565a8969/packages/node-artifact/README.md) | Merged implementation evidence; durable installation, public SPI and production Host admission remain separate |
 | [EF #75](https://github.com/agent-teams-ai/extension-foundation/pull/75), inspected `9ae84346952d66ef60070f94598828530a2d005f` | Candidate `VerifiedNodeArtifact.copyContent()` transfer through the Node adapter's public root | Merged byte-transfer implementation; LMU owns exact installed-artifact join, and no process-isolation claim follows from copyContent() |
-| [EF #76](https://github.com/agent-teams-ai/extension-foundation/pull/76), reviewed planning source `8c1e493931d5225a423d1d3e3c0acb02a027c842` | Contract-first packaging, dependency/extension semantics and cross-owner acceptance proposals in this plan | Resolve the applicable OD-003 choice before dependent public exposure; a merged proposal or green document check does not accept a new ADR or qualify implementation |
+| [EF #76](https://github.com/agent-teams-ai/extension-foundation/pull/76), merged `6da9fb7e` | Contract-first packaging, dependency/extension semantics and cross-owner acceptance proposals in this plan | Resolve the applicable OD-003 choice before dependent public exposure; a merged proposal does not accept a new ADR |
+| [EF #79](https://github.com/agent-teams-ai/extension-foundation/pull/79), merged `371f8304` | Independent Configure + Add author, packed contract and implementation, actual signed OCI and installed disposable Host; source-bound package admission | Bounded TEST evidence only; do not promote its private metadata or receiver to product policy |
+| [LMU #38](https://github.com/agent-teams-ai/live-module-updates/pull/38) | Joined signed EF factory, GM construction and existing PostgreSQL/native lifetime owner; incompatible successor refusal, crash recovery, disable and removal | Reuse the joined reference; LMU and the actual Host retain lifetime and durable authority |
 
 After an owning change merges, route current work to its maintained owner file
 and keep its original source/artifact/run links as evidence. Do not copy an old
@@ -1904,4 +1907,65 @@ The two provisional ordinary-library packages have now passed a fresh source-bou
 
 This closes the existing ordinary-library package evidence/admission increment only. It does not select or admit the production extension Host, public SPI, durable installation/grant store, hostile-code isolation profile, revocation/retirement guarantees, production UI renderer or product authorization path. Those remain governed by OD-003 and their respective owner plans.
 
-The next EF integration work should use these admitted package artifacts in the smallest independent Host fixture that exercises one real owner-defined contribution through verify, install, invoke, disable and remove, with effect denial and cleanup observed independently. Use LMU's existing operation for update behavior; do not duplicate its lifecycle. A test Host proves only its named profile. Production product adoption remains separate.
+The earlier proposed independent Host continuation is superseded by the
+joined LMU #38 reference and the EF #79 author qualification above. A separate
+EF lifecycle fixture would duplicate those mechanisms. Both results remain
+TEST evidence, not production adoption.
+
+### First useful experimental plugin, 2026-12-07
+
+Owner clarification: finish the reusable module/plugin system before starting
+product-specific plugin implementation or releasing real plugins. The existing
+Orchestrator sandbox-manifest summary in
+[OD-043](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/open-decisions/OD-043-extension-lifecycle-catalog-and-hot-update.md#first-orchestrator-adoption-journey)
+and [ADR-0121](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0121-first-server-manifest-summary-profile.md)
+remains a later consumer candidate, not the next implementation task. Its
+accepted product policy is unchanged. No Orchestrator-specific port, code,
+schema, grant source or Host is needed for the foundation increment.
+
+**Practical fixture-first execution.** Use the existing small neutral document
+capability, independent Configure + Add author path (#79), and joined signed
+EF/GM/LMU reference ([LMU #38](https://github.com/agent-teams-ai/live-module-updates/pull/38)).
+A fixture may simulate business behavior and consumer-owned input; use actual
+shared packages and their public seams for the mechanism being qualified. Keep
+one reusable scenario and extend or simplify it only for a distinct missing
+guarantee. Do not create another Host, registry, resolver, permission store,
+lifecycle engine, universal SDK or fixture framework.
+
+- Exercise an independently authored, packaged and verified experimental
+  plugin, exact compatibility and dependency selection, useful Configure/Add
+  behavior, explicit optional omission, denied effects and unrelated work
+  preservation. Retain the existing source-bound negative evidence.
+- Reuse the existing LMU installed journey for activation, compatible A-to-B
+  replacement with held A work, disable/removal, original receipts, cleanup
+  and crash/restart recovery. Fast in-memory tests cover ordinary decisions;
+  native execution and durable storage are needed only for claims whose
+  physical or transactional behavior cannot be established by a simulation.
+  The existing PostgreSQL reference is test-Host infrastructure, not a
+  production dependency of LMU or a required backend for every plugin.
+- Before adding a test or adapter, name the missing observable behavior,
+  existing owner and public seam, why retained evidence is insufficient,
+  and the smallest positive/refusing observation that distinguishes it.
+  Reuse an existing fixture, command, and oracle whenever possible.
+  Remove redundant experimental scaffolding when its purpose is met.
+  A passing mock cannot replace a missing real mechanism.
+- Finish substantive reusable mechanisms, not an expanding catalogue of
+  experimental consumers. No new fixture merely for coverage count, another
+  product name, or a line-count target. The initial 5–9k handwritten LOC
+  envelope including tests is a ceiling to challenge through reuse, not a
+  quota; re-estimate an actual missing owner primitive separately.
+- Preserve separate identities for artifact, contract revision, installation
+  and generation, and keep authority at the receiving owner. Do not make
+  this fixture's compact JSON or one-rule cardinality a general Add contract.
+  Stable SPI, broader runtime/containment, UI and other plugin categories
+  retain their owning acceptance routes; unsupported claims remain explicit.
+
+**Stop rule for experiments:** when the selected foundation profile has the
+required useful installed journey, distinct failure/recovery controls and
+exact-source evidence through the real shared implementations, stop adding
+fixtures for that profile. Record remaining mandatory system gaps at their
+actual owners and implement only those gaps. Once the requested module/plugin
+system scope is complete and reviewed, obtain the owner's separate decision
+before starting real product plugins or releasing them. Neither a green test
+suite nor this execution note authorizes stable SPI or production adoption.
+Existing accepted decisions and admission gates remain unchanged.
