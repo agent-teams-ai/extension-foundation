@@ -43,9 +43,15 @@ export async function observeReview(input: ReviewInputs) {
   const verify = ({ signatureBytes, ...request }: SignedInput) =>
     verifier.verify({ ...request, signatureBundle: Uint8Array.from(signatureBytes) });
   let evaluationRequests = 0;
+  // The Host admits only the exact selected extension and unrelated control digests.
+  // This is an immutable TEST selection, not a grant store or a product authorization policy.
+  const evaluationAllowlist = new Set([input.extension.digest, input.unrelated.digest]);
   const evaluate = (artifact: VerifiedNodeArtifact) => artifact.evaluate({
     contract: "document/review-rule", revision: 1, loader: "document-review-v1",
-    authorize: facts => { evaluationRequests++; return facts.digest === artifact.facts.digest; },
+    authorize: facts => {
+      evaluationRequests++;
+      return facts.digest === artifact.facts.digest && evaluationAllowlist.has(facts.digest);
+    },
     validate: plugin,
   });
   const contracts: readonly OwnerContract<unknown>[] = [
