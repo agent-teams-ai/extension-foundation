@@ -86,7 +86,7 @@ export async function observeReview(input: ReviewInputs) {
   assert.equal(metadata(unrelated, "publisher/fixture/d").requiredDigest, null);
   const independent = await evaluate(unrelated);
   const unrelatedBefore = independent.value.review("123456789", { limit: 5 });
-  assert.equal(unrelatedBefore, "Title length 9 exceeds 5");
+  assert.equal(unrelatedBefore, "unrelated control");
   const initialEvaluations = evaluationRequests;
   const refusal = (code: string) => (error: unknown) => error instanceof ArtifactError && error.code === code;
   await assert.rejects(admit(input.base, { ...input.extension, signatureBytes: input.base.signatureBytes }, false),
