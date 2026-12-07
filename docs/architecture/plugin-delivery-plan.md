@@ -1814,8 +1814,8 @@ these Hosts is distinct from independently authored implementations of a public
 SPI. Its cleanup mutation detects a retained listener even when a closed-state
 guard prevents a write; this is stronger than checking only the final document.
 
-**Historical November 24 integration gap (subsequent #70/#75/#79/#80 and LMU
-#38 evidence is linked in the current phase handoff):** select a representative
+**Historical November 24 integration gap (subsequent #70/#75/#79/#80 and
+LMU #38 evidence is linked in the current phase handoff):** select a representative
 contribution and traverse
 the actual chosen artifact verification, admission, installation, invocation,
 disable and removal mechanisms in independently wired test Hosts. Observe
