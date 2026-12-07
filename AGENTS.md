@@ -32,6 +32,7 @@ Start with:
 - [Implemented contribution core and contract examples](packages/core/README.md)
 - [Verified artifact adapter and explicit native limits](packages/node-artifact/README.md)
 - [Package qualification and remaining admission work](docs/research/packaged-foundation-qualification-2026-11-26.md)
+- [Current work, source states and phase handoff](docs/architecture/plugin-delivery-plan.md#current-work-and-agent-handoff-2026-12-06)
 - [Plugin delivery responsibilities and open contracts](docs/architecture/plugin-delivery-plan.md)
 - [Current live extension system map](docs/architecture/live-extension-system-map.md)
 - [Shared foundation delivery plan, proposed](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)
@@ -46,6 +47,17 @@ Start with:
 - [Architecture decisions](docs/decisions/README.md)
 - [Open decisions](docs/open-decisions/README.md)
 - [Plugin system research reference](docs/research/plugin-system-research-reference.md)
+
+Select the route for the assigned claim: neutral module composition belongs to
+GM; verified artifacts and contribution facts belong here; a complete update
+operation belongs to LMU; product installation, state and effect authority belong
+to the actual Host. Read the applicable owner entrypoint and accepted decision,
+then complete the existing plan's bounded phase handoff before changing code.
+Current navigation follows maintained owner documents. Exact commit, artifact
+and run links retain historical evidence; they do not select today's dependency
+version or prove another source. An open implementation PR and a proposed design
+are separate from the checked-out main baseline. Refresh them at handoff and keep
+one executor responsible for each shared-file edit.
 
 The Live Module Updates repository now exists. Continue the shared operation
 design there; retain EF's artifact/trust/installation and plugin-admission work

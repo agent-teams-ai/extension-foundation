@@ -12,7 +12,7 @@ summary: Maps the current module, plugin and live-update direction to accepted o
 
 ## Purpose
 
-**Current navigation: 2026-11-27; recorded direction and evidence retain their dates.** Start here to understand what we have concluded
+**Current navigation: 2026-12-06; recorded direction and evidence retain their dates.** Start here to understand what we have concluded
 about modules, distributable plugins and live replacement. This map routes to
 the owning decisions and evidence; it does not create another decision authority.
 Its proposed status reflects the unresolved contracts it describes, not a
@@ -21,9 +21,10 @@ reopening of the accepted constraints or owner-confirmed direction below.
 | Need | Read next |
 | --- | --- |
 | Current purpose, boundaries and integration candidates | This map |
-| EF plugin-specific delivery and open contracts | [Plugin Delivery Plan](plugin-delivery-plan.md) |
+| EF source states, assigned phase and open contracts | [Current work and phase handoff](plugin-delivery-plan.md#current-work-and-agent-handoff-2026-12-06) |
 | Qualify before applications; Browser/Desktop/trust and UI seams | [Fixture and UI evidence](plugin-delivery-plan.md#fixture-and-ui-evidence-2026-11-24) and [owner clarification](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md#fixture-first-and-runtime-boundary-clarification-2026-11-24) |
-| Shared foundation sequence and implemented operation | [LMU delivery plan](https://github.com/agent-teams-ai/live-module-updates/blob/47c17f95f7c8cf3650c907ac4ed52d6127febe5c/docs/plans/foundation-delivery-plan.md) and [usage contract](https://github.com/agent-teams-ai/live-module-updates/blob/47c17f95f7c8cf3650c907ac4ed52d6127febe5c/docs/architecture/cooperative-operation-usage.md), reviewed source in [PR #9](https://github.com/agent-teams-ai/live-module-updates/pull/9) |
+| Shared foundation sequence and status | Maintained [LMU delivery plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md), [status guide](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/status.md) and [competitive implementation plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/competitive-extension-implementation-plan.md) |
+| Implemented cooperative operation and its limits | Maintained [LMU usage contract](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/architecture/cooperative-operation-usage.md) and [qualification matrix](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/research/foundation-qualification-matrix.md) |
 | Exact owner confirmations and unresolved policy | [OD-003](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md) |
 | Independent documentation audit and readiness method | [Documentation audit](../research/live-extension-documentation-audit-2026-11-23.md) |
 | Full library features and evidence | [Standalone blueprint](../research/standalone-live-plugin-library-blueprint-2026-11-22.md) and [reliability study](../research/live-update-reliability-and-industry-evidence-2026-11-22.md) |
@@ -58,6 +59,15 @@ staging-failure recovery test. These results do not assert merged PRs, public np
 publication, a stable public SPI, durable installation, production Host adoption
 or hostile-code containment. The historical research below retains its original
 inputs and outcomes.
+
+Maintained owner links above answer what to read now; verify their actual source
+before implementation or adoption. The former navigation target remains a
+[November 24 source snapshot](https://github.com/agent-teams-ai/live-module-updates/blob/4cf4ca714f7ec6788417fcda1a75677615827dff/docs/plans/foundation-delivery-plan.md)
+and its [status snapshot](https://github.com/agent-teams-ai/live-module-updates/blob/4cf4ca714f7ec6788417fcda1a75677615827dff/docs/status.md),
+continued through [LMU #2](https://github.com/agent-teams-ai/live-module-updates/pull/2).
+Those immutable observations remain useful history, not the current execution
+entrypoint. Keep source, package qualification, merge, release and product
+adoption separate when following any link.
 
 ## Where we have arrived
 

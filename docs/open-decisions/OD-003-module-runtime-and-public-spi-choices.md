@@ -15,6 +15,14 @@ related:
 
 # OD-003: Extension Host, Public SPI, And State Migration Choices
 
+For current work selection, use the delivery plan's
+[source states and phase handoff](../architecture/plugin-delivery-plan.md#current-work-and-agent-handoff-2026-12-06).
+The dated entries below preserve their decision and evidence scope. Resolve an
+assigned choice at its actual owner and link an existing accepted resolution
+instead of treating older open wording as a new decision request. The plan's
+[six boundaries before wider authoring](../architecture/plugin-delivery-plan.md#scale-pre-mortem-and-earliest-irreversible-boundaries)
+organize the next scoped packet; they do not adopt a public API or supersede an ADR.
+
 ## Accepted bounded package packet, 2026-11-26
 
 The owner authorized implementation of workstream A, with all EF changes in
@@ -1050,3 +1058,257 @@ promised dirty-state/client-asset continuity require their own evidence.
 Record time to first useful plugin, required glue, actionable refusal messages
 and upgrade/recovery steps. A facade or preset is justified only by this
 comparison; no new universal renderer, plugin DSL or duplicate SDK is selected.
+
+## Owner-requested plugin dependency and non-fork extension model, 2026-11-30
+
+**Status: open design choice.** The owner is considering npm-like dependencies
+between independently authored plugins, richer dependency relationships, and
+the ability for one plugin to extend or customize another without maintaining a
+fork. The maintained [plugin delivery plan](../architecture/plugin-delivery-plan.md#plugin-dependency-and-non-fork-extension-composition--owner-discussion-2026-11-30)
+contains the proposed relationship model, owner boundaries, first qualification
+slice and estimates. This entry records the decision boundary; it does not
+accept a manifest schema, public SPI, resolver, or production API.
+
+### What is already decided
+
+- Get Modular already owns the neutral module/capability graph semantics:
+  explicit required, optional and ordered-many dependencies, provider bindings,
+  deterministic graph validation, cycle rejection and immutable plans. See
+  [Get Modular ADR-0001](https://github.com/agent-teams-ai/get-modular/blob/main/docs/decisions/0001-product-neutral-deterministic-module-composition.md)
+  and [Extension Foundation ADR-0015](../decisions/0015-authorize-get-modular-semantic-extraction.md).
+- Get Modular does not own plugin artifact identity, version resolution,
+  catalog discovery, installation, grants, activation or product extension
+  semantics. EF does not compile a second module graph. Product Hosts own
+  extension-point contracts, effective provider selection, permissions,
+  canonical state and runtime authority. LMU owns the shared replacement
+  operation and affected-generation coordination.
+- One artifact may contain several narrow contributions. A contribution is
+  not automatically a new plugin or a new runtime module. Public extension
+  points are owner-defined, typed and versioned; installation does not grant
+  permissions.
+- The owner-approved direction is composable, headless and progressively
+  complex. No global service bag, ambient container lookup, direct import of
+  private provider implementation, or install-order winner is acceptable.
+
+### Proposed model to qualify
+
+Keep artifact requirements, Host/peer capability requirements, optional
+capability integrations, co-install bundles and extension relationships as
+distinct relation types. In particular:
+
+- a functional artifact requirement must resolve and verify the required
+  immutable artifact closure;
+- a peer/Host requirement means the Host or selected provider supplies a
+  compatible contract, not that another runtime is bundled;
+- an optional integration must have an explicit degraded behavior; absence
+  does not authorize provider installation or turn a denied effect into absence;
+- a bundle is an install-together convenience, not a functional dependency;
+  bundle membership alone must not create removal or update cascades;
+- an extension relationship targets a public extension point and declares
+  whether it adds, decorates or replaces a supported slot.
+
+Prefer add-only contributions for the first useful public profile. Decoration
+and replacement are powerful but should be opt-in contracts with deterministic
+order/cardinality and explicit Host selection. Do not promise arbitrary
+monkey-patching, class inheritance from private code or mutable global
+interception.
+
+### Alternatives
+
+| Option | Advantages | Risks / cost | Current recommendation |
+| --- | --- | --- | --- |
+| A. Required/optional/peer artifact dependencies plus owner-defined extension points | Familiar authoring, transitive composition and reuse without forks | Resolver, compatibility, uninstall and update closure need proof | Preferred target; qualify one narrow slice |
+| B. Only bundle related plugins together | Very simple installation UX | Cannot express true functional requirements or independent extensions | Insufficient as the only model; retain bundles as a separate relation |
+| C. Direct imports/monkey-patching of another plugin | Lowest initial authoring friction | Couples private implementation, breaks independent versioning and security; hidden load-order behavior | Reject |
+| D. One universal plugin inheritance/composition framework | Broad theoretical flexibility | Duplicates GM, product extension points, lifecycle and DI; high compatibility burden | Reject |
+
+### First decisions and proof
+
+1. Prove one required dependency and one optional capability dependency.
+2. Prove a plugin contributes to another plugin's public extension point
+   without depending on private implementation classes.
+3. Prove add, and only if a real consumer needs it, one explicitly declared
+   decorator or replaceable-single-provider slot.
+4. Resolve exact artifact digests from author-declared compatibility ranges;
+   reject cycles, incompatible transitive constraints and unsupported contract
+   revisions before executable evaluation.
+5. Prove permission non-inheritance, provider-update impact, required-dependent
+   removal refusal, optional degradation and preservation of in-flight work.
+6. Keep one selected version per plugin identity per Host installation scope
+   for the first profile. Side-by-side versions require a separate isolation,
+   identity and state proof.
+
+The first implementation should reuse the existing GM graph, EF artifact
+admission and LMU update fixtures. No second dependency solver or runtime
+registry is authorized. The exact manifest field names, SemVer policy, bundle
+semantics, multi-version support and whether decorate/replace belong in the
+first public contract remain unresolved until the independent fixture results
+and an owner decision are recorded.
+
+## Owner-requested package manager reuse and customization review, 2026-11-30
+
+**Status: earlier recommendation.** See the owner-confirmed direction below
+for the current scope and remaining choices. The
+[115-round research corpus](https://github.com/agent-teams-ai/engineering-research/blob/d91d4a5c6061e27ab84be1fa5d394f9f4b7d9a03/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md)
+adds 20 focused rounds on Backstage, npm/pnpm, OCI/ORAS, Cosign/TUF, SemVer,
+Cargo, Bazel, OSGi, Eclipse p2, extension-point semantics, Module Federation,
+SBOM/provenance and supply-chain governance.
+
+### Recommended package-management decision
+
+Do **not** build a bespoke package manager or registry.
+
+- Preserve accepted [ADR-0002](../decisions/0002-oci-oras-and-cosign-distribution-baseline.md):
+  OCI Distribution + ORAS, GHCR and Harbor, Cosign, immutable digests.
+- Preserve accepted [ADR-0003](../decisions/0003-postgresql-canonical-catalog-state-and-signed-snapshots.md):
+  PostgreSQL canonical catalog state, immutable signed snapshots, OCI stores bytes.
+- Continue using pnpm/npm for source/build dependencies and published contract/SDK
+  packages. Do not use npm Arborist or pnpm lockfiles as the runtime plugin lock.
+- Reuse a maintained SemVer implementation, Cosign/SLSA provenance, CycloneDX
+  or SPDX SBOMs, existing vulnerability scanners and dependency review.
+- Evaluate TUF for catalog/update metadata freshness, rollback/freeze and
+  delegated trust only where the concrete threat model requires it. TUF and
+  Cosign solve complementary problems.
+- Build only a bounded EF/Host dependency planner that emits a versioned lock
+  of exact plugin identities, versions, publisher/source identities, contract
+  revisions and OCI digests. It does not own blob transport, signatures,
+  catalog canonical state, activation, grants or runtime lifecycle.
+- A thin product CLI/API can provide search, inspect, add, update, remove, list,
+  why, lock diff, verify and doctor. It is a facade over existing owners, not
+  a second package-management service.
+
+The package resolver should begin with one selected version per plugin identity
+per Host scope, declared compatibility ranges resolved once to exact digests,
+and fail-closed cycle/conflict/unsupported-contract diagnostics before code
+evaluation. Do not use latest-wins, install-order selection, arbitrary OSGi
+filters, or a general SAT solver before a real consumer proves the need.
+
+### Recommended customization decision
+
+Use **tiered, owner-governed extensibility**: broad composability through
+explicit contracts, not arbitrary mutation. This is a refined hybrid direction,
+not a first-party trust bypass.
+
+| Tier | Operation | Initial policy |
+| --- | --- | --- |
+| Configure | Declarative configuration | Supported |
+| Add | Typed contribution to an owner-published slot | First public customization operation |
+| Observe | Read-only lifecycle/telemetry hook | Only where needed; cannot suppress effects |
+| Decorate | Typed transforming pipeline | Opt-in later, explicit ordering/errors/cancellation |
+| Replace | Owner-declared replaceable singleton | Opt-in later, Host explicitly selects one |
+| Custom UI | Arbitrary renderer contribution | Separate isolated UI profile |
+
+Any publisher may use a public extension point subject to the same artifact,
+compatibility, Host and capability policies. Trust tier selects execution
+isolation and installation policy; it does not grant business permissions.
+Internal/private extension points may be more specialized but remain explicitly
+owned. Arbitrary monkey-patching, private implementation imports, a universal
+mutable service bag and last-installed-wins remain rejected.
+
+Backstage is a developer-portal platform with a useful plugin architecture,
+not a neutral GM replacement. Its strongest transferable lessons are separate
+public contract packages, small extension points, modules that extend through
+those contracts, and additions-only APIs where uninstall removes the contribution.
+Its one-target/same-backend module restriction is a Backstage-specific constraint,
+not a universal rule for our product Hosts.
+
+### First qualification and unresolved choices
+
+Use one base plugin A, extension B, optional integration C and unrelated D.
+Prove required/optional/peer/bundle semantics, public contract separation,
+add-only extension, version lock and cycle/conflict rejection, no permission
+inheritance, update impact, required-dependent removal refusal and unrelated
+plugin survival. Include the bundle-only removal and optional-provider denial
+controls in the linked plan. Add one Decorate or Replace case only if a real
+consumer needs it.
+
+Owner choices still to accept:
+
+1. The first runtime lock is one version per plugin identity per Host scope
+   (recommended) or explicitly supports side-by-side versions.
+2. The first public customization profile is Configure + Add, with read-only
+   Observe only where needed (recommended), or includes Decorate/Replace now.
+3. A compatibility range is resolved once to exact OCI digests (recommended);
+   no runtime re-resolution.
+4. TUF is a later threat-driven addition, not a prerequisite to start the first
+   artifact/extension fixture.
+
+This entry records the recommendation and work plan only. It does not amend
+accepted ADRs, publish a manifest schema/SPI, change Get Modular APIs, or
+authorize a production resolver before the applicable owner decision.
+
+## Owner-confirmed contract-first authoring and ecosystem scale, 2026-11-30
+
+The owner confirms the previous package-management reuse and tiered extension
+direction, and requires separate packages for contracts and implementations
+of independently consumable modules and plugins. Target scale is 10–100
+million LOC across projects and a catalog of 10,000–100,000 plugins. This
+is a long-term design envelope, not an installed/active count, throughput
+guarantee or mandate to implement every future profile now.
+
+Record the authoring standard and early safeguards in the maintained
+[Plugin Delivery Plan](../architecture/plugin-delivery-plan.md#owner-confirmed-direction-and-scale-safeguards-2026-11-30).
+The owner direction is settled; the specific public SPI/admission, version
+support policy, artifact metadata, constraint solver and runtime remain
+subject to existing accepted decisions and explicit scoped qualification.
+Do not rewrite an immutable ADR/FMS or automatically migrate unrelated
+modules. For the prior choices use one version per plugin ID per installation
+scope, Configure + Add first and exact artifact lock as initial
+recommendations; the broader direction does not approve arbitrary replacement,
+unqualified side-by-side versions or a new generic package manager.
+
+Before dependent public implementation, preserve independent semantic
+contract identity/ownership, explicit package exports, implementation-free
+contract dependency closure, public behavior/compatibility, state revision,
+target artifact identity, profile and authority boundaries. A contract
+package is not a second Host or a transport DTO in the domain layer.
+
+The next decision packet must distinguish a bounded planner's supported
+constraint set from general solving, conflict from unsupported/timeout,
+metadata catalog size from installation size, and artifact selection from
+authorization. Compare a reusable solver if a valid graph cannot be
+handled by the bounded profile. If arbitrary transitive ranges are promised
+by the first public profile, correct solving for them is required before
+publication; do not defer that requirement as a scale optimization.
+For concrete rejection/qualification order
+and provisional scale probes use the linked plan, not another roadmap.
+Owner-approved design direction does not prove implementation, release,
+security isolation or capacity.
+
+### Packaging question and maintained research priorities
+
+The owner asked to compare separate packages with tree shaking and keep
+research status, priority, outstanding evidence and timing structured.
+The [delivery plan](../architecture/plugin-delivery-plan.md#contract-first-authoring-profile)
+now records the recommendation and the limited executed package experiment.
+Retain separate packages at genuinely independent public/module/plugin
+boundaries; allow a cohesive internal same-release module to use explicit
+subpath exports where no independent contract-only installation is needed and the
+accepted local profile permits it. Do not infer a change to adopted GM CMS
+rules or publish a weaker stable SPI. The [hosted packed comparison](https://github.com/agent-teams-ai/engineering-research/blob/a978e81682f1221af791b4b3f1177281facb6b8f/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#hosted-follow-up--pinned-ts7-pnpm-and-representative-bundler-s)
+now passes ten synthetic cases on native TS7/pnpm/esbuild. Actual owner
+package compatibility, product bundler and target profile evidence remain
+open. The
+[maintained PF evidence register](https://github.com/agent-teams-ai/engineering-research/blob/main/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#maintained-evidence-and-priority-register-2026-11-30)
+routes first-contract, selected profile and conditional scale tests to their
+existing owners; exact scope/qualification stays in the existing plans.
+
+## Cross-owner coherence review, 2026-12-01
+
+The owner requested another critical planning review before further
+implementation. The
+[delivery plan's coherence and authoring section](../architecture/plugin-delivery-plan.md#cross-owner-coherence-and-authoring-acceptance-2026-12-01)
+records the proposed refinements without superseding accepted ADRs.
+
+Keep ordinary authoring, artifact delivery, runtime placement/trust,
+presentation and replacement as independent profile decisions. A selected
+Host joins existing artifact, GM, extension-point and policy/state facts
+at its actual operation boundary; it does not create a second graph compiler,
+authority or canonical store. This leaves the exact published metadata/SPI,
+compatibility window, allowed ordering/extension contracts, owner-local
+publication basis and state/recovery profile open for their scoped decisions.
+The existing [LMU competitive programme](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/competitive-extension-implementation-plan.md)
+owns the joined authoring and operational evidence. Prove the useful external
+author path and comparable behavior before claiming industry superiority.
+No new runtime, universal SDK, governance change or implementation assignment
+is adopted by this review.
