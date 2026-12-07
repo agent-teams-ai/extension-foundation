@@ -1912,36 +1912,60 @@ joined LMU #38 reference and the EF #79 author qualification above. A separate
 EF lifecycle fixture would duplicate those mechanisms. Both results remain
 TEST evidence, not production adoption.
 
-### First useful product contribution, 2026-12-07
+### First useful experimental plugin, 2026-12-07
 
-Use the already selected read-only sandbox-manifest inspection summary in
-Orchestrator's [OD-043](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/open-decisions/OD-043-extension-lifecycle-catalog-and-hot-update.md#first-orchestrator-adoption-journey)
-and [ADR-0121](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0121-first-server-manifest-summary-profile.md).
-The existing Agent Context `getManifest` is the authorized source; its private
-summary and disclosure tests do not yet admit the production contribution.
-Do not implement its semantic port, grant source or durable Host inside EF.
+Owner clarification: finish the reusable module/plugin system before starting
+product-specific plugin implementation or releasing real plugins. The existing
+Orchestrator sandbox-manifest summary in
+[OD-043](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/open-decisions/OD-043-extension-lifecycle-catalog-and-hot-update.md#first-orchestrator-adoption-journey)
+and [ADR-0121](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0121-first-server-manifest-summary-profile.md)
+remains a later consumer candidate, not the next implementation task. Its
+accepted product policy is unchanged. No Orchestrator-specific port, code,
+schema, grant source or Host is needed for the foundation increment.
 
-- Reuse the admitted EF package roots and actual signed closure from #79,
-  public GM composition and the existing LMU #38 joined reference. Preserve
-  exact package, artifact, semantic revision, installation and generation
-  identities separately. A plan digest or a valid signature is not a grant.
-- Reject ambiguous metadata and unsupported contribution cardinality in the
-  private EF author fixture; capture immutable settings before evaluation.
-  This bounded single-rule fixture is not the generic production Add contract.
-- The product owner selects the reduced immutable projection and checks
-  current disclosure authority after the contribution returns. EF supplies
-  verified facts and compatibility only; no direct database, grant, source
-  resolver, private state or product domain import in EF.
-- Use the existing product gates for install, useful read-only result, denied
-  disclosure, compatible A-to-B replacement with admitted A work, disable,
-  removal and restart reconciliation. Record missing durable Host, authority
-  or runtime primitives with their respective owners; do not satisfy them
-  with another local map, permission store, resolver or lifecycle engine.
-- Keep stable public SPI, arbitrary JavaScript containment, general dependency
-  solving, extra plugin categories, universal SDK and custom UI outside the
-  first trusted contribution. An exact-revision contract is sufficient.
+**Practical fixture-first execution.** Use the existing small neutral document
+capability, independent Configure + Add author path (#79), and joined signed
+EF/GM/LMU reference ([LMU #38](https://github.com/agent-teams-ai/live-module-updates/pull/38)).
+A fixture may simulate business behavior and consumer-owned input; use actual
+shared packages and their public seams for the mechanism being qualified. Keep
+one reusable scenario and extend or simplify it only for a distinct missing
+guarantee. Do not create another Host, registry, resolver, permission store,
+lifecycle engine, universal SDK or fixture framework.
 
-The next EF increment changes only demonstrated gaps in the installed author
-and artifact boundary, with existing native/package evidence refreshed. The
-owning product integration is a separate consumer change, not part of EF's
-implementation budget. Do not use a line-count target to invent missing layers.
+- Exercise an independently authored, packaged and verified experimental
+  plugin, exact compatibility and dependency selection, useful Configure/Add
+  behavior, explicit optional omission, denied effects and unrelated work
+  preservation. Retain the existing source-bound negative evidence.
+- Reuse the existing LMU installed journey for activation, compatible A-to-B
+  replacement with held A work, disable/removal, original receipts, cleanup
+  and crash/restart recovery. Fast in-memory tests cover ordinary decisions;
+  native execution and durable storage are needed only for claims whose
+  physical or transactional behavior cannot be established by a simulation.
+  The existing PostgreSQL reference is test-Host infrastructure, not a
+  production dependency of LMU or a required backend for every plugin.
+- Before adding a test or adapter, name the missing observable behavior,
+  existing owner and public seam, why retained evidence is insufficient,
+  and the smallest positive/refusing observation that distinguishes it.
+  Reuse an existing fixture, command, and oracle whenever possible.
+  Remove redundant experimental scaffolding when its purpose is met.
+  A passing mock cannot replace a missing real mechanism.
+- Finish substantive reusable mechanisms, not an expanding catalogue of
+  experimental consumers. No new fixture merely for coverage count, another
+  product name, or a line-count target. The initial 5–9k handwritten LOC
+  envelope including tests is a ceiling to challenge through reuse, not a
+  quota; re-estimate an actual missing owner primitive separately.
+- Preserve separate identities for artifact, contract revision, installation
+  and generation, and keep authority at the receiving owner. Do not make
+  this fixture's compact JSON or one-rule cardinality a general Add contract.
+  Stable SPI, broader runtime/containment, UI and other plugin categories
+  retain their owning acceptance routes; unsupported claims remain explicit.
+
+**Stop rule for experiments:** when the selected foundation profile has the
+required useful installed journey, distinct failure/recovery controls and
+exact-source evidence through the real shared implementations, stop adding
+fixtures for that profile. Record remaining mandatory system gaps at their
+actual owners and implement only those gaps. Once the requested module/plugin
+system scope is complete and reviewed, obtain the owner's separate decision
+before starting real product plugins or releasing them. Neither a green test
+suite nor this execution note authorizes stable SPI or production adoption.
+Existing accepted decisions and admission gates remain unchanged.
