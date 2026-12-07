@@ -12,6 +12,7 @@ export interface ReviewInputs {
   readonly base: SignedInput;
   readonly alternateBase: SignedInput;
   readonly extension: SignedInput;
+  readonly incompatibleContract: SignedInput;
   readonly invalidSettings: SignedInput;
   readonly unrelated: SignedInput;
 }
@@ -47,10 +48,8 @@ export async function observeReview(input: ReviewInputs) {
     authorize: facts => { evaluationRequests++; return facts.digest === artifact.facts.digest; },
     validate: plugin,
   });
-  const contracts = (formatAvailable: boolean): readonly OwnerContract<unknown>[] => [
+  const contracts: readonly OwnerContract<unknown>[] = [
     { id: "document/review-rule", revision: 1, validate: settings },
-    ...(formatAvailable ? [{ id: "document/format", revision: 1,
-      validate: (value: unknown): value is Record<string, never> => record(value) && Object.keys(value).length === 0 }] : []),
   ];
 
   // This fixture selects exactly one A and B. It checks a single owner-declared
@@ -63,15 +62,18 @@ export async function observeReview(input: ReviewInputs) {
     const candidate = await verify(request);
     const declaration = metadata(candidate, "publisher/fixture/b");
     if (declaration.requiredDigest !== base.facts.digest) throw new Error("dependency-conflict");
-    const selected = matchContributions(declaration.contributions, contracts(formatAvailable));
+    const selected = matchContributions(declaration.contributions, contracts);
     if (!selected.ok) throw new Error(selected.reason);
     const rule = selected.selected.find(item => item.contract === "document/review-rule");
     if (rule === undefined || !settings(rule.payload)) throw new Error("missing-review-rule");
     const effective = override === undefined ? rule.payload : override;
     if (!settings(effective)) throw new Error("invalid-settings");
-    const hasFormat = selected.selected.some(item => item.contract === "document/format");
+    // The optional formatter is a Host-supplied capability, not a plugin contribution
+    // and not an artifact dependency. Absence is explicit and never grants an effect.
+    const format = formatAvailable ? (finding: string) => `[format] ${finding}` : undefined;
+    const capabilityOmissions = formatAvailable ? [] : ["document/format"];
     const evaluated = await evaluate(candidate);
-    return { value: evaluated.value, effective, omitted: selected.omitted, hasFormat, digest: candidate.facts.digest };
+    return { value: evaluated.value, effective, omitted: selected.omitted, format, capabilityOmissions, digest: candidate.facts.digest };
   }
 
   const unrelated = await verify(input.unrelated);
@@ -87,6 +89,7 @@ export async function observeReview(input: ReviewInputs) {
     refusal("artifact.transport"));
   await assert.rejects(admit(input.base, { ...input.extension,
     expected: { ...input.extension.expected, revision: 2 } }, false), refusal("artifact.identity"));
+  await assert.rejects(admit(input.base, input.incompatibleContract, false), /unsupported-required-revision/u);
   await assert.rejects(admit(undefined, input.extension, false), /dependency-missing/u);
   await assert.rejects(admit(input.alternateBase, input.extension, false), /dependency-conflict/u);
   await assert.rejects(admit(input.base, input.invalidSettings, false), /invalid-contribution-payload/u);
@@ -96,16 +99,18 @@ export async function observeReview(input: ReviewInputs) {
   const admitted = await admit(input.base, input.extension, false);
   assert.deepEqual(admitted.effective, { limit: 80 });
   assert.equal(admitted.value.review("123456789", admitted.effective), null);
-  assert.equal(admitted.hasFormat, false);
-  assert.deepEqual(admitted.omitted, [{ id: "document/format", contract: "document/format", revision: 1, reason: "unknown-contract" }]);
+  assert.equal(admitted.format, undefined);
+  assert.deepEqual(admitted.capabilityOmissions, ["document/format"]);
+  assert.deepEqual(admitted.omitted, []);
   const configured = await admit(input.base, input.extension, false, { limit: 5 });
   const finding = configured.value.review("123456789", configured.effective);
   assert.equal(finding, "Title length 9 exceeds 5");
   assert.equal(configured.value.review("abc", configured.effective), null);
   const formatted = await admit(input.base, input.extension, true, { limit: 5 });
-  assert.equal(formatted.hasFormat, true);
+  assert.equal(typeof formatted.format, "function");
+  assert.deepEqual(formatted.capabilityOmissions, []);
   assert.deepEqual(formatted.omitted, []);
-  assert.equal(formatted.value.review("123456789", formatted.effective, text => `[format] ${text}`),
+  assert.equal(formatted.value.review("123456789", formatted.effective, formatted.format),
     "[format] Title length 9 exceeds 5");
 
   // Receiver owns current effect authority; A's permission is not B's.
@@ -132,6 +137,7 @@ export async function observeReview(input: ReviewInputs) {
   assert.deepEqual(writes, [finding]);
   assert.equal(independent.value.review("123456789", { limit: 5 }), unrelatedBefore);
   assert.equal(evaluationRequests - initialEvaluations, 3);
-  return { finding, omitted: admitted.omitted, writes, preflightRefusals: 7, receiverRefusals: 3,
+  return { finding, omitted: admitted.omitted, capabilityOmissions: admitted.capabilityOmissions,
+    writes, preflightRefusals: 8, receiverRefusals: 3,
     unrelatedUnchanged: true, selected: { base: input.base.digest, extension: configured.digest } };
 }
