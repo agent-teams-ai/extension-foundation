@@ -83,6 +83,8 @@ export async function qualifyIndependentAuthor(
   assert.deepEqual(Buffer.from(sourceText), source);
   assert.ok(!sourceText.includes(contractName), "The executable must not import its compile-time contract");
 
+  const baseSource = "export function review() { return null; }\nexport function publishFinding() { return false; }\n";
+  const unrelatedSource = "export function review() { return \"unrelated control\"; }\nexport function publishFinding() { return false; }\n";
   const annotations = { "dev.extension-foundation.contract": "document/review-rule",
     "dev.extension-foundation.revision": "1", "dev.extension-foundation.loader": "document-review-v1" };
   async function publish(name: string, id: string, requiredDigest: string | null, contributions: unknown, body = sourceText) {
@@ -93,15 +95,15 @@ export async function qualifyIndependentAuthor(
   const rule = (limit: number) => [
     { id: "document/title-length", contract: "document/review-rule", revision: 1, required: true, payload: { limit } },
   ];
-  const base = await publish("review-base", "a", null, []);
-  const alternateBase = await publish("review-alternate", "a", null, [], sourceText + "\n// distinct selected revision\n");
+  const base = await publish("review-base", "a", null, [], baseSource);
+  const alternateBase = await publish("review-alternate", "a", null, [], baseSource + "\n// distinct selected revision\n");
   assert.notEqual(base.digest, alternateBase.digest);
   const extension = await publish("review-extension", "b", base.digest, rule(80));
   const incompatibleContract = await publish("review-incompatible", "b", base.digest, [
     { id: "document/title-length", contract: "document/review-rule", revision: 2, required: true, payload: { limit: 80 } },
   ]);
   const invalidSettings = await publish("review-invalid", "b", base.digest, rule(0));
-  const unrelated = await publish("review-unrelated", "d", null, []);
+  const unrelated = await publish("review-unrelated", "d", null, [], unrelatedSource);
   const signedEntry = await registry.moduleBlob(extension);
   assert.deepEqual(await readFile(signedEntry), source, "Signed executable bytes must be the independently packed entry");
 
