@@ -92,12 +92,14 @@ export async function qualifyIndependentAuthor(
   }
   const rule = (limit: number) => [
     { id: "document/title-length", contract: "document/review-rule", revision: 1, required: true, payload: { limit } },
-    { id: "document/format", contract: "document/format", revision: 1, required: false, payload: {} },
   ];
   const base = await publish("review-base", "a", null, []);
   const alternateBase = await publish("review-alternate", "a", null, [], sourceText + "\n// distinct selected revision\n");
   assert.notEqual(base.digest, alternateBase.digest);
   const extension = await publish("review-extension", "b", base.digest, rule(80));
+  const incompatibleContract = await publish("review-incompatible", "b", base.digest, [
+    { id: "document/title-length", contract: "document/review-rule", revision: 2, required: true, payload: { limit: 80 } },
+  ]);
   const invalidSettings = await publish("review-invalid", "b", base.digest, rule(0));
   const unrelated = await publish("review-unrelated", "d", null, []);
   const signedEntry = await registry.moduleBlob(extension);
@@ -120,7 +122,8 @@ export async function qualifyIndependentAuthor(
   await copyFile(join(fixtures, "consumer.ts"), join(host, "consumer.ts"));
   await writeFile(join(host, "review-contract.ts"), contractAdapter);
   await writeFile(join(host, "inputs.ts"), 'import type { ReviewInputs } from "./review-host.js";\nexport const inputs = ' +
-    JSON.stringify({ tools, stagingRoot, base, alternateBase, extension, invalidSettings, unrelated }) + " satisfies ReviewInputs;\n");
+    JSON.stringify({ tools: { oras: tools.oras, cosign: tools.cosign }, stagingRoot, base, alternateBase,
+      extension, incompatibleContract, invalidSettings, unrelated }) + " satisfies ReviewInputs;\n");
   const hostFiles = await compile(compiler, host, ["review-host.ts", "consumer.ts", "review-contract.ts", "inputs.ts"], true);
   assert.ok(hostFiles.some(file => file.includes("document-review-contract") && file.endsWith("index.d.ts")));
   for (const name of ["core", "node-artifact"]) {
@@ -132,9 +135,8 @@ export async function qualifyIndependentAuthor(
   { cwd: host, timeout: 120_000, maxBuffer: 1024 * 1024 });
   assert.deepEqual(await readdir(stagingRoot), []);
   const result: unknown = JSON.parse(observed.stdout);
-  assert.deepEqual(result, { finding: "Title length 9 exceeds 5",
-    omitted: [{ id: "document/format", contract: "document/format", revision: 1, reason: "unknown-contract" }],
-    writes: ["Title length 9 exceeds 5"], preflightRefusals: 7, receiverRefusals: 3, unrelatedUnchanged: true,
+  assert.deepEqual(result, { finding: "Title length 9 exceeds 5", omitted: [], capabilityOmissions: ["document/format"],
+    writes: ["Title length 9 exceeds 5"], preflightRefusals: 8, receiverRefusals: 3, unrelatedUnchanged: true,
     selected: { base: base.digest, extension: extension.digest } });
   return { contractArchive: sha256(await readFile(contractArchive)), authorArchive: sha256(await readFile(authorArchive)),
     coreArchive: sha256(await readFile(coreArchive)), artifactArchive: sha256(await readFile(artifactArchive)),
