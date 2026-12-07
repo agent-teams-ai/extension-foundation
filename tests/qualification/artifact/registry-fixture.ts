@@ -92,11 +92,11 @@ export async function createRegistryFixture(directory: string, tools: Tools) {
       return join(storage, "docker", "registry", "v2", "blobs", "sha256", hex.slice(0, 2), hex, "data");
     };
     const publish = async (name: string, source: string, annotations: Readonly<Record<string, string>> = {},
-      rewriteManifest?: (source: string) => string): Promise<SignedFixture> => {
+      rewriteManifest?: (source: string) => string, assetContent = '{"prefix":"Published"}'): Promise<SignedFixture> => {
       const candidate = join(directory, name);
       await mkdir(join(candidate, "data"), { recursive: true });
       await writeFile(join(candidate, "entry.mjs"), source);
-      await writeFile(join(candidate, "data", "labels.json"), '{"prefix":"Published"}');
+      await writeFile(join(candidate, "data", "labels.json"), assetContent);
       const metadata = {
         "dev.extension-foundation.target": expected.target,
         "dev.extension-foundation.scope": expected.scope,

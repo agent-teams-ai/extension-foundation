@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { createRegistryFixture, type SignedFixture } from "./registry-fixture.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { qualifyContentTransfer } from "./content-transfer.ts";
+import { qualifyIndependentAuthor } from "./author-host.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -196,6 +197,9 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
       { cwd: directory, timeout: 30_000, maxBuffer: 1024 * 1024 }),
     (error: unknown) => error instanceof Error && "stderr" in error && typeof error.stderr === "string" && error.stderr.includes("ERR_PACKAGE_PATH_NOT_EXPORTED"));
   }
+  const retainedCore = inputArchive === undefined ? undefined : join(dirname(inputArchive), "extension-foundation-core-0.0.0.tgz");
+  const authorJourney = await qualifyIndependentAuthor(repository, temporary, registry, pnpm, archive, types.version, tools, retainedCore);
+  context.diagnostic(`independent Configure + Add TEST author journey ${JSON.stringify(authorJourney)}`);
   await registry.close();
   closeRegistry = undefined;
   if (env.EF_QUALIFICATION_ARTIFACT_DIR !== undefined) {

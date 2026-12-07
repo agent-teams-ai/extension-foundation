@@ -17,6 +17,7 @@ export async function installConsumer(
   typesVersion: string,
   cacheDirectory: string,
   pnpm: (args: readonly string[], cwd: string) => Promise<void>,
+  extraArchives: Readonly<Record<string, string>> = {},
 ): Promise<void> {
   const approved = fields(parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")));
   const approvedPackages = fields(approved.get("packages"));
@@ -28,9 +29,10 @@ export async function installConsumer(
   assert.ok(typeof lexer === "string" && /^\d+\.\d+\.\d+$/u.test(lexer));
   assert.ok(typeof undici === "string" && /^\d+\.\d+\.\d+$/u.test(undici));
   const registryKeys = [nodeKey, `undici-types@${undici}`, `es-module-lexer@${lexer}`];
+  const localArchives = { ...extraArchives, "@extension-foundation/node-artifact": archive };
   await writeFile(join(directory, "package.json"), JSON.stringify({
     name: "independent-artifact-consumer", private: true, type: "module",
-    dependencies: { "@extension-foundation/node-artifact": `file:${archive}` },
+    dependencies: Object.fromEntries(Object.entries(localArchives).map(([name, path]) => [name, `file:${path}`])),
     // Pin the reviewed transitive type dependency instead of resolving its range afresh.
     devDependencies: { "@types/node": typesVersion, "undici-types": undici },
   }, null, 2));
@@ -41,12 +43,18 @@ export async function installConsumer(
   const lock = fields(parse(await readFile(join(directory, "pnpm-lock.yaml"), "utf8")));
   const packages = fields(lock.get("packages"));
   const snapshots = fields(lock.get("snapshots"));
-  const localKeys = [...packages.keys()].filter(key => key.startsWith("@extension-foundation/node-artifact@file:"));
-  assert.equal(localKeys.length, 1, "Exactly the tested local package accompanies the closed registry graph");
-  const localKey = localKeys.at(0);
-  assert.ok(localKey);
-  assert.deepEqual([...packages.keys()].sort(), [...registryKeys, localKey].sort());
-  assert.deepEqual([...snapshots.keys()].sort(), [...registryKeys, localKey].sort());
+  const localKeys: string[] = [];
+  for (const [name, path] of Object.entries(localArchives)) {
+    const keys = [...packages.keys()].filter(key => key.startsWith(`${name}@file:`));
+    assert.equal(keys.length, 1, `Exactly one tested local archive: ${name}`);
+    const key = keys[0]!;
+    localKeys.push(key);
+    assert.equal(fields(fields(packages.get(key)).get("resolution")).get("integrity"),
+      `sha512-${createHash("sha512").update(await readFile(path)).digest("base64")}`);
+    assert.deepEqual(snapshots.get(key), name === "@extension-foundation/node-artifact" ? { dependencies: { "es-module-lexer": lexer } } : {});
+  }
+  assert.deepEqual([...packages.keys()].sort(), [...registryKeys, ...localKeys].sort());
+  assert.deepEqual([...snapshots.keys()].sort(), [...registryKeys, ...localKeys].sort());
   for (const key of registryKeys) {
     const actual = fields(fields(packages.get(key)).get("resolution"));
     const expected = fields(fields(approvedPackages.get(key)).get("resolution"));
@@ -54,8 +62,5 @@ export async function installConsumer(
     assert.equal(actual.get("integrity"), expected.get("integrity"), `Unreviewed registry integrity: ${key}`);
     assert.deepEqual(snapshots.get(key), approvedSnapshots.get(key), `Unreviewed dependency graph: ${key}`);
   }
-  assert.equal(fields(fields(packages.get(localKey)).get("resolution")).get("integrity"),
-    `sha512-${createHash("sha512").update(await readFile(archive)).digest("base64")}`);
-  assert.deepEqual(snapshots.get(localKey), { dependencies: { "es-module-lexer": lexer } });
   await pnpm(["install", "--frozen-lockfile", "--offline", ...common], directory);
 }

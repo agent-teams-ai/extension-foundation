@@ -8,9 +8,9 @@
       "consumer_id": "qualification.signed-artifact-host",
       "consumer_repository": "agent-teams-ai/extension-foundation",
       "evidence_kind": "independent-conformance",
-      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/145780977883/steps/18/logs#sha256=fc929ea77641bcf3e41c22cf7c4e8ef0ade3a3951d9f1f56165a18e1119731f0",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/146860586166/steps/18/logs#sha256=45643c6da6df9de6173e792a920d7a62b01ae4205299d7054e4d4a909fa23dd3",
       "implementation_id": "extension.node-artifact.verified-artifact",
-      "source_revision": "85650ddf759d4827b9cb72c29560921bfcbad2cd"
+      "source_revision": "8dfcd67b454b4e2273cdcde3ae3bab16371a3303"
     }
   ],
   "extraction_decision": "ADR-0016",
