@@ -23,10 +23,11 @@ provides the shared operation steps. The [joint review record](https://github.co
 retains independent critiques and their corrections. These are current navigation
 links; the source and execution baselines below retain their exact identities.
 
-Use the [current work and phase handoff](#current-work-and-agent-handoff-2026-12-06)
-to select the assigned scope. The [implementation sequence](#implementation-sequence-2026-11-25)
-provides detailed steps; the [qualification successor](#qualification-successor-2026-11-25)
-retains its dated source observations.
+Start with the [current work and phase handoff](#current-work-and-agent-handoff-2026-12-06)
+and the [owner's experimental-plugin continuation](#first-useful-experimental-plugin-2026-12-07).
+The [implementation sequence](#implementation-sequence-2026-11-25) supplies
+phase acceptance criteria, not a fresh assignment to repeat completed steps.
+Dated workstreams and qualification successors retain their historical evidence.
 The [scoped authoring qualification](#scoped-authoring-qualification-2026-11-26)
 adds executable exact-revision contribution evidence without admitting a package.
 
@@ -57,9 +58,19 @@ public extension SPI or complete production plugin Host. The November 23
 This is the execution entry for existing E0–E6, not another roadmap or admission
 gate. The original source review inspected main `65233d072c7010938b1d641ff70b1341769d76fb`.
 The package implementation in #70, content transfer in #75, planning proposal
-in #76 and independent author qualification in #79 subsequently merged.
-Refresh actual main and remaining open changes before any edit,
-handoff or merge; the recorded hashes identify observations, not adoption pins.
+in #76, independent author qualification in #79 and its hardening/owner-scope
+clarification in #80 subsequently merged. Refresh actual main and remaining
+open changes before any edit, handoff or merge; the recorded hashes identify
+observations, not adoption pins.
+
+**Execution priority:** retain the admitted E0–E3 private profile and its E6
+package evidence; do not implement those mechanisms again. Compare any claimed
+E4/E5 gap with the existing LMU #38 installed reference at its owner. Follow the
+[experimental continuation](#first-useful-experimental-plugin-2026-12-07) and
+its stop rule. No product implementation or release is the next EF assignment.
+Select only a demonstrated missing EF-owned contract/mechanism; if there is
+none in the assigned profile, report the completed evidence and the remaining
+external or separately scoped decisions instead of inventing another fixture.
 
 | Source and scope | What can be reused | Next boundary and owner |
 | --- | --- | --- |
@@ -68,6 +79,7 @@ handoff or merge; the recorded hashes identify observations, not adoption pins.
 | [EF #75](https://github.com/agent-teams-ai/extension-foundation/pull/75), inspected `9ae84346952d66ef60070f94598828530a2d005f` | Candidate `VerifiedNodeArtifact.copyContent()` transfer through the Node adapter's public root | Merged byte-transfer implementation; LMU owns exact installed-artifact join, and no process-isolation claim follows from copyContent() |
 | [EF #76](https://github.com/agent-teams-ai/extension-foundation/pull/76), merged `6da9fb7e` | Contract-first packaging, dependency/extension semantics and cross-owner acceptance proposals in this plan | Resolve the applicable OD-003 choice before dependent public exposure; a merged proposal does not accept a new ADR |
 | [EF #79](https://github.com/agent-teams-ai/extension-foundation/pull/79), merged `371f8304` | Independent Configure + Add author, packed contract and implementation, actual signed OCI and installed disposable Host; source-bound package admission | Bounded TEST evidence only; do not promote its private metadata or receiver to product policy |
+| [EF #80](https://github.com/agent-teams-ai/extension-foundation/pull/80), merged `89e0a35f` | Hardened private author metadata, exact rule cardinality, pre-await settings snapshot and owner-approved fixture-first stop rule; resulting-main CI, Docs and package conformance passed | Reuse this evidence, do not repeat the author fixture or start the deferred product candidate |
 | [LMU #38](https://github.com/agent-teams-ai/live-module-updates/pull/38) | Joined signed EF factory, GM construction and existing PostgreSQL/native lifetime owner; incompatible successor refusal, crash recovery, disable and removal | Reuse the joined reference; LMU and the actual Host retain lifetime and durable authority |
 
 After an owning change merges, route current work to its maintained owner file
@@ -1037,6 +1049,10 @@ their own scoped static foundation while the broader update work continues.
 
 ## Workstream A execution, 2026-11-26
 
+Historical execution record for #70; the current delivery route is the
+[phase handoff](#current-work-and-agent-handoff-2026-12-06). The original
+remaining-acceptance entries below are not current merge assignments.
+
 The owner authorized implementation, repeated review/corrections and ordinary
 merge, and then required one PR. [EF #70](https://github.com/agent-teams-ai/extension-foundation/pull/70)
 is the sole EF change. The planning text below remains the reviewed assignment;
@@ -1112,6 +1128,9 @@ must bind the received bytes to their accepted protocol and actual release proof
 
 ### Current delivery route, 2026-12-05
 
+Historical December 5 checkpoint; #75 subsequently merged. Follow the
+[current phase handoff](#current-work-and-agent-handoff-2026-12-06) for work.
+
 EF #70 is accepted at [protected main `e9f8871`](https://github.com/agent-teams-ai/extension-foundation/commit/e9f8871fe0505f2312a8c4e18a48e2035f0c700f).
 [The captured-content successor, PR #75](https://github.com/agent-teams-ai/extension-foundation/pull/75),
 is reconciled onto that source. Its current qualification uses the accepted
@@ -1140,8 +1159,10 @@ Deliver a useful, admitted private pre-1.0 contribution/artifact foundation:
 one neutral core, the missing package-evidence verifier, a qualified Node
 artifact adapter where its dependency boundary warrants it, and installed
 consumer conformance. The ordinary reusable library stays independently usable.
-Current production implementation is absent; the TEST compatibility matcher is
-evidence to reuse critically, not an already accepted production contract.
+At this November 26 planning baseline production implementation was absent;
+the TEST compatibility matcher was evidence, not an accepted production
+contract. The admitted private successor is now recorded in ADR-0016 and #70.
+This historical assignment is not a request to implement it again.
 
 This work is **E0–E3 plus the applicable package/conformance part of E6**.
 E4/E5 durable installation, product grants/custody and a production plugin Host
@@ -1355,10 +1376,11 @@ stopping unrelated assigned work. This sequence is a proposed execution plan,
 not acceptance of a public contract, a production Host or an admission successor.
 E0–E6 are local planning identifiers, not runtime states or mandatory packages.
 
-**Current entry state:** EF has no production packages. Its private preflight,
-protocol models and finite Node fixture are reusable evidence, not an admitted
-implementation. Start from the [qualification successor](#qualification-successor-2026-11-25)
-and read the existing accepted decisions before changing their subjects.
+**Historical entry state (2026-11-25):** the package catalog was empty. The
+private preflight and finite Node fixture preceded the admitted ADR-0016
+packages. See the [current phase handoff](#current-work-and-agent-handoff-2026-12-06)
+for delivered work and the active experimental scope. Keep the phase exits
+below as acceptance references; do not reopen completed implementation.
 
 | Phase | Concrete outcome | Depends on | Work that can continue independently |
 | --- | --- | --- | --- |
@@ -1409,12 +1431,14 @@ fail. A merged plan or a proposed TypeScript signature does not meet this exit.
 
 ### E1: package admission and evidence verification
 
-The current [topology checker](../../architecture/checks/package-topology.mjs)
-requires `verifyAdmissionEvidence` for a nonempty package catalog, while its CLI
-calls `validatePackageTopology({ root })` without that verifier. Empty-catalog
-success does not prove readiness to admit the first package. The
-[existing overview](overview.md#package-admission) already requires actual
-evidence bytes, stable repository identity and publication re-verification.
+At the November 25 planning baseline the
+[topology checker](../../architecture/checks/package-topology.mjs) required
+`verifyAdmissionEvidence` for a nonempty catalog, while its CLI did not supply
+that verifier. The missing adapter was subsequently implemented in #70; the
+[package qualification checkpoint](#2026-12-04-package-qualification-checkpoint)
+and #79/#80 retain actual online admission evidence. The steps below describe
+the existing mechanism's acceptance, not another implementation task. The
+[overview](overview.md#package-admission) retains its publication obligations.
 
 1. Reuse the existing request builder, receipt matcher, package-admission schema
    and applicable scaffold transaction. Inventory the exact checks already
@@ -1712,8 +1736,9 @@ migration is introduced. Full repository gates retain their normal scope.
 Source review: EF `86c01a976792eed78a3ad8b8bdc350c7c8f7884f`, GM
 `330c28dbea1a3de812d3aee5ddb71ef829dee347`, LMU
 `6083e89ba7781b12571a102d273058052ad94148`. The package catalog remains empty.
-This current entry point supersedes the dated gap summary below only to the
-extent of these new observations; historical inputs and receipts stay unchanged.
+At that checkpoint this superseded the earlier dated gap summary. It is now
+historical; follow the [current phase handoff](#current-work-and-agent-handoff-2026-12-06).
+Original inputs and receipts stay unchanged.
 
 | Delivered evidence | Exact useful result | Remaining boundary |
 | --- | --- | --- |
@@ -1789,7 +1814,9 @@ these Hosts is distinct from independently authored implementations of a public
 SPI. Its cleanup mutation detects a retained listener even when a closed-state
 guard prevents a write; this is stronger than checking only the final document.
 
-**Next EF integration gap:** select a representative contribution and traverse
+**Historical November 24 integration gap (subsequent #70/#75/#79/#80 and LMU
+#38 evidence is linked in the current phase handoff):** select a representative
+contribution and traverse
 the actual chosen artifact verification, admission, installation, invocation,
 disable and removal mechanisms in independently wired test Hosts. Observe
 protected effects and their denials independently. A pure preflight returning
