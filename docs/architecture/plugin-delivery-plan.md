@@ -27,7 +27,7 @@ Start with the [current work and phase handoff](#current-work-and-agent-handoff-
 and the [owner's experimental-plugin continuation](#first-useful-experimental-plugin-2026-12-07).
 The [implementation sequence](#implementation-sequence-2026-11-25) supplies
 phase acceptance criteria, not a fresh assignment to repeat completed steps.
-Dated workstreams and qualification successors retain their historical evidence.
+Dated work streams and qualification successors retain their historical evidence.
 The [scoped authoring qualification](#scoped-authoring-qualification-2026-11-26)
 adds executable exact-revision contribution evidence without admitting a package.
 
