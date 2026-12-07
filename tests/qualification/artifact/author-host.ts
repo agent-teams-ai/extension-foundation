@@ -100,6 +100,7 @@ export async function qualifyIndependentAuthor(
   const base = await publish("review-base", "a", null, [], baseSource);
   const alternateBase = await publish("review-alternate", "a", null, [], baseSource + "\n// distinct selected revision\n");
   assert.notEqual(base.digest, alternateBase.digest);
+  const baseWithRule = await publish("review-base-with-rule", "a", null, rule(80), baseSource);
   const extension = await publish("review-extension", "b", base.digest, rule(80));
   const incompatibleContract = await publish("review-incompatible", "b", base.digest, [
     { id: "document/title-length", contract: "document/review-rule", revision: 2, required: true, payload: { limit: 80 } },
@@ -134,7 +135,7 @@ export async function qualifyIndependentAuthor(
   await copyFile(join(fixtures, "consumer.ts"), join(host, "consumer.ts"));
   await writeFile(join(host, "review-contract.ts"), contractAdapter);
   await writeFile(join(host, "inputs.ts"), 'import type { ReviewInputs } from "./review-host.js";\nexport const inputs = ' +
-    JSON.stringify({ tools: { oras: tools.oras, cosign: tools.cosign }, stagingRoot, base, alternateBase,
+    JSON.stringify({ tools: { oras: tools.oras, cosign: tools.cosign }, stagingRoot, base, alternateBase, baseWithRule,
       extension, incompatibleContract, ambiguousMetadata, multipleRules, optionalRule, invalidSettings, unrelated }) + " satisfies ReviewInputs;\n");
   const hostFiles = await compile(compiler, host, ["review-host.ts", "consumer.ts", "review-contract.ts", "inputs.ts"], true);
   assert.ok(hostFiles.some(file => file.includes("document-review-contract") && file.endsWith("index.d.ts")));
@@ -148,7 +149,7 @@ export async function qualifyIndependentAuthor(
   assert.deepEqual(await readdir(stagingRoot), []);
   const result: unknown = JSON.parse(observed.stdout);
   assert.deepEqual(result, { finding: "Title length 9 exceeds 5", omitted: [], capabilityOmissions: ["document/format"],
-    writes: ["Title length 9 exceeds 5"], preflightRefusals: 11, receiverRefusals: 3, unrelatedUnchanged: true,
+    writes: ["Title length 9 exceeds 5"], preflightRefusals: 12, receiverRefusals: 3, unrelatedUnchanged: true,
     selected: { base: base.digest, extension: extension.digest } });
   return { contractArchive: sha256(await readFile(contractArchive)), authorArchive: sha256(await readFile(authorArchive)),
     coreArchive: sha256(await readFile(coreArchive)), artifactArchive: sha256(await readFile(artifactArchive)),

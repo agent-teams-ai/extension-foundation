@@ -11,6 +11,7 @@ export interface ReviewInputs {
   readonly stagingRoot: string;
   readonly base: SignedInput;
   readonly alternateBase: SignedInput;
+  readonly baseWithRule: SignedInput;
   readonly extension: SignedInput;
   readonly incompatibleContract: SignedInput;
   readonly ambiguousMetadata: SignedInput;
@@ -68,6 +69,13 @@ export async function observeReview(input: ReviewInputs) {
   // This fixture selects exactly one A and B. It checks a single owner-declared
   // exact requirement against verified identities; it does not resolve ranges or graphs.
   async function admit(baseRequest: SignedInput | undefined, request: SignedInput, formatAvailable: boolean, override?: unknown) {
+    // Capture the Host's explicit configuration before the first asynchronous
+    // verification boundary. The admitted settings cannot drift while verifying.
+    let configured: ReviewSettings | undefined;
+    if (override !== undefined) {
+      if (!settings(override)) throw new Error("invalid-settings");
+      configured = Object.freeze({ limit: override.limit });
+    }
     if (baseRequest === undefined) throw new Error("dependency-missing");
     const base = await verify(baseRequest);
     const baseMetadata = metadata(base, "publisher/fixture/a");
@@ -85,9 +93,7 @@ export async function observeReview(input: ReviewInputs) {
       rule.id !== "document/title-length" || !rule.required || !settings(rule.payload)) {
       throw new Error("unsupported-review-rule-profile");
     }
-    const configuredSettings = override === undefined ? rule.payload : override;
-    if (!settings(configuredSettings)) throw new Error("invalid-settings");
-    const effective = Object.freeze({ limit: configuredSettings.limit });
+    const effective = configured ?? Object.freeze({ limit: rule.payload.limit });
     // The optional formatter is a Host-supplied capability, not a plugin contribution
     // and not an artifact dependency. Absence is explicit and never grants an effect.
     const format = formatAvailable ? (finding: string) => `[format] ${finding}` : undefined;
@@ -115,6 +121,7 @@ export async function observeReview(input: ReviewInputs) {
   await assert.rejects(admit(input.base, input.optionalRule, false), /unsupported-review-rule-profile/u);
   await assert.rejects(admit(undefined, input.extension, false), /dependency-missing/u);
   await assert.rejects(admit(input.alternateBase, input.extension, false), /dependency-conflict/u);
+  await assert.rejects(admit(input.baseWithRule, input.extension, false), /unsupported-dependency-profile/u);
   await assert.rejects(admit(input.base, input.invalidSettings, false), /invalid-contribution-payload/u);
   await assert.rejects(admit(input.base, input.extension, false, { limit: 0 }), /invalid-settings/u);
   assert.equal(evaluationRequests, initialEvaluations, "Refusing preflight must not request candidate evaluation");
@@ -126,8 +133,9 @@ export async function observeReview(input: ReviewInputs) {
   assert.deepEqual(admitted.capabilityOmissions, ["document/format"]);
   assert.deepEqual(admitted.omitted, []);
   const override = { limit: 5 };
-  const configured = await admit(input.base, input.extension, false, override);
+  const pending = admit(input.base, input.extension, false, override);
   override.limit = 100;
+  const configured = await pending;
   assert.deepEqual(configured.effective, { limit: 5 });
   assert.ok(Object.isFrozen(configured.effective));
   const finding = configured.value.review("123456789", configured.effective);
@@ -167,6 +175,6 @@ export async function observeReview(input: ReviewInputs) {
   assert.equal(independent.value.review("123456789", { limit: 5 }), unrelatedBefore);
   assert.equal(evaluationRequests - initialEvaluations, 3);
   return { finding, omitted: admitted.omitted, capabilityOmissions: admitted.capabilityOmissions,
-    writes, preflightRefusals: 11, receiverRefusals: 3,
+    writes, preflightRefusals: 12, receiverRefusals: 3,
     unrelatedUnchanged: true, selected: { base: input.base.digest, extension: configured.digest } };
 }
