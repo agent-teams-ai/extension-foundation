@@ -119,25 +119,27 @@ export async function observeReview(input: ReviewInputs) {
   assert.equal(formatted.value.review("123456789", formatted.effective, formatted.format),
     "[format] Title length 9 exceeds 5");
 
-  // Receiver owns current effect authority; A's permission is not B's.
-  // These local TEST values are not a production grant store or generation engine.
-  let grantB = false;
+  // Receiver owns current effect authority. A's grant must not transfer to B.
+  // This tiny in-memory TEST receiver is not a production permission store or generation engine.
+  const effectiveGrants = new Set(["publisher/fixture/a"]);
   let generation = 1;
   const admittedGeneration = generation;
   const writes: string[] = [];
   const receive = (text: string) => {
-    if (!grantB || generation !== admittedGeneration || configured.digest !== input.extension.digest) return false;
+    if (!effectiveGrants.has("publisher/fixture/b") || generation !== admittedGeneration ||
+      configured.digest !== input.extension.digest) return false;
     writes.push(text);
     return true;
   };
-  assert.equal(configured.value.publishFinding(finding, receive), false);
+  assert.ok(effectiveGrants.has("publisher/fixture/a"));
+  assert.equal(configured.value.publishFinding(finding, receive), false, "A's grant cannot authorize B");
   assert.deepEqual(writes, []);
-  grantB = true;
+  effectiveGrants.add("publisher/fixture/b");
   assert.equal(configured.value.publishFinding(finding, receive), true);
   assert.deepEqual(writes, [finding]);
-  grantB = false;
+  effectiveGrants.delete("publisher/fixture/b");
   assert.equal(configured.value.publishFinding(finding, receive), false);
-  grantB = true;
+  effectiveGrants.add("publisher/fixture/b");
   generation++;
   assert.equal(configured.value.publishFinding(finding, receive), false);
   assert.deepEqual(writes, [finding]);
