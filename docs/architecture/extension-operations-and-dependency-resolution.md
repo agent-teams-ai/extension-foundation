@@ -139,6 +139,46 @@ ambient service name, permission grant, arbitrary command, or ordering
 priority. Executable entrypoints and loader bindings are separately verified
 and admitted against the exact artifact digest.
 
+## 1.3 Configure is a preparation phase, not a fifth operation
+
+The existing independent author qualification uses **Configure + Add**.
+Preserve that authoring ergonomics, but keep Configure distinct from the four
+extension operations.
+
+Configure supplies owner-validated, inert configuration data for a contribution
+or extension point. It is not a callback that runs during discovery, and it
+does not grant capabilities or select a replacement provider.
+
+The contract owner defines:
+
+- the configuration schema/revision and defaults;
+- whether configuration is per contribution, per installation, per tenant,
+  or per Host scope;
+- whether user/Host overrides are allowed;
+- the exact merge or replacement semantics (never generic deep-merge by default);
+- which fields are suggestions and which are Host-enforced constraints;
+- validation, diagnostics, size limits and secret-reference handling.
+
+Recommended precedence is owner defaults → plugin-declared suggestions →
+explicit user/tenant configuration → final Host policy constraints. The owner
+must define which stages are supported; a plugin cannot override mandatory Host
+policy. Raw secrets are not placed in plugin metadata or configuration payloads;
+configuration may carry only an opaque reference resolved by its existing
+secret owner.
+
+Before executable evaluation, the Host validates and snapshots the effective
+configuration. Behavior-affecting configuration that participates in admission
+or construction is bound to the selected candidate and its evidence. A change
+that invalidates the admitted snapshot requires revalidation and the owning
+Host's selected reconfiguration/generation policy; it is not silently mutated
+under in-flight work.
+
+The current EF `matchContributions` primitive validates inert contribution
+payloads at exact contract revisions. The #79 Configure + Add fixture
+demonstrates a useful bounded author path, but it does not yet establish a
+general public configuration API, generic merge engine or production Host
+policy. Do not promote its TEST metadata shape into the public SPI unchanged.
+
 ## 2. The four operations
 
 ### 2.1 Add — independent contributions
