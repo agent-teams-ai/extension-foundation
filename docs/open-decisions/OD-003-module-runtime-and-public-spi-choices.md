@@ -839,6 +839,66 @@ residual shared mechanism remain under the open choices below.
 [current-o116]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0116-native-temporal-for-fully-local-durable-workflows.md
 [current-o117]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0117-reconcile-mandatory-module-composition.md
 
+## Public SPI decision register, refreshed 2026-12-08
+
+This register separates decisions already constrained by accepted ADRs from
+choices that still need an explicit owner decision. The recommended defaults
+below are proposals for the next decision packet, not silently accepted API.
+
+| Topic | Already fixed / excluded | Still open | Recommended first-profile direction |
+| --- | --- | --- | --- |
+| Contribution vocabulary | Owner-defined typed contributions; no closed category enum, untyped payload bag or universal PluginContext | Exact envelope schema, namespace syntax, identity fields, payload schema ownership | Namespaced stable contract ID + explicit revision + typed owner payload; keep the envelope small |
+| Configure / Add | Configure + Add is the first authoring qualification; discovery is inert | Exact public types, cardinality, ordering, merge/conflict semantics and diagnostics | Configure is inert metadata/config; Add is an explicit contribution to a Host-owned extension point; deterministic ordering and conflict rejection |
+| Other extension operations | Arbitrary monkey-patching/private inheritance rejected; Decorate/Replace not approved for initial profile | Whether Observe is useful; future Decorate/Replace semantics and authority | Add-only in v1; add Observe only for a concrete read-only consumer; defer Decorate/Replace |
+| Identity | Artifact digest, contract, installation and generation are distinct; mutable tags are not executable identity | Canonical syntax and scope rules for publisher, artifact, contribution, provider and installation IDs | Namespaced opaque IDs; immutable digest for executable bytes; generation owned by lifecycle/Host |
+| Compatibility | Required unsupported contracts fail closed; optional absence differs from denial/failure | Exact revision/range grammar, compatibility matrix, unknown fields, deprecation and support windows | Exact major contract revision with explicit compatible revisions initially; avoid claiming broad SemVer until proven |
+| Dependencies | GM owns composition graph; EF must not compile a second module graph; no private imports, install-order winner or permission inheritance | Manifest syntax; range semantics; lock format; multi-version policy; precise optional/peer failure behavior | Distinguish artifact, peer capability, optional integration, bundle and extension relations; one version per plugin identity per Host scope; exact deterministic lock |
+| Resolver | No second general resolver is approved | Whether bounded SemVer resolution is needed in EF or can be delegated through existing maintained dependency tooling | Reuse a maintained resolver only for artifact selection; GM remains owner of module graph; bound search and reject unsupported profile explicitly |
+| Invocation SPI | Host owns effects and authorization; no ambient global services | Operation envelope, typed errors, correlation/idempotency, streaming/cancellation and transport negotiation | Narrow typed calls first; define IPC framing only for a selected process/realm boundary |
+| Grants | Manifest requests are not grants; receiver enforces actual authority | Grant vocabulary, grant revision, consent scope, expiry/revocation and audit receipt references | Product Host owns grants; capability-specific least privilege; no transitive grant inheritance |
+| Runtime / isolation | Browser, Desktop and untrusted are architectural targets; signature/Worker/process alone is not containment | Which runtime profiles ship first; threat models, filesystem/network/IPC limits, resource quotas, stop semantics | Publish runtime-neutral contracts; claim support only per executed profile; trusted in-process and untrusted execution are separate trust classes |
+| UI | Headless behavior is primary and optional UI is separate | UI contribution vocabulary, renderer interoperability, state/asset lifecycle and trust tiers | No universal UI DSL or renderer in first SPI; optional Host-rendered or separately qualified UI adapter |
+| State / migration | Product canonical state stays product-owned; state custody is separately authorized; uninstall does not imply data deletion | Plugin-private schema/version, checkpoint, migration, rollback, export, retention and delete protocol | Keep plugin-private state separate from product state; no migration method in every plugin; require explicit owner adapter and custody authorization |
+| Lifecycle / update | LMU owns shared A-to-B coordination; Host owns canonical authority/state; no second lifecycle engine | Exact ordinary update policy for in-flight work, restart-vs-drain-vs-live profile and compatibility of retained work | Expose profile capability and outcome, not a universal promise; select finite admitted-work profile first and keep emergency revocation separate |
+| Publication | ADR-0011/0015 admission and independent conformance floor remain applicable | Exact public package/export surface, independent implementation participants and publication timing | Freeze spec and conformance suite before publication; two independently authored implementations, not two Hosts sharing one implementation |
+
+### Decisions required before freezing the first public contract
+
+1. **Identity and version grammar:** approve stable ID syntax, contract revision
+   rules and what compatibility claims are actually guaranteed.
+2. **Configure + Add:** approve descriptor schema, cardinality, ordering and
+   conflict behavior for the first supported profile.
+3. **Dependency relations:** approve the five distinct relation types and the
+   bounded first-profile resolution semantics; explicitly defer multi-version
+   installations unless a consumer proves the need.
+4. **Invocation and errors:** approve the narrow typed operation boundary,
+   error taxonomy and the exact point where the Host rechecks authorization.
+5. **Runtime claim:** choose the first runtime/trust profile for executable
+   conformance; do not turn a Node/Chromium fixture into universal Browser,
+   Desktop or hostile-code isolation evidence.
+6. **State and lifecycle:** approve which profile is promised for restart,
+   disable, update and retained in-flight work; leave product-specific migration
+   and custody authority with their owners.
+7. **Publication admission:** identify independent implementers/consumers and
+   the executable conformance gate required by ADR-0011/0015.
+
+### Explicitly not decisions to solve in the first SPI
+
+- A universal plugin manager, registry, permission store or dependency graph.
+- A universal PluginContext/service locator or category enum.
+- Arbitrary hot unload, arbitrary interruption, transparent state migration or
+  cross-host atomic cutover.
+- A universal UI schema/renderer or mandatory UI dependency for headless users.
+- One binary guaranteed to execute unchanged in Node, Browser, Desktop and
+  every untrusted sandbox.
+- Multi-version side-by-side installation, general marketplace federation or
+  fleet rollout without a demonstrated consumer and separate acceptance.
+
+The full execution order and exit criteria live in
+[Contract-first execution programme](../architecture/plugin-delivery-plan.md#contract-first-execution-programme-2026-12-08).
+Historical open-choice text below remains preserved as decision history; this
+register is the current navigation and status summary.
+
 ## Open Choices
 
 ### Public Extension SPI And Compatibility
