@@ -899,6 +899,47 @@ The full execution order and exit criteria live in
 Historical open-choice text below remains preserved as decision history; this
 register is the current navigation and status summary.
 
+## Add / Observe / Decorate / Replace and dependency planner direction, 2026-12-09
+
+The owner requests that all four extension operations be represented in the
+first public contract design, rather than leaving Observe, Decorate and Replace
+as undefined future concepts. The detailed proposed semantics and conformance
+requirements are in
+[Extension Operations, Dependency Resolution and Invocation](../architecture/extension-operations-and-dependency-resolution.md).
+
+Recommended first contract model:
+
+- **Add:** independent typed contributions with owner-defined cardinality,
+  duplicate policy and explicit semantic ordering.
+- **Observe:** read-only typed events; no veto, mutation, authorization or
+  authoritative audit role. First implementation uses bounded asynchronous
+  best-effort delivery for non-authoritative observation; durable receipts stay
+  with the actual owner.
+- **Decorate:** explicit wrapper around one named operation, with a typed
+  `next` continuation bound to the same generation. At most one continuation
+  call; no implicit retries. Short-circuiting is opt-in per owner contract.
+- **Replace:** exactly one explicitly selected provider for an owner-defined
+  slot. Replacement publishes a new generation; no monkey-patching, ranking
+  winner or automatic code unload.
+
+These operations are orthogonal and are not supported automatically by every
+extension point. The owner defines the supported subset, cardinality, ordering,
+failure attribution, authority and lifetime. The Host binds the selected
+contributions before evaluation.
+
+The first dependency planner should not become a package manager. Reuse the
+accepted OCI/ORAS/Cosign route and catalog authority, npm `semver` for range
+semantics, and a bounded deterministic resolver producing an immutable exact
+artifact lock. Preserve artifact, peer capability, optional integration,
+bundle and extension relationships as distinct relations. Do not duplicate
+Get Modular's module graph or LMU's lifecycle coordinator. The greedy-failure
+dependency diamond must be solved correctly if transitive ranges are promised.
+
+The proposed bounded implementation estimate is 710–1,180 handwritten
+production LOC and 1,120–1,750 test LOC for the artifact planner. A full
+PubGrub-class solver is not approved or required at this stage. Reconsider
+only if real metadata and scale tests show the bounded approach is inadequate.
+
 ## Open Choices
 
 ### Public Extension SPI And Compatibility
