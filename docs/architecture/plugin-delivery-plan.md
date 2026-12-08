@@ -126,6 +126,44 @@ a product database transaction. Uninstall does not silently delete user data.
 | C5 — runtime, lifecycle and state promises | Define profile matrix for trusted Node, Chromium/browser, Desktop and untrusted execution; map lifecycle to LMU; define private-state custody and migration boundaries | Each claim names actual enforcement owner and physical evidence; unsupported profiles explicitly refuse; no duplicated lifecycle/state authority | Profile analysis parallel; implementation waits for selected profile |
 | C6 — independent conformance and API freeze | Pack and consume the public contract from an independent implementation; conformance vectors, compatibility fixtures, negative suite, author docs and migration/deprecation policy; prepare owning ADR successor | Independent implementation passes same executable suite; no private imports or product credentials; admission/publication floor met | Integrates C1-C5; single integration owner |
 
+### Detailed operation and dependency design, 2026-12-09
+
+The proposed semantics are maintained in
+[Extension Operations, Dependency Resolution and Invocation](extension-operations-and-dependency-resolution.md).
+This is the current design companion for C2-C4, not an accepted ADR.
+
+**Owner preference:** include Add, Observe, Decorate and Replace in the first
+contract vocabulary. Qualify their different semantics explicitly; do not
+collapse them into one callback mechanism. Implement only the operation types
+needed by each owner-defined extension point. First profile recommendation:
+Add + read-only Observe + explicitly ordered Decorate + explicitly selected
+single-provider Replace. Decorate/Replace must not imply monkey-patching,
+install-order precedence or arbitrary hot unload.
+
+**Dependency planner recommendation:** reuse npm `semver` for SemVer parsing
+and range operations, existing OCI/ORAS/Cosign and catalog authority, and a
+small bounded resolver that emits a canonical immutable lock. Do not import a
+second package manager or reuse GM's module graph as an artifact resolver.
+The plan requires the existing greedy-failure diamond and conflict explanation;
+a latest-first greedy picker is insufficient. Re-evaluate a maintained solver
+only if a compatibility spike proves its public API and dependency closure fit
+OCI artifact and Host/peer semantics.
+
+**Current planner estimate (handwritten LOC):**
+
+| Slice | Production | Tests |
+| --- | ---: | ---: |
+| Add / Observe / Decorate / Replace contract semantics and conformance | 500–850 | 800–1,300 |
+| Artifact dependency planner and canonical lock | 710–1,180 | 1,120–1,750 |
+| Invocation facade integration beyond existing LMU behavior | 250–450 | 450–750 |
+| **Combined bounded slice** | **1,460–2,480** | **2,370–3,800** |
+
+These estimates exclude existing EF verified-artifact code, npm `semver`,
+OCI/ORAS/Cosign, GM composition, LMU invocation/update logic, product grants,
+catalog implementation and UI. They are planning ranges, not a line-count
+quota. Do not budget duplicate functionality. Confidence is 6/10 until C0
+source/owner inventory and catalog metadata compatibility are complete.
+
 ### Implementation after the contract pack
 
 1. Reuse existing EF core and verified-artifact packages. Promote only the
