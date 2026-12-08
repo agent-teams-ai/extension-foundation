@@ -1,0 +1,486 @@
+---
+id: architecture.extension-operations-and-dependency-resolution
+type: architecture
+status: proposed
+owner: architecture
+summary: Proposed semantics for Add, Observe, Decorate and Replace, plus a bounded artifact dependency planner and the Host invocation boundary.
+---
+
+# Extension Operations, Dependency Resolution, And Invocation
+
+**Status:** proposed contract design for owner review, 2026-12-09. This document
+is not an accepted ADR, released SPI, runtime implementation or permission to
+claim universal isolation/live replacement. It refines OD-003 and the
+[contract-first execution programme](plugin-delivery-plan.md#contract-first-execution-programme-2026-12-08).
+
+## 1. Design conclusion
+
+Support **Add, Observe, Decorate and Replace in the contract model from the
+first SPI design**. They are not four interchangeable callback types and
+must not be represented by one untyped extension payload. Each operation has
+different cardinality, ordering, authority, failure and lifetime semantics.
+
+The initial implementation should qualify all four on one useful headless
+capability, but it does not need to ship a general-purpose extension framework
+or promise every operation for every extension point. Each owner-defined
+extension point declares which operations it supports. The Host rejects an
+unsupported operation before loading executable code.
+
+The composition model is:
+
+1. Select one admitted base implementation for a Replace-capable slot.
+2. Apply the explicitly bound Decorate chain around that implementation.
+3. Expose independent Add contributions through their own typed collection.
+4. Publish Observe notifications outside the execution path; observers cannot
+   alter the result, authority or success of the operation.
+
+This preserves an important distinction: **extension semantics belong to the
+owner of the capability; extension discovery, artifact identity and
+compatibility belong to EF; module/capability composition belongs to GM;
+update/retirement coordination belongs to LMU; actual grants, effects and
+canonical state belong to the product Host.**
+
+## 2. The four operations
+
+### 2.1 Add — independent contributions
+
+Use Add for a capability that naturally accepts several independent providers:
+tools, skills, actions, validators, data sources or named UI contributions.
+
+The owner-defined contract declares:
+
+- extension-point ID and revision;
+- contribution payload contract ID and revision;
+- cardinality: zero-or-more, exactly-one, or bounded many;
+- stable contribution identity and its owning installation;
+- whether duplicates are rejected by identity, semantic key or an owner rule;
+- explicit order semantics where order affects behavior;
+- per-contribution failure attribution and whether one failed contribution
+  prevents the containing feature from starting.
+
+**Order is not registration order, install time, catalog order or "latest wins".**
+If order has meaning, the owner defines a deterministic ordering key or the
+Host binds an explicit ordered list in the admitted profile. Equal/ambiguous
+order is a conflict, not an invitation to use filesystem or discovery order.
+
+Uninstall/update removes a contribution only through its owning installation
+and generation. A contribution cannot unregister a sibling or mutate the
+extension-point definition. For an Add-only extension point, explicit
+unregistration is normally unnecessary during ordinary operation: the Host
+publishes a new admitted generation without the removed contribution.
+
+### 2.2 Observe — read-only observation
+
+Observe is a read-only subscription to typed lifecycle or operation events.
+It is not middleware, a veto hook, an authorization hook or a way to mutate
+the object being observed.
+
+An observation contract defines:
+
+- event schema/revision and the exact event boundary (accepted, started,
+  returned, failed, refused, generation-published, retirement-completed);
+- event identity, occurrence/sequence identity and correlation to the original
+  operation/receipt;
+- data minimization and redaction rules;
+- delivery guarantee: best-effort, bounded at-least-once, or durable owner
+  receipt. These are different profiles and must not be conflated;
+- bounded queue, overflow/drop behavior, retry ownership and subscription
+  lifetime;
+- observer-failure policy and diagnostic attribution.
+
+**First profile recommendation:** bounded asynchronous, best-effort observation
+for non-authoritative telemetry and UI refresh. A slow or failed observer must
+not hold up, veto, retry or change the protected operation. Report dropped
+observations explicitly. Security/audit/commercial receipts remain with the
+actual authority or durable receipt owner; never use an observer callback as
+the audit record.
+
+If a consumer needs to reject an operation before an effect, that is an
+explicit owner-defined policy/authorization port evaluated by the Host, not
+Observe. If it needs to change inputs or outputs, that is Decorate. Keeping
+these separate prevents an observer from quietly becoming a global policy
+engine.
+
+Observers receive immutable, bounded event data, not live provider objects,
+database handles, mutable context, secret material or a capability to invoke
+arbitrary Host commands. Subscription cleanup is owned by the subscribing
+generation and is coordinated through the existing resource/lifetime owner.
+
+### 2.3 Decorate — ordered operation wrappers
+
+Decorate wraps one named, typed operation of an extension point. It is useful
+for validation, transformation, caching, instrumentation, policy-independent
+enrichment or adapting a result. It is not a general monkey-patching facility.
+
+The contract must specify:
+
+- the exact operation ID/revision being decorated;
+- typed input/output and error semantics;
+- whether input/output transformation is permitted and its invariants;
+- whether the decorator may short-circuit;
+- deterministic composition order;
+- cancellation and timeout propagation;
+- whether reentrancy is permitted;
+- how errors are attributed to the decorator or underlying implementation;
+- resource ownership and whether a decorator may retain any result.
+
+**Recommended first contract:** an explicit continuation `next` bound to the
+same selected generation and operation. The continuation may be invoked at
+most once. By default it must be invoked exactly once. A short-circuit result
+is permitted only when the extension-point owner explicitly declares that
+short-circuiting is part of the operation's semantics (for example, a cache
+that can prove the result is semantically equivalent). A decorator cannot
+call `next` twice to duplicate a side effect, keep `next` for later use,
+retry an unknown effect under a new operation identity, or retain the old
+generation after its admitted operation ends.
+
+The owner chooses an explicit deterministic chain. Do not use arbitrary
+numeric priority or install order as an implicit winner. A useful first policy
+is an ordered list of bound decorator contribution IDs in the Host's admitted
+profile. If before/after constraints are later needed, they form a separate
+acyclic ordering relation with deterministic conflict diagnostics; they do not
+change artifact dependency semantics.
+
+The selected implementation is wrapped by the chain once per admitted
+generation. A new generation gets a new immutable chain. An in-flight call
+retains the old chain according to LMU's admitted-work policy; it is never
+silently rebound halfway through execution.
+
+### 2.4 Replace — explicit single-provider substitution
+
+Replace selects an alternative implementation for an owner-defined
+single-provider slot. It is not monkey-patching, class inheritance, direct
+import of private implementation code or "last installed wins".
+
+The extension-point owner defines:
+
+- the stable slot/capability contract and supported revisions;
+- whether a built-in/default provider exists;
+- whether replacement is permitted at all;
+- whether the slot is optional or required;
+- any owner-specific invariants the replacement must preserve;
+- whether the replacement may be supplied by an independent artifact;
+- compatibility and migration requirements for state/resources.
+
+The Host profile explicitly binds exactly one selected implementation (or
+explicitly selects the default). If multiple replacement candidates are
+installed, installation alone does not choose one. Ambiguous selection fails
+before evaluation. A replacement cannot replace authorization, canonical
+state, fencing, custody, safety invariants or the Host's own enforcement.
+
+**Replacement is a new admitted generation, not mutation of the current
+provider object.** The old implementation remains available to already admitted
+work according to the selected LMU profile; new work selects the new generation
+only after publication by the actual authority. If the selected execution
+profile cannot safely retire the old implementation, the honest result is
+restart-required or refusal, not claimed hot unload.
+
+### 2.5 Cross-operation rules
+
+| Concern | Add | Observe | Decorate | Replace |
+| --- | --- | --- | --- | --- |
+| Cardinality | Owner-defined many/single | Many observers | Ordered chain | Exactly one selected provider |
+| Changes result | Contributes independent item | Never | Only within declared transform contract | Supplies base implementation |
+| Can veto protected effect | No | No | No, unless operation contract explicitly gives short-circuit semantics | No; Host authority still decides |
+| Ordering | Explicit semantic order if needed | Not semantically ordered | Explicit chain | Explicit selection |
+| Failure | Attribute to contribution; owner policy decides isolation | Isolated; report dropped/failed observer | Operation failure with decorator attribution | Candidate admission/activation failure |
+| Runtime binding | Admitted contribution set | Generation-owned subscription | Immutable per-generation chain | Explicit per-generation provider binding |
+| Removal | New generation omits contribution | Close subscription | New chain omits decorator | New generation selects other provider/default |
+
+These operations can coexist on one extension point, but are separately
+declared and separately validated. For example, a tool registry can Add tools
+and Observe invocation events while one tool's execution operation has a
+Decorate chain. A Replace-capable storage adapter is a different slot with
+exactly one selected implementation. Do not force every contribution to
+support every operation.
+
+## 3. Artifact dependency planning is not module composition
+
+Keep at least these graphs distinct:
+
+1. **Artifact requirement graph:** which immutable plugin artifacts must be
+   installed to satisfy the selected roots.
+2. **Host/peer capability requirements:** what the Host or a selected provider
+   must supply; this is not another artifact unless explicitly declared.
+3. **Optional integration relations:** what can be absent with a documented
+   degraded behavior.
+4. **Co-install bundles:** UX convenience only; no functional dependency,
+   authority inheritance or uninstall cascade.
+5. **Extension relationships:** which public extension point a contribution
+   targets and which operation (Add/Observe/Decorate/Replace) it uses.
+6. **Get Modular composition graph:** capability/module slots and deterministic
+   construction bindings, owned by GM.
+7. **LMU/lifecycle relations:** drain, in-flight use, retirement, resource
+   custody and state-migration sequencing, derived by their actual owners from
+   current state. These are not all one static DAG.
+
+Flattening these into a single `dependsOn` graph causes incorrect cascade,
+permission inheritance, update impact and ordering. In particular, a bundle is
+not a dependency; an optional provider's absence is not permission denial; and
+a module capability edge does not install an artifact.
+
+## 4. Recommended first dependency resolver
+
+Do not build a package manager, registry, cache store, downloader, installer,
+script runner or second module compiler. Reuse the accepted OCI/ORAS/Cosign
+artifact path and the catalog authority already defined by EF's accepted ADRs.
+The resolver consumes a bounded, authenticated metadata snapshot and returns
+an immutable plan/lock. It does not install, evaluate or grant permissions.
+
+### Inputs
+
+- explicit root artifact requirements and target/Host scope;
+- one immutable catalog metadata snapshot and its authority/revision;
+- publisher/provenance and trust policy references;
+- compatibility contract revisions and target runtime profile;
+- Host/peer capability inventory;
+- dependency constraints and explicit optional/bundle/extension relations;
+- deterministic candidate preference policy and resource budgets.
+
+### Output
+
+A canonical, serializable resolution lock containing:
+
+- lock schema revision and resolver policy revision;
+- exact root selections and complete transitive artifact closure;
+- publisher identity, artifact identity, immutable OCI digest and provenance
+  reference for each selected artifact;
+- selected contract/capability revisions and explicit peer bindings;
+- explicit optional absence/degraded decisions;
+- relation/edge provenance and source declaration coordinates;
+- catalog snapshot/authority identity and input digest;
+- deterministic plan digest and bounded diagnostics.
+
+The runtime consumes this exact lock; it does not resolve `latest`, query a
+registry, silently substitute a provider or reselect dependencies on startup.
+A lock is a selection result, not an authorization grant. The Host still
+validates current grants and receiver authority before effects.
+
+### First supported solving semantics
+
+- One selected version per plugin identity per Host installation scope.
+- Required artifact dependencies resolve transitively to exact immutable
+  digests.
+- Host/peer capability requirements bind to explicit compatible Host/provider
+  capabilities; they do not install a peer automatically.
+- Optional integrations resolve to one compatible provider or an explicit
+  absence with declared degraded behavior.
+- Bundles expand into explicit user-selected roots; membership does not create
+  a functional edge.
+- Extension relationships bind to a public owner-defined extension point and
+  operation; they do not create private code imports.
+- Reject cycles in required artifact closure, unsatisfied transitive ranges,
+  unsupported specifiers, incompatible contracts and ambiguous providers.
+- Do not let optionality suppress a known incompatible required contract or a
+  denied grant.
+- Bound candidate count, graph nodes/edges, metadata bytes, depth, diagnostics
+  and elapsed work. Budget exhaustion is a distinct refusal and produces no
+  partial install/activation.
+- Preserve the exact resolution result. A later catalog update does not mutate
+  an installed lock; updates create a new candidate lock and go through Host
+  authority and LMU.
+
+For version ranges, use the maintained npm `semver` implementation for
+parsing, validation, comparison and range operations. Do not write a SemVer
+parser. The existing EF research already retains the greedy-failure diamond:
+a newest-first greedy choice can fail although a lower compatible version
+produces a valid transitive solution. The first resolver therefore needs
+bounded backtracking/constraint propagation and explicit conflict explanations;
+a "pick latest, then fail" strategy is insufficient if ranges are advertised.
+
+Do not import the complete npm/pnpm/vlt installation pipeline merely because
+the artifact resolver also uses versions. Those tools solve package-manager
+problems such as package layout, peer contexts, hoisting, scripts, lockfiles
+and filesystem reification. Our plugin planner selects signed OCI artifact
+identities, product-owned peers, typed contribution contracts and explicit
+Host bindings. Reuse a solver only if a focused spike proves that its public
+API and dependency closure fit these semantics without importing its package
+manager's installation authority.
+
+### Solver options and recommendation
+
+| Option | Reuse / cost | Verdict |
+| --- | --- | --- |
+| `semver` + small bounded resolver policy | Reuse mature range parsing; implement only plugin-specific candidate selection, backtracking, canonical lock and diagnostics | **Recommended first profile** |
+| `@pnpm/resolve-dependencies` | Mature package resolver, but 40 transitive dependencies and npm/pnpm package semantics; public npm entry exists, yet the detailed API is thinly documented | Do not adopt without a compatibility spike; likely too coupled |
+| npm Arborist / vlt graph | Strong npm package-tree and reification models, including peer contexts and filesystem layout | Wrong abstraction for OCI plugin artifacts and product-owned peer capabilities |
+| Full PubGrub implementation | Strong conflict learning and explanations, but a separate algorithm/maintenance burden; no established first-party TypeScript implementation was found in this research pass | Defer until real graph scale/complexity demonstrates need; do not hand-roll now |
+
+### Dependency planner estimate
+
+Handwritten LOC excludes existing `semver`, OCI/ORAS/Cosign, catalog clients,
+GM composition and LMU lifecycle code.
+
+| Component | Production LOC | Test LOC |
+| --- | ---: | ---: |
+| Metadata normalization, schema validation and bounded snapshot input | 120–200 | 180–280 |
+| Candidate index and constraint propagation/backtracking | 250–420 | 400–650 |
+| Typed relation handling (artifact/peer/optional/bundle/extension) | 120–200 | 180–280 |
+| Canonical lock, digest and reproducible ordering | 120–180 | 180–260 |
+| Conflict explanation, impact closure and bounded diagnostics | 100–180 | 180–280 |
+| **Total** | **710–1,180** | **1,120–1,750** |
+
+Confidence: 6/10 before the current catalog metadata and OD-001/OD-002 authority
+contracts are inspected together. Add a separate estimate only if the
+compatibility spike demonstrates that the bounded solver cannot meet the
+advertised range semantics. A general PubGrub-class solver would be a materially
+larger scope (rough planning envelope: 1.8–3.0k production LOC plus 2.5–4.5k
+tests if implemented in-house); this is not recommended for the first profile.
+
+### Required resolver conformance
+
+1. Direct and transitive exact-version resolution.
+2. Compatible lower-version solution when the highest candidate creates a
+   transitive conflict (greedy-failure diamond).
+3. Unsatisfiable diamond with a minimal actionable conflict explanation.
+4. Cycle, missing required artifact, missing peer, optional absence and
+   optional denial distinguished.
+5. Multiple candidate providers rejected unless the Host profile binds one.
+6. Bundle-only membership causes no dependency or uninstall cascade.
+7. Permission requests do not propagate across dependency edges.
+8. Catalog snapshot changes after planning do not mutate the existing lock.
+9. Input permutation yields byte-identical canonical locks and diagnostics.
+10. Candidate/node/edge/depth/byte/time budgets fail closed with no partial
+    installation or executable evaluation.
+11. Update impact reports required dependents and preserves unrelated roots.
+12. Runtime consumes the lock without a registry lookup or re-resolution.
+
+## 5. Invocation SPI: stable facade, generation-bound execution
+
+The public invocation boundary is a semantic capability contract, not a
+container, global PluginContext or mandatory RPC protocol.
+
+### Three distinct surfaces
+
+1. **Author contract:** typed capability inputs, outputs, domain errors,
+   compatibility revision and effect semantics. It contains no GM, EF, Host,
+   React, Electron, Node, provider SDK or internal product-domain types.
+2. **Stable Host facade:** the consumer-facing operation handle retained by
+   callers. It resolves the current admitted generation through the actual
+   Host authority and delegates to the selected implementation.
+3. **Generation-bound implementation:** the selected provider plus its
+   immutable Decorate chain, bound to the exact generation and lifetime. An
+   in-flight operation remains attached to its admitted generation under LMU's
+   selected policy.
+
+The facade is not itself a grant or authority token. The Host performs
+authorization at the receiver that owns the protected effect. The plugin gets
+only narrow, typed capability ports it was admitted to use. No ambient
+service lookup, direct database connection, raw secret or generic command
+dispatcher is exposed.
+
+### Invocation context
+
+Only include fields that are needed by the selected boundary. Candidate
+metadata includes operation/correlation identity, caller/tenant scope,
+installation/contribution identity, generation identity, contract revision
+and cancellation signal. These are correlation and contract facts, not proof
+of permission. Current grants and authoritative scope are resolved by the
+Host/receiver; do not pass a caller-controlled `authorized: true` or a
+bearer-like grant object to plugin code.
+
+The capability owner defines idempotency semantics for each operation.
+Read-only operations may be naturally repeatable; a mutation needs an explicit
+idempotency key/receipt policy if retries are supported. A timeout, caller
+disconnect or missing response is not proof that the effect did not commit.
+Unknown outcomes retain the original operation identity and are reconciled
+with the owning receipt; never blind-retry under a new ID.
+
+### Errors and cancellation
+
+Keep at least these outcomes distinct:
+
+- refused before invocation (no compatible generation, admission closed,
+  stale expected generation, capacity exhausted, authority unavailable);
+- returned with the capability's typed result;
+- failed during execution with attributable cause;
+- pending/unknown where the operation owner cannot yet prove the terminal
+  effect or cleanup outcome.
+
+Do not collapse business errors into infrastructure failures. Do not make
+all capability calls RPC-shaped: ordinary same-realm TypeScript calls remain
+ordinary typed calls. At a process/Worker/browser/desktop boundary, the
+transport adapter defines bounded framing, schema validation, authentication,
+correlation, deadlines, cancellation, backpressure and terminal receipts.
+
+Request cancellation, admission closure, operation settlement and physical
+termination are different facts. A signal is cooperative. Only the selected
+execution owner can prove a process/realm was actually stopped. Resource cleanup
+is not automatically physical release.
+
+### Evidence to reuse from Get Modular and LMU
+
+- Get Modular Core owns pure declarations, stable capability IDs/revisions,
+  explicit required/optional/many bindings, deterministic graph validation
+  and immutable composition plans. Assembly is an optional construction layer;
+  it does not own discovery, permissions, readiness, lifecycle, retry or hot
+  replacement.
+- Get Modular Resources owns cooperative cleanup scopes for trusted in-process
+  modules. The Host decides when they close and reports cleanup debt; a completed
+  callback is not proof of physical release. Untrusted code must run in a
+  runtime the Host can terminate.
+- LMU already provides a stable invocation facade, generation selection,
+  work reservation/retention, authority publication receipts and recovery
+  semantics for its qualified profile. Reuse that implementation and extend
+  only a demonstrated missing contract. Do not create a second facade,
+  invocation counter, lease system or active-head authority in EF.
+
+## 6. Universal SDK: what to reuse and what not to confuse
+
+Engineering Foundation's Universal SDK is a **development and delivery
+standard**, not a runtime plugin SDK or universal plugin invocation protocol.
+It intentionally supports three independent profiles:
+
+- Library: authored TypeScript API and package, compiled declarations,
+  explicit ESM exports, `sdk:check`, `sdk:pack` and an isolated packed consumer.
+- Service: consumer-owned service IDL, pinned existing generators, generated
+  output drift comparison and actual cross-language service calls.
+- Native: native owner's real library/ABI and selected upstream binding
+  generator, followed by installed native consumer tests.
+
+The shared `compareGeneratedSdkDirectories` helper observes generated output;
+it does not generate clients, prove wire compatibility, authorize a release or
+create a runtime plugin contract. Foundation's public API compatibility and
+Protobuf/JSON Schema evolution mechanisms are valuable for SPI release
+qualification. Reuse them rather than creating a second API-diff tool,
+schema-release authority or generator. The plugin SPI itself still needs its
+own semantic contract, independent implementation and conformance tests.
+
+For an ordinary TypeScript plugin contract, prefer a normal library package
+with independent public exports and packed-consumer proof. Introduce a Service
+profile only when an actual process/language boundary needs a wire schema.
+Do not introduce a universal IDL or mandatory RPC for in-process consumers.
+
+## 7. Research-derived constraints and source ledger
+
+Internal sources:
+
+- [EF plugin ecosystem scale and composition](../research/plugin-ecosystem-scale-and-composition.md)
+- [EF plugin platform reload evidence](../research/plugin-platform-reload-evidence.md)
+- [EF portable live-plugin mechanisms and library design](../research/portable-live-plugin-mechanisms-and-library-design-2026-11-17.md)
+- [EF universal module graph qualification](../qualification/universal-module-extension-system/module-graph.md)
+- [EF open module-system decisions](../qualification/universal-module-extension-system/unresolved-decisions.md)
+- [Get Modular Assembly](https://github.com/agent-teams-ai/get-modular/blob/main/packages/assembly/README.md)
+- [Get Modular Resources](https://github.com/agent-teams-ai/get-modular/blob/main/packages/resources/README.md)
+- [LMU invocation contract](https://github.com/agent-teams-ai/live-module-updates/blob/main/src/features/update-operation/application/ports/invocation.ts)
+- [Engineering Foundation Universal SDK](https://github.com/agent-teams-ai/engineering-foundation/blob/main/docs/reference/universal-sdk.md)
+
+External primary sources:
+
+- [Backstage extension points](https://backstage.io/docs/backend-system/architecture/extension-points/)
+- [OSGi Declarative Services](https://docs.osgi.org/specification/osgi.cmpn/8.0.0/service.component.html)
+- [IntelliJ dynamic plugins](https://plugins.jetbrains.com/docs/intellij/dynamic-plugins.html)
+- [IntelliJ dynamic extension points](https://plugins.jetbrains.com/docs/intellij/plugin-extension-points.html)
+- [npm semver](https://github.com/npm/node-semver)
+- [npm install dependency algorithm](https://docs.npmjs.com/cli/install.html)
+- [pnpm resolve-dependencies package](https://www.npmjs.com/package/@pnpm/resolve-dependencies)
+- [vlt graph API](https://docs.vlt.sh/client/api-reference/graph)
+- [PubGrub solver design](https://dart.googlesource.com/pub.git/%2B/f27dcfdb/doc/solver.md)
+- [Buf breaking-change categories](https://buf.build/docs/breaking/rules/)
+
+The research supports explicit small extension points, strict package identity,
+separate compatibility claims, immutable locks, owner-defined authority and
+cooperative lifetime contracts. It does not justify copying Backstage's trusted
+in-process threat model, adopting OSGi service ranking as an implicit selection
+rule, or promising IntelliJ-style unloading in a TypeScript process without
+matching evidence.
