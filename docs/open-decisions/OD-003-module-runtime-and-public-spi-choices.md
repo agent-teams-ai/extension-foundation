@@ -839,7 +839,7 @@ residual shared mechanism remain under the open choices below.
 [current-o116]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0116-native-temporal-for-fully-local-durable-workflows.md
 [current-o117]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0117-reconcile-mandatory-module-composition.md
 
-## Public SPI decision register, refreshed 2026-12-08
+## Public SPI decision register, refreshed 2026-12-09
 
 This register separates decisions already constrained by accepted ADRs from
 choices that still need an explicit owner decision. The recommended defaults
@@ -849,7 +849,7 @@ below are proposals for the next decision packet, not silently accepted API.
 | --- | --- | --- | --- |
 | Contribution vocabulary | Owner-defined typed contributions; no closed category enum, untyped payload bag or universal PluginContext | Exact envelope schema, namespace syntax, identity fields, payload schema ownership | Namespaced stable contract ID + explicit revision + typed owner payload; keep the envelope small |
 | Configure / Add | Configure + Add is the first authoring qualification; discovery is inert | Exact public types, cardinality, ordering, merge/conflict semantics and diagnostics | Configure is inert metadata/config; Add is an explicit contribution to a Host-owned extension point; deterministic ordering and conflict rejection |
-| Other extension operations | Arbitrary monkey-patching/private inheritance rejected; Decorate/Replace not approved for initial profile | Whether Observe is useful; future Decorate/Replace semantics and authority | Add-only in v1; add Observe only for a concrete read-only consumer; defer Decorate/Replace |
+| Other extension operations | Arbitrary monkey-patching/private inheritance rejected; owner-defined operation semantics and Host authority remain mandatory | Exact Observe delivery profile, Decorate continuation/short-circuit rules, Replace selection/cardinality and per-point support | Include all four operations in the first contract vocabulary; qualify each separately and let each extension point opt into a supported subset |
 | Identity | Artifact digest, contract, installation and generation are distinct; mutable tags are not executable identity | Canonical syntax and scope rules for publisher, artifact, contribution, provider and installation IDs | Namespaced opaque IDs; immutable digest for executable bytes; generation owned by lifecycle/Host |
 | Compatibility | Required unsupported contracts fail closed; optional absence differs from denial/failure | Exact revision/range grammar, compatibility matrix, unknown fields, deprecation and support windows | Exact major contract revision with explicit compatible revisions initially; avoid claiming broad SemVer until proven |
 | Dependencies | GM owns composition graph; EF must not compile a second module graph; no private imports, install-order winner or permission inheritance | Manifest syntax; range semantics; lock format; multi-version policy; precise optional/peer failure behavior | Distinguish artifact, peer capability, optional integration, bundle and extension relations; one version per plugin identity per Host scope; exact deterministic lock |
