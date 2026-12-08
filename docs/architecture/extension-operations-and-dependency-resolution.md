@@ -20,19 +20,25 @@ first SPI design**. They are not four interchangeable callback types and
 must not be represented by one untyped extension payload. Each operation has
 different cardinality, ordering, authority, failure and lifetime semantics.
 
-The initial implementation should qualify all four on one useful headless
-capability, but it does not need to ship a general-purpose extension framework
-or promise every operation for every extension point. Each owner-defined
-extension point declares which operations it supports. The Host rejects an
-unsupported operation before loading executable code.
+The first SPI contract vocabulary includes all four operations. Each
+owner-defined extension point declares the subset it supports, and the Host
+rejects an unsupported operation before loading executable code. This commits
+the semantics and wire vocabulary early without claiming every Host/runtime
+profile implements all four immediately. Qualification should exercise each
+operation with a small discriminating fixture; production activation remains
+profile- and owner-admitted.
 
-The composition model is:
+The composition model for an extension point that opts into all four is:
 
 1. Select one admitted base implementation for a Replace-capable slot.
 2. Apply the explicitly bound Decorate chain around that implementation.
 3. Expose independent Add contributions through their own typed collection.
 4. Publish Observe notifications outside the execution path; observers cannot
    alter the result, authority or success of the operation.
+
+The order above describes conceptual composition, not a universal pipeline:
+an extension point that has no Replace slot or Decorate operation simply omits
+those stages. The contract declares its supported operations and exact binding.
 
 This preserves an important distinction: **extension semantics belong to the
 owner of the capability; extension discovery, artifact identity and
@@ -142,9 +148,10 @@ acyclic ordering relation with deterministic conflict diagnostics; they do not
 change artifact dependency semantics.
 
 The selected implementation is wrapped by the chain once per admitted
-generation. A new generation gets a new immutable chain. An in-flight call
-retains the old chain according to LMU's admitted-work policy; it is never
-silently rebound halfway through execution.
+generation. For an explicit ordered chain [A, B], invocation enters A, then B,
+then the base; results/errors unwind in reverse. A new generation gets a new
+immutable chain. An in-flight call retains the old chain according to LMU's
+admitted-work policy; it is never silently rebound halfway through execution.
 
 ### 2.4 Replace — explicit single-provider substitution
 
@@ -302,30 +309,35 @@ manager's installation authority.
 | Option | Reuse / cost | Verdict |
 | --- | --- | --- |
 | `semver` + small bounded resolver policy | Reuse mature range parsing; implement only plugin-specific candidate selection, backtracking, canonical lock and diagnostics | **Recommended first profile** |
-| `@pnpm/resolve-dependencies` | Mature package resolver, but 40 transitive dependencies and npm/pnpm package semantics; public npm entry exists, yet the detailed API is thinly documented | Do not adopt without a compatibility spike; likely too coupled |
-| npm Arborist / vlt graph | Strong npm package-tree and reification models, including peer contexts and filesystem layout | Wrong abstraction for OCI plugin artifacts and product-owned peer capabilities |
-| Full PubGrub implementation | Strong conflict learning and explanations, but a separate algorithm/maintenance burden; no established first-party TypeScript implementation was found in this research pass | Defer until real graph scale/complexity demonstrates need; do not hand-roll now |
+| `@yarnpkg/core` Resolver | Public resolver interface, custom resolver model, 26 package dependencies; exposes descriptors/locators/packages and project resolution | First compatibility spike; reject if project/install semantics leak into our production boundary |
+| `@pnpm/resolve-dependencies` | Focused resolver package, but 40 dependencies and thin published API documentation | Compare in the same spike; do not adopt without proven adapter fit |
+| npm Arborist / vlt graph | Mature npm package-tree and reification models, including peer contexts and filesystem layout | Wrong abstraction unless a narrow graph-only public API proves otherwise |
+| PubGrub (Rust) | Strong conflict learning and explanations, generic dependency-provider interface | Keep as algorithmic/reference option; native/WASM cost not justified yet |
 
 ### Dependency planner estimate
 
-Handwritten LOC excludes existing `semver`, OCI/ORAS/Cosign, catalog clients,
-GM composition and LMU lifecycle code.
+The current maintained EF plan's incremental estimate is the baseline. It
+assumes a reusable resolution mechanism is selected or an existing exact
+resolver is extended through a narrow adapter. It excludes OCI/ORAS/Cosign,
+catalog authority, GM composition, LMU lifecycle and product installation UX.
 
 | Component | Production LOC | Test LOC |
 | --- | ---: | ---: |
-| Metadata normalization, schema validation and bounded snapshot input | 120–200 | 180–280 |
-| Candidate index and constraint propagation/backtracking | 250–420 | 400–650 |
-| Typed relation handling (artifact/peer/optional/bundle/extension) | 120–200 | 180–280 |
-| Canonical lock, digest and reproducible ordering | 120–180 | 180–260 |
-| Conflict explanation, impact closure and bounded diagnostics | 100–180 | 180–280 |
-| **Total** | **710–1,180** | **1,120–1,750** |
+| Artifact metadata normalization, validation and bounded snapshot adapter | 80–160 | 150–250 |
+| Reusable resolver integration and relation mapping | 80–220 | 150–300 |
+| Canonical immutable lock, digest and reproducible ordering | 50–100 | 100–180 |
+| Conflict/impact diagnostics and bounded refusal mapping | 40–120 | 100–200 |
+| **Baseline adapter estimate** | **250–600** | **500–1,000** |
 
-Confidence: 6/10 before the current catalog metadata and OD-001/OD-002 authority
-contracts are inspected together. Add a separate estimate only if the
-compatibility spike demonstrates that the bounded solver cannot meet the
-advertised range semantics. A general PubGrub-class solver would be a materially
-larger scope (rough planning envelope: 1.8–3.0k production LOC plus 2.5–4.5k
-tests if implemented in-house); this is not recommended for the first profile.
+This matches the existing [plugin-delivery estimate](plugin-delivery-plan.md#plugin-dependency-and-non-fork-extension-composition--owner-discussion-2026-11-30).
+Confidence is 5/10 until the Yarn/pnpm compatibility spike and current
+catalog/OD-001/OD-002 authority inputs are inspected together.
+
+If no maintained engine fits and the owner explicitly accepts a Host-owned
+bounded solver, estimate that separately after a real candidate-count,
+dependency-depth and conflict benchmark. Do not use the earlier 710–1,180 LOC
+backtracking estimate as approved scope. A full PubGrub-class solver remains
+deferred; it is not the first implementation.
 
 ### Required resolver conformance
 
@@ -475,7 +487,10 @@ External primary sources:
 - [npm install dependency algorithm](https://docs.npmjs.com/cli/install.html)
 - [pnpm resolve-dependencies package](https://www.npmjs.com/package/@pnpm/resolve-dependencies)
 - [vlt graph API](https://docs.vlt.sh/client/api-reference/graph)
+- [Yarn Core Resolver API](https://yarnpkg.com/api/yarnpkg-core/interface/Resolver)
+- [Yarn Core package](https://www.npmjs.com/package/@yarnpkg/core)
 - [PubGrub solver design](https://dart.googlesource.com/pub.git/%2B/f27dcfdb/doc/solver.md)
+- [Rust PubGrub implementation](https://github.com/pubgrub-rs/pubgrub)
 - [Buf breaking-change categories](https://buf.build/docs/breaking/rules/)
 
 The research supports explicit small extension points, strict package identity,
