@@ -46,6 +46,99 @@ compatibility belong to EF; module/capability composition belongs to GM;
 update/retirement coordination belongs to LMU; actual grants, effects and
 canonical state belong to the product Host.**
 
+## 1.1 Current source inventory and reuse boundary
+
+C0 inspection found the following existing mechanisms. They are the starting
+point, not implementation tasks to repeat:
+
+| Repository / source | Existing responsibility | Reuse boundary / missing part |
+| --- | --- | --- |
+| EF `packages/core/.../contributions` | Inert bounded carrier, exact owner-contract revision matching, required rejection and optional omission | Current private v1 carrier does not encode Add/Observe/Decorate/Replace operation semantics, dependency resolution, installation or grants. Preserve ADR-0016; do not mutate its admitted carrier in place |
+| EF `packages/node-artifact` | OCI/ORAS/Cosign verification, captured immutable bytes, finite self-contained Node ESM evaluation | Trusted cooperative Node profile only; no hostile-code sandbox or product Host |
+| GM Core | Capability IDs/revisions, required/optional/ordered-many slots, explicit provider binding, deterministic graph validation and immutable plan | Does not resolve OCI artifacts, install plugins, grant permissions or own product extension semantics |
+| GM Assembly | Typed construction and prepared module entries | No discovery, readiness, lifecycle, replacement or durable authority |
+| GM Resources | Cooperative in-process resource scopes and cleanup debt | Not physical termination and not untrusted-code isolation |
+| LMU invocation/update operation | Stable invocation facade, generation selection, retained admitted work, publication receipts and retirement coordination | Reuse its qualified profile; do not add another facade, active-head store, generation counter or update engine |
+| Engineering Foundation Universal SDK | Library / Service / Native development profiles, package checks, packed consumer and API compatibility tooling | Development dependency only; not plugin runtime, invocation protocol or business API |
+
+The EF current contribution package was admitted by ADR-0016 as private pre-1.0
+ordinary-library functionality with exact revision matching. The proposed SPI
+envelope below is a **successor candidate**, not a silent change to that
+accepted carrier or an additional public package. Keep the current carrier as
+the existing internal compatibility primitive until the owner accepts and
+qualifies the successor.
+
+## 1.2 Candidate public contribution envelope (proposed, not exported)
+
+The candidate envelope adds only the fields required to identify the target
+extension point and the operation. It does not encode executable factories,
+ordering authority, grants, product context or a global category enum.
+
+```ts
+type ExtensionOperation = "add" | "observe" | "decorate" | "replace";
+
+interface ContractReference {
+  readonly id: string;
+  readonly revision: number;
+}
+
+interface PluginContributionDescriptor<Payload = Readonly<Record<string, unknown>>> {
+  readonly schemaVersion: 2;
+  readonly id: string;
+  readonly extensionPoint: ContractReference;
+  readonly contract: ContractReference;
+  readonly operation: ExtensionOperation;
+  readonly required: boolean;
+  readonly payload: Payload;
+}
+```
+
+The payload remains owner-defined and is validated by the owning extension
+point. The envelope validator validates only its closed structural shape,
+identity grammar, revision bounds, operation discriminator and inert-data
+limits. Required unknown contracts reject the candidate; optional unknown
+contracts may be explicitly omitted under the existing ADR-0016 rule. Invalid
+known payloads and malformed carriers never become optional omissions.
+
+This candidate does not add `pluginVersion` or artifact digest to the
+contribution's contract revision. Artifact SemVer, immutable artifact digest,
+publisher identity, extension-point contract revision, contribution identity,
+installation identity and runtime generation remain distinct.
+
+The Host's admitted profile—not the plugin descriptor—binds Decorate order,
+selects the Replace provider, resolves Add cardinality and authorizes Observe
+subscriptions. A descriptor can request a supported operation; it cannot
+grant itself the operation or decide which provider wins.
+
+### Candidate examples
+
+```json
+{
+  "schemaVersion": 2,
+  "id": "acme/review/summary-action",
+  "extensionPoint": { "id": "agent-teams/review/actions", "revision": 1 },
+  "contract": { "id": "acme/review/action-contribution", "revision": 1 },
+  "operation": "add",
+  "required": true,
+  "payload": { "actionId": "summarize", "label": "Summarize" }
+}
+```
+
+The other operations use the same envelope but different owner-validated
+payload contracts:
+
+- **Observe:** event contract and allowed event types. Subscription scope,
+  delivery budget and redaction policy are Host/owner decisions.
+- **Decorate:** target operation contract and decorator payload. The Host
+  supplies the one-shot `next` continuation and binds the explicit chain.
+- **Replace:** replaceable slot contract and candidate implementation facts.
+  The Host profile explicitly selects one candidate or the default.
+
+The candidate schema must not let payload data smuggle in an executable path,
+ambient service name, permission grant, arbitrary command, or ordering
+priority. Executable entrypoints and loader bindings are separately verified
+and admitted against the exact artifact digest.
+
 ## 2. The four operations
 
 ### 2.1 Add — independent contributions
