@@ -53,6 +53,134 @@ package behavior from managed tooling and final admission. There is no released
 public extension SPI or complete production plugin Host. The November 23
 70–75% rubric concerns bounded live-update planning, not plugin completion.
 
+## Contract-first execution programme, 2026-12-08
+
+**Owner:** one integration owner for Extension Foundation, Plugin System and the
+cross-owner seams. Work is coordinated as one programme; implementation may
+advance in parallel only after the shared contracts and file ownership are
+explicit. Prefer a few substantial, reviewable PRs over a PR per small phase.
+Do not create a second backlog: this section is the execution order for the
+existing E0-E6 and the OD-003 decisions below.
+
+### Objective and user-facing promise
+
+First make the contracts that plugin authors, independent consumers and Host
+implementers depend on stable and understandable. The first public-facing
+deliverable is a **contract pack**, not a claim that every runtime or product
+feature is already implemented. It must let an independent author understand:
+what can be declared; what the Host promises; how compatibility is decided;
+which dependencies and extension relationships are supported; how effects are
+authorized; what lifecycle/update guarantees are actually available; and how
+unsupported combinations fail before execution.
+
+Preserve the owner vision: plugins are reusable, headless by default, authorable
+by humans and agents, installable and manageable across applications, and may
+eventually contribute tools, skills, UI, workers and private state. These are
+open-ended typed contributions, not a closed list of categories. Built-in
+features may expose deliberate extension points, but ordinary helpers do not
+become plugins merely to gain lifecycle machinery.
+
+### Non-negotiable ownership and layer boundaries
+
+| Layer / owner | Owns | Must not absorb |
+| --- | --- | --- |
+| Get Modular | Neutral declarations, capability/module graph, dependency binding, deterministic composition and immutable plans | Artifact trust, plugin catalog, installation, grants, product state or plugin update coordinator |
+| Extension Foundation | Publisher/artifact identity, immutable digest, provenance, signed distribution facts, contribution protocol vocabulary, compatibility metadata and package admission | Product database, product grants, canonical state, product Host, second composition graph or lifecycle engine |
+| Live Module Updates | Shared A-to-B replacement operation, generation admission, held work, handover, retirement and cleanup coordination for its qualified profiles | Product authorization, canonical active-head store, installation records or physical isolation it cannot enforce |
+| Product Host | Installation intent/state, selected provider, grants/consent, effect authority, canonical state, invocation routing and product recovery | A copied EF trust engine, copied GM graph or copied LMU algorithm |
+| Runtime / execution owner | Actual process, Worker, Wasm or realm placement; resource limits, stop and physical cleanup | Product policy or permission decisions |
+| UI / frontend owner | Management UX, accessible presentation and client/session continuity | Canonical grants, installation truth or a universal renderer in EF |
+
+A manifest permission is a request, never a grant. Signature/provenance,
+compatibility, installation, activation, current grant and effect authorization
+are separate facts. Discovery and inspection are inert. Every protected effect
+is checked at its actual receiving authority. Extension code never runs inside
+a product database transaction. Uninstall does not silently delete user data.
+
+### Contract pack: decisions and artifacts to finish before broad implementation
+
+| Contract area | Required externally understandable result | Default to qualify / decision boundary |
+| --- | --- | --- |
+| Identity | Distinct publisher, artifact, digest, contract, contribution, installation, provider and runtime generation identities; stable namespaced IDs | Immutable artifact digest; contract identity independent of package version; no identity inferred from class/singleton identity |
+| Contribution envelope | Typed, namespaced, versioned descriptors with owner-defined payload schemas; required/optional semantics and bounded diagnostics | Extensible envelope, not a closed category enum or arbitrary untyped service bag |
+| Configure + Add | Inert configuration followed by typed contribution to a Host-owned extension point; deterministic cardinality/order/conflict behavior | First supported authoring profile is Configure + Add. Observe only for a demonstrated need; Decorate/Replace deferred until a real owner contract requires them |
+| Compatibility | Exact contract revision/range semantics, required/optional negotiation, unknown-field policy, deprecation and breaking-change rules | Fail closed on unsupported required contracts; optional absence is distinguishable from denied, incompatible or failed |
+| Dependencies | Distinguish artifact requirement, Host/peer capability, optional integration, co-install bundle and extension relationship | First profile: one selected version per plugin identity per Host scope; exact lock; no install-order winner, direct private imports or permission inheritance |
+| Invocation | Typed semantic operation, input/output/error meaning, idempotency and authority boundary | No universal PluginContext. Use narrow Host-owned ports; add a transport envelope only where a real process/realm boundary exists |
+| Authority | Requested permissions, user consent, effective grants, revocation and receiver-side enforcement | Host is authoritative; revalidate mutable authority at each protected effect; grants never flow transitively through plugin dependencies |
+| State and custody | Separate canonical product data, plugin-private state, cache and transient handles; schema/version, export, retention and deletion rules | Plugin-private state is separately authorized and attached to exact installation/artifact identity; uninstall preserves user data |
+| Lifecycle and updates | Selected guarantees for install, enable, invoke, update, disable, remove and restart recovery | Reuse LMU for A-to-B; publish only the profile actually qualified (restart-only, drain-and-replace or live replacement). Do not promise arbitrary hot unload |
+| Runtime / trust | Explicit trust profile, target, transport, resource budget, cancellation, stop and physical cleanup claims | Keep TypeScript control contracts runtime-neutral; qualify trusted in-process separately from untrusted Worker/process/Wasm/browser/desktop placements |
+| UI | Headless behavior independent of optional UI contribution and renderer | No universal UI DSL/renderer selected; UI is a separately negotiated contribution/profile |
+| Authoring / publication | Authoring guide, packed imports/declarations, signed artifact flow, conformance runner and independent implementations | No stable public SPI publication until ADR-0011/0015 admission requirements and independent implementation floor are met |
+
+### Ordered contract-first phases
+
+| Phase | Work and concrete output | Exit test | Parallelism |
+| --- | --- | --- | --- |
+| C0 — source and ownership freeze | Refresh main and open PRs in EF, GM, LMU, Orchestrator, Runtime, Custody and UI Foundation. Map each existing mechanism to its true owner and record exact source/revision. Mark completed evidence reusable; do not repeat E0-E3 or LMU #38. | No planned component lacks an owner, existing-seam search or explicit reason for new code | One owner; short |
+| C1 — identity and envelope | Publish draft schemas/types for publisher/artifact/digest/contract/contribution/installation/generation; namespaced typed envelope; inert metadata and strict validation boundaries | Two different consumer-defined contribution payloads work without changing neutral core; tampering/unknown required revision rejected | Can draft in parallel with C2 after identity vocabulary is fixed |
+| C2 — Configure + Add semantics | Define extension-point identity, Configure input, Add payload, cardinality, ordering, required/optional behavior, conflicts and deterministic diagnostics | Two independent contributors produce deterministic result; conflicts reject before evaluation; optional missing differs from denial/failure | Main contract owner |
+| C3 — compatibility and dependency model | Define contract revision grammar, compatibility result, unknown-field/deprecation policy, artifact/peer/optional/bundle/extension relation types and exact lock output | Satisfiable/unsatisfiable/greedy-failure dependency diamonds, cycle, missing peer, optional degradation and incompatible contract cases | Independent research/test fixture after C1 vocabulary |
+| C4 — invocation and authority seam | Define typed operation request/result/error, effect boundary, scope, grant reference, idempotency/correlation and receiver authorization responsibilities | Discovery is inert; denied/revoked/wrong-scope/stale-generation effect is rejected at receiver; no ambient service access | Can proceed alongside C3 once C1/C2 are stable |
+| C5 — runtime, lifecycle and state promises | Define profile matrix for trusted Node, Chromium/browser, Desktop and untrusted execution; map lifecycle to LMU; define private-state custody and migration boundaries | Each claim names actual enforcement owner and physical evidence; unsupported profiles explicitly refuse; no duplicated lifecycle/state authority | Profile analysis parallel; implementation waits for selected profile |
+| C6 — independent conformance and API freeze | Pack and consume the public contract from an independent implementation; conformance vectors, compatibility fixtures, negative suite, author docs and migration/deprecation policy; prepare owning ADR successor | Independent implementation passes same executable suite; no private imports or product credentials; admission/publication floor met | Integrates C1-C5; single integration owner |
+
+### Implementation after the contract pack
+
+1. Reuse existing EF core and verified-artifact packages. Promote only the
+   selected, admitted public surface; do not rename or publish private provisional
+   metadata as a shortcut.
+2. Reuse Get Modular public composition mechanisms through a consumer-owned
+   adapter. Do not make EF import GM internals or GM depend on EF.
+3. Reuse LMU's qualified update operation. Add only missing owner primitives,
+   with a source-backed gap and estimate; never copy its state machine into EF
+   or the product Host.
+4. Integrate one independently authored, useful headless plugin through the
+   actual artifact verification, compatibility, install, consent, grant,
+   invocation, update, restart, disable and removal path.
+5. Add product-specific adapters only after the neutral contract is stable.
+   The first product consumer is not allowed to redefine the neutral SPI.
+6. Qualify UI, agent-assisted draft/build/preview, Worker/process/Wasm isolation,
+   private-state migration and cross-product transfer as separate profiles
+   with honest support claims.
+
+### PR and execution policy
+
+- Target **three substantial change sets**, not one PR per phase: (1) contract
+  specification + owner decision packet + schemas/conformance vectors;
+  (2) implementation of the admitted public contract and packed consumer;
+  (3) integrated lifecycle/Host conformance and authoring documentation.
+  Split only when repository ownership or protected branch rules require it.
+- Within a change set, batch related files and tests. Do not split documentation,
+  types and their direct conformance fixtures into cosmetic PRs.
+- Do not combine unrelated repository ownership changes merely to reduce the
+  displayed PR count. Cross-repository changes remain in the owning repository,
+  coordinated by one integration owner and linked to the same milestone.
+- Commit and push useful checkpoints. Run fast local checks first, then the
+  required full checks once per meaningful HEAD. Do not wait idly for CI to
+  start independent work; do not call queued/running checks PASS and do not
+  rerun unchanged workflows just to poll.
+- No automatic reviewer assignment. Preserve required independent approvals,
+  protected checks and branch rules. No self-approval exception is inferred.
+- Keep each phase's exact scope, source revisions, decisions, LOC/test estimate,
+  positive and rejecting scenarios, commands, evidence and next executable step
+  in this plan/PR. No separate duplicate roadmap.
+
+### Scope discipline / stop conditions
+
+Do not build a marketplace, universal package manager, general workflow engine,
+second registry, second permission store, universal service container, generic
+renderer, plugin-owned product migrations or arbitrary code-replacement system
+as prerequisites. Do not add a mechanism merely because a competitor has it.
+Use a concrete consumer requirement, an owner, a contract and a discriminating
+test before expanding scope.
+
+The first useful completion is not "all plugin types implemented". It is a
+stable, independently consumable contract pack with clear boundaries, plus one
+real headless end-to-end implementation proving that the contract is usable.
+Broader profiles follow without changing the foundational semantics.
+
 ## Current work and agent handoff, 2026-12-06
 
 This is the execution entry for existing E0–E6, not another roadmap or admission
