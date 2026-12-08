@@ -66,7 +66,7 @@ order is a conflict, not an invitation to use filesystem or discovery order.
 Uninstall/update removes a contribution only through its owning installation
 and generation. A contribution cannot unregister a sibling or mutate the
 extension-point definition. For an Add-only extension point, explicit
-unregistration is normally unnecessary during ordinary operation: the Host
+removal is normally unnecessary during ordinary operation: the Host
 publishes a new admitted generation without the removed contribution.
 
 ### 2.2 Observe — read-only observation
