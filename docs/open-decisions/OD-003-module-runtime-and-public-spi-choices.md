@@ -940,6 +940,34 @@ production LOC and 1,120–1,750 test LOC for the artifact planner. A full
 PubGrub-class solver is not approved or required at this stage. Reconsider
 only if real metadata and scale tests show the bounded approach is inadequate.
 
+## Owner clarification: first SPI includes four extension operations, 2026-12-09
+
+The owner requests that Add, Observe, Decorate and Replace are all represented
+in the first contract model, informed by the existing research. The contract
+must define all four distinctly; an extension point explicitly opts into its
+supported subset. This is not a blanket claim that every Host/runtime profile
+must implement all four on day one.
+
+The proposed semantics are in
+[Extension Operations, Dependency Resolution and Invocation](../architecture/extension-operations-and-dependency-resolution.md).
+The first public vocabulary must define cardinality, ordering, conflicts,
+failure attribution, generation binding and authority for each operation.
+The first reference Host should qualify each operation with a discriminating
+fixture, while production use remains explicitly admitted by the owner and
+runtime profile. Do not regress to an Add-only public contract or represent
+all four as arbitrary callbacks.
+
+The owner also asks for a high-quality, extensible plugin dependency model
+without creating a package-manager fork. Preserve the existing plan's
+artifact/peer/optional/bundle/extension relation split and the rule against a
+second dependency solver. Use npm `semver` for range semantics; test
+`@yarnpkg/core`'s public Resolver interface and `@pnpm/resolve-dependencies`
+against the real OCI/Host model before choosing a resolution engine. The
+current source-backed baseline is 250–600 production LOC and 500–1,000 test
+LOC for metadata plus exact-lock adapter when a reusable resolver fits.
+A custom solver is a separate, unapproved option, not hidden inside this
+adapter estimate.
+
 ## Open Choices
 
 ### Public Extension SPI And Compatibility
