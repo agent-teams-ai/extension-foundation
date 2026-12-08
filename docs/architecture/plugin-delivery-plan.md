@@ -53,7 +53,7 @@ package behavior from managed tooling and final admission. There is no released
 public extension SPI or complete production plugin Host. The November 23
 70–75% rubric concerns bounded live-update planning, not plugin completion.
 
-## Contract-first execution programme, 2026-12-08
+## Contract-first execution programme, 2026-12-09
 
 **Owner:** one integration owner for Extension Foundation, Plugin System and the
 cross-owner seams. Work is coordinated as one programme; implementation may
@@ -103,7 +103,7 @@ a product database transaction. Uninstall does not silently delete user data.
 | --- | --- | --- |
 | Identity | Distinct publisher, artifact, digest, contract, contribution, installation, provider and runtime generation identities; stable namespaced IDs | Immutable artifact digest; contract identity independent of package version; no identity inferred from class/singleton identity |
 | Contribution envelope | Typed, namespaced, versioned descriptors with owner-defined payload schemas; required/optional semantics and bounded diagnostics | Extensible envelope, not a closed category enum or arbitrary untyped service bag |
-| Configure + Add | Inert configuration followed by typed contribution to a Host-owned extension point; deterministic cardinality/order/conflict behavior | First supported authoring profile is Configure + Add. Observe only for a demonstrated need; Decorate/Replace deferred until a real owner contract requires them |
+| Configure + Add | Inert configuration followed by typed contribution to a Host-owned extension point; deterministic cardinality/order/conflict behavior | First supported authoring profile is Configure + Add. Include Add, Observe, Decorate and Replace in the contract vocabulary; each extension point opts into its supported subset and receives separate conformance |
 | Compatibility | Exact contract revision/range semantics, required/optional negotiation, unknown-field policy, deprecation and breaking-change rules | Fail closed on unsupported required contracts; optional absence is distinguishable from denied, incompatible or failed |
 | Dependencies | Distinguish artifact requirement, Host/peer capability, optional integration, co-install bundle and extension relationship | First profile: one selected version per plugin identity per Host scope; exact lock; no install-order winner, direct private imports or permission inheritance |
 | Invocation | Typed semantic operation, input/output/error meaning, idempotency and authority boundary | No universal PluginContext. Use narrow Host-owned ports; add a transport envelope only where a real process/realm boundary exists |
