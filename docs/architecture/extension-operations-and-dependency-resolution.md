@@ -298,19 +298,21 @@ support every operation.
 
 Keep at least these graphs distinct:
 
-1. **Artifact requirement graph:** which immutable plugin artifacts must be
+1. **Source/build dependency graph:** build-time imports, compiler and packaging
+   inputs. It is not a runtime installation dependency.
+2. **Artifact requirement graph:** which immutable plugin artifacts must be
    installed to satisfy the selected roots.
-2. **Host/peer capability requirements:** what the Host or a selected provider
+3. **Host/peer capability requirements:** what the Host or a selected provider
    must supply; this is not another artifact unless explicitly declared.
-3. **Optional integration relations:** what can be absent with a documented
+4. **Optional integration relations:** what can be absent with a documented
    degraded behavior.
-4. **Co-install bundles:** UX convenience only; no functional dependency,
+5. **Co-install bundles:** UX convenience only; no functional dependency,
    authority inheritance or uninstall cascade.
-5. **Extension relationships:** which public extension point a contribution
+6. **Extension relationships:** which public extension point a contribution
    targets and which operation (Add/Observe/Decorate/Replace) it uses.
-6. **Get Modular composition graph:** capability/module slots and deterministic
+7. **Get Modular composition graph:** capability/module slots and deterministic
    construction bindings, owned by GM.
-7. **LMU/lifecycle relations:** drain, in-flight use, retirement, resource
+8. **LMU/lifecycle relations:** drain, in-flight use, retirement, resource
    custody and state-migration sequencing, derived by their actual owners from
    current state. These are not all one static DAG.
 
@@ -324,6 +326,10 @@ a module capability edge does not install an artifact.
 Do not build a package manager, registry, cache store, downloader, installer,
 script runner or second module compiler. Reuse the accepted OCI/ORAS/Cosign
 artifact path and the catalog authority already defined by EF's accepted ADRs.
+The product Host (or its explicitly selected catalog/resolution adapter) owns
+root selection and the canonical selected lock. EF supplies verified artifact
+facts, version/contract metadata and immutable digest/provenance evidence; it
+does not become the installation authority or own the Host's desired state.
 The resolver consumes a bounded, authenticated metadata snapshot and returns
 an immutable plan/lock. It does not install, evaluate or grant permissions.
 
@@ -453,7 +459,10 @@ deferred; it is not the first implementation.
 ## 5. Invocation SPI: stable facade, generation-bound execution
 
 The public invocation boundary is a semantic capability contract, not a
-container, global PluginContext or mandatory RPC protocol.
+container, global PluginContext or mandatory RPC protocol. The following
+illustrative types describe the semantic shape only; the actual reusable
+generation-bound facade and outcome model should be taken from LMU's public
+invocation ports and adapted at the Host boundary, not reimplemented in EF.
 
 ### Three distinct surfaces
 
