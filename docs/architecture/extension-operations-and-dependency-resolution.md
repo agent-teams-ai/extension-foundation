@@ -53,6 +53,20 @@ canonical state belong to the product Host.**
 C0 inspection found the following existing mechanisms. They are the starting
 point, not implementation tasks to repeat:
 
+C0 source snapshot (main, observed 2026-12-09):
+
+| Repository | Observed commit |
+| --- | --- |
+| [Extension Foundation](https://github.com/agent-teams-ai/extension-foundation/tree/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71) | `6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71` |
+| [Get Modular](https://github.com/agent-teams-ai/get-modular/tree/7ff3706f2dcd8ecba903b088c2ff4012f05fb991) | `7ff3706f2dcd8ecba903b088c2ff4012f05fb991` |
+| [Live Module Updates](https://github.com/agent-teams-ai/live-module-updates/tree/0bc1f7d61d2824c17bedcc31a60d029ba0495fe3) | `0bc1f7d61d2824c17bedcc31a60d029ba0495fe3` |
+| [Engineering Foundation](https://github.com/agent-teams-ai/engineering-foundation/tree/41dd9423a332b50e1977705503a04619f8f0dab4) | `41dd9423a332b50e1977705503a04619f8f0dab4` |
+
+These pins identify the source reviewed for this design; they are not adoption
+pins for product dependencies. Re-read the exact consumer-approved revisions
+before implementing an adapter or changing a package dependency.
+
+
 | Repository / source | Existing responsibility | Reuse boundary / missing part |
 | --- | --- | --- |
 | EF `packages/core/.../contributions` | Inert bounded carrier, exact owner-contract revision matching, required rejection and optional omission | Current private v1 carrier does not encode Add/Observe/Decorate/Replace operation semantics, dependency resolution, installation or grants. Preserve ADR-0016; do not mutate its admitted carrier in place |
