@@ -15,8 +15,10 @@ related:
 
 # OD-003: Extension Host, Public SPI, And State Migration Choices
 
+<!-- cspell:words PubGrub -->
+
 For current work selection, use the delivery plan's
-[source states and phase handoff](../architecture/plugin-delivery-plan.md#current-work-and-agent-handoff-2026-12-06).
+[contract-first programme and implementation checkpoint](../architecture/plugin-delivery-plan.md#contract-first-execution-programme-2026-12-09).
 The dated entries below preserve their decision and evidence scope. Resolve an
 assigned choice at its actual owner and link an existing accepted resolution
 instead of treating older open wording as a new decision request. The plan's
@@ -839,6 +841,56 @@ residual shared mechanism remain under the open choices below.
 [current-o116]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0116-native-temporal-for-fully-local-durable-workflows.md
 [current-o117]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0117-reconcile-mandatory-module-composition.md
 
+## Private C6a implementation and remaining admission, 2026-12-09
+
+The owner authorized finishing the private C6a candidate through the existing
+EF/GM/LMU mechanisms. Current implementation is coordinated in
+[EF #84](https://github.com/agent-teams-ai/extension-foundation/pull/84) and
+[LMU #56](https://github.com/agent-teams-ai/live-module-updates/pull/56).
+This is not acceptance of a stable/public SPI, a production Host, arbitrary
+JavaScript isolation or a new lifecycle/permission owner. ADR-0011/0015 and
+the provisional ADR-0016 package boundary remain unchanged.
+
+| Private choice | Implementation/evidence now available | Remaining decision or qualification |
+| --- | --- | --- |
+| Contract and admission separation | Separate private packed contract and admission adapter, generated schema predicate, independently compiled author and two distinct owner semantic payloads; focused execution and hosted Node 26/24 package/collector jobs passed | Complete final owning gates; independent payloads/Hosts do not satisfy the public-SPI implementation floor |
+| Artifact resolver reuse | Actual PubGrub 0.4.0/Rust 1.92.0 WASM package in [`fixtures/pubgrub-wasm-spike`](../../fixtures/pubgrub-wasm-spike/README.md); installed Node/Worker record has 58 handwritten cases and 98 engine calls; hosted full Node/Chromium step passed | Its aggregate job later failed on stale admission references. Final owning gates and production performance fit/adoption remain separate |
+| Observe delivery | Shared finite Host queue policy over independent LMU roots, 11 composed cases, exact activation/current authority and aggregate workload reserve | The `277511c6` Node/Chromium and PG crash/reconstruction suites passed; its aggregate native job still fails classification of two new TEST source files |
+| Four-operation signed join | Signed inert declarations and installed planner bind generation-specific literal Add/Observe/Decorate/Replace exports before invocation; local installed campaign at `56336221` passed 24 cases and two rejecting controls | Final owning gates and the same-artifact PostgreSQL lifecycle bridge remain; separate composed/PG passes do not close that continuous journey |
+
+The [current delivery checkpoint](../architecture/plugin-delivery-plan.md#current-private-implementation-and-qualification-2026-12-09)
+records exact source/run/artifact identities and separates an executed scenario
+from a failed aggregate gate. The existing ten substantive plan-review rounds
+remain preserved; later implementation review records real corrections without
+inventing extra approvals or completed public milestones.
+
+The finite planner preserves all desired roots and exact prior selections
+outside explicit add/remove/replace/rebind changes. Peer providers must be
+explicit desired installations; a prior transitive lock entry is insufficient.
+Functional cycles include required peer-provider edges and refuse as an
+unsupported selected profile, not a claim that the whole universe is
+unsatisfiable. The implementation calls upstream `pubgrub::resolve`; no custom
+backtracking solver, package installer or second GM graph is introduced.
+
+Observe uses transient FIFO/drop-newest queue data and unique activation
+identity; LMU alone owns its admitted work and retirement. Host-owned native
+preparation follows initial identity/generation/authority validation, and the
+same checks repeat after preparation immediately before disclosure. Its real
+restart witness requires the original Campaign native owner to survive;
+successor reconstruction creates a new epoch/registration and replays no
+transient events. Lost original custody remains a refusal/debt boundary.
+
+The signed fixture's observer deactivation affects Observe only. Whole-Host
+scope close stops new calls to all hooks while the independent sibling remains
+useful. Actual target installation disable/remove/restart belongs to the
+existing PostgreSQL owner/receipt profile. These claims cannot be collapsed
+into a new generic plugin-uninstall or durable-event protocol. The C6a matrix
+still requires the same admitted artifact/lock across useful/rejected/held
+A-to-B work, disable/remove and restart; separate profile results do not close
+that remaining new-candidate bridge. C6a ends only when its named private
+evidence matrix is closed; C6b retains the public
+contract, independent implementation, product and publication requirements.
+
 ## Public SPI decision register, refreshed 2026-12-09
 
 This register separates decisions already constrained by accepted ADRs from
@@ -853,7 +905,7 @@ below are proposals for the next decision packet, not silently accepted API.
 | Identity | Artifact digest, contract, installation and generation are distinct; mutable tags are not executable identity | Canonical syntax and scope rules for publisher, artifact, contribution, provider and installation IDs | Namespaced opaque IDs; immutable digest for executable bytes; generation owned by lifecycle/Host |
 | Compatibility | Required unsupported contracts fail closed; optional absence differs from denial/failure | Exact revision/range grammar, compatibility matrix, unknown fields, deprecation and support windows | Exact positive integer contract revision initially; compatible revisions require an explicit owner list. Artifact SemVer, envelope schema version and contract revision remain separate |
 | Dependencies | GM owns composition graph; EF must not compile a second module graph; no private imports, install-order winner or permission inheritance | Manifest syntax; range semantics; lock format; multi-version policy; precise optional/peer failure behavior | Distinguish artifact, peer capability, optional integration, bundle and extension relations; one version per plugin identity per Host scope; exact deterministic lock |
-| Resolver | No second general resolver is approved | Whether bounded SemVer resolution is needed in EF or can be delegated through existing maintained dependency tooling | Reuse a maintained resolver only for artifact selection; GM remains owner of module graph; bound search and reject unsupported profile explicitly |
+| Resolver | No second general solver is approved; the private experiment calls actual upstream PubGrub | Public package/adoption, supported targets and production Host budgets | Continue the private WASM candidate's missing qualification; artifact selection remains separate from GM composition and installation |
 | Invocation SPI | Host owns effects and authorization; no ambient global services | Operation envelope, typed errors, correlation/idempotency, streaming/cancellation and transport negotiation | Narrow typed calls first; define IPC framing only for a selected process/realm boundary |
 | Grants | Manifest requests are not grants; receiver enforces actual authority | Grant vocabulary, grant revision, consent scope, expiry/revocation and audit receipt references | Product Host owns grants; capability-specific least privilege; no transitive grant inheritance |
 | Runtime / isolation | Browser, Desktop and untrusted are architectural targets; signature/Worker/process alone is not containment | Which runtime profiles ship first; threat models, filesystem/network/IPC limits, resource quotas, stop semantics | Publish runtime-neutral contracts; claim support only per executed profile; trusted in-process and untrusted execution are separate trust classes |
@@ -946,13 +998,15 @@ bundle and extension relationships as distinct relations. Do not duplicate
 Get Modular's module graph or LMU's lifecycle coordinator. The greedy-failure
 dependency diamond must be solved correctly if transitive ranges are promised.
 
-The source-backed reusable-resolver adapter baseline is 250–600 production LOC
-and 500–1,000 test LOC. A conditional PubGrub-WASM adapter is provisionally
-450–810 production LOC and 900–1,600 test LOC, with low estimate confidence
-until the WASM build and packed Node/Browser consumers pass. This is a
-separate alternative, not additive. A custom TypeScript solver is not approved.
-Reconsider only after the PubGrub-WASM feasibility spike records a concrete
-portability, footprint or licensing failure.
+The original reusable-resolver allowance was 250–600 production LOC and
+500–1,000 test LOC; the conditional PubGrub-WASM alternative was 450–810 and
+900–1,600 respectively. They are overlapping planning bands, not current
+remaining-work totals. The [implemented private checkpoint](../architecture/plugin-delivery-plan.md#current-private-implementation-and-qualification-2026-12-09)
+now records a real WASM build, installed Node/Worker evidence, a hosted full
+Node/Chromium step, the separately executed signed join and measured source
+counts; final owning gates and production fit remain separate.
+A custom TypeScript solver is not approved. Reconsider only after the actual
+candidate demonstrates a concrete portability, footprint or licensing failure.
 
 ## Owner clarification: first SPI includes four extension operations, 2026-12-09
 
@@ -976,8 +1030,10 @@ without creating a package-manager fork. Preserve the existing plan's
 artifact/peer/optional/bundle/extension relation split and the rule against a
 second dependency solver. Use npm `semver` for TypeScript-side range semantics. Yarn Core has been
 source-inspected and disqualified for this requirement because it selects the
-first candidate without backtracking. Test PubGrub compiled to WASM against the
-real OCI/Host model; use pnpm only as a behavior/reference benchmark, not as an
+first candidate without backtracking. The private PubGrub-WASM implementation
+now has installed Node/Worker evidence, a hosted full Node/Chromium step and a
+separately executed signed OCI/Host join; finish their owning gates and the
+same-artifact PostgreSQL journey. Use pnpm only as a behavior/reference benchmark, not as an
 assumed reusable solver. The
 current source-backed baseline is 250–600 production LOC and 500–1,000 test
 LOC for metadata plus exact-lock adapter when a reusable resolver fits.
