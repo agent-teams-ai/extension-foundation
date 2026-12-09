@@ -391,7 +391,7 @@ It is not middleware, a veto hook, an authorization hook or a way to mutate
 the object being observed.
 
 **Do not confuse the proposed plugin Observe operation with Get Modular's
-@​get-modular/observation package.** GM Observation is a latest-state projection
+`@get-modular/observation` package.** GM Observation is a latest-state projection
 mechanism: one writer owns a store, consumers receive read-only facets and
 immutable snapshots, and named watch/load subscriptions are tied to a Resources
 scope. Delivery occurs later, may coalesce several commits into one callback,
