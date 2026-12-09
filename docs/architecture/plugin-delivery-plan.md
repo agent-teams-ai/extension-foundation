@@ -852,6 +852,10 @@ They define the smallest supported profile, not a demand to implement every
 future profile before an ordinary feature can ship. The counterexample belongs
 to existing conformance or the selected E phase; it is not a new global gate.
 
+The first contract vocabulary includes Add, Observe, Decorate and Replace.
+This table separates that complete contract model from the smaller runtime
+subset an owner chooses to implement and admit at a particular extension point.
+
 | Decision before the boundary spreads | Owner and concrete discriminator | Later, only if measured or required |
 | --- | --- | --- |
 | Public identity and ownership | Semantic owner names stable contract/slot identities and the existing revision rule; distinguish package version, artifact digest, provider, installation and generation. Independent packed copies identify the same declared contract without singleton or class identity | Additional namespaces or side-by-side versions only with an owner-qualified need; no identity reuse to disguise a breaking contract |
@@ -907,7 +911,7 @@ facts: decision status, evidence class and execution status.
 | P0 — before interdependent installed artifacts | PF-03/06: bounded artifact planner, exact lock and Configure + Add, explicit required/optional/peer/bundle and rejecting cases | No generic solver or mutation pipeline unless real constraints demand it; distinguish unsupported profile, conflict and resource stop |
 | P0 — before protected execution / durable mutation | PF-04/05: receiver authorization, state custody, generation, recovery and trust invariants | Do not publish an unqualified trust/continuity or rollback promise |
 | P1 — next applicable foundation evidence | PF-07–11: independent packed author task, actual Headless/UI, installed lifecycle, selected isolated profile and real build/authoring measurements | Reuse existing owner-qualified slices; strategic Browser/Desktop/untrusted targets remain planned, not universally blocking static authoring |
-| P2 — after concrete demand | PF-12–15: Decorate/Replace, multi-version graph, solver expansion, index optimization and scaled support | Trigger on an actual owner extension point, unrepresentable valid graph, measured bottleneck or support burden; no new universal subsystem |
+| P2 — after concrete demand | PF-12–15: Decorate/Replace profile implementation, multi-version graph, solver expansion, index optimization and scaled support | Trigger on an actual owner extension point, unrepresentable valid graph, measured bottleneck or support burden; no new universal subsystem |
 
 The [PF-03 executed finite counterexample](https://github.com/agent-teams-ai/engineering-research/blob/881a2279c8e0fd617d951c33d2771cae8d847acf/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#pf-03-evidence-update--newest-first-is-not-a-complete-resolver)
 passed 3/3 assertions with npm's local SemVer library. The newest A version
@@ -1077,9 +1081,10 @@ is permitted only when the owner defines that order as semantically
 interchangeable. Conflicting priorities or constraints otherwise produce
 a deterministic diagnostic; installation order cannot settle them. An
 optional absence is not the same as a denied capability or failed provider.
-A future Decorate/Replace profile still needs an owner-defined behavioral,
-failure, authority and lifetime contract, with one explicit selected
-replacement and no arbitrary removal or interception.
+The shared candidate contract defines the Decorate/Replace vocabulary; each
+profile still needs owner-defined behavioral, failure, authority and lifetime
+qualification, with one explicit selected replacement and no arbitrary removal
+or interception.
 
 Use the existing A/B/C/D reference, not new parallel fixtures. Add the
 following distinctions to its existing E0–E6 acceptance as applicable:
