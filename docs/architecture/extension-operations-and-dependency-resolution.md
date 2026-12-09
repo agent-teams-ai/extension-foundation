@@ -993,8 +993,8 @@ to research every possible engine indefinitely.
 | Option | Reuse / cost | Complexity /10 | Expected reliability /10 | Confidence /10 | Verdict |
 | --- | --- | ---: | ---: | ---: | --- |
 | `semver` alone | Reuse mature parsing, validation, comparison and range operations; it is not a dependency solver | 2 | 9 | 9 | **Required range library, not a resolution engine** |
-| `@yarnpkg/core` Resolver | Public custom Resolver API, 26 package dependencies; source inspection shows Project selects first candidate and does not backtrack | 4 | 7 | 9 | **Disqualified as the required transitive range solver**; possible metadata/lockfile reference only |
-| `@pnpm/resolve-dependencies` | Focused package with 40 dependencies, thin API docs, pnpm graph/peer/lockfile semantics | 6 | 8 | 6 | Reference benchmark only; do not embed without a narrow proven boundary |
+| `@yarnpkg/core` Resolver | Public custom Resolver API; the inspected Project path selects the first candidate rather than solving a global single-version range constraint | 4 | 7 | 9 | **Disqualified as the required transitive range solver**; possible metadata/lockfile reference only |
+| `@pnpm/resolve-dependencies` | pnpm dependency/peer/lockfile stack with package-manager coupling | 6 | 8 | 6 | Reference benchmark only; do not embed without a narrow proven boundary |
 | npm Arborist / vlt graph | Mature npm package-tree and filesystem reification models | 7 | 8 | 8 | Wrong abstraction for OCI artifacts and product-owned peers |
 | PubGrub (Rust) | Generic DependencyProvider, real backtracking, conflict derivation tree | 6 | 8 | 4 | **First solver feasibility spike:** Rust-to-WASM for Node/Browser; adoption depends on portability, footprint and license checks |
 | Host-owned TypeScript backtracking | Can fit the finite metadata model, but creates a new solver and conflict-explanation surface | 8 | 5 | 2 | Not approved; requires measured failure of the selected reusable candidate, review of a concrete supported alternative and explicit owner admission of the cost |
@@ -1267,7 +1267,7 @@ External primary sources:
 - [pnpm resolve-dependencies package](https://www.npmjs.com/package/@pnpm/resolve-dependencies)
 - [vlt graph API](https://docs.vlt.sh/client/api-reference/graph)
 - [Yarn Core Resolver API](https://yarnpkg.com/api/yarnpkg-core/interface/Resolver)
-- [Yarn Project resolution source](https://github.com/yarnpkg/berry/blob/16eda95d861dfa2489093360fab47b92a5e4fe51/packages/yarnpkg-core/sources/Project.ts)
+- [Yarn Project resolution source](https://github.com/yarnpkg/berry/blob/b2bd5beafa575306b87ad21617b1850aca65daf1/packages/yarnpkg-core/sources/Project.ts)
 - [Yarn Core package](https://www.npmjs.com/package/@yarnpkg/core)
 - [pnpm resolver package](https://www.npmjs.com/package/@pnpm/resolve-dependencies)
 - [PubGrub solver design](https://dart.googlesource.com/pub.git/%2B/f27dcfdb/doc/solver.md)
