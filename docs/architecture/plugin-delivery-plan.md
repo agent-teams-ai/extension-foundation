@@ -126,6 +126,33 @@ a product database transaction. Uninstall does not silently delete user data.
 | C5 — runtime, lifecycle and state promises | Define profile matrix for trusted Node, Chromium/browser, Desktop and untrusted execution; map lifecycle to LMU; define private-state custody and migration boundaries | Each claim names actual enforcement owner and physical evidence; unsupported profiles explicitly refuse; no duplicated lifecycle/state authority | Profile analysis parallel; implementation waits for selected profile |
 | C6 — independent conformance and API freeze | Pack and consume the public contract from an independent implementation; conformance vectors, compatibility fixtures, negative suite, author docs and migration/deprecation policy; prepare owning ADR successor | Independent implementation passes same executable suite; no private imports or product credentials; admission/publication floor met | Integrates C1-C5; single integration owner |
 
+### Candidate admission checkpoint, 2026-12-09
+
+PR #82 now includes an executable candidate-v2 metadata path in the existing
+qualification suite: JSON → EF inert snapshot → Ajv schema → owner point,
+revision and operation support → existing EF matcher. The
+[candidate qualification scope](extension-operations-and-dependency-resolution.md#executable-candidate-admission-qualification)
+names its source, commands, exact private policies and remaining limits.
+The increment adds no production runtime code or public exports. The helper
+and tests are about 305 handwritten TEST LOC; implementation complexity 3/10,
+expected reliability within this metadata-only scope 8/10, confidence 8/10.
+These are review judgments, not a runtime-readiness score.
+
+All 12 structural vectors are now part of a committed executable route, with
+separate cases for four operation discriminators, required/optional behavior,
+scope, revisions, duplicate identity, inert/byte limits and refusal without a
+selected prefix. C1/C2 candidate admission can therefore be rerun from a clean
+checkout. C3 solver/WASM qualification and C4-C6 runtime/public-SPI evidence
+remain distinct work; passing metadata checks does not complete those phases.
+
+For the four-operation runtime witness, extend the existing
+[LMU composed-document reference](https://github.com/agent-teams-ai/live-module-updates/blob/main/tests/qualification/composed-document/README.md)
+with private typed decorators and generation-owned observation. Keep its
+existing GM construction, LMU update operation and native lifetime probes.
+Discriminate A-in-flight/B-new-work, early decorator completion, queued-event
+revocation and no implicit Replace fallback. Do not build a parallel runtime
+Host or make product implementation a prerequisite for this foundation test.
+
 ### Detailed operation and dependency design, 2026-12-09
 
 The proposed semantics are maintained in
@@ -161,10 +188,10 @@ Host-owned solver. Do not reuse GM's module graph as an artifact resolver.
 | **Combined bounded slice with reusable resolver** | **1,000–1,900** | **1,750–3,050** |
 
 A conditional PubGrub-WASM implementation would instead budget the
-dependency solver adapter at 400–700 production LOC and 550–1,000 test LOC
+dependency solver adapter at 450–810 production LOC and 900–1,600 test LOC
 (estimate confidence 3/10 before the WASM build/packed-consumer spike). With
-that option, the combined bounded slice is provisionally 1,150–2,000 production
-LOC and 1,800–3,050 test LOC. This is an alternative to, not an addition on top
+that option, the combined bounded slice is provisionally 1,200–2,110 production
+LOC and 2,150–3,650 test LOC. This is an alternative to, not an addition on top
 of, the 250–600 reusable-resolver adapter. Do not budget both.
 
 These estimates exclude existing EF verified-artifact code, npm `semver`,
@@ -911,7 +938,7 @@ facts: decision status, evidence class and execution status.
 | P0 — before interdependent installed artifacts | PF-03/06: bounded artifact planner, exact lock and Configure + Add, explicit required/optional/peer/bundle and rejecting cases | No generic solver or mutation pipeline unless real constraints demand it; distinguish unsupported profile, conflict and resource stop |
 | P0 — before protected execution / durable mutation | PF-04/05: receiver authorization, state custody, generation, recovery and trust invariants | Do not publish an unqualified trust/continuity or rollback promise |
 | P1 — next applicable foundation evidence | PF-07–11: independent packed author task, actual Headless/UI, installed lifecycle, selected isolated profile and real build/authoring measurements | Reuse existing owner-qualified slices; strategic Browser/Desktop/untrusted targets remain planned, not universally blocking static authoring |
-| P2 — after concrete demand | PF-12–15: Decorate/Replace profile implementation, multi-version graph, solver expansion, index optimization and scaled support | Trigger on an actual owner extension point, unrepresentable valid graph, measured bottleneck or support burden; no new universal subsystem |
+| P2 — after concrete demand | PF-12–15: additional production Decorate/Replace profiles beyond the first reference qualification, multi-version graph, solver expansion, index optimization and scaled support | Trigger on an actual owner extension point, unrepresentable valid graph, measured bottleneck or support burden; the first four-operation contract and reference qualification remain in C1-C6 |
 
 The [PF-03 executed finite counterexample](https://github.com/agent-teams-ai/engineering-research/blob/881a2279c8e0fd617d951c33d2771cae8d847acf/docs/studies/headless-plugin-and-module-architecture-2026-11-30.md#pf-03-evidence-update--newest-first-is-not-a-complete-resolver)
 passed 3/3 assertions with npm's local SemVer library. The newest A version

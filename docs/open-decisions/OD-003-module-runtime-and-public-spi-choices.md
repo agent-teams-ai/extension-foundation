@@ -937,7 +937,7 @@ dependency diamond must be solved correctly if transitive ranges are promised.
 
 The source-backed reusable-resolver adapter baseline is 250–600 production LOC
 and 500–1,000 test LOC. A conditional PubGrub-WASM adapter is provisionally
-400–700 production LOC and 550–1,000 test LOC, with low estimate confidence
+450–810 production LOC and 900–1,600 test LOC, with low estimate confidence
 until the WASM build and packed Node/Browser consumers pass. This is a
 separate alternative, not additive. A custom TypeScript solver is not approved.
 Reconsider only after the PubGrub-WASM feasibility spike records a concrete

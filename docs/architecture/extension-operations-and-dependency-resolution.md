@@ -59,10 +59,10 @@ C0 source snapshot (main, observed 2026-12-09):
 | --- | --- |
 | [Extension Foundation](https://github.com/agent-teams-ai/extension-foundation/tree/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71) | `6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71` |
 | [Get Modular](https://github.com/agent-teams-ai/get-modular/tree/7ff3706f2dcd8ecba903b088c2ff4012f05fb991) | `7ff3706f2dcd8ecba903b088c2ff4012f05fb991` |
-| [Live Module Updates](https://github.com/agent-teams-ai/live-module-updates/tree/fe13d54fd121ea8419965670045e187557c657ff) | `fe13d54fd121ea8419965670045e187557c657ff` |
+| [Live Module Updates](https://github.com/agent-teams-ai/live-module-updates/tree/bb9b2dcfeabee56707f1ebab4a708c1d094e1c8b) | `bb9b2dcfeabee56707f1ebab4a708c1d094e1c8b` |
 | [Engineering Foundation](https://github.com/agent-teams-ai/engineering-foundation/tree/89a71d547d4e11f3f06f37ae44e3503b0906991e) | `89a71d547d4e11f3f06f37ae44e3503b0906991e` |
 | [Orchestrator](https://github.com/agent-teams-ai/agent-teams-orchestrator/tree/e53033ba354cb7d312a15e2d409695b46f641e01) | `e53033ba354cb7d312a15e2d409695b46f641e01` |
-| [Agent Runtime](https://github.com/agent-teams-ai/agent-runtime/tree/7960ced3c4bd3d7d367ea42e311045c677c01ba4) | `7960ced3c4bd3d7d367ea42e311045c677c01ba4` |
+| [Agent Runtime](https://github.com/agent-teams-ai/agent-runtime/tree/fd4c9b7d16a9363303c6f32fe188970d61c8cd6a) | `fd4c9b7d16a9363303c6f32fe188970d61c8cd6a` |
 | [Custody Keeper](https://github.com/agent-teams-ai/custody-keeper/tree/2fedc63a13c89b7d0d6d59c994278fd674e2c401) | `2fedc63a13c89b7d0d6d59c994278fd674e2c401` |
 
 These pins identify the source reviewed for this design; they are not adoption
@@ -91,13 +91,13 @@ for the reviewed interface):
 
 | Owner | Exact source inspected | Observed contract / boundary |
 | --- | --- | --- |
-| LMU | [invocation port](https://github.com/agent-teams-ai/live-module-updates/blob/fe13d54fd121ea8419965670045e187557c657ff/src/features/update-operation/application/ports/invocation.ts), blob `98525b82f146f945dd8337c86beaf6d771aa41ac`; [root exports](https://github.com/agent-teams-ai/live-module-updates/blob/fe13d54fd121ea8419965670045e187557c657ff/src/index.ts), blob `1ca620c8be55de5482c0d21dbb876e653f7090d0`; [usage contract](https://github.com/agent-teams-ai/live-module-updates/blob/fe13d54fd121ea8419965670045e187557c657ff/docs/architecture/cooperative-operation-usage.md), blob `068deb225173fdef83b570c9560d52eeea487b73`; [package manifest](https://github.com/agent-teams-ai/live-module-updates/blob/fe13d54fd121ea8419965670045e187557c657ff/package.json), blob `cf6cfc07751eb547260c75dcd98b98c07c617596` | `InvocationFacade` is root-exported from the LMU package; `BoundInvocation` pins `generationId` and nested invocation. Outcomes remain `returned / failed / refused`; no generic pending state or caller-supplied authority token. The usage contract is a finite cooperative Promise-work profile; streams, detached tasks, hostile-code containment and restart recovery are not implied. The repository package is marked `private: true`, so this is a reusable internal package-root seam, not a separately published external SDK. |
-| LMU headless/UI proposal | [Headless plugins and optional declarative UI](https://github.com/agent-teams-ai/live-module-updates/blob/fe13d54fd121ea8419965670045e187557c657ff/docs/architecture/headless-plugins-and-ui.md), blob `15edd5c633e4065b17d4fd29f50700db9c03ea65` | Owner-confirmed direction is reusable headless behavior with optional declarative/custom UI; Browser, Desktop and untrusted extensions are design targets. No UI DSL, renderer, framework, sandbox or live-update profile is selected by this proposal. Keep behavior, UI presentation, product composition and trust/transport as separate contracts and qualify each target independently. |
+| LMU | [invocation port](https://github.com/agent-teams-ai/live-module-updates/blob/bb9b2dcfeabee56707f1ebab4a708c1d094e1c8b/src/features/update-operation/application/ports/invocation.ts), blob `98525b82f146f945dd8337c86beaf6d771aa41ac`; [root exports](https://github.com/agent-teams-ai/live-module-updates/blob/bb9b2dcfeabee56707f1ebab4a708c1d094e1c8b/src/index.ts), blob `1ca620c8be55de5482c0d21dbb876e653f7090d0`; [usage contract](https://github.com/agent-teams-ai/live-module-updates/blob/bb9b2dcfeabee56707f1ebab4a708c1d094e1c8b/docs/architecture/cooperative-operation-usage.md), blob `068deb225173fdef83b570c9560d52eeea487b73`; [package manifest](https://github.com/agent-teams-ai/live-module-updates/blob/bb9b2dcfeabee56707f1ebab4a708c1d094e1c8b/package.json), blob `cf6cfc07751eb547260c75dcd98b98c07c617596` | `InvocationFacade` is root-exported from the LMU package; `BoundInvocation` pins `generationId` and nested invocation. Outcomes remain `returned / failed / refused`; no generic pending state or caller-supplied authority token. The usage contract is a finite cooperative Promise-work profile; streams, detached tasks, hostile-code containment and restart recovery are not implied. The repository package is marked `private: true`, so this is a reusable internal package-root seam, not a separately published external SDK. |
+| LMU headless/UI proposal | [Headless plugins and optional declarative UI](https://github.com/agent-teams-ai/live-module-updates/blob/bb9b2dcfeabee56707f1ebab4a708c1d094e1c8b/docs/architecture/headless-plugins-and-ui.md), blob `15edd5c633e4065b17d4fd29f50700db9c03ea65` | Owner-confirmed direction is reusable headless behavior with optional declarative/custom UI; Browser, Desktop and untrusted extensions are design targets. No UI DSL, renderer, framework, sandbox or live-update profile is selected by this proposal. Keep behavior, UI presentation, product composition and trust/transport as separate contracts and qualify each target independently. |
 | Get Modular | [Core README](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/core/README.md), blob `f9a0e5a0ee83181934ece64b8e237583e3290fff`; [Assembly README](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/assembly/README.md), blob `24cf2372a17ebb5d951093e54eebe877310e59bf`; [Resources README](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/resources/README.md), blob `fe64843f0b6d1ca80744e52081ee563864e9108e` | Core owns inert deterministic composition; Assembly constructs prepared entries and leaves authorization/lifecycle/cleanup to Host; Resources provides cooperative trusted in-process cleanup, not physical termination or untrusted isolation. The current Core README marks its checkpoint `not-claimed`; these interfaces establish source boundaries, not release/runtime conformance. |
 | Get Modular Observation | [README](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/observation/README.md), blob `cacbde89df85639a991a167f31fcc94233dc3390`; [root exports](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/observation/src/index.ts), blob `fd27d9d520010237c188c803d70d4129f9124974`; [package manifest](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/observation/package.json), blob `7a879035ad27c602e560d638d9cce637ff551454` | The current source manifest declares `@get-modular/observation` 0.2.2 and a public npm publish target. Its contract is a one-writer, read-only-facet latest-state store with snapshots and Resources-scoped `watch`/`load`. It coalesces changes and is not a durable event log, audit trail, command bus or revocation channel. Reuse it for current-state projections, not as the implementation of every plugin Observe operation; verify the exact registry archive before consumer adoption. |
 | Engineering Foundation | [Universal SDK guide](https://github.com/agent-teams-ai/engineering-foundation/blob/89a71d547d4e11f3f06f37ae44e3503b0906991e/docs/reference/universal-sdk.md), blob `d70d1d451af52045d1042a2461ce07ff7147c781` | Reuse Library / Service / Native authoring profiles, `sdk:check`, `sdk:pack`, isolated packed consumers and existing public-API/schema compatibility tooling. EF remains a development dependency, not a plugin runtime SDK. |
 | Orchestrator | [Extension Points](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/architecture/extension-points.md), blob `72a3e7332a0242e1787dfb80b37ebac4c9bfe9f2`; [OD-043](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/open-decisions/OD-043-extension-lifecycle-catalog-and-hot-update.md), blob `b0f03b78d701afbcbb31eb57f2c3a1f213986e9a`; [ADR-0121](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/decisions/0121-first-server-manifest-summary-profile.md), blob `4223dcc70c8464f125135724e8feb282a0c18491`; [manifest API](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/packages/contexts/agent-context/src/features/sandbox-manifest/application/create-manifest-api.ts), blob `710d14eb57be84eac477a93dba10835df6b13cf7`; [authorization port](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/packages/contexts/agent-context/src/features/sandbox-manifest/application/ports/manifest-store.ts), blob `8097b434d19a8209ea0a528b1eae1b3eb2aec3e7` | Product extension points and contribution adapters remain feature-owned; the Host owns product grants, durable installation/head/attempt receipts, canonical state and effect-receiver fences. ADR-0121 accepts only the bounded first read-only manifest-summary profile and its one-active-Host/human-confirmation policies. OD-043 remains open for catalog governance, trust roots, isolation, drain, migration, rollback and recovery; neither source admits a general public SPI or production runtime by itself. |
-| Agent Runtime | [README / architecture owner statement](https://github.com/agent-teams-ai/agent-runtime/blob/7960ced3c4bd3d7d367ea42e311045c677c01ba4/README.md), blob `794dc52f70540c456aafc28d3b18bc621cc53e5a`; [Agent Runtime navigation/guardrails](https://github.com/agent-teams-ai/agent-runtime/blob/7960ced3c4bd3d7d367ea42e311045c677c01ba4/AGENTS.md), blob `835f79eb00cd15120ab93f89352783eaf71a7a3f`; [accepted ADR-0017](https://github.com/agent-teams-ai/agent-runtime/blob/7960ced3c4bd3d7d367ea42e311045c677c01ba4/docs/decisions/0017-feature-module-production-scope-roles.md), blob `3ffda2e1560d0316c91d782c2b2e4292214cbf28`; Orchestrator [proposed ADR-0118](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/decisions/0118-full-foundation-capability-adoption.md), blob `a8d8aaec8ec29c412fb5f99606fd6399d814c80d` | Runtime owns provider execution, session/process custody, resume/reattach/recovery, technical permissions and physical termination within its qualified profiles. Important limit: accepted Runtime ADR-0017 explicitly leaves the `@agent-teams/filesystem-custody` platform module pending; this is not evidence of a general plugin sandbox or arbitrary third-party containment. ADR-0118 is proposed, not accepted; its ownership map is useful source evidence, not an additional product admission. Product Host and selected plugin executor retain their own effect/containment boundaries. |
+| Agent Runtime | [README / architecture owner statement](https://github.com/agent-teams-ai/agent-runtime/blob/fd4c9b7d16a9363303c6f32fe188970d61c8cd6a/README.md), blob `794dc52f70540c456aafc28d3b18bc621cc53e5a`; [Agent Runtime navigation/guardrails](https://github.com/agent-teams-ai/agent-runtime/blob/fd4c9b7d16a9363303c6f32fe188970d61c8cd6a/AGENTS.md), blob `0dfa6173123842f7ea94dfe4774a00ae2fa08654`; [accepted ADR-0017](https://github.com/agent-teams-ai/agent-runtime/blob/fd4c9b7d16a9363303c6f32fe188970d61c8cd6a/docs/decisions/0017-feature-module-production-scope-roles.md), blob `3ffda2e1560d0316c91d782c2b2e4292214cbf28`; [accepted ADR-0019](https://github.com/agent-teams-ai/agent-runtime/blob/fd4c9b7d16a9363303c6f32fe188970d61c8cd6a/docs/decisions/0019-stable-filesystem-custody-feature-activation.md), blob `8c72d70f23c250ec9e43015f4901fa818ff5a240`; [FMS profile](https://github.com/agent-teams-ai/agent-runtime/blob/fd4c9b7d16a9363303c6f32fe188970d61c8cd6a/architecture/feature-module-standard/candidate-profile.json), blob `e24062e5585ffb28a56356dc435b8bb965b4c0af`; Orchestrator [proposed ADR-0118](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/decisions/0118-full-foundation-capability-adoption.md), blob `a8d8aaec8ec29c412fb5f99606fd6399d814c80d` | Runtime owns provider execution, session/process custody, resume/reattach/recovery, technical permissions and physical termination within its qualified profiles. ADR-0017 historically left Filesystem Custody pending; accepted ADR-0019 now activates its FMS scope with portable public contracts and a separate composition entry. That activation concerns architecture governance: ADR-0019 explicitly changes no capability or security boundary and makes no new provider/platform qualification claim. Active FMS status therefore does not establish a general plugin sandbox or arbitrary third-party containment. ADR-0118 is proposed, not accepted; its ownership map is useful source evidence, not an additional product admission. Product Host and selected plugin executor retain their own effect/containment boundaries. |
 | Custody Keeper | [Current main README](https://github.com/agent-teams-ai/custody-keeper/blob/2fedc63a13c89b7d0d6d59c994278fd674e2c401/README.md), blob `fe807f249e18d719554f2d143564d310fb0741d1`; [navigation](https://github.com/agent-teams-ai/custody-keeper/blob/2fedc63a13c89b7d0d6d59c994278fd674e2c401/AGENTS.md), blob `c3fbe0a86a7957aa3fd10be26a084f9c8bc4c163`; open native-owner [PR #1](https://github.com/agent-teams-ai/custody-keeper/pull/1), head `24333976f96193b3d89e9b937b997f1f53c08e61`; candidate [NATIVE-CONTRACT.md](https://github.com/agent-teams-ai/custody-keeper/blob/24333976f96193b3d89e9b937b997f1f53c08e61/NATIVE-CONTRACT.md), blob `4a8dbbfedae3ed10bcf753c9a400a2a0c3156e7a` | Custody Keeper is a first-party repository with public GitHub visibility; its current-main README remains `PREPARED_NOT_QUALIFIED`, and the open PR's NATIVE-CONTRACT is explicitly draft/not frozen. It provides bounded native TEST evidence and a distinct keeper/init/client ownership split, not a released production protocol, Runtime adapter, general plugin sandbox or evidence of arbitrary third-party isolation. The PR is open and its current mergeability is false; do not treat its branch or test evidence as adopted mainline behavior. |
 | Frontend / UI owner | Orchestrator [OD-042](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/open-decisions/OD-042-frontend-extension-contribution-model.md), blob `18db9bd4b5dd89877a4e8d209fb9b5a03c414d4c`; Frontend [research plan](https://github.com/agent-teams-ai/agent-teams-frontend/blob/f23dab7b0a7c08d19ba19afb3fe67c885c522e80/docs/research/frontend-plan.md), blob `018dbbd41f19e5cc13513b9a9a5208ca631d4f3c` | UI contribution points, renderer, accessibility, localization, theme, layout, state continuity and Web/Desktop adapters remain Frontend-owned. OD-042 is open and the Frontend research plan is proposed: no framework, public UI SPI, sandbox tier or universal renderer is selected. Headless behavior remains independent of optional UI; Web and Desktop may share logical contracts but require separate capability qualification. |
 | UI Foundation | [README](https://github.com/agent-teams-ai/ui-foundation/blob/b33fc9ce6f3fb1b6702119235e8dbd22a300683f/README.md), blob `da5bd0082ad5615262dfb781ed9abad1ac2836cc`; [vision](https://github.com/agent-teams-ai/ui-foundation/blob/b33fc9ce6f3fb1b6702119235e8dbd22a300683f/docs/architecture/vision.md), blob `f6fa151d65a799edbb0fe604e2e67c7c983c3649`; [research plan](https://github.com/agent-teams-ai/ui-foundation/blob/b33fc9ce6f3fb1b6702119235e8dbd22a300683f/docs/research/ui-foundation-plan.md), blob `173585050ad24d979edb463c2a2e455adbe89102` | Neutral interaction behavior, tokens and compatible renderer adapters are its domain. Current evidence is a private two-Host Combobox experiment, not a production package/API, selected renderer or arbitrary plugin sandbox. It explicitly reuses GM/EF/LMU and keeps product admission, grants, command/data custody and recovery with the Host. Reuse Frontend's source comparison rather than duplicate UI framework research. |
@@ -108,6 +108,14 @@ Runtime rows add the actual product-owner boundary that a neutral foundation
 cannot replace. Any future implementation must still re-check consumer package
 exports and exact compatible release cohorts; README/source presence does not
 prove an API is installed or adopted.
+
+The later December 9 refresh supersedes LMU source snapshot
+`fe13d54fd121ea8419965670045e187557c657ff` and Runtime snapshot
+`7960ced3c4bd3d7d367ea42e311045c677c01ba4`. The LMU delta changes only its
+competitive plan; the invocation/exports/usage/package blobs above remain the
+same. Runtime's ADR-0019 changes the FMS adoption fact described above, without
+adding an isolation guarantee. These are source observations, not consumer
+dependency upgrades or rewrites of the older evidence.
 
 ### Product Host invocation is not the neutral SPI
 
@@ -205,8 +213,8 @@ These product estimates are not part of the EF neutral dependency-resolver
 estimate. For the EF-side bounded model, the reusable-resolver path remains
 1,000–1,900 production LOC and 1,750–3,050 test LOC across the artifact-lock,
 Add/Observe/Decorate/Replace contract/conformance and thin Host adapter slices;
-the conditional PubGrub-WASM variant is 1,150–2,000 production LOC and
-1,800–3,050 test LOC. Do not present either EF estimate as the total cost of a
+the conditional PubGrub-WASM variant is 1,200–2,110 production LOC and
+2,150–3,650 test LOC. Do not present either EF estimate as the total cost of a
 production plugin platform, and do not sum alternative resolver budgets.
 
 | Repository / source | Existing responsibility | Reuse boundary / missing part |
@@ -341,6 +349,44 @@ validator must reject any domain payload that attempts to smuggle executable
 paths, ambient service lookup, product grants, arbitrary commands or implicit
 priority. Executable entrypoints and loader bindings are separately verified
 and admitted against the exact artifact digest.
+
+### Executable candidate admission qualification
+
+The [TEST adapter](../../tests/qualification/candidate-envelope-v2.ts) and
+[its tests](../../tests/qualification/candidate-envelope-v2.test.ts) now execute
+a complete bounded metadata path: encoded JSON array of descriptors → existing
+EF inert snapshot → actual Ajv Draft 2020-12 schema → exact extension-point,
+revision and supported-operation checks → existing EF payload matcher. Ajv is
+an exact development dependency already present in the tooling lock; it does
+not enter either production package. Both snapshot passes use the core package
+entrypoint, without a second metadata walker or private source imports.
+
+The fixture verifies all 12 committed structural vectors and all four operation
+discriminators, required/optional contracts, cross-point contract separation,
+duplicate identities including omitted entries, malformed/oversized data,
+frozen payloads, captured Host definitions and refusal without a selected
+prefix. It preserves declaration order; it does not claim runtime Add
+ordering, a Decorate chain, provider selection or real module-loading evidence.
+The existing verified-artifact suite owns actual evaluation witnesses.
+
+The TEST Host omits an unsupported optional point/revision only after full
+inert and structural validation. An unsupported operation on a known point
+always refuses, even when optional. Those are explicit candidate Host policies,
+not an accepted public SPI. Its 65,536-byte encoded limit is local transport
+policy; the technical wrapper consumes part of the existing core metadata
+budget, so this profile is deliberately conservative rather than a new v2
+public limit.
+
+Run `pnpm qualification:check` for the integrated route. It builds the core
+package before strict qualification typechecking and the existing test glob,
+so a clean checkout exercises the emitted public package. The focused route
+is `pnpm --dir packages/core build`, `pnpm qualification:typecheck`, then
+`node --test tests/qualification/candidate-envelope-v2.test.ts`.
+
+This suite proves admission only. Observe dispatch/retirement, Decorate
+continuations and Replace generation publication still need their distinct
+runtime witnesses in the existing LMU reference; schema acceptance must not
+be reported as those operations executing successfully.
 
 ## 1.3 Configure is a preparation phase, not a fifth operation
 
@@ -487,6 +533,20 @@ database handles, mutable context, secret material or a capability to invoke
 arbitrary Host commands. Subscription cleanup is owned by the subscribing
 generation and is coordinated through the existing resource/lifetime owner.
 
+Admission at enqueue time does not authorize later delivery. Immediately before
+disclosure, the Host rechecks the subscription's current scope, grant and
+generation admission and applies the owner-defined redaction policy. Revoked
+or disabled subscriptions discard queued entries with a bounded diagnostic;
+they do not deliver a previously authorized snapshot after authority changes.
+Closing admission and dropping a queue does not stop an already running
+callback. Its settlement and resource release remain with the existing
+lifetime owner; detached callback work is outside the finite cooperative
+profile. Queue entries carry data and exact ownership identity, not a retained
+raw provider or an executable continuation into a retired generation.
+The source occurrence's generation and the selected subscription's generation
+are separate identities. A queued event is never silently redirected to a
+successor subscription or callback.
+
 ### 2.3 Decorate — ordered operation wrappers
 
 Decorate wraps one named, typed operation of an extension point. It is useful
@@ -507,7 +567,10 @@ The contract must specify:
 
 **Recommended first contract:** an explicit continuation `next` bound to the
 same selected generation and operation. The continuation may be invoked at
-most once. By default it must be invoked exactly once, and its returned
+most once. On a successful return it must be invoked exactly once unless the
+owner permits a short-circuit result. A declared validation/error failure may
+reject before calling `next`; it does not acquire product authorization
+authority. When `next` is called, its returned
 promise must be awaited/returned as part of the decorator's own completion;
 detached `next` work is forbidden. A short-circuit result is permitted only
 when the extension-point owner explicitly declares that short-circuiting is
@@ -516,6 +579,26 @@ result is semantically equivalent). A decorator cannot call `next` twice to
 duplicate a side effect, keep `next` for later use, retry an unknown effect
 under a new operation identity, or retain the old generation after its
 admitted operation ends.
+
+`next` means the remaining suffix of this same immutable chain. It is not
+LMU's `BoundInvocation.invoke`: that continuation starts a nested semantic
+operation and can re-enter the complete provider chain. Confusing the two
+causes recursion or duplicate decoration. One-shot and closed-continuation
+guards apply in every build, including production. If a decorator starts
+`next` and throws or returns while downstream work is still pending, the chain
+wrapper retains and joins that original Promise before its LMU-admitted
+operation settles. Preserve declared errors, including output-validation
+failure after awaited `next`; report an early successful return or forbidden
+detach as a contract violation. Neither case releases the generation while
+downstream work still runs. Do not add a second global work counter or cleanup
+stack.
+
+Successful cached, transformed and short-circuit outputs still pass the
+Host's current authorization and original-request/scope disclosure checks.
+A decorator cannot broaden the tenant, authenticated actor, requested resource
+or output visibility. Cache keys/invalidation belong to the capability owner;
+a cache hit is not permission to reveal data. Cancellation and declared domain
+errors keep their original semantics rather than becoming implicit retries.
 
 The owner chooses an explicit deterministic chain. Do not use arbitrary
 numeric priority or install order as an implicit winner. A useful first policy
@@ -559,13 +642,19 @@ only after publication by the actual authority. If the selected execution
 profile cannot safely retire the old implementation, the honest result is
 restart-required or refusal, not claimed hot unload.
 
+Failure or timeout after the selected provider starts an invocation does not
+authorize retry against another provider or the default. Recover through the
+capability's original operation/receipt contract. Selecting another provider
+is an explicit admitted transition for subsequent work; it cannot rewrite
+the identity or uncertain effect outcome of already-started work.
+
 ### 2.5 Cross-operation rules
 
 | Concern | Add | Observe | Decorate | Replace |
 | --- | --- | --- | --- | --- |
 | Cardinality | Owner-defined many/single | Many observers | Ordered chain | Exactly one selected provider |
 | Changes result | Contributes independent item | Never | Only within declared transform contract | Supplies base implementation |
-| Can veto protected effect | No | No | No, unless operation contract explicitly gives short-circuit semantics | No; Host authority still decides |
+| Owns product authorization | No | No | No; validation or an allowed short-circuit does not grant authority | No; Host authority still decides |
 | Ordering | Explicit semantic order if needed | Not semantically ordered | Explicit chain | Explicit selection |
 | Failure | Attribute to contribution; owner policy decides isolation | Isolated; report dropped/failed observer | Operation failure with decorator attribution | Candidate admission/activation failure |
 | Runtime binding | Admitted contribution set | Generation-owned subscription | Immutable per-generation chain | Explicit per-generation provider binding |
@@ -592,9 +681,9 @@ a branch-coverage count is not a substitute for these semantic observations.
 | --- | --- | --- |
 | Configure | Owner defaults and explicit Host/user configuration produce the documented effective snapshot; repeated identical inputs produce identical normalized output | Unknown required config revision, malformed/oversized payload, invalid precedence, Host policy weakening, changed snapshot after admission |
 | Add | Two independent contributions are selected with deterministic declared order; bounded-many and singleton cardinalities behave as declared | Duplicate identity, duplicate semantic key, ambiguous singleton, required unknown contract, optional unknown contract omission, invalid known payload |
-| Observe | Observer receives immutable redacted event with operation correlation and sequence; main invocation completes independently | Slow/throwing observer cannot delay/veto/alter result; bounded queue overflow is visible; observer cannot mutate payload or invoke arbitrary Host commands |
-| Decorate | Explicit chain order is stable; typed input/output transform works; cancellation and typed errors propagate; short-circuit works only on an opted-in owner contract | Double `next`, retained/late `next`, forbidden short-circuit, stale generation, changed scope, thrown decorator with correct attribution |
-| Replace | Host explicitly selects one compatible provider; default selection works; B serves new work after publication while admitted A work remains on A | Two ambiguous replacements, incompatible contract, unapproved slot, install-order variation, stale grant, failed candidate preparation, old-generation reference used for new work |
+| Observe | Observer receives immutable redacted event with operation correlation and sequence; main invocation completes independently | Slow/throwing observer cannot delay/veto/alter result; bounded queue overflow is visible; revoke/disable while queued prevents disclosure; closing admission does not claim an active callback stopped |
+| Decorate | Explicit chain order is stable; typed input/output transform works; cancellation and typed errors propagate; opted-in short-circuit preserves original-request authorization | Double/late `next`; suffix accidentally re-enters full facade; early return/throw after `next` cannot release its generation; forbidden short-circuit, changed scope and stale cached disclosure |
+| Replace | Host explicitly selects one compatible provider; default selection works; B serves new work after publication while admitted A work remains on A | Two ambiguous replacements, incompatible contract, unapproved slot, install-order variation, stale grant, failed preparation, old reference used for new work; failure/timeout never invokes default implicitly |
 
 Cross-operation checks:
 
@@ -659,6 +748,9 @@ an immutable plan/lock. It does not install, evaluate or grant permissions.
 - compatibility contract revisions and target runtime profile;
 - Host/peer capability inventory;
 - dependency constraints and explicit optional/bundle/extension relations;
+- prior lock identity and Host revision, explicit update intent and the exact
+  allowed-change set; artifacts outside that set remain pinned to their
+  admitted digests;
 - deterministic candidate preference policy and resource budgets.
 
 ### Output
@@ -673,12 +765,24 @@ A canonical, serializable resolution lock containing:
 - explicit optional absence/degraded decisions;
 - relation/edge provenance and source declaration coordinates;
 - catalog snapshot/authority identity and input digest;
+- prior lock identity, expected Host revision and the explicit affected set;
 - deterministic plan digest and bounded diagnostics.
 
 The runtime consumes this exact lock; it does not resolve `latest`, query a
 registry, silently substitute a provider or reselect dependencies on startup.
 A lock is a selection result, not an authorization grant. The Host still
 validates current grants and receiver authority before effects.
+The Host checks the expected revision when admitting the new lock; a stale
+preview requires a new explicit plan. Expanding the allowed-change set is a
+visible update choice, not a resolver side effect or a reason to silently
+upgrade unrelated roots.
+
+Determinism starts before solving: normalize root and dependency order,
+define a total package-priority tie-break and pin the exact solver/policy
+revision. Sorting the final lock alone cannot repair order-dependent choices.
+Canonical diagnostics contain semantic causes, not elapsed time or incidental
+trace order. A time-budget refusal is honest operational evidence, not a
+claim that repeated interrupted runs must stop at the same search step.
 
 ### First supported solving semantics
 
@@ -687,8 +791,11 @@ validates current grants and receiver authority before effects.
   digests.
 - Host/peer capability requirements bind to explicit compatible Host/provider
   capabilities; they do not install a peer automatically.
-- Optional integrations resolve to one compatible provider or an explicit
-  absence with declared degraded behavior.
+- Optional integrations inspect only the explicitly selected artifact closure
+  or Host capability inventory. They resolve to one compatible bound provider
+  or explicit absence with declared degraded behavior; they never authorize
+  another installation. An explicitly requested optional artifact becomes a
+  normal required root for that plan.
 - Bundles expand into explicit user-selected roots; membership does not create
   a functional edge.
 - Extension relationships bind to a public owner-defined extension point and
@@ -703,6 +810,16 @@ validates current grants and receiver authority before effects.
 - Preserve the exact resolution result. A later catalog update does not mutate
   an installed lock; updates create a new candidate lock and go through Host
   authority and LMU.
+
+A range-satisfying solution can still contain a required-artifact cycle.
+Validate the selected artifact closure separately from GM construction and
+Decorate ordering. In the first candidate profile, a selected cycle yields
+`unsupported-selected-cycle`, with the bounded cycle path and no lock; it is
+not a proof that every alternative selection is unsatisfiable. Include a
+case where the preferred version is cyclic and a lower version is acyclic.
+Searching for that alternative is an additional solver capability requiring
+explicit qualification, not a hidden second search loop. A backtracking range
+solver and an acyclic artifact-installation profile are different guarantees.
 
 For version ranges, use the maintained npm `semver` implementation for
 parsing, validation, comparison and range operations. Do not write a SemVer
@@ -727,45 +844,44 @@ If the WASM spike passes, the narrow implementation can be:
 
 1. The Host supplies a bounded, authenticated metadata snapshot and explicit
    selected roots. No resolver network access or package installation occurs.
-2. The TypeScript adapter uses the existing npm `semver` package to evaluate
+2. Select the explicit target variant. The TypeScript adapter uses the
+   existing npm `semver` package to evaluate
    each declared npm-style range against the exact candidate versions in that
    snapshot. This preserves npm prerelease admission and range behavior before
    the solver sees any constraints.
-3. Do **not** use PubGrub's built-in `SemanticVersion` for this model: source
-   inspection shows it stores only major/minor/patch and cannot represent
-   prerelease versions. Instead, use Rust's maintained `semver::Version`
-   (which retains prerelease ordering) as the generic PubGrub version type and
-   `Ranges<semver::Version>` as the VersionSet. Convert each npm-filtered
-   finite candidate set into a union of exact singleton ranges, then supply a
-   custom `DependencyProvider`: package = stable plugin ID, version = exact
-   SemVer candidate, dependencies = required artifact constraints. The solver
-   then backtracks over the catalog's finite candidates without reinterpreting
-   npm range syntax. Use the generic range type directly: the upstream
-   convenience conversion from semver VersionReq to Ranges explicitly warns
-   that it is lossy because SemVer prerelease admission rules are not expressible
-   by interval arithmetic alone. Do not route npm requirements through that
-   conversion; npm semver must filter the finite snapshot first, and the solver
-   receives only exact singleton candidates.
+3. Keep npm semantics in one place. After canonical candidate ordering, assign
+   each version of one plugin a private snapshot-local integer rank. PubGrub's
+   generic API supports `Ranges<u32>`; represent every npm-filtered finite set
+   as exact singleton ranks. The provider maps those ranks to the original
+   artifact records and dependency constraints. Ranks never cross the adapter
+   or become durable version identities. This avoids a second SemVer parser
+   and preserves npm prerelease behavior. Do not use the built-in three-part
+   `SemanticVersion`, Rust `VersionReq` conversion or a floating helper branch.
+   The upstream VersionReq-to-Ranges conversion explicitly warns that it is
+   lossy. Decode conflict ranges back to original version/digest records for
+   useful diagnostics; do not display internal ranks to an author.
 4. PubGrub performs conflict learning/backtracking and returns either the
    complete selected set or a derivation tree. It receives no publisher keys,
    grants, product state, registry client or installer.
-5. The TypeScript adapter maps each selected (plugin ID, version) to exactly
-   one publisher/artifact/digest/provenance record from the original snapshot
-   and emits our own canonical lock. Reject duplicate SemVer precedence for
-   one plugin identity, including versions differing only by build metadata,
-   and reject two different digests for the same publisher/plugin/version.
-   These are immutable-release conflicts, not ties to resolve by arrival order.
+5. Map each selected rank to exactly one publisher/plugin/version/target-variant record
+   and immutable digest in the original snapshot. A lock may pin an OCI index
+   and its selected variant; Browser and Node builds are not duplicates merely
+   because they share a release version. Within one selected target coordinate,
+   reject duplicate SemVer precedence, including build-metadata-only variants,
+   and conflicting digests. Never resolve these conflicts by arrival order.
 6. Host/peer capabilities are checked and explicitly bound outside the
-   artifact solver. Optional integrations are independent optional roots or
-   explicit degraded selections; they do not silently weaken required
-   constraints. Bundles and extension relationships remain outside the
-   artifact requirement graph.
-7. The Host supplies a bounded cancellation/deadline callback through
-   PubGrub's `DependencyProvider.should_cancel`. Map it to a typed
-   `cancelled` or `budget-exhausted` result; never return a partial lock.
-   The callback is checked during solving, but the Host must still enforce an
-   outer wall-clock deadline and discard late results if WASM execution cannot
-   be preempted synchronously.
+   artifact solver. Optional integration absence does not add solver roots;
+   only explicit installation intent does. Preserve required constraints and
+   keep bundles and extension relationships outside the artifact graph.
+7. Bound metadata and deterministic provider/solver-turn counts separately
+   from elapsed time. PubGrub checks `DependencyProvider.should_cancel` before
+   propagation in its outer loop; that is cooperative cancellation, not an
+   instruction budget or a bound on one propagation step. Map its stop to
+   `cancelled` or `budget-exhausted`, never unsatisfiable or a partial lock.
+   A JavaScript timer on the same thread cannot interrupt synchronous WASM.
+   A claimed hard deadline requires the existing execution owner's Worker or
+   process boundary, observed termination, discarded late results and its
+   own qualification. Do not invent another process supervisor for the solver.
 
 This uses PubGrub's generic `DependencyProvider`, `should_cancel` hook and
 conflict derivation without adopting pnpm's installer. The core Rust crate is small compared with
@@ -774,21 +890,29 @@ API, requires Rust 1.92+, and is MPL-2.0. Its pinned upstream CI currently
 qualifies Linux, i686 and minimum-Rust builds, but **does not include a
 `wasm32` target**; WASM portability is therefore unproven, not implied by
 the pure solver API. Its built-in `SemanticVersion` is also not suitable for
-npm prereleases; the proposed Rust `semver::Version` plus finite singleton
-`Ranges` avoids that lossy conversion. The separate
+npm prereleases; snapshot-local integer ranks plus finite singleton
+`Ranges` avoid that lossy conversion. The separate
 `semver-pubgrub` helper is also MPL-2.0 and currently declares a Git branch
 dependency on PubGrub; do not consume that floating branch as-is. Either pin
 an exact compatible revision or use the existing Rust `Ranges` API with the
 TypeScript-normalized finite candidate sets. License obligations must be
 reviewed before distributing a derived WASM artifact.
 
-**Provisional integration estimate if the WASM spike passes:** 400–700
-handwritten production LOC and 550–1,000 test LOC, including the Rust wrapper,
+**Provisional integration estimate if the WASM spike passes:** 450–810
+handwritten production LOC and 900–1,600 test LOC, including the Rust wrapper,
 TypeScript metadata/lock adapter, WASM packaging and Node/Browser conformance.
 Confidence is 3/10 before a real build, size/startup measurement and packed
 consumer test. This supersedes neither the existing 250–600 LOC reusable
 adapter estimate nor authorizes a custom solver; it is a separate conditional
 candidate budget.
+
+That complete profile includes target/range normalization, prior-lock pins,
+affected-set validation, Worker/deadline integration, canonical lock and
+bounded diagnostic mapping. The estimate assumes reuse of the selected
+execution owner; creating a new Worker pool or supervisor is excluded. Allow
+1–2 engineer-days for the bounded feasibility spike, then 4–7 for adapter,
+Node/Browser qualification and review fixes if the spike passes. These are
+planning ranges for one experienced engineer, not a delivery commitment.
 
 ### Resolver compatibility spike and stop rule
 
@@ -796,8 +920,11 @@ The spike is a disposable experiment, not a new package, runtime dependency or
 second roadmap. Use one metadata provider backed by a fixed in-memory snapshot;
 disable network, scripts, filesystem reification and lockfile writes.
 
-The same input corpus must be run against PubGrub compiled to WASM and the
-pnpm resolver as a package-manager behavior/reference comparison. Yarn Core
+The same input corpus must be run against PubGrub compiled to WASM and compared
+with independently stated expected locks/refusals. pnpm can separately serve
+as a package-manager behavior/reference comparison, but is not the oracle:
+its multiple installed versions and peer contexts can satisfy a graph that
+is unsatisfiable under our one-version-per-plugin rule. Yarn Core
 is excluded from solver qualification because its source fails the
 greedy-failure requirement:
 
@@ -809,10 +936,15 @@ greedy-failure requirement:
 6. a bundle-only relationship that creates no functional dependency;
 7. one extension relationship that binds a public extension point but creates
    no dependency on the target's private implementation;
-8. a cycle, duplicate provider, unsupported range and exhausted budget;
+8. a cycle, a preferred cyclic/lower acyclic version pair, duplicate provider,
+   unsupported range, cooperative budget stop and separately enforced deadline;
 9. input permutation and repeated run produce byte-identical canonical locks;
 10. a post-plan catalog change does not mutate the original lock or cause a
-    runtime registry lookup.
+    runtime registry lookup;
+11. an update preserves the prior exact digests outside its explicit affected
+    set; optional absence installs nothing; a stale Host revision refuses;
+12. two qualified target builds of one release remain distinct, while a
+    conflicting digest within one target coordinate refuses.
 
 **Pass condition:** the engine's supported public API can produce the required
 candidate set and conflict outcome from the authenticated snapshot without
@@ -821,12 +953,13 @@ script execution or mutable global project state into the product runtime.
 The adapter must map the solver's output to our own immutable lock; solver
 internal types never cross the boundary.
 
-**Stop rule:** if one engine passes all discriminators with an acceptable
+**Stop rule:** if the selected reusable candidate passes all discriminators with an acceptable
 dependency closure and operational footprint, select that engine behind a
-private adapter and do not implement another solver. If neither passes, record
-the exact failed discriminators, package closure and measured adapter cost.
-Only then present the bounded Host-owned solver as an explicit owner decision.
-No custom solver is implied by a failed spike.
+private adapter and do not implement another solver. If it fails, record the
+exact failed discriminators, package closure and measured adapter cost, then
+evaluate a concrete supported alternative. A failed spike does not authorize
+a custom solver; that remains an explicit owner decision, not an instruction
+to research every possible engine indefinitely.
 
 ### Solver options and recommendation
 
@@ -837,7 +970,7 @@ No custom solver is implied by a failed spike.
 | `@pnpm/resolve-dependencies` | Focused package with 40 dependencies, thin API docs, pnpm graph/peer/lockfile semantics | 6 | 8 | 6 | Reference benchmark only; do not embed without a narrow proven boundary |
 | npm Arborist / vlt graph | Mature npm package-tree and filesystem reification models | 7 | 8 | 8 | Wrong abstraction for OCI artifacts and product-owned peers |
 | PubGrub (Rust) | Generic DependencyProvider, real backtracking, conflict derivation tree | 6 | 8 | 4 | **First solver feasibility spike:** Rust-to-WASM for Node/Browser; adoption depends on portability, footprint and license checks |
-| Host-owned TypeScript backtracking | Can fit the finite metadata model, but creates a new solver and conflict-explanation surface | 8 | 5 | 2 | Not approved; consider only after every reusable engine fails the same discriminator corpus and the owner explicitly admits the cost |
+| Host-owned TypeScript backtracking | Can fit the finite metadata model, but creates a new solver and conflict-explanation surface | 8 | 5 | 2 | Not approved; requires measured failure of the selected reusable candidate, review of a concrete supported alternative and explicit owner admission of the cost |
 
 These are ordinal engineering judgments for this specific OCI/Host resolver fit, not benchmark results or general product quality scores. Confidence is low for PubGrub-WASM because the pinned upstream CI matrix does not qualify `wasm32`; the TypeScript fallback is deliberately low-confidence and not an implementation recommendation.
 
@@ -873,7 +1006,9 @@ benchmarks. Do not use the earlier 710–1,180 LOC estimate as approved scope.
 1. Direct and transitive exact-version resolution.
 2. Compatible lower-version solution when the highest candidate creates a
    transitive conflict (greedy-failure diamond).
-3. Unsatisfiable diamond with a minimal actionable conflict explanation.
+3. Unsatisfiable diamond with a bounded actionable causal explanation. A
+   PubGrub derivation tree does not promise a minimal unsatisfiable core; do
+   not add a separate minimizer to make that unsupported claim.
 4. Cycle, missing required artifact, missing peer, optional absence and
    optional denial distinguished.
 5. Multiple candidate providers rejected unless the Host profile binds one.
@@ -942,6 +1077,10 @@ native evidence. If a real plugin needs a stream, define a separate typed
 stream contract with its own cursor, buffering/backpressure, cancellation,
 gap/replay and terminal-receipt semantics; do not widen BoundInvocation or
 claim that the current LMU profile already supports it.
+
+Decorator `next` remains a local suffix continuation, as specified in
+[Decorate](#23-decorate--ordered-operation-wrappers); it must not be implemented
+by recursively calling the generation's nested invocation entry.
 
 The capability owner defines idempotency semantics for each operation.
 Read-only operations may be naturally repeatable; a mutation needs an explicit
@@ -1034,12 +1173,32 @@ qualification. Reuse them rather than creating a second API-diff tool,
 schema-release authority or generator. The plugin SPI itself still needs its
 own semantic contract, independent implementation and conformance tests.
 
+**Available versus adopted tooling:** the reviewed Engineering Foundation
+source is 4.2.3 and its guide's install example names 4.2.2; this repository
+actually pins 4.0.3. `compareGeneratedSdkDirectories` was added in 4.2.0, so
+its presence in the current guide does not make it available in the adopted
+4.0.3 toolchain. This increment uses the existing build, strict typecheck and
+packed-consumer route without a Foundation upgrade. A later Service/Native
+generator comparison must use its owning managed upgrade and qualified
+artifact. The guide, source version and installed package are separate facts.
+
 For an ordinary TypeScript plugin contract, prefer a normal library package
 with independent public exports and packed-consumer proof. Introduce a Service
 profile only when an actual process/language boundary needs a wire schema.
 Do not introduce a universal IDL or mandatory RPC for in-process consumers.
 
 ## 7. Research-derived constraints and source ledger
+
+**Additional source inspection, 2026-12-09:** the pinned
+[Koa composer](https://github.com/koajs/compose/blob/9a2a426b32c614835b812ecb8de5af06c6c87f6f/index.js)
+illustrates Promise suffix composition, but selects its slim implementation
+in production without the development double-next/early-return guards. It is
+not sufficient evidence for this contract's unconditional continuation and
+lifetime promises. A small private chain adapter is justified; importing an
+HTTP middleware framework or another lifecycle coordinator is not.
+The [Foundation generated-SDK reference](https://github.com/agent-teams-ai/engineering-foundation/blob/89a71d547d4e11f3f06f37ae44e3503b0906991e/docs/reference/sdk-generation.md)
+and [package manifest](https://github.com/agent-teams-ai/engineering-foundation/blob/89a71d547d4e11f3f06f37ae44e3503b0906991e/packages/engineering-foundation/package.json)
+support the available/adopted tooling distinction in section 6.
 
 ### Comparative findings: reuse semantics, not whole frameworks
 
@@ -1085,9 +1244,9 @@ External primary sources:
 - [Yarn Core package](https://www.npmjs.com/package/@yarnpkg/core)
 - [pnpm resolver package](https://www.npmjs.com/package/@pnpm/resolve-dependencies)
 - [PubGrub solver design](https://dart.googlesource.com/pub.git/%2B/f27dcfdb/doc/solver.md)
-- [Rust PubGrub implementation](https://github.com/pubgrub-rs/pubgrub/tree/65355b4a0fadb81f301e6dea713ae78d8)
-- [PubGrub Cargo manifest and dependencies](https://github.com/pubgrub-rs/pubgrub/blob/65355b4a0fadb81f301e6dea713ae78d8/Cargo.toml)
-- [PubGrub semver VersionReq-to-Ranges conversion and explicit lossy warning](https://github.com/pubgrub-rs/pubgrub/blob/65355b4a0fadb81f301e6dea713ae78d8/version-ranges/src/semver.rs)
+- [Rust PubGrub implementation](https://github.com/pubgrub-rs/pubgrub/tree/65355b4a1192c5a0fadb81f301e6dea713ae78d8)
+- [PubGrub Cargo manifest and dependencies](https://github.com/pubgrub-rs/pubgrub/blob/65355b4a1192c5a0fadb81f301e6dea713ae78d8/Cargo.toml)
+- [PubGrub semver VersionReq-to-Ranges conversion and explicit lossy warning](https://github.com/pubgrub-rs/pubgrub/blob/65355b4a1192c5a0fadb81f301e6dea713ae78d8/version-ranges/src/semver.rs)
 - [semver-pubgrub Cargo manifest](https://github.com/pubgrub-rs/semver-pubgrub/blob/6451217ccc1a384ef93e0943504d06c1dc0a8705/Cargo.toml)
 - [Rust PubGrub DependencyProvider API](https://docs.rs/pubgrub/latest/pubgrub/trait.DependencyProvider.html)
 - [PubGrub DependencyProvider source, including cancellation hook](https://github.com/pubgrub-rs/pubgrub/blob/65355b4a1192c5a0fadb81f301e6dea713ae78d8/src/solver.rs)
