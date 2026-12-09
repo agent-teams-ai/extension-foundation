@@ -124,13 +124,22 @@ The existing `SandboxManifestApi.getManifest` captures/clones its request
 context and input before awaiting, checks the feature-owned `ManifestAuthorization`
 port, reads the canonical manifest, validates it and returns a detached value.
 The proposed summary contribution is still a separate private TEST seam:
-its tests capture the original invocation/Target/authority binding, then verify
-a final current-source and disclosure-authority check. They do not qualify a
-production plugin invocation SDK, real human-presence mechanism or atomic
-cross-owner authorization. Do not expose those TEST-only fields as a universal
-InvocationContext. Instead keep the neutral facade small and let each product
-Host bind its own trusted request/receiver facts, then revalidate current
-authority at the actual effect or disclosure receiver.
+[`summary-candidate.ts`](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/packages/contexts/agent-context/tests/features/sandbox-manifest/summary-candidate.ts),
+blob `985676fa180e0ee65edfb57dafaa2ae53acae8cc`, and
+[`summary-authority-candidate.ts`](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/packages/contexts/agent-context/tests/features/sandbox-manifest/summary-authority-candidate.ts),
+blob `164291ec611654aed3db14dc16716a5716037f20`, are test-only helpers. Their
+[contract tests](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/packages/contexts/agent-context/tests/features/sandbox-manifest/summary-authority-contract.test.ts),
+blob `719cdcbfac8317f97056eb87edf48a956a110bbe`, capture the original invocation,
+receiver, Target, Target generation, authority identity/incarnation, principal,
+actor, client, tenant, project, resource and action; compare the decision and
+separate current-source observation; and withhold final disclosure on mismatch,
+revocation, stale/expired evidence or unavailable authority. These synthetic
+TEST values and clocks do not qualify production authentication, a real grant
+source, human presence, atomic cross-owner disclosure, a public wire schema or
+a production plugin runtime. Do not expose those TEST-only fields as a
+universal InvocationContext. Instead keep the neutral facade small and let each
+product Host bind its own trusted request/receiver facts, then revalidate
+current authority at the actual effect or disclosure receiver.
 
 OD-043 remains the controlling open decision for the product lifecycle. Its
 required journey is verify/install, activate, obtain a useful authorized result,
