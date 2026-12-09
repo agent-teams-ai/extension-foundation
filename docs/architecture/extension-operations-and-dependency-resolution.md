@@ -602,10 +602,10 @@ No custom solver is implied by a failed spike.
 | Option | Reuse / cost | Verdict |
 | --- | --- | --- |
 | `semver` + small bounded resolver policy | Reuse mature range parsing; implement only plugin-specific candidate selection, backtracking, canonical lock and diagnostics | **Recommended first profile** |
-| `@yarnpkg/core` Resolver | Public resolver interface, custom resolver model, 26 package dependencies; exposes descriptors/locators/packages and project resolution | First compatibility spike; reject if project/install semantics leak into our production boundary |
-| `@pnpm/resolve-dependencies` | Focused resolver package, but 40 dependencies and thin published API documentation | Compare in the same spike; do not adopt without proven adapter fit |
-| npm Arborist / vlt graph | Mature npm package-tree and reification models, including peer contexts and filesystem layout | Wrong abstraction unless a narrow graph-only public API proves otherwise |
-| PubGrub (Rust) | Strong conflict learning and explanations, generic dependency-provider interface | Keep as algorithmic/reference option; native/WASM cost not justified yet |
+| `@yarnpkg/core` Resolver | Public custom Resolver API, 26 package dependencies; source inspection shows Project selects first candidate and does not backtrack | **Disqualified as the required transitive range solver**; possible metadata/lockfile reference only |
+| `@pnpm/resolve-dependencies` | Focused package with 40 dependencies, thin API docs, pnpm graph/peer/lockfile semantics | Reference benchmark only; do not embed without a narrow proven boundary |
+| npm Arborist / vlt graph | Mature npm package-tree and filesystem reification models | Wrong abstraction for OCI artifacts and product-owned peers |
+| PubGrub (Rust) | Generic DependencyProvider, real backtracking, conflict derivation tree | **First solver feasibility spike:** Rust-to-WASM for Node/Browser; adoption depends on portability, footprint and license checks |
 
 ### Dependency planner estimate
 
@@ -795,9 +795,12 @@ External primary sources:
 - [pnpm resolve-dependencies package](https://www.npmjs.com/package/@pnpm/resolve-dependencies)
 - [vlt graph API](https://docs.vlt.sh/client/api-reference/graph)
 - [Yarn Core Resolver API](https://yarnpkg.com/api/yarnpkg-core/interface/Resolver)
+- [Yarn Project resolution source](https://github.com/yarnpkg/berry/blob/master/packages/yarnpkg-core/sources/Project.ts)
 - [Yarn Core package](https://www.npmjs.com/package/@yarnpkg/core)
+- [pnpm resolver package](https://www.npmjs.com/package/@pnpm/resolve-dependencies)
 - [PubGrub solver design](https://dart.googlesource.com/pub.git/%2B/f27dcfdb/doc/solver.md)
 - [Rust PubGrub implementation](https://github.com/pubgrub-rs/pubgrub)
+- [Rust PubGrub DependencyProvider API](https://docs.rs/pubgrub/latest/pubgrub/trait.DependencyProvider.html)
 - [Buf breaking-change categories](https://buf.build/docs/breaking/rules/)
 
 The research supports explicit small extension points, strict package identity,
