@@ -568,7 +568,10 @@ The spike is a disposable experiment, not a new package, runtime dependency or
 second roadmap. Use one metadata provider backed by a fixed in-memory snapshot;
 disable network, scripts, filesystem reification and lockfile writes.
 
-The same input corpus must be run against Yarn Core and pnpm:
+The same input corpus must be run against PubGrub compiled to WASM and the
+pnpm resolver as a package-manager behavior/reference comparison. Yarn Core
+is excluded from solver qualification because its source fails the
+greedy-failure requirement:
 
 1. one direct exact dependency and one transitive range dependency;
 2. the greedy-failure diamond (newest candidate fails, lower candidate solves);
