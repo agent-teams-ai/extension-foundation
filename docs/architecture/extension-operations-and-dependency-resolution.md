@@ -241,11 +241,14 @@ interface PluginContributionDescriptor<Payload extends JsonValue = JsonValue> {
 ```
 
 The payload remains owner-defined and is validated by the owning extension
-point. The envelope validator validates only its closed structural shape,
-identity grammar, revision bounds, operation discriminator and inert-data
-limits. Required unknown contracts reject the candidate; optional unknown
-contracts may be explicitly omitted under the existing ADR-0016 rule. Invalid
-known payloads and malformed carriers never become optional omissions.
+point. The JSON Schema validates only its closed structural shape, identity
+grammar, revision bounds and operation discriminator. The Host applies separate
+bounded byte/depth/string/collection limits before compatibility or executable
+work; the candidate schema deliberately does not pretend that JSON Schema's
+character-count keywords are a UTF-8 byte-budget proof. Required unknown
+contracts reject the candidate; optional unknown contracts may be explicitly
+omitted under the existing ADR-0016 rule. Invalid known payloads and malformed
+carriers never become optional omissions.
 
 This candidate does not add `pluginVersion` or artifact digest to the
 contribution's contract revision. Artifact SemVer, immutable artifact digest,
