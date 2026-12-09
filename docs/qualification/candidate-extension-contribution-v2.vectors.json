@@ -1,0 +1,285 @@
+{
+  "format": "candidate-extension-contribution-v2-vectors",
+  "schema": "./candidate-extension-contribution-v2.schema.json",
+  "scope": "envelope-structure-only",
+  "note": "These vectors qualify only the candidate envelope shape. Payload meaning, compatibility, trust, grants, provider selection and execution are owned and tested separately. Do not treat these fixtures as an admitted public SPI.",
+  "cases": [
+    {
+      "id": "add-basic",
+      "expect": "accept",
+      "operation": "add",
+      "note": "Independent typed contribution; owner controls cardinality and semantic ordering.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "summary-action",
+        "extensionPoint": {
+          "id": "agent-teams/review/actions",
+          "revision": 1
+        },
+        "contract": {
+          "id": "acme/review/action-contribution",
+          "revision": 1
+        },
+        "operation": "add",
+        "required": true,
+        "payload": {
+          "actionId": "summarize",
+          "label": "Summarize"
+        }
+      }
+    },
+    {
+      "id": "observe-basic",
+      "expect": "accept",
+      "operation": "observe",
+      "note": "Read-only observer descriptor; delivery, redaction and queue budget remain Host/owner policy.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "review-lifecycle-observer",
+        "extensionPoint": {
+          "id": "agent-teams/review/lifecycle",
+          "revision": 1
+        },
+        "contract": {
+          "id": "acme/review/observer-contribution",
+          "revision": 1
+        },
+        "operation": "observe",
+        "required": false,
+        "payload": {
+          "eventContract": "agent-teams/review/lifecycle-event",
+          "eventTypes": [
+            "started",
+            "completed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "decorate-basic",
+      "expect": "accept",
+      "operation": "decorate",
+      "note": "Names the operation being decorated; Host binds the typed one-shot continuation and explicit chain.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "submit-policy-check",
+        "extensionPoint": {
+          "id": "agent-teams/review/submit-operation",
+          "revision": 1
+        },
+        "contract": {
+          "id": "acme/review/submit-decorator",
+          "revision": 1
+        },
+        "operation": "decorate",
+        "required": true,
+        "payload": {
+          "targetOperation": "review/submit"
+        }
+      }
+    },
+    {
+      "id": "replace-basic",
+      "expect": "accept",
+      "operation": "replace",
+      "note": "Candidate for an owner-declared replaceable slot; installation does not select it.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "weighted-scorer",
+        "extensionPoint": {
+          "id": "agent-teams/review/scoring-provider",
+          "revision": 1
+        },
+        "contract": {
+          "id": "acme/review/scorer-provider",
+          "revision": 1
+        },
+        "operation": "replace",
+        "required": false,
+        "payload": {
+          "providerContract": "agent-teams/review/scorer",
+          "providerId": "acme/review/weighted"
+        }
+      }
+    },
+    {
+      "id": "missing-extension-point",
+      "expect": "reject",
+      "failure": "required",
+      "note": "An operation must target an explicit owner-defined extension point.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "summary-action",
+        "contract": {
+          "id": "acme/review/action-contribution",
+          "revision": 1
+        },
+        "operation": "add",
+        "required": true,
+        "payload": {
+          "actionId": "summarize"
+        }
+      }
+    },
+    {
+      "id": "unknown-operation",
+      "expect": "reject",
+      "failure": "enum",
+      "note": "Remove is a Host-owned lifecycle transition, not a fifth contribution operation.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "summary-action",
+        "extensionPoint": {
+          "id": "agent-teams/review/actions",
+          "revision": 1
+        },
+        "contract": {
+          "id": "acme/review/action-contribution",
+          "revision": 1
+        },
+        "operation": "remove",
+        "required": true,
+        "payload": {}
+      }
+    },
+    {
+      "id": "executable-factory-field",
+      "expect": "reject",
+      "failure": "additionalProperties",
+      "note": "Executable entrypoints are separately verified and bound to the artifact digest.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "summary-action",
+        "extensionPoint": {
+          "id": "agent-teams/review/actions",
+          "revision": 1
+        },
+        "contract": {
+          "id": "acme/review/action-contribution",
+          "revision": 1
+        },
+        "operation": "add",
+        "required": true,
+        "payload": {
+          "actionId": "summarize"
+        },
+        "factory": "./plugin.js"
+      }
+    },
+    {
+      "id": "permission-smuggling-field",
+      "expect": "reject",
+      "failure": "additionalProperties",
+      "note": "A contribution envelope cannot declare or grant product permissions.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "summary-action",
+        "extensionPoint": {
+          "id": "agent-teams/review/actions",
+          "revision": 1
+        },
+        "contract": {
+          "id": "acme/review/action-contribution",
+          "revision": 1
+        },
+        "operation": "add",
+        "required": true,
+        "payload": {
+          "actionId": "summarize"
+        },
+        "permission": "filesystem.read"
+      }
+    },
+    {
+      "id": "invalid-extension-point-revision",
+      "expect": "reject",
+      "failure": "minimum",
+      "note": "Contract revisions are positive safe integers.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "summary-action",
+        "extensionPoint": {
+          "id": "agent-teams/review/actions",
+          "revision": 0
+        },
+        "contract": {
+          "id": "acme/review/action-contribution",
+          "revision": 1
+        },
+        "operation": "add",
+        "required": true,
+        "payload": {
+          "actionId": "summarize"
+        }
+      }
+    },
+    {
+      "id": "missing-contract-revision",
+      "expect": "reject",
+      "failure": "required",
+      "note": "Contract identity and revision are both explicit.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "summary-action",
+        "extensionPoint": {
+          "id": "agent-teams/review/actions",
+          "revision": 1
+        },
+        "contract": {
+          "id": "acme/review/action-contribution"
+        },
+        "operation": "add",
+        "required": true,
+        "payload": {
+          "actionId": "summarize"
+        }
+      }
+    },
+    {
+      "id": "non-boolean-required",
+      "expect": "reject",
+      "failure": "type",
+      "note": "Contribution requiredness is explicit and does not encode slot cardinality.",
+      "value": {
+        "schemaVersion": 2,
+        "id": "summary-action",
+        "extensionPoint": {
+          "id": "agent-teams/review/actions",
+          "revision": 1
+        },
+        "contract": {
+          "id": "acme/review/action-contribution",
+          "revision": 1
+        },
+        "operation": "add",
+        "required": "true",
+        "payload": {
+          "actionId": "summarize"
+        }
+      }
+    },
+    {
+      "id": "wrong-schema-version",
+      "expect": "reject",
+      "failure": "const",
+      "note": "Envelope schema version is independent of artifact and contract revisions.",
+      "value": {
+        "schemaVersion": 1,
+        "id": "summary-action",
+        "extensionPoint": {
+          "id": "agent-teams/review/actions",
+          "revision": 1
+        },
+        "contract": {
+          "id": "acme/review/action-contribution",
+          "revision": 1
+        },
+        "operation": "add",
+        "required": true,
+        "payload": {
+          "actionId": "summarize"
+        }
+      }
+    }
+  ]
+}
