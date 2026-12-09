@@ -1063,7 +1063,7 @@ Backstage's documented register/init pattern collects extension contributions be
 
 OSGi explicitly models dynamic publish/find/bind, registration/unregistration and service events. Its Core service ranking has a deterministic automatic tie-break by service ID. That is a valid framework policy in OSGi's own registry, not a neutral rule we should silently import: our Replace decision belongs to the Host's admitted generation plan and must be explicit. See [OSGi Core 8 Service Layer](https://osgi.github.io/osgi/core/framework.service.html).
 
-OpenTelemetry's SpanProcessor specification requires synchronous start/end callbacks not to block or throw; its batch processor is a separate built-in mechanism. This reinforces the separation between an authoritative operation path and non-authoritative observation. See [OpenTelemetry Tracing SDK](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/trace/sdk.md).
+OpenTelemetry's SpanProcessor specification says synchronous start/end callbacks should not block or throw; its batch processor is a separate built-in mechanism. This reinforces the separation between an authoritative operation path and non-authoritative observation. See [OpenTelemetry Tracing SDK](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/trace/sdk.md).
 
 These comparisons reinforce the existing ownership decision: use narrow owner contracts for extension points, keep dynamic replacement on LMU's admitted lifecycle, let the Host select providers and enforce effects, and treat Observe as a separately budgeted side channel. None of these references is evidence that our proposed four-operation contract is already implemented or publicly admitted.
 
