@@ -585,21 +585,29 @@ If the WASM spike passes, the narrow implementation can be:
 
 1. The Host supplies a bounded, authenticated metadata snapshot and explicit
    selected roots. No resolver network access or package installation occurs.
-2. The TypeScript adapter uses the existing `semver` package to evaluate
+2. The TypeScript adapter uses the existing npm `semver` package to evaluate
    each declared npm-style range against the exact candidate versions in that
-   snapshot. This preserves the selected Node SemVer behavior, including
-   prerelease admission, rather than silently substituting Rust range semantics.
-3. The adapter converts each finite candidate set into PubGrub version sets
-   and supplies a custom `DependencyProvider`: package = stable plugin ID,
-   version = SemVer version, dependencies = required artifact constraints.
+   snapshot. This preserves npm prerelease admission and range behavior before
+   the solver sees any constraints.
+3. Do **not** use PubGrub's built-in `SemanticVersion` for this model: source
+   inspection shows it stores only major/minor/patch and cannot represent
+   prerelease versions. Instead, use Rust's maintained `semver::Version`
+   (which retains prerelease ordering) as the generic PubGrub version type and
+   `Ranges<semver::Version>` as the VersionSet. Convert each npm-filtered
+   finite candidate set into a union of exact singleton ranges, then supply a
+   custom `DependencyProvider`: package = stable plugin ID, version = exact
+   SemVer candidate, dependencies = required artifact constraints. The solver
+   then backtracks over the catalog's finite candidates without reinterpreting
+   npm range syntax.
 4. PubGrub performs conflict learning/backtracking and returns either the
    complete selected set or a derivation tree. It receives no publisher keys,
    grants, product state, registry client or installer.
 5. The TypeScript adapter maps each selected (plugin ID, version) to exactly
    one publisher/artifact/digest/provenance record from the original snapshot
-   and emits our own canonical lock. Two different digests for the same
-   publisher/plugin/version are an immutable-release conflict, not a tie to
-   resolve by arrival order.
+   and emits our own canonical lock. Reject duplicate SemVer precedence for
+   one plugin identity, including versions differing only by build metadata,
+   and reject two different digests for the same publisher/plugin/version.
+   These are immutable-release conflicts, not ties to resolve by arrival order.
 6. Host/peer capabilities are checked and explicitly bound outside the
    artifact solver. Optional integrations are independent optional roots or
    explicit degraded selections; they do not silently weaken required
@@ -615,7 +623,9 @@ If the WASM spike passes, the narrow implementation can be:
 This uses PubGrub's generic `DependencyProvider`, `should_cancel` hook and
 conflict derivation without adopting pnpm's installer. The core Rust crate is small compared with
 the pnpm resolver stack, has no registry/filesystem dependency in its solver
-API, requires Rust 1.92+, and is MPL-2.0. The separate
+API, requires Rust 1.92+, and is MPL-2.0. Its built-in `SemanticVersion` is
+not suitable for npm prereleases; the proposed Rust `semver::Version` plus
+finite singleton `Ranges` avoids that lossy conversion. The separate
 `semver-pubgrub` helper is also MPL-2.0 and currently declares a Git branch
 dependency on PubGrub; do not consume that floating branch as-is. Either pin
 an exact compatible revision or use the existing Rust `Ranges` API with the
