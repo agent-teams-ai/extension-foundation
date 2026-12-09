@@ -626,7 +626,12 @@ If the WASM spike passes, the narrow implementation can be:
    custom `DependencyProvider`: package = stable plugin ID, version = exact
    SemVer candidate, dependencies = required artifact constraints. The solver
    then backtracks over the catalog's finite candidates without reinterpreting
-   npm range syntax.
+   npm range syntax. Use the generic range type directly: the upstream
+   convenience conversion from semver VersionReq to Ranges explicitly warns
+   that it is lossy because SemVer prerelease admission rules are not expressible
+   by interval arithmetic alone. Do not route npm requirements through that
+   conversion; npm semver must filter the finite snapshot first, and the solver
+   receives only exact singleton candidates.
 4. PubGrub performs conflict learning/backtracking and returns either the
    complete selected set or a derivation tree. It receives no publisher keys,
    grants, product state, registry client or installer.
