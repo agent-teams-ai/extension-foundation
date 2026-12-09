@@ -785,14 +785,20 @@ and [non-Go plugin protocol](https://github.com/hashicorp/go-plugin/blob/main/do
 
 ### Errors and cancellation
 
-Keep at least these outcomes distinct:
+Preserve LMU's current invocation result algebra rather than inventing another
+one: `returned` with the typed result and generation ID; `failed` with the
+execution cause and generation ID; or `refused` with a bounded refusal reason
+(and cause for authority-unavailable). Refusal reasons already distinguish
+no-current-generation, generation-unavailable/changed, admission-closed,
+continuation-closed, work-capacity and boundary-closed.
 
-- refused before invocation (no compatible generation, admission closed,
-  stale expected generation, capacity exhausted, authority unavailable);
-- returned with the capability's typed result;
-- failed during execution with attributable cause;
-- pending/unknown where the operation owner cannot yet prove the terminal
-  effect or cleanup outcome.
+Keep other state machines separate:
+
+- side-effect commit/rejection/unknown belongs to the capability's durable
+  operation receipt or typed result;
+- cleanup `not-started/pending/settled/failed`, original cleanup versus retry,
+  and cleanup debt belong to the native resource/lifetime owner;
+- physical termination belongs to the runtime/process owner.
 
 Do not collapse business errors into infrastructure failures. Do not make
 all capability calls RPC-shaped: ordinary same-realm TypeScript calls remain
@@ -800,10 +806,10 @@ ordinary typed calls. At a process/Worker/browser/desktop boundary, the
 transport adapter defines bounded framing, schema validation, authentication,
 correlation, deadlines, cancellation, backpressure and terminal receipts.
 
-Request cancellation, admission closure, operation settlement and physical
-termination are different facts. A signal is cooperative. Only the selected
-execution owner can prove a process/realm was actually stopped. Resource cleanup
-is not automatically physical release.
+Request cancellation, admission closure, invocation settlement, effect
+settlement and physical termination are different facts. A signal is
+cooperative. Only the selected execution owner can prove a process/realm was
+actually stopped. Resource cleanup is not automatically physical release.
 
 ### Evidence to reuse from Get Modular and LMU
 
