@@ -85,7 +85,6 @@ observed branch snapshots, not dependencies of this proposal.
 | Custody Keeper | [#1](https://github.com/agent-teams-ai/custody-keeper/pull/1), head `24333976f96193b3d89e9b937b997f1f53c08e61` | Bounded native TEST candidate; its description reports 88 fixture tests passed on the cited historical exact head. The PR remains open and non-mergeable, and its NATIVE-CONTRACT is draft/not frozen. It is not a released production API, Runtime adapter or general plugin sandbox. |
 | UI Foundation / Frontend | No open PRs returned for either repository by the repository query at this snapshot. | No renderer or public UI contribution SPI was inferred from the absence of an open PR. |
 
-
 The following exact current-main files were also re-read for the C0 boundary
 check (blob identities are included so later source movement cannot be mistaken
 for the reviewed interface):
