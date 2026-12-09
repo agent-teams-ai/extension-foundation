@@ -1365,24 +1365,25 @@ not a universal rule for our product Hosts.
 
 Use one base plugin A, extension B, optional integration C and unrelated D.
 Prove required/optional/peer/bundle semantics, public contract separation,
-add-only extension, version lock and cycle/conflict rejection, no permission
-inheritance, update impact, required-dependent removal refusal and unrelated
-plugin survival. Include the bundle-only removal and optional-provider denial
-controls in the linked plan. Add one Decorate or Replace case only if a real
-consumer needs it.
+Add ordering/conflict behavior, version lock and cycle/conflict rejection, no
+permission inheritance, update impact, required-dependent removal refusal and
+unrelated plugin survival. Include separate discriminating Add, Observe,
+Decorate and Replace fixtures in the first reference Host, plus the bundle-only
+removal and optional-provider denial controls in the linked plan. Each
+extension point opts into its supported subset; production use remains subject
+to owner and runtime-profile admission.
 
-Owner choices still to accept:
+The 2026-12-09 owner clarification settles the first contract vocabulary:
+Add, Observe, Decorate and Replace are all represented now, while Configure +
+Add remains the first broad authoring profile. This is no longer an open choice.
+
+Remaining owner choices:
 
 1. The first runtime lock is one version per plugin identity per Host scope
    (recommended) or explicitly supports side-by-side versions.
-2. The first public contract vocabulary includes Add, Observe, Decorate and
-   Replace. Each extension point opts into a supported subset; the first
-   reference Host qualifies each operation separately. Configure + Add remains
-   the first broad authoring profile, with Observe/Decorate/Replace support
-   admitted only where the owner and runtime profile qualify it.
-3. A compatibility range is resolved once to exact OCI digests (recommended);
+2. A compatibility range is resolved once to exact OCI digests (recommended);
    no runtime re-resolution.
-4. TUF is a later threat-driven addition, not a prerequisite to start the first
+3. TUF is a later threat-driven addition, not a prerequisite to start the first
    artifact/extension fixture.
 
 This entry records the recommendation and work plan only. It does not amend
