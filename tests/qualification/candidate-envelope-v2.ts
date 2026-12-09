@@ -4,18 +4,10 @@ import {
   type CompatibilityFailure,
   type OwnerContract,
 } from "@extension-foundation/core";
+import type { CandidateEnvelope, CandidateOperation } from "./candidate-envelope-v2-contract.js";
+export type { CandidateEnvelope, CandidateOperation } from "./candidate-envelope-v2-contract.js";
 
 /** TEST-only adapter. It admits metadata; it does not implement the operations. */
-export type CandidateOperation = "add" | "observe" | "decorate" | "replace";
-export interface CandidateEnvelope<Payload = unknown> {
-  readonly schemaVersion: 2;
-  readonly id: string;
-  readonly extensionPoint: { readonly id: string; readonly revision: number };
-  readonly contract: { readonly id: string; readonly revision: number };
-  readonly operation: CandidateOperation;
-  readonly required: boolean;
-  readonly payload: Payload;
-}
 export interface FixturePoint<Payload> {
   readonly id: string;
   readonly revision: number;

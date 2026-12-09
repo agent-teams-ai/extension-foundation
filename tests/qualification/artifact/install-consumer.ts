@@ -43,18 +43,36 @@ export async function installConsumer(
   const lock = fields(parse(await readFile(join(directory, "pnpm-lock.yaml"), "utf8")));
   const packages = fields(lock.get("packages"));
   const snapshots = fields(lock.get("snapshots"));
-  const localKeys: string[] = [];
+  const localKeys = new Map<string, string>();
+  const localSnapshotKeys: string[] = [];
   for (const [name, path] of Object.entries(localArchives)) {
     const keys = [...packages.keys()].filter(key => key.startsWith(`${name}@file:`));
     assert.equal(keys.length, 1, `Exactly one tested local archive: ${name}`);
     const key = keys[0]!;
-    localKeys.push(key);
+    localKeys.set(name, key);
     assert.equal(fields(fields(packages.get(key)).get("resolution")).get("integrity"),
       `sha512-${createHash("sha512").update(await readFile(path)).digest("base64")}`);
-    assert.deepEqual(snapshots.get(key), name === "@extension-foundation/node-artifact" ? { dependencies: { "es-module-lexer": lexer } } : {});
   }
-  assert.deepEqual([...packages.keys()].sort(), [...registryKeys, ...localKeys].sort());
-  assert.deepEqual([...snapshots.keys()].sort(), [...registryKeys, ...localKeys].sort());
+  for (const [name, key] of localKeys) {
+    if (name === "@ef-qualification/candidate-admission") {
+      const peers = ["@ef-qualification/document-review-contract", "@extension-foundation/core"];
+      assert.deepEqual(fields(packages.get(key)).get("peerDependencies"), Object.fromEntries(peers.map(peer => [peer, "0.0.0"])));
+      const dependencies = Object.fromEntries(peers.map(peer => {
+        const selected = localKeys.get(peer);
+        assert.ok(selected, `The outer Host must supply the exact peer archive: ${peer}`);
+        return [peer, selected.slice(peer.length + 1)];
+      }));
+      const keys = [...snapshots.keys()].filter(snapshot => snapshot.startsWith(key + "("));
+      assert.equal(keys.length, 1, "Only one exact TEST adapter peer context is allowed");
+      localSnapshotKeys.push(keys[0]!);
+      assert.deepEqual(snapshots.get(keys[0]!), { dependencies });
+    } else {
+      localSnapshotKeys.push(key);
+      assert.deepEqual(snapshots.get(key), name === "@extension-foundation/node-artifact" ? { dependencies: { "es-module-lexer": lexer } } : {});
+    }
+  }
+  assert.deepEqual([...packages.keys()].sort(), [...registryKeys, ...localKeys.values()].sort());
+  assert.deepEqual([...snapshots.keys()].sort(), [...registryKeys, ...localSnapshotKeys].sort());
   for (const key of registryKeys) {
     const actual = fields(fields(packages.get(key)).get("resolution"));
     const expected = fields(fields(approvedPackages.get(key)).get("resolution"));

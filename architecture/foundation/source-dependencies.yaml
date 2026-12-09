@@ -201,7 +201,9 @@ boundaries:
       - tests/qualification/contribution-admission-candidate.ts
       - tests/qualification/contribution-admission-candidate.test.ts
       - tests/qualification/candidate-envelope-v2.ts
+      - tests/qualification/candidate-envelope-v2-contract.ts
       - tests/qualification/candidate-envelope-v2.test.ts
+      - tests/qualification/candidate-envelope-v2-semantics.test.ts
       - tests/qualification/contribution-compatibility.test.ts
       - tests/qualification/dossier.test.ts
       - tests/qualification/extism-feasibility.mjs
@@ -248,6 +250,7 @@ boundaries:
       - tests/scaffolding.test.mjs
       - tests/qualification/contribution-admission-candidate.test.ts
       - tests/qualification/candidate-envelope-v2.test.ts
+      - tests/qualification/candidate-envelope-v2-semantics.test.ts
       - tests/qualification/contribution-compatibility.test.ts
       - tests/qualification/dossier.test.ts
       - tests/qualification/product-source-evidence.test.ts
