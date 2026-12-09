@@ -687,6 +687,17 @@ disconnect or missing response is not proof that the effect did not commit.
 Unknown outcomes retain the original operation identity and are reconciled
 with the owning receipt; never blind-retry under a new ID.
 
+**Process-plugin comparison:** HashiCorp `go-plugin` separates its own
+handshake protocol version from the application's protocol version, then
+selects a named transport such as gRPC or net/rpc. Its documentation explicitly
+states that the magic-cookie handshake is a UX check, not a security measure.
+This is a useful precedent for keeping transport protocol evolution separate
+from capability contract revision, but not a reason to require RPC for
+same-process TypeScript calls. Our process adapter must bind the verified
+artifact and authenticated Host channel independently of any handshake string.
+See [go-plugin internals](https://github.com/hashicorp/go-plugin/blob/main/docs/internals.md)
+and [non-Go plugin protocol](https://github.com/hashicorp/go-plugin/blob/main/docs/guide-plugin-write-non-go.md).
+
 ### Errors and cancellation
 
 Keep at least these outcomes distinct:
