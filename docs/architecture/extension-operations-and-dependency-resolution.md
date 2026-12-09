@@ -752,20 +752,25 @@ dispatcher is exposed.
 
 ### Invocation context
 
-Only include fields that are needed by the selected boundary. Candidate
-metadata includes operation/correlation identity, caller/tenant scope,
-installation/contribution identity, generation identity, contract revision
-and cancellation signal. These are correlation and contract facts, not proof
-of permission. Current grants and authoritative scope are resolved by the
-Host/receiver; do not pass a caller-controlled `authorized: true` or a
-bearer-like grant object to plugin code.
+Only include fields that are needed by the selected boundary. LMU's current
+qualified `BoundInvocation` carries the immutable `generationId` and a
+generation-bound nested `invoke` continuation; it deliberately does not grow
+a generic caller context, tenant bag or cancellation signal. The Host/feature
+owner may bind correlation, caller/tenant scope, installation/contribution
+identity and contract revision in its own narrow adapter when required. These
+are correlation and contract facts, not proof of permission. Current grants
+and authoritative scope are resolved by the Host/receiver; do not pass a
+caller-controlled `authorized: true` or a bearer-like grant object to plugin
+code. Cancellation is a separate owner-defined port, not an implicit field on
+every invocation.
 
 The capability owner defines idempotency semantics for each operation.
 Read-only operations may be naturally repeatable; a mutation needs an explicit
 idempotency key/receipt policy if retries are supported. A timeout, caller
 disconnect or missing response is not proof that the effect did not commit.
-Unknown outcomes retain the original operation identity and are reconciled
-with the owning receipt; never blind-retry under a new ID.
+An unknown effect outcome belongs to the capability's durable receipt/result
+contract, not a new generic `InvocationOutcome` status. Reconcile it with the
+same original operation identity; never blind-retry under a new ID.
 
 **Process-plugin comparison:** HashiCorp `go-plugin` separates its own
 handshake protocol version from the application's protocol version, then
