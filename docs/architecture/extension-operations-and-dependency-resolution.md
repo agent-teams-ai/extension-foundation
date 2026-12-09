@@ -905,6 +905,23 @@ Do not introduce a universal IDL or mandatory RPC for in-process consumers.
 
 ## 7. Research-derived constraints and source ledger
 
+### Comparative findings: reuse semantics, not whole frameworks
+
+| Reference | What transfers | What does not transfer |
+| --- | --- | --- |
+| Backstage backend extension points | Publish narrow owner-defined extension-point contracts from a separate library package; keep implementation internals out of consumer imports; prefer several small extension points over one broad service bag; reject duplicate contribution IDs; attribute module startup failures to the contributing module | Its module initialization barrier is startup-oriented: extensions must register before the plugin initializes, and the extension point cannot be used after module init resolves. That is useful for static composition, not a substitute for LMU generation publication, in-flight retention or live replacement |
+| OSGi Service Layer / Declarative Services | A mature reference for dynamic service registration, discovery, binding, unregistration, service scopes and lifecycle-aware dependency management; useful for understanding the complexity introduced by genuinely dynamic replacement | Do not adopt a global service registry, reflective discovery, bundle lifecycle or automatic service ranking as our selection policy. In this system the Host must explicitly bind a Replace provider; ties and ambiguity are refusal conditions, not "highest rank / oldest registration wins" |
+| OpenTelemetry SpanProcessor | Strong precedent for treating observation as a distinct concern, specifying event boundaries, callback failure constraints and bounded batch/flush behavior | Its OnStart / OnEnd callbacks are synchronous and must not block or throw. Do not expose plugin observers as synchronous middleware or make telemetry delivery determine the protected operation's result. Our proposed async best-effort observer queue is a separate Host contract, not an OTel guarantee |
+| HashiCorp go-plugin | Keep transport handshake/version distinct from application capability contract; make process transport and authenticated channel explicit | A handshake cookie is not a security boundary; do not infer trust or isolation from a protocol handshake or transport selection |
+
+Backstage's documented registration order is a startup barrier: every module for a plugin initializes before that plugin, and extension-point interaction ends when module initialization resolves. Its guidance to export extension points from a separate node-library package and keep them small is directly useful for API ownership and evolution, but it does not establish a dynamic A-to-B update profile. See [Backstage Extension Points](https://backstage.io/docs/backend-system/architecture/extension-points/) and [Backstage Plugin Modules](https://backstage.io/docs/next/backend-system/architecture/modules/).
+
+OSGi explicitly models dynamic publish/find/bind, registration/unregistration and service events. Its Core service ranking has a deterministic automatic tie-break by service ID. That is a valid framework policy in OSGi's own registry, not a neutral rule we should silently import: our Replace decision belongs to the Host's admitted generation plan and must be explicit. See [OSGi Core 8 Service Layer](https://osgi.github.io/osgi/core/framework.service.html).
+
+OpenTelemetry's SpanProcessor specification requires synchronous start/end callbacks not to block or throw; its batch processor is a separate built-in mechanism. This reinforces the separation between an authoritative operation path and non-authoritative observation. See [OpenTelemetry Tracing SDK](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/trace/sdk.md).
+
+These comparisons reinforce the existing ownership decision: use narrow owner contracts for extension points, keep dynamic replacement on LMU's admitted lifecycle, let the Host select providers and enforce effects, and treat Observe as a separately budgeted side channel. None of these references is evidence that our proposed four-operation contract is already implemented or publicly admitted.
+
 Internal sources:
 
 - [EF plugin ecosystem scale and composition](../research/plugin-ecosystem-scale-and-composition.md)
