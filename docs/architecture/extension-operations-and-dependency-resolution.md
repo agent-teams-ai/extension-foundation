@@ -547,6 +547,33 @@ The source occurrence's generation and the selected subscription's generation
 are separate identities. A queued event is never silently redirected to a
 successor subscription or callback.
 
+For the finite cooperative profile, an observer delivery is a separate
+admitted invocation, not a nested child of the protected call: LMU waits for
+registered descendants when completing their parent. A fresh facade call
+selects the current generation, so the trusted delivery adapter must match
+the queued subscription identity against the Host's admitted registration and
+its generation against `context.generationId` before calling the subscriber
+or disclosing its payload. A pre-dispatch
+head observation alone does not close that race. Reuse the public invocation
+boundary; do not expose an internal expected-generation entry for this fixture.
+
+Queue bounds and execution capacity are separate limits. The Host must define
+an aggregate observer-work budget, including callbacks still running
+on retained generations and any permitted descendants, against the execution owner's capacity reserved for
+useful foreground work. Otherwise slow observers can consume the shared
+`maxActiveWork` budget even though the protected call never awaits them.
+Overload in this best-effort profile drops observation with a diagnostic;
+it does not consume slots reserved for foreground work or start unbounded
+delivery roots.
+This is Host workload admission, not a second LMU work/retirement owner.
+
+The existing [composed stream consumer](https://github.com/agent-teams-ai/live-module-updates/blob/eb961f38d2da67e6938cccc4c93b28fb54b66a11/tests/qualification/composed-document/src/features/document-runtime/application/use-cases/consume-document-stream.ts)
+awaits each receiver and includes receiver failure in the stream outcome.
+That backpressure contract is useful for streams, but cannot implement
+independent Observe delivery just by renaming its receiver. The event boundary,
+queue policy, disclosure permission and foreground budget remain explicit
+private Host choices until their own runtime cases are qualified.
+
 ### 2.3 Decorate — ordered operation wrappers
 
 Decorate wraps one named, typed operation of an extension point. It is useful
@@ -681,7 +708,7 @@ a branch-coverage count is not a substitute for these semantic observations.
 | --- | --- | --- |
 | Configure | Owner defaults and explicit Host/user configuration produce the documented effective snapshot; repeated identical inputs produce identical normalized output | Unknown required config revision, malformed/oversized payload, invalid precedence, Host policy weakening, changed snapshot after admission |
 | Add | Two independent contributions are selected with deterministic declared order; bounded-many and singleton cardinalities behave as declared | Duplicate identity, duplicate semantic key, ambiguous singleton, required unknown contract, optional unknown contract omission, invalid known payload |
-| Observe | Observer receives immutable redacted event with operation correlation and sequence; main invocation completes independently | Slow/throwing observer cannot delay/veto/alter result; bounded queue overflow is visible; revoke/disable while queued prevents disclosure; closing admission does not claim an active callback stopped |
+| Observe | Observer receives immutable redacted event with operation correlation and sequence; main invocation completes independently; observer load preserves the selected foreground budget | Slow/throwing observer cannot delay/veto/alter result; bounded queue overflow is visible; revoke/disable while queued prevents disclosure; a facade generation mismatch never redirects a stale subscription; closing admission does not claim an active callback stopped |
 | Decorate | Explicit chain order is stable; typed input/output transform works; cancellation and typed errors propagate; opted-in short-circuit preserves original-request authorization | Double/late `next`; suffix accidentally re-enters full facade; early return/throw after `next` cannot release its generation; forbidden short-circuit, changed scope and stale cached disclosure |
 | Replace | Host explicitly selects one compatible provider; default selection works; B serves new work after publication while admitted A work remains on A | Two ambiguous replacements, incompatible contract, unapproved slot, install-order variation, stale grant, failed preparation, old reference used for new work; failure/timeout never invokes default implicitly |
 
