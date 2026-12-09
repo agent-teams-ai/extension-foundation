@@ -636,9 +636,12 @@ If the WASM spike passes, the narrow implementation can be:
 This uses PubGrub's generic `DependencyProvider`, `should_cancel` hook and
 conflict derivation without adopting pnpm's installer. The core Rust crate is small compared with
 the pnpm resolver stack, has no registry/filesystem dependency in its solver
-API, requires Rust 1.92+, and is MPL-2.0. Its built-in `SemanticVersion` is
-not suitable for npm prereleases; the proposed Rust `semver::Version` plus
-finite singleton `Ranges` avoids that lossy conversion. The separate
+API, requires Rust 1.92+, and is MPL-2.0. Its pinned upstream CI currently
+qualifies Linux, i686 and minimum-Rust builds, but **does not include a
+`wasm32` target**; WASM portability is therefore unproven, not implied by
+the pure solver API. Its built-in `SemanticVersion` is also not suitable for
+npm prereleases; the proposed Rust `semver::Version` plus finite singleton
+`Ranges` avoids that lossy conversion. The separate
 `semver-pubgrub` helper is also MPL-2.0 and currently declares a Git branch
 dependency on PubGrub; do not consume that floating branch as-is. Either pin
 an exact compatible revision or use the existing Rust `Ranges` API with the
