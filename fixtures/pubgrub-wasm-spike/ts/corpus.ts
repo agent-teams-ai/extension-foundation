@@ -48,6 +48,10 @@ export function scenarios(): readonly Scenario[] {
   const peerUpdate = input([needsPeer1, peer1, otherPeer], [requirement("A"), requirement("P"), requirement("Q")], {
     peerBindings: { "peer/api": ["Q"] }, prior: { target: "node", scope: "host/fixture", entries: [needsPeer1, peer1, otherPeer].map(entry),
       peerBindings: { "peer/api": ["P"] } }, changes: { add: [], replace: [], remove: [] } });
+  const reverseChain = input([initial, release("B", "1.0.0", 33, { requires: [requirement("A")] }),
+    release("Z", "1.0.0", 34, { requires: [requirement("B")] })], [requirement("Z")]);
+  const reversePeer = input([peer1, release("Z", "1.0.0", 35, { peers: [requirement("peer/api", "^1")] })],
+    [requirement("Z"), requirement("P")], { peerBindings: { "peer/api": ["P"] } });
   return [
     { name: "direct-and-transitive", input: input([a1, d1, d2], [requirement("A", "1.0.0")]), expected: "A@1.0.0,D@1.0.0" },
     { name: "opaque-object-key-identity", input: input([release("__proto__", "1.0.0", 32)], [requirement("__proto__")]), expected: "__proto__@1.0.0" },
@@ -106,6 +110,12 @@ export function scenarios(): readonly Scenario[] {
     { name: "candidate-budget", input: { ...diamond, limits: { ...diamond.limits, candidates: 1 } }, expected: "refused:budget-exhausted" },
     { name: "metadata-byte-budget", input: { ...diamond, limits: { ...diamond.limits, bytes: 1 } }, expected: "refused:budget-exhausted" },
     { name: "depth-budget", input: { ...diamond, limits: { ...diamond.limits, depth: 1 } }, expected: "refused:budget-exhausted" },
+    { name: "depth-budget-cached-required-suffix", input: { ...reverseChain, limits: { ...reverseChain.limits, depth: 2 } },
+      expected: "refused:budget-exhausted", check: result => demand(result.status === "refused" && result.details[0] === "depth", "cached-required-depth") },
+    { name: "depth-budget-exact-required-boundary", input: { ...reverseChain, limits: { ...reverseChain.limits, depth: 3 } },
+      expected: "A@1.0.0,B@1.0.0,Z@1.0.0" },
+    { name: "depth-budget-cached-peer-suffix", input: { ...reversePeer, limits: { ...reversePeer.limits, depth: 1 } },
+      expected: "refused:budget-exhausted", check: result => demand(result.status === "refused" && result.details[0] === "depth", "cached-peer-depth") },
     { name: "prerelease-not-admitted-by-star", input: input([pr1, pr2], [requirement("A")]), expected: "refused:unsatisfiable" },
     { name: "prerelease-explicit-tuple", input: input([pr1, pr2], [requirement("A", ">=1.2.3-beta.1 <2.0.0")]), expected: "A@1.2.3-beta.1" },
     { name: "prerelease-exact", input: input([pr1, pr2, stable], [requirement("A", "1.2.3-beta.1")]), expected: "A@1.2.3-beta.1" },

@@ -184,17 +184,27 @@ function explain(row: EngineDiagnostic, normalized: Normalized): string {
 }
 
 function checkCycles(selected: ReadonlyMap<string, Release>, input: PlannerInput): void {
-  const complete = new Set<string>();
-  const visit = (id: string, path: readonly string[]): void => {
-    if (path.includes(id)) { refuse("unsupported-selected-cycle", ...path.slice(path.indexOf(id)), id); }
-    if (complete.has(id)) { return; }
+  const depths = new Map<string, number>();
+  const active = new Set<string>();
+  const path: string[] = [];
+  const visit = (id: string): number => {
+    if (active.has(id)) { refuse("unsupported-selected-cycle", ...path.slice(path.indexOf(id)), id); }
+    const cached = depths.get(id);
+    if (cached !== undefined) {
+      demand(path.length + cached <= input.limits.depth, "budget-exhausted", "depth");
+      return cached;
+    }
     demand(path.length < input.limits.depth, "budget-exhausted", "depth");
+    active.add(id); path.push(id);
     const release = selected.get(id);
     const dependencies = [...(release?.requires.map(value => value.id) ?? []), ...(release?.peers.flatMap(value => input.peerBindings[value.id] ?? []) ?? [])];
-    for (const dependency of [...new Set(dependencies)].sort(lexical)) { visit(dependency, [...path, id]); }
-    complete.add(id);
+    let depth = 1;
+    for (const dependency of [...new Set(dependencies)].sort(lexical)) { depth = Math.max(depth, 1 + visit(dependency)); }
+    path.pop(); active.delete(id);
+    // A previously visited suffix still contributes its full depth to a later root.
+    depths.set(id, depth); return depth;
   };
-  for (const id of [...selected.keys()].sort(lexical)) { visit(id, []); }
+  for (const id of [...selected.keys()].sort(lexical)) { visit(id); }
 }
 
 function optionals(selected: ReadonlyMap<string, Release>, input: PlannerInput): readonly OptionalBinding[] {
