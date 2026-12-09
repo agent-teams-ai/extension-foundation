@@ -69,6 +69,23 @@ These pins identify the source reviewed for this design; they are not adoption
 pins for product dependencies. Re-read the exact consumer-approved revisions
 before implementing an adapter or changing a package dependency.
 
+### Related open PRs checked for C0, 2026-12-09
+
+The following PRs were inspected to avoid treating a branch, TEST fixture or
+product-specific change as an already adopted neutral contract. These are
+observed branch snapshots, not dependencies of this proposal.
+
+| Owner | Open PR snapshot | Relevance and non-claim |
+| --- | --- | --- |
+| EF | [#81](https://github.com/agent-teams-ai/extension-foundation/pull/81), head `85f6afe76d4f1f81dc1d7d1c1a245ab01161f0f3` | One-file documentation rewrap/spelling correction in the delivery plan; no SPI or runtime semantic change. |
+| Get Modular | [#278](https://github.com/agent-teams-ai/get-modular/pull/278), head `46dba32aca472686f230814d3dc48d76b7b3c3bc` | M3 build-stage isolation, native applicability and migration qualification. Its description explicitly says no public API or architecture change; it is not an artifact resolver or plugin dependency solver. |
+| LMU | No open PRs returned by the repository query at this snapshot. | No new LMU candidate was inferred; reuse remains pinned to the reviewed mainline InvocationFacade/BoundInvocation seam. |
+| Orchestrator | [#160](https://github.com/agent-teams-ai/agent-teams-orchestrator/pull/160), head `8424c4f739e615d3966d15f54333d10621950bc8`; [#85](https://github.com/agent-teams-ai/agent-teams-orchestrator/pull/85), head `07c13f00cc9f9a9ba554fb2d30ccf50a525ecd0e`; stacked Activity fixes [#98](https://github.com/agent-teams-ai/agent-teams-orchestrator/pull/98), [#100](https://github.com/agent-teams-ai/agent-teams-orchestrator/pull/100), [#101](https://github.com/agent-teams-ai/agent-teams-orchestrator/pull/101) | #160 is a TEST-only witness that an installed Manifest batch waits for its active PostgreSQL read before releasing resources; it does not prove prompt server cancellation. #85 and its stacked fixes concern product-owned sandbox Activity persistence, wire validation, authority snapshots and PostgreSQL release uncertainty. This is a distinct durable product Activity/receipt path, not GM's latest-state projection and not a generic plugin Observe bus. #85/#101 were not mergeable at the observed snapshot; #98/#100/#160 were mergeable. None is treated as merged/adopted here. |
+| Agent Runtime | [#180](https://github.com/agent-teams-ai/agent-runtime/pull/180), head `0ad9087a43565d6ee776df7630b33bc5ba17eee5` | Curates Provider Access composition exports and packed-consumer contracts for pending SDK admission. Its description says runtime behavior is unchanged and SDK growth admission is not activated; it does not replace LMU invocation or Host authority. |
+| Custody Keeper | [#1](https://github.com/agent-teams-ai/custody-keeper/pull/1), head `24333976f96193b3d89e9b937b997f1f53c08e61` | Bounded native TEST candidate; its description reports 88 fixture tests passed on the cited historical exact head. The PR remains open and non-mergeable, and its NATIVE-CONTRACT is draft/not frozen. It is not a released production API, Runtime adapter or general plugin sandbox. |
+| UI Foundation / Frontend | No open PRs returned for either repository by the repository query at this snapshot. | No renderer or public UI contribution SPI was inferred from the absence of an open PR. |
+
+
 The following exact current-main files were also re-read for the C0 boundary
 check (blob identities are included so later source movement cannot be mistaken
 for the reviewed interface):
