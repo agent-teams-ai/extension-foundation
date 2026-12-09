@@ -666,7 +666,7 @@ No custom solver is implied by a failed spike.
 
 | Option | Reuse / cost | Verdict |
 | --- | --- | --- |
-| `semver` + small bounded resolver policy | Reuse mature range parsing; implement only plugin-specific candidate selection, backtracking, canonical lock and diagnostics | **Recommended first profile** |
+| `semver` alone | Reuse mature parsing, validation, comparison and range operations; it is not a dependency solver | **Required range library, not a resolution engine** |
 | `@yarnpkg/core` Resolver | Public custom Resolver API, 26 package dependencies; source inspection shows Project selects first candidate and does not backtrack | **Disqualified as the required transitive range solver**; possible metadata/lockfile reference only |
 | `@pnpm/resolve-dependencies` | Focused package with 40 dependencies, thin API docs, pnpm graph/peer/lockfile semantics | Reference benchmark only; do not embed without a narrow proven boundary |
 | npm Arborist / vlt graph | Mature npm package-tree and filesystem reification models | Wrong abstraction for OCI artifacts and product-owned peers |
@@ -688,14 +688,16 @@ catalog authority, GM composition, LMU lifecycle and product installation UX.
 | **Baseline adapter estimate** | **250–600** | **500–1,000** |
 
 This matches the existing [plugin-delivery estimate](plugin-delivery-plan.md#plugin-dependency-and-non-fork-extension-composition--owner-discussion-2026-11-30).
-Confidence is 5/10 until the Yarn/pnpm compatibility spike and current
-catalog/OD-001/OD-002 authority inputs are inspected together.
+Confidence is 5/10 for the reusable-resolver adapter and 3/10 for the
+conditional PubGrub-WASM adapter until the pinned PubGrub build, packed
+Node/Browser consumers, catalog metadata and OD-001/OD-002 authority inputs
+are qualified together.
 
-If no maintained engine fits and the owner explicitly accepts a Host-owned
-bounded solver, estimate that separately after a real candidate-count,
-dependency-depth and conflict benchmark. Do not use the earlier 710–1,180 LOC
-backtracking estimate as approved scope. A full PubGrub-class solver remains
-deferred; it is not the first implementation.
+If PubGrub-WASM fails its feasibility gate, return with measured portability,
+footprint, startup, licensing and conformance evidence. A bounded Host-owned
+TypeScript backtracking solver requires a separate explicit owner decision and
+fresh estimate after real candidate-count, dependency-depth and conflict
+benchmarks. Do not use the earlier 710–1,180 LOC estimate as approved scope.
 
 ### Required resolver conformance
 
