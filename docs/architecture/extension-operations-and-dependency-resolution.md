@@ -106,11 +106,18 @@ implementation.
 
 The first concrete Orchestrator path is deliberately narrower than a general
 plugin host. Accepted ADR-0121 selects a read-only projection-builder contribution
-over the existing Agent Context sandbox-manifest feature: six bounded metadata
-fields, a 4,096-byte input and 2,048-byte plain-text output, one authoritative
-Linux x64 Control Host with PostgreSQL reconciliation, and action-bound human
-confirmation for activation, each new executable version and widening. Current
-authority remains required at every protected action. It does not admit a new
+over the existing Agent Context sandbox-manifest feature. Its reduced input is
+exactly `name`, `workspace`, `agentProfileVersion`, `runPolicySnapshot`, optional
+`roleKey` and `createdAt`; it excludes instruction/Work content references,
+resolved source content, credentials and provider bindings. The input is capped
+at 4,096 UTF-8 bytes and the plain-text output at 2,048 UTF-8 bytes; oversize or
+malformed values refuse rather than truncate or repair. The selected deployment
+profile has one authoritative Linux x64 Control Host with PostgreSQL
+reconciliation, no overlapping replacement Host or automatic failover, and
+action-bound human confirmation for activation, every new executable version
+and widening. Confirmation binds the reviewed action, candidate, Target and
+scope. Current authority is required at every protected action, including
+invocation and final disclosure. The accepted profile does not admit a new
 public wire schema, plugin runtime, grant ledger or broad extension API.
 
 The existing `SandboxManifestApi.getManifest` captures/clones its request
