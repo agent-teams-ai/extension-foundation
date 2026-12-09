@@ -816,11 +816,17 @@ is not automatically physical release.
   modules. The Host decides when they close and reports cleanup debt; a completed
   callback is not proof of physical release. Untrusted code must run in a
   runtime the Host can terminate.
-- LMU already provides a stable invocation facade, generation selection,
-  work reservation/retention, authority publication receipts and recovery
-  semantics for its qualified profile. Reuse that implementation and extend
-  only a demonstrated missing contract. Do not create a second facade,
-  invocation counter, lease system or active-head authority in EF.
+- LMU already provides a stable invocation facade and generation-bound
+  continuation. Its qualified implementation reads the canonical head and
+  reserves work without an intervening callback/await, refuses reused generation
+  identities and bounded-capacity overflow, and retains nested child work in
+  the parent's aggregate completion. Closing seals admission, drains admitted
+  work, then calls the original native cleanup owner; retry is a distinct
+  attempt allowed only after the original native result actually settles.
+  Forgetting a generation requires sealed admission, zero pending work and
+  complete cleanup. Reuse this implementation and extend only a demonstrated
+  missing contract. Do not create a second facade, invocation counter, lease
+  system, cleanup stack or active-head authority in EF.
 
 ## 6. Universal SDK: what to reuse and what not to confuse
 
