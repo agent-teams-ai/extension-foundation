@@ -8,6 +8,8 @@ summary: Proposed semantics for Add, Observe, Decorate and Replace, plus a bound
 
 # Extension Operations, Dependency Resolution, And Invocation
 
+<!-- cspell:words PubGrub Yarn -->
+
 **Status:** proposed contract design for owner review, 2026-12-09. This document
 is not an accepted ADR, released SPI, runtime implementation or permission to
 claim universal isolation/live replacement. It refines OD-003 and the
