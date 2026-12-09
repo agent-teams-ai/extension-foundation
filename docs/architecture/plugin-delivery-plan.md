@@ -162,7 +162,7 @@ These estimates exclude existing EF verified-artifact code, npm `semver`,
 OCI/ORAS/Cosign, GM composition, LMU invocation/update logic, product grants,
 catalog implementation and UI. They are planning ranges, not a line-count
 quota. Do not budget duplicate functionality. Confidence is 6/10 until C0
-source/owner inventory and catalog metadata compatibility are complete.
+source/owner inventory, catalog metadata compatibility and the PubGrub-WASM feasibility spike are complete.
 
 ### Implementation after the contract pack
 
