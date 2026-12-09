@@ -136,6 +136,74 @@ payload contracts:
 - **Replace:** replaceable slot contract and candidate implementation facts.
   The Host profile explicitly selects one candidate or the default.
 
+### Candidate JSON Schema (draft, not published)
+
+The closed outer envelope can be schema-validated independently of each
+owner's payload schema. This is a review artifact only; its URI, limits and
+revision are not yet a released contract.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-teams:extension-contribution-envelope:2",
+  "title": "Extension Contribution Envelope v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "extensionPoint",
+    "contract",
+    "operation",
+    "required",
+    "payload"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)*$"
+    },
+    "extensionPoint": { "$ref": "#/$defs/contractReference" },
+    "contract": { "$ref": "#/$defs/contractReference" },
+    "operation": {
+      "enum": ["add", "observe", "decorate", "replace"]
+    },
+    "required": { "type": "boolean" },
+    "payload": {}
+  },
+  "$defs": {
+    "contractReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)+$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      }
+    }
+  }
+}
+```
+
+The schema validates the envelope only. The extension-point owner supplies
+the payload schema and semantic validator. JSON Schema validation does not
+establish publisher trust, artifact integrity, compatibility admission,
+permission grants, or executable safety. A future accepted schema release
+must pin its canonical bytes, fixtures and compatibility policy through the
+existing Engineering Foundation schema-release mechanisms.
+
 The candidate schema must not let payload data smuggle in an executable path,
 ambient service name, permission grant, arbitrary command, or ordering
 priority. Executable entrypoints and loader bindings are separately verified
