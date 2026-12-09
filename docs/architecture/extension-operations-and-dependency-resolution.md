@@ -162,7 +162,6 @@ revision are not yet a released contract.
     "schemaVersion": { "const": 2 },
     "id": {
       "type": "string",
-      "minLength": 3,
       "maxLength": 128,
       "pattern": "^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)*$"
     },
