@@ -140,14 +140,16 @@ Add + read-only Observe + explicitly ordered Decorate + explicitly selected
 single-provider Replace. Decorate/Replace must not imply monkey-patching,
 install-order precedence or arbitrary hot unload.
 
-**Dependency planner recommendation:** reuse npm `semver` for SemVer parsing
-and range operations, existing OCI/ORAS/Cosign and catalog authority, and a
-small bounded resolver that emits a canonical immutable lock. Do not import a
-second package manager or reuse GM's module graph as an artifact resolver.
-The plan requires the existing greedy-failure diamond and conflict explanation;
-a latest-first greedy picker is insufficient. Re-evaluate a maintained solver
-only if a compatibility spike proves its public API and dependency closure fit
-OCI artifact and Host/peer semantics.
+**Dependency planner recommendation:** reuse npm `semver` for TypeScript-side
+range semantics and the existing OCI/ORAS/Cosign/catalog authority. Yarn Core
+has been source-inspected and disqualified for the required range solver:
+`Project.resolveEverything` selects the first candidate without global
+backtracking. The next compatibility spike is PubGrub compiled to WASM, using
+the real OCI metadata and Host/peer relation model; pnpm is a behavior/reference
+benchmark only, not an assumed reusable dependency. If PubGrub-WASM is not
+viable, return with measured footprint, portability, startup and licensing
+evidence and obtain the owner decision before implementing a bounded
+Host-owned solver. Do not reuse GM's module graph as an artifact resolver.
 
 **Current planner estimate (handwritten LOC):**
 
