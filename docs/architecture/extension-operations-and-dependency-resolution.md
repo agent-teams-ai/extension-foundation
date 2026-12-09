@@ -61,6 +61,8 @@ C0 source snapshot (main, observed 2026-12-09):
 | [Get Modular](https://github.com/agent-teams-ai/get-modular/tree/7ff3706f2dcd8ecba903b088c2ff4012f05fb991) | `7ff3706f2dcd8ecba903b088c2ff4012f05fb991` |
 | [Live Module Updates](https://github.com/agent-teams-ai/live-module-updates/tree/905c68c8d337d5e827771bc4f4cdef8e5c4668a9) | `905c68c8d337d5e827771bc4f4cdef8e5c4668a9` |
 | [Engineering Foundation](https://github.com/agent-teams-ai/engineering-foundation/tree/89a71d547d4e11f3f06f37ae44e3503b0906991e) | `89a71d547d4e11f3f06f37ae44e3503b0906991e` |
+| [Orchestrator](https://github.com/agent-teams-ai/agent-teams-orchestrator/tree/e53033ba354cb7d312a15e2d409695b46f641e01) | `e53033ba354cb7d312a15e2d409695b46f641e01` |
+| [Agent Runtime](https://github.com/agent-teams-ai/agent-runtime/tree/7960ced3c4bd3d7d367ea42e311045c677c01ba4) | `7960ced3c4bd3d7d367ea42e311045c677c01ba4` |
 
 These pins identify the source reviewed for this design; they are not adoption
 pins for product dependencies. Re-read the exact consumer-approved revisions
@@ -75,11 +77,61 @@ for the reviewed interface):
 | LMU | [invocation port](https://github.com/agent-teams-ai/live-module-updates/blob/905c68c8d337d5e827771bc4f4cdef8e5c4668a9/src/features/update-operation/application/ports/invocation.ts), blob `98525b82f146f945dd8337c86beaf6d771aa41ac`; [root exports](https://github.com/agent-teams-ai/live-module-updates/blob/905c68c8d337d5e827771bc4f4cdef8e5c4668a9/src/index.ts), blob `1ca620c8be55de5482c0d21dbb876e653f7090d0`; [package manifest](https://github.com/agent-teams-ai/live-module-updates/blob/905c68c8d337d5e827771bc4f4cdef8e5c4668a9/package.json), blob `cf6cfc07751eb547260c75dcd98b98c07c617596` | `InvocationFacade` is root-exported from the LMU package; `BoundInvocation` pins `generationId` and nested invocation. Outcomes remain `returned / failed / refused`; no generic pending state or caller-supplied authority token. The repository package is marked `private: true`, so this is a reusable internal package-root seam, not a separately published external SDK. |
 | Get Modular | [Core README](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/core/README.md), blob `f9a0e5a0ee83181934ece64b8e237583e3290fff`; [Assembly README](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/assembly/README.md), blob `24cf2372a17ebb5d951093e54eebe877310e59bf`; [Resources README](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/resources/README.md), blob `fe64843f0b6d1ca80744e52081ee563864e9108e` | Core owns inert deterministic composition; Assembly constructs prepared entries and leaves authorization/lifecycle/cleanup to Host; Resources provides cooperative trusted in-process cleanup, not physical termination or untrusted isolation. The current Core README marks its checkpoint `not-claimed`; these interfaces establish source boundaries, not release/runtime conformance. |
 | Engineering Foundation | [Universal SDK guide](https://github.com/agent-teams-ai/engineering-foundation/blob/89a71d547d4e11f3f06f37ae44e3503b0906991e/docs/reference/universal-sdk.md), blob `d70d1d451af52045d1042a2461ce07ff7147c781` | Reuse Library / Service / Native authoring profiles, `sdk:check`, `sdk:pack`, isolated packed consumers and existing public-API/schema compatibility tooling. EF remains a development dependency, not a plugin runtime SDK. |
+| Orchestrator | [Extension Points](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/architecture/extension-points.md), blob `72a3e7332a0242e1787dfb80b37ebac4c9bfe9f2`; [OD-043](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/open-decisions/OD-043-extension-lifecycle-catalog-and-hot-update.md), blob `b0f03b78d701afbcbb31eb57f2c3a1f213986e9a`; [ADR-0121](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/decisions/0121-first-server-manifest-summary-profile.md), blob `4223dcc70c8464f125135724e8feb282a0c18491` | Product extension points and contribution adapters remain feature-owned; the Host owns product grants, durable installation/head/attempt receipts, canonical state and effect-receiver fences. ADR-0121 accepts only the bounded first read-only manifest-summary profile and its one-active-Host/human-confirmation policies. OD-043 remains open for catalog governance, trust roots, isolation, drain, migration, rollback and recovery; neither source admits a general public SPI or production runtime by itself. |
+| Agent Runtime | [Agent Runtime navigation/guardrails](https://github.com/agent-teams-ai/agent-runtime/blob/7960ced3c4bd3d7d367ea42e311045c677c01ba4/AGENTS.md), blob `835f79eb00cd15120ab93f89352783eaf71a7a3f`; Orchestrator [proposed ADR-0118](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/decisions/0118-full-foundation-capability-adoption.md), blob `a8d8aaec8ec29c412fb5f99606fd6399d814c80d` | Runtime owns provider execution, session/process custody, resume/reattach/recovery, technical permissions and physical termination. ADR-0118 is proposed, not accepted; its ownership map is useful source evidence, not an additional product admission. Product Host and selected plugin executor retain their own effect/containment boundaries. |
 
 The refreshed source pins include subsequent LMU and Engineering Foundation
-mainline updates relative to the initial handoff. Any future implementation
-must still re-check consumer package exports and exact compatible release
-cohorts; README/source presence does not prove an API is installed or adopted.
+mainline updates relative to the initial handoff. The Orchestrator and Agent
+Runtime rows add the actual product-owner boundary that a neutral foundation
+cannot replace. Any future implementation must still re-check consumer package
+exports and exact compatible release cohorts; README/source presence does not
+prove an API is installed or adopted.
+
+### Product Host invocation is not the neutral SPI
+
+The current Orchestrator architecture requires every contribution to pass
+through a feature-owned inbound/outbound adapter into a private application
+port. Plugin manifests, generic contribution records and Host SDK objects never
+become domain/application contracts; the owning use case retains authorization,
+authority scope, revision, policy and invariant checks. Plugin code is not
+called inside a database transaction, and registration/discovery order cannot
+choose business priority or conflict resolution. The proposed ADR-0118
+ownership map assigns Orchestrator product grants, durable installation/head/
+attempt receipts, state and effect-receiver fences to Orchestrator, while Agent
+Runtime owns provider execution and physical custody. ADR-0118 remains proposed,
+so preserve this as a reviewed ownership direction, not an accepted new product
+implementation.
+
+The first concrete Orchestrator path is deliberately narrower than a general
+plugin host. Accepted ADR-0121 selects a read-only projection-builder contribution
+over the existing Agent Context sandbox-manifest feature: six bounded metadata
+fields, a 4,096-byte input and 2,048-byte plain-text output, one authoritative
+Linux x64 Control Host with PostgreSQL reconciliation, and action-bound human
+confirmation for activation, each new executable version and widening. Current
+authority remains required at every protected action. It does not admit a new
+public wire schema, plugin runtime, grant ledger or broad extension API.
+
+The existing `SandboxManifestApi.getManifest` captures/clones its request
+context and input before awaiting, checks the feature-owned `ManifestAuthorization`
+port, reads the canonical manifest, validates it and returns a detached value.
+The proposed summary contribution is still a separate private TEST seam:
+its tests capture the original invocation/Target/authority binding, then verify
+a final current-source and disclosure-authority check. They do not qualify a
+production plugin invocation SDK, real human-presence mechanism or atomic
+cross-owner authorization. Do not expose those TEST-only fields as a universal
+InvocationContext. Instead keep the neutral facade small and let each product
+Host bind its own trusted request/receiver facts, then revalidate current
+authority at the actual effect or disclosure receiver.
+
+OD-043 remains the controlling open decision for the product lifecycle. Its
+required journey is verify/install, activate, obtain a useful authorized result,
+retain coherent admitted A work while B serves new requests, disable/remove,
+then restart and reconcile without resurrection or loss of owner data. Catalog
+placement/governance, trust roots/revocation, runtime isolation, exact drain,
+state migration, cleanup, rollback, offline behavior and public-SPI admission
+remain unresolved there. The proposals in this EF document refine neutral
+contracts; they do not silently resolve those product decisions.
+
 
 | Repository / source | Existing responsibility | Reuse boundary / missing part |
 | --- | --- | --- |
