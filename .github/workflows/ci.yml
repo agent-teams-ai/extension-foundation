@@ -17,19 +17,15 @@ concurrency:
 
 jobs:
   check:
-    needs: resolver-qualification
-    if: ${{ always() && !cancelled() }}
     permissions:
       contents: read
       actions: read
     name: check
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: "1"
     steps:
-      - name: Require the independent resolver qualification
-        env:
-          RESOLVER_QUALIFICATION_RESULT: ${{ needs.resolver-qualification.result }}
-        run: test "$RESOLVER_QUALIFICATION_RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -42,35 +38,17 @@ jobs:
           version: 11.20.0
           cache: true
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
-      - run: pnpm check
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-
-  resolver-qualification:
-    name: resolver-qualification
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    defaults:
-      run:
-        shell: bash
-        working-directory: fixtures/pubgrub-wasm-spike
-    env:
-      CARGO_BUILD_JOBS: "1"
-      CARGO_TARGET_DIR: ${{ runner.temp }}/c6a-cargo-target
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/c6a-playwright
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .node-version
       - name: Start fresh qualification outputs
+        working-directory: fixtures/pubgrub-wasm-spike
+        shell: bash
         run: |
+          printf 'CARGO_TARGET_DIR=%s/c6a-cargo-target\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'PLAYWRIGHT_BROWSERS_PATH=%s/c6a-playwright\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           rm -rf results artifacts
           mkdir -p results artifacts
       - name: Select exact Rust and locked JavaScript tooling
+        working-directory: fixtures/pubgrub-wasm-spike
+        shell: bash
         run: |
           rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown
           test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
@@ -85,14 +63,23 @@ jobs:
           NODE
           test "$(node node_modules/typescript/bin/tsc --version)" = 'Version 7.0.2'
       - name: Build locked WASM and check the complete strict TypeScript package
+        working-directory: fixtures/pubgrub-wasm-spike
+        shell: bash
         run: |
           cargo +1.92.0 build --release --locked --target wasm32-unknown-unknown
           node ts/build.ts
           node node_modules/typescript/bin/tsc --project tsconfig.json
       - name: Install the pinned Chromium headless shell
+        working-directory: fixtures/pubgrub-wasm-spike
+        shell: bash
         run: node node_modules/playwright/cli.js install chromium --only-shell --with-deps
       - name: Qualify the actual installed archive in Node and Chromium
+        working-directory: fixtures/pubgrub-wasm-spike
+        shell: bash
         run: node ts/qualify.ts
+      - run: pnpm check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Retain actual resolver artifacts and results
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
