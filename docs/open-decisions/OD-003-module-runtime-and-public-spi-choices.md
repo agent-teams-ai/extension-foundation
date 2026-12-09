@@ -839,6 +839,151 @@ residual shared mechanism remain under the open choices below.
 [current-o116]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0116-native-temporal-for-fully-local-durable-workflows.md
 [current-o117]: https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/main/docs/decisions/0117-reconcile-mandatory-module-composition.md
 
+## Public SPI decision register, refreshed 2026-12-09
+
+This register separates decisions already constrained by accepted ADRs from
+choices that still need an explicit owner decision. The recommended defaults
+below are proposals for the next decision packet, not silently accepted API.
+
+| Topic | Already fixed / excluded | Still open | Recommended first-profile direction |
+| --- | --- | --- | --- |
+| Contribution vocabulary | Owner-defined typed contributions; no closed category enum, untyped payload bag or universal PluginContext | Exact envelope schema, namespace syntax, identity fields, payload schema ownership | Namespaced stable contract ID + explicit revision + typed owner payload; keep the envelope small |
+| Configure / Add | Configure + Add is the first authoring qualification; discovery is inert | Exact public types, cardinality, ordering, merge/conflict semantics and diagnostics | Configure is inert metadata/config; Add is an explicit contribution to a Host-owned extension point; deterministic ordering and conflict rejection |
+| Other extension operations | Arbitrary monkey-patching/private inheritance rejected; owner-defined operation semantics and Host authority remain mandatory | Exact Observe delivery profile, Decorate continuation/short-circuit rules, Replace selection/cardinality and per-point support | Include all four operations in the first contract vocabulary; qualify each separately and let each extension point opt into a supported subset |
+| Identity | Artifact digest, contract, installation and generation are distinct; mutable tags are not executable identity | Canonical syntax and scope rules for publisher, artifact, contribution, provider and installation IDs | Namespaced opaque IDs; immutable digest for executable bytes; generation owned by lifecycle/Host |
+| Compatibility | Required unsupported contracts fail closed; optional absence differs from denial/failure | Exact revision/range grammar, compatibility matrix, unknown fields, deprecation and support windows | Exact positive integer contract revision initially; compatible revisions require an explicit owner list. Artifact SemVer, envelope schema version and contract revision remain separate |
+| Dependencies | GM owns composition graph; EF must not compile a second module graph; no private imports, install-order winner or permission inheritance | Manifest syntax; range semantics; lock format; multi-version policy; precise optional/peer failure behavior | Distinguish artifact, peer capability, optional integration, bundle and extension relations; one version per plugin identity per Host scope; exact deterministic lock |
+| Resolver | No second general resolver is approved | Whether bounded SemVer resolution is needed in EF or can be delegated through existing maintained dependency tooling | Reuse a maintained resolver only for artifact selection; GM remains owner of module graph; bound search and reject unsupported profile explicitly |
+| Invocation SPI | Host owns effects and authorization; no ambient global services | Operation envelope, typed errors, correlation/idempotency, streaming/cancellation and transport negotiation | Narrow typed calls first; define IPC framing only for a selected process/realm boundary |
+| Grants | Manifest requests are not grants; receiver enforces actual authority | Grant vocabulary, grant revision, consent scope, expiry/revocation and audit receipt references | Product Host owns grants; capability-specific least privilege; no transitive grant inheritance |
+| Runtime / isolation | Browser, Desktop and untrusted are architectural targets; signature/Worker/process alone is not containment | Which runtime profiles ship first; threat models, filesystem/network/IPC limits, resource quotas, stop semantics | Publish runtime-neutral contracts; claim support only per executed profile; trusted in-process and untrusted execution are separate trust classes |
+| UI | Headless behavior is primary and optional UI is separate | UI contribution vocabulary, renderer interoperability, state/asset lifecycle and trust tiers | No universal UI DSL or renderer in first SPI; optional Host-rendered or separately qualified UI adapter |
+| State / migration | Product canonical state stays product-owned; state custody is separately authorized; uninstall does not imply data deletion | Plugin-private schema/version, checkpoint, migration, rollback, export, retention and delete protocol | Keep plugin-private state separate from product state; no migration method in every plugin; require explicit owner adapter and custody authorization |
+| Lifecycle / update | LMU owns shared A-to-B coordination; Host owns canonical authority/state; no second lifecycle engine | Exact ordinary update policy for in-flight work, restart-vs-drain-vs-live profile and compatibility of retained work | Expose profile capability and outcome, not a universal promise; select finite admitted-work profile first and keep emergency revocation separate |
+| Publication | ADR-0011/0015 admission and independent conformance floor remain applicable | Exact public package/export surface, independent implementation participants and publication timing | Freeze spec and conformance suite before publication; two independently authored implementations, not two Hosts sharing one implementation |
+
+### Decisions required before freezing the first public contract
+
+These are public-freeze decisions, not prerequisites for already authorized
+private foundation qualification. The plan now separates C6a (qualified private
+contract candidate and useful installed reference) from C6b (stable/public
+admission). Where ADR-0011/0015 requires product evidence or independently
+authored SPI implementations, collect it in C6b or an explicitly admitted
+successor; do not make a future product a circular prerequisite for C6a and do
+not waive the public gate. Two differently wired Hosts using one implementation
+prove only their stated consumer/runtime scope.
+
+1. **Identity and version grammar:** approve stable ID syntax, contract revision
+   rules and what compatibility claims are actually guaranteed.
+2. **Four operation contracts:** approve inert Configure, descriptor schema,
+   per-point Add/Observe/Decorate/Replace support, cardinality, ordering,
+   conflict behavior and their distinct lifetime/authority semantics.
+3. **Dependency relations:** approve the five distinct relation types and the
+   bounded first-profile resolution semantics; explicitly defer multi-version
+   installations unless a consumer proves the need.
+4. **Invocation and errors:** approve the narrow typed operation boundary,
+   error taxonomy and the exact point where the Host rechecks authorization.
+5. **Runtime claim:** choose the first runtime/trust profile for executable
+   conformance; do not turn a Node/Chromium fixture into universal Browser,
+   Desktop or hostile-code isolation evidence.
+6. **State and lifecycle:** approve which profile is promised for restart,
+   disable, update and retained in-flight work; leave product-specific migration
+   and custody authority with their owners.
+7. **Publication admission:** identify independent implementers/consumers and
+   the executable conformance gate required by ADR-0011/0015.
+
+### Explicitly not decisions to solve in the first SPI
+
+- A universal plugin manager, registry, permission store or dependency graph.
+- A universal PluginContext/service locator or category enum.
+- Arbitrary hot unload, arbitrary interruption, transparent state migration or
+  cross-host atomic cutover.
+- A universal UI schema/renderer or mandatory UI dependency for headless users.
+- One binary guaranteed to execute unchanged in Node, Browser, Desktop and
+  every untrusted sandbox.
+- Multi-version side-by-side installation, general marketplace federation or
+  fleet rollout without a demonstrated consumer and separate acceptance.
+
+The full execution order, allowed paths, retained/remaining evidence, bounded
+spikes, estimates and ten-pass review record live in
+[Contract-first execution programme](../architecture/plugin-delivery-plan.md#contract-first-execution-programme-2026-12-09).
+Historical open-choice text below remains preserved as decision history; this
+register is the current navigation and status summary.
+
+## Add / Observe / Decorate / Replace and dependency planner direction, 2026-12-09
+
+The owner requests that all four extension operations be represented in the
+first public contract design, rather than leaving Observe, Decorate and Replace
+as undefined future concepts. The detailed proposed semantics and conformance
+requirements are in
+[Extension Operations, Dependency Resolution and Invocation](../architecture/extension-operations-and-dependency-resolution.md).
+
+Recommended first contract model:
+
+- **Add:** independent typed contributions with owner-defined cardinality,
+  duplicate policy and explicit semantic ordering.
+- **Observe:** read-only typed events; no veto, mutation, authorization or
+  authoritative audit role. First implementation uses bounded asynchronous
+  best-effort delivery for non-authoritative observation; durable receipts stay
+  with the actual owner.
+- **Decorate:** explicit wrapper around one named operation, with a typed
+  `next` continuation bound to the same generation. At most one continuation
+  call; no implicit retries. Short-circuiting is opt-in per owner contract.
+- **Replace:** exactly one explicitly selected provider for an owner-defined
+  slot. Replacement publishes a new generation; no monkey-patching, ranking
+  winner or automatic code unload.
+
+These operations are orthogonal and are not supported automatically by every
+extension point. The owner defines the supported subset, cardinality, ordering,
+failure attribution, authority and lifetime. The Host binds the selected
+contributions before evaluation.
+
+The first dependency planner should not become a package manager. Reuse the
+accepted OCI/ORAS/Cosign route and catalog authority, npm `semver` for range
+semantics, and a bounded deterministic resolver producing an immutable exact
+artifact lock. Preserve artifact, peer capability, optional integration,
+bundle and extension relationships as distinct relations. Do not duplicate
+Get Modular's module graph or LMU's lifecycle coordinator. The greedy-failure
+dependency diamond must be solved correctly if transitive ranges are promised.
+
+The source-backed reusable-resolver adapter baseline is 250–600 production LOC
+and 500–1,000 test LOC. A conditional PubGrub-WASM adapter is provisionally
+450–810 production LOC and 900–1,600 test LOC, with low estimate confidence
+until the WASM build and packed Node/Browser consumers pass. This is a
+separate alternative, not additive. A custom TypeScript solver is not approved.
+Reconsider only after the PubGrub-WASM feasibility spike records a concrete
+portability, footprint or licensing failure.
+
+## Owner clarification: first SPI includes four extension operations, 2026-12-09
+
+The owner requests that Add, Observe, Decorate and Replace are all represented
+in the first contract model, informed by the existing research. The contract
+must define all four distinctly; an extension point explicitly opts into its
+supported subset. This is not a blanket claim that every Host/runtime profile
+must implement all four on day one.
+
+The proposed semantics are in
+[Extension Operations, Dependency Resolution and Invocation](../architecture/extension-operations-and-dependency-resolution.md).
+The first public vocabulary must define cardinality, ordering, conflicts,
+failure attribution, generation binding and authority for each operation.
+The first reference Host should qualify each operation with a discriminating
+fixture, while production use remains explicitly admitted by the owner and
+runtime profile. Do not regress to an Add-only public contract or represent
+all four as arbitrary callbacks.
+
+The owner also asks for a high-quality, extensible plugin dependency model
+without creating a package-manager fork. Preserve the existing plan's
+artifact/peer/optional/bundle/extension relation split and the rule against a
+second dependency solver. Use npm `semver` for TypeScript-side range semantics. Yarn Core has been
+source-inspected and disqualified for this requirement because it selects the
+first candidate without backtracking. Test PubGrub compiled to WASM against the
+real OCI/Host model; use pnpm only as a behavior/reference benchmark, not as an
+assumed reusable solver. The
+current source-backed baseline is 250–600 production LOC and 500–1,000 test
+LOC for metadata plus exact-lock adapter when a reusable resolver fits.
+A custom solver is a separate, unapproved option, not hidden inside this
+adapter estimate.
+
 ## Open Choices
 
 ### Public Extension SPI And Compatibility
@@ -1115,9 +1260,11 @@ distinct relation types. In particular:
 - an extension relationship targets a public extension point and declares
   whether it adds, decorates or replaces a supported slot.
 
-Prefer add-only contributions for the first useful public profile. Decoration
-and replacement are powerful but should be opt-in contracts with deterministic
-order/cardinality and explicit Host selection. Do not promise arbitrary
+Add remains the first broad contribution profile, but this does not defer the
+contract model: Add, Observe, Decorate and Replace are all in the first
+vocabulary. Each owner-defined extension point opts into its supported subset;
+Decorate and Replace are opt-in behaviors with deterministic ordering,
+cardinality and explicit Host selection. Do not promise arbitrary
 monkey-patching, class inheritance from private code or mutable global
 interception.
 
@@ -1135,8 +1282,10 @@ interception.
 1. Prove one required dependency and one optional capability dependency.
 2. Prove a plugin contributes to another plugin's public extension point
    without depending on private implementation classes.
-3. Prove add, and only if a real consumer needs it, one explicitly declared
-   decorator or replaceable-single-provider slot.
+3. Qualify Add, Observe, Decorate and Replace with separate discriminating
+   fixtures in the first reference Host; each owner-defined extension point
+   explicitly opts into its supported subset. Production use remains subject
+   to the separate owner and runtime-profile admission gates.
 4. Resolve exact artifact digests from author-declared compatibility ranges;
    reject cycles, incompatible transitive constraints and unsupported contract
    revisions before executable evaluation.
@@ -1148,10 +1297,13 @@ interception.
 
 The first implementation should reuse the existing GM graph, EF artifact
 admission and LMU update fixtures. No second dependency solver or runtime
-registry is authorized. The exact manifest field names, SemVer policy, bundle
-semantics, multi-version support and whether decorate/replace belong in the
-first public contract remain unresolved until the independent fixture results
-and an owner decision are recorded.
+registry is authorized. The exact manifest field names, SemVer policy, bundle semantics and
+multi-version support remain unresolved until the independent fixture results
+and owner decisions are recorded. The earlier question of whether Decorate and
+Replace belong in the first public contract was superseded by the owner
+clarification dated 2026-12-09: all four operations are in the first contract
+vocabulary and first reference-Host qualification; per-point support and
+production admission remain explicit.
 
 ## Owner-requested package manager reuse and customization review, 2026-11-30
 
@@ -1201,9 +1353,9 @@ not a first-party trust bypass.
 | --- | --- | --- |
 | Configure | Declarative configuration | Supported |
 | Add | Typed contribution to an owner-published slot | First public customization operation |
-| Observe | Read-only lifecycle/telemetry hook | Only where needed; cannot suppress effects |
-| Decorate | Typed transforming pipeline | Opt-in later, explicit ordering/errors/cancellation |
-| Replace | Owner-declared replaceable singleton | Opt-in later, Host explicitly selects one |
+| Observe | Read-only lifecycle/telemetry hook | First contract vocabulary; owner opt-in where useful; cannot suppress effects |
+| Decorate | Typed transforming pipeline | First contract vocabulary; owner opt-in per point; typed continuation and explicit ordering/errors/cancellation |
+| Replace | Owner-declared replaceable singleton | First contract vocabulary; owner opt-in per point; Host explicitly selects one |
 | Custom UI | Arbitrary renderer contribution | Separate isolated UI profile |
 
 Any publisher may use a public extension point subject to the same artifact,
@@ -1224,21 +1376,25 @@ not a universal rule for our product Hosts.
 
 Use one base plugin A, extension B, optional integration C and unrelated D.
 Prove required/optional/peer/bundle semantics, public contract separation,
-add-only extension, version lock and cycle/conflict rejection, no permission
-inheritance, update impact, required-dependent removal refusal and unrelated
-plugin survival. Include the bundle-only removal and optional-provider denial
-controls in the linked plan. Add one Decorate or Replace case only if a real
-consumer needs it.
+Add ordering/conflict behavior, version lock and cycle/conflict rejection, no
+permission inheritance, update impact, required-dependent removal refusal and
+unrelated plugin survival. Include separate discriminating Add, Observe,
+Decorate and Replace fixtures in the first reference Host, plus the bundle-only
+removal and optional-provider denial controls in the linked plan. Each
+extension point opts into its supported subset; production use remains subject
+to owner and runtime-profile admission.
 
-Owner choices still to accept:
+The 2026-12-09 owner clarification settles the first contract vocabulary:
+Add, Observe, Decorate and Replace are all represented now, while Configure +
+Add remains the first broad authoring profile. This is no longer an open choice.
+
+Remaining owner choices:
 
 1. The first runtime lock is one version per plugin identity per Host scope
    (recommended) or explicitly supports side-by-side versions.
-2. The first public customization profile is Configure + Add, with read-only
-   Observe only where needed (recommended), or includes Decorate/Replace now.
-3. A compatibility range is resolved once to exact OCI digests (recommended);
+2. A compatibility range is resolved once to exact OCI digests (recommended);
    no runtime re-resolution.
-4. TUF is a later threat-driven addition, not a prerequisite to start the first
+3. TUF is a later threat-driven addition, not a prerequisite to start the first
    artifact/extension fixture.
 
 This entry records the recommendation and work plan only. It does not amend
