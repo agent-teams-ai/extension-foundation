@@ -576,6 +576,51 @@ Host bindings. Reuse a solver only if a focused spike proves that its public
 API and dependency closure fit these semantics without importing its package
 manager's installation authority.
 
+### Candidate PubGrub-WASM adapter shape
+
+If the WASM spike passes, the narrow implementation can be:
+
+1. The Host supplies a bounded, authenticated metadata snapshot and explicit
+   selected roots. No resolver network access or package installation occurs.
+2. The TypeScript adapter uses the existing `semver` package to evaluate
+   each declared npm-style range against the exact candidate versions in that
+   snapshot. This preserves the selected Node SemVer behavior, including
+   prerelease admission, rather than silently substituting Rust range semantics.
+3. The adapter converts each finite candidate set into PubGrub version sets
+   and supplies a custom `DependencyProvider`: package = stable plugin ID,
+   version = SemVer version, dependencies = required artifact constraints.
+4. PubGrub performs conflict learning/backtracking and returns either the
+   complete selected set or a derivation tree. It receives no publisher keys,
+   grants, product state, registry client or installer.
+5. The TypeScript adapter maps each selected (plugin ID, version) to exactly
+   one publisher/artifact/digest/provenance record from the original snapshot
+   and emits our own canonical lock. Two different digests for the same
+   publisher/plugin/version are an immutable-release conflict, not a tie to
+   resolve by arrival order.
+6. Host/peer capabilities are checked and explicitly bound outside the
+   artifact solver. Optional integrations are independent optional roots or
+   explicit degraded selections; they do not silently weaken required
+   constraints. Bundles and extension relationships remain outside the
+   artifact requirement graph.
+
+This uses PubGrub's generic `DependencyProvider` and conflict derivation
+without adopting pnpm's installer. The core Rust crate is small compared with
+the pnpm resolver stack, has no registry/filesystem dependency in its solver
+API, requires Rust 1.92+, and is MPL-2.0. The separate
+`semver-pubgrub` helper is also MPL-2.0 and currently declares a Git branch
+dependency on PubGrub; do not consume that floating branch as-is. Either pin
+an exact compatible revision or use the existing Rust `Ranges` API with the
+TypeScript-normalized finite candidate sets. License obligations must be
+reviewed before distributing a derived WASM artifact.
+
+**Provisional integration estimate if the WASM spike passes:** 400–700
+handwritten production LOC and 550–1,000 test LOC, including the Rust wrapper,
+TypeScript metadata/lock adapter, WASM packaging and Node/Browser conformance.
+Confidence is 3/10 before a real build, size/startup measurement and packed
+consumer test. This supersedes neither the existing 250–600 LOC reusable
+adapter estimate nor authorizes a custom solver; it is a separate conditional
+candidate budget.
+
 ### Resolver compatibility spike and stop rule
 
 The spike is a disposable experiment, not a new package, runtime dependency or
