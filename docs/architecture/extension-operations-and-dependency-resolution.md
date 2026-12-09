@@ -281,7 +281,12 @@ The owner-defined contract declares:
 - extension-point ID and revision;
 - contribution payload contract ID and revision;
 - cardinality: zero-or-more, exactly-one, or bounded many;
-- stable contribution identity and its owning installation;
+- stable artifact-local contribution identity and its owning Host installation;
+  the admitted identity is the Host-derived tuple
+  `(installationId, artifactDigest, contributionId)`, not a plugin-supplied
+  installation ID. This permits separate tenant/install scopes without
+  cross-install collisions while keeping one contribution stable across a
+  generation update of the same immutable artifact;
 - whether duplicates are rejected by identity, semantic key or an owner rule;
 - explicit order semantics where order affects behavior;
 - per-contribution failure attribution and whether one failed contribution
