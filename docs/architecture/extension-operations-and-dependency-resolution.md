@@ -193,7 +193,7 @@ production plugin platform, and do not sum alternative resolver budgets.
 
 | Repository / source | Existing responsibility | Reuse boundary / missing part |
 | --- | --- | --- |
-| EF `packages/core` | [README](https://github.com/agent-teams-ai/extension-foundation/blob/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71/packages/core/README.md), blob `c710db62cde41bf3c60f9e0f6555213ee4916da1`; [package manifest](https://github.com/agent-teams-ai/extension-foundation/blob/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71/packages/core/package.json), blob `095ddf8dbe58c28d54062cb23b9951830bfdb0b3`; [contribution contracts](https://github.com/agent-teams-ai/extension-foundation/blob/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71/packages/core/src/features/contributions/contracts.ts), blob `da83cd3a9f6772df151cacdfe821192baa1e762f`; [matcher](https://github.com/agent-teams-ai/extension-foundation/blob/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71/packages/core/src/features/contributions/match-contributions.ts), blob `b67d7f4de1c31ac58d40f2f4d8d8809f6bebcdbd` | Private `0.0.0` exact-revision inert carrier, typed owner predicates, required rejection and explicit optional omission; packed consumers prove two owner payload schemas. The current envelope has only `id`, `contract`, `revision`, `required` and `payload`; it does not encode Add/Observe/Decorate/Replace, extension-point identity, artifact resolution, installation or grants. Preserve ADR-0016; the proposed operation-aware v2 is a successor candidate, not an in-place mutation or released public SPI. |
+| EF `packages/core` | [README](https://github.com/agent-teams-ai/extension-foundation/blob/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71/packages/core/README.md), blob `c710db62cde41bf3c60f9e0f6555213ee4916da1`; [package manifest](https://github.com/agent-teams-ai/extension-foundation/blob/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71/packages/core/package.json), blob `095ddf8dbe58c28d54062cb23b9951830bfdb0b3`; [contribution contracts and limits](https://github.com/agent-teams-ai/extension-foundation/blob/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71/packages/core/src/features/contributions/contracts.ts), blob `da83cd3a9f6772df151cacdfe821192baa1e762f`; [inert metadata snapshot](https://github.com/agent-teams-ai/extension-foundation/blob/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71/packages/core/src/features/contributions/inert-metadata.ts), blob `a6f4a2e3e7dffaf1d6c9e1bd4c8cda9f6f0a5c9a`; [matcher](https://github.com/agent-teams-ai/extension-foundation/blob/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71/packages/core/src/features/contributions/match-contributions.ts), blob `b67d7f4de1c31ac58d40f2f4d8d8809f6bebcdbd` | Private `0.0.0` exact-revision inert carrier, typed owner predicates, required rejection and explicit optional omission; packed consumers prove two owner payload schemas. The current envelope has only `id`, `contract`, `revision`, `required` and `payload`; it does not encode Add/Observe/Decorate/Replace, extension-point identity, artifact resolution, installation or grants. Preserve ADR-0016; the proposed operation-aware v2 is a successor candidate, not an in-place mutation or released public SPI. |
 | EF `packages/node-artifact` | OCI/ORAS/Cosign verification, captured immutable bytes, finite self-contained Node ESM evaluation | Trusted cooperative Node profile only; no hostile-code sandbox or product Host |
 | GM Core | Capability IDs/revisions, required/optional/ordered-many slots, explicit provider binding, deterministic graph validation and immutable plan | Does not resolve OCI artifacts, install plugins, grant permissions or own product extension semantics |
 | GM Assembly | Typed construction and prepared module entries | No discovery, readiness, lifecycle, replacement or durable authority |
@@ -243,13 +243,17 @@ interface PluginContributionDescriptor<Payload extends JsonValue = JsonValue> {
 
 The payload remains owner-defined and is validated by the owning extension
 point. The JSON Schema validates only its closed structural shape, identity
-grammar, revision bounds and operation discriminator. The Host applies separate
-bounded byte/depth/string/collection limits before compatibility or executable
-work; the candidate schema deliberately does not pretend that JSON Schema's
-character-count keywords are a UTF-8 byte-budget proof. Required unknown
-contracts reject the candidate; optional unknown contracts may be explicitly
-omitted under the existing ADR-0016 rule. Invalid known payloads and malformed
-carriers never become optional omissions.
+grammar, revision bounds and operation discriminator. Reuse the existing
+`contributionLimits` and `snapshotMetadata` mechanism for the decoded inert
+carrier: at most 64 contributions, 64 owner contracts, 2,048 metadata nodes,
+depth 16, 65,536 text units and 128 identity units. The transport/decoder
+must separately bound incoming encoded bytes before parsing; the candidate
+schema deliberately does not pretend that JSON Schema's character-count
+keywords are a UTF-8 byte-budget proof. Do not create a second metadata walker
+or silently change these existing limits as part of the envelope revision.
+Required unknown contracts reject the candidate; optional unknown contracts
+may be explicitly omitted under the existing ADR-0016 rule. Invalid known
+payloads and malformed carriers never become optional omissions.
 
 This candidate does not add `pluginVersion` or artifact digest to the
 contribution's contract revision. Artifact SemVer, immutable artifact digest,
