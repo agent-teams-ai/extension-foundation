@@ -769,8 +769,10 @@ benchmarks. Do not use the earlier 710–1,180 LOC estimate as approved scope.
 The public invocation boundary is a semantic capability contract, not a
 container, global PluginContext or mandatory RPC protocol. The following
 illustrative types describe the semantic shape only; the actual reusable
-generation-bound facade and outcome model should be taken from LMU's public
-invocation ports and adapted at the Host boundary, not reimplemented in EF.
+generation-bound facade and outcome model should be taken from LMU's package-root-
+exported invocation types (currently in a repository package marked private)
+and adapted at the Host boundary, not reimplemented in EF. That source seam is
+not an independently published external SDK or a stable public plugin SPI.
 
 ### Three distinct surfaces
 
