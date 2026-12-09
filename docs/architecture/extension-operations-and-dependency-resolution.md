@@ -249,8 +249,12 @@ carrier: at most 64 contributions, 64 owner contracts, 2,048 metadata nodes,
 depth 16, 65,536 text units and 128 identity units. The transport/decoder
 must separately bound incoming encoded bytes before parsing; the candidate
 schema deliberately does not pretend that JSON Schema's character-count
-keywords are a UTF-8 byte-budget proof. Do not create a second metadata walker
-or silently change these existing limits as part of the envelope revision.
+keywords are a UTF-8 byte-budget proof. Feed the existing snapshot/matcher only
+trusted parsed JSON data, never candidate-created JavaScript objects: its
+reflection rejects accessors and exotic prototypes, but Proxy traps themselves
+are executable and cannot be contained by an in-process validator. Do not
+create a second metadata walker or silently change these existing limits as
+part of the envelope revision.
 Required unknown contracts reject the candidate; optional unknown contracts
 may be explicitly omitted under the existing ADR-0016 rule. Invalid known
 payloads and malformed carriers never become optional omissions.
