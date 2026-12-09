@@ -431,7 +431,11 @@ restart-required or refusal, not claimed hot unload.
 | Removal | New generation omits contribution | Close subscription | New chain omits decorator | New generation selects other provider/default |
 
 These operations can coexist on one extension point, but are separately
-declared and separately validated. For example, a tool registry can Add tools
+declared and separately validated. **Remove is not a fifth contribution
+operation:** enable, disable, update, unregister and uninstall are Host-owned
+lifecycle transitions coordinated with LMU and the relevant state/resource
+owners. A plugin cannot remove a sibling or mutate the extension-point contract.
+For example, a tool registry can Add tools
 and Observe invocation events while one tool's execution operation has a
 Decorate chain. A Replace-capable storage adapter is a different slot with
 exactly one selected implementation. Do not force every contribution to
