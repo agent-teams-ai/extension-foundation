@@ -330,11 +330,17 @@ An observation contract defines:
 - observer-failure policy and diagnostic attribution.
 
 **First profile recommendation:** bounded asynchronous, best-effort observation
-for non-authoritative telemetry and UI refresh. A slow or failed observer must
-not hold up, veto, retry or change the protected operation. Report dropped
-observations explicitly. Security/audit/commercial receipts remain with the
-actual authority or durable receipt owner; never use an observer callback as
-the audit record.
+for non-authoritative telemetry and UI refresh. Observer dispatch must not be
+awaited by, or participate in the success/failure decision of, the protected
+operation. A slow or failed observer cannot veto, retry or change that result;
+queue overflow is an explicit dropped-observation diagnostic. This is a
+control-flow guarantee, not a claim that arbitrary same-realm JavaScript cannot
+consume the Host's event loop: the cooperative in-process profile still trusts
+observer code not to block synchronously. If hard latency isolation or hostile
+observer support is required, execute observers in a separately supervised
+Worker/process profile and qualify its message, backpressure and termination
+behavior. Security/audit/commercial receipts remain with the actual authority
+or durable receipt owner; never use an observer callback as the audit record.
 
 If a consumer needs to reject an operation before an effect, that is an
 explicit owner-defined policy/authorization port evaluated by the Host, not
