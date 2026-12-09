@@ -935,11 +935,13 @@ bundle and extension relationships as distinct relations. Do not duplicate
 Get Modular's module graph or LMU's lifecycle coordinator. The greedy-failure
 dependency diamond must be solved correctly if transitive ranges are promised.
 
-The current source-backed estimate is 250–600 production LOC and 500–1,000
-test LOC for the artifact metadata + exact-lock adapter, assuming a reusable
-resolver fits. A custom solver is not approved or required at this stage.
-Reconsider only after the Yarn/pnpm compatibility spike records why existing
-engines cannot satisfy the artifact/Host model.
+The source-backed reusable-resolver adapter baseline is 250–600 production LOC
+and 500–1,000 test LOC. A conditional PubGrub-WASM adapter is provisionally
+400–700 production LOC and 550–1,000 test LOC, with low estimate confidence
+until the WASM build and packed Node/Browser consumers pass. This is a
+separate alternative, not additive. A custom TypeScript solver is not approved.
+Reconsider only after the PubGrub-WASM feasibility spike records a concrete
+portability, footprint or licensing failure.
 
 ## Owner clarification: first SPI includes four extension operations, 2026-12-09
 
