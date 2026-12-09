@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { constants } from "node:fs";
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { basename, isAbsolute, join, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import { env, execPath } from "node:process";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import standalone from "ajv/dist/standalone/index.js";
@@ -18,7 +18,7 @@ const adapterName = "@ef-qualification/candidate-admission";
 
 async function writeProject(directory: string, name: string, dependencies: Record<string, string> = {},
   peerDependencies: Record<string, string> = {}) {
-  await mkdir(directory);
+  await mkdir(directory, { recursive: true });
   await writeFile(join(directory, "package.json"), JSON.stringify({
     name, version: "0.0.0", private: true, type: "module", files: ["output"],
     exports: { ".": { types: "./output/index.d.ts", import: "./output/index.js" },
@@ -94,6 +94,12 @@ export async function qualifyIndependentAuthor(
   retainedCore: string | undefined,
 ) {
   const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
+  const selectArchive = async (built: string) => {
+    if (retainedCore === undefined) return built;
+    const retained = join(dirname(retainedCore), basename(built));
+    assert.deepEqual(await readFile(built), await readFile(retained), "The fresh author fixture must match the retained producer bytes");
+    return retained;
+  };
   const fixtures = join(repository, "tests", "fixtures", "packaged-artifact");
   const contract = join(temporary, "review-contract");
   await writeProject(contract, contractName);
@@ -103,7 +109,7 @@ export async function qualifyIndependentAuthor(
   await compile(compiler, contract, ["index.ts", "candidate-envelope-v2-contract.ts"], false);
   const schema = await readFile(join(repository, "docs", "qualification", "candidate-extension-contribution-v2.schema.json"));
   await writeFile(join(contract, "output", "candidate-envelope.schema.json"), schema);
-  const contractArchive = await pack(pnpm, contract, join(temporary, "contract-archives"));
+  const contractArchive = await selectArchive(await pack(pnpm, contract, join(temporary, "contract-archives")));
   const contractEntries = (await runFile("tar", ["-tzf", contractArchive], { timeout: 30_000 })).stdout;
   assert.ok(contractEntries.includes("package/output/index.d.ts"));
   assert.ok(!contractEntries.includes("review-author") && !contractEntries.includes("review-host"));
@@ -125,7 +131,10 @@ export async function qualifyIndependentAuthor(
     'import { contributions } from "./output/review-declarations.js"; console.log(JSON.stringify(contributions));'],
   { cwd: author, timeout: 30_000 });
   await writeFile(join(author, "output", "contributions.json"), declarations.stdout.trim());
-  const authorArchive = await pack(pnpm, author, join(temporary, "author-archives"));
+  // The emitted implementation has type-only contract imports. Publish a portable
+  // exact peer requirement, never the producer's temporary file: dependency.
+  await writeProject(author, authorName, {}, { [contractName]: "0.0.0" });
+  const authorArchive = await selectArchive(await pack(pnpm, author, join(temporary, "author-archives")));
   // Publish the actual emitted entry extracted from the independently packed archive.
   const source = (await runFile("tar", ["-xOzf", authorArchive, "package/output/index.js"],
     { encoding: "buffer", timeout: 30_000 })).stdout;
@@ -177,7 +186,7 @@ export async function qualifyIndependentAuthor(
     ["point-swapped", [rule, { ...quota, extensionPoint: rule.extensionPoint }], "unknown-required-contract"],
     ["unsupported-operation", [rule, { ...quota, operation: "replace", required: false }], "unsupported-point-operation"],
     ["unknown-required-point", [...contributions, { ...unknown, required: true }], "unknown-required-point"],
-    ["arbitrary-entry", [rule, { ...quota, entry: "unreviewed.js" }], "invalid-candidate-envelope"],
+    ["optional-arbitrary-entry", [...contributions, { ...unknown, entry: "unreviewed.js" }], "invalid-candidate-envelope"],
   ] as const) {
     semanticRefusals.push({ name, request: await publish(name, "b", base.digest, value), reason });
   }
@@ -209,7 +218,7 @@ export async function qualifyIndependentAuthor(
     `export type { CandidateEnvelope, CandidateOperation } from "${contractName}";\n`);
   await compile(compiler, adapter, ["index.ts", "candidate-envelope-v2-contract.ts"], true);
   const schemaProvenance = await writeStandaloneSchema(repository, adapter, schema);
-  const adapterArchive = await pack(pnpm, adapter, join(temporary, "adapter-archives"));
+  const adapterArchive = await selectArchive(await pack(pnpm, adapter, join(temporary, "adapter-archives")));
   await rm(adapter, { recursive: true });
   await installConsumer(repository, host, artifactArchive, typesVersion, join(temporary, "review-adapter-metadata-cache"), pnpm,
     { [contractName]: contractArchive, "@extension-foundation/core": coreArchive, [adapterName]: adapterArchive });

@@ -64,7 +64,12 @@ jobs:
           node tests/qualification/artifact/packed.qualification.ts
       - name: Require identical tested artifacts across runtimes
         shell: bash
-        run: cmp "$EF_QUALIFICATION_ARTIFACT_DIR/extension-foundation-node-artifact-0.0.0.tgz" "$RUNNER_TEMP/ef-qualified-packages-node24/extension-foundation-node-artifact-0.0.0.tgz"
+        run: |
+          set -euo pipefail
+          for archive in extension-foundation-node-artifact-0.0.0.tgz ef-qualification-document-review-contract-0.0.0.tgz ef-qualification-candidate-admission-0.0.0.tgz ef-qualification-document-review-author-0.0.0.tgz; do
+            cmp "$EF_QUALIFICATION_ARTIFACT_DIR/$archive" "$RUNNER_TEMP/ef-qualified-packages-node24/$archive"
+          done
+          cp "$RUNNER_TEMP/ef-qualified-packages-node24/candidate-author-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/candidate-author-journey-node24.json"
       # Separate reviewed steps prevent candidate/test stdout from impersonating proof output.
       - name: Core conformance proof
         if: github.event_name == 'push'
@@ -76,7 +81,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qualified-extension-packages
-          path: ${{ env.EF_QUALIFICATION_ARTIFACT_DIR }}/*.tgz
+          path: |
+            ${{ env.EF_QUALIFICATION_ARTIFACT_DIR }}/*.tgz
+            ${{ env.EF_QUALIFICATION_ARTIFACT_DIR }}/candidate-author-journey.json
+            ${{ env.EF_QUALIFICATION_ARTIFACT_DIR }}/candidate-author-journey-node24.json
           if-no-files-found: error
           retention-days: 30
 

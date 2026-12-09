@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   check:
+    needs: resolver-qualification
+    if: ${{ always() && !cancelled() }}
     permissions:
       contents: read
       actions: read
@@ -24,6 +26,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Require the independent resolver qualification
+        env:
+          RESOLVER_QUALIFICATION_RESULT: ${{ needs.resolver-qualification.result }}
+        run: test "$RESOLVER_QUALIFICATION_RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -39,6 +45,64 @@ jobs:
       - run: pnpm check
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+  resolver-qualification:
+    name: resolver-qualification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: fixtures/pubgrub-wasm-spike
+    env:
+      CARGO_BUILD_JOBS: "1"
+      CARGO_TARGET_DIR: ${{ runner.temp }}/c6a-cargo-target
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/c6a-playwright
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - name: Start fresh qualification outputs
+        run: |
+          rm -rf results artifacts
+          mkdir -p results artifacts
+      - name: Select exact Rust and locked JavaScript tooling
+        run: |
+          rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown
+          test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
+          cargo +1.92.0 --version
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          for (const [name, version] of [["typescript", "7.0.2"], ["playwright", "1.65.1"]]) {
+            assert.equal(JSON.parse(readFileSync(`node_modules/${name}/package.json`, "utf8")).version, version);
+          }
+          NODE
+          test "$(node node_modules/typescript/bin/tsc --version)" = 'Version 7.0.2'
+      - name: Build locked WASM and check the complete strict TypeScript package
+        run: |
+          cargo +1.92.0 build --release --locked --target wasm32-unknown-unknown
+          node ts/build.ts
+          node node_modules/typescript/bin/tsc --project tsconfig.json
+      - name: Install the pinned Chromium headless shell
+        run: node node_modules/playwright/cli.js install chromium --only-shell --with-deps
+      - name: Qualify the actual installed archive in Node and Chromium
+        run: node ts/qualify.ts
+      - name: Retain actual resolver artifacts and results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qualified-private-resolver
+          path: |
+            fixtures/pubgrub-wasm-spike/artifacts/*.tgz
+            fixtures/pubgrub-wasm-spike/results/*.json
+          if-no-files-found: error
+          retention-days: 30
 
   node-26-check:
     # The canonical check already installs and tests the exact pinned Node 26

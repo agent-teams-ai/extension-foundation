@@ -1,0 +1,461 @@
+{
+  "archive": "private-c6a-resolver-spike-0.0.0.tgz",
+  "integrity": "sha512-agIAzX66Jtuy8QBpRn9HJn/GD9Xy50iFC9zW1dCsZIe7THTRFryINk1DhCJn+CsdEJw2zZ5ndl3sDvQqzatC8g==",
+  "archiveSha256": "443da52066b6f7d7fcb8caa475a21be9c980d4e0f823dfb0969285cce49b245b",
+  "runtimeDependencies": [],
+  "isolatedDeclarations": "passed",
+  "node": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "architecture": "x64",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "firstInitializationMs": 0.9956359999999975,
+    "rows": [
+      {
+        "name": "direct-and-transitive",
+        "outcome": "A@1.0.0,D@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "opaque-object-key-identity",
+        "outcome": "__proto__@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "greedy-failure-diamond",
+        "outcome": "A@1.0.0,B@1.0.0,D@1.0.0",
+        "engineCalls": 2,
+        "turns": 7
+      },
+      {
+        "name": "unsatisfiable-diamond",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "fixed-host-pre-pruning",
+        "outcome": "A@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "variable-explicit-peer",
+        "outcome": "A@1.0.0,P@1.0.0",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
+        "name": "peer-must-not-install-provider",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 2
+      },
+      {
+        "name": "prior-transitive-does-not-establish-peer-presence",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 2
+      },
+      {
+        "name": "required-peer-functional-cycle",
+        "outcome": "refused:unsupported-selected-cycle",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "provider-rebinding-needs-allowed-delta",
+        "outcome": "refused:change-set-exceeded",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
+        "name": "explicitly-authorized-provider-rebinding",
+        "outcome": "A@1.0.0,P@1.0.0,Q@1.0.0",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
+        "name": "optional-absence",
+        "outcome": "A@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "optional-present-denied",
+        "outcome": "A@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "optional-present-incompatible",
+        "outcome": "A@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "bundle-only-is-not-functional-edge",
+        "outcome": "A@1.0.0,B@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "extension-point-without-private-import",
+        "outcome": "A@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "unsupported-point-operation",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 2
+      },
+      {
+        "name": "selected-cycle",
+        "outcome": "refused:unsupported-selected-cycle",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "preferred-cycle-is-not-global-unsat",
+        "outcome": "refused:unsupported-selected-cycle",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "lower-acyclic-version-remains-separate-choice",
+        "outcome": "A@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "duplicate-provider",
+        "outcome": "refused:ambiguous-provider",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "unsupported-range",
+        "outcome": "refused:unsupported-range",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "cooperative-turn-stop",
+        "outcome": "refused:budget-exhausted",
+        "engineCalls": 2,
+        "turns": 1
+      },
+      {
+        "name": "turn-budget-outside-wasm-u32",
+        "outcome": "refused:invalid-budget",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "diagnostic-budget-outside-wasm-usize",
+        "outcome": "refused:invalid-budget",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "diagnostic-budget",
+        "outcome": "refused:budget-exhausted",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "candidate-budget",
+        "outcome": "refused:budget-exhausted",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "metadata-byte-budget",
+        "outcome": "refused:budget-exhausted",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "depth-budget",
+        "outcome": "refused:budget-exhausted",
+        "engineCalls": 2,
+        "turns": 7
+      },
+      {
+        "name": "prerelease-not-admitted-by-star",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 2
+      },
+      {
+        "name": "prerelease-explicit-tuple",
+        "outcome": "A@1.2.3-beta.1",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "prerelease-exact",
+        "outcome": "A@1.2.3-beta.1",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "prerelease-stable-precedence",
+        "outcome": "A@1.2.3",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "build-metadata-equal-precedence-refuses",
+        "outcome": "refused:duplicate-precedence",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "target-node-variant",
+        "outcome": "A@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "target-chromium-variant",
+        "outcome": "A@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "same-coordinate-conflicting-digest",
+        "outcome": "refused:duplicate-precedence",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "unchanged-root-and-outside-pin",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "unchanged-root-still-constrains-allowed-D",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
+        "name": "compatible-update-preserves-exact-prior",
+        "outcome": "A@1.1.0,D@1.0.0,Z@1.0.0",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
+        "name": "new-transitive-addition-needs-allowed-delta",
+        "outcome": "refused:change-set-exceeded",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "explicitly-authorized-transitive-addition",
+        "outcome": "A@2.0.0,D@2.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "orphan-removal-is-visible-delta",
+        "outcome": "refused:change-set-exceeded",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "explicit-window-unsat",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "incomplete-page",
+        "outcome": "refused:input-incomplete",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "undeclared-missing-dependency",
+        "outcome": "refused:input-incomplete",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "declared-empty-dependency-window",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "missing-captured-metadata",
+        "outcome": "refused:input-incomplete",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "captured-metadata-mismatch",
+        "outcome": "refused:artifact-metadata-mismatch",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "dependency-only-metadata-tamper",
+        "outcome": "refused:artifact-metadata-mismatch",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "closed-manifest-rejects-extra-key",
+        "outcome": "refused:invalid-release-manifest",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "manifest-rejects-wrong-array-shape",
+        "outcome": "refused:invalid-release-manifest",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "manifest-bounded-encoded-bytes",
+        "outcome": "refused:budget-exhausted",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "manifest-insignificant-whitespace",
+        "outcome": "A@1.0.0,B@1.0.0,D@1.0.0",
+        "engineCalls": 2,
+        "turns": 7
+      },
+      {
+        "name": "metadata-object-key-order",
+        "outcome": "A@1.0.0,B@1.0.0,D@1.0.0",
+        "engineCalls": 2,
+        "turns": 7
+      },
+      {
+        "name": "stale-host-revision",
+        "outcome": "refused:stale-host-revision",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "permission-request-is-not-inherited",
+        "outcome": "A@1.0.0,D@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "frozen-lock-offline-consumption",
+        "outcome": "same-exact-digests",
+        "engineCalls": 0,
+        "turns": 0
+      }
+    ],
+    "benchmarks": [
+      {
+        "candidates": 10,
+        "repetitions": 5,
+        "durationsMs": [
+          0.3210249999999917,
+          0.2550159999999977,
+          0.36859699999999407,
+          0.36873800000000756,
+          0.24303799999999853
+        ],
+        "maxMs": 0.36873800000000756,
+        "turns": [
+          12,
+          12,
+          12,
+          12,
+          12
+        ],
+        "wasmMemoryBytes": 1179648
+      },
+      {
+        "candidates": 100,
+        "repetitions": 5,
+        "durationsMs": [
+          2.988250999999991,
+          1.6791010000000028,
+          2.1833830000000063,
+          1.928096999999994,
+          1.8090059999999966
+        ],
+        "maxMs": 2.988250999999991,
+        "turns": [
+          12,
+          12,
+          12,
+          12,
+          12
+        ],
+        "wasmMemoryBytes": 1179648
+      },
+      {
+        "candidates": 1000,
+        "repetitions": 5,
+        "durationsMs": [
+          16.258955999999984,
+          17.93741700000001,
+          12.828918000000016,
+          12.309421999999984,
+          11.656963999999988
+        ],
+        "maxMs": 17.93741700000001,
+        "turns": [
+          12,
+          12,
+          12,
+          12,
+          12
+        ],
+        "wasmMemoryBytes": 1310720
+      }
+    ],
+    "conflict": {
+      "candidates": 20,
+      "constraints": 80,
+      "durationMs": 8.004188999999997,
+      "turns": 30,
+      "diagnosticCount": 54,
+      "wasmMemoryBytes": 1310720
+    },
+    "actualWasmCalls": 98,
+    "workerPositive": {
+      "actualResultAccepted": 1,
+      "originalReplyDiscardedAfterClose": 1,
+      "marker": 2
+    },
+    "workerStop": {
+      "declaredDeadlineMs": 1,
+      "observedStopMs": 2.341903000000002,
+      "exitCode": 1,
+      "engineEntered": true,
+      "engineReturned": false,
+      "resultAccepted": 0,
+      "marker": 1
+    },
+    "privateExportRejected": true,
+    "memory": {
+      "rss": 90542080,
+      "heapTotal": 20500480,
+      "heapUsed": 8793664,
+      "external": 5502073,
+      "arrayBuffers": 393678
+    }
+  },
+  "browser": {
+    "status": "not-run",
+    "reason": "browser execution is separately required"
+  }
+}

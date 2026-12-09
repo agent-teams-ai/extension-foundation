@@ -1,0 +1,339 @@
+{
+  "node": "v24.22.3",
+  "initializationMs": 2.9636599999999476,
+  "actualWasmCalls": 83,
+  "rows": [
+    {
+      "name": "direct-and-transitive",
+      "outcome": "A@1.0.0,D@1.0.0",
+      "engineCalls": 2,
+      "turns": 4
+    },
+    {
+      "name": "greedy-failure-diamond",
+      "outcome": "A@1.0.0,B@1.0.0,D@1.0.0",
+      "engineCalls": 2,
+      "turns": 7
+    },
+    {
+      "name": "unsatisfiable-diamond",
+      "outcome": "refused:unsatisfiable",
+      "engineCalls": 2,
+      "turns": 4
+    },
+    {
+      "name": "fixed-host-pre-pruning",
+      "outcome": "A@1.0.0",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "variable-explicit-peer",
+      "outcome": "A@1.0.0,P@1.0.0",
+      "engineCalls": 2,
+      "turns": 5
+    },
+    {
+      "name": "peer-must-not-install-provider",
+      "outcome": "refused:unsatisfiable",
+      "engineCalls": 2,
+      "turns": 2
+    },
+    {
+      "name": "optional-absence",
+      "outcome": "A@1.0.0",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "optional-present-denied",
+      "outcome": "A@1.0.0",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "optional-present-incompatible",
+      "outcome": "A@1.0.0",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "bundle-only-is-not-functional-edge",
+      "outcome": "A@1.0.0,B@1.0.0",
+      "engineCalls": 2,
+      "turns": 4
+    },
+    {
+      "name": "extension-point-without-private-import",
+      "outcome": "A@1.0.0",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "unsupported-point-operation",
+      "outcome": "refused:unsatisfiable",
+      "engineCalls": 2,
+      "turns": 2
+    },
+    {
+      "name": "selected-cycle",
+      "outcome": "refused:unsupported-selected-cycle",
+      "engineCalls": 2,
+      "turns": 4
+    },
+    {
+      "name": "preferred-cycle-is-not-global-unsat",
+      "outcome": "refused:unsupported-selected-cycle",
+      "engineCalls": 2,
+      "turns": 4
+    },
+    {
+      "name": "lower-acyclic-version-remains-separate-choice",
+      "outcome": "A@1.0.0",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "duplicate-provider",
+      "outcome": "refused:ambiguous-provider",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "unsupported-range",
+      "outcome": "refused:unsupported-range",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "cooperative-turn-stop",
+      "outcome": "refused:budget-exhausted",
+      "engineCalls": 2,
+      "turns": 1
+    },
+    {
+      "name": "diagnostic-budget",
+      "outcome": "refused:budget-exhausted",
+      "engineCalls": 2,
+      "turns": 4
+    },
+    {
+      "name": "candidate-budget",
+      "outcome": "refused:budget-exhausted",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "metadata-byte-budget",
+      "outcome": "refused:budget-exhausted",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "depth-budget",
+      "outcome": "refused:budget-exhausted",
+      "engineCalls": 2,
+      "turns": 7
+    },
+    {
+      "name": "prerelease-not-admitted-by-star",
+      "outcome": "refused:unsatisfiable",
+      "engineCalls": 2,
+      "turns": 2
+    },
+    {
+      "name": "prerelease-explicit-tuple",
+      "outcome": "A@1.2.3-beta.1",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "prerelease-exact",
+      "outcome": "A@1.2.3-beta.1",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "prerelease-stable-precedence",
+      "outcome": "A@1.2.3",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "build-metadata-equal-precedence-refuses",
+      "outcome": "refused:duplicate-precedence",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "target-node-variant",
+      "outcome": "A@1.0.0",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "target-chromium-variant",
+      "outcome": "A@1.0.0",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "same-coordinate-conflicting-digest",
+      "outcome": "refused:duplicate-precedence",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "unchanged-root-and-outside-pin",
+      "outcome": "refused:unsatisfiable",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "unchanged-root-still-constrains-allowed-D",
+      "outcome": "refused:unsatisfiable",
+      "engineCalls": 2,
+      "turns": 5
+    },
+    {
+      "name": "compatible-update-preserves-exact-prior",
+      "outcome": "A@1.1.0,D@1.0.0,Z@1.0.0",
+      "engineCalls": 2,
+      "turns": 5
+    },
+    {
+      "name": "new-transitive-addition-needs-allowed-delta",
+      "outcome": "refused:change-set-exceeded",
+      "engineCalls": 2,
+      "turns": 4
+    },
+    {
+      "name": "explicitly-authorized-transitive-addition",
+      "outcome": "A@2.0.0,D@2.0.0",
+      "engineCalls": 2,
+      "turns": 4
+    },
+    {
+      "name": "orphan-removal-is-visible-delta",
+      "outcome": "refused:change-set-exceeded",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "explicit-window-unsat",
+      "outcome": "refused:unsatisfiable",
+      "engineCalls": 2,
+      "turns": 4
+    },
+    {
+      "name": "incomplete-page",
+      "outcome": "refused:input-incomplete",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "undeclared-missing-dependency",
+      "outcome": "refused:input-incomplete",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "declared-empty-dependency-window",
+      "outcome": "refused:unsatisfiable",
+      "engineCalls": 2,
+      "turns": 3
+    },
+    {
+      "name": "missing-captured-metadata",
+      "outcome": "refused:input-incomplete",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "captured-metadata-mismatch",
+      "outcome": "refused:artifact-metadata-mismatch",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "stale-host-revision",
+      "outcome": "refused:stale-host-revision",
+      "engineCalls": 0,
+      "turns": 0
+    },
+    {
+      "name": "permission-request-is-not-inherited",
+      "outcome": "A@1.0.0,D@1.0.0",
+      "engineCalls": 2,
+      "turns": 4
+    },
+    {
+      "name": "frozen-lock-offline-consumption",
+      "outcome": "same-exact-digests",
+      "engineCalls": 0,
+      "turns": 0
+    }
+  ],
+  "benchmarks": [
+    {
+      "count": 10,
+      "repetitions": 5,
+      "durationsMs": [
+        0.6416000000000395,
+        0.32754499999998643,
+        0.47179300000004787,
+        0.5541880000000674,
+        0.6049150000000054
+      ],
+      "maxMs": 0.6416000000000395,
+      "turns": [
+        12,
+        12,
+        12,
+        12,
+        12
+      ],
+      "wasmMemoryBytes": 1179648
+    },
+    {
+      "count": 100,
+      "repetitions": 5,
+      "durationsMs": [
+        4.034950000000094,
+        1.933181999999988,
+        2.709696999999892,
+        1.6644560000000865,
+        1.4976540000000114
+      ],
+      "maxMs": 4.034950000000094,
+      "turns": [
+        12,
+        12,
+        12,
+        12,
+        12
+      ],
+      "wasmMemoryBytes": 1179648
+    },
+    {
+      "count": 1000,
+      "repetitions": 5,
+      "durationsMs": [
+        62.678069999999934,
+        34.93405900000005,
+        76.434395,
+        95.34012499999994,
+        10.721406999999886
+      ],
+      "maxMs": 95.34012499999994,
+      "turns": [
+        12,
+        12,
+        12,
+        12,
+        12
+      ],
+      "wasmMemoryBytes": 1310720
+    }
+  ]
+}

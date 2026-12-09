@@ -1,0 +1,15 @@
+Private C6a feasibility experiment, not an admitted public dependency.
+
+PubGrub 0.4.0 and version-ranges 0.1.4:
+https://github.com/pubgrub-rs/pubgrub/tree/65355b4a1192c5a0fadb81f301e6dea713ae78d8
+License: MPL-2.0; exact license is in LICENSE.pubgrub.
+The unchanged upstream sources are available at that immutable source revision.
+The wrapper's complete Rust source and exact Cargo.lock are included here.
+
+npm semver 7.8.5 is bundled from the exact package-lock.json input.
+https://github.com/npm/node-semver
+License: ISC; exact notice is in LICENSE.semver.
+
+Rust standard library and transitive crates keep their upstream licenses.
+Cargo.lock identifies every exact linked crate. This experiment does not make
+a distribution or product admission decision for a consumer.

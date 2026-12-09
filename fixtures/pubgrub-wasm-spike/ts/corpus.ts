@@ -1,0 +1,207 @@
+import type { Engine } from "./engine.ts";
+import { releaseManifest } from "./planner.ts";
+import type { PlannerInput, PlanResult, Release, Requirement } from "./model.ts";
+
+const requirement = (id: string, range = "*"): Requirement => ({ id, range });
+/** Synthetic catalog identities, not a claim of signed OCI artifact verification. */
+function release(id: string, version: string, serial: number, extra: Partial<Release> = {}): Release {
+  return { publisher: "fixture", id, version, target: "node", digest: "sha256:" + serial.toString(16).padStart(64, "0"),
+    requires: [], host: [], peers: [], optional: [], provides: [], extensions: [], permissions: [], ...extra };
+}
+function input(releases: readonly Release[], roots: readonly Requirement[], extra: Partial<PlannerInput> = {}): PlannerInput {
+  const plugins = [...new Set(releases.map(value => value.id))];
+  return { snapshot: "catalog/closed-1", window: "explicit-listed-releases", complete: true, plugins, releases,
+    manifests: Object.fromEntries(releases.map(value => [value.digest, releaseManifest(value)])),
+    scope: "host/fixture", target: "node", expectedRevision: "revision/1", hostRevision: "revision/1", roots,
+    bundles: [], capabilities: [], peerBindings: {}, points: [], denied: [], changes: { add: plugins, replace: [], remove: [] },
+    limits: { bytes: 2_097_152, candidates: 1_000, packages: 1_000, edges: 5_000, depth: 128, turns: 20_000, diagnostics: 256 }, ...extra };
+}
+function demand(condition: boolean, name: string): void { if (!condition) { throw new Error(name); } }
+const versions = (result: PlanResult): string => result.status === "planned" ? result.entries.map(value => value.id + "@" + value.version).join(",") : "refused:" + result.reason;
+function entry(value: Release) { return { publisher: value.publisher, id: value.id, version: value.version, target: value.target, digest: value.digest }; }
+export interface Scenario { readonly name: string; readonly input: PlannerInput; readonly expected: string;
+  readonly check?: (result: PlanResult) => void }
+
+export function scenarios(): readonly Scenario[] {
+  const d1 = release("D", "1.0.0", 1); const d2 = release("D", "2.0.0", 2);
+  const a1 = release("A", "1.0.0", 3, { requires: [requirement("D", "^1")] });
+  const a2 = release("A", "2.0.0", 4, { requires: [requirement("D", "^2")] });
+  const b = release("B", "1.0.0", 5, { requires: [requirement("D", "^1")] });
+  const diamond = input([a2, b, d1, a1, d2], [requirement("A"), requirement("B", "1.0.0")]);
+  const noOptional = release("A", "1.0.0", 6, { optional: [requirement("optional/api", "^1")] });
+  const peer1 = release("P", "1.0.0", 7, { provides: [{ id: "peer/api", version: "1.0.0" }] });
+  const peer2 = release("P", "2.0.0", 8, { provides: [{ id: "peer/api", version: "2.0.0" }] });
+  const needsPeer1 = release("A", "1.0.0", 9, { peers: [requirement("peer/api", "^1")] });
+  const needsPeer2 = release("A", "2.0.0", 10, { peers: [requirement("peer/api", "^2")] });
+  const z = release("Z", "1.0.0", 11, { requires: [requirement("D", "^1")] });
+  const prior = { target: "node", scope: "host/fixture", entries: [a1, d1, z].map(entry) };
+  const cyclicA = release("A", "2.0.0", 12, { requires: [requirement("B", "1.0.0")] });
+  const acyclicA = release("A", "1.0.0", 13);
+  const cyclicB = release("B", "1.0.0", 14, { requires: [requirement("A", "^2")] });
+  const initial = release("A", "1.0.0", 15);
+  const addition = input([initial, a2, d2], [requirement("A", "2.0.0")], {
+    prior: { target: "node", scope: "host/fixture", entries: [entry(initial)] }, changes: { add: [], replace: ["A"], remove: [] } });
+  const pr1 = release("A", "1.2.3-beta.1", 16); const pr2 = release("A", "1.3.0-beta.1", 17);
+  const stable = release("A", "1.2.3", 18);
+  const permissioned = release("A", "1.0.0", 19, { requires: [requirement("D", "1.0.0")], permissions: ["document/read"] });
+  const otherPeer = release("Q", "1.0.0", 32, { provides: [{ id: "peer/api", version: "1.0.0" }] });
+  const peerUpdate = input([needsPeer1, peer1, otherPeer], [requirement("A"), requirement("P"), requirement("Q")], {
+    peerBindings: { "peer/api": ["Q"] }, prior: { target: "node", scope: "host/fixture", entries: [needsPeer1, peer1, otherPeer].map(entry),
+      peerBindings: { "peer/api": ["P"] } }, changes: { add: [], replace: [], remove: [] } });
+  return [
+    { name: "direct-and-transitive", input: input([a1, d1, d2], [requirement("A", "1.0.0")]), expected: "A@1.0.0,D@1.0.0" },
+    { name: "opaque-object-key-identity", input: input([release("__proto__", "1.0.0", 32)], [requirement("__proto__")]), expected: "__proto__@1.0.0" },
+    { name: "greedy-failure-diamond", input: diamond, expected: "A@1.0.0,B@1.0.0,D@1.0.0" },
+    { name: "unsatisfiable-diamond", input: { ...diamond, roots: [requirement("A", "2.0.0"), requirement("B", "1.0.0")] },
+      expected: "refused:unsatisfiable", check: result => {
+        demand(result.status === "refused" && result.details.some(value => value.includes('"id":"A","version":"2.0.0"') && value.includes('"range":"^2"'))
+          && result.details.some(value => value.includes('"id":"B"') && value.includes('"range":"^1"')), "independent-causal-diamond");
+        demand(!JSON.stringify(result).includes('"ranks"'), "private-ranks-never-escape");
+      } },
+    { name: "fixed-host-pre-pruning", input: input([
+      release("A", "2.0.0", 20, { host: [requirement("Host/api", "^2")] }),
+      release("A", "1.0.0", 21, { host: [requirement("Host/api", "^1")] })], [requirement("A")],
+    { capabilities: [{ id: "Host/api", version: "1.5.0" }] }), expected: "A@1.0.0" },
+    { name: "variable-explicit-peer", input: input([needsPeer2, needsPeer1, peer2, peer1], [requirement("A"), requirement("P", "1.0.0")],
+      { peerBindings: { "peer/api": ["P"] } }), expected: "A@1.0.0,P@1.0.0" },
+    { name: "peer-must-not-install-provider", input: input([needsPeer1, peer1], [requirement("A")],
+      { peerBindings: { "peer/api": ["P"] } }), expected: "refused:unsatisfiable", check: result =>
+      demand(result.status === "refused" && result.details.some(value => value.includes("missing-peer:peer/api")), "missing-peer-explicit") },
+    { name: "prior-transitive-does-not-establish-peer-presence", input: input([needsPeer1, peer1], [requirement("A")], {
+      peerBindings: { "peer/api": ["P"] }, prior: { target: "node", scope: "host/fixture", entries: [entry(peer1)] } }), expected: "refused:unsatisfiable" },
+    { name: "required-peer-functional-cycle", input: input([needsPeer1, release("P", "1.0.0", 31, {
+      provides: [{ id: "peer/api", version: "1.0.0" }], requires: [requirement("A")] })], [requirement("A"), requirement("P")],
+    { peerBindings: { "peer/api": ["P"] } }), expected: "refused:unsupported-selected-cycle" },
+    { name: "provider-rebinding-needs-allowed-delta", input: peerUpdate, expected: "refused:change-set-exceeded" },
+    { name: "explicitly-authorized-provider-rebinding", input: { ...peerUpdate, changes: { ...peerUpdate.changes, rebind: ["peer/api"] } },
+      expected: "A@1.0.0,P@1.0.0,Q@1.0.0", check: result => demand(result.status === "planned" && result.delta.length === 1
+        && result.delta[0]?.action === "rebind" && result.delta[0].id === "peer/api", "exact-binding-delta") },
+    { name: "optional-absence", input: input([noOptional, peer1], [requirement("A")]), expected: "A@1.0.0", check: result =>
+      demand(result.status === "planned" && result.optional[0]?.status === "absent" && result.entries.length === 1, "optional-does-not-install") },
+    { name: "optional-present-denied", input: input([noOptional], [requirement("A")], {
+      capabilities: [{ id: "optional/api", version: "1.0.0" }], denied: ["optional/api"] }), expected: "A@1.0.0", check: result =>
+      demand(result.status === "planned" && result.optional[0]?.status === "denied", "denied-is-not-absence") },
+    { name: "optional-present-incompatible", input: input([noOptional], [requirement("A")], {
+      capabilities: [{ id: "optional/api", version: "2.0.0" }] }), expected: "A@1.0.0", check: result =>
+      demand(result.status === "planned" && result.optional[0]?.status === "incompatible", "incompatible-is-not-absence") },
+    { name: "bundle-only-is-not-functional-edge", input: input([initial, release("B", "1.0.0", 22, { requires: [requirement("A")] })], [],
+      { bundles: [{ id: "chosen-set", roots: [requirement("A"), requirement("B")] }] }), expected: "A@1.0.0,B@1.0.0" },
+    { name: "extension-point-without-private-import", input: input([release("A", "1.0.0", 23, {
+      extensions: [{ point: "public/review", revision: 1, operation: "add" }] })], [requirement("A")], {
+      points: [{ id: "public/review", revision: 1, operations: ["add"] }] }), expected: "A@1.0.0" },
+    { name: "unsupported-point-operation", input: input([release("A", "1.0.0", 24, {
+      extensions: [{ point: "public/review", revision: 1, operation: "replace" }] })], [requirement("A")], {
+      points: [{ id: "public/review", revision: 1, operations: ["add"] }] }), expected: "refused:unsatisfiable" },
+    { name: "selected-cycle", input: input([cyclicA, cyclicB], [requirement("A")]), expected: "refused:unsupported-selected-cycle" },
+    { name: "preferred-cycle-is-not-global-unsat", input: input([acyclicA, cyclicA, cyclicB], [requirement("A")]), expected: "refused:unsupported-selected-cycle" },
+    { name: "lower-acyclic-version-remains-separate-choice", input: input([acyclicA, cyclicA, cyclicB], [requirement("A", "1.0.0")]), expected: "A@1.0.0" },
+    { name: "duplicate-provider", input: input([needsPeer1, peer1], [requirement("A"), requirement("P")], {
+      peerBindings: { "peer/api": ["P", "P"] } }), expected: "refused:ambiguous-provider" },
+    { name: "unsupported-range", input: input([initial], [requirement("A", "workspace:*")]), expected: "refused:unsupported-range" },
+    { name: "cooperative-turn-stop", input: { ...diamond, limits: { ...diamond.limits, turns: 0 } }, expected: "refused:budget-exhausted" },
+    { name: "turn-budget-outside-wasm-u32", input: { ...diamond, limits: { ...diamond.limits, turns: 4_294_967_296 } }, expected: "refused:invalid-budget" },
+    { name: "diagnostic-budget-outside-wasm-usize", input: { ...diamond, limits: { ...diamond.limits, diagnostics: 4_294_967_296 } }, expected: "refused:invalid-budget" },
+    { name: "diagnostic-budget", input: { ...diamond, roots: [requirement("A", "2.0.0"), requirement("B")],
+      limits: { ...diamond.limits, diagnostics: 0 } }, expected: "refused:budget-exhausted" },
+    { name: "candidate-budget", input: { ...diamond, limits: { ...diamond.limits, candidates: 1 } }, expected: "refused:budget-exhausted" },
+    { name: "metadata-byte-budget", input: { ...diamond, limits: { ...diamond.limits, bytes: 1 } }, expected: "refused:budget-exhausted" },
+    { name: "depth-budget", input: { ...diamond, limits: { ...diamond.limits, depth: 1 } }, expected: "refused:budget-exhausted" },
+    { name: "prerelease-not-admitted-by-star", input: input([pr1, pr2], [requirement("A")]), expected: "refused:unsatisfiable" },
+    { name: "prerelease-explicit-tuple", input: input([pr1, pr2], [requirement("A", ">=1.2.3-beta.1 <2.0.0")]), expected: "A@1.2.3-beta.1" },
+    { name: "prerelease-exact", input: input([pr1, pr2, stable], [requirement("A", "1.2.3-beta.1")]), expected: "A@1.2.3-beta.1" },
+    { name: "prerelease-stable-precedence", input: input([pr1, pr2, stable], [requirement("A", "^1.2.3-beta.1")]), expected: "A@1.2.3" },
+    { name: "build-metadata-equal-precedence-refuses", input: input([release("A", "1.0.0+one", 25), release("A", "1.0.0+two", 26)], [requirement("A")]),
+      expected: "refused:duplicate-precedence" },
+    { name: "target-node-variant", input: input([initial, release("A", "1.0.0", 27, { target: "chromium" })], [requirement("A")]), expected: "A@1.0.0",
+      check: result => demand(result.status === "planned" && result.entries[0]?.digest === initial.digest, "exact-node-variant") },
+    { name: "target-chromium-variant", input: input([initial, release("A", "1.0.0", 27, { target: "chromium" })], [requirement("A")], { target: "chromium" }),
+      expected: "A@1.0.0", check: result => demand(result.status === "planned" && result.entries[0]?.digest !== initial.digest, "exact-chromium-variant") },
+    { name: "same-coordinate-conflicting-digest", input: input([initial, release("A", "1.0.0", 28)], [requirement("A")]), expected: "refused:duplicate-precedence" },
+    { name: "unchanged-root-and-outside-pin", input: input([a1, a2, d1, d2, z], [requirement("A", "2.0.0"), requirement("Z")], {
+      prior, changes: { add: [], replace: ["A"], remove: [] } }), expected: "refused:unsatisfiable" },
+    { name: "unchanged-root-still-constrains-allowed-D", input: input([a1, a2, d1, d2, z], [requirement("A", "2.0.0"), requirement("Z")], {
+      prior, changes: { add: [], replace: ["A", "D"], remove: [] } }), expected: "refused:unsatisfiable" },
+    { name: "compatible-update-preserves-exact-prior", input: input([a1, d1, z, release("A", "1.1.0", 29, { requires: [requirement("D", "^1")] })],
+      [requirement("A", "1.1.0"), requirement("Z")], { prior, changes: { add: [], replace: ["A"], remove: [] } }), expected: "A@1.1.0,D@1.0.0,Z@1.0.0",
+      check: result => demand(result.status === "planned" && result.entries.find(value => value.id === "D")?.digest === d1.digest
+        && result.delta.length === 1 && result.delta[0]?.id === "A", "exact-allowed-update") },
+    { name: "new-transitive-addition-needs-allowed-delta", input: addition, expected: "refused:change-set-exceeded" },
+    { name: "explicitly-authorized-transitive-addition", input: { ...addition, changes: { add: ["D"], replace: ["A"], remove: [] } }, expected: "A@2.0.0,D@2.0.0" },
+    { name: "orphan-removal-is-visible-delta", input: input([release("A", "2.0.0", 30), d1], [requirement("A")], {
+      prior: { target: "node", scope: "host/fixture", entries: [a1, d1].map(entry) }, changes: { add: [], replace: ["A"], remove: [] } }), expected: "refused:change-set-exceeded" },
+    { name: "explicit-window-unsat", input: input([a2, d2, b], [requirement("A"), requirement("B")], { window: "only-A2-and-D2" }), expected: "refused:unsatisfiable" },
+    { name: "incomplete-page", input: { ...diamond, complete: false }, expected: "refused:input-incomplete" },
+    { name: "undeclared-missing-dependency", input: input([a1], [requirement("A")]), expected: "refused:input-incomplete" },
+    { name: "declared-empty-dependency-window", input: input([a1], [requirement("A")], { plugins: ["A", "D"] }), expected: "refused:unsatisfiable" },
+    { name: "missing-captured-metadata", input: { ...diamond, manifests: {} }, expected: "refused:input-incomplete" },
+    { name: "captured-metadata-mismatch", input: { ...diamond, manifests: { ...diamond.manifests, [a1.digest]: releaseManifest(a2) } }, expected: "refused:artifact-metadata-mismatch" },
+    { name: "dependency-only-metadata-tamper", input: { ...diamond, manifests: { ...diamond.manifests, [a1.digest]:
+      '{"publisher":"fixture","id":"A","version":"1.0.0","target":"node","requires":[{"id":"D","range":"^2"}],"host":[],"peers":[],"optional":[],"provides":[],"extensions":[],"permissions":[]}' } },
+    expected: "refused:artifact-metadata-mismatch" },
+    { name: "closed-manifest-rejects-extra-key", input: { ...diamond, manifests: { ...diamond.manifests, [a1.digest]:
+      releaseManifest(a1).replace('"publisher":', '"unexpected":true,"publisher":') } }, expected: "refused:invalid-release-manifest" },
+    { name: "manifest-rejects-wrong-array-shape", input: { ...diamond, manifests: { ...diamond.manifests, [a1.digest]:
+      releaseManifest(a1).replace('"host":[]', '"host":"untyped"') } }, expected: "refused:invalid-release-manifest" },
+    { name: "manifest-bounded-encoded-bytes", input: { ...diamond, manifests: { ...diamond.manifests, [a1.digest]:
+      " ".repeat(65_537) + releaseManifest(a1) } }, expected: "refused:budget-exhausted" },
+    { name: "manifest-insignificant-whitespace", input: { ...diamond, manifests: { ...diamond.manifests, [a1.digest]:
+      "\n " + releaseManifest(a1) + " \n" } }, expected: "A@1.0.0,B@1.0.0,D@1.0.0" },
+    { name: "metadata-object-key-order", input: { ...diamond,
+      roots: diamond.roots.map(value => ({ range: value.range, id: value.id })),
+      releases: diamond.releases.map(value => ({ ...value, requires: value.requires.map(required => ({ range: required.range, id: required.id })) })) },
+      expected: "A@1.0.0,B@1.0.0,D@1.0.0" },
+    { name: "stale-host-revision", input: { ...diamond, hostRevision: "revision/2" }, expected: "refused:stale-host-revision" },
+    { name: "permission-request-is-not-inherited", input: input([permissioned, d1], [requirement("A")]), expected: "A@1.0.0,D@1.0.0",
+      check: result => demand(result.status === "planned" && !result.canonical.includes("document/read") && !result.canonical.includes('"grants"'), "no-transitive-grants") },
+  ];
+}
+
+export function runCorpus(engine: Engine, plan: (input: PlannerInput, engine: Engine) => PlanResult) {
+  const rows: { readonly name: string; readonly outcome: string; readonly engineCalls: number; readonly turns: number }[] = [];
+  for (const scenario of scenarios()) {
+    const before = engine.calls();
+    const result = plan(scenario.input, engine);
+    demand(versions(result) === scenario.expected, scenario.name + ": expected " + scenario.expected + ", got " + versions(result));
+    scenario.check?.(result);
+    const permuted: PlannerInput = { ...scenario.input, plugins: [...scenario.input.plugins].reverse(), roots: [...scenario.input.roots].reverse(),
+      releases: [...scenario.input.releases].reverse().map(value => ({ ...value, requires: [...value.requires].reverse(), peers: [...value.peers].reverse() })) };
+    const repeated = plan(permuted, engine);
+    demand(result.status === repeated.status && (result.status === "planned" && repeated.status === "planned" ? result.canonical === repeated.canonical
+      : result.status === "refused" && repeated.status === "refused" && result.reason === repeated.reason
+        && JSON.stringify(result.details) === JSON.stringify(repeated.details)), scenario.name + ": deterministic lock/refusal");
+    rows.push({ name: scenario.name, outcome: versions(result), engineCalls: engine.calls() - before, turns: result.turns });
+  }
+  const unchanged = scenarios().find(value => value.name === "direct-and-transitive");
+  if (unchanged === undefined) { throw new Error("missing-lock-stability-case"); }
+  const planned = plan(unchanged.input, engine);
+  demand(planned.status === "planned", "lock-created-before-catalog-changed");
+  if (planned.status === "planned") {
+    const original = planned.canonical;
+    const laterCatalog = plan({ ...unchanged.input, snapshot: "catalog/changed", releases: [] }, engine);
+    demand(planned.canonical === original && laterCatalog.status === "refused", "catalog-does-not-mutate-lock");
+    const calls = engine.calls();
+    const offlineDigests = planned.entries.map(value => value.digest);
+    demand(offlineDigests.length === 2 && engine.calls() === calls, "locked-consumer-no-resolve");
+    let frozen = false;
+    try { Object.defineProperty(planned.entries[0], "digest", { value: "mutated" }); } catch { frozen = true; }
+    demand(frozen, "immutable-lock-entry");
+    rows.push({ name: "frozen-lock-offline-consumption", outcome: "same-exact-digests", engineCalls: 0, turns: 0 });
+  }
+  return rows;
+}
+
+export function benchmarkInput(count: 10 | 100 | 1000): PlannerInput {
+  const releases = Array.from({ length: count }, (_, index) => release("P" + String(index % 10).padStart(2, "0"),
+    String(Math.floor(index / 10) + 1) + ".0.0", 100 + index));
+  return input(releases, Array.from({ length: 10 }, (_, index) => requirement("P" + String(index).padStart(2, "0"))));
+}
+
+/** Finite conflict-heavy engine input: more explicitly selected providers than usable versions. */
+export function conflictInput(pigeons: number, holes: number): PlannerInput {
+  const names = Array.from({ length: pigeons }, (_, index) => "P" + String(index).padStart(2, "0"));
+  const releases = names.flatMap((name, index) => Array.from({ length: holes }, (_, color) => release(name, String(color + 1) + ".0.0",
+    10_000 + index * holes + color, { requires: names.filter(value => value !== name).map(value => requirement(value,
+      "<" + String(color + 1) + ".0.0 || >" + String(color + 1) + ".0.0")) })));
+  const request = input(releases, names.map(name => requirement(name)));
+  return { ...request, limits: { ...request.limits, turns: 1_000_000, diagnostics: 2_048 } };
+}

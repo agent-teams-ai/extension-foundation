@@ -6,7 +6,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:706ea7a9030f3ef216203fd289cf4499b505e31163034a92125fe20e89b03b73",
+      "workflowSha256": "sha256:e16b5ee8ff4984edfe97be108063851cfa74cea0f0a5aecce7b1a77dc5c09490",
       "jobName": "package-conformance",
       "stepName": "Core conformance proof",
       "allowedEvents": [
@@ -63,7 +63,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:706ea7a9030f3ef216203fd289cf4499b505e31163034a92125fe20e89b03b73",
+      "workflowSha256": "sha256:e16b5ee8ff4984edfe97be108063851cfa74cea0f0a5aecce7b1a77dc5c09490",
       "jobName": "package-conformance",
       "stepName": "Artifact conformance proof",
       "allowedEvents": [

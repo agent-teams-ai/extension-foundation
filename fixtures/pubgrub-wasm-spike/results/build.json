@@ -1,0 +1,35 @@
+{
+  "wasmBytes": 247079,
+  "wasmGzipBytes": 96264,
+  "glueBytes": 92300,
+  "glueGzipBytes": 17778,
+  "wasmSha256": "567d6c130e454a047d0c8dc4e33de680f68e194bed83814231d335270134458e",
+  "glueSha256": "0ca50c1f8695dbb52b82d3ffc690f17a00d427b1caa472aa9d94426e98c155fb",
+  "imports": [],
+  "exports": [
+    {
+      "name": "memory",
+      "kind": "memory"
+    },
+    {
+      "name": "allocate",
+      "kind": "function"
+    },
+    {
+      "name": "deallocate",
+      "kind": "function"
+    },
+    {
+      "name": "solve_json",
+      "kind": "function"
+    },
+    {
+      "name": "__data_end",
+      "kind": "global"
+    },
+    {
+      "name": "__heap_base",
+      "kind": "global"
+    }
+  ]
+}
