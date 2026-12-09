@@ -66,7 +66,6 @@ These pins identify the source reviewed for this design; they are not adoption
 pins for product dependencies. Re-read the exact consumer-approved revisions
 before implementing an adapter or changing a package dependency.
 
-
 | Repository / source | Existing responsibility | Reuse boundary / missing part |
 | --- | --- | --- |
 | EF `packages/core/.../contributions` | Inert bounded carrier, exact owner-contract revision matching, required rejection and optional omission | Current private v1 carrier does not encode Add/Observe/Decorate/Replace operation semantics, dependency resolution, installation or grants. Preserve ADR-0016; do not mutate its admitted carrier in place |
