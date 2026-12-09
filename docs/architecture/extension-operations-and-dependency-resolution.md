@@ -289,7 +289,13 @@ revision are not yet a released contract.
 The schema validates the envelope only. The extension-point owner supplies
 the payload schema and semantic validator. JSON Schema validation does not
 establish publisher trust, artifact integrity, compatibility admission,
-permission grants, or executable safety. A future accepted schema release
+permission grants, or executable safety. The `required` flag is contribution-level
+admission semantics: it does not declare the target slot's cardinality or
+required/default status, select a provider, or authorize an operation. The
+extension-point owner declares slot cardinality and default behavior separately.
+If an optional Replace candidate is omitted, the Host retains an explicitly
+selected compatible default/current provider or refuses when no valid provider
+is selected; it never falls back to installation order. A future accepted schema release
 must pin its canonical bytes, fixtures and compatibility policy through the
 existing Engineering Foundation schema-release mechanisms.
 
