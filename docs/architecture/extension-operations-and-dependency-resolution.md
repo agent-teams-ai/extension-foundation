@@ -373,13 +373,15 @@ The contract must specify:
 
 **Recommended first contract:** an explicit continuation `next` bound to the
 same selected generation and operation. The continuation may be invoked at
-most once. By default it must be invoked exactly once. A short-circuit result
-is permitted only when the extension-point owner explicitly declares that
-short-circuiting is part of the operation's semantics (for example, a cache
-that can prove the result is semantically equivalent). A decorator cannot
-call `next` twice to duplicate a side effect, keep `next` for later use,
-retry an unknown effect under a new operation identity, or retain the old
-generation after its admitted operation ends.
+most once. By default it must be invoked exactly once, and its returned
+promise must be awaited/returned as part of the decorator's own completion;
+detached `next` work is forbidden. A short-circuit result is permitted only
+when the extension-point owner explicitly declares that short-circuiting is
+part of the operation's semantics (for example, a cache that can prove the
+result is semantically equivalent). A decorator cannot call `next` twice to
+duplicate a side effect, keep `next` for later use, retry an unknown effect
+under a new operation identity, or retain the old generation after its
+admitted operation ends.
 
 The owner chooses an explicit deterministic chain. Do not use arbitrary
 numeric priority or install order as an implicit winner. A useful first policy
