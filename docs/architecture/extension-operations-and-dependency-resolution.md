@@ -932,12 +932,12 @@ External primary sources:
 - [Yarn Core package](https://www.npmjs.com/package/@yarnpkg/core)
 - [pnpm resolver package](https://www.npmjs.com/package/@pnpm/resolve-dependencies)
 - [PubGrub solver design](https://dart.googlesource.com/pub.git/%2B/f27dcfdb/doc/solver.md)
-- [Rust PubGrub implementation](https://github.com/pubgrub-rs/pubgrub/tree/4ae728d1d23bed9ceeacffc9d34987b90cfd096d)
-- [PubGrub Cargo manifest and dependencies](https://github.com/pubgrub-rs/pubgrub/blob/4ae728d1d23bed9ceeacffc9d34987b90cfd096d/Cargo.toml)
-- [semver-pubgrub Cargo manifest](https://github.com/pubgrub-rs/semver-pubgrub/blob/3d9acec60ce5ac4626b714d900a1ddfb511fb7d4/Cargo.toml)
+- [Rust PubGrub implementation](https://github.com/pubgrub-rs/pubgrub/tree/65355b4a1192c5a0fadb81f301e6dea713ae78d8)
+- [PubGrub Cargo manifest and dependencies](https://github.com/pubgrub-rs/pubgrub/blob/65355b4a1192c5a0fadb81f301e6dea713ae78d8/Cargo.toml)
+- [semver-pubgrub Cargo manifest](https://github.com/pubgrub-rs/semver-pubgrub/blob/6451217ccc1a384ef93e0943504d06c1dc0a8705/Cargo.toml)
 - [Rust PubGrub DependencyProvider API](https://docs.rs/pubgrub/latest/pubgrub/trait.DependencyProvider.html)
-- [PubGrub DependencyProvider source, including cancellation hook](https://github.com/pubgrub-rs/pubgrub/blob/4ae728d1d23bed9ceeacffc9d34987b90cfd096d/src/solver.rs)
-- [PubGrub upstream CI matrix](https://github.com/pubgrub-rs/pubgrub/blob/4ae728d1d23bed9ceeacffc9d34987b90cfd096d/.github/workflows/ci.yml)
+- [PubGrub DependencyProvider source, including cancellation hook](https://github.com/pubgrub-rs/pubgrub/blob/65355b4a1192c5a0fadb81f301e6dea713ae78d8/src/solver.rs)
+- [PubGrub upstream CI matrix](https://github.com/pubgrub-rs/pubgrub/blob/65355b4a1192c5a0fadb81f301e6dea713ae78d8/.github/workflows/ci.yml)
 - [Buf breaking-change categories](https://buf.build/docs/breaking/rules/)
 
 The research supports explicit small extension points, strict package identity,
