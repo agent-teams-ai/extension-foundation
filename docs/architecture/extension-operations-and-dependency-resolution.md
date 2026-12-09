@@ -150,6 +150,41 @@ state migration, cleanup, rollback, offline behavior and public-SPI admission
 remain unresolved there. The proposals in this EF document refine neutral
 contracts; they do not silently resolve those product decisions.
 
+### Product Host integration cost is separate from the neutral contract cost
+
+OD-043's [Orchestrator-dependent implementation cards](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/e53033ba354cb7d312a15e2d409695b46f641e01/docs/open-decisions/OD-043-extension-lifecycle-catalog-and-hot-update.md#orchestrator-dependent-implementation-cards)
+estimate the product-owned integration beyond the shared EF/GM/LMU mechanisms.
+These are conditional planning bands at confidence 3/10, not executed LOC or
+release evidence:
+
+| Product-owned slice | Production LOC | Test LOC | Responsibility |
+| --- | ---: | ---: | --- |
+| O2 invocation/lifetime mapping | 150–350 | 500–900 | Installed facade, generation affinity, nested/await work and original cleanup/debt |
+| O3 authority/CAS/attempt receipts | 1,000–1,800 | 1,600–3,000 | Durable scoped heads, expected-revision mutation, receiver fences and same-attempt reconciliation |
+| O4 installation/state custody | 900–1,600 | 1,400–2,400 | Durable artifact/contribution records, enablement, staged references, disable/remove and restart recovery |
+| O5 EF/LMU mapping | 250–600 | 700–1,200 | Thin verified-closure to candidate/attempt adapter; no copied verifier or update engine |
+| O6 role integration | 300–700 | 900–1,800 | Existing role transport, replica/version-skew and lost-reply recovery |
+| O7 Browser/Desktop integration | 250–600 | 700–1,400 | Actual browser realm, selected native shell/OS, versioned IPC and stale/denied-call handling |
+| O8 untrusted execution integration | 250–650 | 800–1,600 | Existing executor/broker boundary, denied file/network/IPC, quotas, crashes and observed physical stop |
+| O9 operator readiness/recovery | 200–500 | 500–900 | Truthful desired/selected/useful/unknown/debt/retention status and authoritative resynchronization |
+| **Conditional O2–O9 subtotal** | **3,300–6,800** | **7,100–13,200** | **45–90 engineer-days; confidence 3/10** |
+
+This subtotal excludes the common F0–F7 foundation, generated/vendor/docs code,
+missing upstream mechanisms, new role substrate, packaging/deployment,
+shared IAM, frontend renderer and fleet rollout. It assumes the actual existing
+role/executor/native substrates are available; if not, their owners must
+separately identify and estimate the missing mechanisms. The earlier first
+single-owner O3/O4 profile estimate of 1,400–2,400 production LOC and
+2,200–4,000 test LOC is a different overlapping scope, not an extra amount to
+add to this table.
+
+These product estimates are not part of the EF neutral dependency-resolver
+estimate. For the EF-side bounded model, the reusable-resolver path remains
+1,000–1,900 production LOC and 1,750–3,050 test LOC across the artifact-lock,
+Add/Observe/Decorate/Replace contract/conformance and thin Host adapter slices;
+the conditional PubGrub-WASM variant is 1,150–2,000 production LOC and
+1,800–3,050 test LOC. Do not present either EF estimate as the total cost of a
+production plugin platform, and do not sum alternative resolver budgets.
 
 | Repository / source | Existing responsibility | Reuse boundary / missing part |
 | --- | --- | --- |
