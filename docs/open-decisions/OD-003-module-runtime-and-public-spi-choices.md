@@ -895,7 +895,7 @@ below are proposals for the next decision packet, not silently accepted API.
   fleet rollout without a demonstrated consumer and separate acceptance.
 
 The full execution order and exit criteria live in
-[Contract-first execution programme](../architecture/plugin-delivery-plan.md#contract-first-execution-programme-2026-12-08).
+[Contract-first execution programme](../architecture/plugin-delivery-plan.md#contract-first-execution-programme-2026-12-09).
 Historical open-choice text below remains preserved as decision history; this
 register is the current navigation and status summary.
 
@@ -935,10 +935,11 @@ bundle and extension relationships as distinct relations. Do not duplicate
 Get Modular's module graph or LMU's lifecycle coordinator. The greedy-failure
 dependency diamond must be solved correctly if transitive ranges are promised.
 
-The proposed bounded implementation estimate is 710–1,180 handwritten
-production LOC and 1,120–1,750 test LOC for the artifact planner. A full
-PubGrub-class solver is not approved or required at this stage. Reconsider
-only if real metadata and scale tests show the bounded approach is inadequate.
+The current source-backed estimate is 250–600 production LOC and 500–1,000
+test LOC for the artifact metadata + exact-lock adapter, assuming a reusable
+resolver fits. A custom solver is not approved or required at this stage.
+Reconsider only after the Yarn/pnpm compatibility spike records why existing
+engines cannot satisfy the artifact/Host model.
 
 ## Owner clarification: first SPI includes four extension operations, 2026-12-09
 
