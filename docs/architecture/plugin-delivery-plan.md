@@ -156,7 +156,14 @@ OCI artifact and Host/peer semantics.
 | Add / Observe / Decorate / Replace contract semantics and conformance | 500–850 | 800–1,300 |
 | Artifact metadata + exact lock adapter, assuming reusable resolver | 250–600 | 500–1,000 |
 | Invocation facade integration beyond existing LMU behavior | 250–450 | 450–750 |
-| **Combined bounded slice** | **1,000–1,900** | **1,750–3,050** |
+| **Combined bounded slice with reusable resolver** | **1,000–1,900** | **1,750–3,050** |
+
+A conditional PubGrub-WASM implementation would instead budget the
+dependency solver adapter at 400–700 production LOC and 550–1,000 test LOC
+(estimate confidence 3/10 before the WASM build/packed-consumer spike). With
+that option, the combined bounded slice is provisionally 1,150–2,000 production
+LOC and 1,800–3,050 test LOC. This is an alternative to, not an addition on top
+of, the 250–600 reusable-resolver adapter. Do not budget both.
 
 These estimates exclude existing EF verified-artifact code, npm `semver`,
 OCI/ORAS/Cosign, GM composition, LMU invocation/update logic, product grants,
