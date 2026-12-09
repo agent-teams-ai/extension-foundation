@@ -210,11 +210,13 @@ neutral model's 150–350 LOC thin Host adapter allowance; do not add those two
 lines until the exact owning source files and responsibilities are mapped.
 
 These product estimates are not part of the EF neutral dependency-resolver
-estimate. For the EF-side bounded model, the reusable-resolver path remains
-1,000–1,900 production LOC and 1,750–3,050 test LOC across the artifact-lock,
-Add/Observe/Decorate/Replace contract/conformance and thin Host adapter slices;
-the conditional PubGrub-WASM variant is 1,200–2,110 production LOC and
-2,150–3,650 test LOC. Do not present either EF estimate as the total cost of a
+estimate. The earlier EF whole-slice model was 1,000–1,900 production LOC and
+1,750–3,050 test LOC with a ready reusable resolver, or 1,200–2,110 production
+LOC and 2,150–3,650 test LOC for the conditional PubGrub-WASM option. The
+[remaining-work table](plugin-delivery-plan.md#execution-lanes-remaining-cost-and-delivery)
+now accounts explicitly for retained EF/LMU evidence and estimates the
+conditional remaining implementation at 830–1,610 production/integration LOC
+and 1,730–3,140 TEST/fixture LOC, confidence 4/10 overall and 3/10 for C3. Do not present either EF estimate as the total cost of a
 production plugin platform, and do not sum alternative resolver budgets.
 
 | Repository / source | Existing responsibility | Reuse boundary / missing part |
@@ -370,7 +372,7 @@ ordering, a Decorate chain, provider selection or real module-loading evidence.
 The existing verified-artifact suite owns actual evaluation witnesses.
 
 The TEST Host omits an unsupported optional point/revision only after full
-inert and structural validation. An unsupported operation on a known point
+inert and structural validation. An unsupported operation on a known supported point revision
 always refuses, even when optional. Those are explicit candidate Host policies,
 not an accepted public SPI. Its 65,536-byte encoded limit is local transport
 policy; the technical wrapper consumes part of the existing core metadata
@@ -570,8 +572,10 @@ registered descendants when completing their parent. A fresh facade call
 selects the current generation, so the trusted delivery adapter must match
 the queued subscription identity against the Host's admitted registration and
 its generation against `context.generationId` before calling the subscriber
-or disclosing its payload. A pre-dispatch
-head observation alone does not close that race. Reuse the public invocation
+or disclosing its payload. Repeat those checks and current disclosure authority
+after any asynchronous preparation; the selected in-process receiver performs
+its final check and payload handoff with no intervening await or untrusted
+callback. A pre-dispatch head observation alone does not close that race. Reuse the public invocation
 boundary; do not expose an internal expected-generation entry for this fixture.
 
 Queue bounds and execution capacity are separate limits. The Host must define
@@ -933,9 +937,13 @@ If the WASM spike passes, the narrow implementation can be:
 6. The Host supplies explicit provider bindings; the solver does not choose
    authority or install peers. Filter candidates incompatible with fixed Host
    capabilities before solving, retaining their refusal reasons. For a peer
-   supplied by an already authorized variable artifact provider, map its
+   supplied by an explicitly selected variable artifact provider, map its
    compatible candidate ranks into the same constraint problem, preserving
-   peer relation provenance. If the selected adapter cannot express this,
+   peer relation provenance. The first profile requires that provider's artifact
+   to be explicitly requested/pinned independently of the peer edge; a solver
+   dependency edge must not install it transitively as a side effect. Conditional
+   provider presence needs its own encoding proof or an unsupported refusal.
+   If the selected adapter cannot express this,
    refuse the unsupported profile. Do not choose a version and merely reject
    it afterwards when a compatible lower version exists, or add an outer
    homemade backtracking loop. Optional absence adds no root; bundles expand
@@ -1285,6 +1293,197 @@ HTTP middleware framework or another lifecycle coordinator is not.
 The [Foundation generated-SDK reference](https://github.com/agent-teams-ai/engineering-foundation/blob/89a71d547d4e11f3f06f37ae44e3503b0906991e/docs/reference/sdk-generation.md)
 and [package manifest](https://github.com/agent-teams-ai/engineering-foundation/blob/89a71d547d4e11f3f06f37ae44e3503b0906991e/packages/engineering-foundation/package.json)
 support the available/adopted tooling distinction in section 6.
+
+### Bounded planning models, 2026-12-09
+
+These small independent models were executed for this plan review, not added
+as another production runtime or qualification framework. The sources below
+retain the exact reasoning experiment after its temporary directory is gone.
+They are not a solver, installed plugin, LMU integration or native resource
+proof. Both passed strict TypeScript 7.0.2 and executed on Node 24.22.3;
+the dependency model used the existing installed npm-semver 7.8.5 bytes.
+
+**Reproduction:** use an EF checkout directory named `extension-foundation`.
+Create a separate sibling directory, for example `plugin-plan-models`, containing
+`package.json` with `{"private":true,"type":"module"}`. Save the following blocks as
+`candidate-model.ts` and `observe-contract-discriminators.ts`. The dependency
+model deliberately locates the recorded installed semver bytes relative to that
+checkout and checks their version; if unavailable, report the prerequisite
+instead of downloading a floating package.
+
+From that disposable directory, use the actual qualified Node and the
+checkout's TS 7.0.2 compiler:
+
+```sh
+../extension-foundation/node_modules/.bin/tsc --noEmit --strict --noUncheckedIndexedAccess --exactOptionalPropertyTypes --noImplicitOverride --noFallthroughCasesInSwitch --verbatimModuleSyntax --target ES2024 --lib ES2024 --module ESNext --moduleResolution Bundler --types node --typeRoots ../extension-foundation/node_modules/@types candidate-model.ts observe-contract-discriminators.ts
+node candidate-model.ts
+node --input-type=module -e 'import("./observe-contract-discriminators.ts").then(m => console.log(JSON.stringify(m.runObserveContractDiscriminators(), null, 2)))'
+```
+
+The first model reports `postSelection.accepted=false` and exactly
+`fixedHostPruning.candidates=["1.0.0"]`, four explicit range cases and zero
+precedence difference between target-named build metadata variants. Target
+identity must therefore remain separate from SemVer precedence.
+
+```ts
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
+// A bounded counterexample, not a dependency solver or a WASM build.
+// Use existing installed bytes without installing or changing any dependency.
+const require = createRequire(import.meta.url);
+const packageRoot = "../extension-foundation/node_modules/.pnpm/semver@7.8.5/node_modules/semver";
+const semver: unknown = require(packageRoot);
+const manifest: unknown = require(`${packageRoot}/package.json`);
+assert.ok(typeof semver === "object" && semver !== null);
+assert.ok(typeof manifest === "object" && manifest !== null && "version" in manifest);
+assert.equal(manifest.version, "7.8.5");
+
+function satisfies(version: string, range: string): boolean {
+  assert.ok(typeof semver === "object" && semver !== null && "satisfies" in semver);
+  assert.ok(typeof semver.satisfies === "function");
+  const value: unknown = Reflect.apply(semver.satisfies, undefined, [version, range]);
+  assert.equal(typeof value, "boolean");
+  return value === true;
+}
+
+function compare(a: string, b: string): number {
+  assert.ok(typeof semver === "object" && semver !== null && "compare" in semver);
+  assert.ok(typeof semver.compare === "function");
+  const value: unknown = Reflect.apply(semver.compare, undefined, [a, b]);
+  assert.ok(typeof value === "number");
+  return value;
+}
+
+const fixedHostApi = "1.5.0";
+const versions = [
+  { version: "1.0.0", requiredHostApi: "^1.0.0" },
+  { version: "2.0.0", requiredHostApi: "^2.0.0" },
+];
+const artifactCandidates = versions
+  .filter((candidate) => satisfies(candidate.version, "*"))
+  .sort((a, b) => compare(b.version, a.version));
+assert.deepEqual(artifactCandidates.map((candidate) => candidate.version), ["2.0.0", "1.0.0"]);
+const preferred = artifactCandidates[0];
+assert.ok(preferred !== undefined);
+const postSelectionAccepted = satisfies(fixedHostApi, preferred.requiredHostApi);
+const compatibleCandidates = artifactCandidates.filter((candidate) => satisfies(fixedHostApi, candidate.requiredHostApi));
+assert.equal(postSelectionAccepted, false);
+assert.deepEqual(compatibleCandidates.map((candidate) => candidate.version), ["1.0.0"]);
+
+const semanticVectors = [
+  { version: "1.3.0-beta.1", range: "^1.2.3", expected: false },
+  { version: "1.2.4", range: "^1.2.3", expected: true },
+  { version: "1.3.0-beta.2", range: ">=1.3.0-beta.1 <2.0.0", expected: true },
+  { version: "1.4.0-beta.1", range: ">=1.3.0-beta.1 <2.0.0", expected: false },
+];
+for (const vector of semanticVectors) assert.equal(satisfies(vector.version, vector.range), vector.expected);
+assert.equal(compare("1.0.0+node", "1.0.0+browser"), 0);
+
+const report = {
+  scope: "npm-semver candidate eligibility counterexample only; no resolver, WASM build, runtime admission or product qualification",
+  runtime: process.version,
+  semverVersion: manifest.version,
+  fixedHostApi,
+  artifactCandidates,
+  postSelection: { chosen: preferred.version, accepted: postSelectionAccepted },
+  fixedHostPruning: { candidates: compatibleCandidates.map((candidate) => candidate.version), expected: ["1.0.0"] },
+  semanticVectors,
+  buildMetadataPrecedenceCompare: compare("1.0.0+node", "1.0.0+browser"),
+  status: "passed",
+};
+writeFileSync(new URL("./result.json", import.meta.url), `${JSON.stringify(report, null, 2)}\n`);
+process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+```
+
+The second model limits its own loop to 64 steps so the bad policy cannot run
+forever. Without origin filtering it observes 64 callbacks, maximum queue one,
+zero drops and one pending event; with filtering it settles after one callback.
+The stale-activation comparison accepts under name/generation alone and
+refuses under exact activation identity. These expected outcomes expose the
+contract gaps; they are not a production solution or a native timing benchmark.
+
+```ts
+/** Finite planning models. These do not implement or qualify an Observe runtime. */
+interface Event {
+  readonly origin: "protected-call" | "observer-delivery";
+  readonly sequence: number;
+}
+interface FeedbackResult {
+  readonly callbacks: number;
+  readonly dropped: number;
+  readonly maximumQueued: number;
+  readonly pending: number;
+  readonly quiescent: boolean;
+}
+
+export function probeBoundedFeedback(suppressDeliveryEvents: boolean): FeedbackResult {
+  const queue: Event[] = [];
+  let callbacks = 0;
+  let dropped = 0;
+  let maximumQueued = 0;
+  function admit(event: Event): void {
+    if (suppressDeliveryEvents && event.origin === "observer-delivery") return;
+    if (queue.length === 1) dropped++;
+    else queue.push(event);
+    maximumQueued = Math.max(maximumQueued, queue.length);
+  }
+  admit({ origin: "protected-call", sequence: 1 });
+  // The fixed step limit observes the unfiltered cycle without running forever.
+  while (queue.length > 0 && callbacks < 64) {
+    queue.shift();
+    callbacks++;
+    admit({ origin: "observer-delivery", sequence: callbacks + 1 });
+  }
+  return { callbacks, dropped, maximumQueued, pending: queue.length, quiescent: queue.length === 0 };
+}
+
+interface SubscriptionIdentity {
+  readonly subscriptionId: string;
+  readonly generationId: string;
+  readonly activation: number;
+}
+interface SubscriptionState extends SubscriptionIdentity { readonly enabled: boolean }
+
+function sameNameAndGeneration(queued: SubscriptionIdentity, current: SubscriptionState): boolean {
+  return current.enabled && queued.subscriptionId === current.subscriptionId
+    && queued.generationId === current.generationId;
+}
+
+export function probeStaleActivation() {
+  // The drain selected this event before disable but has not disclosed it.
+  const queued: SubscriptionIdentity = { subscriptionId: "s", generationId: "A", activation: 1 };
+  const disabled: SubscriptionState = { ...queued, enabled: false };
+  const enabledAgain: SubscriptionState = { ...disabled, enabled: true, activation: disabled.activation + 1 };
+  const identityOnly = sameNameAndGeneration(queued, enabledAgain);
+  const exactActivation = identityOnly && queued.activation === enabledAgain.activation;
+  return { identityOnly, exactActivation };
+}
+
+function require(condition: boolean, message: string): void {
+  if (!condition) throw new Error(message);
+}
+
+export function runObserveContractDiscriminators() {
+  const plain = probeBoundedFeedback(false);
+  const filtered = probeBoundedFeedback(true);
+  require(!plain.quiescent && plain.callbacks === 64 && plain.maximumQueued === 1
+    && plain.dropped === 0 && plain.pending === 1, "one-slot queue alone does not stop feedback");
+  require(filtered.quiescent && filtered.callbacks === 1 && filtered.pending === 0,
+    "delivery-origin suppression makes this finite source quiescent");
+  const staleActivation = probeStaleActivation();
+  require(staleActivation.identityOnly && !staleActivation.exactActivation,
+    "new activation must not receive old scheduled delivery");
+  return { boundedFeedback: { plain, filtered }, staleActivation,
+    scope: "bounded scheduling/identity discriminator; not LMU/native/runtime qualification" };
+}
+```
+
+The Observe model source SHA-256 is
+`88bf005b06e0e37eef9d910548d30f9ca220e053742a717d907e164654c48e4b`.
+Do not turn a rerun of these models into a new mandatory CI gate. The actual
+operation and solver claims still require the plan's installed/native corpus.
 
 ### Comparative findings: reuse semantics, not whole frameworks
 

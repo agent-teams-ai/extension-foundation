@@ -904,7 +904,8 @@ prove only their stated consumer/runtime scope.
 - Multi-version side-by-side installation, general marketplace federation or
   fleet rollout without a demonstrated consumer and separate acceptance.
 
-The full execution order and exit criteria live in
+The full execution order, allowed paths, retained/remaining evidence, bounded
+spikes, estimates and ten-pass review record live in
 [Contract-first execution programme](../architecture/plugin-delivery-plan.md#contract-first-execution-programme-2026-12-09).
 Historical open-choice text below remains preserved as decision history; this
 register is the current navigation and status summary.
