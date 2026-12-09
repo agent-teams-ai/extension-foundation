@@ -1249,9 +1249,11 @@ distinct relation types. In particular:
 - an extension relationship targets a public extension point and declares
   whether it adds, decorates or replaces a supported slot.
 
-Prefer add-only contributions for the first useful public profile. Decoration
-and replacement are powerful but should be opt-in contracts with deterministic
-order/cardinality and explicit Host selection. Do not promise arbitrary
+Add remains the first broad contribution profile, but this does not defer the
+contract model: Add, Observe, Decorate and Replace are all in the first
+vocabulary. Each owner-defined extension point opts into its supported subset;
+Decorate and Replace are opt-in behaviors with deterministic ordering,
+cardinality and explicit Host selection. Do not promise arbitrary
 monkey-patching, class inheritance from private code or mutable global
 interception.
 
@@ -1269,8 +1271,10 @@ interception.
 1. Prove one required dependency and one optional capability dependency.
 2. Prove a plugin contributes to another plugin's public extension point
    without depending on private implementation classes.
-3. Prove add, and only if a real consumer needs it, one explicitly declared
-   decorator or replaceable-single-provider slot.
+3. Qualify Add, Observe, Decorate and Replace with separate discriminating
+   fixtures in the first reference Host; each owner-defined extension point
+   explicitly opts into its supported subset. Production use remains subject
+   to the separate owner and runtime-profile admission gates.
 4. Resolve exact artifact digests from author-declared compatibility ranges;
    reject cycles, incompatible transitive constraints and unsupported contract
    revisions before executable evaluation.
@@ -1282,10 +1286,13 @@ interception.
 
 The first implementation should reuse the existing GM graph, EF artifact
 admission and LMU update fixtures. No second dependency solver or runtime
-registry is authorized. The exact manifest field names, SemVer policy, bundle
-semantics, multi-version support and whether decorate/replace belong in the
-first public contract remain unresolved until the independent fixture results
-and an owner decision are recorded.
+registry is authorized. The exact manifest field names, SemVer policy, bundle semantics and
+multi-version support remain unresolved until the independent fixture results
+and owner decisions are recorded. The earlier question of whether Decorate and
+Replace belong in the first public contract was superseded by the owner
+clarification dated 2026-12-09: all four operations are in the first contract
+vocabulary and first reference-Host qualification; per-point support and
+production admission remain explicit.
 
 ## Owner-requested package manager reuse and customization review, 2026-11-30
 
@@ -1335,9 +1342,9 @@ not a first-party trust bypass.
 | --- | --- | --- |
 | Configure | Declarative configuration | Supported |
 | Add | Typed contribution to an owner-published slot | First public customization operation |
-| Observe | Read-only lifecycle/telemetry hook | Only where needed; cannot suppress effects |
-| Decorate | Typed transforming pipeline | Opt-in later, explicit ordering/errors/cancellation |
-| Replace | Owner-declared replaceable singleton | Opt-in later, Host explicitly selects one |
+| Observe | Read-only lifecycle/telemetry hook | First contract vocabulary; owner opt-in where useful; cannot suppress effects |
+| Decorate | Typed transforming pipeline | First contract vocabulary; owner opt-in per point; typed continuation and explicit ordering/errors/cancellation |
+| Replace | Owner-declared replaceable singleton | First contract vocabulary; owner opt-in per point; Host explicitly selects one |
 | Custom UI | Arbitrary renderer contribution | Separate isolated UI profile |
 
 Any publisher may use a public extension point subject to the same artifact,
@@ -1368,8 +1375,11 @@ Owner choices still to accept:
 
 1. The first runtime lock is one version per plugin identity per Host scope
    (recommended) or explicitly supports side-by-side versions.
-2. The first public customization profile is Configure + Add, with read-only
-   Observe only where needed (recommended), or includes Decorate/Replace now.
+2. The first public contract vocabulary includes Add, Observe, Decorate and
+   Replace. Each extension point opts into a supported subset; the first
+   reference Host qualifies each operation separately. Configure + Add remains
+   the first broad authoring profile, with Observe/Decorate/Replace support
+   admitted only where the owner and runtime profile qualify it.
 3. A compatibility range is resolved once to exact OCI digests (recommended);
    no runtime re-resolution.
 4. TUF is a later threat-driven addition, not a prerequisite to start the first
