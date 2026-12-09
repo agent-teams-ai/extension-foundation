@@ -283,63 +283,13 @@ payload contracts:
 
 ### Candidate JSON Schema (draft, not published)
 
-The closed outer envelope can be schema-validated independently of each
-owner's payload schema. This is a review artifact only; its URI, limits and
-revision are not yet a released contract.
-
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-teams:extension-contribution-envelope:2",
-  "title": "Extension Contribution Envelope v2",
-  "type": "object",
-  "additionalProperties": false,
-  "required": [
-    "schemaVersion",
-    "id",
-    "extensionPoint",
-    "contract",
-    "operation",
-    "required",
-    "payload"
-  ],
-  "properties": {
-    "schemaVersion": { "const": 2 },
-    "id": {
-      "type": "string",
-      "maxLength": 128,
-      "pattern": "^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)*$"
-    },
-    "extensionPoint": { "$ref": "#/$defs/contractReference" },
-    "contract": { "$ref": "#/$defs/contractReference" },
-    "operation": {
-      "enum": ["add", "observe", "decorate", "replace"]
-    },
-    "required": { "type": "boolean" },
-    "payload": {}
-  },
-  "$defs": {
-    "contractReference": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["id", "revision"],
-      "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 128,
-          "pattern": "^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)+$"
-        },
-        "revision": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 9007199254740991
-        }
-      }
-    }
-  }
-}
-```
+The machine-readable [candidate JSON Schema](../qualification/candidate-extension-contribution-v2.schema.json)
+and [structural conformance vectors](../qualification/candidate-extension-contribution-v2.vectors.json)
+are committed as review artifacts. Their URI, limits, revision and operation
+semantics are not an accepted or released contract. The vectors qualify the
+outer envelope only; owner-specific payload validation, compatibility,
+trust/admission, grants, provider selection and execution require separate
+owner-owned tests.
 
 The schema validates the envelope only. The extension-point owner supplies
 the payload schema and semantic validator. JSON Schema validation does not
@@ -354,8 +304,11 @@ is selected; it never falls back to installation order. A future accepted schema
 must pin its canonical bytes, fixtures and compatibility policy through the
 existing Engineering Foundation schema-release mechanisms.
 
-The candidate schema must not let payload data smuggle in an executable path,
-ambient service name, permission grant, arbitrary command, or ordering
+The outer envelope has no executable-entrypoint, ambient-service, permission,
+command or ordering-priority field. Because the neutral schema deliberately
+leaves `payload` owner-defined, the owning extension-point schema and trusted
+validator must reject any domain payload that attempts to smuggle executable
+paths, ambient service lookup, product grants, arbitrary commands or implicit
 priority. Executable entrypoints and loader bindings are separately verified
 and admitted against the exact artifact digest.
 
