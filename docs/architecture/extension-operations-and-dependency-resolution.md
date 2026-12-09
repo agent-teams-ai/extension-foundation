@@ -543,6 +543,41 @@ Host bindings. Reuse a solver only if a focused spike proves that its public
 API and dependency closure fit these semantics without importing its package
 manager's installation authority.
 
+### Resolver compatibility spike and stop rule
+
+The spike is a disposable experiment, not a new package, runtime dependency or
+second roadmap. Use one metadata provider backed by a fixed in-memory snapshot;
+disable network, scripts, filesystem reification and lockfile writes.
+
+The same input corpus must be run against Yarn Core and pnpm:
+
+1. one direct exact dependency and one transitive range dependency;
+2. the greedy-failure diamond (newest candidate fails, lower candidate solves);
+3. an unsatisfiable diamond with a useful causal explanation;
+4. one Host/peer capability requirement that must not install an artifact;
+5. one optional capability absent, and one present-but-denied case;
+6. a bundle-only relationship that creates no functional dependency;
+7. one extension relationship that binds a public extension point but creates
+   no dependency on the target's private implementation;
+8. a cycle, duplicate provider, unsupported range and exhausted budget;
+9. input permutation and repeated run produce byte-identical canonical locks;
+10. a post-plan catalog change does not mutate the original lock or cause a
+    runtime registry lookup.
+
+**Pass condition:** the engine's supported public API can produce the required
+candidate set and conflict outcome from the authenticated snapshot without
+importing package installation, filesystem reification, network discovery,
+script execution or mutable global project state into the product runtime.
+The adapter must map the solver's output to our own immutable lock; solver
+internal types never cross the boundary.
+
+**Stop rule:** if one engine passes all discriminators with an acceptable
+dependency closure and operational footprint, select that engine behind a
+private adapter and do not implement another solver. If neither passes, record
+the exact failed discriminators, package closure and measured adapter cost.
+Only then present the bounded Host-owned solver as an explicit owner decision.
+No custom solver is implied by a failed spike.
+
 ### Solver options and recommendation
 
 | Option | Reuse / cost | Verdict |
