@@ -178,7 +178,9 @@ role/executor/native substrates are available; if not, their owners must
 separately identify and estimate the missing mechanisms. The earlier first
 single-owner O3/O4 profile estimate of 1,400–2,400 production LOC and
 2,200–4,000 test LOC is a different overlapping scope, not an extra amount to
-add to this table.
+add to this table. O5's product-side 250–600 LOC adapter also overlaps the EF
+neutral model's 150–350 LOC thin Host adapter allowance; do not add those two
+lines until the exact owning source files and responsibilities are mapped.
 
 These product estimates are not part of the EF neutral dependency-resolver
 estimate. For the EF-side bounded model, the reusable-resolver path remains
