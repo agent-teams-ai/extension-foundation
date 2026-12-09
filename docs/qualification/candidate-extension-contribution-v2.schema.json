@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-teams:extension-contribution-envelope:2",
+  "title": "Extension Contribution Envelope v2 (candidate)",
+  "description": "Candidate-only envelope. Not a released or exported public SPI. Payload semantics and validation remain with the owning extension-point contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "extensionPoint",
+    "contract",
+    "operation",
+    "required",
+    "payload"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "id": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)*$"
+    },
+    "extensionPoint": {
+      "$ref": "#/$defs/contractReference"
+    },
+    "contract": {
+      "$ref": "#/$defs/contractReference"
+    },
+    "operation": {
+      "enum": [
+        "add",
+        "observe",
+        "decorate",
+        "replace"
+      ]
+    },
+    "required": {
+      "type": "boolean"
+    },
+    "payload": {}
+  },
+  "$defs": {
+    "contractReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)+$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      }
+    }
+  }
+}
