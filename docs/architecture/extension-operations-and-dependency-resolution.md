@@ -605,9 +605,15 @@ If the WASM spike passes, the narrow implementation can be:
    explicit degraded selections; they do not silently weaken required
    constraints. Bundles and extension relationships remain outside the
    artifact requirement graph.
+7. The Host supplies a bounded cancellation/deadline callback through
+   PubGrub's `DependencyProvider.should_cancel`. Map it to a typed
+   `cancelled` or `budget-exhausted` result; never return a partial lock.
+   The callback is checked during solving, but the Host must still enforce an
+   outer wall-clock deadline and discard late results if WASM execution cannot
+   be preempted synchronously.
 
-This uses PubGrub's generic `DependencyProvider` and conflict derivation
-without adopting pnpm's installer. The core Rust crate is small compared with
+This uses PubGrub's generic `DependencyProvider`, `should_cancel` hook and
+conflict derivation without adopting pnpm's installer. The core Rust crate is small compared with
 the pnpm resolver stack, has no registry/filesystem dependency in its solver
 API, requires Rust 1.92+, and is MPL-2.0. The separate
 `semver-pubgrub` helper is also MPL-2.0 and currently declares a Git branch
@@ -870,6 +876,8 @@ External primary sources:
 - [PubGrub Cargo manifest and dependencies](https://github.com/pubgrub-rs/pubgrub/blob/4ae728d1d23bed9ceeacffc9d34987b90cfd096d/Cargo.toml)
 - [semver-pubgrub Cargo manifest](https://github.com/pubgrub-rs/semver-pubgrub/blob/3d9acec60ce5ac4626b714d900a1ddfb511fb7d4/Cargo.toml)
 - [Rust PubGrub DependencyProvider API](https://docs.rs/pubgrub/latest/pubgrub/trait.DependencyProvider.html)
+- [PubGrub DependencyProvider source, including cancellation hook](https://github.com/pubgrub-rs/pubgrub/blob/4ae728d1d23bed9ceeacffc9d34987b90cfd096d/src/solver.rs)
+- [PubGrub upstream CI matrix](https://github.com/pubgrub-rs/pubgrub/blob/4ae728d1d23bed9ceeacffc9d34987b90cfd096d/.github/workflows/ci.yml)
 - [Buf breaking-change categories](https://buf.build/docs/breaking/rules/)
 
 The research supports explicit small extension points, strict package identity,
