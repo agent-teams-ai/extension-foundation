@@ -73,7 +73,7 @@ which dependencies and extension relationships are supported; how effects are
 authorized; what lifecycle/update guarantees are actually available; and how
 unsupported combinations fail before execution.
 
-Preserve the owner vision: plugins are reusable, headless by default, authorable
+Preserve the owner vision: plugins are reusable, headless by default, easy to author
 by humans and agents, installable and manageable across applications, and may
 eventually contribute tools, skills, UI, workers and private state. These are
 open-ended typed contributions, not a closed list of categories. Built-in
@@ -154,9 +154,9 @@ OCI artifact and Host/peer semantics.
 | Slice | Production | Tests |
 | --- | ---: | ---: |
 | Add / Observe / Decorate / Replace contract semantics and conformance | 500–850 | 800–1,300 |
-| Artifact dependency planner and canonical lock | 710–1,180 | 1,120–1,750 |
+| Artifact metadata + exact lock adapter, assuming reusable resolver | 250–600 | 500–1,000 |
 | Invocation facade integration beyond existing LMU behavior | 250–450 | 450–750 |
-| **Combined bounded slice** | **1,460–2,480** | **2,370–3,800** |
+| **Combined bounded slice** | **1,000–1,900** | **1,750–3,050** |
 
 These estimates exclude existing EF verified-artifact code, npm `semver`,
 OCI/ORAS/Cosign, GM composition, LMU invocation/update logic, product grants,
