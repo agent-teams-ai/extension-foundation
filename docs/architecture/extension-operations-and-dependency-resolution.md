@@ -278,6 +278,7 @@ removal is normally unnecessary during ordinary operation: the Host
 publishes a new admitted generation without the removed contribution.
 
 ### 2.2 Observe — read-only observation
+
 **Telemetry comparison:** OpenTelemetry's JavaScript `SpanProcessor` is a
 useful precedent for lifecycle hooks, but not a drop-in plugin Observe bus.
 Its `onStart`/`onEnd` callbacks are synchronous; the OpenTelemetry
@@ -289,7 +290,6 @@ authority or delivery engine for plugin observers. See the
 [JS SpanProcessor API](https://open-telemetry.github.io/opentelemetry-js/interfaces/_opentelemetry_sdk-trace-node.SpanProcessor.html),
 [Trace SDK requirements](https://opentelemetry.io/docs/specs/otel/trace/sdk/)
 and [event semantic conventions](https://opentelemetry.io/docs/specs/semconv/general/events/).
-
 
 Observe is a read-only subscription to typed lifecycle or operation events.
 It is not middleware, a veto hook, an authorization hook or a way to mutate
