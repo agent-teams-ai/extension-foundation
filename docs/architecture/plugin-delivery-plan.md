@@ -10,7 +10,7 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Purpose
 
-**Delivery map updated 2026-12-07.** This is the plugin-specific workstream for
+**Execution plan reviewed 2026-12-09.** This is the plugin-specific workstream for
 Extension Foundation. The shared [foundation delivery plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)
 in Live Module Updates owns the cross-repository sequence and supported complete
 update profiles. Its original proposed consolidation was published in
@@ -23,8 +23,11 @@ provides the shared operation steps. The [joint review record](https://github.co
 retains independent critiques and their corrections. These are current navigation
 links; the source and execution baselines below retain their exact identities.
 
-Start with the [current work and phase handoff](#current-work-and-agent-handoff-2026-12-06)
-and the [owner's experimental-plugin continuation](#first-useful-experimental-plugin-2026-12-07).
+Start with the [contract-first execution programme](#contract-first-execution-programme-2026-12-09).
+It is the current work assignment and reading route. The
+[December 6 handoff](#current-work-and-agent-handoff-2026-12-06)
+and [experimental-plugin continuation](#first-useful-experimental-plugin-2026-12-07)
+retain the completed baseline and the fixture-first scope boundary.
 The [implementation sequence](#implementation-sequence-2026-11-25) supplies
 phase acceptance criteria, not a fresh assignment to repeat completed steps.
 Dated work streams and qualification successors retain their historical evidence.
@@ -62,12 +65,51 @@ explicit. Prefer a few substantial, reviewable PRs over a PR per small phase.
 Do not create a second backlog: this section is the execution order for the
 existing E0-E6 and the OD-003 decisions below.
 
+### How an executing agent uses this plan
+
+Read this programme first, then only the linked owner contract and source needed
+for the selected increment. The
+[operation/dependency design](extension-operations-and-dependency-resolution.md)
+owns detailed proposed semantics;
+[OD-003](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md#public-spi-decision-register-refreshed-2026-12-09)
+owns unresolved public-contract decisions. This plan owns work order, acceptance
+and handoff. Older dated sections below are retained evidence and context, not
+instructions to restart completed work or another current backlog.
+
+Use the current owner `AGENTS.md`, accepted ADRs and package adoption before
+editing. Refresh only sources relevant to the changed boundary and their open
+PRs; C0 does not require re-auditing the whole organization before each commit.
+Record the exact tested revision in the owning PR. A moved default branch is
+navigation to newer code, not permission to reuse a previous result for it.
+
+**Current completion target:** finish and qualify the reusable, private
+contract candidate through a useful installed headless journey. All four
+operations belong in that candidate. A real product plugin, stable public SPI,
+marketplace, new runtime and fleet rollout are not prerequisites. Later public
+publication still follows ADR-0011/0015; merging this plan does not satisfy or
+weaken those admission requirements.
+
+| Work | Verified starting point | Remaining assigned boundary |
+| --- | --- | --- |
+| E0-E3 and provisional package evidence | EF #70/#75/#79/#80 merged; existing core and verified-artifact packages, independent Configure + Add author and signed installed journey | Reuse their exact admitted profile; change only a demonstrated missing primitive |
+| C1/C2 candidate metadata | EF #82 at `d202a3da0e076384e3d93bbff3457dab8dbf0a26`: 11 executable admission cases and 12 structural vectors | Candidate remains TEST-only; two distinct semantic payload validators through v2, installed operation binding and runtime behavior are not proved by those vectors |
+| Decorate / Replace runtime | [LMU #54](https://github.com/agent-teams-ai/live-module-updates/pull/54) merged as `b1f35277f0806a5f2bc9e16161612f6e981b35aa`; [resulting-main native campaign](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48335016564) passed 132 tests with no skips | Reuse eight private cases and FD/DOM probes; these are not public operation implementations |
+| Observe runtime | Detailed contract proposal; no independent queued-delivery implementation qualified | Extend the existing composed Host only for missing delivery, authority, generation and overload observations |
+| C3 artifact planning | Relation model, source-reviewed alternatives and exact-lock proposal | PubGrub-WASM feasibility and real metadata mapping remain unqualified; no adopted solver |
+| C4-C5 integration | Existing LMU invocation/update seam and joined signed EF/GM/LMU reference | Prove selected operation bindings, private Host policy, supported restart behavior and honest profile limits |
+| C6 delivery | Provisional ordinary-library admission is separate from public SPI | Close C6a private foundation qualification first; C6b stable/public admission is a later owner milestone |
+
+The EF #82 hash is an inspected source checkpoint, not a claim about a later
+head. The LMU campaign used the exact composed reference and its installed
+Node/Chromium profiles; it does not qualify arbitrary browser, Desktop,
+untrusted execution or a production Host.
+
 ### Objective and user-facing promise
 
 First make the contracts that plugin authors, independent consumers and Host
-implementers depend on stable and understandable. The first public-facing
-deliverable is a **contract pack**, not a claim that every runtime or product
-feature is already implemented. It must let an independent author understand:
+implementers depend on coherent and understandable. The first deliverable is a
+**reviewable private contract pack and its qualified reference**. Stable public
+publication is a separate milestone. The pack must let an independent author understand:
 what can be declared; what the Host promises; how compatibility is decided;
 which dependencies and extension relationships are supported; how effects are
 authorized; what lifecycle/update guarantees are actually available; and how
@@ -108,7 +150,7 @@ a product database transaction. Uninstall does not silently delete user data.
 | Dependencies | Distinguish artifact requirement, Host/peer capability, optional integration, co-install bundle and extension relationship | First profile: one selected version per plugin identity per Host scope; exact lock; no install-order winner, direct private imports or permission inheritance |
 | Invocation | Typed semantic operation, input/output/error meaning, idempotency and authority boundary | No universal PluginContext. Use narrow Host-owned ports; add a transport envelope only where a real process/realm boundary exists |
 | Authority | Requested permissions, user consent, effective grants, revocation and receiver-side enforcement | Host is authoritative; revalidate mutable authority at each protected effect; grants never flow transitively through plugin dependencies |
-| State and custody | Separate canonical product data, plugin-private state, cache and transient handles; schema/version, export, retention and deletion rules | Plugin-private state is separately authorized and attached to exact installation/artifact identity; uninstall preserves user data |
+| State and custody | Separate canonical product data, plugin-private state, cache and transient handles; schema/version, export, retention and deletion rules | Plugin-private state is separately authorized under a stable installation and explicit schema/lineage with admitted writer identity; uninstall preserves user data |
 | Lifecycle and updates | Selected guarantees for install, enable, invoke, update, disable, remove and restart recovery | Reuse LMU for A-to-B; publish only the profile actually qualified (restart-only, drain-and-replace or live replacement). Do not promise arbitrary hot unload |
 | Runtime / trust | Explicit trust profile, target, transport, resource budget, cancellation, stop and physical cleanup claims | Keep TypeScript control contracts runtime-neutral; qualify trusted in-process separately from untrusted Worker/process/Wasm/browser/desktop placements |
 | UI | Headless behavior independent of optional UI contribution and renderer | No universal UI DSL/renderer selected; UI is a separately negotiated contribution/profile |
@@ -120,11 +162,401 @@ a product database transaction. Uninstall does not silently delete user data.
 | --- | --- | --- | --- |
 | C0 — source and ownership freeze | Refresh main and open PRs in EF, GM, LMU, Orchestrator, Runtime, Custody and UI Foundation. Map each existing mechanism to its true owner and record exact source/revision. Mark completed evidence reusable; do not repeat E0-E3 or LMU #38. | No planned component lacks an owner, existing-seam search or explicit reason for new code | One owner; short |
 | C1 — identity and envelope | Publish draft schemas/types for publisher/artifact/digest/contract/contribution/installation/generation; namespaced typed envelope; inert metadata and strict validation boundaries | Two different consumer-defined contribution payloads work without changing neutral core; tampering/unknown required revision rejected | Can draft in parallel with C2 after identity vocabulary is fixed |
-| C2 — Configure + Add semantics | Define extension-point identity, Configure input, Add payload, cardinality, ordering, required/optional behavior, conflicts and deterministic diagnostics | Two independent contributors produce deterministic result; conflicts reject before evaluation; optional missing differs from denial/failure | Main contract owner |
+| C2 — operation semantics | Define inert Configure and distinct Add, Observe, Decorate and Replace contracts; per-point support, cardinality, ordering, required/optional behavior, conflicts and diagnostics | Add conflicts reject before evaluation; Observe cannot alter results; Decorate preserves one-shot lifetime; Replace has explicit selection and no implicit fallback. Link each to the runtime acceptance below | Main contract owner; runtime witnesses can follow once their contract is fixed |
 | C3 — compatibility and dependency model | Define contract revision grammar, compatibility result, unknown-field/deprecation policy, artifact/peer/optional/bundle/extension relation types and exact lock output | Satisfiable/unsatisfiable/greedy-failure dependency diamonds, cycle, missing peer, optional degradation and incompatible contract cases | Independent research/test fixture after C1 vocabulary |
 | C4 — invocation and authority seam | Define typed operation request/result/error, effect boundary, scope, grant reference, idempotency/correlation and receiver authorization responsibilities | Discovery is inert; denied/revoked/wrong-scope/stale-generation effect is rejected at receiver; no ambient service access | Can proceed alongside C3 once C1/C2 are stable |
 | C5 — runtime, lifecycle and state promises | Define profile matrix for trusted Node, Chromium/browser, Desktop and untrusted execution; map lifecycle to LMU; define private-state custody and migration boundaries | Each claim names actual enforcement owner and physical evidence; unsupported profiles explicitly refuse; no duplicated lifecycle/state authority | Profile analysis parallel; implementation waits for selected profile |
-| C6 — independent conformance and API freeze | Pack and consume the public contract from an independent implementation; conformance vectors, compatibility fixtures, negative suite, author docs and migration/deprecation policy; prepare owning ADR successor | Independent implementation passes same executable suite; no private imports or product credentials; admission/publication floor met | Integrates C1-C5; single integration owner |
+| C6a — private foundation qualification | Pack the candidate contract and implementation separately; finish installed independent-consumer journey, conformance vectors, author docs and scoped admission record | Named private profile passes positive, rejecting and recovery cases with exact artifacts; remaining public/product work is explicitly handed off | Integrates C1-C5; single integration owner |
+| C6b — stable/public admission | Prepare the applicable ADR successor, independently authored SPI implementations, required product evidence and publication/migration policy | Existing ADR-0011/0015 public-SPI floor and owner release decision are satisfied | Later milestone; never a circular prerequisite for C6a or a claim implied by two Hosts sharing one core |
+
+### C1-C2 execution card: contract and operation binding
+
+**Start:** C0 identifies the current candidate, accepted private carrier and
+real package/export owners. Keep ADR-0016's existing exact-revision carrier
+unchanged until an explicit successor is admitted. The operation-aware v2
+adapter is a proposed TEST seam, not an already published migration.
+
+**Write scope:** EF
+[`docs/qualification/candidate-extension-contribution-v2.schema.json`](../qualification/candidate-extension-contribution-v2.schema.json),
+[`candidate-extension-contribution-v2.vectors.json`](../qualification/candidate-extension-contribution-v2.vectors.json),
+[`tests/qualification/candidate-envelope-v2.ts`](../../tests/qualification/candidate-envelope-v2.ts),
+its adjacent tests and this plan's design companion. The integration owner
+alone changes public exports, package boundaries, root scripts, dependency
+pins and admission records when an admitted implementation actually requires
+them. Do not create a package for each ID, operation or private helper.
+
+1. Finish the contract matrix before adding runtime hooks. `schemaVersion`
+   selects envelope grammar; positive integer `revision` selects an exact
+   owner contract; artifact SemVer selects release candidates. No arithmetic
+   implication connects these numbers. Declare compatible contract revisions
+   explicitly if that profile is introduced; do not interpret `revision: 2`
+   as a SemVer major/range or silently accept new fields.
+2. Keep the outer candidate envelope closed and the payload owner-defined.
+   Optionality applies only after structural/inert validation. A malformed
+   descriptor or payload for a known contract refuses; a known point with an
+   unsupported operation refuses even when optional. An unknown optional
+   point/revision may be omitted under the stated candidate policy. Return a
+   machine-readable omission reason without treating it as denial or success.
+3. Add two genuinely different semantic payload contracts through the v2
+   adapter, with independent validators and incompatible examples. Execute
+   both valid paths, swap their payloads/point identities, and prove rejection
+   without a selected prefix. Four outer-schema examples and the older v1
+   two-consumer proof do not close this v2 integration gap.
+4. Retain encoded-byte bounds before parsing and the existing inert snapshot
+   budgets. Do not validate plugin-created objects or Proxies. Snapshot trusted
+   point definitions and effective configuration before asynchronous work.
+   Input order must not become provider priority. The existing 64-entry limits
+   are per admitted carrier; a large ecosystem target does not authorize
+   bypassing them by silently splitting one atomic admission into batches.
+5. Bind each admitted contribution to its exact verified artifact, named
+   contract, operation and Host-selected implementation entry. A descriptor
+   cannot supply an arbitrary import path, command, grant or priority. Validate
+   the complete selected set before evaluation; the real installed test must
+   observe that rejected candidates cause zero evaluation/effects. The
+   metadata-only test's lack of a selected prefix is a narrower observation.
+6. Define the per-point operation subset, cardinality, configuration semantics,
+   explicit ordering/selection and failure attribution. Configure remains inert
+   preparation. Disable/remove are lifecycle actions; they are not fifth and
+   sixth contribution operations. Operation contracts link to the acceptance
+   matrix below and to the detailed design rather than copying an alternative
+   implementation into each Host.
+
+**Exit:** complete machine-readable structural and semantic vectors; distinct
+owner payloads; deterministic refusal/omission; no production API claimed from
+TEST evidence. At an independently consumed or replaced boundary, package the
+contract separately from its implementation. Keep fixtures and Engineering
+Foundation out of that production dependency closure. An ordinary internal
+same-release helper still needs no separate package.
+
+**Rollback:** until publication, revise the private candidate in place with its
+vectors and author example. Preserve existing admitted artifacts and accepted
+ADR bytes. A later public breaking release follows the owning migration and
+version policy; do not retain two indefinite public variants to avoid a small
+explicit consumer migration.
+
+### C3 execution card: bounded artifact planning
+
+**Owner/seam:** neutral artifact planning belongs at the EF boundary; the Host
+supplies installation intent, its authority route, inventory and prior lock.
+GM still owns module composition. Begin with an isolated TEST adapter and the
+[resolver discriminators](extension-operations-and-dependency-resolution.md#resolver-compatibility-spike-and-stop-rule);
+a new production package is not admitted by ADR-0016 or by this plan.
+
+**Input contract before solver code:**
+
+- A finite, closed admitted candidate universe, with snapshot identity, target
+  coordinate and explicit selection-window/completeness policy. The catalog
+  need not load every historical version, but it must not present truncated or
+  missing metadata as a complete universe. Missing data returns
+  `input-incomplete`; exhausted limits return `budget-exhausted`. An
+  unsatisfiable result applies only to the declared universe, never the entire
+  global ecosystem.
+- The complete desired root set, prior exact lock/revision, explicit allowed
+  change set and selected target. A partial update must preserve constraints
+  from unchanged roots and pinned digests outside that set. Report which
+  additional dependent changes would be required instead of silently widening
+  the update or dropping unrelated roots.
+- Exact catalog/release metadata bound to the artifact it describes. Current
+  `VerifiedArtifactFacts` verifies publisher, target, scope, contract, loader
+  and bytes; it does not already define plugin-release/dependency facts.
+  Reuse a digest-bound inert manifest asset through `readAsset`/`copyContent`,
+  or the accepted catalog owner's equivalent binding. Compare selected
+  release/dependency facts to verified bytes before evaluation. Refuse a
+  mismatch; do not add a second verifier or silently re-solve during invocation.
+- Fixed Host capability inventory and explicit peer provider identities.
+  Compatibility is an input constraint; current grants remain receiver-owned
+  authorization and are not a reason to silently search for another provider.
+
+**Algorithm obligations:** npm `semver` interprets ranges once; target selection,
+closed-universe validation and fixed Host capability filtering happen before
+choice. Snapshot-local integer ranks carry exact eligible versions into the
+reused solver. For a peer supplied by a variable selected artifact, encode the
+compatible candidate ranks of the already explicitly authorized provider in the
+same constraint problem, retaining peer relation provenance. A peer does not
+become a new install root. If this mapping is unsupported, refuse that profile;
+do not return false unsatisfiable or add an outer homemade search loop.
+Deterministic package priority, candidate order and diagnostic order are part
+of the policy, not just sorting the final lock.
+
+**Required new counterexamples:**
+
+| Input | Required observation |
+| --- | --- |
+| Root A`*`; A2 requires Host API `^2`; A1 requires `^1`; fixed Host `1.5` | A1 remains selectable. Choosing A2 then failing a post-check is an incorrect refusal |
+| A2 needs selected provider P API2; A1 needs P API1; Host explicitly selects P1 | Solve the correlated compatible candidates or report unsupported mapping before adoption; never install another P implicitly |
+| Update A while unchanged root Z constrains shared dependency D | Preserve Z and D outside the allowed change set; explain required widening if no valid solution remains |
+| Snapshot cuts off the older compatible candidate or a dependency page | Report incomplete/budget policy accurately; no global-unsatisfiable claim |
+| Catalog says A needs D1, verified artifact metadata says D2 | Refuse before module evaluation; no trust in catalog labels beyond their actual binding |
+| Installed lock used while catalog changes or is offline | Invoke from the admitted exact lock without registry lookup; new installs/updates follow the actual trust/freshness policy |
+
+**Bounded feasibility sequence:**
+
+1. Record exact PubGrub commit, Rust toolchain/target, wrapper, npm-semver version
+   and package/dependency closure. The source-reviewed candidate is
+   `65355b4a1192c5a0fadb81f301e6dea713ae78d8`. Pin a reproducible Cargo lock.
+   Do not consume the floating helper branch linked in the design.
+2. Compile the narrow wrapper for `wasm32-unknown-unknown`, pack it as a private
+   **Host planner implementation dependency**, and import the same packed
+   artifact in isolated Node and Chromium consumers. The current Node plugin
+   artifact profile rejects executable `.wasm` companion assets; this solver
+   experiment must not widen the plugin loader to work around that boundary.
+3. Execute the complete existing resolver corpus plus the counterexamples above
+   against independently stated expected results. Compare npm/pnpm/Yarn only
+   for their applicable behavior; their multiple-version package trees are not the
+   oracle for one-version-per-plugin selection.
+4. Record compressed/uncompressed artifact and glue bytes, runtime dependency
+   closure, cold initialization, solve duration, memory/turn counts and bounded
+   diagnostics for named synthetic candidate sets. Use 10, 100 and 1,000
+   candidate records as experiment sizes, plus a conflict-heavy case; these are
+   not promised production capacities or a required new benchmark service.
+   Record machine, repetitions and observed maxima. Establish the actual
+   target Host's existing memory/startup/deadline budget before judging fit.
+   If no such budget exists, return measurements and an explicit unqualified
+   fit decision, not an invented PASS threshold.
+5. Qualify cooperative cancellation separately from a hard deadline. A
+   same-thread JS timer cannot stop synchronous WASM. A hard deadline uses the
+   already responsible Worker/process owner, observed stop and discarded late
+   results. If that owner is unavailable, leave the hard-deadline profile open;
+   do not create a Worker pool or supervisor in this adapter.
+6. Stop after the 1–2 engineer-day feasibility budget with pass, a specific
+   failing discriminator, or an unexecuted prerequisite. A missing toolchain
+   is not evidence that PubGrub fails. If feasible, stop surveying engines and
+   implement the private adapter under its normal admission route. If not,
+   evaluate one concrete maintained alternative with the same corpus. A custom
+   solver needs an explicit owning scope decision and fresh estimate.
+
+**December 9 planning experiment:** a strict TS 7.0.2 model using existing
+npm-semver 7.8.5 reproduced the Host-API counterexample: post-checking newest
+A2 rejected, while pre-filtering left A1 `1.0.0`. Four explicit prerelease
+cases and equal SemVer precedence for build-metadata variants also matched
+the independent expectations. This is candidate-model evidence, not a
+PubGrub/OCI/Host qualification. Rust/Cargo and WASM build tools were absent
+from the inspected execution environment, so no WASM build, footprint or
+packed-target result is claimed.
+
+**Exit/rollback:** exact lock or bounded typed refusal, with no evaluation,
+installation or permission mutation inside the planner. Retain the old lock
+until the Host atomically accepts a new one against its expected revision.
+Do not rewrite old lock bytes on restart. Parser/solver/target policy changes
+create a newly identified candidate and migration decision.
+
+### C4 execution card: invocation, Decorate and Replace
+
+**Start:** the capability owner has defined typed request/result/domain errors,
+supported operations and a finite cooperative call. Reuse the
+[LMU invocation port](https://github.com/agent-teams-ai/live-module-updates/blob/b1f35277f0806a5f2bc9e16161612f6e981b35aa/src/features/update-operation/application/ports/invocation.ts)
+and the
+[composed reference](https://github.com/agent-teams-ai/live-module-updates/blob/main/tests/qualification/composed-document/README.md).
+The package-root entry is currently private reusable code, not a published
+third-party SPI. Do not manufacture a new InvocationFacade in EF.
+
+**Binding order for a callable extension point:** validate Configure and the
+complete contribution set; explicitly select its default or Replace provider;
+bind the ordered Decorate suffixes around that provider; bind Observe to the
+owner-defined outer event boundary. Add is an independent contribution
+collection with its own owner aggregation, not an implicit extra middleware
+layer. A point supporting only Add need not implement these other operations.
+
+| Responsibility | Concrete rule |
+| --- | --- |
+| Author | Implements the narrow capability contract and optional typed dependency ports; does not create generations, locks, grants, LMU holds or a generic context |
+| Host feature adapter | Captures trusted request/scope and effective configuration; maps the capability to the selected artifact and point; checks current authority at the owning receiver |
+| LMU | Selects/reserves admitted generation work, preserves affinity and owns aggregate settlement/retirement |
+| Generation implementation | Holds an immutable selected base and decorator list; uses the exact bound request and original resource owner |
+| Transport adapter, only when needed | Validates and bounds frames and authenticated channel identity; handles deadline/disconnect/late replies without changing capability semantics |
+
+An ordered chain `[A, B]` means A-before, B-before, selected base, B-after,
+A-after. `next` invokes the remaining local suffix under the same bound
+context. It is not `BoundInvocation.invoke` and not another public facade
+call. Keep one-shot/closed guards in production, join any actually started
+downstream promise even if a wrapper returns or throws early, and preserve
+the wrapper's original failure. No successful missing-next return unless the
+point explicitly admits short-circuiting. A later saved continuation refuses.
+
+Use the eight existing LMU #54 cases as retained evidence. Add only the missing
+distinct cases: contract-authorized input/output transformation, malformed
+output, opted-in short-circuit, and current authority for the original request
+and final disclosure. A cached result or transformed input cannot bypass an
+owner's scope/grant check. Cancellation remains an owner-specific request;
+settling a wrapper does not release downstream work or prove an effect stopped.
+
+Replace selection is explicit before publication. Multiple candidates without
+an explicit binding refuse. An already admitted A call retains its entire
+A chain while new calls use the published B chain. If B fails after starting,
+return its declared outcome and original effect receipt; never invoke A or a
+default as an implicit fallback. A pre-publication invalid B may be rejected
+while A remains current; that is a different case from retrying an uncertain
+effect after B started.
+
+**Write scope:** private helpers/cases under LMU
+`tests/qualification/composed-document/hosts/` and its existing module/native
+runner only for the missing witness. Production changes require a demonstrated
+gap at LMU's existing feature, not a parallel work counter, lease map, facade or
+cleanup registry. EF owns only its neutral declaration/admission delta.
+Current authorization and product receipts stay with the selected Host.
+
+**Exit:** independently observed single effect, unchanged unrelated work,
+generation-specific resource retention and release, original failure/receipt
+identity and declared refusal behavior. The current public LMU outcome remains
+`returned / failed / refused`; business commit/unknown and cleanup debt are
+separate owner facts. Stop when the selected finite profile is covered.
+Streams, detached jobs and returned raw callbacks need a separately owned
+lifetime contract before they may be claimed.
+
+**Rollback:** reject an unpublished candidate without changing the current
+selection. After publication, use the same Host/LMU update path to select a
+qualified prior candidate only if current state/authority compatibility allows;
+an old digest is not automatic rollback permission. Never reinterpret an
+uncertain invocation as permission to run another provider.
+
+### C4 Observe card: independent bounded delivery
+
+**Start:** use the same composed-document Host and LMU invocation/lifetime seam
+as C4. Name one finite source event boundary, queue policy, registration
+identity, current disclosure check and foreground capacity before adding a
+queue. GM Observation remains a coalescing latest-state facility; the existing
+awaited stream receiver remains a stream receiver. Neither supplies this
+independent occurrence-delivery contract merely by renaming an API.
+
+The first private reference uses the completed outer capability invocation
+as its event boundary. Host-authored `returned`/`failed` records describe that
+attempt after the Decorate chain and output validation. A valid short-circuit
+may return without calling the base. A failed output validator after an effect
+does not mean the effect was rolled back; the effect owner's receipt remains
+separate. Internal decorator steps do not each emit another outer event.
+
+1. Enqueue only bounded immutable/redacted data and exact identities: source
+   occurrence, subscribing generation and a never-reused subscription-instance
+   identity for this activation. Re-enable creates a new instance even if the
+   public name and generation are unchanged. An existing unique registration
+   object/token is sufficient; do not create a persistent generation counter.
+2. Exclude observer-delivery work, its causal descendants and its drop/failure
+   diagnostics from the same event-production path by default. The trusted
+   Host sets origin; the plugin cannot supply a suppression/authority flag.
+   Use the existing diagnostic sink. A bounded queue can stay at one element
+   forever, so a queue cap alone does not prevent recursive observation.
+3. Keep FIFO per subscription by allowing one delivery at a time for that
+   subscription. Define a bounded drop-newest policy for the first witness;
+   other policies require their own declared contract. Count and report gaps
+   without replay. Do not claim global ordering, durability, audit completeness
+   or exactly-once delivery.
+4. Start delivery as a separate admitted LMU root. Inside the actual admitted
+   dispatch, compare the exact active registration instance and its generation
+   to `context.generationId` before callback/disclosure. Recheck current
+   authority/scope and apply current redaction at the receiver. A pre-dispatch
+   head read does not close the race. A changed generation/activation drops
+   the old delivery; it is never redirected to the successor.
+5. Keep one aggregate observer admission budget across all subscriptions and
+   retained generations, including active callbacks. The first witness exposes
+   no nested invocation port to observer code. If a later contract permits
+   descendants, charge them to that budget and qualify them before claiming
+   reserved foreground capacity. LMU remains the owner of actual work and
+   settlement; Host workload admission is not a second lifetime registry.
+6. On disable/revoke, close the instance and discard queued/scheduled undisclosed
+   events. A running callback is still charged until its admitted work settles.
+   Cleanup uses the original lifetime owner. Process restart loses this
+   transient best-effort queue; rehydrating an authorized subscription creates
+   a new instance and does not replay old events as durable history.
+
+| Required private witness | Independent expected observation |
+| --- | --- |
+| Delayed/throwing observer | Protected invocation result settles unchanged while observer is held or fails |
+| Two queued events in one subscription | FIFO; no overlap within that subscription; no global-order assertion |
+| Queue overflow and error diagnostics | Exact bounded drop count/reason; no recursive diagnostic delivery |
+| Single finite source event | Finite callbacks, empty queue and zero observer work after settlement |
+| Event queued before revoke/disable | No later disclosure from that event |
+| Selected-but-undisclosed event, disable/re-enable with same name/generation | Old activation rejected; a new legitimate event reaches only the new instance |
+| A event/subscription held while B becomes current | No retargeting to B; callback admitted to A retains A's resource until actual settlement |
+| Old-generation observers consume their allowed budget | A new foreground request still obtains reserved capacity; overflow creates no unbounded roots |
+| Short-circuit and output-validation failure | One outer invocation event with truthful attempt status; original effect/receipt remains unchanged |
+
+**Write scope:** existing LMU private Host/case files and the same installed
+Node/Chromium runner. Use the existing controlled gates and FD/DOM probes for
+claims about held work and physical resource release. A small in-memory model
+can expose a scheduling counterexample; it cannot establish this runtime exit.
+
+**Measured planning controls:** a strict TS 7.0.2/Node 24.22.3 model with queue
+capacity one remained nonempty after 64 callbacks and zero drops; suppressing
+delivery-origin events settled after one callback. A second model accepted an
+old scheduled delivery when checking only name/generation after re-enable, and
+rejected it when checking the exact activation. These discriminate the required
+contract rules; they do not implement or qualify Observe. The
+[OTel self-observability guidance](https://opentelemetry.io/docs/specs/otel/self-observability-supplementary-guidelines/#avoiding-telemetry-induced-telemetry-loops)
+provides a matching feedback-loop precedent, explicitly non-normative.
+
+**Stop/rollback:** if the current public seam cannot implement one observation,
+report that exact LMU-owned gap and smallest counterexample. Do not open a
+second event platform, supervisor or work ledger. If delivery is disabled,
+foreground behavior continues under its own admitted contract; an already
+running callback is not declared stopped. Same-realm cooperative code may still
+block the event loop; a hard latency/isolation guarantee needs another qualified
+execution profile.
+
+### C5 execution card: state, recovery and profile limits
+
+**Start:** select the exact existing LMU/Host profile and name the durable
+installation/head/receipt authority, execution/native owner and user-data owner.
+A new environment does not inherit another profile's evidence. Read the
+[agent module reference](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/architecture/agent-module-reference.md)
+and the existing
+[PostgreSQL reference decision](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/decisions/0005-postgresql-authority-reference.md)
+before copying a recovery pattern.
+
+| State subject | Owner and rule |
+| --- | --- |
+| Verified immutable bytes and metadata | EF supplies captured facts; verification is not install/activation authority |
+| Desired installation, selected lock/head, enablement and operation receipts | One Host canonical owner; expected revision/CAS and original attempt identity at mutation |
+| Admitted calls, descendants and retirement | LMU's existing qualified mechanism; no second counter/lease system |
+| Physical resources and stop/disposition evidence | Original execution/native owner and exact acquisition/incarnation; empty local state is not evidence of release |
+| Plugin-private state | Stable installation-owned namespace plus explicit schema/lineage and admitted artifact/writer identity; do not make every artifact update silently create or erase user state |
+| Product/user canonical data | Existing product owner; a plugin never migrates another owner's tables or deletes data on uninstall |
+| Observe queue/cache/UI projection | Explicitly transient for this profile; rebuild from current authoritative state, never restore as an audit log |
+
+The private headless reference initially preserves owner data and uses its
+existing state model. General plugin-private migration, compatible readers,
+rollback of schema changes and cross-product transfer remain separate profiles.
+Their future boundary is named now; a migration engine and method on every
+plugin are not prerequisites. Export/import transfers declared data and
+provenance under owner policy, not grants, credentials or executable authority.
+
+**Recovery acceptance is split by failure boundary:**
+
+| Failure | Retained source/witness | Required interpretation for this plan |
+| --- | --- | --- |
+| Management commit succeeded, reply lost, serving Host restarted | [installed lifecycle cases](https://github.com/agent-teams-ai/live-module-updates/blob/b1f35277f0806a5f2bc9e16161612f6e981b35aa/tests/qualification/postgres-authority/installed-lifecycle-cases.ts), `installed-management-original-receipt-after-lost-ack` | Recover the original receipt; exact replay does not repeat evaluation/acquisition or mutate state |
+| Serving Host crashed while original Campaign native owner survived | [cohort cases](https://github.com/agent-teams-ai/live-module-updates/blob/b1f35277f0806a5f2bc9e16161612f6e981b35aa/tests/qualification/postgres-authority/cohort-scenarios.ts), `cohort-host-crash-recovers-original-native-custody` | Fresh authority epoch joins original cleanup/dispositions, then reconstructs selected B with a fresh acquisition; no reattachment to an old callable |
+| Stop completed but its reply was lost | Same cohort source, `cohort-lost-stop-reply-joins-original-disposition` | Reconcile the same stop/acquisition identity; native stop count remains one |
+| Original native owner unavailable, changed incarnation, or acquisition never durably bound | [ADR-0005 failure boundary](https://github.com/agent-teams-ai/live-module-updates/blob/b1f35277f0806a5f2bc9e16161612f6e981b35aa/docs/decisions/0005-postgresql-authority-reference.md#serving-host-loss-and-native-owner-loss) and rejecting cohort control | Retain unresolved custody/debt and refuse unsafe reconstruction; a replacement owner's empty map cannot certify old cleanup |
+| Direct installed profile loses process with unresolved acquisition | `installed-process-loss-refuses-fabricated-cleanup-and-fallback` in installed lifecycle cases | Preserve selected head and original receipt; refuse invented cleanup/default fallback |
+| External business effect result unknown | Capability/effect owner's receipt and reconciliation contract | Do not infer effect rollback from LMU invocation/publication/cleanup status; never retry under a new operation identity |
+
+These rows distinguish source-reviewed existing witnesses from a claim that
+every current campaign was rerun for this documentation change. Reuse their
+qualified source/artifact inputs under the owner evidence policy; rerun the
+affected installed/native campaign when its mechanism or integration changes.
+Do not create another crash harness merely because the plan mentions restart.
+
+**Selected-profile floor:** finite cooperative TypeScript calls, immutable
+generation binding, the declared best-effort Observe policy, signed-artifact
+admission, useful Node/Chromium reference behavior and the exact retained
+recovery profiles above. Browser-local planner qualification is a separate C3
+requirement if promised; it is not implied by a Chromium presentation test.
+
+**Unsupported stronger profiles:** arbitrary interruption, hostile plugin
+containment, universal Browser/Desktop/native equivalence, native-owner
+resurrection, cross-host atomic cutover, general durable event delivery,
+transparent state migration and fleet rollback. For each stronger request,
+report a typed unsupported profile before evaluation and route the actual
+missing mechanism to its owner. A signature, Worker or generic timeout is
+not a substitute.
+
+**Exit/rollback:** install A → useful invoke → reject an invalid B without
+disturbing A → admit compatible B while A work remains correctly owned →
+disable/remove → restart/reconcile with no resurrection or user-data loss,
+using the existing joined reference and only missing new cases. Inspect
+desired state, selected generation, useful result, uncertainty and cleanup debt
+as separate facts. A failed candidate does not update canonical intent; a
+failed post-publication effect does not silently revert it.
 
 ### Candidate admission checkpoint, 2026-12-09
 

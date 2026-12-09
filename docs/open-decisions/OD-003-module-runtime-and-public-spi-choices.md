@@ -851,7 +851,7 @@ below are proposals for the next decision packet, not silently accepted API.
 | Configure / Add | Configure + Add is the first authoring qualification; discovery is inert | Exact public types, cardinality, ordering, merge/conflict semantics and diagnostics | Configure is inert metadata/config; Add is an explicit contribution to a Host-owned extension point; deterministic ordering and conflict rejection |
 | Other extension operations | Arbitrary monkey-patching/private inheritance rejected; owner-defined operation semantics and Host authority remain mandatory | Exact Observe delivery profile, Decorate continuation/short-circuit rules, Replace selection/cardinality and per-point support | Include all four operations in the first contract vocabulary; qualify each separately and let each extension point opt into a supported subset |
 | Identity | Artifact digest, contract, installation and generation are distinct; mutable tags are not executable identity | Canonical syntax and scope rules for publisher, artifact, contribution, provider and installation IDs | Namespaced opaque IDs; immutable digest for executable bytes; generation owned by lifecycle/Host |
-| Compatibility | Required unsupported contracts fail closed; optional absence differs from denial/failure | Exact revision/range grammar, compatibility matrix, unknown fields, deprecation and support windows | Exact major contract revision with explicit compatible revisions initially; avoid claiming broad SemVer until proven |
+| Compatibility | Required unsupported contracts fail closed; optional absence differs from denial/failure | Exact revision/range grammar, compatibility matrix, unknown fields, deprecation and support windows | Exact positive integer contract revision initially; compatible revisions require an explicit owner list. Artifact SemVer, envelope schema version and contract revision remain separate |
 | Dependencies | GM owns composition graph; EF must not compile a second module graph; no private imports, install-order winner or permission inheritance | Manifest syntax; range semantics; lock format; multi-version policy; precise optional/peer failure behavior | Distinguish artifact, peer capability, optional integration, bundle and extension relations; one version per plugin identity per Host scope; exact deterministic lock |
 | Resolver | No second general resolver is approved | Whether bounded SemVer resolution is needed in EF or can be delegated through existing maintained dependency tooling | Reuse a maintained resolver only for artifact selection; GM remains owner of module graph; bound search and reject unsupported profile explicitly |
 | Invocation SPI | Host owns effects and authorization; no ambient global services | Operation envelope, typed errors, correlation/idempotency, streaming/cancellation and transport negotiation | Narrow typed calls first; define IPC framing only for a selected process/realm boundary |
@@ -864,10 +864,20 @@ below are proposals for the next decision packet, not silently accepted API.
 
 ### Decisions required before freezing the first public contract
 
+These are public-freeze decisions, not prerequisites for already authorized
+private foundation qualification. The plan now separates C6a (qualified private
+contract candidate and useful installed reference) from C6b (stable/public
+admission). Where ADR-0011/0015 requires product evidence or independently
+authored SPI implementations, collect it in C6b or an explicitly admitted
+successor; do not make a future product a circular prerequisite for C6a and do
+not waive the public gate. Two differently wired Hosts using one implementation
+prove only their stated consumer/runtime scope.
+
 1. **Identity and version grammar:** approve stable ID syntax, contract revision
    rules and what compatibility claims are actually guaranteed.
-2. **Configure + Add:** approve descriptor schema, cardinality, ordering and
-   conflict behavior for the first supported profile.
+2. **Four operation contracts:** approve inert Configure, descriptor schema,
+   per-point Add/Observe/Decorate/Replace support, cardinality, ordering,
+   conflict behavior and their distinct lifetime/authority semantics.
 3. **Dependency relations:** approve the five distinct relation types and the
    bounded first-profile resolution semantics; explicitly defer multi-version
    installations unless a consumer proves the need.

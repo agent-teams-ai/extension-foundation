@@ -544,8 +544,25 @@ lifetime owner; detached callback work is outside the finite cooperative
 profile. Queue entries carry data and exact ownership identity, not a retained
 raw provider or an executable continuation into a retired generation.
 The source occurrence's generation and the selected subscription's generation
-are separate identities. A queued event is never silently redirected to a
-successor subscription or callback.
+are separate identities. Each activation also has an exact subscription-instance
+identity that is never reused after disable/re-enable, even if its public name
+and generation are unchanged. Reuse a unique existing registration object/token;
+no additional persistent identity store is required. Queued and already scheduled
+undisclosed events bind that exact instance. A queued event is never silently
+redirected to a successor subscription or callback.
+
+The Host defines the event-production boundary and excludes observer delivery,
+its causal descendants and its own drop/failure diagnostics from the same
+observation path by default. Trusted origin classification prevents telemetry
+from recursively producing telemetry; a plugin-supplied suppression flag is not
+authority. A one-entry queue can perpetually schedule another event without
+overflow, so queue capacity alone is insufficient. The selected finite-source
+witness must reach an empty queue and zero observer workload. The
+[OpenTelemetry supplementary guidance](https://opentelemetry.io/docs/specs/otel/self-observability-supplementary-guidelines/#avoiding-telemetry-induced-telemetry-loops)
+describes this feedback risk; it is a non-normative precedent, not an adopted
+runtime. The [Observe execution card](plugin-delivery-plan.md#c4-observe-card-independent-bounded-delivery)
+defines the first witness's outer event boundary, FIFO/drop policy and exact
+activation check.
 
 For the finite cooperative profile, an observer delivery is a separate
 admitted invocation, not a nested child of the protected call: LMU waits for
@@ -682,8 +699,8 @@ the identity or uncertain effect outcome of already-started work.
 | Cardinality | Owner-defined many/single | Many observers | Ordered chain | Exactly one selected provider |
 | Changes result | Contributes independent item | Never | Only within declared transform contract | Supplies base implementation |
 | Owns product authorization | No | No | No; validation or an allowed short-circuit does not grant authority | No; Host authority still decides |
-| Ordering | Explicit semantic order if needed | Not semantically ordered | Explicit chain | Explicit selection |
-| Failure | Attribute to contribution; owner policy decides isolation | Isolated; report dropped/failed observer | Operation failure with decorator attribution | Candidate admission/activation failure |
+| Ordering | Explicit semantic order if needed | FIFO per subscription; no order across subscriptions | Explicit chain | Explicit selection |
+| Failure | Attribute to contribution; owner policy decides isolation | Isolated; report dropped/failed observer | Operation failure with decorator attribution | Candidate admission/activation refusal, or invocation failure without implicit fallback |
 | Runtime binding | Admitted contribution set | Generation-owned subscription | Immutable per-generation chain | Explicit per-generation provider binding |
 | Removal | New generation omits contribution | Close subscription | New chain omits decorator | New generation selects other provider/default |
 
@@ -867,6 +884,23 @@ manager's installation authority.
 
 ### Candidate PubGrub-WASM adapter shape
 
+The input is a closed admitted candidate universe, not an unqualified slice of
+an unlimited catalog. Bind its completeness/selection-window policy and the
+complete desired root set, including unchanged roots, to the planning request.
+Missing/truncated metadata yields `input-incomplete` or a budget refusal, not
+unsatisfiable. Any unsatisfiable result is scoped to that declared universe.
+A partial update keeps prior exact pins outside the explicit change set.
+
+Current verified-artifact facts do not yet include plugin release/dependency
+metadata. Bind those facts to a verified inert manifest asset or the accepted
+catalog owner's equivalent proof, and compare the selected facts before
+executable evaluation. Reuse `readAsset`/`copyContent`; do not add another
+verifier, trust unbound catalog fields or re-resolve in the invocation path.
+The [C3 execution card](plugin-delivery-plan.md#c3-execution-card-bounded-artifact-planning)
+records this integration gap, the Host-API counterexample and measurable spike
+outputs. The solver WASM belongs to the Host implementation package; the
+current self-contained Node plugin profile rejects `.wasm` companion assets.
+
 If the WASM spike passes, the narrow implementation can be:
 
 1. The Host supplies a bounded, authenticated metadata snapshot and explicit
@@ -896,10 +930,17 @@ If the WASM spike passes, the narrow implementation can be:
    because they share a release version. Within one selected target coordinate,
    reject duplicate SemVer precedence, including build-metadata-only variants,
    and conflicting digests. Never resolve these conflicts by arrival order.
-6. Host/peer capabilities are checked and explicitly bound outside the
-   artifact solver. Optional integration absence does not add solver roots;
-   only explicit installation intent does. Preserve required constraints and
-   keep bundles and extension relationships outside the artifact graph.
+6. The Host supplies explicit provider bindings; the solver does not choose
+   authority or install peers. Filter candidates incompatible with fixed Host
+   capabilities before solving, retaining their refusal reasons. For a peer
+   supplied by an already authorized variable artifact provider, map its
+   compatible candidate ranks into the same constraint problem, preserving
+   peer relation provenance. If the selected adapter cannot express this,
+   refuse the unsupported profile. Do not choose a version and merely reject
+   it afterwards when a compatible lower version exists, or add an outer
+   homemade backtracking loop. Optional absence adds no root; bundles expand
+   only explicit intent. Product grants stay separate from compatibility and
+   denial never silently selects an alternate provider.
 7. Bound metadata and deterministic provider/solver-turn counts separately
    from elapsed time. PubGrub checks `DependencyProvider.should_cancel` before
    propagation in its outer loop; that is cooperative cancellation, not an
@@ -971,7 +1012,14 @@ greedy-failure requirement:
 11. an update preserves the prior exact digests outside its explicit affected
     set; optional absence installs nothing; a stale Host revision refuses;
 12. two qualified target builds of one release remain distinct, while a
-    conflicting digest within one target coordinate refuses.
+    conflicting digest within one target coordinate refuses;
+13. the highest artifact version needs an unavailable Host API, while a lower
+    version fits the fixed inventory; the compatible version must remain
+    selectable rather than becoming a false post-check failure;
+14. a variable peer provider is explicitly selected, and the solver preserves
+    its correlated contract constraints without installing another provider;
+15. unchanged roots retain transitive constraints during partial updates;
+    incomplete metadata and verified-asset/catalog mismatch refuse distinctly.
 
 **Pass condition:** the engine's supported public API can produce the required
 candidate set and conflict outcome from the authenticated snapshot without
@@ -1076,6 +1124,17 @@ authorization at the receiver that owns the protected effect. The plugin gets
 only narrow, typed capability ports it was admitted to use. No ambient
 service lookup, direct database connection, raw secret or generic command
 dispatcher is exposed.
+
+### Cross-operation binding order
+
+For a callable point supporting these operations, the Host first admits the
+complete declaration/configuration set, explicitly selects its default or
+Replace provider, then freezes the ordered Decorate chain around that provider.
+Observe refers to the owner-defined outer boundary; internal wrapper/provider
+events are separate schemas, not automatically public events. Add retains its
+own collection/cardinality/aggregation semantics and does not implicitly join
+the call chain. This order is a per-point/generation construction rule, not a
+new global dispatcher or mandatory lifecycle for all contributions.
 
 ### Invocation context
 
