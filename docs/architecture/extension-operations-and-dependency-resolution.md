@@ -334,6 +334,36 @@ Decorate chain. A Replace-capable storage adapter is a different slot with
 exactly one selected implementation. Do not force every contribution to
 support every operation.
 
+## 2.6 Required operation conformance matrix
+
+The first conformance suite should use one small headless capability and
+independently wired Host fixtures. It must distinguish the following outcomes;
+a branch-coverage count is not a substitute for these semantic observations.
+
+| Operation | Positive observations | Rejecting / failure observations |
+| --- | --- | --- |
+| Configure | Owner defaults and explicit Host/user configuration produce the documented effective snapshot; repeated identical inputs produce identical normalized output | Unknown required config revision, malformed/oversized payload, invalid precedence, Host policy weakening, changed snapshot after admission |
+| Add | Two independent contributions are selected with deterministic declared order; bounded-many and singleton cardinalities behave as declared | Duplicate identity, duplicate semantic key, ambiguous singleton, required unknown contract, optional unknown contract omission, invalid known payload |
+| Observe | Observer receives immutable redacted event with operation correlation and sequence; main invocation completes independently | Slow/throwing observer cannot delay/veto/alter result; bounded queue overflow is visible; observer cannot mutate payload or invoke arbitrary Host commands |
+| Decorate | Explicit chain order is stable; typed input/output transform works; cancellation and typed errors propagate; short-circuit works only on an opted-in owner contract | Double `next`, retained/late `next`, forbidden short-circuit, stale generation, changed scope, thrown decorator with correct attribution |
+| Replace | Host explicitly selects one compatible provider; default selection works; B serves new work after publication while admitted A work remains on A | Two ambiguous replacements, incompatible contract, unapproved slot, install-order variation, stale grant, failed candidate preparation, old-generation reference used for new work |
+
+Cross-operation checks:
+
+- A contribution may request an operation but cannot enable it on an extension
+  point that does not declare it.
+- Installing a plugin never selects it as the active Replace provider.
+- Observe is not a policy veto, Decorate is not an authorization hook, and
+  Replace cannot replace the Host's enforcement or canonical state.
+- Each operation binds to the exact artifact, contribution, contract revision,
+  installation and generation evidence required by its owning profile.
+- Disable/removal affects only contributions owned by that installation and
+  generation; the Host and LMU preserve original work/cleanup receipts.
+- Discovery and descriptor validation evaluate zero candidate code.
+- A failure in one observer or Add contribution is isolated or escalated
+  according to the owner-defined failure policy; it does not silently erase
+  unrelated contributions or installations.
+
 ## 3. Artifact dependency planning is not module composition
 
 Keep at least these graphs distinct:
