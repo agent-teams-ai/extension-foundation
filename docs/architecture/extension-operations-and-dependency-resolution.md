@@ -59,12 +59,27 @@ C0 source snapshot (main, observed 2026-12-09):
 | --- | --- |
 | [Extension Foundation](https://github.com/agent-teams-ai/extension-foundation/tree/6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71) | `6acc7bb5c34b21e5fbf28dd95d37c65b0261ce71` |
 | [Get Modular](https://github.com/agent-teams-ai/get-modular/tree/7ff3706f2dcd8ecba903b088c2ff4012f05fb991) | `7ff3706f2dcd8ecba903b088c2ff4012f05fb991` |
-| [Live Module Updates](https://github.com/agent-teams-ai/live-module-updates/tree/0bc1f7d61d2824c17bedcc31a60d029ba0495fe3) | `0bc1f7d61d2824c17bedcc31a60d029ba0495fe3` |
-| [Engineering Foundation](https://github.com/agent-teams-ai/engineering-foundation/tree/41dd9423a332b50e1977705503a04619f8f0dab4) | `41dd9423a332b50e1977705503a04619f8f0dab4` |
+| [Live Module Updates](https://github.com/agent-teams-ai/live-module-updates/tree/905c68c8d337d5e827771bc4f4cdef8e5c4668a9) | `905c68c8d337d5e827771bc4f4cdef8e5c4668a9` |
+| [Engineering Foundation](https://github.com/agent-teams-ai/engineering-foundation/tree/89a71d547d4e11f3f06f37ae44e3503b0906991e) | `89a71d547d4e11f3f06f37ae44e3503b0906991e` |
 
 These pins identify the source reviewed for this design; they are not adoption
 pins for product dependencies. Re-read the exact consumer-approved revisions
 before implementing an adapter or changing a package dependency.
+
+The following exact current-main files were also re-read for the C0 boundary
+check (blob identities are included so later source movement cannot be mistaken
+for the reviewed interface):
+
+| Owner | Exact source inspected | Observed contract / boundary |
+| --- | --- | --- |
+| LMU | [invocation port](https://github.com/agent-teams-ai/live-module-updates/blob/905c68c8d337d5e827771bc4f4cdef8e5c4668a9/src/features/update-operation/application/ports/invocation.ts), blob `98525b82f146f945dd8337c86beaf6d771aa41ac` | `InvocationFacade` is the stable caller surface; `BoundInvocation` pins `generationId` and nested invocation. Outcomes remain `returned / failed / refused`; no generic pending state or caller-supplied authority token. This source seam is not, by itself, proof of a separately published public package API. |
+| Get Modular | [Core README](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/core/README.md), blob `f9a0e5a0ee83181934ece64b8e237583e3290fff`; [Assembly README](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/assembly/README.md), blob `24cf2372a17ebb5d951093e54eebe877310e59bf`; [Resources README](https://github.com/agent-teams-ai/get-modular/blob/7ff3706f2dcd8ecba903b088c2ff4012f05fb991/packages/resources/README.md), blob `fe64843f0b6d1ca80744e52081ee563864e9108e` | Core owns inert deterministic composition; Assembly constructs prepared entries and leaves authorization/lifecycle/cleanup to Host; Resources provides cooperative trusted in-process cleanup, not physical termination or untrusted isolation. |
+| Engineering Foundation | [Universal SDK guide](https://github.com/agent-teams-ai/engineering-foundation/blob/89a71d547d4e11f3f06f37ae44e3503b0906991e/docs/reference/universal-sdk.md), blob `d70d1d451af52045d1042a2461ce07ff7147c781` | Reuse Library / Service / Native authoring profiles, `sdk:check`, `sdk:pack`, isolated packed consumers and existing public-API/schema compatibility tooling. EF remains a development dependency, not a plugin runtime SDK. |
+
+The refreshed source pins include subsequent LMU and Engineering Foundation
+mainline updates relative to the initial handoff. Any future implementation
+must still re-check consumer package exports and exact compatible release
+cohorts; README/source presence does not prove an API is installed or adopted.
 
 | Repository / source | Existing responsibility | Reuse boundary / missing part |
 | --- | --- | --- |
