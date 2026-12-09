@@ -961,9 +961,11 @@ all four as arbitrary callbacks.
 The owner also asks for a high-quality, extensible plugin dependency model
 without creating a package-manager fork. Preserve the existing plan's
 artifact/peer/optional/bundle/extension relation split and the rule against a
-second dependency solver. Use npm `semver` for range semantics; test
-`@yarnpkg/core`'s public Resolver interface and `@pnpm/resolve-dependencies`
-against the real OCI/Host model before choosing a resolution engine. The
+second dependency solver. Use npm `semver` for TypeScript-side range semantics. Yarn Core has been
+source-inspected and disqualified for this requirement because it selects the
+first candidate without backtracking. Test PubGrub compiled to WASM against the
+real OCI/Host model; use pnpm only as a behavior/reference benchmark, not as an
+assumed reusable solver. The
 current source-backed baseline is 250–600 production LOC and 500–1,000 test
 LOC for metadata plus exact-lock adapter when a reusable resolver fits.
 A custom solver is a separate, unapproved option, not hidden inside this
