@@ -79,12 +79,20 @@ ordering authority, grants, product context or a global category enum.
 ```ts
 type ExtensionOperation = "add" | "observe" | "decorate" | "replace";
 
+type JsonValue =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly JsonValue[]
+  | { readonly [key: string]: JsonValue };
+
 interface ContractReference {
   readonly id: string;
   readonly revision: number;
 }
 
-interface PluginContributionDescriptor<Payload = Readonly<Record<string, unknown>>> {
+interface PluginContributionDescriptor<Payload extends JsonValue = JsonValue> {
   readonly schemaVersion: 2;
   readonly id: string;
   readonly extensionPoint: ContractReference;
