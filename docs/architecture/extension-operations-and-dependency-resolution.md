@@ -812,13 +812,16 @@ No custom solver is implied by a failed spike.
 
 ### Solver options and recommendation
 
-| Option | Reuse / cost | Verdict |
-| --- | --- | --- |
-| `semver` alone | Reuse mature parsing, validation, comparison and range operations; it is not a dependency solver | **Required range library, not a resolution engine** |
-| `@yarnpkg/core` Resolver | Public custom Resolver API, 26 package dependencies; source inspection shows Project selects first candidate and does not backtrack | **Disqualified as the required transitive range solver**; possible metadata/lockfile reference only |
-| `@pnpm/resolve-dependencies` | Focused package with 40 dependencies, thin API docs, pnpm graph/peer/lockfile semantics | Reference benchmark only; do not embed without a narrow proven boundary |
-| npm Arborist / vlt graph | Mature npm package-tree and filesystem reification models | Wrong abstraction for OCI artifacts and product-owned peers |
-| PubGrub (Rust) | Generic DependencyProvider, real backtracking, conflict derivation tree | **First solver feasibility spike:** Rust-to-WASM for Node/Browser; adoption depends on portability, footprint and license checks |
+| Option | Reuse / cost | Complexity /10 | Expected reliability /10 | Confidence /10 | Verdict |
+| --- | --- | ---: | ---: | ---: | --- |
+| `semver` alone | Reuse mature parsing, validation, comparison and range operations; it is not a dependency solver | 2 | 9 | 9 | **Required range library, not a resolution engine** |
+| `@yarnpkg/core` Resolver | Public custom Resolver API, 26 package dependencies; source inspection shows Project selects first candidate and does not backtrack | 4 | 7 | 9 | **Disqualified as the required transitive range solver**; possible metadata/lockfile reference only |
+| `@pnpm/resolve-dependencies` | Focused package with 40 dependencies, thin API docs, pnpm graph/peer/lockfile semantics | 6 | 8 | 6 | Reference benchmark only; do not embed without a narrow proven boundary |
+| npm Arborist / vlt graph | Mature npm package-tree and filesystem reification models | 7 | 8 | 8 | Wrong abstraction for OCI artifacts and product-owned peers |
+| PubGrub (Rust) | Generic DependencyProvider, real backtracking, conflict derivation tree | 6 | 8 | 4 | **First solver feasibility spike:** Rust-to-WASM for Node/Browser; adoption depends on portability, footprint and license checks |
+| Host-owned TypeScript backtracking | Can fit the finite metadata model, but creates a new solver and conflict-explanation surface | 8 | 5 | 2 | Not approved; consider only after every reusable engine fails the same discriminator corpus and the owner explicitly admits the cost |
+
+These are ordinal engineering judgments for this specific OCI/Host resolver fit, not benchmark results or general product quality scores. Confidence is low for PubGrub-WASM because the pinned upstream CI matrix does not qualify `wasm32`; the TypeScript fallback is deliberately low-confidence and not an implementation recommendation.
 
 ### Dependency planner estimate
 
