@@ -13,7 +13,7 @@ summary: Proposed semantics for Add, Observe, Decorate and Replace, plus a bound
 **Status:** proposed contract design for owner review, 2026-12-09. This document
 is not an accepted ADR, released SPI, runtime implementation or permission to
 claim universal isolation/live replacement. It refines OD-003 and the
-[contract-first execution programme](plugin-delivery-plan.md#contract-first-execution-programme-2026-12-08).
+[contract-first execution programme](plugin-delivery-plan.md#contract-first-execution-programme-2026-12-09).
 
 ## 1. Design conclusion
 
