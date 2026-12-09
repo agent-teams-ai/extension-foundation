@@ -153,6 +153,14 @@ Discriminate A-in-flight/B-new-work, early decorator completion, queued-event
 revocation and no implicit Replace fallback. Do not build a parallel runtime
 Host or make product implementation a prerequisite for this foundation test.
 
+The bounded Decorate/Replace successor is tracked in
+[LMU PR #54](https://github.com/agent-teams-ai/live-module-updates/pull/54).
+Its eight private TEST cases reuse the existing composed Host and native
+FD/DOM probes; the owning PR and its exact-source receipts report execution
+status. Observe delivery, resolver qualification and public-SPI admission
+remain separate. These runtime cases do not turn this metadata adapter into
+a production implementation of the four operations.
+
 ### Detailed operation and dependency design, 2026-12-09
 
 The proposed semantics are maintained in
@@ -519,9 +527,10 @@ one independently wired Host. Before generalizing resolution, prove:
 2. B optionally integrates with C and remains useful without C.
 3. B adds a contribution to A's public extension point without importing A's
    private implementation; A's public contract can evolve independently.
-4. If a real consumer needs replacement in this profile, A's replaceable
-   strategy accepts one explicit replacement; duplicate or ambiguous replacements
-   fail, and installation order does not change outcome. Otherwise defer this case.
+4. A's replaceable strategy accepts one explicit replacement; duplicate or
+   ambiguous replacements fail, and installation order does not change outcome.
+   Qualify this foundation case now under the December 9 contract-first
+   programme; a later product consumer is not its entry gate.
 5. Missing required dependencies (including transitive ones), forbidden runtime
    cycles and genuinely incompatible constraints fail before code evaluation;
    a successful lock records exact artifact digests.
@@ -537,27 +546,29 @@ update engine merely to prove the relationship.
 
 Estimates are incremental for one representative Host after reuse of current
 GM/EF/LMU mechanisms; they are not additive to the existing E0–E6 budget.
+These November 30 ranges retain their narrower historical scopes; use the
+December 9 planner estimate above for the current four-operation slice.
 
 | Slice | Reliability | Confidence | Complexity | Production LOC | Test LOC |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Artifact dependency metadata + exact resolved lock adapter | 9 | 8 | 5 | 250–600 | 500–1,000 |
 | Public extension-point contract + add-only composition | 9 | 8 | 4 | 200–450 | 350–700 |
-| Decorator/replace semantics after first real consumer | 8 | 7 | 6 | 200–500 | 400–800 |
+| Decorator/replace semantics (historical narrow slice) | 8 | 7 | 6 | 200–500 | 400–800 |
 | Host adapter from verified artifact contributions to GM/Host graph | 9 | 8 | 5 | 150–350 | 300–600 |
 
-**Recommended order:** first settle the semantic contract and one fixture;
-then qualify artifact resolution, optional/peer capability checks, co-install
-intent and add-only extension points; only implement decorator/replace where a
-real consumer proves value.
+**Current order, superseding the November 30 deferral:** include all four
+operations in the first candidate contract and qualify their distinct semantics
+in bounded foundation fixtures. Artifact resolution, optional/peer capability
+checks, co-install intent and typed extension points retain their own cases.
+Product support and public publication still require their owner/profile gates.
 Do not make every package a plugin or every module an independently
 distributable artifact.
 
-Open owner choices: whether the first public contribution contract is add-only
-(recommended) or includes one explicit decorator/replace case; whether the first
-artifact dependency range is exact or a narrow tested SemVer range resolved to
-an immutable lock; and whether the first Host needs more than one selected
-version per plugin identity (recommend no). Record these in OD-003 before
-dependent production API work. This proposal does not alter accepted ADRs,
+The first candidate vocabulary now includes Add, Observe, Decorate and Replace;
+each point declares its supported subset. Remaining owner choices include the
+admitted artifact range profile and any need for more than one selected version
+per plugin identity (the current recommendation is one). Record those choices
+in OD-003 before dependent production API work. This proposal does not alter accepted ADRs,
 Get Modular's current API, the public SPI evidence floor or any existing
 release/qualification gate.
 
@@ -689,10 +700,12 @@ business permissions or change the semantics of an extension point. Internal
 first-party/private extension points may be more specialized, but remain
 explicitly owner-controlled.
 
-**First implementation:** Configure + Add. Read-only Observe may be included
-only where an actual consumer needs it and ordering is unambiguous. Keep
-Decorate and Replace in the contract roadmap but do not expose them until a
-real independent consumer requires the semantics. Arbitrary monkey-patching,
+**Current contract-first direction, 2026-12-09:** Configure + Add remains the
+existing supported authoring baseline. Add, Observe, Decorate and Replace all
+belong in the first candidate contract vocabulary and bounded qualification;
+their foundation fixtures do not wait for a product consumer. Each point opts
+into its supported subset, while production/public support retains the actual
+owner, profile and independent-conformance gates. Arbitrary monkey-patching,
 private-class imports, mutable global service bags, last-installed-wins and
 unrestricted interception remain rejected.
 
