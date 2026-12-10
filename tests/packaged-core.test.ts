@@ -59,7 +59,9 @@ async function consumer(directory: string, archive: string, fixture: string) {
   const inventory = (await readdir(join(packageRoot, "dist"), { recursive: true, withFileTypes: true }))
     .filter(item => item.isFile()).map(item => relative(join(packageRoot, "dist"), join(item.parentPath, item.name)).split(sep).join("/"));
   assert.deepEqual(inventory.sort(), ["index", "features/contributions/index", "features/contributions/contracts",
-    "features/contributions/inert-metadata", "features/contributions/match-contributions"]
+    "features/contributions/inert-metadata", "features/contributions/match-contributions",
+    "features/contributions/identity", "features/contributions/point-contracts",
+    "features/contributions/match-point-contributions"]
     .flatMap(name => [`${name}.js`, `${name}.d.ts`, `${name}.d.ts.map`]).sort());
   await assert.rejects(runFile(process.execPath, ["--input-type=module", "-e",
     'await import("@extension-foundation/core/dist/features/contributions/match-contributions.js");'], {
@@ -87,6 +89,7 @@ test("one exact core archive supports independent strict installed consumers and
   const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
   const heading = await consumer(join(temporary, "heading"), archive, "headline-consumer.ts");
   const quota = await consumer(join(temporary, "quota"), archive, "quota-consumer.ts");
+  const points = await consumer(join(temporary, "points"), archive, "point-consumer.ts");
   assert.deepEqual(heading, {
     rendered: ["Title: EARLY WORK"],
     omitted: [{ id: "future/panel", contract: "presentation/panel", revision: 1, reason: "unknown-contract" }],
@@ -98,11 +101,17 @@ test("one exact core archive supports independent strict installed consumers and
     optional: [{ id: "account/review-budget", contract: "scheduler/quota", revision: 6, reason: "unsupported-revision" }],
     effectsOnRefusal: 0, queues: ["review", "export"], frozenQueues: true,
   });
+  assert.deepEqual(points, {
+    operations: ["add", "observe", "decorate", "replace"],
+    values: [80, "observe", "decorate", "replace"], frozen: true,
+    swappedOptional: "unsupported-operation-contract", rejectedBeforePredicates: true,
+    unsupportedRequired: "unsupported-required-point-revision", omittedUnknownPoint: ["unknown-point"],
+  });
   const retainedDirectory = process.env["EF_QUALIFICATION_ARTIFACT_DIR"];
   if (retainedDirectory !== undefined) {
     assert.ok(isAbsolute(retainedDirectory), "Qualification artifact directory must be absolute");
     await mkdir(retainedDirectory, { recursive: true });
     await copyFile(archive, join(retainedDirectory, "extension-foundation-core-0.0.0.tgz"), constants.COPYFILE_EXCL);
   }
-  context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; two distinct installed consumers passed`);
+  context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; three distinct installed consumers passed`);
 });

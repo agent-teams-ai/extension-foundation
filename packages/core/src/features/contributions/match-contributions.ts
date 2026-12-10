@@ -7,6 +7,7 @@ import {
   type SelectedContribution,
 } from "./contracts.ts";
 import { metadataRecord, snapshotMetadata, type MetadataValue } from "./inert-metadata.ts";
+import { validId, validRevision } from "./identity.ts";
 
 interface Envelope {
   readonly id: string;
@@ -16,13 +17,6 @@ interface Envelope {
   readonly payload: MetadataValue;
 }
 
-const identity = /^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)*$/u;
-const ownerIdentity = /^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)+$/u;
-const validId = (value: unknown, owner = false): value is string =>
-  typeof value === "string" && value.length <= contributionLimits.identityUnits &&
-  (owner ? ownerIdentity : identity).test(value);
-const validRevision = (value: unknown): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 const refusal = (reason: CompatibilityFailure): CompatibilityResult<never> => Object.freeze({ ok: false, reason });
 
 function captureOwners<Payload>(contracts: readonly OwnerContract<Payload>[]): ReadonlyMap<string, OwnerContract<Payload>> {

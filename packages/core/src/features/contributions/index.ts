@@ -1,4 +1,5 @@
 export { matchContributions } from "./match-contributions.ts";
+export { matchPointContributions } from "./match-point-contributions.ts";
 export { contributionLimits } from "./contracts.ts";
 export type {
   CompatibilityFailure,
@@ -7,3 +8,13 @@ export type {
   OwnerContract,
   SelectedContribution,
 } from "./contracts.ts";
+export type {
+  ContributionOperation,
+  ContractReference,
+  PointContribution,
+  OperationContract,
+  OwnerExtensionPoint,
+  OmittedPointContribution,
+  PointCompatibilityFailure,
+  PointCompatibilityResult,
+} from "./point-contracts.ts";
