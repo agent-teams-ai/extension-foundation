@@ -84,37 +84,55 @@ PRs; C0 does not require re-auditing the whole organization before each commit.
 Record the exact tested revision in the owning PR. A moved default branch is
 navigation to newer code, not permission to reuse a previous result for it.
 
-**Current completion target:** finish and qualify the reusable, private
-contract candidate through a useful installed headless journey. All four
-operations belong in that candidate. A real product plugin, stable public SPI,
-marketplace, new runtime and fleet rollout are not prerequisites. Later public
-publication still follows ADR-0011/0015; merging this plan does not satisfy or
-weaken those admission requirements.
+**Current completion state:** the selected C6a private contract and runtime
+evidence matrix is closed. The useful installed headless journey includes all
+four operations and the same admitted artifact/lock through the original
+PostgreSQL lifecycle. Final EF documentation/delivery checks and resulting-main
+verification remain delivery work; they are not another C1-C6a implementation.
+A real product plugin, stable public SPI, marketplace, new runtime and fleet
+rollout are separate milestones. Public publication still follows ADR-0011/0015.
 
-| Work | Verified starting point | Remaining assigned boundary |
+| Work | Qualified or retained result | Continuing boundary |
 | --- | --- | --- |
 | E0-E3 and provisional package evidence | EF #70/#75/#79/#80 merged; existing core and verified-artifact packages, independent Configure + Add author and signed installed journey | Reuse their exact admitted profile; change only a demonstrated missing primitive |
-| C1/C2 candidate metadata and authoring | EF #82 retained the 11 admission cases and 12 structural vectors; [EF #84](https://github.com/agent-teams-ai/extension-foundation/pull/84) adds two owner payload semantics, separately packed private contract/admission packages, generated schema validation and an independently compiled author; focused installed-author execution passed | Complete the final candidate's owning gates and signed runtime integration; these TEST packages do not publish a stable SPI |
-| Decorate / Replace runtime | [LMU #54](https://github.com/agent-teams-ai/live-module-updates/pull/54) merged as `b1f35277f0806a5f2bc9e16161612f6e981b35aa`; [resulting-main native campaign](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48335016564) passed 132 tests with no skips | Reuse eight private cases and FD/DOM probes; these are not public operation implementations |
-| Observe runtime | [LMU #56](https://github.com/agent-teams-ai/live-module-updates/pull/56) implements one shared bounded policy, 11 composed cases and a real PostgreSQL reconstruction join; the `277511c6` Node/Chromium and PostgreSQL scenario suites passed | That historical native job failed source classification; the successor fixes the boundary with focused checks passed, while final owning gates remain. No replay or isolation claim |
-| C3 artifact planning | Actual PubGrub 0.4.0/Rust 1.92.0 WASM private package; installed Node corpus has 58 handwritten cases and 98 engine calls, plus native Worker controls; hosted full Node/Chromium step passed | Final owning gates remain required; the separately executed signed catalog join is not inferred from this synthetic corpus |
-| C4-C5 integration | Existing LMU invocation/update seam; the new signed four-operation/installed-planner campaign passed 24 cases and two rejecting controls at `56336221` | Carry that same candidate/lock through the existing PostgreSQL lifecycle bridge; keep observer deactivation, whole-Host shutdown and actual installation disable/remove/reconstruction distinct |
-| C6 delivery | Provisional ordinary-library admission is separate from public SPI | Close C6a private foundation qualification first; C6b stable/public admission is a later owner milestone |
+| C1/C2 candidate metadata and authoring | EF #82 vectors retained; [EF #84](https://github.com/agent-teams-ai/extension-foundation/pull/84) supplies two owner payload semantics, separate private contract/admission packages, generated schema validation and an independently compiled author; complete EF CI and actual Node 26/24 package qualification passed at `c7add1a6` | Preserve the exact qualified private archives; these TEST packages do not publish a stable SPI |
+| Decorate / Replace runtime | [LMU #54](https://github.com/agent-teams-ai/live-module-updates/pull/54) merged as `b1f35277f0806a5f2bc9e16161612f6e981b35aa`; [resulting-main native campaign](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48335016564) passed 132 tests with no skips; the new signed binding passed at `9bc0ea48` | Reuse the eight private lifetime cases and actual FD/DOM observations; no public implementation is implied |
+| Observe runtime | One shared bounded policy, 11 composed cases, real PostgreSQL reconstruction and the actual authored callback Promise qualified in [LMU #56](https://github.com/agent-teams-ai/live-module-updates/pull/56); final native run passed at `9bc0ea48` | Transient delivery only; no durable replay or hostile-code isolation claim |
+| C3 artifact planning | Actual PubGrub 0.4.0/Rust 1.92.0 WASM; the same installed archive passed 61 handwritten cases and 104 engine calls in each of Node and Chromium, with native Worker controls; complete EF CI passed at `c7add1a6` | That exact resolver archive also passed the joined lifecycle; synthetic cases alone do not establish signed catalog binding or product performance fit |
+| C4-C5 integration | Actual signed four-operation catalog binding, exact canonical receipt and continuous PostgreSQL lifecycle passed at `9bc0ea48`; original acquisitions, management receipts, sibling work and user data were preserved | Direct Linux x64 Node/PostgreSQL private profile; separate existing cohort/crash guarantees retain their own custody limits |
+| C6 delivery | Selected C6a evidence rows are closed; LMU #56 merged as `5c597441756e1530f321e1d4e9f85d2967133abb` with the qualified source tree | Finish EF #84 delivery and actual resulting-main checks; C6b stable/public admission remains a later owner milestone |
 
-Earlier EF #82 and LMU #54 source checkpoints remain historical evidence.
-The current assignments are EF #84 and LMU #56. Their implementation and
-qualification states are separated below; no earlier pass qualifies a changed
-source, arbitrary browser, Desktop, untrusted execution or a production Host.
+Earlier EF #82 and LMU #54 checkpoints remain historical evidence. LMU #56 is
+merged; EF #84 owns the remaining documentation/delivery increment. No earlier
+pass qualifies changed executable inputs, arbitrary browser/Desktop placement,
+untrusted execution or a production Host.
 
 ### Current private implementation and qualification, 2026-12-09
 
-This is an implementation checkpoint, not C6a completion. Continue the owning
-[EF #84](https://github.com/agent-teams-ai/extension-foundation/pull/84) and
-[LMU #56](https://github.com/agent-teams-ai/live-module-updates/pull/56);
-do not restart their completed source work or reopen LMU #54.
-EF's private contract/planner checkpoint is
+This checkpoint records completed EF qualification and the successful continuous
+PostgreSQL lifecycle proof. The selected C6a private evidence matrix is closed;
+its source/artifact limits remain explicit. Deliver the owning
+[EF #84](https://github.com/agent-teams-ai/extension-foundation/pull/84) increment
+and verify resulting main; do not reimplement the completed phases.
+[LMU #56](https://github.com/agent-teams-ai/live-module-updates/pull/56) merged as
+[`5c597441756e1530f321e1d4e9f85d2967133abb`](https://github.com/agent-teams-ai/live-module-updates/commit/5c597441756e1530f321e1d4e9f85d2967133abb),
+preserving the qualified source tree `c61396a100ed6065a5bb67fee2d1684fde970172`.
+The resulting-main [native run 48438404397](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48438404397/job/148783251461)
+also passed 132 tests with zero skips, including both new PostgreSQL rows.
+The [packed run 48438404444](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48438404444/job/148783251820)
+passed 49 tests, and [admission run 48438404828](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48438404828/job/148783253315)
+passed. The main artifact `16351780570` has API-reported ZIP SHA-256
+`2787b4d9ce01433c7dceabe0c91dbb4980e24f1dd617c21cfa572d6bdc5096cc`.
+The fresh main checkout/runtime logs and equal source tree were verified.
+The main ZIP was not locally downloaded after the executor disconnected;
+the detailed byte/receipt audit below belongs to the retained `9bc0ea48`
+source-run bundle, whose ZIP was downloaded and hashed before that outage.
+
+EF's qualified producer source is
+[`c7add1a6b4149e26742b4e1752a8dd40c0d60ffa`](https://github.com/agent-teams-ai/extension-foundation/commit/c7add1a6b4149e26742b4e1752a8dd40c0d60ffa).
+The earlier private contract/planner checkpoint was
 [`ae4f6f56c708b1fa1bb15543c419df71dcdbe17e`](https://github.com/agent-teams-ai/extension-foundation/commit/ae4f6f56c708b1fa1bb15543c419df71dcdbe17e);
-the owning CI-route correction is
+the owning CI-route correction followed at
 [`d6d0292607d9f439566cd8ed9f04fcb4628e1ef1`](https://github.com/agent-teams-ai/extension-foundation/commit/d6d0292607d9f439566cd8ed9f04fcb4628e1ef1).
 
 **Contract and independent author.** The
@@ -132,49 +150,100 @@ literal exports; the generated validator does not add Ajv or Engineering
 Foundation to the author's runtime closure. Focused installed-author execution
 passed in 60.56 seconds, with 18 preflight refusals, three receiver refusals,
 six evaluations, one effect and 16 schema boundary observations. The three
-retained private archives keep their exact digests; LMU's candidate input record
-binds them to EF `ae4f6f56` and 78 producer source inputs. This focused result
-does not replace final owning-PR checks. At `d6d02926`, the
+retained private contract/admission/author archives keep their exact digests.
+That local observation is historical focused evidence, not the final owning
+gate. At `d6d02926`, the
 [hosted package run 48420567194](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48420567194)
-passed package job `148720374772` and evidence collector `148721657586`;
-the Node 26 and Node 24 author archive digests were identical. The new signed
-runtime join has its separate result below.
+passed package job `148720374772` and collector `148721657586`; Node 26 and
+Node 24 author archive digests were identical.
+
+The later [c7add1 package run 48425833729](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48425833729)
+passed producer job `148739085464` and collector `148740531572`, including
+actual Node 26/24 author receipts over the same archives. Retained artifact
+`16344717690` has bundle SHA-256
+`c36ed7cd25f61b4de40ae9a0747525b8676c87019dfdc3878b1e30a5af540eba`.
+The [PR package run 48425837462](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48425837462)
+also passed conformance and current package admission. Their core/artifact
+source-input subject remains
+`4135a1f23620953a51e71cf617951ee72903d1f9b05a2bcd1fad9fc439a05d49`;
+the private resolver fix does not change that admitted package closure.
+
+| Qualified private archive | SHA-256 |
+| --- | --- |
+| `ef-qualification-document-review-contract-0.0.0.tgz` | `3f673cfb7417634caf5ed988a8931baf8e6a2103b04950247e12348f367745a8` |
+| `ef-qualification-candidate-admission-0.0.0.tgz` | `bb225a6556887a4ead6ec84bb026401fc224249dd944236e449c93f31724e5cd` |
+| `ef-qualification-document-review-author-0.0.0.tgz` | `4c95baa122f7df237bc3b3f1cb1e2686e2b131b3af5daecc5bc6fe0a55e9f57b` |
+| `private-c6a-resolver-spike-0.0.0.tgz` | `9c5920f32a4c5cc1c106b1f53d6b0698fb491f6ec050725d157bbf67276a2198` |
+
+The resolver archive comes from the separate CI artifact identified below.
+The [LMU retained input record](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/module/fixtures/c6a/package-inputs.json)
+binds the contract, admission and resolver archives and 78 selected EF source
+inputs; their canonical input digest at `c7add1a6` is
+`4f382a4f1566689e13ce8abb5ec2b1895f784b45e588568378b3458a7312eb92`.
+The independent EF author archive has its separate EF qualification above;
+the LMU journey compiles its own authored four-operation implementation.
+These retained fixtures are private byte custody, not a second public
+package-admission or trust registry.
 
 **Actual reused solver.** The private Host dependency is
 [`fixtures/pubgrub-wasm-spike`](../../fixtures/pubgrub-wasm-spike/README.md).
-Its Rust wrapper invokes upstream `pubgrub::resolve`; npm-semver supplies the
-range semantics. PubGrub 0.4.0 is pinned at
+Its Rust wrapper invokes upstream `pubgrub::resolve`; npm-semver supplies range
+semantics. PubGrub 0.4.0 is pinned at
 `65355b4a1192c5a0fadb81f301e6dea713ae78d8`, with Rust/Cargo 1.92.0 and the locked
 `wasm32-unknown-unknown` build. The
 [recorded installed Node result](../../fixtures/pubgrub-wasm-spike/results/packed.json)
-contains 58 handwritten cases, input-order controls, 98 actual engine calls,
-an accepted completed Worker result, a discarded late result and an observed
-stop of real conflict-heavy work. The requested 1 ms deadline is not a claim
-that physical termination takes 1 ms. Chromium remains `not-run` in this local
-record. The full Node/Chromium resolver step subsequently passed in
+retains the earlier local checkpoint: 58 handwritten cases, 98 actual engine
+calls and Chromium `not-run`. Do not rewrite that historical result as a new
+execution. The full Node/Chromium resolver step subsequently passed in
 [hosted run 48420581521](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48420581521/job/148720432068).
 Its evidence artifact `16342766756` has SHA-256
 `178503f6632d6f9b8bf8ae59c4cf79aad4b7ad890b39c76b4ea81e59f8d2185a`.
-That aggregate `check` job later failed on stale package-admission references;
-the resolver step's success does not make the whole job PASS. The synthetic
-corpus is not cryptographic catalog evidence or proof of a product's
-performance budget.
-The full Node/Chromium resolver qualifier runs inside EF's existing
-unconditional required `check` job, alongside the unchanged full `pnpm check`;
-there is no optional independent-job result that can bypass the ordinary gate.
+That historical aggregate `check` job later failed on stale package-admission
+references; the resolver step's success did not make the whole job PASS.
 
-The implemented policy preserves complete desired roots and exact prior
-artifacts outside explicit add/remove/replace/rebind deltas. A prior transitive
-entry alone cannot establish peer-provider presence. Required peer edges count
-when rejecting a selected functional cycle; that refusal is
-`unsupported-selected-cycle`, without claiming that the entire universe is
-unsatisfiable. Optional absence
-installs nothing. The package adds no handwritten search algorithm, installer,
-registry, grant store or lifecycle owner. A local nonblank-line census, including
-comments but excluding generated/vendor/docs/locks, measured 130 Rust wrapper
-lines, 416 TypeScript implementation/types lines and 584 TypeScript
-corpus/build/consumer/Worker lines. These are private experiment source counts,
-not the cost of a production plugin platform.
+The corrected source has a completed successful
+[CI run 48425837433](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48425837433),
+including strict build, complete `pnpm check`, Node 26 gate, macOS, Windows,
+Docs Protocol and product-source checks. In job `148739283869`, step 8 built
+the locked WASM and strictly checked the entire TypeScript 7.0.2 package;
+step 10 installed one archive and passed **61 handwritten scenarios and 104
+actual engine calls in each of Node 26.12.1 and Chromium 159.0.8154.6**.
+Input-order controls, the independent declaration consumer, private-export
+refusal and real Worker controls passed. Artifact `16344664993` has bundle
+SHA-256 `4b2fba5fbe3c1c17679ba6753a508530a046e5fc6c644bca9270123507546f7f`.
+The archive digest above matches the packed SHA-256/SHA-512 receipt and actual
+downloaded bytes. Packaged planner source matches the exact commit; JS/WASM
+hashes match the retained build receipt.
+
+The Worker positive control accepted an actual completed reply and discarded
+the same reply after the receiving owner closed. Node observed native stop in
+2.521193 ms; Chromium recorded 1.185 ms until the stop request and separately
+observed both Worker execution contexts close. The requested 1 ms deadline is
+not a claim of physical termination within 1 ms. WASM is 246,791 bytes with
+zero imports; bundled JavaScript is 88,932 bytes. These are measurements for
+this artifact, not a production capacity/startup/memory/deadline guarantee or
+a cross-environment byte-reproducibility claim. Synthetic inputs alone do not
+establish cryptographic catalog binding.
+The full Node/Chromium resolver qualifier runs inside EF's existing
+unconditional required `check` job alongside the unchanged full `pnpm check`;
+an optional independent-job result cannot bypass the ordinary gate.
+
+The policy preserves complete desired roots and exact prior artifacts outside
+explicit add/remove/replace/rebind deltas. A prior transitive entry alone cannot
+establish peer-provider presence. Required peer edges count when rejecting a
+selected functional cycle; `unsupported-selected-cycle` does not claim the
+entire universe is unsatisfiable. Optional absence installs nothing. Final
+review reproduced a lexical-order depth-budget defect: an already visited
+dependency suffix could hide depth. Longest-suffix accounting fixes that
+bounded traversal; required/peer refusal and exact-boundary cases passed in
+both installed runtimes without another search algorithm.
+
+The package adds no handwritten solver, installer, registry, grant store or
+lifecycle owner. A nonblank-line census, including comments but excluding
+generated/vendor/docs/locks, measured **130 Rust wrapper lines, 426 TypeScript
+implementation/types lines and 594 TypeScript corpus/build/consumer/Worker
+lines**. These are delivered private TEST source counts, not the cost of a
+production plugin platform.
 
 **Observe and real reconstruction.** LMU checkpoint
 [`277511c671cedcdc53d885321e186ca9cd6cd21c`](https://github.com/agent-teams-ai/live-module-updates/commit/277511c671cedcdc53d885321e186ca9cd6cd21c)
@@ -207,11 +276,17 @@ passed. Native evidence artifact `16338889439` has SHA-256
 `8f4767821a0f2e6135e602a15053239e02b4996d4ca9b0a4e7a2378f0c4a0c8b`.
 The earlier `ba36cbca` native/packed passes remain source-bound history;
 neither they nor an individual scenario pass makes this aggregate job green.
-The successor places the unchanged shared policy under
+The `56336221` successor places the unchanged policy under
 [`hosts/observation/policy.ts`](https://github.com/agent-teams-ai/live-module-updates/blob/56336221477becb57b9d12b984503c4ce31bdd3b/tests/qualification/composed-document/hosts/observation/policy.ts)
-for the existing source-governance boundary. The focused boundary and rejecting
-control passed, as did composed installed Node with 79 cases, including 11
-Observe cases; these do not substitute for the final hosted native gate.
+for the existing source-governance boundary. The focused boundary/rejecting
+control and composed installed Node's 79 cases, including 11 Observe cases,
+passed. The complete
+[native run 48422458798](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48422458798)
+then passed job `148727112989`; the
+[packed run 48422459131](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48422459131)
+and [repository-admission run 48422460094](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48422460094)
+also passed. This closes that historical source-classification failure for
+that source. The changed continuous bridge has its own completed proof below.
 
 **Signed operation join: executed bounded campaign.** LMU checkpoint
 [`56336221477becb57b9d12b984503c4ce31bdd3b`](https://github.com/agent-teams-ai/live-module-updates/commit/56336221477becb57b9d12b984503c4ce31bdd3b)
@@ -225,26 +300,137 @@ The candidate includes original-request/current-disclosure checks, held A
 callback plus invocation while B serves, rejecting metadata and output cases,
 and independent sibling useful work. The local installed signed campaign
 passed 24 cases and two deliberate rejecting controls in 49.7 seconds; stock
-strict checks passed for its eight signed sources. Final owning hosted checks
-and the same-artifact PostgreSQL journey remain required.
+strict checks passed for its eight signed sources. That checkpoint's complete
+hosted native/packed/admission runs above passed. The final `9bc0ea48` native
+run also executed the 24 signed cases and two deliberate rejecting controls;
+its continuous PostgreSQL proof is recorded separately below.
 The authored observer's actual Promise must be passed directly to the existing
 queue and retained by its LMU root. A Host-only wait after an already returned
 authored callback is not proof of that callback's lifetime. Implementation
 review corrected that surrogate before the passing campaign, whose held-A
 oracle observed two pending LMU roots: the invocation and authored observer.
 
-The signed fixture's `deactivate()` closes only the Observe registration. Decorator,
-validator and replacement hooks remain active under their existing binding.
-Closing the whole Host scope stops new calls to all its hooks and must leave
-the independent sibling useful. Actual target installation disable/remove and
-restart remain with the existing PostgreSQL owner profile and its receipts.
-Do not combine these different observations into an untested claim that the
-new four-operation signed plugin already supports targeted durable uninstall.
-The same-artifact/lock journey through installation disable/remove and restart
-therefore remains an explicit C6a gap. Extend the existing PostgreSQL bridge
-only enough to carry that actual candidate and preserve its original receipts
-and native owners; separate profile passes do not close this requirement.
-C6b public admission and hostile-code isolation remain separate.
+The composed signed fixture's `deactivate()` closes only Observe registration;
+its other hooks retain their existing binding. Whole-Host shutdown and actual
+installation disable/remove are different owner actions. The continuous direct
+PostgreSQL profile below now qualifies the latter for the same candidate/lock;
+it does not convert every composed or child-process profile into a generic
+durable uninstall protocol.
+
+**Continuous PostgreSQL bridge: qualified private C6a lifecycle.** The exact
+source is
+[`9bc0ea48d8545a3d5a85263e56aa30fbefab3be6`](https://github.com/agent-teams-ai/live-module-updates/commit/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6),
+tree `c61396a100ed6065a5bb67fee2d1684fde970172`.
+The completed successful
+[native run 48436638407, job 148777078840](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48436638407/job/148777078840)
+passed **132 tests with zero skips**. Its PostgreSQL result is complete with
+**64 distinct rows: 53 passed scenarios and 11 expected rejecting controls**.
+These campaign rows are observations within the native suite, not 64 additional
+top-level tests. Retained artifact `16350541946`, `native-library-evidence`,
+has ZIP SHA-256
+`762c748aafc5283cb8fdf1359f9929cc50d0635713c5ccffc5efa759ef902be5`.
+
+Both `installed-four-mode-exact-lock-whole-journey` and
+`installed-four-mode-output-validator-no-fallback` passed. The retained
+`postgres-authority/results.json`, `installed-plugin-fixtures.json`,
+`native-identities.json`, `source-quality.json` and consumer/archive input
+records bind the observations to the actual signed artifacts, exact private
+TGZ/SRI cohort and source. The 53 native source inputs and 59 quality source
+inputs match this commit; the latter used the existing 200-rule configuration.
+The actual runtime was Node 24.22.3, TypeScript 7.0.2 and PostgreSQL 19.
+The canonical root lock digest is
+`2eb96a6113b1f0e2d42cd5ad5dc0cce786533935384020b4e9041ba8599c5815`;
+the private candidate-input record digest is
+`a02106cb80d73a0676826b917415f501489da341a87fb28e2ced0bcb5cafba95`.
+The separate signed campaign passed its 24 cases and two rejecting controls.
+These records satisfy zero production Host gates; they qualify the selected
+private TEST profile only.
+
+The following receipt hashes identify the `9bc0ea48` source-run bundle.
+
+| Selected signed release | Artifact digest | SHA-256 of canonical plan string |
+| --- | --- | --- |
+| A, `format-plugin@1.0.0` | `sha256:42d572deb61a1c69e6a95c97db193cef4665e43c9e5bf26deab37f1daed2bebe` | `956ce3aec14f1baea73769dc82295a49141aeb337c8c1cbd4f2dd17d95797322` |
+| B, `format-plugin@1.1.0` | `sha256:a6a507eeb8eaaffd64876a2fc192a0af037ca46a6c17585296a726b3d7fb797a` | `8783c85076609b41a62eeeb77bbf387d2b38e8a5ed44ebc7a4511dd698a5ee2f` |
+
+The bridge extends the existing direct signed-document `fullJourney` and
+original SQL installation/acquisition owner. One shared verified-data planner
+admits the entire inert contribution batch and signed `release.json` before
+evaluation. Its candidate universe contains the current prior lock plus the
+incoming release; previously verified history does not expand that window.
+The four literal exports implement Replace document behavior, Decorate
+invocation, Add output validation and Observe outcomes. No new Host, registry,
+loader or lifecycle engine is introduced.
+
+| Existing source at this exact LMU revision | Responsibility in the continuous proof |
+| --- | --- |
+| [Shared planner and receipt reader](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/qualification/plugin-contract/plugin-planning.ts) | Verified finite input window, actual installed solver, canonical receipt validation and restore without solving |
+| [Signed input preparation](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/module/postgres-plugin-inputs.ts) and [artifact generation](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/qualification/postgres-authority/artifact-generation.ts) | Actual compiled author, signed declarations/release metadata, whole-batch preflight and four literal exports |
+| [Installation reader](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/qualification/postgres-authority/installed-contract.ts) and [SQL authority](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/qualification/postgres-authority/schema.sql) | Bounded plan envelope, selected artifact/scope/basis binding, original description and management/acquisition CAS |
+| [Installed owner](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/qualification/postgres-authority/installed-owner.ts) and [Observe adapter](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/qualification/postgres-authority/observation-bridge.ts) | Bound invocation, actual authored callback Promise, ordinary disable, retained roots and native custody |
+| [Continuous journey](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/qualification/postgres-authority/installed-lifecycle-cases.ts) and [read-only assertions](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/qualification/postgres-authority/installed-plugin-assertions.ts) | A/rejected B/held A/useful B/disable/remove/restart and invalid output without fallback, with existing native resource observations |
+| [Installed PostgreSQL runner](https://github.com/agent-teams-ai/live-module-updates/blob/9bc0ea48d8545a3d5a85263e56aa30fbefab3be6/tests/module/postgres-authority-e2e.test.ts) | Exact identities, the two named four-operation rows and actual native teardown before a complete result |
+
+The complete canonical plan string is stored as a bounded receipt inside the
+existing installation description, under the same PostgreSQL CAS and original
+acquisition/management records. It is not a digest-only pointer or a local
+lookup. The reader bounds the receipt to 4,096 UTF-8 bytes and the containing
+description to 6,144 bytes, checks the exact policy/single-root profile and
+binds scope and selected artifact. SQL accepts an install receipt only at its
+original expected basis. Preparation/bootstrap reproduce the stored description;
+historical lock bytes and basis are not rewritten to a successor revision.
+Fresh-process bootstrap re-verifies the original signed artifact and restores
+the exact receipt with zero solver calls. Cold A installation performs one
+actual solve; only an explicit new install, such as B, plans another selection.
+
+Cold metadata admission checks the original verification owner's open lifetime
+and the existing `ready_acquisition` SQL CAS. A disabled domain or its own
+in-flight management intent need not already be serving. After asynchronous
+Host-WASM loading the owner must still be open; metadata and plan remain inert.
+Preparation, evaluation, cohort capture and fresh invocation admission continue
+to require current authorization. Successful verification grants no execution authority.
+
+The native journey observed useful A, a rejected B batch with no additional
+solve/evaluation, and useful compatible B while both the actual authored A
+Observe Promise and A foreground invocation remained held. After ordinary
+disable, new calls/registrations refused, queued disclosures changed from one
+to zero, and the two already active callbacks remained retained. The activation
+drop count increased from two to three without another disclosure. The read-only
+A invocation completed legitimately; its actual observer still retained A's
+root and native asset until its own Promise settled. Removal refused while
+custody was held. The original owner subsequently released its native assets,
+preserved the management/publication receipts, persisted removal/tombstones,
+and reconstructed disabled/removed state with zero evaluation and no transient
+replay. The exact A/B canonical strings remained unchanged. Sibling useful
+work and the edited user data survived. Selected B's invalid output failed
+through the actual Add validator without choosing an implicit A fallback.
+
+**Historical integration failures and corrections.** The first
+[native run 48431675467](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48431675467)
+at [`fbbef891`](https://github.com/agent-teams-ai/live-module-updates/commit/fbbef8917bc5a7e50dac285d04776b16db171fc0)
+failed before PostgreSQL execution because the shared planner's runtime `.js`
+import did not resolve through the TypeScript source-loading route.
+[`d6721678`](https://github.com/agent-teams-ai/live-module-updates/commit/d6721678fdc087886f29321212691f3abcddcc64)
+corrected that import while preserving staged JavaScript emission.
+The next run exposed SQL `CASE` grouping in the description byte budget;
+[`449c461e`](https://github.com/agent-teams-ai/live-module-updates/commit/449c461e28622b66a3298bd473eba4e704b6e833)
+fixed it. Original refusal diagnostics retained at
+[`a2cc2171`](https://github.com/agent-teams-ai/live-module-updates/commit/a2cc21717986077b7fed42c5f8a6faf93510e5b4)
+then exposed `installed.authority-denied` during cold metadata verification;
+`9bc0ea48` corrected the owner-lifetime/serving-authority boundary.
+
+Before the final hosted run, a focused actual signed probe with `authorize=false`
+accepted inert verification with one solver call, refused preparation with zero
+evaluation and completed Resources/registry cleanup. PostgreSQL 19 single-user
+execution also accepted the actual canonical plan/description. The local
+socket-based Host was unavailable; those narrow results were never substituted
+for native E2E. The completed hosted run above now supplies that missing proof.
+
+The selected C6a continuous acceptance is closed by this actual same-artifact
+journey. The separate existing crash/cohort cases retain their own custody
+limits; this direct profile does not add all four hooks to a child RPC protocol.
+C6b public admission, production Host adoption and unrelated conditional
+profiles remain separate.
 
 ### Objective and user-facing promise
 
@@ -393,10 +579,10 @@ a new production package is not admitted by ADR-0016 or by this plan.
 
 **Current implementation:** the private package is
 [`fixtures/pubgrub-wasm-spike`](../../fixtures/pubgrub-wasm-spike/README.md).
-Its installed Node/Worker evidence, hosted full Node/Chromium step and separate
-signed-catalog campaign have executed; exact final owning gates remain. The original sequence
-below is the reproducible acceptance route, not a request to write another
-solver or repeat a source-only survey.
+The same-archive Node/Chromium qualification and complete EF gates passed at
+`c7add1a6`; the actual signed-catalog and continuous PostgreSQL joins passed at
+`9bc0ea48`. The sequence below is the reproducible acceptance contract for that
+completed private adapter, not a new request to implement or survey a solver.
 
 **Input contract before solver code:**
 
@@ -742,15 +928,16 @@ qualified source/artifact inputs under the owner evidence policy; rerun the
 affected installed/native campaign when its mechanism or integration changes.
 Do not create another crash harness merely because the plan mentions restart.
 
-The `277511c6` successor has now executed the existing crash case with the
-shared Observe policy: observer-only retained A before serving-Host loss,
-original Campaign custody/disposition, fresh successor epoch/registration and
-no transient-event replay. The [current checkpoint](#current-private-implementation-and-qualification-2026-12-09)
-records its actual scenario pass and the separate failing source-census gate.
-It does not add recovery when the original native owner is unavailable, or
-substitute for the new signed candidate's continuous PostgreSQL lifecycle
-journey. The separately executed four-operation/planner campaign does not close
-that remaining integration either.
+The historical `277511c6` crash extension established observer-only retained A
+before serving-Host loss, original Campaign custody/disposition, fresh successor
+epoch/registration and no transient replay. The
+[current checkpoint](#current-private-implementation-and-qualification-2026-12-09)
+retains its source-census failure and the fully successful `56336221` successor.
+The final `9bc0ea48` campaign and fresh resulting-main run also passed the
+continuous signed candidate/lock journey through disable/remove/restart.
+These are distinct executed observations. None supplies recovery when the
+original native owner is unavailable, or extends the direct four-operation
+profile into an unqualified child RPC protocol.
 
 **Selected-profile floor:** finite cooperative TypeScript calls, immutable
 generation binding, the declared best-effort Observe policy, signed-artifact
@@ -856,26 +1043,26 @@ one core behind two Host adapters two independent SPI implementations.
 ### C6a acceptance and evidence matrix
 
 This is the finite completion list for the selected private foundation profile.
-**Retained** means existing source-bound proof that may be reused under its
-input policy; it is not a new execution. **Implemented** identifies source that
-still needs any stated execution/admission gate. **Remaining** means an
-obligation still to implement/qualify. **Conditional** applies only when that
-stronger behavior is selected. A test count or merged plan never closes a
-missing row; the exact checkpoint above owns current run status.
+All required C6a rows below are closed by qualified or retained source-bound
+evidence. **Qualified** means the named source/artifact passed its actual owning
+gate. **Retained** means existing proof reused under its input policy, not a new
+execution. A later changed input still needs its applicable gate. **Conditional**
+profiles and C6b are separate scope, not unresolved requirements hidden inside
+C6a. Final EF documentation/delivery checks remain with the owning PR.
 
-| Boundary | Current evidence / gap | Required independent observation and owner |
+| Boundary | Closed selected-profile evidence | Required independent observation and owner |
 | --- | --- | --- |
-| Inert candidate metadata | Retained EF #82 suite; EF #84 two-owner semantic/packed generated-schema admission implemented; focused installed-author execution passed | Complete final owning checks; preserve distinct malformed/required/optional outcomes without neutral-core changes |
-| Verified artifact and binding | Retained EF signed author path; real catalog/manifest/installed-planner join executed at `56336221`; final owning gates remain | Actual OCI bytes and manifest assets match selected release/relations before evaluation; tamper/digest/publisher mismatch yields zero evaluation/effects |
-| Add | Retained Configure + Add author; signed output-validator and point-cardinality controls passed in the `56336221` campaign | Actual validator accepts useful output and refuses a distinct invalid output; conflicting contributions refuse before evaluation |
-| Decorate / Replace lifetime | Retained LMU #54 eight cases and main native campaign | Reuse exact chain/A-B/one-shot/early completion/original failure/no-fallback observations; add only changed bindings or missing point-policy cases |
-| Decorate authority / transform | Signed original-request/current-disclosure guards executed at `56336221`; transforms/short-circuit remain unsupported in that private profile | Requests cannot expand authority; changed grants withhold disclosure; malformed output fails without rewriting an already committed effect |
-| Observe | Shared policy and 11 Node/Chromium cases executed; PG reconstruction extension executed; final source census/gates remain | Preserve separate roots, finite delivery, exact activation, post-await authorization, retained callback charge and reserved foreground capacity |
-| Artifact solver | Installed Node/Worker corpus and hosted full Node/Chromium step passed; final owning gates remain | C3 explicit universe, peer presence, unchanged roots, exact delta, deterministic lock and truthful stop/refusal; synthetic cases do not establish signed catalog binding |
-| Installed joined lifecycle | Existing durable journey retained; new four-operation/installed-resolver campaign passed, but the same-artifact PostgreSQL lifecycle bridge remains unqualified | Same admitted artifact/lock flows through useful A, rejected B, compatible B with held A, disable/remove and restart; sibling useful work and user data remain intact |
-| Recovery / lost replies | Named C5 profiles retained; actual observer-only crash/reconstruction case passed at `277511c6` | Preserve original management, publication and stop identities and native-owner survival assumptions; unknown custody/effects remain unknown |
-| Packaging / author ergonomics | Candidate contract/admission separation and independently compiled author executed; hosted Node 26/24 package run and collector passed, final owning gates pending | Actual isolated packed consumer, no source aliases/private exports/tooling/UI closure; author follows one supported recipe |
-| Rollback, UI, streams, hostile execution, state migration | Conditional/separate profile | Declare unsupported combinations before evaluation; do not add these implementations just to inflate the first milestone |
+| Inert candidate metadata | Qualified EF `c7add1a6` two-owner semantic/packed generated-schema admission and independent author; retained EF #82 vectors | Preserve distinct malformed/required/optional outcomes without neutral-core changes |
+| Verified artifact and binding | Qualified EF author packages and LMU `9bc0ea48` actual signed catalog/manifest/installed-planner join | Actual OCI bytes and manifest assets match selected release/relations before evaluation; tamper/digest/publisher mismatch yields zero evaluation/effects |
+| Add | Qualified signed useful/invalid output-validator and cardinality cases, including the continuous PG no-fallback row | Actual validator accepts useful output and refuses a distinct invalid output; conflicting contributions refuse before evaluation |
+| Decorate / Replace lifetime | Retained LMU #54 eight cases and main native campaign; qualified signed A/B binding in `9bc0ea48` | Exact chain/A-B/one-shot/early completion/original failure/no-fallback observations; old admitted A keeps its bound chain |
+| Decorate authority / transform | Qualified original-request/current-disclosure guards; transforms/short-circuit remain unsupported in the selected private profile | Requests cannot expand authority; changed grants withhold disclosure; malformed output fails without rewriting an already committed effect |
+| Observe | Qualified shared policy, 11 Node/Chromium cases, actual authored callback roots and PG reconstruction/disable at `9bc0ea48` | Separate roots, finite delivery, exact activation, post-await authorization, retained callback charge and reserved foreground capacity |
+| Artifact solver | Qualified EF `c7add1a6` installed Node/Chromium archive: 61 cases and 104 engine calls per runtime; that exact archive is consumed by the continuous PG proof | Explicit universe, peers, unchanged roots, exact delta, deterministic lock and truthful stop/refusal; signed binding has its own actual join |
+| Installed joined lifecycle | Qualified `9bc0ea48` continuous direct PostgreSQL journey and fresh-process exact-lock restore; actual resulting-main rerun passed | Same admitted artifact/lock flows through useful A, rejected B, compatible B with held A, disable/remove and restart; sibling useful work and user data remain intact |
+| Recovery / lost replies | Named C5 profiles retained and actual original-receipt/native-custody/reconstruction cases passed in final native qualification | Preserve original management, publication and stop identities and native-owner survival assumptions; unknown custody/effects remain unknown |
+| Packaging / author ergonomics | Qualified EF contract/admission separation, independent author, Node 26/24 package receipts, exact retained LMU cohort and installed consumer | Actual isolated packed consumer, no source aliases/private exports/tooling/UI closure; author follows one supported recipe |
+| Rollback, UI, streams, hostile execution, state migration | Conditional/separate profiles | Unsupported combinations refuse before evaluation; no unexecuted profile is inferred from the private result |
 | Stable public SPI / product adoption | C6b later milestone | Independent implementation and accepted public/product admission; two Host adapters are insufficient |
 
 **Execution route using existing commands:**
@@ -904,20 +1091,20 @@ results must not be generated from the same decision function under test.
 Use existing deliberate defect controls; add a new one only for a distinct
 newly enforced boundary.
 
-**Completion:** all Remaining rows applicable to the selected C6a profile are
-closed with actual evidence; retained proofs are still valid for their inputs;
-conditional profiles are explicitly supported or refused; no unowned mandatory
-gap remains. Then stop adding fixtures and deliver the private foundation
-increment. A later product slice/public release is a separate owner milestone,
-not a reason to expand this finite exit indefinitely.
+**Completion:** the required selected C6a rows are closed with actual evidence;
+retained proofs remain bound to their inputs and conditional profiles remain
+explicit. Stop adding fixtures for this milestone and finish the EF delivery
+checks. A later product slice/public release is a separate owner milestone,
+not another unfinished C6a step.
 
 ### Execution lanes, remaining cost and delivery
 
-EF #82 and LMU #54 are merged historical baselines. Continue the owning EF #84
-private contract/planner increment and LMU #56 Observe/signed-join increment.
-Do not reopen the predecessors or reproduce their cases. Reuse another active
-PR only after verifying its scope and writer; never edit another executor's
-branch without a handoff.
+EF #82 and LMU #54 are merged historical baselines. LMU #56 is merged and its
+resulting-main checks passed. EF #84 owns the remaining documentation/delivery
+checks and merge; the C1-C6a implementation/qualification work is complete.
+The following lanes preserve the original ownership map, not new assignments.
+Do not reopen predecessors or reproduce completed cases. Reuse another active
+PR only after verifying its scope and writer.
 
 | Lane | Exclusive write ownership | Starts after | Handoff / dependency |
 | --- | --- | --- | --- |
@@ -926,26 +1113,25 @@ branch without a handoff.
 | Runtime witness | LMU existing composed Host, narrow TEST delivery command/entry, scenarios and owning runner | C2/C4 selected operation contract | Observe/policy gap closure using real invocation/resources |
 | Integration owner | This plan, design/OD alignment, public exports, shared scripts, dependency locks, admission records and final whole-journey evidence | Continuous; consumes reviewed lane checkpoints | Single coherent final candidate, owner review, merge and resulting-main check |
 
-Contract and resolver work can proceed alongside the runtime witness after
-shared vocabulary is fixed. Final integration uses the actual candidate
-artifacts from all affected owners, not old released substitutes or stubs.
-If a prerequisite is absent, continue only independently useful assigned work;
-do not invent a temporary implementation of the missing owner.
+The implementation lanes proceeded in parallel after shared vocabulary was
+fixed. Their final integration used the actual qualified candidate artifacts.
+Any later change keeps the same ownership boundaries; it must not substitute
+stubs or create a temporary implementation of another owner's mechanism.
 
 **Original pre-implementation allowance, retained for comparison:** the
 following table preceded the current private code. It is not a fresh estimate
-of work still remaining. Current work is final owning-gate qualification, the
-same-candidate PostgreSQL lifecycle bridge and corrections demonstrated by
-those checks; do not budget the completed private sources again.
+of work still remaining. The selected implementation and continuous native
+qualification are complete. Current work is the EF documentation/delivery gate;
+do not budget completed private sources or the passed lifecycle bridge again.
 
-| Remaining responsibility | New production/integration LOC | New TEST/fixture LOC | Engineer-days | Complexity /10 | Expected reliability /10 | Confidence /10 |
+| Originally estimated responsibility | Planned production/integration LOC | Planned TEST/fixture LOC | Engineer-days | Complexity /10 | Expected reliability /10 | Confidence /10 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | C1-C2 semantic payload bridge, binding and minimal author contract | 100–220 | 180–320 | 1–3 | 4 | 8 | 6 |
 | Observe bounded Host adapter, registration/disclosure policy and existing lifetime integration | 160–300 | 320–600 | 2–4 | 6 | 8 | 6 |
 | Conditional PubGrub-WASM metadata/rank/lock/diagnostic adapter and packed Node/Chromium proof | 450–810 | 900–1,600 | 5–9 | 6 | 8 | 3 |
-| Remaining invocation/Decorate/Replace semantic mapping | 80–180 | 150–300 | 1–3 | 4 | 8 | 6 |
+| Original invocation/Decorate/Replace semantic mapping | 80–180 | 150–300 | 1–3 | 4 | 8 | 6 |
 | Contract-only package and independent author journey delta | 40–100 | 180–320 | 1–3 | 4 | 8 | 6 |
-| **Remaining bounded implementation, conditional on admitted reuse** | **830–1,610** | **1,730–3,140** | **10–22** | **6** | **8** | **4** |
+| **Original bounded allowance, conditional on admitted reuse** | **830–1,610** | **1,730–3,140** | **10–22** | **6** | **8** | **4** |
 
 These are engineering estimates for one experienced engineer with available
 prerequisites and focused review, not measured reliability or a calendar
@@ -960,22 +1146,24 @@ test lines mechanically from production estimates. At the original planning
 checkpoint the table replaced the earlier whole-slice allowance; it is not added to
 the old 5–9k ceiling or to the 1,200–2,110 / 2,150–3,650 alternative.
 
-The implemented private witnesses add **zero production LOC** while they remain
-TEST-only. The original Observe planning allowance was 350–600 TEST
-LOC; the current solver's measured source census is recorded above separately.
-Do not promote fixture code to production merely to meet the table. If vectors/helpers are reused during
-the admitted implementation, count them once, not once per phase.
+The delivered private witnesses add **zero production LOC** while they remain
+TEST-only. C3's actual nonblank source census is 130 Rust wrapper + 426 TypeScript
+implementation/types + 594 TypeScript qualification/build lines, including
+comments and excluding generated/vendor/docs/locks. It is not a whole-platform
+census. The original Observe allowance of 350–600 TEST LOC remains historical.
+Do not promote fixture code to production merely to match a planning estimate;
+reused helpers count once.
 
 The 450–810 / 900–1,600 solver line replaces, rather than adds to, the older
 250–600 / 500–1,000 ready-reusable-resolver allowance. No compatible ready
 engine had been qualified when that estimate was made. Actual installed
-Node/Worker evidence and the hosted Node/Chromium resolver step have passed;
-production adoption remains separate. Product O2–O9 integration, independent public
+Node/Chromium qualification and the exact-archive continuous PostgreSQL journey
+have passed; production adoption remains separate. Product O2–O9 integration, independent public
 SPI implementations, new catalog/native mechanisms, deployment, UI/isolation,
 migration/fleet work and generated/vendor/docs code are excluded. Thus this is
 not the total production plugin-platform cost.
 
-**Promotion and rollback:** C6a first finishes a private candidate. Before
+**Promotion and rollback:** C6a has qualified its private candidate. Before
 production exports/package materialization, record the applicable ADR-0016
 successor scope and accepted topology; move only proved neutral semantics.
 Do not export the TEST adapter unchanged, turn its conservative wrapper/byte
@@ -1040,17 +1228,18 @@ range semantics and the existing OCI/ORAS/Cosign/catalog authority. Yarn Core
 has been source-inspected and disqualified for the required range solver:
 `Project.resolveEverything` selects the first candidate without global
 backtracking. The private PubGrub-WASM package now implements the finite
-Host/peer relation model; its signed OCI metadata join still needs actual
-installed execution. pnpm is a behavior/reference
+Host/peer relation model; its actual signed OCI metadata join and continuous
+installed PostgreSQL lifecycle passed at `9bc0ea48`. pnpm is a behavior/reference
 benchmark only, not an assumed reusable dependency. If PubGrub-WASM is not
 viable, return with measured footprint, portability, startup and licensing
 evidence and obtain the owner decision before implementing a bounded
 Host-owned solver. Do not reuse GM's module graph as an artifact resolver.
 
-**Earlier whole-slice estimate (retained for comparison):** the current
-[remaining-work budget](#execution-lanes-remaining-cost-and-delivery) supersedes
-this table for new assignments after the EF/LMU qualification increments.
-These overlapping estimates must not be summed.
+**Earlier whole-slice estimate (retained for comparison):** the later
+[pre-implementation allowance](#execution-lanes-remaining-cost-and-delivery)
+superseded this table at its planning checkpoint. Both are historical bands;
+current delivery follows the completed evidence matrix instead of budgeting
+private implementation again. These overlapping estimates must not be summed.
 
 **Original handwritten LOC bands:**
 
@@ -1077,24 +1266,25 @@ inventory, catalog metadata compatibility and the packed WASM feasibility spike 
 
 ### Implementation after the contract pack
 
-1. Qualify the implemented C1-C2 contract/semantic/packed-author increment
-   through the current EF core and verified-artifact packages. Discovery stays inert.
-2. Finish C3/C4 final owning gates on their exact current
-   source. The consumer-owned adapter composes EF, GM and LMU; their neutral
-   cores keep independent ownership/dependency closure.
-3. Join the actual candidate artifacts in C5/C6a using the existing useful
-   installed headless reference, current Host policy and supported recovery.
-   Close only the matrix's remaining obligations; reuse completed mechanisms.
-4. Promote selected neutral implementation/export/package changes only under
-   their applicable admitted successor. Do not publish provisional TEST
-   metadata, clone an updater or create a new public package as a shortcut.
-5. Schedule C6b public SPI and later product adoption when their explicit owner
-   scope and admission evidence are available. Product adapters do not redefine
-   the neutral contract, and a future product does not block private C6a.
-6. Qualify optional UI, draft/build/preview, Worker/process/Wasm isolation,
-   state migration and cross-product transfer as separately assigned profiles.
-   Their architecture boundary is named now; their implementation is not an
-   implicit prerequisite for this milestone.
+The selected C1-C6a path below has been implemented and qualified. It records
+what was delivered and the boundary for future work; it is not a new backlog.
+
+1. C1-C2 used the existing EF core/verified-artifact packages, two owner payload
+   semantics, separate private contract/admission archives and an independently
+   compiled author. Discovery remains inert.
+2. C3/C4 reused actual upstream PubGrub, npm-semver and narrow Host-owned
+   invocation ports. EF, GM and LMU keep independent ownership/dependency closure.
+3. C5/C6a joined the real candidate artifacts, exact persisted lock and all four
+   operations through useful A, rejected B, held A/useful B, disable/remove and
+   restart. The source run and resulting-main native proof passed.
+4. Complete the existing EF documentation/delivery gate and authorized merge.
+   Do not publish provisional TEST metadata or create a new public package as
+   part of this mechanical closeout.
+5. Schedule C6b public SPI/product adoption only under its explicit owner scope
+   and admission evidence. Product adapters do not redefine the neutral contract.
+6. UI, draft/build/preview, hostile Worker/process/Wasm isolation, state migration
+   and cross-product transfer remain separately assigned profiles. Their
+   architecture boundaries are named; they are not missing C6a implementation.
 
 ### PR and execution policy
 
@@ -1115,9 +1305,13 @@ inventory, catalog metadata compatibility and the packed WASM feasibility spike 
 - No automatic reviewer assignment. Preserve required checks and actual branch
   protection. Use only an already applicable review/merge route or an explicit
   owner exception; self-review is never a GitHub APPROVED review. On December 9
-  the owner explicitly authorized this EF #82 owner merge without another
-  confirmation. Verify the existing permitted route and exact head, and record
-  the exception; do not remove a gate or infer blanket approval for future work.
+  the owner explicitly authorized completion and owner merge of this selected
+  C6a work without another confirmation, including EF #84 and LMU #56; the
+  earlier EF #82 permission is retained history. This is bounded to these PRs
+  and their selected private scope. Before each merge, verify the actual actor,
+  existing permitted owner bypass/review route, exact head and required check
+  results, then record the route used. Do not remove a gate, invent an APPROVED
+  review or infer blanket permission for future work.
 - Keep each phase's exact scope, source revisions, decisions, LOC/test estimate,
   positive and rejecting scenarios, commands, evidence and next executable step
   in this plan/PR. No separate duplicate roadmap.
@@ -1146,45 +1340,57 @@ independent reviews.
 
 **Implementation review after those ten passes:** the source work exposed and
 fixed additional concrete boundaries without relabeling them as more completed
-plan rounds. Observe now guards native preparation before a stale delivery can
-read a successor and preserves the original preparation receiver. Solver
-review added opaque-identity and 32-bit WASM-budget controls, explicit peer
-presence/rebinding, and functional-cycle refusal. Signed-join review narrowed
-the callback command profile, distinguished observer deactivation from Host
-shutdown, added invalid-output behavior and required sibling useful work. A
-further review caught a discarded authored observer Promise: the queue must
-await that original Promise, not a Host-only surrogate wait. The lifecycle
-audit retained the same-artifact/lock exit instead of substituting aggregate
-results from different profiles.
-The [current checkpoint](#current-private-implementation-and-qualification-2026-12-09)
-separates actual executed observations from implemented cases still awaiting
-their native campaign. These findings do not count as independent GitHub approvals.
+plan rounds. Observe guards native preparation before a stale delivery can read
+a successor and preserves the original preparation receiver. Solver review
+added opaque-identity and 32-bit WASM-budget controls, explicit peer presence/
+rebinding and functional-cycle refusal. Final review reproduced a lexical-order
+depth-budget defect; longest-suffix accounting and required/peer/exact-boundary
+cases corrected it in both installed runtimes.
+
+Signed-join review narrowed the callback command profile, distinguished
+observer deactivation from Host shutdown, added invalid-output behavior and
+preserved sibling useful work. A discarded authored observer Promise was
+corrected: the queue awaits the actual Promise, not a Host-only surrogate.
+The lifecycle audit preserved the original same-artifact/lock exit and then
+closed it with the continuous PostgreSQL journey, rather than combining
+unrelated profile passes.
+
+Native integration also exposed a lifecycle/SPI boundary error: cold inert
+metadata verification incorrectly required a serving domain. The correction
+uses original owner lifetime plus the installation SQL CAS at that step;
+preparation, evaluation and fresh invocation admission retain current
+authorization. An actual
+signed cold probe accepted metadata with serving authority denied, then refused
+preparation with zero evaluation. Source-loader and SQL-expression corrections
+remain recorded with their failed attempts. The final native source/main runs
+passed; these implementation findings are not extra plan rounds or independent
+GitHub APPROVED reviews.
 
 **Next executor, start here:**
 
-1. Refresh EF main and the owning open work only; read this programme and
-   OD-003's current register. EF #82 and LMU #54 are already merged; continue
-   EF #84 and LMU #56 from their exact current source and evidence.
-2. Close the named current gaps: final source-census, candidate admission and
-   owning native gates, then carry the executed signed four-operation/planner
-   candidate and exact lock through the existing PostgreSQL disable/remove/
-   restart owner. Keep the
-   completed two-owner semantics, shared Observe queue and resolver; do not
-   build replacements for them. Refresh this list when those checks finish.
-3. Keep the baseline public/internal distinction and unsupported profiles
-   visible. Do not wait for a real product, stable public publication or a new
-   universal SDK before the authorized private work.
-4. Push useful tested checkpoints into the one owning PR; integrate real
-   candidate artifacts. Keep the source/evidence table current and fix all
-   relevant findings in coherent batches.
-5. Close C6a only against its evidence matrix. If a missing owner primitive is
-   demonstrated, record its smallest scope and estimate and continue independent
-   work. A queue, missing toolchain or unavailable credential is not evidence
-   that a different algorithm is required or that a check passed.
-6. Use the existing authorized merge route, verify the merged commit and
-   resulting-main checks, and report exactly what is implemented, qualified,
-   published and still proposed. Do not add a new approval ceremony or claim
-   the broader production ecosystem is finished.
+Read actual PR/check state first. Once EF #84 is merged and its applicable
+resulting-main gates succeed, this handoff is complete; no C6a implementation
+or delivery work remains. The steps below apply only until that close condition.
+
+1. Read the completed C6a matrix and exact source/artifact evidence first.
+   EF #82, LMU #54 and LMU #56 are merged; the selected C1-C6a implementation
+   and native qualification are complete. Do not reopen or reimplement them.
+2. Finish EF #84's existing documentation/delivery gates on the actual candidate,
+   using the unchanged full Docs Protocol route. Runtime evidence does not
+   substitute for that gate; report actual completed results without replacing
+   the required protocol with a partial lint result.
+3. Use the already authorized merge route after checking the actual actor,
+   exact head and required results. Verify EF resulting main and report actual
+   source, package, merge and check identities. LMU resulting-main qualification
+   is already recorded above.
+4. Preserve the exact deliberately retained `c7add1a6` resolver/contract cohort
+   in LMU. A later documentation/package README change can produce different
+   archive bytes; its own gate qualifies that archive without rewriting the
+   earlier receipt or forcing a redundant consumer repin.
+5. Keep C6b stable/public SPI, product adoption and unrelated conditional
+   profiles visibly separate. New implementation starts only from a separately
+   selected owner scope or a concrete new defect; no missing C6a runtime work
+   remains in this handoff.
 
 ### Scope discipline / stop conditions
 

@@ -102,7 +102,18 @@ same captured reply is discarded after the receiving owner closes. The
 requested 1 ms deadline is a test input; observed termination time is measured
 separately and is not asserted to be 1 ms.
 
-## Current observed checkpoint
+The qualified producer checkpoint `c7add1a6` passed
+**61 handwritten scenarios and 104 actual engine calls in each of Node and
+Chromium**, using the same installed archive, in completed
+[hosted run 48425837433](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48425837433).
+The [delivery checkpoint](../../docs/architecture/plugin-delivery-plan.md#current-private-implementation-and-qualification-2026-12-09)
+records its exact retained archive, source identities and Worker observations.
+This evidence belongs to that producer/archive; later package or documentation
+changes do not rewrite its receipts or imply identical archive bytes.
+
+## Historical local checkpoint
+
+The following retained local JSON results predate that hosted qualification.
 
 The pinned WASM release build passed. Its binary is 247,079 bytes with zero
 WASM imports. The recorded Node checkpoint passes 58 handwritten scenarios
