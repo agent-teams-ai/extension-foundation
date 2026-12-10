@@ -45,7 +45,7 @@ test("four operation bindings preserve owner payloads and declaration order with
   deepEqual(result.omitted, []);
   deepEqual(matchPointContributions(input, [...owners].reverse()), result);
   // @ts-expect-error A caller must narrow the independent owners' payload union.
-  const wrong: Title = result.selected[0]!.payload;
+  const wrong: Title = result.selected.at(0)!.payload;
   void wrong;
 });
 
@@ -65,7 +65,7 @@ test("operation and payload contract are one binding, including optional cross-o
   equal(calls, 0);
 
   const explicitlyShared = { ...point, contracts: [...point.contracts, {
-    ...point.contracts[0]!, operation: "observe" as const,
+    ...point.contracts.at(0)!, operation: "observe" as const,
   }] };
   equal(matchPointContributions([{ ...entry("observe"), contract: entry("add").contract }], [explicitlyShared]).ok, true);
 });
@@ -89,8 +89,8 @@ test("point and contract absence or exact revision mismatch remain distinct and 
     ["optional/contract", "unknown-contract"], ["optional/point", "unknown-point"],
     ["optional/contract-revision", "unsupported-revision"], ["optional/point-revision", "unsupported-point-revision"],
   ]);
-  equal(Object.isFrozen(result.omitted[0]), true);
-  equal(Object.isFrozen(result.omitted[0]!.extensionPoint), true);
+  equal(Object.isFrozen(result.omitted.at(0)), true);
+  equal(Object.isFrozen(result.omitted.at(0)!.extensionPoint), true);
   const none = matchPointContributions([{ ...entry(), required: false }], []);
   ok(none.ok);
   deepEqual(none.selected, []);
@@ -117,8 +117,8 @@ test("the complete batch binds before payload callbacks and no failure exposes a
 
 test("metadata and owner bindings are captured before a validator can mutate later inputs", () => {
   const later = { ...entry("observe"), extensionPoint: { id: point.id, revision: 1 }, payload: { text: "original" } };
-  const changed = { ...point.contracts[1]! };
-  const first: OperationContract<Title> = { ...point.contracts[0]!, validate: (value): value is Title => {
+  const changed = { ...point.contracts.at(1)! };
+  const first: OperationContract<Title> = { ...point.contracts.at(0)!, validate: (value): value is Title => {
     later.extensionPoint.revision = 99;
     later.payload.text = "changed";
     changed.id = "other/contract";
@@ -128,17 +128,17 @@ test("metadata and owner bindings are captured before a validator can mutate lat
   } };
   const result = matchPointContributions([entry(), later], [{ ...point, contracts: [first, changed] }]);
   ok(result.ok);
-  deepEqual(result.selected[1], { ...entry("observe"), payload: { text: "original" } });
+  deepEqual(result.selected.at(1), { ...entry("observe"), payload: { text: "original" } });
   equal(Object.isFrozen(result), true);
   equal(Object.isFrozen(result.selected), true);
-  equal(Object.isFrozen(result.selected[1]!.payload), true);
-  equal(Object.isFrozen(result.selected[1]!.contract), true);
-  throws(() => Object.assign(result.selected[1]!.payload, { text: "too late" }), TypeError);
+  equal(Object.isFrozen(result.selected.at(1)!.payload), true);
+  equal(Object.isFrozen(result.selected.at(1)!.contract), true);
+  throws(() => Object.assign(result.selected.at(1)!.payload, { text: "too late" }), TypeError);
 });
 
 test("invalid owner configuration refuses before validators, including getters, duplicate tuples and aggregate bounds", () => {
   let calls = 0;
-  const counted = { ...point.contracts[0]!, validate: (value: unknown): value is Title => { calls += 1; return validateTitle(value); } };
+  const counted = { ...point.contracts.at(0)!, validate: (value: unknown): value is Title => { calls += 1; return validateTitle(value); } };
   const valid = { ...point, contracts: [counted] };
   const malformed: readonly unknown[] = [
     null, {}, [null], [valid, valid], [{ ...valid, id: "bare" }], [{ ...valid, revision: 0 }],
@@ -168,12 +168,12 @@ test("invalid owner configuration refuses before validators, including getters, 
 
 test("throwing, mutating or non-boolean trusted validators fail with the bounded result", () => {
   for (const validate of [() => { throw new Error("owner failure"); }, () => "yes", () => Promise.resolve(true), () => undefined]) {
-    const binding = { ...point.contracts[0]! };
+    const binding = { ...point.contracts.at(0)! };
     Object.defineProperty(binding, "validate", { value: validate });
     deepEqual(matchPointContributions([entry()], [{ ...point, contracts: [binding] }]),
       { ok: false, reason: "invalid-owner-validator" });
   }
-  const mutating: OperationContract<Title> = { ...point.contracts[0]!, validate: (value): value is Title => {
+  const mutating: OperationContract<Title> = { ...point.contracts.at(0)!, validate: (value): value is Title => {
     if (record(value)) value.text = "changed";
     return validateTitle(value);
   } };
@@ -183,7 +183,7 @@ test("throwing, mutating or non-boolean trusted validators fail with the bounded
 
 test("v2 reuses the exact decoded metadata budget without a synthetic wrapper", () => {
   let calls = 0;
-  const any: OwnerExtensionPoint<unknown> = { ...point, contracts: [{ ...point.contracts[0]!,
+  const any: OwnerExtensionPoint<unknown> = { ...point, contracts: [{ ...point.contracts.at(0)!,
     validate: (_value): _value is unknown => { calls += 1; return true; },
   }] };
   const withPayload = (payload: unknown) => [{ ...entry(), payload }];
@@ -203,7 +203,7 @@ test("v2 reuses the exact decoded metadata budget without a synthetic wrapper", 
 
 test("optional malformed JSON metadata and reference shape cannot reach an owner validator", () => {
   let calls = 0;
-  const any: OwnerExtensionPoint<unknown> = { ...point, contracts: [{ ...point.contracts[0]!,
+  const any: OwnerExtensionPoint<unknown> = { ...point, contracts: [{ ...point.contracts.at(0)!,
     validate: (_value): _value is unknown => { calls += 1; return true; },
   }] };
   const accessor = Object.defineProperty({}, "text", { enumerable: true, get() { calls += 1; return "hidden"; } });
