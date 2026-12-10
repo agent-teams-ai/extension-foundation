@@ -20,9 +20,13 @@ test("the existing classifier admits direct inert inspection without granting re
     "packages/core/src/features/contributions/contracts.ts",
     "packages/core/src/features/contributions/inert-metadata.ts",
     "packages/core/src/features/contributions/match-contributions.ts",
+    "packages/core/src/features/contributions/identity.ts",
+    "packages/core/src/features/contributions/match-point-contributions.ts",
+    "packages/core/src/features/contributions/point-contracts.ts",
     "packages/core/src/features/contributions/index.ts",
     "packages/core/test/features/contributions/match.test.ts",
     "packages/core/test/features/contributions/carrier.test.ts",
+    "packages/core/test/features/contributions/points.test.ts",
   ]) {
     const path = fileURLToPath(new URL(`../${relativePath}`, import.meta.url));
     assert.deepEqual(analyzeSource(relativePath, await readFile(path, "utf8")).errors, [], relativePath);

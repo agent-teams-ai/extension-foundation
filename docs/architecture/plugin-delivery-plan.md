@@ -8,11 +8,11 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 # Plugin Delivery Plan
 
-<!-- cspell:words PubGrub -->
+<!-- cspell:words PubGrub MikroORM -->
 
 ## Purpose
 
-**Execution plan reviewed 2026-12-09.** This is the plugin-specific workstream for
+**Execution continuation selected 2026-12-10.** This is the plugin-specific workstream for
 Extension Foundation. The shared [foundation delivery plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)
 in Live Module Updates owns the cross-repository sequence and supported complete
 update profiles. Its original proposed consolidation was published in
@@ -25,7 +25,8 @@ provides the shared operation steps. The [joint review record](https://github.co
 retains independent critiques and their corrections. These are current navigation
 links; the source and execution baselines below retain their exact identities.
 
-Start with the [contract-first execution programme](#contract-first-execution-programme-2026-12-09).
+Start with the [remaining C6b execution](#remaining-c6b-execution-2026-12-10), then the
+[contract-first execution programme](#contract-first-execution-programme-2026-12-09).
 It is the current work assignment and reading route. The
 [December 6 handoff](#current-work-and-agent-handoff-2026-12-06)
 and [experimental-plugin continuation](#first-useful-experimental-plugin-2026-12-07)
@@ -58,6 +59,113 @@ package behavior from managed tooling and final admission. There is no released
 public extension SPI or complete production plugin Host. The November 23
 70–75% rubric concerns bounded live-update planning, not plugin completion.
 
+## Remaining C6b execution, 2026-12-10
+
+The owner requested completion of the remaining plan after the C6a closure.
+This selects C6b preparation and implementation as the current continuation;
+it does not turn the earlier private evidence into public or product evidence.
+Keep one plan and its actual owning increments. The dated C6a sections below
+retain their implementation rationale and source-bound results.
+
+**Verified baseline:** [EF #84](https://github.com/agent-teams-ai/extension-foundation/pull/84)
+is merged as `ed8f4fd1f611a1515fa6481c66c8e146505c9b14`. Its resulting-main
+[CI](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48443491299),
+[Docs Protocol](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48443491654)
+and [package campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48443491376)
+passed. LMU #56 and its resulting-main proof below are complete. LMU main
+`0178dc4033280efae6db48b1eeecf3d16749f8ec` subsequently passed its
+[132-case native campaign](https://github.com/agent-teams-ai/live-module-updates/actions/runs/48446441662),
+including the signed four-operation/exact-lock lifecycle. Do not rerun or
+reimplement this baseline merely to relabel it C6b.
+
+### Concrete continuation and ownership
+
+| Increment | Implementation owner and files | Acceptance before completion |
+| --- | --- | --- |
+| Exact point/operation metadata | EF [#85](https://github.com/agent-teams-ai/extension-foundation/pull/85), existing `packages/core/src/features/contributions` and installed core consumer | Explicit point revision + operation + payload-contract revision; whole-batch preflight; retained v1 behavior; all four operation declarations and negative vectors in an installed strict consumer; current package admission and owning CI |
+| Narrow useful operation | Orchestrator [#174](https://github.com/agent-teams-ai/agent-teams-orchestrator/pull/174), Agent Context `sandbox-manifest/application` | Canonical manifest reader, immutable six-field projection, exact byte bounds, original cancellation and current `context.read` at both disclosures; protected provider diagnostics cannot escape |
+| Independent author evidence | Orchestrator #174, `tests/qualification/manifest-summary-authors` | Two independently written formatters use one separately packed pure contract; producer directories removed before fresh consumer installation; alias-free strict declarations, actual runtime, exact archive/source hashes and rejecting cases |
+| Actual product Host integration | Orchestrator OD-043 and ADR-0121 owners | Qualified Target/current authority and action-bound human confirmation; one authoritative Host with durable original receipts, actual exclusion/fencing, EF/GM/LMU join and useful lifecycle/recovery witnesses |
+| Stable/public admission | Product point owner and applicable EF ADR successor | One real product slice and two independent conforming implementations; explicit compatibility/migration/release policy, authenticated artifact evidence and resulting-main/publication verification |
+
+The neutral matcher closes a demonstrated gap: separate operation and payload
+lists allow an unintended Cartesian product. The ordinary library now admits
+only explicit tuples and reuses its existing inert snapshot and budgets. It
+does not create a new registry, resolver, permission store or invocation engine.
+See its [author guide](../../packages/core/README.md#exact-point-and-operation-contracts).
+
+The product candidate uses the already accepted
+[ADR-0121](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/2526abd0080782a2ff9627cfbf0624ee7396af76/docs/decisions/0121-first-server-manifest-summary-profile.md):
+six read-only fields, 4,096 input bytes, 2,048 output bytes, one active Linux x64
+Host, and human action-bound activation. These three policy choices do not need
+another vote. The author port contains only the reduced input, original
+`AbortSignal` and `Promise<string>` result; there is no universal plugin context.
+The author packages stay private `0.0.0` candidates while product admission and
+the public compatibility policy are unresolved.
+
+### Product integration facts that must be materialized
+
+The independently authored formatters and the application candidate prepare
+useful semantics. Their conformance runs do not establish a running product
+authority or production Control Host. Continue through the actual owners:
+
+1. Bind the captured principal, resource, project, tenant and authenticated
+   Target to the current authority adapter. Identity account/session status
+   alone cannot establish `context.read`. Do not reinterpret an account-status
+   lease as a resource-grant or action-confirmation lifetime.
+2. Materialize the accepted human-confirmation policy for the exact action,
+   executable candidate, Target and scope. Define the issuing/verifying owner,
+   one-use/replay behavior and qualified freshness/clock bounds. A test boolean
+   or an automated activation cannot stand in for this observation.
+3. Join the existing verified-artifact and invocation/update mechanisms at the
+   selected Host. Preserve one canonical publication owner and original receipt;
+   new PostgreSQL persistence follows the accepted MikroORM ownership. Reuse
+   the existing LMU facade and GM composition/resource mechanisms.
+4. Run install A → invoke → reject incompatible B → hold admitted A while useful
+   B serves → disable/remove → restart/reconcile, including lost acknowledgement,
+   current authority revocation and old owner exclusion. Reopen admission only
+   from agreeing authoritative receipt/head/owner readback.
+5. Record the exact independently authored implementations and real product
+   evidence in the applicable admission successor before stable publication.
+   A second test Host or a second formatting style is not itself a second
+   production integration required by a broader product distribution gate.
+
+Orchestrator [Draft #172](https://github.com/agent-teams-ai/agent-teams-orchestrator/pull/172)
+retains a proposed bounded admission packet. It is not silently accepted or
+superseded by #174. Resolve its concrete owning contract fields against actual
+implementations; do not ask for the URL of a service that does not yet exist.
+The selected product authority and confirmation evidence must be real before
+exposure, while contract, code, documentation and conformance work can proceed.
+
+### Increment estimates and review record
+
+These are estimates for remaining code, not a promise that every broader profile
+is part of this continuation. Count shared implementation once; tests and docs
+are separate. Do not add wrappers merely to reach an estimate.
+
+| Increment | Production/candidate LOC | Qualification/docs LOC | Complexity / reliability / confidence, 1–10 |
+| --- | ---: | ---: | --- |
+| Explicit point tuple admission | 200–280 | 250–450 | 4 / 8 / 9 |
+| Narrow receiver plus two author implementations | 200–330 | 600–1,000 | 5 / 8 / 8 |
+| Actual authority, confirmation and Host join | Re-estimate after the owning provider/receipt contracts are concrete | Reuse existing lifecycle campaigns; add actual product witnesses | 8 / 7 / 5 |
+| Stable compatibility/release admission | Small contract/policy changes if the real slice validates the candidate | Exact artifact and product evidence; no duplicate campaign | 6 / 8 / 6 |
+
+Independent review of this increment found and corrected two substantive
+receiver problems: provider exceptions could disclose protected input after
+revocation, and large strings could allocate before the byte check. The receiver
+now returns fixed safe errors and checks cheap string bounds before exact UTF-8
+encoding. Original caller-owned cancellation retains its own reason. Tests
+exercise both corrections. The independent core review also corrected test
+imports to declared feature entrypoints and retained JSON vectors in their
+already governed qualification boundary.
+
+The earlier [ten improvement passes](#ten-improvement-passes-and-final-agent-handoff)
+remain the review history. This continuation adds source and executed evidence
+to that plan; it does not claim ten new independent approvals. Each PR records
+its current runtime, strict compiler, installed-package and owning CI results.
+Merge a bounded increment after its applicable checks pass, then verify main;
+keep remaining product/public milestones explicit until their own exits pass.
+
 ## Contract-first execution programme, 2026-12-09
 
 **Owner:** one integration owner for Extension Foundation, Plugin System and the
@@ -84,11 +192,11 @@ PRs; C0 does not require re-auditing the whole organization before each commit.
 Record the exact tested revision in the owning PR. A moved default branch is
 navigation to newer code, not permission to reuse a previous result for it.
 
-**Current completion state:** the selected C6a private contract and runtime
+**C6a completion state:** the selected C6a private contract and runtime
 evidence matrix is closed. The useful installed headless journey includes all
 four operations and the same admitted artifact/lock through the original
-PostgreSQL lifecycle. Final EF documentation/delivery checks and resulting-main
-verification remain delivery work; they are not another C1-C6a implementation.
+PostgreSQL lifecycle. EF #84 delivery and resulting-main verification are now
+complete as recorded above; they are not another C1-C6a implementation.
 A real product plugin, stable public SPI, marketplace, new runtime and fleet
 rollout are separate milestones. Public publication still follows ADR-0011/0015.
 
@@ -100,10 +208,10 @@ rollout are separate milestones. Public publication still follows ADR-0011/0015.
 | Observe runtime | One shared bounded policy, 11 composed cases, real PostgreSQL reconstruction and the actual authored callback Promise qualified in [LMU #56](https://github.com/agent-teams-ai/live-module-updates/pull/56); final native run passed at `9bc0ea48` | Transient delivery only; no durable replay or hostile-code isolation claim |
 | C3 artifact planning | Actual PubGrub 0.4.0/Rust 1.92.0 WASM; the same installed archive passed 61 handwritten cases and 104 engine calls in each of Node and Chromium, with native Worker controls; complete EF CI passed at `c7add1a6` | That exact resolver archive also passed the joined lifecycle; synthetic cases alone do not establish signed catalog binding or product performance fit |
 | C4-C5 integration | Actual signed four-operation catalog binding, exact canonical receipt and continuous PostgreSQL lifecycle passed at `9bc0ea48`; original acquisitions, management receipts, sibling work and user data were preserved | Direct Linux x64 Node/PostgreSQL private profile; separate existing cohort/crash guarantees retain their own custody limits |
-| C6 delivery | Selected C6a evidence rows are closed; LMU #56 merged as `5c597441756e1530f321e1d4e9f85d2967133abb` with the qualified source tree | Finish EF #84 delivery and actual resulting-main checks; C6b stable/public admission remains a later owner milestone |
+| C6 delivery | Selected C6a evidence rows and resulting-main delivery are closed; EF #84 and LMU #56 are merged with qualified source evidence | Continue the explicitly selected C6b work above; do not repeat C6a or infer stable/public admission |
 
 Earlier EF #82 and LMU #54 checkpoints remain historical evidence. LMU #56 is
-merged; EF #84 owns the remaining documentation/delivery increment. No earlier
+merged; EF #84 delivery is complete. No earlier
 pass qualifies changed executable inputs, arbitrary browser/Desktop placement,
 untrusted execution or a production Host.
 

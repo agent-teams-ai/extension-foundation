@@ -18,12 +18,24 @@ related:
 <!-- cspell:words PubGrub -->
 
 For current work selection, use the delivery plan's
-[contract-first programme and implementation checkpoint](../architecture/plugin-delivery-plan.md#contract-first-execution-programme-2026-12-09).
+[remaining C6b execution and completed C6a baseline](../architecture/plugin-delivery-plan.md#remaining-c6b-execution-2026-12-10).
 The dated entries below preserve their decision and evidence scope. Resolve an
 assigned choice at its actual owner and link an existing accepted resolution
 instead of treating older open wording as a new decision request. The plan's
 [six boundaries before wider authoring](../architecture/plugin-delivery-plan.md#scale-pre-mortem-and-earliest-irreversible-boundaries)
 organize the next scoped packet; they do not adopt a public API or supersede an ADR.
+
+**Continuation selected 2026-12-10:** the owner requested the remaining plan
+after C6a. [EF #85](https://github.com/agent-teams-ai/extension-foundation/pull/85)
+adds explicit point/operation/payload-contract admission to the existing
+ordinary library. [Orchestrator #174](https://github.com/agent-teams-ai/agent-teams-orchestrator/pull/174)
+prepares the accepted six-field summary semantics and two independently authored
+contract consumers. The plan owns their current code/evidence and remaining
+product authority, actual Host and stable-publication exits. This is active
+continuation work; the private C6a gate is already closed. The product's accepted
+ADR-0121 choices are reused without reopening them, and its proposed #172
+provider/admission packet remains explicit. Public SPI acceptance still requires
+the applicable owner successor and real product evidence.
 
 ## Accepted bounded package packet, 2026-11-26
 
