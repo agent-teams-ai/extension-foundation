@@ -989,7 +989,7 @@ not an instruction to implement another solver.
 
 The input is a closed admitted universe with an explicit selection window and
 complete desired roots, including unchanged roots. Missing/truncated metadata
-yields `input-incomplete` or a budget refusal, not unsatisfiable. Unsatisfiability
+yields `input-incomplete` or a budget refusal, not unsatisfiable. An unsatisfiable result
 is scoped to that universe. Partial updates retain prior exact pins outside
 the explicit change set.
 
