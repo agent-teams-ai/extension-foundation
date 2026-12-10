@@ -6,7 +6,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:706ea7a9030f3ef216203fd289cf4499b505e31163034a92125fe20e89b03b73",
+      "workflowSha256": "sha256:e16b5ee8ff4984edfe97be108063851cfa74cea0f0a5aecce7b1a77dc5c09490",
       "jobName": "package-conformance",
       "stepName": "Core conformance proof",
       "allowedEvents": [
@@ -63,7 +63,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:706ea7a9030f3ef216203fd289cf4499b505e31163034a92125fe20e89b03b73",
+      "workflowSha256": "sha256:e16b5ee8ff4984edfe97be108063851cfa74cea0f0a5aecce7b1a77dc5c09490",
       "jobName": "package-conformance",
       "stepName": "Artifact conformance proof",
       "allowedEvents": [
@@ -72,7 +72,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.signed-artifact-host",
       "implementationId": "extension.node-artifact.verified-artifact",
-      "conformanceSha256": "sha256:8bcc423a5592dc851e2ef58217350a61d1b757a66ed86b3fc14c1e86dfef0690",
+      "conformanceSha256": "sha256:e4d8cf6a0136ad7734b28e717f17d3bd7f066a63a14320b92f5f8300585e87d7",
       "artifactName": "extension-foundation-node-artifact-0.0.0.tgz",
       "artifactSha256": "sha256:4731b6cdff8c33b2d133c9ffdb1b1f25d2ecb690a7daf11eecbc90416cb4e537",
       "sourceInputs": {

@@ -6,12 +6,14 @@ packageRoots:
   - fixtures/qualification-toy-package
   - packages/core
   - packages/node-artifact
+  - fixtures/pubgrub-wasm-spike
 rootPackage: true
 governedRoots:
   - architecture/checks
   - architecture/tooling
   - fixtures/qualification-toy-package
   - tests
+  - fixtures/pubgrub-wasm-spike/ts
   - packages/core/src
   - packages/core/test
   - packages/node-artifact/src
@@ -182,6 +184,34 @@ boundaries:
       builtins: []
       packages: []
       runtimeReferences: []
+  - id: repository.qualification-pubgrub-wasm
+    dependencyMode: development
+    roots:
+      - fixtures/pubgrub-wasm-spike/ts
+    entrypoints:
+      - fixtures/pubgrub-wasm-spike/ts/index.ts
+    allow:
+      boundaries: []
+      builtins:
+        - node:assert/strict
+        - node:crypto
+        - node:events
+        - node:fs/promises
+        - node:http
+        - node:os
+        - node:path
+        - node:url
+        - node:worker_threads
+        - node:zlib
+      packages:
+        - esbuild
+        - node-or-bun
+        - playwright
+        - semver
+      runtimeReferences: []
+    packageExports:
+      - .
+      - ./solver.wasm
   - id: repository.tests
     dependencyMode: development
     roots:
@@ -201,7 +231,9 @@ boundaries:
       - tests/qualification/contribution-admission-candidate.ts
       - tests/qualification/contribution-admission-candidate.test.ts
       - tests/qualification/candidate-envelope-v2.ts
+      - tests/qualification/candidate-envelope-v2-contract.ts
       - tests/qualification/candidate-envelope-v2.test.ts
+      - tests/qualification/candidate-envelope-v2-semantics.test.ts
       - tests/qualification/contribution-compatibility.test.ts
       - tests/qualification/dossier.test.ts
       - tests/qualification/extism-feasibility.mjs
@@ -248,6 +280,7 @@ boundaries:
       - tests/scaffolding.test.mjs
       - tests/qualification/contribution-admission-candidate.test.ts
       - tests/qualification/candidate-envelope-v2.test.ts
+      - tests/qualification/candidate-envelope-v2-semantics.test.ts
       - tests/qualification/contribution-compatibility.test.ts
       - tests/qualification/dossier.test.ts
       - tests/qualification/product-source-evidence.test.ts

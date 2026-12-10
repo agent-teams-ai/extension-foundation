@@ -4,18 +4,10 @@ import {
   type CompatibilityFailure,
   type OwnerContract,
 } from "@extension-foundation/core";
+import type { CandidateEnvelope, CandidateOperation } from "./candidate-envelope-v2-contract.js";
+export type { CandidateEnvelope, CandidateOperation } from "./candidate-envelope-v2-contract.js";
 
 /** TEST-only adapter. It admits metadata; it does not implement the operations. */
-export type CandidateOperation = "add" | "observe" | "decorate" | "replace";
-export interface CandidateEnvelope<Payload = unknown> {
-  readonly schemaVersion: 2;
-  readonly id: string;
-  readonly extensionPoint: { readonly id: string; readonly revision: number };
-  readonly contract: { readonly id: string; readonly revision: number };
-  readonly operation: CandidateOperation;
-  readonly required: boolean;
-  readonly payload: Payload;
-}
 export interface FixturePoint<Payload> {
   readonly id: string;
   readonly revision: number;
@@ -25,7 +17,7 @@ export interface FixturePoint<Payload> {
 type Failure = CompatibilityFailure | "invalid-json" | "encoded-byte-limit" |
   "invalid-candidate-envelope" | "invalid-fixture-points" | "unknown-required-point" |
   "unsupported-required-point-revision" | "unsupported-point-operation";
-interface Omission {
+export interface CandidateOmission {
   readonly id: string;
   readonly reason: "unknown-point" | "unsupported-point-revision" |
     "unknown-contract" | "unsupported-revision";
@@ -33,7 +25,7 @@ interface Omission {
 export type CandidateDecision<Payload> =
   | { readonly ok: false; readonly reason: Failure }
   | { readonly ok: true; readonly selected: readonly CandidateEnvelope<Payload>[];
-      readonly omitted: readonly Omission[] };
+      readonly omitted: readonly CandidateOmission[] };
 
 // This TEST Host bounds its transport independently of the core metadata budget.
 // A production decoder owns its admitted byte limit; this is not a public cap.
@@ -87,7 +79,7 @@ export function qualifyCandidate<Payload>(
       "invalid-candidate-envelope" : snapshot.reason);
   }
 
-  const omissions = new Map<string, Omission>();
+  const omissions = new Map<string, CandidateOmission>();
   const bound: { readonly entry: CandidateEnvelope; readonly point: FixturePoint<Payload> }[] = [];
   // Validate the complete target/mode mapping before invoking any payload owner.
   for (const { payload: entry } of snapshot.selected) {
