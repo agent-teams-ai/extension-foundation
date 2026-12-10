@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { type OwnerContract } from "@extension-foundation/core";
+import { matchPointContributions, type OwnerContract, type OwnerExtensionPoint } from "@extension-foundation/core";
 import {
   fixtureEncodedByteLimit,
   qualifyCandidate,
@@ -47,6 +47,23 @@ test("the committed draft 2020-12 schema executes every structural vector", () =
   for (const vector of vectors.cases) {
     assert.equal(validate(vector.value), vector.expect === "accept", vector.id);
     if (vector.failure) assert.ok(validate.errors?.some(error => error.keyword === vector.failure), vector.id);
+  }
+});
+
+test("the neutral point matcher preserves every decision in the earlier independent structural corpus", () => {
+  const vectors = readJson("candidate-extension-contribution-v2.vectors.json") as {
+    cases: { id: string; expect: string; value: unknown }[];
+  };
+  assert.equal(vectors.cases.length, 12);
+  const acceptAnything = (_value: unknown): _value is unknown => true;
+  const owners: readonly OwnerExtensionPoint<unknown>[] = [
+    { id: "agent-teams/review/actions", revision: 1, contracts: [{ operation: "add", id: "acme/review/action-contribution", revision: 1, validate: acceptAnything }] },
+    { id: "agent-teams/review/lifecycle", revision: 1, contracts: [{ operation: "observe", id: "acme/review/observer-contribution", revision: 1, validate: acceptAnything }] },
+    { id: "agent-teams/review/submit-operation", revision: 1, contracts: [{ operation: "decorate", id: "acme/review/submit-decorator", revision: 1, validate: acceptAnything }] },
+    { id: "agent-teams/review/scoring-provider", revision: 1, contracts: [{ operation: "replace", id: "acme/review/scorer-provider", revision: 1, validate: acceptAnything }] },
+  ];
+  for (const vector of vectors.cases) {
+    assert.equal(matchPointContributions([vector.value], owners).ok, vector.expect === "accept", vector.id);
   }
 });
 

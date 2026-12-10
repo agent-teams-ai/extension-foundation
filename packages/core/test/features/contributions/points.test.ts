@@ -1,13 +1,12 @@
 import { deepEqual, equal, ok, throws } from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import { matchPointContributions } from "../../../src/features/contributions/match-point-contributions.ts";
+import { matchPointContributions } from "../../../src/features/contributions/index.ts";
 import type {
   ContributionOperation,
   OperationContract,
   OwnerExtensionPoint,
   PointContribution,
-} from "../../../src/features/contributions/point-contracts.ts";
+} from "../../../src/features/contributions/index.ts";
 
 interface Title { readonly text: string }
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -76,13 +75,14 @@ test("point and contract absence or exact revision mismatch remain distinct and 
   const pointRevision = { ...entry("add", "optional/point-revision"), extensionPoint: { id: point.id, revision: 2 } };
   const absentContract = { ...entry("add", "optional/contract"), contract: { id: "absent/contract", revision: 1 } };
   const contractRevision = { ...entry("add", "optional/contract-revision"), contract: { id: "document/add-settings", revision: 3 } };
-  const unsupported = [absentPoint, pointRevision, absentContract, contractRevision];
-  const failures = ["unknown-required-point", "unsupported-required-point-revision", "unknown-required-contract", "unsupported-required-revision"];
-  for (const [index, candidate] of unsupported.entries()) {
-    deepEqual(matchPointContributions([entry("replace"), candidate], [point]), { ok: false, reason: failures[index] });
+  for (const [candidate, reason] of [
+    [absentPoint, "unknown-required-point"], [pointRevision, "unsupported-required-point-revision"],
+    [absentContract, "unknown-required-contract"], [contractRevision, "unsupported-required-revision"],
+  ] as const) {
+    deepEqual(matchPointContributions([entry("replace"), candidate], [point]), { ok: false, reason });
   }
-  const result = matchPointContributions([unsupported[2], entry("replace"), unsupported[0], unsupported[3], unsupported[1]]
-    .map(value => ({ ...value!, required: value!.id === "document/replace" })), [point]);
+  const result = matchPointContributions([absentContract, entry("replace"), absentPoint, contractRevision, pointRevision]
+    .map(value => ({ ...value, required: value.id === "document/replace" })), [point]);
   ok(result.ok);
   deepEqual(result.selected.map(value => value.id), ["document/replace"]);
   deepEqual(result.omitted.map(value => [value.id, value.reason]), [
@@ -219,22 +219,4 @@ test("optional malformed JSON metadata and reference shape cannot reach an owner
   ]) deepEqual(matchPointContributions([{ ...entry(), required: false, ...patch }], [any]), invalid);
   for (const input of [null, {}, [], "[]"]) deepEqual(matchPointContributions(input, [any]), invalid);
   equal(calls, 0);
-});
-
-test("the earlier independent structural corpus retains all twelve expected decisions", () => {
-  const corpus: unknown = JSON.parse(readFileSync(new URL(
-    "../../../../../docs/qualification/candidate-extension-contribution-v2.vectors.json", import.meta.url), "utf8"));
-  ok(record(corpus) && Array.isArray(corpus.cases));
-  equal(corpus.cases.length, 12);
-  const acceptAnything = (_value: unknown): _value is unknown => true;
-  const points: readonly OwnerExtensionPoint<unknown>[] = [
-    { id: "agent-teams/review/actions", revision: 1, contracts: [{ operation: "add", id: "acme/review/action-contribution", revision: 1, validate: acceptAnything }] },
-    { id: "agent-teams/review/lifecycle", revision: 1, contracts: [{ operation: "observe", id: "acme/review/observer-contribution", revision: 1, validate: acceptAnything }] },
-    { id: "agent-teams/review/submit-operation", revision: 1, contracts: [{ operation: "decorate", id: "acme/review/submit-decorator", revision: 1, validate: acceptAnything }] },
-    { id: "agent-teams/review/scoring-provider", revision: 1, contracts: [{ operation: "replace", id: "acme/review/scorer-provider", revision: 1, validate: acceptAnything }] },
-  ];
-  for (const vector of corpus.cases as unknown[]) {
-    ok(record(vector) && typeof vector.id === "string");
-    equal(matchPointContributions([vector.value], points).ok, vector.expect === "accept", vector.id);
-  }
 });

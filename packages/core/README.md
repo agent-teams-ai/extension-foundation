@@ -94,6 +94,82 @@ rejection before consumer effects and closed package exports.
 
 ## Compatibility and failure semantics
 
+### Exact point and operation contracts
+
+Use `matchPointContributions` when a contribution names an extension point and
+one of `add`, `observe`, `decorate` or `replace`. An owner lists explicit
+operation/contract pairs at an exact point revision. It does not separately
+list operations and contracts: that would accidentally admit every combination.
+The existing `matchContributions` carrier and behavior remain supported.
+
+```ts
+import {
+  matchPointContributions,
+  type OwnerExtensionPoint,
+} from "@extension-foundation/core";
+
+interface SummaryOptions { readonly style: "compact" }
+
+const summary: OwnerExtensionPoint<SummaryOptions> = {
+  id: "manifest/summary",
+  revision: 1,
+  contracts: [{
+    operation: "replace",
+    id: "manifest/summary-options",
+    revision: 1,
+    validate(value): value is SummaryOptions {
+      return typeof value === "object" && value !== null &&
+        Object.keys(value).length === 1 &&
+        "style" in value && value.style === "compact";
+    },
+  }],
+};
+
+const decision = matchPointContributions([{
+  schemaVersion: 2,
+  id: "compact-summary",
+  extensionPoint: { id: "manifest/summary", revision: 1 },
+  contract: { id: "manifest/summary-options", revision: 1 },
+  operation: "replace",
+  required: true,
+  payload: { style: "compact" },
+}], [summary]);
+// decision.ok === true; the immutable metadata is compatible with this owner.
+```
+
+This checks metadata compatibility. The point owner still selects and authorizes
+executable implementations; LMU and the Host retain invocation, ordering,
+observation delivery and lifetime. A compatible `replace` declaration does not
+authorize replacing the current provider.
+
+| Point-carrier condition | Result |
+| --- | --- |
+| Exact point, operation and payload-contract tuple | Validate its payload, then select in declaration order |
+| Unknown required point / unsupported required point revision | Whole candidate refuses with `unknown-required-point` / `unsupported-required-point-revision` |
+| Unknown optional point / unsupported optional point revision | Explicit `unknown-point` / `unsupported-point-revision` omission |
+| Known point revision does not support the operation | `unsupported-point-operation`, including optional declarations |
+| Payload contract is known under a different operation | `unsupported-operation-contract`, including optional declarations |
+| Unknown payload contract / unsupported payload revision | The required rejection or optional omission in the table below |
+| Invalid owner table, accessor or duplicate point/binding identity | `invalid-owner-points` |
+
+The complete carrier shape and all tuples are checked before the first payload
+predicate. A malformed or incompatible later entry therefore cannot trigger an
+earlier predicate. Invalid known payloads still reject the whole candidate;
+predicates must remain effect-free because an earlier payload predicate may
+already have run. Required/optional status never hides a malformed supported
+payload or a known operation/contract mismatch.
+
+The point carrier has exactly `schemaVersion`, `id`, `extensionPoint`,
+`contract`, `operation`, `required` and `payload`; each reference has exactly
+`id` and `revision`. The shared snapshot budgets below apply once to the whole
+carrier. At most 64 points and 64 total operation/contract bindings are allowed.
+There is no implicit compatibility range or automatic conversion from v1.
+The [installed point consumer](../../tests/fixtures/packaged-core/point-consumer.ts)
+compiles all four operations against the packed public root and checks
+whole-candidate refusal before owner predicates.
+
+### Common payload contract outcomes
+
 | Input or owner condition | Result |
 | --- | --- |
 | Known contract, exact revision, valid payload | Selected in declaration order |
