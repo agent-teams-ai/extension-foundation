@@ -171,8 +171,10 @@ pnpm architecture:check
 The plan path is derived reversibly from the catalog package ID: dots become
 `-dot-` and hyphens become `-dash-`. The reviewed plan remains committed as
 immutable materialization evidence. Package scripts, root export map, and
-`tsconfig` are validated against its generated operations, so the shared
-Foundation recipe remains the source of truth.
+`tsconfig` are validated against its generated operations. ADR-0017 additionally
+admits the exact planner-local WASM build, asset export and compiler delta;
+the original ordinary scaffold remains its provenance. That single-package
+profile does not become a second generic Foundation recipe.
 
 The generic scaffold creates a private internal package boundary, `tsconfig`,
 and curated package entrypoint. This is not publication of a public extension
@@ -196,10 +198,12 @@ CI.
 Each package keeps the governed clean, typecheck, build, test, check, and
 prepack scripts and cannot add implicit lifecycle hooks. Its source-only
 TypeScript inputs, cache, declarations, and build output remain package-local.
-CI never skips package checks with `--if-present`. The initial private package
-surface exposes only the reviewed root `types` and `import` entrypoint. After
-every build CI verifies regular artifacts under `dist`, resolves the package
-self-reference to that exact root artifact, and imports it in a separate Node
+CI never skips package checks with `--if-present`. The private libraries expose
+their reviewed root `types` and `import` entrypoint; ADR-0017 additionally admits
+only the planner's explicit `./solver.wasm` asset export. Private implementation
+paths remain closed. After every build CI verifies regular artifacts under
+`dist`, resolves the package self-reference to that exact root artifact, and
+imports it in a separate Node
 process. Tracked symbolic links, Git submodules, generated directory escapes,
 and Git-discovery failure are rejected fail-closed.
 

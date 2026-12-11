@@ -11,6 +11,7 @@ related:
   - ADR-0014
   - ADR-0015
   - ADR-0016
+  - ADR-0017
 ---
 
 # OD-003: Extension Host, Public SPI, And State Migration Choices
@@ -18,14 +19,14 @@ related:
 <!-- cspell:words PubGrub -->
 
 For current work selection, use the delivery plan's
-[plugin foundation continuation](../architecture/plugin-delivery-plan.md#plugin-foundation-continuation-2026-12-11).
+[current plugin work and evidence](../architecture/plugin-delivery-plan.md#current-plugin-work-and-evidence).
 The dated entries below preserve their decision and evidence scope. Resolve an
 assigned choice at its actual owner and link an existing accepted resolution
 instead of treating older open wording as a new decision request. The plan's
 [six boundaries before wider authoring](../architecture/plugin-delivery-plan.md#scale-pre-mortem-and-earliest-irreversible-boundaries)
 organize the next scoped packet; they do not adopt a public API or supersede an ADR.
 
-**Current continuation, 2026-12-11:** after the completion audit, the owner
+**Owner continuation, 2026-12-11:** after the completion audit, the owner
 explicitly requested the remaining plugin foundation work, including research
 and detailed plans, without integration into real projects. Another agent owns
 module implementation. The completed private author journey in #86 is one
@@ -53,12 +54,17 @@ planner declares its exact SemVer dependency and verifies the installed closure.
 The following alternatives and costs are retained as the decision record. They
 are no longer a request for an owner choice about these three package identities.
 Source implementation, genuine archive qualification and protected delivery
-remain separate from owner authorization. No real product, catalog service,
+remain separate from owner authorization. [PR #87](https://github.com/agent-teams-ai/extension-foundation/pull/87)
+completed those package delivery gates; its
+[resulting-main record](https://github.com/agent-teams-ai/extension-foundation/pull/87#issuecomment-7636062391)
+retains the exact source and checks. No real product, catalog service,
 GM/LMU implementation, production runtime or stable public SPI is admitted here.
 
 ## Private catalog admission proposal, 2026-12-11
 
-**Stage: proposed additional package/profile admission; TEST candidate qualified.**
+**Historical proposal, resolved by ADR-0017.** The following text records the
+qualified TEST candidate and alternatives considered before the selected package
+admission. It is not an instruction to repeat that decision or materialization.
 The [OD-002 candidate](OD-002-catalog-security-and-offline-operational-parameters.md#executable-strict-expiry-candidate-2026-12-11)
 already implements deterministic authority routing and standard TUF verification
 for connected and strict-expiry offline readers. The catalog-to-OCI fixture joins
@@ -153,18 +159,19 @@ provider evidence must certify these packages' bytes; existing core/artifact
 receipts cannot certify them. Retain topology, strict declarations, required CI
 and independent protected-PR review.
 
-The material owner choice is A, B or continued TEST-only C and the exact strict
-profile admitted with it. Routine implementation of accepted mechanics needs no
-additional choice. Deployment custody, quorum, expiry/grace and recovery targets
+At this proposal stage the material owner choice was A, B or continued TEST-only
+C and the exact strict profile. ADR-0017 records the owner's selection of A;
+routine corrections within that admitted profile need no repeated choice.
+Deployment custody, quorum, expiry/grace and recovery targets
 remain explicit owner policy under OD-002; they need not be globally selected to
 admit this bounded reader. No public npm release, stable SPI, product Host or
 production key topology is accepted by this document.
 
 ## Private artifact planner admission proposal, 2026-12-11
 
-**Stage: proposed, pending the applicable owner decision.** The existing
-PubGrub/WASM implementation already has independently installed Node/Chromium
-qualification. It remains a TEST dependency under
+**Historical proposal, resolved by ADR-0017.** At this checkpoint the existing
+PubGrub/WASM implementation had independently installed Node/Chromium
+qualification and remained a TEST dependency under
 [ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md),
 which admits exactly two other packages. Moving its source is not a new solver
 implementation and does not automatically admit its package or build profile.
@@ -230,10 +237,10 @@ successful producer step and authenticated evidence; existing core/artifact
 receipts do not certify it. Only then may admission metadata refer to the
 observed run. Preserve ordinary review, required checks and resulting-main proof.
 
-The owner-level action is selection of A, B or continued TEST-only C. The current
-request authorizes completing the plugin foundation, but this record does not
-invent acceptance of a specific new package/build policy. HTTPS qualification,
-catalog candidates and execution-profile research proceed independently.
+The owner subsequently delegated this choice; ADR-0017 records selection of A
+and its exact package/build profile. This historical packet retains the rejected
+alternatives and original estimates. It does not reopen that choice, make the
+old estimates remaining work, or grant acceptance to unrelated execution profiles.
 
 **Earlier continuation, 2026-12-10:** the owner requested the remaining plan
 after C6a. [EF #85](https://github.com/agent-teams-ai/extension-foundation/pull/85)

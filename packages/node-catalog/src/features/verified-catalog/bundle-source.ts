@@ -22,7 +22,9 @@ class DirectoryFetcher implements Fetcher {
   async downloadBytes(address: string, maxLength: number): Promise<Buffer> {
     let location: string | undefined;
     for (const [kind, base] of [["metadata", this.options.source.metadataUrl], ["targets", this.options.source.targetsUrl]] as const) {
-      const prefix = base.replace(/\/$/, "") + "/";
+      // Match the standard URL normalization used by tuf-js when it joins a
+      // base with a file name. The configured authority descriptor stays intact.
+      const prefix = new URL(base.endsWith("/") ? base : base + "/").href;
       if (!address.startsWith(prefix)) continue;
       const name = address.slice(prefix.length);
       const allowed = kind === "metadata" ? /^(?:timestamp|[1-9][0-9]*\.(?:root|snapshot|targets))\.json$/ : /^[0-9a-f]{64}\.catalog\.json$/;

@@ -34,7 +34,10 @@ export const qualificationPackages = [
     packageId: "extension.core", packageRoot: "packages/core", consumerId: "qualification.headline-and-quota",
     implementationId: "extension.core.contributions", conformanceVersion: "0.1.0",
     artifactName: "extension-foundation-core-0.0.0.tgz", stepName: "Core conformance proof",
-    conformanceInputs: { roots: ["tests/fixtures/packaged-core"], files: ["tests/packaged-core.test.ts"] },
+    conformanceInputs: { roots: ["tests/fixtures/packaged-core"], files: ["tests/packaged-core.test.ts",
+      "fixtures/pubgrub-wasm-spike/ts/portable-browser.ts", "fixtures/pubgrub-wasm-spike/ts/portable-consumer.ts",
+      "fixtures/pubgrub-wasm-spike/ts/browser.ts", "fixtures/pubgrub-wasm-spike/ts/qualify.ts",
+      "fixtures/pubgrub-wasm-spike/package.json", "fixtures/pubgrub-wasm-spike/tsconfig.json", "pnpm-lock.yaml"] },
   },
   {
     packageId: "extension.node-artifact", packageRoot: "packages/node-artifact", consumerId: "qualification.signed-artifact-host",
@@ -46,7 +49,10 @@ export const qualificationPackages = [
     packageId: "extension.catalog", packageRoot: "packages/catalog", consumerId: "qualification.portable-catalog",
     implementationId: "extension.catalog.catalog-resolution", conformanceVersion: "0.1.0",
     artifactName: "extension-foundation-catalog-0.0.0.tgz", stepName: "Catalog conformance proof",
-    conformanceInputs: { roots: ["tests/fixtures/packaged-catalog", "tests/qualification/catalog"], files: ["tests/qualification/artifact/native-tools.ts"] },
+    conformanceInputs: { roots: ["tests/fixtures/packaged-catalog", "tests/qualification/catalog"], files: ["tests/qualification/artifact/native-tools.ts",
+      "fixtures/pubgrub-wasm-spike/ts/portable-browser.ts", "fixtures/pubgrub-wasm-spike/ts/portable-consumer.ts",
+      "fixtures/pubgrub-wasm-spike/ts/browser.ts", "fixtures/pubgrub-wasm-spike/ts/qualify.ts",
+      "fixtures/pubgrub-wasm-spike/package.json", "fixtures/pubgrub-wasm-spike/tsconfig.json", "pnpm-lock.yaml"] },
   },
   {
     packageId: "extension.node-catalog", packageRoot: "packages/node-catalog", consumerId: "qualification.strict-tuf-catalog",

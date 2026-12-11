@@ -51,7 +51,8 @@ impl DependencyProvider for Provider {
         })
     }
     fn should_cancel(&self) -> Result<(), Budget> {
-        self.turns.set(self.turns.get().saturating_add(1));
+        let next = self.turns.get().checked_add(1).ok_or(Budget)?;
+        self.turns.set(next);
         if self.turns.get() > self.max_turns { Err(Budget) } else { Ok(()) }
     }
 }
@@ -134,4 +135,29 @@ pub unsafe extern "C" fn solve_json(pointer: *const u8, length: usize) -> u64 {
     let length = output.len() as u64;
     let pointer = Box::into_raw(output).cast::<u8>() as u64;
     (pointer << 32) | length
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finite_turn_budget_preserves_attempt_counts() {
+        let provider = Provider { packages: BTreeMap::new(), turns: Cell::new(0), max_turns: 1 };
+        assert!(provider.should_cancel().is_ok());
+        assert_eq!(provider.turns.get(), 1);
+        assert!(provider.should_cancel().is_err());
+        assert_eq!(provider.turns.get(), 2);
+    }
+
+    #[test]
+    fn maximum_turn_budget_still_refuses_the_next_turn() {
+        let provider = Provider { packages: BTreeMap::new(), turns: Cell::new(u32::MAX - 1), max_turns: u32::MAX };
+        assert!(provider.should_cancel().is_ok());
+        assert_eq!(provider.turns.get(), u32::MAX);
+        assert!(provider.should_cancel().is_err());
+        assert_eq!(provider.turns.get(), u32::MAX);
+        assert!(provider.should_cancel().is_err());
+        assert_eq!(provider.turns.get(), u32::MAX);
+    }
 }

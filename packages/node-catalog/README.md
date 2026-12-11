@@ -97,6 +97,10 @@ to that same archive and verifies its integrity and the complete reviewed
 registry dependency graph. It never substitutes repository source for an
 installed package.
 
+The [private archive installation recipe](../README.md#install-private-archives-in-a-disposable-consumer)
+provides a complete disposable consumer manifest and pnpm override for this
+pair. Keep that explicit override when reproducing outside the workspace.
+
 ```sh
 pnpm --dir packages/catalog build
 pnpm --dir packages/node-catalog check

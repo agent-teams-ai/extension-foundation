@@ -177,6 +177,12 @@ importers:
       '@extension-foundation/artifact-planner':
         specifier: workspace:*
         version: link:../../packages/artifact-planner
+      '@extension-foundation/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
+      '@extension-foundation/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3

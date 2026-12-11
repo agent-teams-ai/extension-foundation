@@ -9,6 +9,7 @@ related:
   - ADR-0003
   - ADR-0004
   - ADR-0005
+  - ADR-0017
 ---
 
 # OD-002: Catalog Security and Offline Operational Parameters
@@ -21,9 +22,10 @@ authorizes the portable catalog and Node TUF reader with ordinary strict expiry
 in connected and offline operation. The exact package boundary and this bounded
 trust profile are decided. Production custody, quorum, clock/recovery, retention
 and service deployment parameters remain open as described below; no global TTL
-or offline grace policy is inferred. Current package implementation and genuine
-installed-archive qualification are tracked in the delivery plan. The TEST
-evidence and prior proposal below remain historical source records.
+or offline grace policy is inferred. The
+[current delivery plan](../architecture/plugin-delivery-plan.md#current-plugin-work-and-evidence)
+tracks package implementation and genuine installed-archive qualification.
+The TEST evidence and prior proposal below remain historical source records.
 
 ## Decision required
 
@@ -76,7 +78,10 @@ This is a proposal, not an accepted dependency or key topology.
 
 ## Executable strict-expiry candidate, 2026-12-11
 
-**Stage: TEST candidate passed source-bound qualification; package admission open.**
+**Historical TEST checkpoint before ADR-0017 package admission.**
+PR #87 subsequently delivered the accepted private readers. The source and
+results below retain their original candidate scope rather than qualifying
+later package bytes.
 The inspected source is under
 [`tests/qualification/catalog` at `7b00f34b`](https://github.com/agent-teams-ai/extension-foundation/tree/7b00f34bc945dd1d712ef05ce0d269f96e4d6478/tests/qualification/catalog).
 It uses the public `Updater` and `Fetcher` contracts of
@@ -136,19 +141,16 @@ air-gapped availability or N/N-1 payload migration.
 
 ### Remaining decision and execution route
 
-The smallest proposed delivery is the strict connected-plus-offline reader and
-portable routing contracts described in the
-[private catalog admission packet](OD-003-module-runtime-and-public-spi-choices.md#private-catalog-admission-proposal-2026-12-11).
-That packet compares concrete package alternatives and incremental cost from
-this existing candidate. Routing, bounded parsing, established-library reuse,
-source fixes and independent qualification already follow the assigned plugin
-work; they do not require a new operational-policy choice.
+The strict connected-plus-offline reader and portable routing contracts were
+selected in ADR-0017 and delivered by PR #87. The earlier
+[private catalog admission packet](OD-003-module-runtime-and-public-spi-choices.md#private-catalog-admission-proposal-2026-12-11)
+retains the package alternatives and incremental estimates before that delivery.
+Routine routing, parsing and verifier corrections plus independent qualification
+within the selected profile do not require a new operational-policy choice.
 
-The material choice is the exact additional private package boundary and its
-supported strict trust/wire profile. Once that profile is admitted, caller-owned
-custody and deployment parameters can remain explicit inputs; resolving every
-future production operating parameter is not a prerequisite for this bounded
-reader. A real deployment still needs its owner's documented custody,
+The remaining decisions concern caller-owned custody and deployment parameters;
+the private package boundary and strict trust profile are already accepted.
+A real deployment still needs its owner's documented custody,
 clock/recovery and availability policy. Managed KMS/HSM integration, grace-based
 offline operation, publication service and moderation retention are separate
 owner work, not missing implementation in this reader. This packet does not

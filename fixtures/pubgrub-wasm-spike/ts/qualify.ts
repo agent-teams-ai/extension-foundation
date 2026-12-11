@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { qualifyBrowser } from "./browser.ts";
+import { preparePortableBrowserConsumer } from "./portable-consumer.ts";
 
 function object(value: unknown): Record<string, unknown> {
   assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
@@ -131,7 +132,11 @@ try {
   await writeFile(join(root, "results/packed.json"), JSON.stringify(result, null, 2) + "\n");
   console.log(executed.stdout);
   if (!process.argv.includes("--node-only")) {
-    try { result.browser = await qualifyBrowser(root, consumer); }
+    try {
+      const portable = await preparePortableBrowserConsumer(root, packageDirectory);
+      try { result.browser = await qualifyBrowser(root, consumer, portable); }
+      finally { await portable.dispose(); }
+    }
     catch (cause) {
       result.browser = { status: "failed", error: cause instanceof Error ? cause.message : String(cause) };
       await writeFile(join(root, "results/packed.json"), JSON.stringify(result, null, 2) + "\n");

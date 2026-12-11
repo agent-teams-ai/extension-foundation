@@ -8,6 +8,15 @@ in that package. This directory no longer exports or packs a second resolver.
 Its earlier name and retained JSON identify the historical feasibility evidence.
 No real product Host or catalog service is integrated here.
 
+The full browser route also qualifies portable contribution and catalog
+behavior in a separate cold consumer of the actual core/catalog archives.
+It reuses this harness's Chromium lifecycle while retaining the planner-only
+consumer's independent dependency closure. Its visible useful result,
+required/optional refusals, strict catalog expiry, selected-authority failure,
+receiver revocation and actual listener removal are independently asserted.
+This is browser-portable library evidence, not a browser TUF adapter, OCI
+installer, production Host or sandbox.
+
 ## Exact inputs and reproduction
 
 The package owns PubGrub revision

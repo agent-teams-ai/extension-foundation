@@ -323,23 +323,34 @@ test("offline import rejects expired metadata, missing intermediate roots and ch
   assert.equal(f.server.requests.length, 0);
 });
 
-test("one source URL may serve both TUF metadata and targets in connected and offline reads", async t => {
-  const f = await fixture(t);
-  const source = { ...f.source, targetsUrl: f.source.metadataUrl };
-  for (const [path, bytes] of f.publication.files) {
-    if (path.startsWith("/targets/")) f.server.files.set(path.replace("/targets/", "/metadata/"), bytes);
+test("canonical and noncanonical source URLs support connected and offline reads, including one shared base", async t => {
+  for (const profile of [
+    { name: "canonical shared", noncanonical: false, shared: true },
+    { name: "noncanonical distinct", noncanonical: true, shared: false },
+    { name: "noncanonical shared", noncanonical: true, shared: true },
+  ]) {
+    const f = await fixture(t);
+    const spelling = (address: string): string => profile.noncanonical
+      ? address.replace(/^http:/u, "HTTP:").replace(/\/(metadata|targets)$/u, "/unused/../$1") : address;
+    const source = { ...f.source, metadataUrl: spelling(f.source.metadataUrl),
+      targetsUrl: spelling(profile.shared ? f.source.metadataUrl : f.source.targetsUrl) };
+    if (profile.shared) for (const [path, bytes] of f.publication.files) {
+      if (path.startsWith("/targets/")) f.server.files.set(path.replace("/targets/", "/metadata/"), bytes);
+    }
+    const connected = await readCatalog({ ...f.options, source });
+    assert.equal(connected.checkpoint.contentDigest, sha256(f.publication.catalogBytes), profile.name);
+    const targetPath = (profile.shared ? "/metadata/" : "/targets/") + connected.checkpoint.contentDigest.slice(7) + ".catalog.json";
+    assert.ok(f.server.requests.includes(targetPath), profile.name + " must fetch the selected verified target");
+    const directory = join(f.directory, "source-url-bundle");
+    writeBundle(directory, f.publication, new Map([[1, f.root]]));
+    // A fresh cache forces both metadata and target through the offline transport.
+    const options = { ...f.options, source, metadataDirectory: join(f.directory, "offline-metadata"),
+      targetDirectory: join(f.directory, "offline-targets") };
+    bootstrapCatalogCache(source, options.metadataDirectory, f.root);
+    const requests = f.server.requests.length;
+    f.server.setUnavailable(true);
+    const offline = await readCatalogBundle(options, directory, connected.checkpoint);
+    assert.deepEqual(offline, connected, profile.name);
+    assert.equal(f.server.requests.length, requests, profile.name + " must not query the unavailable source during offline import");
   }
-  const connected = await readCatalog({ ...f.options, source });
-  assert.equal(connected.checkpoint.contentDigest, sha256(f.publication.catalogBytes));
-  assert.ok(f.server.requests.includes("/metadata/" + connected.checkpoint.contentDigest.slice(7) + ".catalog.json"));
-  const directory = join(f.directory, "same-base-bundle");
-  writeBundle(directory, f.publication, new Map([[1, f.root]]));
-  const options = { ...f.options, source, metadataDirectory: join(f.directory, "offline-metadata"),
-    targetDirectory: join(f.directory, "offline-targets") };
-  bootstrapCatalogCache(source, options.metadataDirectory, f.root);
-  const requests = f.server.requests.length;
-  f.server.setUnavailable(true);
-  const offline = await readCatalogBundle(options, directory, connected.checkpoint);
-  assert.deepEqual(offline, connected);
-  assert.equal(f.server.requests.length, requests, "Offline transport must not query the unavailable shared URL");
 });

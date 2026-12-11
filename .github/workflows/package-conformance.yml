@@ -44,6 +44,7 @@ jobs:
           rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
           test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
           test "$(node fixtures/pubgrub-wasm-spike/node_modules/typescript/bin/tsc --version)" = 'Version 7.0.2'
+          cargo +1.92.0 test --locked --lib --manifest-path packages/artifact-planner/solver/Cargo.toml --target-dir "$CARGO_TARGET_DIR"
       - run: pnpm architecture:admission:test && pnpm architecture:feature-module-profile && pnpm architecture:feature-module-profile:test
       - name: Select the exact patched browser for qualification
         shell: bash
