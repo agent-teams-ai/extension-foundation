@@ -12,6 +12,7 @@ import { qualifyContentTransfer } from "./content-transfer.ts";
 import { qualifyIndependentAuthor } from "./author-host.ts";
 import { qualifyAuthenticatedRegistry } from "./authenticated-registry.ts";
 import { qualifyCatalogArtifact } from "./catalog-artifact.ts";
+import { qualifyElectronHost } from "./electron-host.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
 import { publicationSource as source } from "./publication-source.ts";
 
@@ -198,6 +199,10 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   context.diagnostic(`authenticated registry ${JSON.stringify(authenticatedRegistry)}`);
   const catalogArtifact = await qualifyCatalogArtifact(repository, temporary, directory, registry, tools, source);
   context.diagnostic(`signed catalog to installed artifact ${JSON.stringify(catalogArtifact)}`);
+  if (env.EF_QUALIFY_ELECTRON === "1") {
+    const desktop = await qualifyElectronHost(repository, temporary, directory, registry, tools, source);
+    context.diagnostic(`Electron installed artifact consumer ${JSON.stringify(desktop)}`);
+  }
   const retainedCore = inputArchive === undefined ? undefined : join(dirname(inputArchive), "extension-foundation-core-0.0.0.tgz");
   const authorJourney = await qualifyIndependentAuthor(repository, temporary, registry, pnpm, archive, types.version, tools, retainedCore);
   context.diagnostic(`independent Configure + Add TEST author journey ${JSON.stringify(authorJourney)}`);

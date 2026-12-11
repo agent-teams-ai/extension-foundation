@@ -96,7 +96,7 @@ export async function cleanupGhcrFixture(identity: GhcrFixtureIdentity, expected
     deletion: "already-absent-to-repository-token" as const,
   };
   assert.equal(initial.status, 200, "Cleanup requires readable package ownership");
-  assertOwnedPackage(initial.data, target.name);
+  const packageId = assertOwnedPackage(initial.data, target.name);
   const listed = await api("GET", target.path + "/versions?per_page=100");
   assert.equal(listed.status, 200);
   assert.ok(Array.isArray(listed.data) && listed.data.length <= 1,
@@ -119,12 +119,18 @@ export async function cleanupGhcrFixture(identity: GhcrFixtureIdentity, expected
   }
   const beforeDelete = await api("GET", target.path);
   if (beforeDelete.status === 200) {
-    assertOwnedPackage(beforeDelete.data, target.name);
+    assert.equal(assertOwnedPackage(beforeDelete.data, target.name), packageId, "Cleanup must not follow a recreated package");
+    const remaining = await api("GET", target.path + "/versions?per_page=100");
+    assert.equal(remaining.status, 200);
+    assert.ok(Array.isArray(remaining.data) && remaining.data.length === 0,
+      "A newly published version must prevent whole-package deletion");
+    // The namespace is owned by one run/attempt/runtime writer. GitHub does not
+    // expose a conditional package DELETE; other writers are never admitted.
     const removed = await api("DELETE", target.path);
     assert.equal(removed.status, 204, "The unique empty fixture package must be deleted");
   } else assert.equal(beforeDelete.status, 404);
   await waitForStatus(api, target.path, 404);
-  return { package: target.name, deletedVersionIds, readbackStatus: 404, deletion: "soft-deleted" as const };
+  return { package: target.name, packageId, deletedVersionIds, readbackStatus: 404, deletion: "soft-deleted" as const };
 }
 
 /** Private disposable EF package: push/sign, installed verification/use, delete/readback. */

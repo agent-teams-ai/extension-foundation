@@ -66,6 +66,9 @@ importers:
 
   .:
     devDependencies:
+      '@agent-teams/ci-input-proof':
+        specifier: 0.1.3
+        version: 0.1.3
       '@agent-teams/docs-protocol':
         specifier: 0.7.1
         version: 0.7.1
@@ -143,6 +146,10 @@ importers:
         version: 24.13.3
 
 packages:
+
+  '@agent-teams/ci-input-proof@0.1.3':
+    resolution: {integrity: sha512-VXDzePaWVLNKPduyDpat4uGUi/+uUyL0rUVLZDPTb2e1GgaNGIpO5bjlsAAiQbfpSXmNZujgDvxSlMFbxuE/Fg==}
+    engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
 
   '@agent-teams/docs-protocol-agent-teams@0.8.0':
     resolution: {integrity: sha512-BixlYEalI0/j4auoSLBSBlKJGUXyZeuKS3WI+5nxdiAPg/yyAtKHjhmxuo059YZPn0+R931M0sdpNHRkpgDUDg==}
@@ -2338,6 +2345,8 @@ packages:
     engines: {node: '>=10'}
 
 snapshots:
+
+  '@agent-teams/ci-input-proof@0.1.3': {}
 
   '@agent-teams/docs-protocol-agent-teams@0.8.0':
     dependencies:

@@ -215,6 +215,12 @@ boundaries:
   - id: repository.tests
     dependencyMode: development
     roots:
+      - tests/plugin-qualification-selection.test.ts
+      - tests/qualification/artifact/registry-tls.ts
+      - tests/qualification/artifact/harbor-install.ts
+      - tests/qualification/artifact/harbor-http.ts
+      - tests/qualification/artifact/harbor-registry.ts
+      - tests/qualification/artifact/electron-host.ts
       - tests/qualification/catalog
       - tests/qualification/catalog-trust.test.ts
       - tests/qualification/extism
@@ -282,6 +288,7 @@ boundaries:
       - tests/admission-evidence-repository.test.ts
       - tests/source-boundary-fixture.ts
     entrypoints:
+      - tests/plugin-qualification-selection.test.ts
       - tests/qualification/catalog-trust.test.ts
       - tests/qualification/extism-profile.test.ts
       - tests/architecture-topology.test.mjs
@@ -313,6 +320,7 @@ boundaries:
       - tests/source-boundary-fixture.ts
     allow:
       boundaries:
+        - repository.plugin-qualification
         - repository.architecture-checks
         - repository.package-policy
         - repository.package-policy-sources
@@ -325,6 +333,7 @@ boundaries:
         - package.extension.node-artifact
         - repository.scaffold-preparation
       packages:
+        - "@agent-teams/ci-input-proof"
         - "@tufjs/canonical-json"
         - "@tufjs/models"
         - tuf-js
@@ -564,4 +573,22 @@ boundaries:
       builtins:
         - node:fs/promises
         - node:path
+      runtimeReferences: []
+  - id: repository.plugin-qualification
+    dependencyMode: development
+    roots:
+      - architecture/checks/plugin-qualification
+    entrypoints:
+      - architecture/checks/plugin-qualification/selection.ts
+      - architecture/checks/plugin-qualification/select.ts
+    allow:
+      boundaries:
+        - repository.admission-evidence
+      packages:
+        - "@agent-teams/ci-input-proof"
+      builtins:
+        - node:child_process
+        - node:fs
+        - node:path
+        - node:url
       runtimeReferences: []

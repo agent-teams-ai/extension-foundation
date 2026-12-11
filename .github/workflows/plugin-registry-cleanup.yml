@@ -1,0 +1,33 @@
+name: Clean up plugin registry fixtures
+
+on:
+  workflow_run:
+    workflows: [Plugin qualification]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  packages: write
+
+jobs:
+  cleanup:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.repository.id == 1333298097 && github.event.workflow_run.head_repository.id == 1333298097
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # workflow_run executes this workflow from the protected default branch.
+      # Never checkout the originating candidate or execute its artifacts here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - name: Delete only the originating run's private qualification packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EF_GHCR_CLEANUP_RUN_ID: ${{ github.event.workflow_run.id }}
+          EF_GHCR_CLEANUP_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: node tests/qualification/artifact/cleanup-ghcr.ts

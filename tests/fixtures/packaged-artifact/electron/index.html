@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Desktop publication qualification</title>
+</head>
+<body>
+  <main>
+    <h1>Publish document</h1>
+    <label for="title">Title</label>
+    <input id="title" value="Desktop Review" maxlength="200">
+    <button id="publish" type="button">Publish</button>
+    <output id="result" aria-live="polite">Ready</output>
+  </main>
+  <script type="module" src="./renderer.js"></script>
+</body>
+</html>

@@ -21,6 +21,7 @@ policies:
     - fast-check
     - markdownlint-cli2
   exactRegistryDevelopmentOnlyPackages:
+    - "@agent-teams/ci-input-proof"
     - "@agent-teams/docs-protocol"
     - "@agent-teams/docs-protocol-agent-teams"
     - "@agent-teams/engineering-foundation"

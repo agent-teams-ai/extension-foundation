@@ -6,6 +6,8 @@ import { arch, env, execPath, platform } from "node:process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { qualifyGhcrRegistry } from "./ghcr-registry.ts";
+import { qualifyHarborRegistry } from "./harbor-registry.ts";
+import { artifactEnvironment } from "./artifact-publication.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
 import { publicationSource } from "./publication-source.ts";
@@ -14,9 +16,10 @@ const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 const profile = env.EF_REGISTRY_PROFILE;
-assert.equal(profile, "ghcr", "Select the implemented registry profile explicitly");
+assert.ok(profile === "ghcr" || profile === "harbor", "Select the registry profile explicitly");
+const childEnvironment = artifactEnvironment();
 
-test("real registry roundtrip through a cold-installed public artifact package", { timeout: 600_000 }, async context => {
+test("real registry roundtrip through a cold-installed public artifact package", { timeout: profile === "harbor" ? 1_500_000 : 600_000 }, async context => {
   assert.equal(platform, "linux");
   assert.equal(arch, "x64");
   assert.ok(env.EF_ARTIFACT_TOOLS_DIR);
@@ -31,11 +34,11 @@ test("real registry roundtrip through a cold-installed public artifact package",
   if (executable !== undefined) assert.ok(isAbsolute(executable));
   const pnpm = async (args: readonly string[], cwd: string): Promise<void> => {
     if (executable === undefined) {
-      const version = await runFile("pnpm", ["--version"], { cwd, timeout: 30_000 });
+      const version = await runFile("pnpm", ["--version"], { cwd, timeout: 30_000, env: childEnvironment });
       assert.equal("pnpm@" + version.stdout.trim(), packageManifest.packageManager);
-      await runFile("pnpm", [...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
+      await runFile("pnpm", [...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024, env: childEnvironment });
     } else {
-      await runFile(execPath, [executable, ...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
+      await runFile(execPath, [executable, ...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024, env: childEnvironment });
     }
   };
   const temporary = await mkdtemp(join(dirname(repository), "ef-remote-consumer-"));
@@ -64,7 +67,9 @@ test("real registry roundtrip through a cold-installed public artifact package",
       skipLibCheck: false, noEmitOnError: true, declaration: true, outDir: "output",
     },
   }, null, 2));
-  const result = await qualifyGhcrRegistry(repository, temporary, directory, tools, publicationSource);
+  const result = profile === "ghcr"
+    ? await qualifyGhcrRegistry(repository, temporary, directory, tools, publicationSource)
+    : await qualifyHarborRegistry(repository, temporary, directory, tools, publicationSource);
   const receipt = { profile, candidate: env.GITHUB_SHA ?? null, runtime: process.version,
     archiveDigest, tools: releases, result };
   context.diagnostic(JSON.stringify(receipt));
