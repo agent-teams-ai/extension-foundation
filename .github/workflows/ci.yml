@@ -61,12 +61,11 @@ jobs:
           }
           NODE
           test "$(node node_modules/typescript/bin/tsc --version)" = 'Version 7.0.2'
-      - name: Build the supported planner and check strict consumer tooling
-        working-directory: fixtures/pubgrub-wasm-spike
+      - name: Build supported packages and check strict consumer tooling
         shell: bash
         run: |
-          node ts/build.ts
-          node node_modules/typescript/bin/tsc --project tsconfig.json
+          pnpm --recursive --filter "./packages/**" build
+          node fixtures/pubgrub-wasm-spike/node_modules/typescript/bin/tsc --project fixtures/pubgrub-wasm-spike/tsconfig.json
       - name: Install the pinned Chromium headless shell
         working-directory: fixtures/pubgrub-wasm-spike
         shell: bash
@@ -75,7 +74,6 @@ jobs:
         working-directory: fixtures/pubgrub-wasm-spike
         shell: bash
         run: node ts/qualify.ts
-      - run: pnpm --recursive --filter "./packages/**" build
       - run: pnpm check
         env:
           GITHUB_TOKEN: ${{ github.token }}

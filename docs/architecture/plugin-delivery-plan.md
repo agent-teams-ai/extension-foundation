@@ -8,7 +8,140 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 # Plugin Delivery Plan
 
-<!-- cspell:words PubGrub MikroORM -->
+<!-- cspell:words PubGrub MikroORM noncanonical -->
+
+## Current plugin work and evidence
+
+**Owner assignment refreshed 2026-12-12:** finish the remaining accepted plugin
+foundation work, correct defects and improve authoring and plan navigation using
+disposable examples. Do not integrate into real products, implement the catalog
+service, or take over Get Modular or Live Module Updates. This section is the
+current execution entrypoint. Dated sections below retain their original
+decisions, estimates and evidence; an old remaining-work sentence is not a new
+assignment or a reason to repeat a completed campaign.
+
+### Delivered baseline
+
+[PR #87](https://github.com/agent-teams-ai/extension-foundation/pull/87) was merged
+as [`f8fc634e`](https://github.com/agent-teams-ai/extension-foundation/commit/f8fc634eb75f0620bb639f8c9b06db993040b48a).
+The reviewed tree and resulting main tree match. Its
+[post-merge verification record](https://github.com/agent-teams-ai/extension-foundation/pull/87#issuecomment-7636062391)
+contains the actual source, package and runtime evidence: 24 successful checks,
+no unfinished or unsuccessful checks, and one explicitly inapplicable push
+admission job. Online package admission ran through the full topology gate.
+
+| Accepted outcome | Delivered evidence | Boundary retained |
+| --- | --- | --- |
+| P1/P2: portable catalog and strict Node TUF | Five private packages admitted under ADR-0016/0017; signed online/offline, rotation, expiry and restart checks | Host protects cache/checkpoint/clock; no catalog service or operational key-custody policy |
+| P3: registry transport | Installed consumer effects and refusal cases with real Distribution, GHCR and Harbor; owned-resource cleanup | Exact qualified authentication and transport profiles only |
+| P4: artifact planning and author journey | Same planner archive/WASM in Node 24/26 and Chromium; signed independent author and joined catalog/planner/artifact Host | No public SPI publication or production Host adoption |
+| P5: Desktop and browser-related evidence | Linux Electron installed-artifact journey; planner in real Chromium; earlier portable protocol fixture | Planner/browser-protocol success does not qualify a complete browser plugin installer or the portable catalog/contribution join |
+| P6: bounded untrusted experiments | Native Linux Extism/Wasmtime and distinct JS Worker resource/termination cases | No production sandbox or untested OS/runtime claim |
+
+The complete CI on that baseline passed architecture 113/113 on Linux and
+macOS, 112 passed plus one explicit symlink-privilege skip on Windows, and
+qualification 283/283. The symlink case actually executed on Linux and macOS.
+These results qualify that source; they do not certify the changes below.
+
+### Qualified correction, PR #88
+
+The follow-up audit corrected two defects, added the missing installed portable
+browser witness and reconciled the current developer route. The executable
+checkpoint is
+[`fe67230b`](https://github.com/agent-teams-ai/extension-foundation/commit/fe67230b688deddc980e3308417d7f62b48a0ce7).
+Its [five-package producer and authenticated collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48894640858)
+bind source-input digest
+`sha256:5ff84b3b5bda1142baae485aef1f268329ce77dbee165ca9363a3a648a8f7a89`.
+Admission metadata retains that actual source and attempt; a metadata-only
+successor does not relabel the proof.
+
+| Accepted outcome | Observed result | Evidence and boundary |
+| --- | --- | --- |
+| F1: connected/offline catalog URL parity | Canonical and noncanonical URL spellings, including shared metadata/target endpoints, return the same verified facts. Offline import makes no network requests. Existing signature, expiry, rotation and rollback controls pass. | Actual signed catalog campaign on Node 26 and Node 24, 14/14 per runtime; source descriptors and trust ownership are unchanged |
+| F1b: finite planner turn budget | The last permitted unsigned 32-bit turn is admitted; the next and subsequent attempts refuse. Ordinary finite counts are preserved. | Two native Rust boundary tests plus the installed Node 24/26 and Chromium WASM corpus |
+| F2: installed portable browser behavior | The retained core/catalog archives produce one visible useful contribution. Five preparation refusals and current receiver revocation add no effects; the full optional omission and actual removal of all nine listeners are asserted. | Real Chromium, empty-cache offline installation, exact archive/graph checks, strict installed declarations and inert public-root imports; no browser TUF or OCI installer claim |
+| F3: authoring and current navigation | Existing guides now give the clean package-build order, private archive installation and focused/native/browser/full gate routes. Accepted package choices, historical receipts and later owner work have separate current navigation. | Source-reviewed guides and complete Foundation checks; accepted ADR bytes remain unchanged |
+| F4: reviewed delivery | Five genuine package proofs bind the changed closed source. Consult the PR delivery record for the final exact-head checks, permitted owner merge, resulting-main verification and owned-resource cleanup. | [PR #88](https://github.com/agent-teams-ai/extension-foundation/pull/88); producer success alone does not replace those gates |
+
+The URL correction normalizes only the offline transport prefix with the same
+standard URL semantics as the official updater. It preserves logical authority,
+bootstrap-root binding, cache recovery, strict expiry and filename admission.
+The existing signed-source case first reproduced the old discrepancy, then
+passed with shared and distinct metadata/target endpoints.
+
+The solver now reports arithmetic exhaustion rather than saturating forever
+at the accepted maximum budget. The boundary tests exercise the final allowed
+turn directly; no multi-billion-turn run or lowered accepted input limit is
+needed. The existing refusal category and normal observed counts are retained.
+
+The portable consumer remains separate from the planner-only installation,
+preserving that package's independent dependency closure. Only the full
+Chromium route claims the additional browser observations; Node 24's explicit
+`--node-only` route remains partial. Runtime code resolves the actual installed
+public roots, and the bundle inventory rejects checkout implementation sources.
+Portable catalog facts arrive after the selected trust boundary.
+
+Clean hosted execution also exposed an incomplete omission expectation, a
+fixture typecheck ordered before its package declarations, and missing explicit
+development-only public dependency declarations. The exact expectation, build
+order and existing fixture boundary were corrected. The fixture's new package
+access is limited to the declared core/catalog public roots; private implementation
+imports remain forbidden. Earlier failed or cancelled campaigns are retained as
+diagnostics and are not counted as successful full qualification.
+
+The integration owner controlled the plan, workspace lock, workflows, admission
+records and delivery. The catalog and browser writers used separate source
+areas, followed by independent review of the combined change and corrections.
+All consumers and registries are disposable qualification environments.
+
+| Original planning estimate, now superseded by the measured source checkpoint | Production/tooling LOC | Tests/fixtures LOC | Documentation LOC | Complexity / reliability / confidence |
+| --- | ---: | ---: | ---: | --- |
+| F1 URL parity correction | 1–15 | 30–90 | 10–30 | 2 / 8 / 9 |
+| F1b finite turn-limit correction | 3–12 | 20–40 | 10–20 | 2 / 8 / 9 |
+| F2 cold-browser useful behavior | 0 production | 250–400 | 30–70 | 4 / 8 / 8 |
+| F3 current route and status reconciliation | 0 | 0 | 180–360 changed | 2 / 9 / 9 |
+
+Those scores are original judgments out of ten. The 1–3 focused engineer-day
+envelope was a planning estimate, not measured elapsed time. F3 documentation
+exceeded its original range to correct existing navigation and add the
+reproducible private-consumer instructions; that is completed work, not remaining
+LOC. The accepted implementation adds no production package or dependency.
+
+The measured Git delta from delivered baseline `f8fc634e` to executable source
+`fe67230b` is 25 files, **830 added / 138 removed lines**, classified below.
+Counts include comments and blank lines; they are not a complexity metric or
+a target. Later admission coordinates and this evidence update are excluded.
+
+| Observed source category | Added | Removed |
+| --- | ---: | ---: |
+| Production implementation, including comments | 5 | 2 |
+| Focused Rust boundary tests | 25 | 0 |
+| TypeScript qualification tests and fixtures | 327 | 24 |
+| Workflow, dependency profile, development manifest and lock wiring | 24 | 7 |
+| Existing documentation and developer navigation | 449 | 105 |
+
+No accepted F1–F3 implementation item remains unimplemented at this checkpoint.
+Use the PR's actual delivery state for F4 rather than repeating the source
+campaign or treating a queued check as a pass. Future source changes require
+new producer evidence. Rollback remains a reviewed source revert with regenerated
+evidence, not deletion of a user's catalog cache or reuse of another source's
+receipt.
+
+### Explicit later work
+
+The [C6b handoff](#remaining-c6b-execution-2026-12-10) owns future real-product
+installation, grants, human confirmation, stable public SPI and release work.
+Catalog publication/custody policy remains in OD-002 and the catalog owner's
+accepted contracts. GM composition, LMU replacement, fleet/state migration,
+additional native OS targets and production hostile-code containment retain
+their respective owners and profile gates. They are not implemented by this
+assignment, and their absence does not turn the accepted private libraries
+into an unfinished public release.
+
+Use the [authoring and qualification route](../../packages/README.md#authoring-and-qualification-route)
+for the next concrete developer action. The tables above distinguish delivered
+mechanisms, this qualified correction and later owner work; do not sum historical
+LOC envelopes below into a new remaining-code count.
 
 ## Authorized private package completion, 2026-12-11
 
@@ -22,7 +155,7 @@ build/export delta. It does not add a generic scaffolder or an upstream release
 dependency for this single asset profile. ADR-0016 remains the accepted owner of
 the existing two packages.
 
-**Current stage: five qualified archives and final protected delivery.** The
+**Delivered in PR #87; retained pre-merge source record.** The
 prior TEST campaigns are retained below as historical evidence. Each new
 identity now has its own cold installed consumer and authenticated producer proof.
 Catalog connected/offline expiry remains strict; the Host owns cache, checkpoint
@@ -101,9 +234,12 @@ provides the shared operation steps. The [joint review record](https://github.co
 retains independent critiques and their corrections. These are current navigation
 links; the source and execution baselines below retain their exact identities.
 
-Start with the [continued plugin foundation work](#plugin-foundation-continuation-2026-12-11), then the
+Start with [current work and evidence](#current-plugin-work-and-evidence). The
+[continued plugin foundation work](#plugin-foundation-continuation-2026-12-11) and the
 [contract-first execution programme](#contract-first-execution-programme-2026-12-09).
-These select the current work assignment and reading route. The
+These retain the detailed implementation cards. The
+[current work and evidence](#current-plugin-work-and-evidence) selects today's
+assignment and records which older delivery gates have completed. The
 [December 10 C6b packet](#remaining-c6b-execution-2026-12-10) retains later product
 and public admission work; those integrations are outside this assignment. The
 [December 6 handoff](#current-work-and-agent-handoff-2026-12-06)
@@ -130,10 +266,12 @@ observable failure cases; it need not become a product. Browser, Desktop and
 untrusted extensions constrain the architecture now. Successful execution,
 isolation and later product adoption each retain their own evidence.
 
-The main baseline includes the two private provisional packages selected by
-[ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md).
-This continuation implements the three additional private packages under
-ADR-0017; their fresh source-bound admission remains a separate gate. The
+The delivered main baseline includes five private provisional packages:
+the original pair selected by
+[ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
+and the three additional identities under ADR-0017. PR #87 completed their
+source-bound admission and resulting-main verification. Changed source inputs
+still require fresh evidence through that same gate. The
 [earlier execution status](#workstream-a-execution-2026-11-26) retains its original
 package and tooling scope. There is no released
 public extension SPI or complete production plugin Host. The November 23
@@ -141,11 +279,12 @@ public extension SPI or complete production plugin Host. The November 23
 
 ## Plugin foundation continuation, 2026-12-11
 
-**Current owner instruction:** complete the remaining plugin work end-to-end,
+**Owner instruction executed by PR #87:** complete the remaining plugin work end-to-end,
 research and detail the plans where necessary, without integrating into real
 products. The owner explicitly continued after the broader completion audit;
-the narrow private-profile completion below is not the completion of this
-assignment. Get Modular and Live Module Updates implementation remains with
+the narrow PR #86 completion below was not the completion of that broader
+assignment. Its delivered outcomes and the new correction are recorded in the
+current work table above. Get Modular and Live Module Updates implementation remains with
 their other agents. Do not change their repositories or real consuming products.
 
 The starting main is
@@ -160,6 +299,10 @@ hostile-code containment or a supported resolver release.
 
 ### Remaining coherent increments
 
+This is the original PR #87 breakdown. Its package and protected-delivery
+gates completed on the recorded resulting main; the active follow-up is F1–F4
+in the current work section. Profile limitations remain effective.
+
 One integration owner controls this plan, OD-002/OD-003, root dependencies,
 workflows, package admission and final delivery. Parallel writers own only
 their named feature/qualification files. Keep implementation, qualification,
@@ -167,10 +310,10 @@ package admission and stable publication separate in every result.
 
 | Increment | Existing owner and allowed surface | Concrete next result and gate |
 | --- | --- | --- |
-| P1: authority selection | EF, ADR-0004 and ADR-0017 portable catalog package | Exact/longest-namespace/explicit-default routing and no fallback passed the current installed-package campaign; final authenticated admission remains separate |
+| P1: authority selection | EF, ADR-0004 and ADR-0017 portable catalog package | Exact/longest-namespace/explicit-default routing, no fallback and source-bound admission passed the delivered installed-package campaign |
 | P2: signed catalog trust | EF, ADR-0017 strict TUF package | Connected and strict-expiry offline readers, signed rotation, restart/rollback, interrupted publication and the installed catalog-to-planner-to-OCI join passed the current archive campaign; no production custody or expiry default is inferred |
 | P3: registry transport | Existing node-artifact and artifact qualification | Actual authenticated Distribution, private GHCR and official Harbor 2.15.5 passed useful installed-consumer and rejecting cases with owned-resource cleanup; exact profiles are recorded below |
-| P4: author/resolver delivery | EF, ADR-0017 ordinary package and exact WASM delta | The supported package and pinned build/asset route passed fresh Node 24/26 and Chromium archive qualification; final authenticated admission remains separate |
+| P4: author/resolver delivery | EF, ADR-0017 ordinary package and exact WASM delta | The supported package, pinned build/asset route and source-bound admission passed Node 24/26 and Chromium archive qualification |
 | P5: Browser/Desktop | EF artifact/contract adapters; existing execution owners | Actual sandboxed Linux Electron 45.5.0 renderer/preload/main passed the installed public-package journey and physical process exit; preserve unrelated target guards and admission boundaries |
 | P6: untrusted profile | Existing execution mechanism, EF admission adapter | Native Extism 1.42.0 / Wasmtime 50.0.4 passed nine bounded resource/effect controls; JS Worker timeout/exit also passed its distinct experimental profile; neither admits a production sandbox |
 
@@ -311,7 +454,7 @@ Node consumers; it excludes catalog backend/custody operations, GM/LMU and real
 products. Confidence was medium. This estimate superseded the original
 routing/trust budgets; it was not additive. The current five-package checkpoint
 at the top of this document supersedes it as the execution status. Final delivery
-still needs matching admission and all required PR gates. An unknown test failure is a risk to
+completed matching admission and all required PR gates in #87. An unknown test failure is a risk to
 diagnose, not a reason to budget redundant experiments.
 
 At the same source, the native Rust fixture has 358 physical lines, the six
@@ -329,7 +472,8 @@ that retains accepted metadata/checkpoint across restart and refuses an older
 signed catalog before artifact delegation. The current archive campaign passed
 that specimen, and the package-local WASM recipe passed its distinct installed
 Node/Chromium corpus. Their final authenticated records and protected delivery
-remain the current gates; do not repeat completed spikes.
+completed in #87; changed source must qualify again through the same gates without
+repeating unrelated spikes.
 Record executed commands/source/artifact identities as each increment finishes.
 Rollback is a reviewed source revert with regenerated evidence; historical
 receipts are never edited to certify changed executable inputs.

@@ -12,6 +12,8 @@
     "semver": "catalog:",
     "typescript": "catalog:",
     "@extension-foundation/artifact-planner": "workspace:*",
+    "@extension-foundation/core": "workspace:*",
+    "@extension-foundation/catalog": "workspace:*",
     "yaml": "catalog:"
   }
 }

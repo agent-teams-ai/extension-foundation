@@ -12,7 +12,7 @@ summary: Maps the current module, plugin and live-update direction to accepted o
 
 ## Purpose
 
-**Current navigation: 2026-12-06; recorded direction and evidence retain their dates.** Start here to understand what we have concluded
+**Current navigation: 2026-12-12; recorded direction and evidence retain their dates.** Start here to understand what we have concluded
 about modules, distributable plugins and live replacement. This map routes to
 the owning decisions and evidence; it does not create another decision authority.
 Its proposed status reflects the unresolved contracts it describes, not a
@@ -21,8 +21,9 @@ reopening of the accepted constraints or owner-confirmed direction below.
 | Need | Read next |
 | --- | --- |
 | Current purpose, boundaries and integration candidates | This map |
-| EF source states, assigned phase and open contracts | [Current work and phase handoff](plugin-delivery-plan.md#current-work-and-agent-handoff-2026-12-06) |
-| Qualify before applications; Browser/Desktop/trust and UI seams | [Fixture and UI evidence](plugin-delivery-plan.md#fixture-and-ui-evidence-2026-11-24) and [owner clarification](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md#fixture-first-and-runtime-boundary-clarification-2026-11-24) |
+| EF source states, assigned phase and open contracts | [Current plugin work and evidence](plugin-delivery-plan.md#current-plugin-work-and-evidence) |
+| Choose a package and reproduce an author journey | [Authoring and qualification route](../../packages/README.md#authoring-and-qualification-route) |
+| Qualify before applications; Browser/Desktop/trust and UI seams | Current profile limits in the [delivery plan](plugin-delivery-plan.md#current-plugin-work-and-evidence), plus historical [fixture and UI evidence](plugin-delivery-plan.md#fixture-and-ui-evidence-2026-11-24) |
 | Shared foundation sequence and status | Maintained [LMU delivery plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md), [status guide](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/status.md) and [competitive implementation plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/competitive-extension-implementation-plan.md) |
 | Implemented cooperative operation and its limits | Maintained [LMU usage contract](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/architecture/cooperative-operation-usage.md) and [qualification matrix](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/research/foundation-qualification-matrix.md) |
 | Exact owner confirmations and unresolved policy | [OD-003](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md) |
@@ -38,7 +39,28 @@ needs its stated qualification or decision; **executed evidence** proves only
 the recorded fixture and runtime profile. Source review is neither execution
 nor adoption. Do not convert a recommendation into a default through this map.
 
+## Delivered private package baseline, 2026-12-11
+
+[PR #87](https://github.com/agent-teams-ai/extension-foundation/pull/87) merged as
+[`f8fc634e`](https://github.com/agent-teams-ai/extension-foundation/commit/f8fc634eb75f0620bb639f8c9b06db993040b48a).
+The [five package guides](../../packages/README.md) cover contribution matching,
+verified Node artifacts, portable catalog facts, strict Node TUF verification
+and the WASM artifact planner under ADR-0016 and ADR-0017. The
+[resulting-main evidence](https://github.com/agent-teams-ai/extension-foundation/pull/87#issuecomment-7636062391)
+records actual archive admission, Node 24/26, Chromium planner, Linux Electron,
+native Extism and registry qualification with cleanup.
+
+Those observations retain their exact boundaries. The Chromium planner proves
+its installed planner archive; Electron's privileged main executes the Node
+artifact adapter. Neither proves a browser OCI loader, browser TUF reader or
+portable hostile-code sandbox. New portable consumer evidence and current work
+belong in the owning plan above. Real product integration, catalog operations,
+public SPI and publication remain separate owner milestones.
+
 ## Qualified implementation checkpoint, 2026-11-27
+
+**Historical checkpoint:** this is the original two-package and joint-operation
+evidence, not the current package inventory or a new delivery assignment.
 
 The [contribution core](../../packages/core/README.md) and
 [verified Node artifact adapter](../../packages/node-artifact/README.md) are
@@ -166,8 +188,8 @@ consumer still applies its actual artifact and authority rules.
 ## Structure
 
 Continue the shared operation and authoring design in the
-[Live Module Updates foundation plan](https://github.com/agent-teams-ai/live-module-updates/blob/47c17f95f7c8cf3650c907ac4ed52d6127febe5c/docs/plans/foundation-delivery-plan.md)
-and [headless plugin/UI proposal](https://github.com/agent-teams-ai/live-module-updates/blob/4cf4ca714f7ec6788417fcda1a75677615827dff/docs/architecture/headless-plugins-and-ui.md).
+[Live Module Updates foundation plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)
+and [headless plugin/UI proposal](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/architecture/headless-plugins-and-ui.md).
 The EF [plugin delivery plan](plugin-delivery-plan.md) retains its own artifact,
 trust, installation and host-admission responsibilities.
 The local [complete operation contract](live-module-update-operation.md) and
@@ -212,8 +234,8 @@ register describes integration seams to evaluate, not promised adapter packages.
 | Piral pilets and Piral Cloud | Application-shell contribution contracts plus discovery/delivery of multiple formats | Researched ready-stack alternative; no adopted adapter contract | Integrate an existing shell/feed when a real consumer needs it; do not put its UI types in the neutral core |
 | OpenComponents | Versioned UI component registry and rendering/client lifecycle | Researched ready-stack alternative; no adopted adapter contract | A UI/delivery adapter for that consumer cohort, not a substitute for every backend plugin profile |
 | SystemJS | Module loading and binding mechanics | Two bounded Node tests; no whole-library qualification | Optional loader integration where rebinding is actually required |
-| Wasm Component Model, jco, Wasmtime | Language-neutral component contracts, tooling and execution | Retained TS/Rust through jco/generated JS; no native Wasmtime run implied; final engine and binding profile remain open | Reuse component tooling behind a qualified execution boundary |
-| Extism | Ready Wasm plugin runtime/SDK family with its own host/guest contract | Explicit owner-named candidate; retained bounded experiments and declaration gaps | Optional execution profile; do not assume it is the same ABI as Component Model |
+| Wasm Component Model, jco, Wasmtime | Language-neutral component contracts, tooling and execution | Retained component-model TS/Rust through jco/generated JS; its native component binding remains unselected | Reuse component tooling behind a qualified execution boundary; the separate Extism profile below does not qualify this ABI |
+| Extism | Ready Wasm plugin runtime/SDK family with its own host/guest contract | [Linux x64 native TEST profile](../../fixtures/extism-native-profile/README.md): Extism 1.42.0 / Wasmtime 50.0.4, nine resource/effect cases qualified by PR #87 | Preserve this bounded native evidence and the distinct experimental JS Worker profile; no production sandbox or Component Model ABI is admitted |
 | Native Effect | Native requirements, concurrency and resource lifetime | Owner-confirmed optional profile; the new app's Effect choice is separate | Preserve native errors, interruption and scopes; no Promise wrapper claiming equivalent semantics |
 | Temporal or another already admitted durable engine | Durable scheduling/recovery for a product-authorized update | Optional rollout mechanism in the recorded deployment scope | Reuse its durable execution when needed; keep ordinary plugin invocation separate |
 

@@ -17,7 +17,10 @@ Node 24.22.3 and 26.12.1, ORAS 1.4.0, Cosign 3.1.6 and a disposable Distribution
 registry on IPv4 loopback. Other operating systems and architectures fail at
 verifier construction. Expanding that scope needs actual native qualification.
 HTTPS is the production transport option; the local campaign does not establish
-GHCR or Harbor integration.
+GHCR or Harbor integration. Separate real GHCR and Harbor campaigns qualified
+their selected transport/authentication profiles in PR #87; the
+[current delivery record](../../docs/architecture/plugin-delivery-plan.md#current-plugin-work-and-evidence)
+keeps those results distinct from loopback, Desktop and native execution.
 
 The artifact contains one self-contained ESM bundle and optional inert data
 assets. `es-module-lexer` 3.0.5 rejects explicit static imports, re-exports,
@@ -127,10 +130,10 @@ must define acceptable initialization behavior.
 
 ## Captured-content successor candidate
 
-The selected I.2 follow-up in the
+**Implemented handoff; original design heading retained.** The I.2 follow-up in the
 [LMU competitive implementation plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/competitive-extension-implementation-plan.md)
-prepares an inert handoff from this existing verifier. The successor is
-reconciled onto [accepted EF #70 main](https://github.com/agent-teams-ai/extension-foundation/commit/e9f8871fe0505f2312a8c4e18a48e2035f0c700f).
+introduced this inert handoff from the verifier, originally reconciled onto
+[accepted EF #70 main](https://github.com/agent-teams-ai/extension-foundation/commit/e9f8871fe0505f2312a8c4e18a48e2035f0c700f).
 Each changed source requires its own installed-package qualification and
 source-bound admission; #70's original receipts do not qualify changed bytes
 or a native provider.
@@ -152,7 +155,7 @@ Host owns cumulative copy admission and release.
 The returned data is neither fresh authority nor an authenticated transport.
 A recipient must receive expected facts through its selected trusted route,
 check the exact closure and byte identities before use, and obtain current
-receiver authority through its existing owner. This candidate defines no
+receiver authority through its existing owner. This data handoff defines no
 native wire protocol, keeper/init API, hostile-code isolation or physical
 release proof.
 
@@ -162,8 +165,9 @@ independent TEST-recipient corruption refusals and an emitted byte-alias control
 with exact restoration. That ordinary child qualifies detached data transfer
 only. Existing native custody, compiler, package-admission and complete
 repository gates remain required. [PR #75](https://github.com/agent-teams-ai/extension-foundation/pull/75)
-records the exact current source, original qualification receipts and acceptance
-status; a passing data-transfer witness does not establish native custody.
+retains the original implementation and qualification record; current source
+and delivery status follow the plan above. A passing data-transfer witness
+does not establish native custody.
 
 ## Artifact format
 
@@ -238,6 +242,15 @@ package archive into an isolated external consumer. That consumer compiles
 against installed declarations with strict TypeScript 7.0.2 or newer and executes
 the complete verification-to-typed-export path. No checkout source alias or
 provider TEST helper supplies its runtime API.
+
+The same campaign also runs the
+[independent author journey](../../tests/qualification/artifact/author-host.ts):
+separate contract, admission and plugin-author archives are installed after
+their producer sources are removed. The
+[joined consumer](../../tests/fixtures/packaged-artifact/catalog-joined-consumer.ts)
+uses catalog, planner and artifact public roots before useful Host effects.
+Start with the [authoring route](../README.md#authoring-and-qualification-route)
+for prerequisite order and private archive installation.
 
 Rejecting cases include wrong target, scope, publisher and ABI; altered signature,
 key pin, manifest and executable bytes; forbidden module imports; incompatible

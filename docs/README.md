@@ -11,23 +11,24 @@ code_anchors:
 
 # Documentation
 
-**Start by task:** [Plugin Delivery Plan](architecture/plugin-delivery-plan.md)
-owns the EF plugin backlog and open contracts. The
+**Start by task:** [Current plugin work and evidence](architecture/plugin-delivery-plan.md#current-plugin-work-and-evidence)
+owns the EF completion ledger and remaining contracts. Use the
+[authoring and qualification route](../packages/README.md#authoring-and-qualification-route)
+for package selection and disposable consumer commands. The
 [Live Extension System Map](architecture/live-extension-system-map.md) routes
-the wider module/plugin/update relationships. The shared
-[foundation delivery plan](https://github.com/agent-teams-ai/live-module-updates/blob/47c17f95f7c8cf3650c907ac4ed52d6127febe5c/docs/plans/foundation-delivery-plan.md)
-and [usage and ownership guide](https://github.com/agent-teams-ai/live-module-updates/blob/47c17f95f7c8cf3650c907ac4ed52d6127febe5c/docs/architecture/cooperative-operation-usage.md)
-route to the private implementation in [LMU PR #9](https://github.com/agent-teams-ai/live-module-updates/pull/9).
-The original proposed consolidation was published in
-[PR #1](https://github.com/agent-teams-ai/live-module-updates/pull/1), with the
-fixture-first successor in [PR #2](https://github.com/agent-teams-ai/live-module-updates/pull/2).
+the wider module/plugin/update relationships. The maintained LMU
+[foundation delivery plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)
+and [usage and ownership guide](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/architecture/cooperative-operation-usage.md)
+own its separate operation work and actual supported profiles. Current navigation
+does not replace the exact source pins in historical evidence.
 
-**Execution checkpoint, 2026-11-27:** the two private EF packages and LMU's
-finite cooperative operation have actual implementations and qualification.
-The [current implementation checkpoint](architecture/live-extension-system-map.md#qualified-implementation-checkpoint-2026-11-27)
-links the exact EF source run and combined EF-to-LMU receipt. Package admission,
-ordinary merge, public publication and production Host adoption retain their
-separate outcomes; a passing fixture does not establish them.
+**Delivered baseline:** [PR #87](https://github.com/agent-teams-ai/extension-foundation/pull/87)
+merged the five private packages under ADR-0016 and ADR-0017. Its
+[resulting-main verification](https://github.com/agent-teams-ai/extension-foundation/pull/87#issuecomment-7636062391)
+records actual package, runtime and cleanup checks. The current plan owns later
+changes and their evidence; this baseline is not public publication or product
+Host adoption. The [November 27 checkpoint](architecture/live-extension-system-map.md#qualified-implementation-checkpoint-2026-11-27)
+preserves the original package pair and combined EF-to-LMU receipt as history.
 
 **Product priority:** [live application evolution](open-decisions/OD-003-module-runtime-and-public-spi-choices.md#owner-prioritized-live-application-platform-vision-2026-11-18)
 through live logic changes, persistent/shareable plugins and manageable built-in
@@ -39,12 +40,16 @@ Read by responsibility:
 | --- | --- |
 | Author owner-defined contribution contracts | [Core package guide](../packages/core/README.md) |
 | Verify a signed artifact and bind its exports to a Host contract | [Node artifact guide](../packages/node-artifact/README.md) |
-| Inspect package execution, source checks and remaining admission | [Packaged Foundation Qualification 2026-11-26](research/packaged-foundation-qualification-2026-11-26.md) |
+| Select one catalog authority and admit portable snapshot facts | [Catalog guide](../packages/catalog/README.md) |
+| Verify connected or offline catalog metadata with strict expiry | [Node catalog guide](../packages/node-catalog/README.md) |
+| Plan exact artifact dependencies with caller-owned WASM | [Artifact planner guide](../packages/artifact-planner/README.md) |
+| Inspect current package qualification and remaining work | [Current plugin evidence](architecture/plugin-delivery-plan.md#current-plugin-work-and-evidence) |
+| Inspect the original pair's qualification and tooling-transition history | [Packaged Foundation Qualification 2026-11-26](research/packaged-foundation-qualification-2026-11-26.md) |
 | Plan plugin artifacts, trust, installation, host adoption and public-SPI proof | [Plugin Delivery Plan](architecture/plugin-delivery-plan.md) |
 | Qualify the shared foundation before applications and compare UI boundaries | [Fixture and UI evidence, 2026-11-24](architecture/plugin-delivery-plan.md#fixture-and-ui-evidence-2026-11-24) |
 | Start a static application using existing admitted modules | [Get Modular consumer quickstart](https://github.com/agent-teams-ai/get-modular/blob/main/docs/guides/consumer-quickstart.md), then the consumer's accepted pins and local gate |
-| Define portable behavior and optional presentation | [Headless plugins and UI proposal](https://github.com/agent-teams-ai/live-module-updates/blob/4cf4ca714f7ec6788417fcda1a75677615827dff/docs/architecture/headless-plugins-and-ui.md) |
-| Use the implemented cooperative operation and coordinate the shared work | [LMU usage contract](https://github.com/agent-teams-ai/live-module-updates/blob/47c17f95f7c8cf3650c907ac4ed52d6127febe5c/docs/architecture/cooperative-operation-usage.md) and [foundation plan](https://github.com/agent-teams-ai/live-module-updates/blob/47c17f95f7c8cf3650c907ac4ed52d6127febe5c/docs/plans/foundation-delivery-plan.md) |
+| Define portable behavior and optional presentation | [Headless plugins and UI proposal](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/architecture/headless-plugins-and-ui.md) |
+| Use the implemented cooperative operation and coordinate the shared work | [LMU usage contract](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/architecture/cooperative-operation-usage.md) and [foundation plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md) |
 | Current module/plugin/live-update direction and implementation owners | [Live Extension System Map](architecture/live-extension-system-map.md) |
 | November 23 operation design and its original evidence | [Live Module Update Operation](architecture/live-module-update-operation.md), retained design snapshot |
 | Product boundary and topology | [Architecture overview](architecture/overview.md) |
@@ -127,9 +132,9 @@ publish a package, or replace an approved ADR.
 Product operational authority does not require consumer-written orchestration.
 The owner-confirmed standalone library supplies the full reusable operation;
 existing graph, resource and physical-custody mechanisms keep their owners.
-The [selected cooperative profile](https://github.com/agent-teams-ai/live-module-updates/blob/47c17f95f7c8cf3650c907ac4ed52d6127febe5c/docs/decisions/0001-cooperative-update-profile.md)
+The [selected cooperative profile](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/decisions/0001-cooperative-update-profile.md)
 owns the implemented contract. The [joint qualification record](research/packaged-foundation-qualification-2026-11-26.md#handoff-and-remaining-exits)
-records the actual installed EF-to-LMU Node fixture and its limits. Stable public
+records the historical installed EF-to-LMU Node fixture and its limits. Stable public
 SPI, durable installation and product Host adoption remain separate work.
 See the [current owner map](architecture/live-extension-system-map.md#authority-and-reusable-implementation)
 for the preserved responsibility boundaries.

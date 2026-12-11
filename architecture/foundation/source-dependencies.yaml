@@ -203,6 +203,8 @@ boundaries:
     allow:
       boundaries:
         - package.extension.artifact-planner
+        - package.extension.core
+        - package.extension.catalog
       builtins:
         - node:assert/strict
         - node:crypto
@@ -222,6 +224,8 @@ boundaries:
         - semver
         - yaml
         - "@extension-foundation/artifact-planner"
+        - "@extension-foundation/core"
+        - "@extension-foundation/catalog"
       runtimeReferences: []
   - id: repository.tests
     dependencyMode: development

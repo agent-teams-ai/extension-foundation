@@ -9,7 +9,7 @@ domain language, feature-owned extension points, authority, state, and host.
 
 Start with the [Plugin Delivery Plan](docs/architecture/plugin-delivery-plan.md)
 for the plugin-specific contracts, owners and qualification still needed.
-The [current plugin foundation continuation](docs/architecture/plugin-delivery-plan.md#plugin-foundation-continuation-2026-12-11)
+The [current plugin work and evidence](docs/architecture/plugin-delivery-plan.md#current-plugin-work-and-evidence)
 uses independently installed test consumers; real product integration and module
 implementation are separate work streams. The
 [current system map](docs/architecture/live-extension-system-map.md) connects
@@ -102,15 +102,33 @@ runtime or replace an approved decision.
 
 ## Development
 
+<!-- cspell:words rustup -->
+
+Use Node **26.12.1** from `.node-version` and the exact **pnpm 11.20.0** from
+`packageManager`. Node 24 is a separately qualified consumer runtime; the
+repository's development commands use the pinned Node 26 route. The planner's
+build also requires Rust **1.92.0** and its `wasm32-unknown-unknown` target.
+
 ```bash
+node --version
+pnpm --version
+rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown
 pnpm install --frozen-lockfile
+pnpm tooling:qualified:check
+pnpm --recursive --filter "./packages/**" build
 pnpm docs:info
 pnpm docs:find -- "extension lifecycle"
-pnpm docs:doctor
-pnpm architecture:check
 pnpm typecheck
-pnpm check
+pnpm qualification:check
 ```
+
+Follow the [authoring and qualification route](packages/README.md#authoring-and-qualification-route)
+to select a disposable example, install private archives and run the applicable
+native or browser campaign. It names each required tool and distinguishes
+credential-free focused checks from authenticated package admission. Full
+`pnpm check` and `pnpm check:fast` include that online admission boundary;
+the existing CI supplies its GitHub credential. Use `pnpm docs:doctor` when Docs
+Protocol reports recovery is needed, rather than as an unconditional build step.
 
 Engineering policy and deterministic checks come from the exact published
 `@agent-teams/engineering-foundation` development dependency.
