@@ -81,6 +81,11 @@
       "id": "ADR-0016",
       "path": "docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md",
       "immutableDigest": "sha256:a47679f9768cddfbe91533b81d963775d1aaaaa1a16fb27a1377f8c512fb099d"
+    },
+    {
+      "id": "ADR-0017",
+      "path": "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
+      "immutableDigest": "sha256:a91b669f609fdacad7e34881a1dce6bff38818785f8cf338fb0da063a0495616"
     }
   ]
 }

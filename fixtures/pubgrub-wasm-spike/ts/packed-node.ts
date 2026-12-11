@@ -2,13 +2,13 @@ import { readFile, writeFile } from "node:fs/promises";
 import { Worker } from "node:worker_threads";
 import { cpus, platform, arch } from "node:os";
 import { measure } from "./measurements.ts";
+import { observePlanner, type PlannerApi } from "./observed-planner.ts";
 
-export async function runNode(api: Pick<typeof import("./index.ts"), "createEngine" | "plan">,
+export async function runNode(api: PlannerApi,
   wasm: URL, loadHidden: () => Promise<unknown>): Promise<void> {
-const { createEngine, plan } = api;
 const bytes = Uint8Array.from(await readFile(wasm));
-const started = performance.now(); const engine = await createEngine(bytes); const firstInitializationMs = performance.now() - started;
-const measured = measure(engine, plan);
+const started = performance.now(); const engine = await observePlanner(api, bytes); const firstInitializationMs = performance.now() - started;
+const measured = measure(engine, engine.planner.plan);
 
 /** Native Worker custody is the specialized existing owner; no command-process runner can own its thread. */
 async function workerCase(mode: "complete" | "stop") {

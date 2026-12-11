@@ -197,7 +197,7 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   }
   const authenticatedRegistry = await qualifyAuthenticatedRegistry(repository, temporary, directory, tools, source);
   context.diagnostic(`authenticated registry ${JSON.stringify(authenticatedRegistry)}`);
-  const catalogArtifact = await qualifyCatalogArtifact(repository, temporary, directory, registry, tools, source);
+  const catalogArtifact = await qualifyCatalogArtifact(repository, temporary, registry, tools, source, archive, types.version, pnpm);
   context.diagnostic(`signed catalog to installed artifact ${JSON.stringify(catalogArtifact)}`);
   if (env.EF_QUALIFY_ELECTRON === "1") {
     const desktop = await qualifyElectronHost(repository, temporary, directory, registry, tools, source);

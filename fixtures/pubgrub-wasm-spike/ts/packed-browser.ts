@@ -1,4 +1,5 @@
 import { measure } from "./measurements.ts";
+import { observePlanner, type PlannerApi } from "./observed-planner.ts";
 
 declare global { interface Window { __c6aResult?: unknown; __c6aError?: string } }
 
@@ -42,13 +43,12 @@ async function workerCase(mode: "complete" | "stop") {
   } finally { clearTimeout(alarm); accepting = false; worker.terminate(); }
 }
 
-export async function runBrowser(api: Pick<typeof import("./index.ts"), "createEngine" | "plan">): Promise<void> {
-const { createEngine, plan } = api;
+export async function runBrowser(api: PlannerApi): Promise<void> {
 try {
   const response = await fetch("/solver.wasm"); const buffer: ArrayBuffer = await response.arrayBuffer();
   const bytes = new Uint8Array(buffer);
-  const started = performance.now(); const engine = await createEngine(bytes); const firstInitializationMs = performance.now() - started;
-  const measured = measure(engine, plan);
+  const started = performance.now(); const engine = await observePlanner(api, bytes); const firstInitializationMs = performance.now() - started;
+  const measured = measure(engine, engine.planner.plan);
   const workerPositive = await workerCase("complete"); const workerStop = await workerCase("stop");
   window.__c6aResult = { firstInitializationMs, ...measured, workerPositive, workerStop, userAgent: navigator.userAgent };
 } catch (cause) { window.__c6aError = cause instanceof Error ? cause.stack ?? cause.message : String(cause); }

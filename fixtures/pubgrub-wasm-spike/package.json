@@ -3,18 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": {
-    ".": { "types": "./dist/types/index.d.ts", "import": "./dist/index.js" },
-    "./solver.wasm": "./dist/solver.wasm"
-  },
-  "files": ["dist", "NOTICE", "LICENSE.*", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "src/lib.rs", "ts/engine.ts", "ts/model.ts", "ts/planner.ts", "ts/index.ts"],
   "devDependencies": {
-    "@types/node": "24.19.1",
-    "@types/semver": "7.7.1",
-    "esbuild": "0.28.2",
-    "node-or-bun": "0.3.0",
-    "playwright": "1.65.1",
-    "semver": "7.8.5",
-    "typescript": "7.0.2"
+    "@types/node": "catalog:",
+    "@types/semver": "catalog:",
+    "esbuild": "catalog:",
+    "node-or-bun": "catalog:",
+    "playwright": "catalog:",
+    "semver": "catalog:",
+    "typescript": "catalog:",
+    "@extension-foundation/artifact-planner": "workspace:*",
+    "yaml": "catalog:"
   }
 }

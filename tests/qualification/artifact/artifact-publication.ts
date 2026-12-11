@@ -55,11 +55,12 @@ export async function createArtifactPublisher(
   const flags = [...(transport === "loopback-http" ? ["--plain-http"] : []),
     ...(registry.caFile === undefined ? [] : ["--ca-file", registry.caFile]), "--registry-config", registryConfig];
   const publish = async (name: string, source: string, annotations: Readonly<Record<string, string>> = {},
-    rewriteManifest?: (source: string) => string, assetContent = '{"prefix":"Published"}'): Promise<SignedFixture> => {
+    rewriteManifest?: (source: string) => string, assetContent = '{"prefix":"Published"}', releaseManifest?: string): Promise<SignedFixture> => {
     const candidate = join(directory, name);
     await mkdir(join(candidate, "data"), { recursive: true });
     await writeFile(join(candidate, "entry.mjs"), source);
     await writeFile(join(candidate, "data", "labels.json"), assetContent);
+    if (releaseManifest !== undefined) await writeFile(join(candidate, "data", "release.json"), releaseManifest);
     const metadata = {
       "dev.extension-foundation.target": expected.target,
       "dev.extension-foundation.scope": expected.scope,
@@ -72,7 +73,8 @@ export async function createArtifactPublisher(
     };
     await runFile(tools.oras.path, ["push", ...flags, "--artifact-type", "application/vnd.extension-foundation.esm-bundle.v1",
       ...Object.entries(metadata).flatMap(([key, value]) => ["--annotation", `${key}=${value}`]),
-      `${repository}:${name}`, "entry.mjs:text/javascript", "data/labels.json:application/octet-stream"],
+      `${repository}:${name}`, "entry.mjs:text/javascript", "data/labels.json:application/octet-stream",
+      ...(releaseManifest === undefined ? [] : ["data/release.json:application/octet-stream"])],
     { ...options, cwd: candidate });
     const manifest = join(candidate, "manifest.json");
     if (rewriteManifest !== undefined) {

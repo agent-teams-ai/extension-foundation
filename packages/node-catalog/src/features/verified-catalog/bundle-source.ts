@@ -5,8 +5,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Fetcher } from "tuf-js";
-import { CatalogRefusal, type CatalogCheckpoint } from "./contracts.ts";
-import { readCatalog, type CatalogReaderOptions } from "./tuf-source.ts";
+import { CatalogRefusal, type CatalogCheckpoint, type CatalogFacts } from "@extension-foundation/catalog";
+import { readCatalogWithTransport } from "./tuf-source.ts";
+import type { CatalogReaderOptions } from "./contracts.ts";
 
 // A real read-only directory of standard TUF repository files. It is not a new
 // signed bundle protocol, cached-only trust bypass or production custody store.
@@ -25,7 +26,8 @@ class DirectoryFetcher implements Fetcher {
       if (!address.startsWith(prefix)) continue;
       const name = address.slice(prefix.length);
       const allowed = kind === "metadata" ? /^(?:timestamp|[1-9][0-9]*\.(?:root|snapshot|targets))\.json$/ : /^[0-9a-f]{64}\.catalog\.json$/;
-      if (!allowed.test(name) || !lstatSync(join(this.directory, kind)).isDirectory()) throw new CatalogRefusal("invalid-bundle");
+      if (!allowed.test(name)) continue;
+      if (!lstatSync(join(this.directory, kind)).isDirectory()) throw new CatalogRefusal("invalid-bundle");
       location = join(this.directory, kind, name);
     }
     if (!location || !Number.isSafeInteger(maxLength) || maxLength < 0) throw new CatalogRefusal("invalid-bundle");
@@ -59,7 +61,7 @@ class DirectoryFetcher implements Fetcher {
 
 export async function readCatalogBundle(
   options: CatalogReaderOptions, directory: string, previous?: CatalogCheckpoint,
-) {
+): Promise<CatalogFacts> {
   const captured = Object.freeze({ ...options, source: Object.freeze({ ...options.source }) });
   // Updater's HTTP missing-root error is not a root export. Its supported
   // rotation limit lets this finite directory provide exactly the available
@@ -73,7 +75,7 @@ export async function readCatalogBundle(
   if (!lstatSync(join(directory, "metadata")).isDirectory()) throw new CatalogRefusal("invalid-bundle");
   const files = readdirSync(join(directory, "metadata"));
   if (files.length > 64) throw new CatalogRefusal("invalid-bundle");
-  const versions = new Set(files.filter(file => /^[1-9][0-9]*\.root\.json$/.test(file)).map(file => Number(file.split(".")[0])));
+  const versions = new Set(files.filter(file => /^[1-9][0-9]*\.root\.json$/.test(file)).map(file => Number(file.split(".").at(0))));
   if ([...versions].some(version => !Number.isSafeInteger(version))) throw new CatalogRefusal("invalid-bundle");
   const current = root.signed.version;
   const latest = Math.max(current, ...versions);
@@ -81,5 +83,5 @@ export async function readCatalogBundle(
   if (count > 8 || Array.from({ length: count }, (_, index) => current + index + 1).some(version => !versions.has(version))) {
     throw new CatalogRefusal("invalid-bundle");
   }
-  return readCatalog(captured, previous, { fetcher: new DirectoryFetcher(directory, captured), rootRotationCount: count });
+  return readCatalogWithTransport(captured, previous, { fetcher: new DirectoryFetcher(directory, captured), rootRotationCount: count });
 }

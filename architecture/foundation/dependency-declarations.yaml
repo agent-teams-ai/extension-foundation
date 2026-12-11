@@ -14,13 +14,16 @@ policies:
     - "@deepseek-ai/cordis"
     - "@extism/extism"
     - electron
+    - esbuild
+    - "@types/semver"
+    - "@types/retry"
     - "@tufjs/canonical-json"
     - "@tufjs/models"
-    - tuf-js
     - "@types/node"
     - cspell
     - fast-check
     - markdownlint-cli2
+    - playwright
   exactRegistryDevelopmentOnlyPackages:
     - "@agent-teams/ci-input-proof"
     - "@agent-teams/docs-protocol"

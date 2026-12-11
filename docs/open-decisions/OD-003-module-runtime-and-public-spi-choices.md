@@ -39,6 +39,23 @@ independent author journey and refresh source-bound qualification. That work
 is complete; its narrower interpretation does not exclude the current remaining
 EF work. It admitted no public contract or product Host.
 
+## Accepted private catalog and planner route, 2026-12-11
+
+The owner explicitly selected catalog option A and delegated the planner route
+to the implementing agent. [ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md)
+authorizes exactly the two catalog packages and the private artifact planner.
+The planner uses option A: the unchanged official ordinary Foundation plan plus
+an exact package-local WASM asset/build/compiler delta. This reuses the existing
+qualified engine without introducing a generic generator or waiting for a new
+upstream Foundation release. The portable catalog has no runtime dependency; the
+planner declares its exact SemVer dependency and verifies the installed closure.
+
+The following alternatives and costs are retained as the decision record. They
+are no longer a request for an owner choice about these three package identities.
+Source implementation, genuine archive qualification and protected delivery
+remain separate from owner authorization. No real product, catalog service,
+GM/LMU implementation, production runtime or stable public SPI is admitted here.
+
 ## Private catalog admission proposal, 2026-12-11
 
 **Stage: proposed additional package/profile admission; TEST candidate qualified.**

@@ -13,6 +13,18 @@ related:
 
 # OD-002: Catalog Security and Offline Operational Parameters
 
+## Accepted bounded reader profile, 2026-12-11
+
+The owner selected the two-package option A in PR #87.
+[ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md)
+authorizes the portable catalog and Node TUF reader with ordinary strict expiry
+in connected and offline operation. The exact package boundary and this bounded
+trust profile are decided. Production custody, quorum, clock/recovery, retention
+and service deployment parameters remain open as described below; no global TTL
+or offline grace policy is inferred. Current package implementation and genuine
+installed-archive qualification are tracked in the delivery plan. The TEST
+evidence and prior proposal below remain historical source records.
+
 ## Decision required
 
 Choose production parameters and recovery procedures for signed catalog

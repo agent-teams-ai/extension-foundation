@@ -19,7 +19,12 @@ import {
   packageOwnerPolicy,
 } from "./package-policy.mjs";
 import { analyzeSource } from "./source-safety.mjs";
-import { featureBoundaryRoots, hasOwnedNodeCompilerBase, ownedPackageLayers, ownedPackageQualificationRoots, permitsCapturedArtifactEvaluation, validateOwnedPackageLayers } from "./package-layers.ts";
+import {
+  featureBoundaryRoots, hasOwnedNodeCompilerBase, hasOwnedPlannerExports, isOwnedArtifactPlanner, isOwnedNodeCatalog,
+  matchesOwnedPlannerExports, matchesOwnedPlannerScripts, matchesOwnedPlannerTsconfig, ownedFeatureImports,
+  ownedPackageBuildRoots, ownedPackageEnvelopeFiles, ownedPackageLayers, ownedPackageQualificationRoots,
+  permitsCapturedArtifactEvaluation, validateOwnedPackageLayers,
+} from "./package-layers.ts";
 import { repositoryAdmissionVerifier } from "./admission-evidence/repository-verifier.ts";
 
 export { createDocsOwnerResolver } from "./package-policy.mjs";
@@ -120,7 +125,7 @@ function packageForFile(entriesByPath, filePath) {
     )[0];
 }
 
-function unsupportedTsconfigDependencyFeature(config, allowNodeTypes = false) {
+function unsupportedTsconfigDependencyFeature(config, allowNodeTypes = false, allowEmptyTypes = false) {
   if (!isRecord(config)) {
     return "tsconfig must be an object";
   }
@@ -134,6 +139,7 @@ function unsupportedTsconfigDependencyFeature(config, allowNodeTypes = false) {
   for (const key of ["baseUrl", "jsxImportSource", "paths", "rootDirs", "typeRoots", "types"]) {
     if (Object.hasOwn(options, key)) {
       if (key === "types" && allowNodeTypes && exactStringArray(options.types, ["node"])) continue;
+      if (key === "types" && allowEmptyTypes && exactStringArray(options.types, [])) continue;
       return `compilerOptions.${key}`;
     }
   }
@@ -271,6 +277,7 @@ function packageEnvelopeError(entry, repositoryFilePath) {
     localPath.startsWith("src/") ||
     localPath.startsWith("test/") ||
     ownedPackageQualificationRoots(entry).some((root) => repositoryFilePath.startsWith(`${root}/`)) ||
+    ownedPackageEnvelopeFiles(entry).includes(localPath) ||
     ALLOWED_PACKAGE_ENVELOPE_FILES.has(localPath)
   ) {
     return undefined;
@@ -715,7 +722,8 @@ export async function validatePackageTopology({
           roots: featureBoundaryRoots(entry, feature),
           entrypoints: [`${featureRoot}/index.ts`],
         }) ||
-        featureBoundary.allow.boundaries.some((target) => !featureBoundaryIds.includes(target) && !layerIds.includes(target))
+        featureBoundary.allow.boundaries.some((target) => !featureBoundaryIds.includes(target) && !layerIds.includes(target) &&
+          !ownedFeatureImports(entry, feature).includes(target))
       ) {
         errors.push(
           `${entry.id}: feature ${feature} requires runtime boundary ${featureBoundaryId}`,
@@ -727,7 +735,8 @@ export async function validatePackageTopology({
           roots: [`${testRoot}/features/${feature}`],
           entrypoints: [],
         }) ||
-        !exactStringArray(testBoundary.allow.boundaries, [featureBoundaryId, ...layerIds.filter((id) => id.endsWith(".kernel"))]) ||
+        !exactStringArray(testBoundary.allow.boundaries, [featureBoundaryId, ...layerIds.filter((id) => id.endsWith(".kernel")),
+          ...ownedFeatureImports(entry, feature)]) ||
         !testBoundary.allow.builtins.includes("node:test")
       ) {
         errors.push(
@@ -765,7 +774,7 @@ export async function validatePackageTopology({
   }
   if (Array.isArray(sourcePolicy.governedRoots)) {
     const expectedPackageRoots = new Set(
-      packagePolicy.entries.flatMap((entry) => [`${entry.path}/src`, `${entry.path}/test`, ...ownedPackageQualificationRoots(entry)]),
+      packagePolicy.entries.flatMap((entry) => [`${entry.path}/src`, `${entry.path}/test`, ...ownedPackageQualificationRoots(entry), ...ownedPackageBuildRoots(entry)]),
     );
     for (const governedRoot of sourcePolicy.governedRoots.filter((rootPath) =>
       rootPath.startsWith("packages/"),
@@ -858,7 +867,9 @@ export async function validatePackageTopology({
     }
     if (
       plannedEnvelope !== undefined &&
-      !isDeepStrictEqual(manifest.scripts, plannedEnvelope.manifest.scripts)
+      !(isOwnedArtifactPlanner(entry)
+        ? matchesOwnedPlannerScripts(entry, manifest.scripts, plannedEnvelope.manifest.scripts)
+        : isDeepStrictEqual(manifest.scripts, plannedEnvelope.manifest.scripts))
     ) {
       errors.push(
         `${packagePath}: package scripts differ from the reviewed Foundation materialization plan`,
@@ -866,7 +877,9 @@ export async function validatePackageTopology({
     }
     if (
       plannedEnvelope !== undefined &&
-      !isDeepStrictEqual(manifest.exports, plannedEnvelope.manifest.exports)
+      !(isOwnedArtifactPlanner(entry)
+        ? matchesOwnedPlannerExports(entry, manifest.exports, plannedEnvelope.manifest.exports)
+        : isDeepStrictEqual(manifest.exports, plannedEnvelope.manifest.exports))
     ) {
       errors.push(
         `${packagePath}: package exports differ from the reviewed Foundation materialization plan`,
@@ -875,7 +888,7 @@ export async function validatePackageTopology({
     if (!exactStringArray(manifest.files, ["dist"])) {
       errors.push(`${packagePath}: package files must contain only dist`);
     }
-    if (!hasCanonicalPackageRootExports(manifest)) {
+    if (!(isOwnedArtifactPlanner(entry) ? hasOwnedPlannerExports(entry, manifest) : hasCanonicalPackageRootExports(manifest))) {
       errors.push(`${packagePath}: package exports must be explicit and target only dist/`);
     }
     if (manifest.agentTeamsArchitecture?.role !== entry.role) {
@@ -991,18 +1004,20 @@ export async function validatePackageTopology({
       ]);
       if (
         plannedEnvelope !== undefined &&
-        !isDeepStrictEqual(rawTsconfig, plannedEnvelope.tsconfig)
+        !(isOwnedArtifactPlanner(entry)
+          ? matchesOwnedPlannerTsconfig(entry, rawTsconfig, plannedEnvelope.tsconfig)
+          : isDeepStrictEqual(rawTsconfig, plannedEnvelope.tsconfig))
       ) {
         errors.push(
           `${packagePath}/tsconfig.json: config differs from the reviewed Foundation materialization plan`,
         );
       }
-      const nodeAdapter = ownedPackageLayers(entry, "verified-artifact").length !== 0;
+      const nodeAdapter = ownedPackageLayers(entry, "verified-artifact").length !== 0 || isOwnedNodeCatalog(entry);
       if (nodeAdapter && (rawTsconfig.extends !== "../../tsconfig.node-adapter.json" ||
           !hasOwnedNodeCompilerBase(entry, await readJson(join(root, "tsconfig.node-adapter.json"))))) {
         errors.push(`${packagePath}/tsconfig.json: Node ambient types require the exact owned Node adapter compiler base`);
       }
-      const feature = unsupportedTsconfigDependencyFeature(effective, nodeAdapter);
+      const feature = unsupportedTsconfigDependencyFeature(effective, nodeAdapter, isOwnedArtifactPlanner(entry));
       if (feature !== undefined) {
         errors.push(
           `${packagePath}/tsconfig.json: ${feature} is prohibited until the shared source graph models it`,

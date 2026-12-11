@@ -3,10 +3,11 @@ id: architecture.feature-module-standard
 type: architecture
 status: accepted
 owner: architecture
-summary: Maps the pinned feature standard to two provisional Extension Foundation packages and their scoped deterministic checks.
+summary: Maps the pinned feature standard to five provisional Extension Foundation packages and their scoped deterministic checks.
 related:
   - ADR-0015
   - ADR-0016
+  - ADR-0017
   - OD-003
 code_anchors:
   - enforcement: required
@@ -30,8 +31,10 @@ The pin is unchanged by this delivery.
 
 The machine-readable profile is
 `architecture/feature-module-standard-profile.json`. Its `provisional-packages`
-status names the two ordinary libraries accepted in
-[ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md).
+status names the original two ordinary libraries accepted in
+[ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
+and the three additions accepted in
+[ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md).
 Structural conformance is `scoped` to those identities, roles and features;
 runtime conformance remains `not-claimed`. Passing this profile does not admit
 a production Host, a stable public SPI or another package role.
@@ -42,6 +45,9 @@ a production Host, a stable public SPI or another package role.
 | --- | --- | --- | --- |
 | `@extension-foundation/core` | `foundation-component` | `contributions` | Pure owner-contract matching; no Node, product, GM or adapter dependency |
 | `@extension-foundation/node-artifact` | `integration-adapter` | `verified-artifact` | Pure manifest policy beneath Node transport, staging and captured evaluation |
+| `@extension-foundation/catalog` | `foundation-component` | `catalog-resolution` | Pure authority routing and snapshot/release policy; no platform or verifier dependency |
+| `@extension-foundation/node-catalog` | `integration-adapter` | `verified-catalog` | Explicit Node transport and official TUF verification depend on the portable catalog root |
+| `@extension-foundation/artifact-planner` | `foundation-component` | `artifact-planning` | Portable artifact policy and caller-owned WASM instance; no Node, product, GM or LMU dependency |
 
 The production root is `packages`, with one cataloged module per `packages/*`.
 There are no application roots. `architecture`, `docs`, root `tests` and
@@ -54,8 +60,10 @@ The closed catalog, effective accepted owner and authenticated package-evidence
 gate retain admission authority. Profile metadata alone cannot admit a package.
 Changing the package list, owned features, roles, source dependencies or claimed
 execution profile requires a coherent owner, implementation and evidence change.
-The scoped successor in ADR-0016 preserves the applicable ADR-0011 and ADR-0015
-obligations and does not transfer composition or update ownership into EF.
+The scoped successors in ADR-0016 and ADR-0017 preserve the applicable ADR-0011
+and ADR-0015 obligations and do not transfer composition or update ownership
+into EF. ADR-0016 remains the owner of the original pair; ADR-0017 extends only
+the exact package set and preparation scope.
 
 ## Structure
 
@@ -69,22 +77,33 @@ obligations and does not transfer composition or update ownership into EF.
 | Application composition | Not present in this library repository |
 
 The neutral contribution feature uses functions and owner-supplied predicates.
-It needs no domain aggregate or empty application layer. The Node adapter keeps
+It needs no domain aggregate or empty application layer. The Node artifact adapter keeps
 its manifest/contract kernel independent of native processes, filesystem and
 execution. Its declared internal staging and evaluation boundaries carry only
 their exact dependencies. A runtime capability admitted to the evaluation file
-does not authorize arbitrary loading in another file or feature.
+does not authorize arbitrary loading in another file or feature. The catalog's
+portable routing and snapshot policy remain independent of its TUF adapter.
+The planner's artifact calculation depends on its explicit WASM instance and
+portable SemVer behavior, with no artifact loading or Host effect authority.
 
-`src/index.ts` remains a curated package entrypoint, and the package export map
-exposes only that public root. Foreign source and deep imports remain forbidden.
-No module-level helper directory, universal registry, generic service bag or
-additional public export is adopted. All six requirements in
+`src/index.ts` remains a curated package entrypoint. Four package export maps
+expose only that public root; the planner also exposes the exact `./solver.wasm`
+asset under ADR-0017. Its `tooling/build.ts` belongs to one governed development
+boundary and builds the package-owned locked Rust source. The exact package
+envelope and authenticated source inventory include this tooling, Rust inputs
+and licenses. Strict compiler coverage includes the Node build entry separately
+from the portable package source; installed Node and Chromium campaigns execute
+the actual WASM asset. This is an exact local asset profile, not a general
+permission for extra scripts, source roots or exports.
+
+Foreign source and deep imports remain forbidden. No module-level helper
+directory, universal registry or generic service bag is adopted. All six requirements in
 `productionEvidence.obligations` remain part of the acceptance gate.
 
 | Obligation | Required evidence for this scope |
 | --- | --- |
-| Valid feature per adopted role | Both real package features pass topology and the installed source analyzer; their packed public APIs execute useful consumer operations |
-| Role-specific layer direction | Core and Node manifest kernel reject platform/adapter imports; only the declared outer adapter layers may use native facilities |
+| Valid feature per adopted role | All five real package features pass topology and the installed source analyzer; their packed public APIs execute useful consumer operations |
+| Role-specific layer direction | Core, portable catalog and Node manifest kernel retain pure policy boundaries; planner rejects Node dependencies, and only declared outer adapters/tooling use native facilities |
 | Cross-feature deep import rejection | Existing Foundation source analysis rejects non-public and undeclared boundary edges |
 | Undeclared edge and cycle rejection | Existing Foundation diagnostics and the concrete package-boundary regression fixtures refuse those mutations |
 | Empty layer rejection | Topology requires reachable executable behavior and feature-owned tests; the concrete declared internal layers must remain present |
@@ -112,7 +131,10 @@ analyzer; this profile does not introduce another import parser. Strict package,
 test and tooling projects cover the new maintained TypeScript. The installed
 package campaigns compile ordinary external consumers against emitted
 declarations and execute the public package exports. Native artifact evidence
-names its actual Linux Node/OCI/direct-key profile separately.
+names its actual Linux Node/OCI/direct-key profile separately. Catalog evidence
+retains strict connected and offline expiry and Host-owned cache/clock limits;
+planner evidence names its installed Node/Chromium asset and resource profile.
+None establishes production custody, a catalog service or another runtime owner.
 
 `architecture/checks/source-safety.mjs` remains a legacy analyzer. This change
 makes a localized correction to recognize direct inert descriptor inspection,
@@ -205,7 +227,7 @@ boundaries. The empty catalog and pre-production guard left no typed production 
 `quality.source-coverage` or its default unknown assertion bridge check.
 The retained qualification TypeScript ran through `qualification:typecheck` as
 TEST evidence. That migration introduced no bridge admission, SDK growth grant or production
-qualification. The current two-package scope above separately requires its
+qualification. The current five-package scope above separately requires its
 applicable production coverage and typed routes.
 
 The retained CMS delta review compares the digest-matching historical packet
@@ -220,6 +242,8 @@ scope. The reviewed CMS pin above remains unchanged.
 [ADR-0015](../decisions/0015-authorize-get-modular-semantic-extraction.md) preserves
 the independent neutral cores and package admission boundary.
 [ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
-owns the exact provisional package successor.
+owns the exact original pair of provisional packages.
+[ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md)
+adds only the portable catalog, strict Node catalog and artifact planner.
 [OD-003](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md) keeps
-the Host and public SPI choices open. This profile changes neither decision.
+the Host and public SPI choices open. This profile does not change those authorities.

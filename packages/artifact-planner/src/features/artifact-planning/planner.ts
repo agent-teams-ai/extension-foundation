@@ -2,7 +2,8 @@ import { compare, satisfies, valid, validRange } from "semver";
 import { record, type Engine, type EngineDiagnostic, type EngineInput, type RankRequirement } from "./engine.ts";
 import type { Capability, LockEntry, OptionalBinding, PlannerInput, PlanResult, Release, Requirement } from "./model.ts";
 
-export const policy = Object.freeze({ engine: "pubgrub/65355b4a1192c5a0fadb81f301e6dea713ae78d8", semver: "7.8.5", adapter: "c3-private-spike-v1" });
+export const artifactPlannerPolicy = "extension.artifact-planning/v1";
+const policy = Object.freeze({ id: artifactPlannerPolicy, engine: "pubgrub/65355b4a1192c5a0fadb81f301e6dea713ae78d8", semver: "7.8.5", adapter: "extension-artifact-planner-v1" });
 const lexical = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 const sorted = <T>(values: readonly T[]): T[] => [...values].sort((a, b) => lexical(JSON.stringify(a), JSON.stringify(b)));
 const requirements = (values: readonly Requirement[]): readonly Requirement[] => sorted(values.map(value => ({ id: value.id, range: value.range })));
@@ -37,37 +38,39 @@ export function readReleaseManifest(encoded: string, digest: string): Release {
     if (!Array.isArray(value) || value.length > 256) { return refuse("invalid-release-manifest"); } return Object.freeze(value.map(decode));
   };
   const requirement = (value: unknown): Requirement => {
-    const row = object(value, ["id", "range"]); const required = text(row["range"]); range(required);
-    return Object.freeze({ id: text(row["id"]), range: required });
+    const row = object(value, ["id", "range"]); const required = text(row.range); range(required);
+    return Object.freeze({ id: text(row.id), range: required });
   };
   try {
     const decoded: unknown = JSON.parse(encoded);
     const row = object(decoded, ["publisher", "id", "version", "target", "requires", "host", "peers", "optional", "provides", "extensions", "permissions"]);
-    const version = text(row["version"]);
+    const version = text(row.version);
     demand(valid(version) !== null && /^sha256:[0-9a-f]{64}$/u.test(digest), "invalid-release-manifest");
-    return Object.freeze({ publisher: text(row["publisher"]), id: text(row["id"]), version, target: text(row["target"]), digest,
-      requires: array(row["requires"], requirement), host: array(row["host"], requirement), peers: array(row["peers"], requirement), optional: array(row["optional"], requirement),
-      provides: array(row["provides"], value => {
-        const capability = object(value, ["id", "version"]); const revision = text(capability["version"]);
-        demand(valid(revision) !== null, "invalid-release-manifest"); return Object.freeze({ id: text(capability["id"]), version: revision });
+    return Object.freeze({ publisher: text(row.publisher), id: text(row.id), version, target: text(row.target), digest,
+      requires: array(row.requires, requirement), host: array(row.host, requirement), peers: array(row.peers, requirement), optional: array(row.optional, requirement),
+      provides: array(row.provides, value => {
+        const capability = object(value, ["id", "version"]); const revision = text(capability.version);
+        demand(valid(revision) !== null, "invalid-release-manifest"); return Object.freeze({ id: text(capability.id), version: revision });
       }),
-      extensions: array(row["extensions"], value => {
-        const extension = object(value, ["point", "revision", "operation"]); const revision = extension["revision"];
+      extensions: array(row.extensions, value => {
+        const extension = object(value, ["point", "revision", "operation"]); const revision = extension.revision;
         if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1) { return refuse("invalid-release-manifest"); }
-        return Object.freeze({ point: text(extension["point"]), revision, operation: text(extension["operation"]) });
-      }), permissions: array(row["permissions"], text) });
+        return Object.freeze({ point: text(extension.point), revision, operation: text(extension.operation) });
+      }), permissions: array(row.permissions, text) });
   } catch (cause) { if (cause instanceof Refusal) { throw cause; } return refuse("invalid-release-manifest"); }
 }
 function range(value: string): void {
   demand(value.length <= 128 && validRange(value) !== null, "unsupported-range", value);
 }
 function captured(input: PlannerInput): readonly Release[] {
+  demand(input.policy === artifactPlannerPolicy, "unsupported-policy", "input");
+  demand(input.prior === undefined || input.prior.policy === artifactPlannerPolicy, "unsupported-policy", "prior");
   demand(input.complete, "input-incomplete", input.snapshot);
   demand(input.expectedRevision === input.hostRevision, "stale-host-revision", input.expectedRevision, input.hostRevision);
   demand(input.snapshot.length > 0 && input.window.length > 0 && input.scope.length > 0 && input.target.length > 0, "invalid-input-identity");
   for (const [name, limit] of Object.entries(input.limits)) { demand(Number.isSafeInteger(limit) && limit >= 0, "invalid-budget", name); }
-  for (const field of ["turns", "diagnostics"] as const) {
-    demand(input.limits[field] <= 0xffff_ffff, "invalid-budget", field);
+  for (const [field, limit] of [["turns", input.limits.turns], ["diagnostics", input.limits.diagnostics]] as const) {
+    demand(limit <= 0xffff_ffff, "invalid-budget", field);
   }
   demand(new TextEncoder().encode(JSON.stringify(input)).byteLength <= input.limits.bytes, "budget-exhausted", "bytes");
   demand(input.releases.length <= input.limits.candidates && input.plugins.length <= input.limits.packages, "budget-exhausted", "universe");
@@ -78,13 +81,14 @@ function captured(input: PlannerInput): readonly Release[] {
     demand(providers.length === 1, "ambiguous-provider", capability);
   }
   for (const item of sorted(input.capabilities)) { demand(valid(item.version) !== null, "invalid-capability-version", item.id); }
+  const manifests = new Map(Object.entries(input.manifests));
   let edges = 0;
   const ordered = [...input.releases].sort((a, b) => lexical(a.id, b.id) || lexical(a.version, b.version) || lexical(a.target, b.target) || lexical(a.digest, b.digest));
   for (const release of ordered) {
     demand(input.plugins.includes(release.id), "input-incomplete", release.id);
     demand(release.id.length > 0 && release.id.length <= 128 && release.publisher.length > 0, "invalid-release-identity");
     demand(valid(release.version) !== null && /^sha256:[0-9a-f]{64}$/u.test(release.digest), "invalid-release-identity", release.id);
-    const manifest = input.manifests[release.digest];
+    const manifest = manifests.get(release.digest);
     demand(manifest !== undefined, "input-incomplete", release.digest);
     if (manifest === undefined) { return refuse("input-incomplete", release.digest); }
     demand(releaseManifest(readReleaseManifest(manifest, release.digest)) === releaseManifest(release), "artifact-metadata-mismatch", release.id, release.version, release.digest);
@@ -98,7 +102,7 @@ function captured(input: PlannerInput): readonly Release[] {
   const selected = [...input.releases].filter(value => value.target === input.target)
     .sort((a, b) => lexical(a.id, b.id) || compare(a.version, b.version) || lexical(a.version, b.version) || lexical(a.digest, b.digest));
   for (let index = 1; index < selected.length; index += 1) {
-    const previous = selected[index - 1]; const value = selected[index];
+    const previous = selected.at(index - 1); const value = selected.at(index);
     if (previous !== undefined && value !== undefined && previous.id === value.id && compare(previous.version, value.version) === 0) {
       refuse("duplicate-precedence", value.id, previous.version, value.version);
     }
@@ -110,13 +114,14 @@ function captured(input: PlannerInput): readonly Release[] {
   return selected;
 }
 
-function eligibility(release: Release, input: PlannerInput, explicit: ReadonlySet<string>): string | undefined {
+function eligibility(release: Release, input: PlannerInput, explicit: ReadonlySet<string>,
+  peers: ReadonlyMap<string, readonly string[]>): string | undefined {
   for (const requirement of release.host) {
     const capability = input.capabilities.find(value => value.id === requirement.id);
     if (capability === undefined || !matches(capability.version, requirement.range)) { return "host-incompatible:" + requirement.id; }
   }
   for (const requirement of release.peers) {
-    const provider = input.peerBindings[requirement.id]?.[0];
+    const provider = peers.get(requirement.id)?.at(0);
     if (provider === undefined || !explicit.has(provider)) { return "missing-peer:" + requirement.id; }
   }
   for (const extension of release.extensions) {
@@ -130,10 +135,11 @@ function eligibility(release: Release, input: PlannerInput, explicit: ReadonlySe
 }
 
 interface Normalized { readonly input: EngineInput; readonly candidates: ReadonlyMap<string, readonly Release[]>;
-  readonly roots: readonly Requirement[]; readonly excluded: readonly string[] }
+  readonly roots: readonly Requirement[]; readonly excluded: readonly string[]; readonly peers: ReadonlyMap<string, readonly string[]> }
 function normalize(input: PlannerInput): Normalized {
   const releases = captured(input);
   const roots = requirements([...input.roots, ...input.bundles.flatMap(bundle => bundle.roots)]);
+  const peers = new Map(Object.entries(input.peerBindings));
   for (const root of roots) { range(root.range); demand(input.plugins.includes(root.id), "input-incomplete", root.id); }
   // A prior transitive lock entry alone does not establish an explicitly selected peer installation.
   const explicit = new Set(roots.map(value => value.id));
@@ -142,7 +148,7 @@ function normalize(input: PlannerInput): Normalized {
   for (const id of [...input.plugins].sort(lexical)) {
     candidates.set(id, releases.filter(release => {
       if (release.id !== id) { return false; }
-      const reason = eligibility(release, input, explicit);
+      const reason = eligibility(release, input, explicit, peers);
       if (reason !== undefined) { excluded.push(id + "@" + release.version + ":" + reason); return false; }
       return true;
     }));
@@ -161,7 +167,7 @@ function normalize(input: PlannerInput): Normalized {
   };
   const packages = [...candidates].map(([name, versions]) => ({ name, candidates: versions.map((release, index) => ({ rank: index + 1,
     dependencies: merge([...release.requires.map(artifact), ...release.peers.map(requirement => {
-      const provider = input.peerBindings[requirement.id]?.[0];
+      const provider = peers.get(requirement.id)?.at(0);
       if (provider === undefined) { return refuse("missing-peer", requirement.id); }
       demand(input.plugins.includes(provider), "input-incomplete", provider);
       return { package: provider, ranks: permitted(provider, candidate => candidate.provides.some(capability =>
@@ -169,12 +175,13 @@ function normalize(input: PlannerInput): Normalized {
     })]),
   })) }));
   return { input: { packages, roots: merge(roots.map(artifact)), max_turns: input.limits.turns, max_diagnostics: input.limits.diagnostics },
-    candidates, roots, excluded: excluded.sort(lexical) };
+    candidates, roots, excluded: excluded.sort(lexical), peers };
 }
 
 function explain(row: EngineDiagnostic, normalized: Normalized): string {
   const releases = (id: string, ranks: readonly number[]): readonly Release[] => ranks.flatMap(rank => {
-    const value = normalized.candidates.get(id)?.[rank - 1]; return value === undefined ? [] : [value];
+    const value = rank < 1 ? undefined : normalized.candidates.get(id)?.at(rank - 1);
+    return value === undefined ? [] : [value];
   });
   const source = row.package === "@root" ? sorted(normalized.roots) : releases(row.package, row.ranks).map(release => ({
     id: release.id, version: release.version, digest: release.digest, requires: requirements(release.requires), peers: requirements(release.peers) }));
@@ -183,7 +190,8 @@ function explain(row: EngineDiagnostic, normalized: Normalized): string {
     ...(row.reason === undefined ? {} : { reason: row.reason }) });
 }
 
-function checkCycles(selected: ReadonlyMap<string, Release>, input: PlannerInput): void {
+function checkCycles(selected: ReadonlyMap<string, Release>, input: PlannerInput,
+  peers: ReadonlyMap<string, readonly string[]>): void {
   const depths = new Map<string, number>();
   const active = new Set<string>();
   const path: string[] = [];
@@ -197,7 +205,7 @@ function checkCycles(selected: ReadonlyMap<string, Release>, input: PlannerInput
     demand(path.length < input.limits.depth, "budget-exhausted", "depth");
     active.add(id); path.push(id);
     const release = selected.get(id);
-    const dependencies = [...(release?.requires.map(value => value.id) ?? []), ...(release?.peers.flatMap(value => input.peerBindings[value.id] ?? []) ?? [])];
+    const dependencies = [...(release?.requires.map(value => value.id) ?? []), ...(release?.peers.flatMap(value => peers.get(value.id) ?? []) ?? [])];
     let depth = 1;
     for (const dependency of [...new Set(dependencies)].sort(lexical)) { depth = Math.max(depth, 1 + visit(dependency)); }
     path.pop(); active.delete(id);
@@ -207,14 +215,15 @@ function checkCycles(selected: ReadonlyMap<string, Release>, input: PlannerInput
   for (const id of [...selected.keys()].sort(lexical)) { visit(id); }
 }
 
-function optionals(selected: ReadonlyMap<string, Release>, input: PlannerInput): readonly OptionalBinding[] {
+function optionals(selected: ReadonlyMap<string, Release>, input: PlannerInput,
+  peers: ReadonlyMap<string, readonly string[]>): readonly OptionalBinding[] {
   const rows: OptionalBinding[] = [];
   for (const release of selected.values()) {
     for (const requirement of sorted(release.optional)) {
       let capability: Capability | undefined = input.capabilities.find(value => value.id === requirement.id);
       let provider: string | undefined = capability === undefined ? undefined : "Host";
       if (capability === undefined) {
-        const binding = input.peerBindings[requirement.id]?.[0];
+        const binding = peers.get(requirement.id)?.at(0);
         if (binding !== undefined) { capability = selected.get(binding)?.provides.find(value => value.id === requirement.id); provider = binding; }
       }
       rows.push(Object.freeze({ owner: release.id, capability: requirement.id,
@@ -227,7 +236,7 @@ function optionals(selected: ReadonlyMap<string, Release>, input: PlannerInput):
 }
 
 function lock(input: PlannerInput, normalized: Normalized, selected: ReadonlyMap<string, Release>, turns: number): PlanResult {
-  checkCycles(selected, input);
+  checkCycles(selected, input, normalized.peers);
   const entries: readonly LockEntry[] = Object.freeze([...selected.values()].map(value => Object.freeze({
     publisher: value.publisher, id: value.id, version: value.version, target: value.target, digest: value.digest })));
   const delta: { readonly id: string; readonly action: "add" | "remove" | "replace" | "rebind" }[] = [];
@@ -240,14 +249,16 @@ function lock(input: PlannerInput, normalized: Normalized, selected: ReadonlyMap
   }
   for (const old of input.prior?.entries ?? []) { if (!selected.has(old.id)) { delta.push({ id: old.id, action: "remove" }); } }
   if (input.prior !== undefined) {
-    const old = input.prior.peerBindings ?? {};
-    for (const id of [...new Set([...Object.keys(old), ...Object.keys(input.peerBindings)])].sort(lexical)) {
-      if (JSON.stringify(old[id] ?? []) !== JSON.stringify(input.peerBindings[id] ?? [])) { delta.push({ id, action: "rebind" }); }
+    const old = new Map(Object.entries(input.prior.peerBindings ?? {}));
+    for (const id of [...new Set([...old.keys(), ...normalized.peers.keys()])].sort(lexical)) {
+      if (JSON.stringify(old.get(id) ?? []) !== JSON.stringify(normalized.peers.get(id) ?? [])) { delta.push({ id, action: "rebind" }); }
     }
   }
-  const unauthorized = delta.filter(change => !(input.changes[change.action] ?? []).includes(change.id));
+  const allowed = new Map<string, readonly string[]>([["add", input.changes.add], ["remove", input.changes.remove],
+    ["replace", input.changes.replace], ["rebind", input.changes.rebind ?? []]]);
+  const unauthorized = delta.filter(change => !(allowed.get(change.action) ?? []).includes(change.id));
   demand(unauthorized.length === 0, "change-set-exceeded", ...sorted(unauthorized).map(value => value.action + ":" + value.id));
-  const optional = optionals(selected, input);
+  const optional = optionals(selected, input, normalized.peers);
   const canonical = JSON.stringify({ policy, snapshot: input.snapshot, window: input.window, scope: input.scope, target: input.target,
     expectedRevision: input.expectedRevision, roots: normalized.roots, peerBindings: Object.fromEntries(Object.entries(input.peerBindings).sort(([a], [b]) => lexical(a, b))),
     entries, optional });
@@ -268,7 +279,7 @@ export function plan(input: PlannerInput, engine: Engine): PlanResult {
     }
     const selected = new Map<string, Release>();
     for (const [id, rank] of Object.entries(result.selected).sort(([a], [b]) => lexical(a, b))) {
-      const release = normalized.candidates.get(id)?.[rank - 1];
+      const release = normalized.candidates.get(id)?.at(rank - 1);
       if (release === undefined) { throw new Error("engine-selected-outside-universe"); }
       selected.set(id, release);
     }

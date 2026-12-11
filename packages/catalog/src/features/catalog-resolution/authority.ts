@@ -41,7 +41,7 @@ export function createCatalogRouter(routes: CatalogRoutes): CatalogRouter {
     select(query: CatalogQuery): CatalogSourceDescriptor {
       if (!isIdentity(query.extensionId) || !isNamespacePath(query.namespacePath)) throw new CatalogRefusal("invalid-route");
       const selected = exact.get(query.extensionId) ?? namespaces.find(route =>
-        route.namespacePath.every((id, index) => query.namespacePath[index] === id))?.source ?? defaultSource;
+        route.namespacePath.every((id, index) => query.namespacePath.at(index) === id))?.source ?? defaultSource;
       if (!selected) throw new CatalogRefusal("unassigned-authority");
       return selected;
     },

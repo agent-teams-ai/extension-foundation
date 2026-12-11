@@ -50,7 +50,7 @@
     "node-compatibility:check": "node --test --test-concurrency=1 tests/node-compatibility.test.mjs",
     "packages:artifacts:check": "pnpm architecture:package-artifacts:check",
     "packages:check": "pnpm --recursive --filter \"./packages/**\" check && pnpm packages:artifacts:check",
-    "qualification:check": "pnpm --dir packages/core build && pnpm qualification:typecheck && pnpm qualification:dogfooding-model:check && node --test --test-concurrency=1 tests/qualification/*.test.ts",
+    "qualification:check": "pnpm --recursive --filter \"./packages/**\" exec tsc --project tsconfig.json --pretty false && pnpm qualification:typecheck && pnpm qualification:dogfooding-model:check && node --test --test-concurrency=1 tests/qualification/*.test.ts",
     "qualification:browser-worker:check": "node --test --test-concurrency=1 --test-name-pattern=\"browser Worker carries a portable generation-bound frame\" tests/qualification/spikes.test.ts",
     "qualification:dogfooding-model:check": "node architecture/checks/dogfooding-protocol-model.mjs",
     "qualification:packed-consumer:check": "node --test --test-concurrency=1 --test-name-pattern=\"packed toy package exercises an isolated consumer\" tests/qualification/spikes.test.ts",
@@ -66,7 +66,8 @@
     "tooling:qualified:check": "node architecture/checks/toolchain-qualification.ts",
     "qualification:registry:check": "node tests/qualification/artifact/registry.qualification.ts",
     "architecture:plugin-selection:test": "node --test tests/plugin-qualification-selection.test.ts",
-    "qualification:commands:test": "node --test tests/qualification/artifact/native-tools.test.ts"
+    "qualification:commands:test": "node --test tests/qualification/artifact/native-tools.test.ts",
+    "qualification:catalog-packed:check": "node tests/qualification/catalog/packed.qualification.ts"
   },
   "devDependencies": {
     "@agent-teams/docs-protocol": "0.7.1",
@@ -91,6 +92,12 @@
     "tuf-js": "catalog:",
     "electron": "catalog:",
     "@agent-teams/ci-input-proof": "0.1.3",
-    "node-or-bun": "catalog:"
+    "node-or-bun": "catalog:",
+    "@extension-foundation/catalog": "workspace:*",
+    "@extension-foundation/node-catalog": "workspace:*",
+    "@extension-foundation/artifact-planner": "workspace:*",
+    "esbuild": "catalog:",
+    "semver": "catalog:",
+    "@types/semver": "catalog:"
   }
 }

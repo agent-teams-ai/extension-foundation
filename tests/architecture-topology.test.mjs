@@ -343,6 +343,58 @@ test("repository structural topology uses an explicitly injected unit admission 
   }), []);
 });
 
+test("the owned catalog test edge remains public and development-only", async () => {
+  const root = await mkdtemp(join(tmpdir(), "extension-catalog-test-edge-"));
+  const entry = {
+    id: "extension.node-catalog", role: "integration-adapter", path: "packages/node-catalog",
+    package_name: "@extension-foundation/node-catalog", owner_document: "ADR-0017",
+  };
+  const adapt = text => text.replaceAll("module.example", entry.id).replaceAll("packages/example", entry.path)
+    .replaceAll("feature.example", "feature.verified-catalog").replaceAll("features/example", "features/verified-catalog");
+  try {
+    await writeArchitecture(root, { catalog: JSON.stringify({ version: 1, packages: [entry] }) });
+    const policy = JSON.parse(adapt(sourcePolicy({ packageBoundary: true })));
+    const featureId = `package.${entry.id}.feature.verified-catalog`;
+    const testBoundary = policy.boundaries.find(boundary => boundary.id === `${featureId}.test`);
+    testBoundary.allow.boundaries.push("package.extension.catalog");
+    const manifest = JSON.parse(packageManifest());
+    manifest.name = entry.package_name;
+    manifest.agentTeamsArchitecture = { role: entry.role, ownerDocument: entry.owner_document };
+    const config = JSON.parse(packageTsconfig()); config.extends = "../../tsconfig.node-adapter.json";
+    await writeFixture(root, `${entry.path}/package.json`, JSON.stringify(manifest));
+    await writeFixture(root, `${entry.path}/tsconfig.json`, JSON.stringify(config));
+    await writeFixture(root, "tsconfig.node-adapter.json", JSON.stringify({ extends: "./tsconfig.json", compilerOptions: { types: ["node"] } }));
+    await writeFixture(root, `${entry.path}/src/index.ts`, 'export * from "./features/verified-catalog/index.ts";\n');
+    await writeFixture(root, `${entry.path}/src/features/verified-catalog/index.ts`, 'export * from "./capability.ts";\n');
+    await writeFixture(root, `${entry.path}/src/features/verified-catalog/capability.ts`, "export const capability = true;\n");
+    await writeFixture(root, `${entry.path}/test/features/verified-catalog/capability.test.ts`, adapt(featureAssertionTest()));
+    const owner = {
+      id: "ADR-0017", type: "adr", status: "accepted", supersededBy: [],
+      packageOwnership: [{ packageId: entry.id, packageName: entry.package_name, packagePath: entry.path,
+        semanticClassification: "ordinary-library", features: ["verified-catalog"] }],
+    };
+    const check = async () => {
+      await writeFixture(root, "architecture/foundation/source-dependencies.yaml", JSON.stringify(policy));
+      return validatePackageTopology({ root, resolveOwner: async () => owner,
+        loadMaterializationPlan: async () => ({
+          compiler: { id: "@agent-teams/engineering-foundation" },
+          target: { id: entry.id, path: entry.path, packageName: entry.package_name, role: entry.role, ownerDocument: { id: entry.owner_document } },
+          operations: [["package.json", manifest], ["tsconfig.json", config]].map(([path, value]) => ({
+            kind: "materialize-file", path: `${entry.path}/${path}`,
+            after: { contentBase64: Buffer.from(JSON.stringify(value)).toString("base64") },
+          })),
+        }),
+      });
+    };
+    assert.deepEqual(await check(), []);
+    testBoundary.allow.boundaries.push("package.extension.catalog.feature.catalog-resolution");
+    assert.ok((await check()).some(error => error.includes(`requires development boundary ${featureId}.test`)));
+    testBoundary.allow.boundaries.pop();
+    testBoundary.dependencyMode = "runtime";
+    assert.ok((await check()).some(error => error.includes(`requires development boundary ${featureId}.test`)));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("materialization plan paths are deterministic and collision-free for catalog punctuation", () => {
   assert.equal(
     materializationPlanPath({ id: "module.example-adapter" }),

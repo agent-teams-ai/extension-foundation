@@ -1,6 +1,7 @@
 ignorePnpmfile: true
 packages:
   - "packages/**"
+  - "fixtures/pubgrub-wasm-spike"
 
 engineStrict: true
 strictPeerDependencies: true
@@ -22,10 +23,15 @@ catalog:
   cspell: 10.0.1
   fast-check: 4.9.0
   electron: 45.5.0
+  esbuild: 0.28.2
+  semver: 7.8.5
+  "@types/semver": 7.7.1
+  "@types/retry": 0.12.5
   es-module-lexer: 3.0.5
   markdownlint-cli2: 0.23.2
   oxc-parser: 0.146.0
   node-or-bun: 0.3.0
+  playwright: 1.65.1
   typescript: 7.0.2
   tuf-js: 6.0.3
   yaml: 2.9.0

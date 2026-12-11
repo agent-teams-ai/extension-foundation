@@ -1,5 +1,5 @@
-// Private qualification candidate. These contracts do not select a public SPI
-// or production catalog policy. Namespace paths contain immutable IDs, not aliases.
+// Private ordinary-library contracts. These discovery facts confer no artifact
+// trust or Host grants. Namespace paths contain immutable IDs, not aliases.
 export interface CatalogQuery {
   readonly extensionId: string;
   readonly namespacePath: readonly string[];
@@ -81,3 +81,12 @@ export const isDigest = (value: unknown): value is string =>
 export const isNamespacePath = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.length > 0 && value.length <= 8 && value.every(isIdentity) &&
   new Set(value).size === value.length;
+
+/** Validate the shared identity fields before an adapter performs any I/O. */
+export function assertCatalogSource(source: CatalogSourceDescriptor): void {
+  if (!isIdentity(source.authorityId) || !isDigest(source.bootstrapRootDigest) ||
+      typeof source.metadataUrl !== "string" || typeof source.targetsUrl !== "string" ||
+      source.metadataUrl.length > 2_048 || source.targetsUrl.length > 2_048) {
+    throw new CatalogRefusal("invalid-source");
+  }
+}

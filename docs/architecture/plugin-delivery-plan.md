@@ -10,6 +10,44 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 <!-- cspell:words PubGrub MikroORM -->
 
+## Authorized private package completion, 2026-12-11
+
+The owner selected catalog option A and delegated the supported WASM planner
+route. [ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md)
+records exactly three additional private `0.0.0` ordinary libraries: portable
+`@extension-foundation/catalog`, strict TUF `@extension-foundation/node-catalog`,
+and `@extension-foundation/artifact-planner`. The selected planner route keeps
+the official ordinary Foundation scaffold and verifies one exact local WASM
+build/export delta. It does not add a generic scaffolder or an upstream release
+dependency for this single asset profile. ADR-0016 remains the accepted owner of
+the existing two packages.
+
+**Current stage: implementation and source-bound archive qualification.** The
+prior TEST campaigns are retained below as historical evidence. Each new
+identity needs its own cold installed consumer and authenticated producer proof.
+Catalog connected/offline expiry remains strict; the Host owns cache, checkpoint
+and clock. The combined disposable consumer verifies captured artifact bytes,
+plans against their authenticated manifest and checks current authority before
+the useful effect. Node 24/26 and the existing real Chromium resolver corpus
+remain required. Catalog service, real products, GM/LMU implementation and
+production operational policies are outside this increment.
+
+Official Foundation 4.0.3 plans and apply receipts now materialize the three
+libraries. The source implementation, five-package ownership profile, exact
+dependency declarations and installed Foundation source-boundary check are in
+place. Catalog and planner production mechanisms have one owner each; the old
+TEST copies are removed. The resolver harness is a development-only pnpm
+workspace with public `workspace:*` imports, not a sixth admitted library.
+Its cold consumer still installs an actual archive through npm and verifies
+the exact locked dependency bytes before execution.
+
+The remaining bounded work is fresh archive/type/import/closure and joined
+trust/effect qualification for the changed source; five genuine source-bound
+package receipts; complete CI, review and protected delivery.
+Passing a previous fixture does not close any newly introduced package gate.
+The option comparisons and incremental P/T estimates below remain planning
+context, not observed final LOC or elapsed delivery time.
+
 ## Purpose
 
 **Execution scope clarified 2026-12-11.** This is the plugin-specific workstream for
@@ -54,10 +92,12 @@ observable failure cases; it need not become a product. Browser, Desktop and
 untrusted extensions constrain the architecture now. Successful execution,
 isolation and later product adoption each retain their own evidence.
 
-Current implementation includes the two private provisional packages selected by
+The main baseline includes the two private provisional packages selected by
 [ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md).
-Their [execution status](#workstream-a-execution-2026-11-26) separates actual
-package behavior from managed tooling and final admission. There is no released
+This continuation implements the three additional private packages under
+ADR-0017; their fresh source-bound admission remains a separate gate. The
+[earlier execution status](#workstream-a-execution-2026-11-26) retains its original
+package and tooling scope. There is no released
 public extension SPI or complete production plugin Host. The November 23
 70–75% rubric concerns bounded live-update planning, not plugin completion.
 
@@ -92,7 +132,7 @@ package admission and stable publication separate in every result.
 | P1: authority selection | EF, ADR-0004; implemented TEST candidate | Exact/longest-namespace/explicit-default routing and no fallback passed the source-bound TEST campaign below; supported package admission remains in the catalog packet |
 | P2: signed catalog trust | EF, OD-002; implemented TUF candidate | Connected and strict-expiry offline readers, signed rotation, restart/rollback, interrupted publication and the installed catalog-to-OCI join passed below; no production custody or expiry default is inferred |
 | P3: registry transport | Existing node-artifact and artifact qualification | Actual authenticated Distribution, private GHCR and official Harbor 2.15.5 passed useful installed-consumer and rejecting cases with owned-resource cleanup; exact profiles are recorded below |
-| P4: author/resolver delivery | EF, OD-003 and ADR-0016 successor preparation | Preserve the existing cold-packed Node/Chromium PubGrub evidence; the remainder is a supported ordinary package and pinned WASM build/asset admission, not another solver or duplicate fixture |
+| P4: author/resolver delivery | EF, ADR-0017 ordinary package and exact WASM delta | The supported package and pinned build/asset route are implemented; fresh Node/Chromium archive qualification and authenticated admission remain required |
 | P5: Browser/Desktop | EF artifact/contract adapters; existing execution owners | Actual sandboxed Linux Electron 45.5.0 renderer/preload/main passed the installed public-package journey and physical process exit; preserve unrelated target guards and admission boundaries |
 | P6: untrusted profile | Existing execution mechanism, EF admission adapter | Native Extism 1.42.0 / Wasmtime 50.0.4 passed nine bounded resource/effect controls; JS Worker timeout/exit also passed its distinct experimental profile; neither admits a production sandbox |
 
@@ -179,8 +219,9 @@ TEST-only delivery. The recommended strict connected/offline profile needs no
 catalog service, grant store, new supervisor or Foundation recipe.
 
 Ordinary routing, verification adapter fixes and E2E qualification are already
-authorized by this assignment. The material remaining choice is the exact
-additional private package/profile admission beyond ADR-0016's two boundaries.
+authorized by this assignment. The owner selected the two-package catalog
+option; ADR-0017 records its exact private package/profile scope and the selected
+ordinary-scaffold WASM route. These choices are resolved for this increment.
 Future deployment key custody, quorum, TTL/grace and recovery policy remain with
 the catalog operator; choosing every deployment parameter is not a prerequisite
 for the bounded verifier. Preserve the distinction between source implemented,

@@ -1,2 +1,2 @@
-// Execute the TEST candidate through the existing required qualification command.
+// Exercise the public catalog packages through the required qualification command.
 import "./catalog/catalog.test.ts";

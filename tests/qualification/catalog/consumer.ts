@@ -1,6 +1,5 @@
-import { readCatalog, type CatalogReaderOptions } from "./tuf-source.ts";
-import type { CatalogCheckpoint } from "./contracts.ts";
-import { readCatalogBundle } from "./bundle-source.ts";
+import { readCatalog, readCatalogBundle, type CatalogReaderOptions } from "@extension-foundation/node-catalog";
+import type { CatalogCheckpoint } from "@extension-foundation/catalog";
 
 // Disposable child-process consumer. The test owns this local JSON invocation;
 // trust, source/cache bindings and downloaded payloads still use real admission.

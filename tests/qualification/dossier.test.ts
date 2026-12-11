@@ -1417,6 +1417,18 @@ test("fixture qualification cannot admit unowned or public packages", async () =
       package_name: "@extension-foundation/node-artifact",
       owner_document: "ADR-0016",
     },
+    {
+      id: "extension.catalog", role: "foundation-component", path: "packages/catalog",
+      package_name: "@extension-foundation/catalog", owner_document: "ADR-0017",
+    },
+    {
+      id: "extension.node-catalog", role: "integration-adapter", path: "packages/node-catalog",
+      package_name: "@extension-foundation/node-catalog", owner_document: "ADR-0017",
+    },
+    {
+      id: "extension.artifact-planner", role: "foundation-component", path: "packages/artifact-planner",
+      package_name: "@extension-foundation/artifact-planner", owner_document: "ADR-0017",
+    },
   ];
   assert.deepEqual(packageCatalog.packages, expectedPackages);
   for (const entry of expectedPackages) {

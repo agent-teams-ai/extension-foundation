@@ -37,6 +37,7 @@ const AUTHORITIES = [
   "docs/architecture/overview.md",
   "docs/decisions/0015-authorize-get-modular-semantic-extraction.md",
   "docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md",
+  "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
   "docs/open-decisions/OD-003-module-runtime-and-public-spi-choices.md",
 ];
 const LOCAL_EXTENSIONS = {
@@ -79,6 +80,9 @@ const LEAVES = {
 const PACKAGES = [
   { id: "extension.core", role: "foundation-component", path: "packages/core", packageName: "@extension-foundation/core", features: ["contributions"] },
   { id: "extension.node-artifact", role: "integration-adapter", path: "packages/node-artifact", packageName: "@extension-foundation/node-artifact", features: ["verified-artifact"] },
+  { id: "extension.catalog", role: "foundation-component", path: "packages/catalog", packageName: "@extension-foundation/catalog", features: ["catalog-resolution"] },
+  { id: "extension.node-catalog", role: "integration-adapter", path: "packages/node-catalog", packageName: "@extension-foundation/node-catalog", features: ["verified-catalog"] },
+  { id: "extension.artifact-planner", role: "foundation-component", path: "packages/artifact-planner", packageName: "@extension-foundation/artifact-planner", features: ["artifact-planning"] },
 ];
 
 interface ProfileInput {
@@ -137,12 +141,18 @@ function governedProduction(sourcePolicy: Record<string, unknown>): void {
   }
   // Technical orchestration lives outside both pure policies. These are concrete
   // inward dependency rules, not a requirement for ceremonial layers everywhere.
-  for (const id of ["package.extension.core.feature.contributions", "package.extension.node-artifact.feature.verified-artifact.kernel"]) {
+  for (const id of ["package.extension.core.feature.contributions", "package.extension.node-artifact.feature.verified-artifact.kernel", "package.extension.catalog.feature.catalog-resolution"]) {
     const boundary = boundaries.find(candidate => candidate.id === id);
     requireCondition(boundary !== undefined, `${id} must have a pure policy boundary`);
     const allowed = object(boundary.allow, `${id} allowance`);
     requireEqual(allowed, { boundaries: [], builtins: [], packages: [], runtimeReferences: [] }, `${id} pure policy dependencies`);
   }
+  const buildRoot = "packages/artifact-planner/tooling";
+  requireCondition(roots.includes(buildRoot), `${buildRoot} must remain governed`);
+  const build = boundaries.filter(boundary => boundary.id === "repository.artifact-planner-build");
+  requireCondition(build.length === 1 && build[0]?.dependencyMode === "development" &&
+    isDeepStrictEqual(build[0]?.roots, [buildRoot]) && isDeepStrictEqual(build[0]?.entrypoints, [`${buildRoot}/build.ts`]),
+  "artifact planner build must remain one governed development boundary");
 }
 
 export function validateFeatureModuleProfile(input: ProfileInput): void {
@@ -165,7 +175,8 @@ export function validateFeatureModuleProfile(input: ProfileInput): void {
   requireEqual(profile.conformance, { structural: "scoped", runtime: "not-claimed" }, "conformance");
   requireEqual(profile.enforcement, ENFORCEMENT, "enforcement");
   requireEqual(profile.productionEvidence, { packages: PACKAGES, obligations: OBLIGATIONS }, "production evidence");
-  requireEqual(input.catalog, { version: 1, packages: PACKAGES.map(entry => ({ id: entry.id, role: entry.role, path: entry.path, package_name: entry.packageName, owner_document: "ADR-0016" })) }, "owned package catalog");
+  requireEqual(input.catalog, { version: 1, packages: PACKAGES.map(entry => ({ id: entry.id, role: entry.role, path: entry.path, package_name: entry.packageName,
+    owner_document: entry.id === "extension.core" || entry.id === "extension.node-artifact" ? "ADR-0016" : "ADR-0017" })) }, "owned package catalog");
   for (const [name, command] of Object.entries(LEAVES)) requireEqual(scripts[name], command, `script ${name}`);
   requireChain(scripts.check, ["architecture:check"], "check");
   requireChain(scripts["check:fast"], ["architecture:check:fast"], "check:fast");
@@ -228,7 +239,7 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   try {
     await checkFeatureModuleProfile(fileURLToPath(new URL("../..", import.meta.url)));
     console.log(
-      "Feature Module Standard profile passed (two provisional packages; structural scope only).",
+      "Feature Module Standard profile passed (five provisional packages; structural scope only).",
     );
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

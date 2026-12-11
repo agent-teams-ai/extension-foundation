@@ -173,3 +173,4 @@ trylast
 unadopted
 unittests
 tufjs
+scaffolder

@@ -98,9 +98,15 @@ aggregates.
 
 ## Package Admission
 
-The package catalog is closed and intentionally empty until an effective
-accepted ADR binds the exact package ID, name, path, and feature names. A
-package is admitted in one reviewed change that adds its catalog entry,
+The package catalog is closed to the five exact private `0.0.0` ordinary
+libraries owned by
+[ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
+and the scoped additions in
+[ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md).
+The [package index](../../packages/README.md) names their public roots and
+guides. Every additional package requires an effective accepted ADR binding
+its exact ID, name, path and feature names. A package is admitted in one
+reviewed change that adds its catalog entry,
 deterministic scaffold plan and output, value-level `src/features/<feature>/`
 implementation, explicit feature entrypoint, and executable structural evidence
 under `test/features/<feature>/`. The same change must include a versioned
@@ -121,18 +127,27 @@ must have distinct SHA-256 locations and digests; aliases, one location with
 conflicting claimed digests, or mirrors of the same bytes cannot satisfy a gate
 twice.
 
-These checks prove topology and evidence syntax, not business completeness or
-the referenced evidence bytes. Package admission cannot transfer neutral module
+Structural checks prove topology and evidence syntax, not business completeness
+or the referenced evidence bytes. The existing authenticated admission verifier
+separately resolves stable provider repository identities, verifies completed
+conformance steps and hashes the actual evidence. Its package-specific proof
+binds the source inputs, conformance implementation and retained archive; stale
+or absent proof fails admission. Package admission cannot transfer neutral module
 declaration, binding, graph, plan, digest, or diagnostic ownership away from Get
 Modular. It also does not authorize an extension SPI or production host. A
-non-empty catalog therefore fails closed until an executable admission verifier
-is supplied. That verifier must resolve each repository slug through its
-provider to a stable repository ID, prove the selected admission basis and any
-claimed implementation independence, and hash the evidence bytes before
-admission. Publication re-verifies the immutable receipt. The admitting ADR and
+non-empty catalog therefore still requires a valid verifier result for each
+package and its selected admission basis, including any claimed implementation
+independence. Publication re-verifies the immutable receipt. The admitting ADR and
 review evidence establish that the slice is semantically real. Reserving empty
 packages or root-level
 `domain`, `application`, `contracts`, or `adapters` directories is not allowed.
+
+The accepted preparation route is narrower than admission. ADR-0017 permits
+official scaffold preparation only while one of its three exact new identities
+has a physically absent first record, retaining the original pair's valid
+records. Present invalid records, changed ownership, orphan records and missing
+original records still refuse. Full topology and publication continue to require
+genuine admission evidence for every materialized package.
 
 Feature-specific contracts and adapters stay inside their owning feature.
 Only product-neutral contracts with an independent release lifecycle may

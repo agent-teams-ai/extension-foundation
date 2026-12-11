@@ -1,9 +1,9 @@
-import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
+import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { canonicalize } from "@tufjs/canonical-json";
 import { Key, Metadata, MetaFile, Root, Signature, Snapshot, TargetFile, Targets, Timestamp } from "@tufjs/models";
-import { catalogTarget, type CatalogSnapshot, type CatalogSourceDescriptor } from "./contracts.ts";
-import { sha256 } from "./tuf-source.ts";
+import { catalogTarget, type CatalogSnapshot, type CatalogSourceDescriptor } from "@extension-foundation/catalog";
+export const sha256 = (bytes: Uint8Array): string => "sha256:" + createHash("sha256").update(bytes).digest("hex");
 
 // TEST producer only. Official TUF models serialize/sign role metadata; Node
 // implements Ed25519. There is no catalog service, custom signature protocol,

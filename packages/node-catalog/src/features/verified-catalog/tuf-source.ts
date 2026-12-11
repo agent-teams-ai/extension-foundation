@@ -2,18 +2,18 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Updater, type Fetcher } from "tuf-js";
-import type { CatalogRouter } from "./authority.ts";
 import {
-  catalogByteLimit, catalogTarget, CatalogRefusal, isDigest, isIdentity,
-  type CatalogCheckpoint, type CatalogFacts, type CatalogQuery, type CatalogSourceDescriptor,
-} from "./contracts.ts";
-import { parseCatalogSnapshot, selectCatalogRelease } from "./snapshot.ts";
+  assertCatalogSource, catalogByteLimit, catalogTarget, CatalogRefusal, parseCatalogSnapshot,
+  type CatalogCheckpoint, type CatalogFacts, type CatalogSourceDescriptor,
+} from "@extension-foundation/catalog";
+
+import type { CatalogReaderOptions } from "./contracts.ts";
 
 const bindingName = "catalog-authority.json";
 export const sha256 = (bytes: Uint8Array): string => "sha256:" + createHash("sha256").update(bytes).digest("hex");
 
 function validateSource(source: CatalogSourceDescriptor): void {
-  if (!isIdentity(source.authorityId) || !isDigest(source.bootstrapRootDigest)) throw new CatalogRefusal("invalid-source");
+  assertCatalogSource(source);
   for (const address of [source.metadataUrl, source.targetsUrl]) {
     let url: URL;
     try { url = new URL(address); } catch { throw new CatalogRefusal("invalid-source"); }
@@ -37,21 +37,14 @@ export function bootstrapCatalogCache(source: CatalogSourceDescriptor, metadataD
   }), { flag: "wx", mode: 0o600 });
 }
 
-export interface CatalogReaderOptions {
-  readonly source: CatalogSourceDescriptor;
-  readonly metadataDirectory: string;
-  readonly targetDirectory: string;
-  readonly now: () => Date;
-}
-
-// Internal TEST transport seam for the separately qualified signed-directory
-// import. Only the transport changes; standard TUF verification remains intact.
+// Internal transport seam for the separately qualified signed-directory import.
+// It is not exported by the package; standard TUF verification remains intact.
 export interface CatalogTransport {
   readonly fetcher: Fetcher;
   readonly rootRotationCount: number;
 }
 
-export async function readCatalog(
+export async function readCatalogWithTransport(
   options: CatalogReaderOptions, previous?: CatalogCheckpoint, transport?: CatalogTransport,
 ): Promise<CatalogFacts> {
   const source = Object.freeze({ ...options.source });
@@ -84,7 +77,7 @@ export async function readCatalog(
     const target = await updater.getTargetInfo(catalogTarget);
     if (!target) throw new CatalogRefusal("catalog-target-missing");
     if (target.length > catalogByteLimit) throw new CatalogRefusal("catalog-too-large");
-    if (typeof target.hashes.sha256 !== "string" || !isDigest("sha256:" + target.hashes.sha256)) {
+    if (typeof target.hashes.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(target.hashes.sha256)) {
       throw new CatalogRefusal("invalid-catalog");
     }
     const file = await updater.findCachedTarget(target) ?? await updater.downloadTarget(target);
@@ -99,13 +92,3 @@ export async function readCatalog(
   return parseCatalogSnapshot(bytes, source.authorityId, digest, checkpoint, now());
 }
 
-export async function resolveCatalogRelease(
-  router: CatalogRouter, query: CatalogQuery,
-  reader: (source: CatalogSourceDescriptor) => Promise<CatalogFacts>,
-) {
-  const captured = Object.freeze({ extensionId: query.extensionId, namespacePath: Object.freeze([...query.namespacePath]) });
-  const selected = router.select(captured);
-  const facts = await reader(selected); // Exactly one selected authority; no retry list.
-  if (facts.snapshot.authorityId !== selected.authorityId) throw new CatalogRefusal("wrong-authority");
-  return Object.freeze({ source: selected, facts, release: selectCatalogRelease(facts, captured) });
-}

@@ -57,12 +57,13 @@ const input: Input = {
   workflow: parseYaml(await read(".github/workflows/ci.yml")),
 };
 
-test("checked-in profile binds only the two provisional package roles", async () => {
+test("checked-in profile binds only the five accepted provisional package identities", async () => {
   await checkFeatureModuleProfile(root);
   assert.equal(at(input, "profile", "standard", "sha256"), "851653f96643cf0466b67ab22963661976b00de44840fa3144a48a8c054f95fa");
   assert.equal(at(input, "profile", "status"), "provisional-packages");
   assert.equal(at(input, "profile", "conformance", "structural"), "scoped");
   assert.equal(at(input, "profile", "conformance", "runtime"), "not-claimed");
+  assert.equal(arrayAt(input, "profile", "productionEvidence", "packages").length, 5);
 });
 
 test("rejects authority drift, silent scope changes and false conformance", async context => {
@@ -127,7 +128,7 @@ test("rejects unreachable documentation and development boundary drift", async c
 });
 
 test("production scope cannot lose coverage or invert either pure policy", async context => {
-  for (const id of ["package.extension.core.feature.contributions", "package.extension.node-artifact.feature.verified-artifact.kernel"]) {
+  for (const id of ["package.extension.core.feature.contributions", "package.extension.node-artifact.feature.verified-artifact.kernel", "package.extension.catalog.feature.catalog-resolution"]) {
     await context.test(id, () => {
       const value = structuredClone(input);
       const boundary = arrayAt(value, "sourcePolicy", "boundaries").map(object).find(candidate => candidate.id === id);
@@ -140,6 +141,20 @@ test("production scope cannot lose coverage or invert either pure policy", async
     const value = structuredClone(input);
     objectAt(value, "sourcePolicy")[field] = [];
     assert.throws(() => validateFeatureModuleProfile(value), /remain (?:governed|a classified package)/u);
+  });
+  await context.test("the WASM build cannot leave development ownership", () => {
+    const value = structuredClone(input);
+    const boundary = arrayAt(value, "sourcePolicy", "boundaries").map(object).find(candidate => candidate.id === "repository.artifact-planner-build");
+    assert.ok(boundary);
+    boundary.dependencyMode = "runtime";
+    assert.throws(() => validateFeatureModuleProfile(value), /governed development boundary/u);
+  });
+  for (const field of ["roots", "entrypoints"] as const) await context.test(`the WASM build has exact ${field}`, () => {
+    const value = structuredClone(input);
+    const boundary = arrayAt(value, "sourcePolicy", "boundaries").map(object).find(candidate => candidate.id === "repository.artifact-planner-build");
+    assert.ok(boundary);
+    boundary[field] = ["packages/artifact-planner/build.ts"];
+    assert.throws(() => validateFeatureModuleProfile(value), /governed development boundary/u);
   });
 });
 

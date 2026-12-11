@@ -13,6 +13,8 @@ export interface PackagePolicy {
   readonly errors: readonly string[];
   readonly admissionsById: ReadonlyMap<string, unknown>;
   readonly admissionRecordDigestsById: ReadonlyMap<string, string>;
+  /** Full errors retain these diagnostics; only exact accepted scaffolds may prepare them. */
+  readonly missingAdmissionErrorsById?: ReadonlyMap<string, string>;
 }
 
 export interface PackageOwnerPolicy {

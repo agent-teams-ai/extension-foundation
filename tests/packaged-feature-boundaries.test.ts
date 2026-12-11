@@ -12,7 +12,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const sourcePolicyPath = "architecture/foundation/source-dependencies.yaml";
 const cli = fileURLToPath(new URL("./cli.js", import.meta.resolve("@agent-teams/engineering-foundation")));
 const execute = promisify(execFile);
-const packagePaths = ["packages/core", "packages/node-artifact"];
+const packagePaths = ["packages/core", "packages/node-artifact", "packages/catalog", "packages/node-catalog",
+  "packages/artifact-planner"];
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 function object(value: unknown): Record<string, unknown> {
@@ -54,7 +55,10 @@ async function fixture(): Promise<string> {
       const id = object(value).id;
       return typeof id === "string" && id.startsWith("package.");
     });
-    assert.ok(boundaries.length >= 7, "the actual two production roles and their internal layers must be present");
+    for (const path of packagePaths) {
+      const id = `package.extension.${path.slice("packages/".length)}`;
+      assert.ok(boundaries.some(value => object(value).id === id), `${id}: the actual package boundary must be present`);
+    }
     const governedRoots = packagePaths.flatMap(path => [`${path}/src`, `${path}/test`]);
     for (const path of governedRoots) {
       await mkdir(dirname(join(directory, path)), { recursive: true });
@@ -89,6 +93,8 @@ async function append(directory: string, path: string, source: string): Promise<
 
 const core = "packages/core/src/features/contributions/contracts.ts";
 const kernel = "packages/node-artifact/src/features/verified-artifact/contracts.ts";
+const catalog = "packages/catalog/src/features/catalog-resolution/contracts.ts";
+const planner = "packages/artifact-planner/src/features/artifact-planning/model.ts";
 
 test("actual package sources satisfy their concrete role and layer boundaries", { timeout: 120_000 }, async context => {
   const directory = await fixture();
@@ -102,9 +108,14 @@ test("installed Foundation rejects platform leaks, deep imports, undeclared edge
   const mutations: readonly (readonly [string, string, string, string])[] = [
     ["core runtime builtin", core, 'import "node:fs";', "forbidden-builtin-dependency"],
     ["core declaration builtin", core, 'export type LeakedFile = import("node:fs").Stats;', "forbidden-builtin-dependency"],
+    ["portable catalog runtime builtin", catalog, 'import "node:fs";', "forbidden-builtin-dependency"],
+    ["portable planner declaration builtin", planner, 'export type LeakedFile = import("node:fs").Stats;', "forbidden-builtin-dependency"],
     ["kernel outward adapter dependency", kernel, 'import "./native.ts";', "forbidden-boundary-dependency"],
     ["foreign package source", core, 'import "../../../../node-artifact/src/features/verified-artifact/manifest.ts";', "cross-package-relative-import"],
     ["module deep feature import", "packages/core/src/index.ts", 'import "./features/contributions/match-contributions.ts";', "cross-boundary-local-import-not-entrypoint"],
+    ["planner private engine import", "packages/artifact-planner/src/index.ts", 'import "./features/artifact-planning/engine.ts";', "cross-boundary-local-import-not-entrypoint"],
+    ["catalog adapter bypasses portable public root", "packages/node-catalog/src/features/verified-catalog/connected.ts",
+      'import "../../../../catalog/src/features/catalog-resolution/snapshot.ts";', "cross-package-relative-import"],
     ["undeclared external dependency", core, 'import "not-a-declared-extension-dependency";', "undeclared-external-dependency"],
     ["policy/adapter cycle", kernel, 'import "./index.ts";', "boundary-runtime-cycle"],
     ["unqualified dynamic import", core, 'const modulePath = "node:fs"; void import(modulePath);', "unresolved-runtime-reference"],

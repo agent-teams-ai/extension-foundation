@@ -7,16 +7,14 @@ import { fileURLToPath } from "node:url";
 import { canonicalize } from "@tufjs/canonical-json";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
-import { createCatalogRouter } from "./authority.ts";
-import { readCatalogBundle } from "./bundle-source.ts";
 import {
-  CatalogRefusal, type CatalogCheckpoint, type CatalogFacts, type CatalogFailure,
+  createCatalogRouter, resolveCatalogRelease, CatalogRefusal, type CatalogCheckpoint, type CatalogFacts, type CatalogFailure,
   type CatalogRelease, type CatalogSnapshot, type CatalogSourceDescriptor,
-} from "./contracts.ts";
+} from "@extension-foundation/catalog";
 import {
-  CatalogRepositoryFixture, createFixtureKeys, createFixtureRoot, createPublication, type Publication,
+  CatalogRepositoryFixture, createFixtureKeys, createFixtureRoot, createPublication, sha256, type Publication,
 } from "./repository-fixture.ts";
-import { bootstrapCatalogCache, readCatalog, resolveCatalogRelease, sha256, type CatalogReaderOptions } from "./tuf-source.ts";
+import { bootstrapCatalogCache, readCatalog, readCatalogBundle, type CatalogReaderOptions } from "@extension-foundation/node-catalog";
 
 const processExecutor = createProcessExecutor(createNodeProcessAdapter());
 const query = { extensionId: "extension.review", namespacePath: ["namespace.tools"] };
@@ -72,7 +70,7 @@ function metadataVersion(directory: string, role: string): number {
 async function childRead(options: CatalogReaderOptions, previous: CatalogCheckpoint, bundleDirectory?: string): Promise<CatalogFacts> {
   const result = await processExecutor.run({
     command: process.execPath,
-    args: [fileURLToPath(new URL("./consumer.ts", import.meta.url)), JSON.stringify({
+    args: [fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./consumer.ts" : "./consumer.js", import.meta.url)), JSON.stringify({
       source: options.source, metadataDirectory: options.metadataDirectory, targetDirectory: options.targetDirectory, previous,
       ...(bundleDirectory ? { bundleDirectory } : {}),
     })],
@@ -303,6 +301,8 @@ test("offline import rejects expired metadata, missing intermediate roots and ch
   const directory = join(f.directory, "offline");
   writeBundle(directory, f.publication, new Map([[1, f.root]]));
   const first = await readCatalogBundle(f.options, directory);
+  await assert.rejects(readCatalogBundle({ ...f.options, now: () => new Date(Date.parse(f.expires)) }, directory, first.checkpoint),
+    failure("catalog-not-current"), "Offline payload expiry is strict even when TUF metadata is still current on its own clock");
   const expired = createPublication(f.catalog(2), f.keys, { timestampExpires: new Date(Date.now() - 60_000).toISOString() });
   writeBundle(directory, expired, new Map([[1, f.root]]));
   await assert.rejects(readCatalogBundle(f.options, directory, first.checkpoint), failure("trust-verification-failed", /expired/));
@@ -321,4 +321,25 @@ test("offline import rejects expired metadata, missing intermediate roots and ch
   writeFileSync(join(directory, target.slice(1)), changed);
   await assert.rejects(readCatalogBundle(f.options, directory, first.checkpoint), failure("trust-verification-failed", /hash/i));
   assert.equal(f.server.requests.length, 0);
+});
+
+test("one source URL may serve both TUF metadata and targets in connected and offline reads", async t => {
+  const f = await fixture(t);
+  const source = { ...f.source, targetsUrl: f.source.metadataUrl };
+  for (const [path, bytes] of f.publication.files) {
+    if (path.startsWith("/targets/")) f.server.files.set(path.replace("/targets/", "/metadata/"), bytes);
+  }
+  const connected = await readCatalog({ ...f.options, source });
+  assert.equal(connected.checkpoint.contentDigest, sha256(f.publication.catalogBytes));
+  assert.ok(f.server.requests.includes("/metadata/" + connected.checkpoint.contentDigest.slice(7) + ".catalog.json"));
+  const directory = join(f.directory, "same-base-bundle");
+  writeBundle(directory, f.publication, new Map([[1, f.root]]));
+  const options = { ...f.options, source, metadataDirectory: join(f.directory, "offline-metadata"),
+    targetDirectory: join(f.directory, "offline-targets") };
+  bootstrapCatalogCache(source, options.metadataDirectory, f.root);
+  const requests = f.server.requests.length;
+  f.server.setUnavailable(true);
+  const offline = await readCatalogBundle(options, directory, connected.checkpoint);
+  assert.deepEqual(offline, connected);
+  assert.equal(f.server.requests.length, requests, "Offline transport must not query the unavailable shared URL");
 });

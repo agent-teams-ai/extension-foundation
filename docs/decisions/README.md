@@ -22,6 +22,8 @@ summary: Canonical index of proposed, accepted, and superseded Extension Foundat
 - [ADR-0015: Authorize Get Modular semantic extraction](0015-authorize-get-modular-semantic-extraction.md)
 - [ADR-0016: Provisional contribution and verified artifact packages](0016-provisional-contribution-and-verified-artifact-packages.md)
 
+- [ADR-0017: Private catalog and artifact planner packages](0017-private-catalog-and-artifact-planner-packages.md)
+
 ## Superseded decisions
 
 - [ADR-0006: Extension module safety boundaries](0006-extension-module-safety-boundaries.md)

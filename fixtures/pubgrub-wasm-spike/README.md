@@ -1,106 +1,114 @@
-# Private PubGrub-WASM feasibility experiment
+# Installed artifact planner qualification
 
-This is TEST-only evidence for C3 of the EF plugin delivery plan. It is a
-Host planner implementation experiment, not a plugin artifact, public SPI,
-installer, runtime authority or accepted production solver. It adds no new
-resolution algorithm: the Rust wrapper invokes upstream `pubgrub::resolve`.
+This directory is the TEST harness for the private
+[`@extension-foundation/artifact-planner`](../../packages/artifact-planner/README.md)
+package under [ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md).
+The maintained implementation, Rust/toolchain/lock inputs and licenses now live
+in that package. This directory no longer exports or packs a second resolver.
+Its earlier name and retained JSON identify the historical feasibility evidence.
+No real product Host or catalog service is integrated here.
 
-## Exact inputs
+## Exact inputs and reproduction
 
-- PubGrub 0.4.0 at `65355b4a1192c5a0fadb81f301e6dea713ae78d8`.
-- Rust/Cargo 1.92.0; `wasm32-unknown-unknown`; `Cargo.lock` fixes the closure.
-- npm semver 7.8.5 interprets npm ranges before snapshot-local integer ranks.
-- TypeScript 7.0.2 strict; Node 24.22.3 for the recorded local execution.
-- esbuild 0.28.2 bundles ordinary JavaScript from the maintained TypeScript.
-- Playwright 1.65.1 selects Chromium 159.0.8154.6 / revision 1255.
-- node-or-bun 0.3.0 owns finite command execution in the build/pack harness.
+The package owns PubGrub revision
+`65355b4a1192c5a0fadb81f301e6dea713ae78d8`, Rust/Cargo 1.92.0, the locked WASM
+target and SemVer 7.8.5. Its ordinary strict compiler and package build are
+selected by the shared workspace lock. This existing TEST fixture is an explicit
+pnpm workspace member with a development dependency on the planner public root;
+it is not another admitted production package. The fixture retains TypeScript
+7.0.2, esbuild 0.28.2, Playwright 1.65.1 and node-or-bun 0.3.0.
 
-See `NOTICE`, `LICENSE.pubgrub`, `LICENSE.semver` and the Cargo/npm locks.
-The MPL wrapper source is retained; the unchanged engine source is available
-at the immutable upstream revision. No vendored engine or generated binary is
-needed in Git. Distribution admission remains with the owning consumer.
-
-## Reproduction
-
-Install the pinned minimal Rust toolchain plus its WASM target using rustup.
-Keep build/cache directories outside the repository where space is limited.
+First install the repository's exact workspace dependencies and the pinned
+Rust toolchain. Then run from the repository root:
 
 ```sh
 rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown
-npm ci --ignore-scripts --no-audit --no-fund
-CARGO_BUILD_JOBS=1 cargo build --release --locked --target wasm32-unknown-unknown
-node ts/build.ts
-node node_modules/typescript/bin/tsc --project tsconfig.json
-node node_modules/playwright/cli.js install chromium --only-shell
-node ts/qualify.ts
+pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+node fixtures/pubgrub-wasm-spike/ts/build.ts
+pnpm --dir fixtures/pubgrub-wasm-spike exec tsc --project tsconfig.json
+pnpm --dir fixtures/pubgrub-wasm-spike exec playwright install chromium --only-shell
+node fixtures/pubgrub-wasm-spike/ts/qualify.ts
 ```
 
-`CARGO_TARGET_DIR` selects an ordinary build location. `C6A_CHROMIUM` may name
-an exact, recorded executable for the bounded experiment; otherwise use the
-Playwright-owned install. It is not an automatic browser fallback or a change
-to the owning LMU qualification profile.
+`ts/build.ts` delegates to the maintained package's ordinary build. `pnpm pack`
+executes its normal prepack lifecycle and converts the workspace catalog
+reference into the exact installed SemVer dependency. `CARGO_TARGET_DIR` may
+select an owned external cache; package clean otherwise removes its local
+`.cache` output. There is no separate fixture Rust build or hidden solver copy.
 
-`node ts/qualify.ts --node-only` is the explicit partial local route. The full
-command requires actual Chromium, records a failed browser prerequisite, and
-exits nonzero when it is unavailable. It never converts that failure to a skip
-or browser PASS. `results/packed.json` first preserves completed Node evidence
-so a later browser failure cannot erase what was actually measured.
+`EF_QUALIFICATION_ARTIFACT_DIR` selects the retained archive/report directory.
+`EF_PLANNER_INPUT_ARCHIVE` selects an existing absolute
+`extension-foundation-artifact-planner-0.0.0.tgz` for the second Node runtime;
+that route copies and checks the same archive instead of rebuilding it.
+`EF_QUALIFICATION_BROWSER`, or the existing explicit `C6A_CHROMIUM` input,
+selects the recorded Chromium executable. Without either setting the fixture
+uses the exact Playwright-owned browser installation, not an automatic fallback.
 
-## Narrow integration surface
+`node fixtures/pubgrub-wasm-spike/ts/qualify.ts --node-only` is an explicitly partial route. The full command
+requires actual Chromium and exits nonzero if browser execution fails. The
+report first preserves completed Node evidence, then records the actual browser
+outcome. Missing browser execution is never reported as browser PASS. Node 24
+can use the partial route after the same archive already passed Chromium with
+Node 26; each report keeps that distinction.
 
-The packed Host dependency exports `createEngine(wasmBytes)`,
-`plan(input, engine)`, `readReleaseManifest(encoded, digest)` and
-`releaseManifest(release)`, plus private input/result types. The
-`./solver.wasm` asset is read by the Host; Node plugin loader policy remains
-unchanged. Planning receives a finite admitted metadata snapshot and returns
-an immutable exact selection or typed refusal, with zero registry calls,
-evaluation, permission mutation or installation.
+## Installed contract and independent outcomes
 
-`PlannerInput.manifests` contains already captured inert manifest bytes from
-the separate verifier/catalog owner. This experiment checks exact canonical
-release-fact equality. Its synthetic corpus is not evidence of cryptographic
-artifact verification; the installed signed-asset join must supply those real
-facts. The owner parser accepts closed, bounded JSON data, freezes decoded
-facts, and receives the artifact digest separately: a manifest cannot provide
-its own digest. Unknown keys, malformed fields and over-budget input refuse.
-Insignificant JSON whitespace is permitted. No grants are inferred from
-compatibility or dependency edges.
+A cold consumer installs only the actual maintained package archive and its
+exact `semver@7.8.5` runtime dependency. A fresh npm metadata cache produces the
+consumer lock; archive integrity, the complete package graph and SemVer integrity
+and dependency edges must match the reviewed root `pnpm-lock.yaml` before
+ordinary `npm ci`. A second fixture dependency lock is not maintained.
+It checks installed declarations with
+strict TypeScript and no Node ambient types. Runtime imports use the public
+root; private path access must refuse. The root exposes `createArtifactPlanner`,
+`artifactPlannerPolicy` and `readReleaseManifest`, not raw solver ranks or an
+engine constructor. Root import is tested while WASM compilation and network
+access refuse, and explicit malformed WASM construction must reject.
 
-The first profile has one version per plugin identity/target/scope. Fixed Host
-compatibility prunes before choice; explicit variable peer providers constrain
-the same solve. Every desired installed root is supplied, including any pinned
-existing peer provider. A prior transitive entry alone cannot establish peer
-presence. The prior lock preserves exact artifacts outside allowed changes;
-provider rebinding has a separate explicit `changes.rebind` authorization.
-Omitted `prior.peerBindings` means the private prior had no such bindings.
-Optional absence creates no edge or installation. Selected cycles, including
-required peer-provider edges, refuse as `unsupported-selected-cycle`, without
-claiming global unsatisfiability or searching alternatives in a second solver.
+The Host supplies unchanged `./solver.wasm` bytes from this same admitted
+package/version. Arbitrary caller WASM has no claimed compile/start/call bounds.
+The browser bundles through the installed package's public export from the
+cold consumer directory and serves that same archive's WASM over a loopback
+cross-origin-isolated origin. It has no implementation-source alias.
 
-The corpus covers handwritten expected selections/refusals and reversal of
-input ordering. It includes greedy-failure and unsatisfiable diamonds, npm
-prereleases/build metadata, fixed Host pruning, explicit peers, optional
-absence/denial/incompatibility, bundles, extension points, cycles, exact prior
-pins, allowed add/remove/replace/rebind deltas, declared finite windows, missing
-metadata, malformed manifests, captured-fact tampering and resource budgets.
+The generated Node/browser/Worker JavaScript bootstrap files deliberately
+exercise installed JavaScript and module/export behavior without TypeScript
+source execution. Their owning infrastructure is maintained in strictly checked
+TypeScript. The separate installed declaration consumer covers the public types. The
+producer harness declares an ordinary workspace development dependency through
+the maintained package's public root for its own typecheck; cold runtime consumers still install
+only the retained archive and reviewed dependency bytes.
 
-The harness packs the generated dependency, installs that archive into an
-independent consumer with zero runtime dependencies, checks its declarations
-without Node ambient types, and invokes its actual exported JavaScript/WASM.
-The browser harness bundles JavaScript from that same installed archive and
-serves its same WASM bytes over a loopback, cross-origin-isolated test origin.
-It has no alias to implementation source. Package-private path access is
-separately refused by Node's exports mechanism.
+The 63 named corpus cases preserve the previous 61 semantic and immutable-lock
+oracles and add unknown input/prior policy refusals before any actual WASM call.
+They cover exact/transitive selection, greedy-failure and unsatisfiable diamonds,
+SemVer prereleases/build metadata, explicit peers, optional outcomes, bundles,
+points, selected cycles, exact prior pins and permitted deltas, finite windows,
+missing or changed captured metadata, bounded JSON and resource budgets. Expected
+selections/refusals and manifest specimens are independently handwritten;
+reversing input order must preserve the canonical lock or refusal. No expected
+answer is generated from the solver's chosen output.
 
-The Worker stop probes run real conflict-heavy PubGrub work. Shared memory
-records entry to the engine and whether it returned. Node awaits native Worker
-termination; Chromium additionally requires Playwright to observe both native
-Worker execution-context close events. These native Worker boundaries are
-specialized probes, not replacements for the reusable command runner. A
-positive control processes an actual completed reply, then proves that the
-same captured reply is discarded after the receiving owner closes. The
-requested 1 ms deadline is a test input; observed termination time is measured
-separately and is not asserted to be 1 ms.
+A test-only observer wraps actual `WebAssembly.instantiate` exports and forwards
+unchanged calls/results to the real instance. It records actual `solve_json`
+entry, return, call count and memory without exposing an engine API from the
+package. Each isolated realm restores its native instantiator after construction.
+This observer is not an alternate solver or a production extension point.
+
+Both Worker probes execute real conflict-heavy work. Shared memory records
+engine entry and return. Node awaits native termination; Chromium requires
+Playwright to observe both Worker execution-context close events. A positive
+control processes a real completed reply and then discards that same reply after
+the receiving owner closes. The requested 1 ms stop delay is a test input, not
+a production stop-latency guarantee. The planner itself owns no pool or scheduler.
+
+The outer installed-package journey separately joins authenticated catalog
+facts, captured artifact release metadata, exact planning and current-authority
+artifact use. The synthetic corpus does not stand in for signatures, TUF trust
+or actual product authority. New package evidence must bind its own source and
+archive; the retained checkpoints below are historical.
+
+## Historical hosted spike checkpoint
 
 The qualified producer checkpoint `c7add1a6` passed
 **61 handwritten scenarios and 104 actual engine calls in each of Node and

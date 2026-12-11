@@ -1,0 +1,37 @@
+{
+  "name": "@extension-foundation/artifact-planner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --project tsconfig.json --pretty false && node tooling/build.ts",
+    "check": "pnpm run clean && pnpm run typecheck && pnpm run build && pnpm run test",
+    "clean": "node -e \"const fs=require('node:fs'); for (const path of ['dist','.cache']) fs.rmSync(path, { recursive: true, force: true })\"",
+    "prepack": "pnpm run clean && pnpm run build",
+    "test": "node --test --test-concurrency=1",
+    "typecheck": "tsc --project tsconfig.json --noEmit --pretty false"
+  },
+  "agentTeamsArchitecture": {
+    "role": "foundation-component",
+    "ownerDocument": "ADR-0017"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./solver.wasm": "./dist/solver.wasm"
+  },
+  "dependencies": {
+    "semver": "catalog:"
+  },
+  "devDependencies": {
+    "@types/semver": "catalog:",
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "node-or-bun": "catalog:"
+  }
+}

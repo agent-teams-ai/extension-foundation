@@ -1,4 +1,3 @@
-import { canonicalize } from "@tufjs/canonical-json";
 import {
   catalogByteLimit, CatalogRefusal, isDigest, isIdentity, isNamespacePath, isPublisherReference,
   type CatalogCheckpoint, type CatalogFacts, type CatalogQuery, type CatalogRelease, type CatalogSnapshot,
@@ -43,7 +42,11 @@ export function parseCatalogSnapshot(
   let encoded: string;
   let value: unknown;
   try {
-    encoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    // Every admitted schema-1 string has an ASCII grammar. Reject non-ASCII
+    // bytes (including BOM and invalid UTF-8) before parsing; no platform text
+    // codec or DOM/Node ambient types enter this portable package.
+    if (bytes.some(byte => byte > 0x7f)) throw new CatalogRefusal("invalid-catalog");
+    encoded = Array.from(bytes, byte => String.fromCharCode(byte)).join("");
     value = JSON.parse(encoded);
   } catch (cause) { throw new CatalogRefusal("invalid-catalog", cause); }
   const item = record(value, ["schemaVersion", "authorityId", "version", "createdAt", "expiresAt", "releases"]);
@@ -57,7 +60,19 @@ export function parseCatalogSnapshot(
   if (new Set(releases.map(entry => entry.extensionId)).size !== releases.length) throw new CatalogRefusal("invalid-catalog");
   // Closed, bounded shape checked first; canonical bytes also reject duplicate
   // JSON keys without introducing a second generic JSON parser.
-  if (canonicalize(value) !== encoded) throw new CatalogRefusal("invalid-catalog");
+  // All admitted strings are ASCII and every field has a closed grammar. An
+  // explicit schema-1 projection in key order preserves canonical-byte equality
+  // without a generic serializer or a TUF dependency in this portable boundary.
+  const canonical = JSON.stringify({
+    authorityId: item.authorityId, createdAt: item.createdAt, expiresAt: item.expiresAt,
+    releases: releases.map(entry => ({
+      digest: entry.digest, extensionId: entry.extensionId, namespacePath: entry.namespacePath,
+      publisherId: entry.publisherId, releaseVersion: entry.releaseVersion,
+      repository: entry.repository, status: entry.status,
+    })),
+    schemaVersion: 1, version: item.version,
+  });
+  if (canonical !== encoded) throw new CatalogRefusal("invalid-catalog");
   if (item.authorityId !== authorityId) throw new CatalogRefusal("wrong-authority");
   const instant = now.getTime();
   if (!Number.isFinite(instant)) throw new CatalogRefusal("invalid-clock");
@@ -80,7 +95,7 @@ export function selectCatalogRelease(facts: CatalogFacts, query: CatalogQuery): 
   const found = facts.snapshot.releases.find(entry => entry.extensionId === query.extensionId);
   if (!found) throw new CatalogRefusal("release-not-found");
   if (found.namespacePath.length !== query.namespacePath.length ||
-      !found.namespacePath.every((id, index) => id === query.namespacePath[index])) throw new CatalogRefusal("wrong-namespace");
+      !found.namespacePath.every((id, index) => id === query.namespacePath.at(index))) throw new CatalogRefusal("wrong-namespace");
   if (found.status === "revoked") throw new CatalogRefusal("release-revoked");
   if (found.status === "yanked") throw new CatalogRefusal("release-yanked");
   if (found.status === "quarantined") throw new CatalogRefusal("release-quarantined");

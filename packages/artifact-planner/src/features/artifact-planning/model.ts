@@ -17,9 +17,10 @@ export interface Release {
   readonly permissions: readonly string[];
 }
 export interface LockEntry { readonly publisher: string; readonly id: string; readonly version: string; readonly target: string; readonly digest: string }
-export interface PriorLock { readonly target: string; readonly scope: string; readonly entries: readonly LockEntry[];
+export interface PriorLock { readonly policy: string; readonly target: string; readonly scope: string; readonly entries: readonly LockEntry[];
   readonly peerBindings?: Readonly<Record<string, readonly string[]>> }
 export interface PlannerInput {
+  readonly policy: string;
   readonly snapshot: string;
   readonly window: string;
   readonly complete: boolean;

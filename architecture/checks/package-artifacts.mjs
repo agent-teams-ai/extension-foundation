@@ -9,6 +9,7 @@ import {
   loadPackagePolicy,
   packageExportTargets,
 } from "./package-policy.mjs";
+import { hasOwnedPlannerExports, isOwnedArtifactPlanner } from "./package-layers.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -37,7 +38,7 @@ export async function validateBuiltPackageArtifacts({ root }) {
       );
       continue;
     }
-    if (!hasCanonicalPackageRootExports(manifest)) {
+    if (!(isOwnedArtifactPlanner(entry) ? hasOwnedPlannerExports(entry, manifest) : hasCanonicalPackageRootExports(manifest))) {
       errors.push(
         `${entry.path}: package exports must be the canonical root import and types targets`,
       );
@@ -71,6 +72,9 @@ export async function validateBuiltPackageArtifacts({ root }) {
           errors.push(
             `${entry.path}: export target is not one regular package artifact: ${target}`,
           );
+        } else if (isOwnedArtifactPlanner(entry) && target === "./dist/solver.wasm" &&
+            (metadata.size > 4 * 1024 * 1024 || !WebAssembly.validate(await readFile(artifactPath)))) {
+          errors.push(`${entry.path}: solver asset must be one bounded valid WebAssembly module`);
         }
       } catch (error) {
         errors.push(

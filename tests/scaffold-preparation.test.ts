@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -14,6 +14,32 @@ const artifact = {
   id: "extension.node-artifact", path: "packages/node-artifact", package_name: "@extension-foundation/node-artifact",
   role: "integration-adapter", owner_document: "ADR-0016",
 };
+const additional = [
+  { id: "extension.catalog", path: "packages/catalog", package_name: "@extension-foundation/catalog", role: "foundation-component", owner_document: "ADR-0017" },
+  { id: "extension.node-catalog", path: "packages/node-catalog", package_name: "@extension-foundation/node-catalog", role: "integration-adapter", owner_document: "ADR-0017" },
+  { id: "extension.artifact-planner", path: "packages/artifact-planner", package_name: "@extension-foundation/artifact-planner", role: "foundation-component", owner_document: "ADR-0017" },
+];
+const additionalFeatures = ["catalog-resolution", "verified-catalog", "artifact-planning"];
+
+function successorOwner() {
+  return {
+    id: "ADR-0017", type: "adr", status: "accepted", supersededBy: [] as string[],
+    packageOwnershipErrors: [] as string[],
+    packageOwnership: additional.map((entry, index) => ({
+      packageId: entry.id, packageName: entry.package_name, packagePath: entry.path,
+      semanticClassification: "ordinary-library", features: [additionalFeatures[index] ?? ""],
+    })),
+  };
+}
+
+async function existingRecords(root: string): Promise<void> {
+  await mkdir(join(root, "architecture/package-admissions"));
+  await writeFile(join(root, "architecture/package-catalog.json"), JSON.stringify({ version: 1, packages: [core, artifact, ...additional] }));
+  for (const file of ["extension-dot-core.json", "extension-dot-node-dash-artifact.json"]) {
+    await writeFile(join(root, "architecture/package-admissions", file),
+      await readFile(new URL(`../architecture/package-admissions/${file}`, import.meta.url)));
+  }
+}
 
 function owner() {
   return {
@@ -128,5 +154,73 @@ test("preparation refuses symbolic-link authority ancestors", async () => {
       await symlink(outside, join(root, "architecture"), process.platform === "win32" ? "junction" : "dir");
       await assert.rejects(() => requireValidScaffoldPolicy(root, async () => owner()), /authority ancestors must be real/u);
     } finally { await rm(outside, { recursive: true, force: true }); }
+  });
+});
+
+test("the accepted successor prepares only three missing identities beside the retained valid pair", async () => {
+  await fixture(async root => {
+    await existingRecords(root);
+    const prepared = await requireValidScaffoldPolicy(root, async id => {
+      assert.equal(id, "ADR-0017");
+      return successorOwner();
+    });
+    assert.deepEqual([...prepared.preparationsById ?? []], additional.map(entry => [entry.id,
+      { ownerDocument: "ADR-0017", semanticClassification: "ordinary-library" }]));
+    assert.equal(prepared.admissionsById.size, 2);
+    assert.equal(prepared.admissionRecordDigestsById.size, 2);
+    assert.equal("outcome" in prepared, false);
+    for (const entry of additional) assert.equal(prepared.admissionsById.has(entry.id), false);
+    await assert.rejects(() => requireValidPackagePolicy(root), /admission evidence is missing or invalid/u);
+  });
+});
+
+test("successor preparation refuses foreign identities, widened roles and ineffective owners", async () => {
+  for (const changed of [
+    { ...additional[0], id: "extension.foreign" },
+    { ...additional[0], role: "integration-adapter" },
+    { ...additional[0], owner_document: "ADR-0016" },
+  ]) await fixture(async root => {
+    await existingRecords(root);
+    await writeFile(join(root, "architecture/package-catalog.json"), JSON.stringify({ version: 1, packages: [core, artifact, changed] }));
+    await assert.rejects(() => requireValidScaffoldPolicy(root, async () => successorOwner()), /package catalog is invalid/u);
+  });
+  for (const change of [
+    (value: ReturnType<typeof successorOwner>) => { value.status = "proposed"; },
+    (value: ReturnType<typeof successorOwner>) => { value.supersededBy.push("ADR-0018"); },
+    (value: ReturnType<typeof successorOwner>) => { const item = value.packageOwnership[0]; if (item) item.features = ["unrelated"]; },
+  ]) await fixture(async root => {
+    await existingRecords(root);
+    const owner = successorOwner(); change(owner);
+    await assert.rejects(() => requireValidScaffoldPolicy(root, async () => owner), /exact effective accepted ADR-0017/u);
+  });
+});
+
+test("successor preparation cannot conceal malformed present, symbolic-link, orphan or removed existing evidence", async () => {
+  for (const shape of ["malformed", "symlink", "orphan", "removed-existing", "invalid-existing", "removed-catalog"] as const) await fixture(async root => {
+    await existingRecords(root);
+    const directory = join(root, "architecture/package-admissions");
+    if (shape === "malformed") await writeFile(join(directory, "extension-dot-catalog.json"), "not JSON");
+    if (shape === "symlink") await symlink(join(root, "absent"), join(directory, "extension-dot-catalog.json"), process.platform === "win32" ? "junction" : "dir");
+    if (shape === "orphan") await writeFile(join(directory, "orphan.json"), "{}");
+    if (shape === "removed-existing") await rm(join(directory, "extension-dot-core.json"));
+    if (shape === "invalid-existing") await writeFile(join(directory, "extension-dot-core.json"), "{}");
+    if (shape === "removed-catalog") {
+      await rm(join(directory, "extension-dot-core.json"));
+      await writeFile(join(root, "architecture/package-catalog.json"), JSON.stringify({ version: 1, packages: [artifact, ...additional] }));
+    }
+    let resolved = false;
+    await assert.rejects(() => requireValidScaffoldPolicy(root, async () => { resolved = true; return successorOwner(); }), /package catalog is invalid/u);
+    assert.equal(resolved, false);
+  });
+});
+
+test("a new invalid record or a catalog replacement during successor owner resolution refuses preparation", async () => {
+  for (const change of ["evidence", "catalog"] as const) await fixture(async root => {
+    await existingRecords(root);
+    await assert.rejects(() => requireValidScaffoldPolicy(root, async () => {
+      if (change === "evidence") await writeFile(join(root, "architecture/package-admissions/extension-dot-catalog.json"), "{}");
+      else await writeFile(join(root, "architecture/package-catalog.json"), JSON.stringify({ version: 1, packages: [core, artifact] }));
+      return successorOwner();
+    }), /package catalog is invalid|catalog changed/u);
   });
 });

@@ -99,7 +99,10 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
-      - run: pnpm --dir packages/core build && pnpm tooling:typecheck && pnpm qualification:typecheck && pnpm architecture:plugin-selection:test && pnpm qualification:commands:test
+      # Prepare public declarations only. This shared type/candidate profile
+      # does not execute or claim the planner's WASM build qualification.
+      - run: pnpm --recursive --filter "./packages/**" exec tsc --project tsconfig.json --pretty false
+      - run: pnpm tooling:typecheck && pnpm qualification:typecheck && pnpm architecture:plugin-selection:test && pnpm qualification:commands:test
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24.22.3
@@ -167,7 +170,9 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
-      - run: pnpm --recursive --filter "./packages/**" build && pnpm qualification:typecheck
+      # This profile exercises only the artifact adapter. Shared checks above
+      # already type-check the complete source at this same candidate revision.
+      - run: pnpm --dir packages/node-artifact build
       - name: Select runner-owned registry directories
         shell: bash
         run: |
@@ -247,6 +252,8 @@ jobs:
     timeout-minutes: 20
     env:
       EF_QUALIFY_ELECTRON: '1'
+      CARGO_BUILD_JOBS: "2"
+      CARGO_TARGET_DIR: ${{ runner.temp }}/ef-planner-target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -259,6 +266,12 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - name: Select the exact planner build and disposable consumer tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
       - run: pnpm --recursive --filter "./packages/**" build
       - name: Install the exact official Electron runtime and sandbox helper
         shell: bash
@@ -272,6 +285,10 @@ jobs:
           sudo chmod 4755 "$RUNNER_TEMP/ef-electron/chrome-sandbox"
           printf 'EF_ELECTRON_PATH=%s/ef-electron/electron\nEF_ARTIFACT_TOOLS_DIR=%s/ef-artifact-tools\nEF_QUALIFICATION_ARTIFACT_DIR=%s/ef-desktop-observations\n' \
             "$RUNNER_TEMP" "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Qualify the private catalog archives for the complete installed artifact journey
+        run: pnpm qualification:catalog-packed:check
+      - name: Qualify the same supported planner archive in the Desktop host's Node profile
+        run: node fixtures/pubgrub-wasm-spike/ts/qualify.ts --node-only
       - run: node tests/qualification/artifact/install-native-tools.ts
       - name: Qualify the installed public package through real sandboxed Electron IPC
         shell: bash
