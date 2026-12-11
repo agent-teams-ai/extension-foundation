@@ -25,7 +25,7 @@ provides the shared operation steps. The [joint review record](https://github.co
 retains independent critiques and their corrections. These are current navigation
 links; the source and execution baselines below retain their exact identities.
 
-Start with the [plugin-only E2E completion](#plugin-only-e2e-completion-2026-12-11), then the
+Start with the [continued plugin foundation work](#plugin-foundation-continuation-2026-12-11), then the
 [contract-first execution programme](#contract-first-execution-programme-2026-12-09).
 These select the current work assignment and reading route. The
 [December 10 C6b packet](#remaining-c6b-execution-2026-12-10) retains later product
@@ -61,12 +61,114 @@ package behavior from managed tooling and final admission. There is no released
 public extension SPI or complete production plugin Host. The November 23
 70–75% rubric concerns bounded live-update planning, not plugin completion.
 
+## Plugin foundation continuation, 2026-12-11
+
+**Current owner instruction:** complete the remaining plugin work end-to-end,
+research and detail the plans where necessary, without integrating into real
+products. The owner explicitly continued after the broader completion audit;
+the narrow private-profile completion below is not the completion of this
+assignment. Get Modular and Live Module Updates implementation remains with
+their other agents. Do not change their repositories or real consuming products.
+
+The starting main is
+[`8ba4ee3b`](https://github.com/agent-teams-ai/extension-foundation/commit/8ba4ee3bbb5eb4cea2f125201f74df96fd7d5ef9),
+including merged [#86](https://github.com/agent-teams-ai/extension-foundation/pull/86).
+The exact private Node author journey is complete on that baseline. Its
+[resulting-main package campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48813989639)
+and [complete CI](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48813989921)
+retain the actual execution evidence. Those successes do not establish native
+artifact execution on Windows/macOS, Browser/Desktop execution, catalog trust,
+hostile-code containment or a supported resolver release.
+
+### Remaining coherent increments
+
+One integration owner controls this plan, OD-002/OD-003, root dependencies,
+workflows, package admission and final delivery. Parallel writers own only
+their named feature/qualification files. Keep implementation, qualification,
+package admission and stable publication separate in every result.
+
+| Increment | Existing owner and allowed surface | Concrete next result and gate |
+| --- | --- | --- |
+| P1: authority selection | EF, ADR-0004; catalog qualification first | Exact-extension, longest-namespace and explicit-default routing with equal-specificity rejection; selected-source failure never falls back; no catalog server or product authority store |
+| P2: signed catalog trust | EF, OD-002; catalog qualification and researched decision | Qualify a selected established implementation against signed metadata, rotation, expiry, retained-version rollback and interrupted publication; caller owns trust state/custody; an experiment does not accept a production key/TTL/offline policy |
+| P3: registry transport | Existing node-artifact and artifact qualification | Real HTTPS and authentication on disposable Distribution with trusted temporary CA, wrong-CA/credentials rejection and cleanup; GHCR/Harbor remain separate interoperability targets until actually exercised |
+| P4: author/resolver delivery | EF, OD-003 and ADR-0016 successor preparation | Reuse the existing author journey and PubGrub implementation; specify supported contracts, WASM build/asset custody and installed-consumer proof; do not silently add a package to the two-package admission |
+| P5: Browser/Desktop | EF artifact/contract adapters; existing execution owners | Select a concrete disposable profile and execute the installed behavior at its actual realm/privilege boundary; preserve existing target guards until corresponding native proof and admission exist |
+| P6: untrusted profile | Existing execution mechanism, EF admission adapter | Research and qualify one bounded candidate with actual denied effects, resource bounds and physical termination; no new sandbox, supervisor or lifecycle owner; a Worker or signature is insufficient |
+
+The catalog service's PostgreSQL store, moderation and publication backend
+remain with the catalog owner under ADR-0003. GM composition, LMU replacement,
+product grants/state/confirmation and real product adoption are not moved into
+EF. Stable public SPI and npm publication retain their accepted gates; this
+assignment does not claim a real product slice where the owner excludes one.
+
+### Implementation sequence and decision boundaries
+
+1. Reconcile accepted contracts, current source and exact existing evidence.
+   Correct the earlier scope interpretation without relabeling its historical
+   results. Research only choices that change the next bounded implementation.
+2. Complete independently authorized qualification and existing-profile fixes,
+   beginning with HTTPS/auth and deterministic catalog authority cases.
+   Use real native tools and installed archives, not replacement mocks.
+3. Prepare executable candidates and concrete scoped successors for new package,
+   trust and execution profiles. Keep them provisional while the applicable
+   owner-level choice is open. A proposed ADR or passing fixture is not approval.
+4. After the applicable decision, materialize only the admitted cohesive
+   surfaces, preserve public dependency closure and rerun source-bound evidence.
+   Do not weaken package topology, immutable ADR checks or required protections.
+5. Review the complete resulting diff, fix all in-scope findings, run required
+   gates, deliver through the normal protected PR route and verify resulting
+   main. A queued/skipped check or another profile's pass does not close a row.
+
+For ordinary contract/catalog qualification, reuse strict
+`pnpm qualification:typecheck` and the existing qualification runner. Transport
+changes use `pnpm qualification:artifact-packed:check` and the retained-archive
+Node 24 route. Any new native/browser claim needs its actual execution in the
+owning campaign. Final delivery uses `pnpm check:changed`, `pnpm check:fast`,
+the complete CI/Docs Protocol gates and authenticated package admission against
+the current source inputs. Keep credentials outside source, logs and archives.
+
+### Remaining cost and evidence ledger
+
+The audit counted 981 nonblank implementation lines in the two admitted packages
+and 556 existing implementation lines in the PubGrub candidate. Moving those
+lines is not new implementation. The following are estimates of new/changed
+handwritten code, not quotas, net growth or measured readiness percentages.
+
+| Bounded increment | Production/tooling LOC | Qualification LOC | Documentation LOC | Confidence |
+| --- | ---: | ---: | ---: | ---: |
+| Authority routing | 150–300 | 250–450 | 100–180 | 5/10 |
+| Selected existing trust mechanism adapter | 400–800 | 700–1,400 | 220–350 | 3/10 |
+| Registry transport/interoperability | 0–150 | 300–650 | 100–180 | 4/10 |
+| Neutral author/release preparation | 0–150 | 150–350 | 180–300 | 5/10 |
+| Optional supported resolver promotion | 80–200, plus existing code moved | 150–350 | 100–200 | 5/10 |
+| Browser/Desktop/untrusted adapters combined | 400–950 | 1,200–2,450 | 350–630 | 2–3/10 |
+
+The first five rows imply approximately 6–15 focused engineer-days with ready
+prerequisites; this is not a delivery promise. Expected reliability for each
+declared bounded mechanism is 7–8/10; complexity is 3–4/10 for routing/transport,
+5–6/10 for packaging/trust and 6–8/10 for execution-profile integration.
+These are judgments, not observed availability. Runtime/sandbox implementation,
+catalog backend, deployment, owner decisions and real project adoption are not
+priced into adapter LOC. Native OS work can overlap Desktop work; do not add
+overlapping ranges into an exact whole-program total.
+
+Highest-risk unknowns are the new trust profile's persistent failure semantics,
+the official WASM package recipe and actual execution-owner guarantees. Their
+first falsifying cases are a retained-version rollback after restart, installing
+and executing the exact resolver archive without producer sources, and observing
+a denied effect plus physical stop at the selected execution boundary.
+Record executed commands/source/artifact identities as each increment finishes.
+Rollback is a reviewed source revert with regenerated evidence; historical
+receipts are never edited to certify changed executable inputs.
+
 ## Plugin-only E2E completion, 2026-12-11
 
-**Owner instruction:** finish plugins end-to-end, detail or research the plans
-where needed, and do not integrate into real products. Another agent owns the
-module work. This selects EF's existing private packaged plugin profile and
-its independent disposable author/Host journey. It does not assign changes to
+**Historical PR #86 increment:** the initial execution interpreted the owner's
+plugin assignment as EF's existing private packaged profile and its independent
+disposable author/Host journey. The owner subsequently clarified that the broader
+remaining plugin foundation must also be completed; the current continuation
+above corrects that overly narrow interpretation. This completed increment did not change
 Get Modular, LMU, Orchestrator, Runtime, Platform or the frontend. Their existing
 contracts and qualified evidence are dependencies, not additional work here.
 The broader December 10 packet below remains a future owner route, not an
@@ -169,7 +271,8 @@ SPI and npm publication remain separate admission milestones under ADR-0016
 and the applicable successors. Browser/Desktop execution, hostile-code
 containment, broader registries and fleet/state-migration profiles retain their
 own plans and qualified evidence requirements. They are not implied by this
-Linux private author journey and are not added to this task. No new owner-level
+Linux private author journey; the current continuation above now assigns their
+remaining EF work and decision preparation. No new owner-level
 architecture choice is needed to reuse the already shipped matcher.
 
 ## Remaining C6b execution, 2026-12-10

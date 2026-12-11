@@ -34,7 +34,7 @@ Start with:
 - [Implemented contribution core and contract examples](packages/core/README.md)
 - [Verified artifact adapter and explicit native limits](packages/node-artifact/README.md)
 - [Package qualification and remaining admission work](docs/research/packaged-foundation-qualification-2026-11-26.md)
-- [Current plugin-only E2E scope and completion criteria](docs/architecture/plugin-delivery-plan.md#plugin-only-e2e-completion-2026-12-11)
+- [Current plugin foundation continuation and completion criteria](docs/architecture/plugin-delivery-plan.md#plugin-foundation-continuation-2026-12-11)
 - [Plugin delivery responsibilities and open contracts](docs/architecture/plugin-delivery-plan.md)
 - [Current live extension system map](docs/architecture/live-extension-system-map.md)
 - [Shared foundation delivery plan, proposed](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)

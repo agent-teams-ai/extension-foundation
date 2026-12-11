@@ -9,7 +9,7 @@ domain language, feature-owned extension points, authority, state, and host.
 
 Start with the [Plugin Delivery Plan](docs/architecture/plugin-delivery-plan.md)
 for the plugin-specific contracts, owners and qualification still needed.
-The [current plugin-only E2E scope](docs/architecture/plugin-delivery-plan.md#plugin-only-e2e-completion-2026-12-11)
+The [current plugin foundation continuation](docs/architecture/plugin-delivery-plan.md#plugin-foundation-continuation-2026-12-11)
 uses independently installed test consumers; real product integration and module
 implementation are separate work streams. The
 [current system map](docs/architecture/live-extension-system-map.md) connects
