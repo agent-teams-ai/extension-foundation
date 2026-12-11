@@ -22,9 +22,9 @@ build/export delta. It does not add a generic scaffolder or an upstream release
 dependency for this single asset profile. ADR-0016 remains the accepted owner of
 the existing two packages.
 
-**Current stage: implementation and source-bound archive qualification.** The
+**Current stage: five qualified archives and final package admission.** The
 prior TEST campaigns are retained below as historical evidence. Each new
-identity needs its own cold installed consumer and authenticated producer proof.
+identity now has its own cold installed consumer and authenticated producer proof.
 Catalog connected/offline expiry remains strict; the Host owns cache, checkpoint
 and clock. The combined disposable consumer verifies captured artifact bytes,
 plans against their authenticated manifest and checks current authority before
@@ -41,10 +41,29 @@ workspace with public `workspace:*` imports, not a sixth admitted library.
 Its cold consumer still installs an actual archive through npm and verifies
 the exact locked dependency bytes before execution.
 
-The remaining bounded work is fresh archive/type/import/closure and joined
-trust/effect qualification for the changed source; five genuine source-bound
-package receipts; complete CI, review and protected delivery.
-Passing a previous fixture does not close any newly introduced package gate.
+The executable source at
+[`48e1d477`](https://github.com/agent-teams-ai/extension-foundation/commit/48e1d477e373cda0166f49bebd25d53ced7b1bb1)
+has completed the fresh qualification below. All five collected proofs bind
+source-input digest
+`sha256:59488c7675f6ce1d479e16ded70c7a4fb8b8a24c87c351c499f201886e31687f`.
+The admission successor changes proof coordinates and this plan only; the
+authenticated admission check must still verify that its selected source bytes
+match those proofs. A successful producer does not replace that check.
+
+| Current evidence | Observed result |
+| --- | --- |
+| [Five-package producer and collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365104) | All five archives built; independent installed consumers, closure/type/import checks and five authenticated proof records passed |
+| [Planner producer](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365104/job/150267073034) | Same packaged WASM on Node 26, Node 24 and real Chromium; 63 semantic cases and 104 actual WASM calls in each runtime; rejected policy and malformed inputs made zero WASM calls |
+| [Push plugin campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365112) and [PR plugin campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865376983) | Strict online/offline TUF catalog: 14/14; installed catalog-to-planner-to-artifact Host journey: two useful effects and zero effects in all five refusal cases; real Electron, nine native Extism cases and official Harbor profile passed |
+| [GHCR attempt 2](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365112/job/150269648816) and [independent cleanup](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365112/job/150270465036) | Node 26 and Node 24 useful effects and credential/signature/current-authority refusals passed; exact attempt-owned packages and versions returned 404 after deletion |
+
+The remaining bounded work is authenticated admission of these five records,
+complete CI on the metadata successor, final review and protected delivery.
+The source campaign's full CI rejected its older admission coordinates; those
+expected refusals are not recorded as successful complete CI. Current platform
+and runtime evidence retains its explicit limits, including Linux-only native
+Extism and Desktop profiles. Passing a previous fixture does not close any newly
+introduced package gate.
 The option comparisons and incremental P/T estimates below remain planning
 context, not observed final LOC or elapsed delivery time.
 
@@ -129,10 +148,10 @@ package admission and stable publication separate in every result.
 
 | Increment | Existing owner and allowed surface | Concrete next result and gate |
 | --- | --- | --- |
-| P1: authority selection | EF, ADR-0004; implemented TEST candidate | Exact/longest-namespace/explicit-default routing and no fallback passed the source-bound TEST campaign below; supported package admission remains in the catalog packet |
-| P2: signed catalog trust | EF, OD-002; implemented TUF candidate | Connected and strict-expiry offline readers, signed rotation, restart/rollback, interrupted publication and the installed catalog-to-OCI join passed below; no production custody or expiry default is inferred |
+| P1: authority selection | EF, ADR-0004 and ADR-0017 portable catalog package | Exact/longest-namespace/explicit-default routing and no fallback passed the current installed-package campaign; final authenticated admission remains separate |
+| P2: signed catalog trust | EF, ADR-0017 strict TUF package | Connected and strict-expiry offline readers, signed rotation, restart/rollback, interrupted publication and the installed catalog-to-planner-to-OCI join passed the current archive campaign; no production custody or expiry default is inferred |
 | P3: registry transport | Existing node-artifact and artifact qualification | Actual authenticated Distribution, private GHCR and official Harbor 2.15.5 passed useful installed-consumer and rejecting cases with owned-resource cleanup; exact profiles are recorded below |
-| P4: author/resolver delivery | EF, ADR-0017 ordinary package and exact WASM delta | The supported package and pinned build/asset route are implemented; fresh Node/Chromium archive qualification and authenticated admission remain required |
+| P4: author/resolver delivery | EF, ADR-0017 ordinary package and exact WASM delta | The supported package and pinned build/asset route passed fresh Node 24/26 and Chromium archive qualification; final authenticated admission remains separate |
 | P5: Browser/Desktop | EF artifact/contract adapters; existing execution owners | Actual sandboxed Linux Electron 45.5.0 renderer/preload/main passed the installed public-package journey and physical process exit; preserve unrelated target guards and admission boundaries |
 | P6: untrusted profile | Existing execution mechanism, EF admission adapter | Native Extism 1.42.0 / Wasmtime 50.0.4 passed nine bounded resource/effect controls; JS Worker timeout/exit also passed its distinct experimental profile; neither admits a production sandbox |
 
@@ -255,25 +274,25 @@ catalog backend, deployment, owner decisions and real project adoption are not
 priced into adapter LOC. Native OS work can overlap Desktop work; do not add
 overlapping ranges into an exact whole-program total.
 
-**Updated catalog residual after the current TEST candidate:** at source
+**Historical catalog estimate before option A implementation:** at source
 `7b00f34b`, the eight catalog files contain 886 physical source lines (832
 nonblank), including contracts, adapters, real signed fixtures and assertions.
 They are implemented candidate lines, not code still to write.
-Subject to option A in OD-003, the estimated additional work is:
+Before the owner selected option A in OD-003, the estimated additional work was:
 
 | Remaining catalog delivery | Production/admission/tooling LOC | Package/consumer qualification LOC | Documentation LOC | Engineer-days |
 | --- | ---: | ---: | ---: | ---: |
 | Strict portable catalog plus Node catalog admission | 150–350 | 250–500 | 80–140 | 3–6 |
 
-This estimate starts after the implemented candidate and this decision packet;
+This historical estimate started after the implemented candidate and decision packet;
 simple source relocation and generated scaffolds/locks are excluded. Reuse the
 existing signed specimens and installed artifact join. The estimate includes
 public-root packaging, exact source/evidence binding and independently installed
 Node consumers; it excludes catalog backend/custody operations, GM/LMU and real
-products. Confidence is medium. Replace the original routing/trust budgets with
-this residual when planning that selected option; do not add them together.
-The exact candidate jobs above passed; final delivery still needs matching
-admission and all required PR gates. An unknown test failure is a risk to
+products. Confidence was medium. This estimate superseded the original
+routing/trust budgets; it was not additive. The current five-package checkpoint
+at the top of this document supersedes it as the execution status. Final delivery
+still needs matching admission and all required PR gates. An unknown test failure is a risk to
 diagnose, not a reason to budget redundant experiments.
 
 At the same source, the native Rust fixture has 358 physical lines, the six
@@ -286,11 +305,12 @@ its separately priced admission increments; source moves are not counted as
 new code. Other execution targets and a production runtime profile are not
 automatically admitted or assigned a zero remaining cost by these observations.
 
-The remaining catalog admission falsifier is a clean installed public package
+The catalog admission falsifier required a clean installed public package
 that retains accepted metadata/checkpoint across restart and refuses an older
-signed catalog before artifact delegation. Reuse the existing specimen against
-the actual archive. The WASM package recipe and execution-owner guarantees
-retain their separate admission/evidence packets; do not repeat completed spikes.
+signed catalog before artifact delegation. The current archive campaign passed
+that specimen, and the package-local WASM recipe passed its distinct installed
+Node/Chromium corpus. Their final authenticated records and protected delivery
+remain the current gates; do not repeat completed spikes.
 Record executed commands/source/artifact identities as each increment finishes.
 Rollback is a reviewed source revert with regenerated evidence; historical
 receipts are never edited to certify changed executable inputs.
