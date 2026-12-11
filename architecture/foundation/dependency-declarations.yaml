@@ -12,6 +12,9 @@ policies:
     - "@dagrejs/graphlib"
     - "@deepseek-ai/cordis"
     - "@extism/extism"
+    - "@tufjs/canonical-json"
+    - "@tufjs/models"
+    - tuf-js
     - "@types/node"
     - cspell
     - fast-check

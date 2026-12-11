@@ -13,8 +13,14 @@ catalogs:
       specifier: 4.0.1
       version: 4.0.1
     '@extism/extism':
-      specifier: 1.0.3
-      version: 1.0.3
+      specifier: 2.0.0-rc13
+      version: 2.0.0-rc13
+    '@tufjs/canonical-json':
+      specifier: 2.0.0
+      version: 2.0.0
+    '@tufjs/models':
+      specifier: 5.0.3
+      version: 5.0.3
     '@types/node':
       specifier: 24.13.3
       version: 24.13.3
@@ -24,6 +30,9 @@ catalogs:
     cspell:
       specifier: 10.0.1
       version: 10.0.1
+    es-module-lexer:
+      specifier: 3.0.5
+      version: 3.0.5
     fast-check:
       specifier: 4.9.0
       version: 4.9.0
@@ -33,6 +42,9 @@ catalogs:
     oxc-parser:
       specifier: 0.146.0
       version: 0.146.0
+    tuf-js:
+      specifier: 6.0.3
+      version: 6.0.3
     typescript:
       specifier: 7.0.2
       version: 7.0.2
@@ -74,7 +86,13 @@ importers:
         version: link:packages/node-artifact
       '@extism/extism':
         specifier: 'catalog:'
-        version: 1.0.3
+        version: 2.0.0-rc13
+      '@tufjs/canonical-json':
+        specifier: 'catalog:'
+        version: 2.0.0
+      '@tufjs/models':
+        specifier: 'catalog:'
+        version: 5.0.3
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
@@ -96,6 +114,9 @@ importers:
       stack-toolchain:
         specifier: 0.5.0
         version: 0.5.0(eslint@10.16.0(supports-color@8.1.1))
+      tuf-js:
+        specifier: 'catalog:'
+        version: 6.0.3(supports-color@8.1.1)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -442,8 +463,12 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@extism/extism@1.0.3':
-    resolution: {integrity: sha512-kHwJwNP19c2q6tN2VYez/Bvv/mvx5J+UEyVbHJKAQ8+l9Z+MJ7TTjBw/GwDQcieXlLtPDNphugeH8ChKKfVtQg==}
+  '@extism/extism@2.0.0-rc13':
+    resolution: {integrity: sha512-iQ3mrPKOC0WMZ94fuJrKbJmMyz4LQ9Abf8gd4F5ShxKWa+cRKcVzk0EqRQsp5xXsQ2dO3zJTiA6eTc4Ihf7k+A==}
+
+  '@gar/promise-retry@1.0.3':
+    resolution: {integrity: sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA==}
+    engines: {node: ^20.17.0 || >=22.9.0}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1274,6 +1299,14 @@ packages:
     cpu: [x64]
     os: [linux]
     libc: [musl]
+
+  '@tufjs/canonical-json@2.0.0':
+    resolution: {integrity: sha512-yVtV8zsdo8qFHe+/3kw81dSLyF7D576A5cCFCi4X7B39tWT7SekaEFUnvnWJHz+9qO7qJTah1JbrDjWKqFtdWA==}
+    engines: {node: ^16.14.0 || >=18.0.0}
+
+  '@tufjs/models@5.0.3':
+    resolution: {integrity: sha512-rNNqM2QoZoGLhUxMp0RK4fIFRhQz9viRHph6N3qA4+Hpa8linMhZv0VdQ+tDaNRzbWPiE2YAikU0orDk2X4DvA==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
@@ -2211,6 +2244,10 @@ packages:
     engines: {node: '>=16.20.0'}
     hasBin: true
 
+  tuf-js@6.0.3:
+    resolution: {integrity: sha512-CQz50PPEMX20Fv7VMjsZLrCT7sb5TZ1I43h59JPO7AixmWBJKbgYNLBbRUYXI4dAR1/gdi964+XG7vxIN98wzQ==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
+
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
     engines: {node: '>= 0.8.0'}
@@ -2607,7 +2644,9 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@extism/extism@1.0.3': {}
+  '@extism/extism@2.0.0-rc13': {}
+
+  '@gar/promise-retry@1.0.3': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -3056,6 +3095,13 @@ snapshots:
 
   '@tsrs/linux-x64-musl@0.18.0-ts7.1.0-dev.20260929':
     optional: true
+
+  '@tufjs/canonical-json@2.0.0': {}
+
+  '@tufjs/models@5.0.3':
+    dependencies:
+      '@tufjs/canonical-json': 2.0.0
+      minimatch: 11.0.10
 
   '@tybys/wasm-util@0.10.5':
     dependencies:
@@ -4153,6 +4199,14 @@ snapshots:
       '@tsrs/linux-x64-gnu': 0.18.0-ts7.1.0-dev.20260929
       '@tsrs/linux-x64-musl': 0.18.0-ts7.1.0-dev.20260929
     optional: true
+
+  tuf-js@6.0.3(supports-color@8.1.1):
+    dependencies:
+      '@gar/promise-retry': 1.0.3
+      '@tufjs/models': 5.0.3
+      debug: 4.4.3(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - supports-color
 
   type-check@0.4.0:
     dependencies:

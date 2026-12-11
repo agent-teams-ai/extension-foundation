@@ -215,6 +215,12 @@ boundaries:
   - id: repository.tests
     dependencyMode: development
     roots:
+      - tests/qualification/catalog
+      - tests/qualification/catalog-trust.test.ts
+      - tests/qualification/extism
+      - tests/qualification/extism-profile.test.ts
+      - tests/qualification/artifact/registry-https.ts
+      - tests/qualification/artifact/authenticated-registry.ts
       - tests/architecture-topology.test.mjs
       - tests/docs-protocol-qualification.test.mjs
       - tests/document-authoring.test.mjs
@@ -269,6 +275,8 @@ boundaries:
       - tests/admission-evidence-repository.test.ts
       - tests/source-boundary-fixture.ts
     entrypoints:
+      - tests/qualification/catalog-trust.test.ts
+      - tests/qualification/extism-profile.test.ts
       - tests/architecture-topology.test.mjs
       - tests/docs-protocol-qualification.test.mjs
       - tests/document-authoring.test.mjs
@@ -310,6 +318,9 @@ boundaries:
         - package.extension.node-artifact
         - repository.scaffold-preparation
       packages:
+        - "@tufjs/canonical-json"
+        - "@tufjs/models"
+        - tuf-js
         - "@dagrejs/graphlib"
         - "@deepseek-ai/cordis"
         - "@extism/extism"
@@ -329,6 +340,7 @@ boundaries:
         - node:fs
         - node:fs/promises
         - node:http
+        - node:https
         - node:net
         - node:os
         - node:path

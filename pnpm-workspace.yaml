@@ -14,7 +14,9 @@ catalogMode: strict
 catalog:
   "@dagrejs/graphlib": 4.0.5
   "@deepseek-ai/cordis": 4.0.1
-  "@extism/extism": 1.0.3
+  "@extism/extism": 2.0.0-rc13
+  "@tufjs/canonical-json": 2.0.0
+  "@tufjs/models": 5.0.3
   "@types/node": 24.13.3
   ajv: 8.20.0
   cspell: 10.0.1
@@ -23,6 +25,7 @@ catalog:
   markdownlint-cli2: 0.23.2
   oxc-parser: 0.146.0
   typescript: 7.0.2
+  tuf-js: 6.0.3
   yaml: 2.9.0
 
 overrides:

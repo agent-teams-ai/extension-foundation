@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { arch, platform } from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
+import { createHttpsRegistryConfiguration } from "./registry-https.ts";
 
 type Tools = Awaited<ReturnType<typeof selectedTools>>;
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -15,7 +16,7 @@ const object = (value: unknown): value is Record<string, unknown> =>
 export interface SignedFixture {
   readonly repository: string;
   readonly digest: `sha256:${string}`;
-  readonly transport: "loopback-http";
+  readonly transport: "https" | "loopback-http";
   readonly registryConfig: string;
   readonly signatureBytes: readonly number[];
   readonly trustedPublisher: {
@@ -39,15 +40,18 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-export async function createRegistryFixture(directory: string, tools: Tools) {
+export async function createRegistryFixture(directory: string, tools: Tools, transport: SignedFixture["transport"] = "loopback-http") {
   const storage = join(directory, "registry");
   const config = join(directory, "registry.yaml");
-  const registryConfig = join(directory, "registry-auth.json");
   const port = await freePort();
-  const repository = `127.0.0.1:${port}/publication`;
+  const address = `127.0.0.1:${port}`;
+  const repository = `${address}/publication`;
   await mkdir(storage);
-  await writeFile(registryConfig, JSON.stringify({ auths: {} }), { mode: 0o600 });
-  await writeFile(config, `version: 0.1\nlog:\n  level: error\nstorage:\n  filesystem:\n    rootdirectory: ${JSON.stringify(storage)}\nhttp:\n  addr: 127.0.0.1:${port}\n`);
+  const https = transport === "https" ? await createHttpsRegistryConfiguration(directory, address) : undefined;
+  const registryConfig = https?.registryConfig ?? join(directory, "registry-auth.json");
+  if (https === undefined) await writeFile(registryConfig, JSON.stringify({ auths: {} }), { mode: 0o600 });
+  await writeFile(config, `version: 0.1\nlog:\n  level: error\nstorage:\n  filesystem:\n    rootdirectory: ${JSON.stringify(storage)}\nhttp:\n  addr: ${address}\n`
+    + (https?.httpConfiguration ?? "") + (https?.authConfiguration ?? ""));
   const registry = spawn(tools.registry.path, ["serve", config], { stdio: ["ignore", "pipe", "pipe"] });
   let ended = false;
   let spawnError: Error | undefined;
@@ -69,8 +73,9 @@ export async function createRegistryFixture(directory: string, tools: Tools) {
     let ready = false;
     for (let attempt = 0; attempt < 100; attempt++) {
       assert.ok(!ended && !spawnError, `Registry did not start: ${spawnError?.message ?? output}`);
-      ready = await fetch(`http://127.0.0.1:${port}/v2/`, { signal: AbortSignal.timeout(1_000) })
-        .then(response => response.status === 200, () => false);
+      ready = https === undefined
+        ? await fetch(`http://${address}/v2/`, { signal: AbortSignal.timeout(1_000) }).then(response => response.status === 200, () => false)
+        : await https.status().then(response => response.status === 200, () => false);
       if (ready) break;
       await delay(50);
     }
@@ -85,7 +90,7 @@ export async function createRegistryFixture(directory: string, tools: Tools) {
     const trustedPublisher = { id: "publisher/fixture", publicKeyPem,
       keyDigest: sha256(createPublicKey(publicKeyPem).export({ type: "spki", format: "der" })) };
     const expected = { target: `node/${platform}/${arch}`, scope: "example/publishing", contract: "document/export", revision: 3, loader: "document-export-v3" };
-    const flags = ["--plain-http", "--registry-config", registryConfig];
+    const flags = [...(https === undefined ? ["--plain-http"] : ["--ca-file", https.caFile]), "--registry-config", registryConfig];
     const blobPath = (digest: string): string => {
       assert.match(digest, /^sha256:[a-f0-9]{64}$/);
       const hex = digest.slice(7);
@@ -128,7 +133,7 @@ export async function createRegistryFixture(directory: string, tools: Tools) {
       await writeFile(manifest, fetched.stdout);
       await runFile(tools.cosign.path, ["sign-blob", "--yes", "--key", `${keyPrefix}.key`, "--signing-config", signing,
         "--bundle", bundle, manifest], { timeout: 30_000, maxBuffer: 1024 * 1024, env: { ...process.env, COSIGN_PASSWORD: "" } });
-      return { repository, digest, transport: "loopback-http", registryConfig,
+      return { repository, digest, transport, registryConfig,
         signatureBytes: [...await readFile(bundle)], trustedPublisher, expected };
     };
     const moduleBlob = async (request: SignedFixture): Promise<string> => {
@@ -138,6 +143,7 @@ export async function createRegistryFixture(directory: string, tools: Tools) {
       assert.ok(object(first) && typeof first.digest === "string");
       return blobPath(first.digest);
     };
-    return { publish, blobPath, moduleBlob, close, tools: releases };
+    assert.ok(registry.pid, "A live native registry process must have an identity");
+    return { publish, blobPath, moduleBlob, close, tools: releases, processId: registry.pid, https };
   } catch (error) { await close(); throw error; }
 }
