@@ -19,7 +19,6 @@ jobs:
     timeout-minutes: 20
     env:
       CARGO_BUILD_JOBS: "2"
-      CARGO_TARGET_DIR: ${{ runner.temp }}/ef-planner-target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,6 +27,7 @@ jobs:
       - name: Select the runner-owned qualification directories
         shell: bash
         run: |
+          printf 'CARGO_TARGET_DIR=%s/ef-planner-target\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'EF_ARTIFACT_TOOLS_DIR=%s/ef-artifact-tools\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'EF_QUALIFICATION_ARTIFACT_DIR=%s/ef-qualified-packages\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0

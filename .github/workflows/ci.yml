@@ -190,7 +190,6 @@ jobs:
     timeout-minutes: 15
     env:
       CARGO_BUILD_JOBS: "2"
-      CARGO_TARGET_DIR: ${{ runner.temp }}/ef-planner-target
     steps:
       # Admission binds exact producer bytes, not platform-normalized text.
       - name: Preserve committed source bytes on Windows
@@ -214,6 +213,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          printf 'CARGO_TARGET_DIR=%s/ef-planner-target\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
           test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
       - run: pnpm --recursive --filter "./packages/**" build
@@ -234,7 +234,6 @@ jobs:
     timeout-minutes: 15
     env:
       CARGO_BUILD_JOBS: "2"
-      CARGO_TARGET_DIR: ${{ runner.temp }}/ef-planner-target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -252,6 +251,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          printf 'CARGO_TARGET_DIR=%s/ef-planner-target\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
           test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
       - run: pnpm --recursive --filter "./packages/**" build
