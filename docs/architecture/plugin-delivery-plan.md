@@ -141,6 +141,23 @@ reviewed source revert with refreshed evidence, not reuse of stale receipts.
 
 ### Completion boundary and later work
 
+**Qualified implementation:** [PR #86](https://github.com/agent-teams-ai/extension-foundation/pull/86)
+uses producer source `2e2fdc4419bccf99754d86af0b80d2fd3d59fff3`. The authenticated
+[push campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48800066785)
+passed both the actual package job and its separate evidence collector.
+The final local signed runs also passed on Node 26.12.1 and Node 24.22.3:
+21 artifact/transport rejecting controls, 20 author preflight refusals and
+three receiver refusals per runtime, alongside useful review/quota behavior.
+The incompatible tuple caused zero owner predicates, evaluations and effects;
+the compatible unsupported execution profile refused before evaluation.
+The four retained artifact/contract/admission/author archives were byte-identical
+across runtimes, and the core digest also matched. The independent review's
+missing executable-profile control was added and its final review was clean.
+This is technical review, not a GitHub approval. PR #86 retains exact delivery
+checks and resulting-main observations; the producer proof alone does not
+represent those later results. Historical LMU receipts keep their original
+source/archive identities and are not relabeled by this EF qualification.
+
 Close this plugin-only increment when the actual authored archive passes the
 signed installed route on both selected Node runtimes, all affected source and
 repository gates pass, and the reviewed result is delivered and verified on
