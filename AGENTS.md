@@ -1,5 +1,11 @@
 # Agent Navigation
 
+For PR delivery, resolve the authenticated maintainer through
+[Review and Reviewer Assignment](#review-and-reviewer-assignment) before
+reporting a missing approval. The owner and `main-maintainer` are the same
+GitHub account, `777genius`; an agent acts under that account's delegated task
+authority, not as a separate human reviewer.
+
 **Live-update-first:** before applicable module design, implementation or review, read the [organization rule and maintained executable examples](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md#live-update-first-start-here). Check the current example sources and qualification status before copying them; use LMU only for qualified target profiles and keep any temporary fallback explicit in the owning plan/ADR.
 
 This repository owns product-neutral extension infrastructure for Agent Teams
@@ -149,7 +155,21 @@ does not publish a package or select a universal plugin interface.
 
 ## Review and Reviewer Assignment
 
-Follow the repository's [agent review and reviewer-assignment policy](.github/agent-review-policy.md) for every pull request. Reviewer requests are prohibited unless the owner explicitly asks for a named person or team to be assigned. By default, agents perform the complete self-review, fix all in-scope findings, and repeat review and E2E until clean. Self-review is not an independent APPROVED; never bypass a protected approval gate.
+Follow the repository's [agent review and reviewer-assignment policy](.github/agent-review-policy.md)
+and the organization's [maintainer identity resolution](https://github.com/agent-teams-ai/.github/blob/main/GOVERNANCE.md#maintainer-identity-resolution)
+for every pull request. Reviewer requests require explicit owner instruction.
+Complete review, fix every in-scope finding and repeat the applicable E2E until
+clean. Self-review is not an independent GitHub APPROVED.
+
+The owner confirmed on 2026-12-11 that `main-maintainer` means `777genius`,
+not an additional person for agents to find. When that authenticated owner
+directs delivery of an owner-authored PR, follow the existing
+[owner merge route](https://github.com/agent-teams-ai/.github/blob/main/GOVERNANCE.md#github-plugin-merge-route):
+verify the account, current source identities, live ruleset permission and all
+required checks before using the already-configured owner exception. Preserve
+required checks and branch protection, bind the merge to the reviewed head,
+and verify the resulting main commit. If that route is unavailable, identify
+the actual missing permission or approval after completing independent work.
 
 ## Engineering Workflow
 
