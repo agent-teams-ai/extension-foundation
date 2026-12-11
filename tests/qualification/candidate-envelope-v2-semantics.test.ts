@@ -1,26 +1,19 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import { Ajv2020 } from "ajv/dist/2020.js";
 import { contributions } from "../fixtures/packaged-artifact/review-declarations.ts";
 import { admitQueue, review } from "../fixtures/packaged-artifact/review-author.ts";
 import { quotaSettings, reviewSettings, type QuotaSettings, type ReviewSettings } from "../fixtures/packaged-artifact/review-contract.ts";
-import { qualifyCandidate, type CandidateEnvelope, type FixturePoint } from "./candidate-envelope-v2.ts";
+import { qualifyCandidate, type FixturePoint } from "./candidate-envelope-v2.ts";
 
 type Payload = ReviewSettings | QuotaSettings;
-const schema: unknown = JSON.parse(readFileSync(new URL(
-  "../../docs/qualification/candidate-extension-contribution-v2.schema.json", import.meta.url,
-), "utf8"));
-assert.ok(typeof schema === "object" && schema !== null && !Array.isArray(schema));
-const validate = new Ajv2020({ strict: true, allErrors: true }).compile<CandidateEnvelope>(schema);
 const points: readonly FixturePoint<Payload>[] = [
-  { id: "document/review", revision: 1, operations: ["add"],
-    contracts: [{ id: "document/review-rule", revision: 1, validate: reviewSettings }] },
-  { id: "scheduler/admission", revision: 1, operations: ["add"],
-    contracts: [{ id: "scheduler/quota", revision: 5, validate: quotaSettings }] },
+  { id: "document/review", revision: 1,
+    contracts: [{ operation: "add", id: "document/review-rule", revision: 1, validate: reviewSettings }] },
+  { id: "scheduler/admission", revision: 1,
+    contracts: [{ operation: "add", id: "scheduler/quota", revision: 5, validate: quotaSettings }] },
 ];
 const [document, quota] = contributions;
-const check = (values: readonly unknown[], owners = points) => qualifyCandidate(JSON.stringify(values), validate, owners);
+const check = (values: readonly unknown[], owners = points) => qualifyCandidate(JSON.stringify(values), owners);
 
 function usefulResult(values: readonly unknown[]) {
   const result = check(values);
