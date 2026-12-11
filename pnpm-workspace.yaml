@@ -9,6 +9,8 @@ strictPeerDependencies: true
 # Bun is a transitive tooling dependency; this Node workspace does not run its installer.
 allowBuilds:
   bun: false
+  # The locked optional platform binary supplies esbuild; its installer is unnecessary.
+  "esbuild@0.28.2": false
 
 catalogMode: strict
 

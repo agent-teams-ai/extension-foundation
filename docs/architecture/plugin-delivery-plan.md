@@ -22,7 +22,7 @@ build/export delta. It does not add a generic scaffolder or an upstream release
 dependency for this single asset profile. ADR-0016 remains the accepted owner of
 the existing two packages.
 
-**Current stage: five qualified archives and final package admission.** The
+**Current stage: five qualified archives and installation-policy correction.** The
 prior TEST campaigns are retained below as historical evidence. Each new
 identity now has its own cold installed consumer and authenticated producer proof.
 Catalog connected/offline expiry remains strict; the Host owns cache, checkpoint
@@ -57,8 +57,22 @@ match those proofs. A successful producer does not replace that check.
 | [Push plugin campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365112) and [PR plugin campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865376983) | Strict online/offline TUF catalog: 14/14; installed catalog-to-planner-to-artifact Host journey: two useful effects and zero effects in all five refusal cases; real Electron, nine native Extism cases and official Harbor profile passed |
 | [GHCR attempt 2](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365112/job/150269648816) and [independent cleanup](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365112/job/150270465036) | Node 26 and Node 24 useful effects and credential/signature/current-authority refusals passed; exact attempt-owned packages and versions returned 404 after deletion |
 
-The remaining bounded work is authenticated admission of these five records,
-complete CI on the metadata successor, final review and protected delivery.
+The metadata successor
+[`b946f24b`](https://github.com/agent-teams-ai/extension-foundation/commit/b946f24b2717a592901cefb08a9e9b7fba08ce5b)
+passed [authenticated admission](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48867588255/job/150275014356)
+for all five records. The central Docs Protocol's ordinary frozen install then
+identified an unreviewed esbuild postinstall. The workspace now explicitly denies
+only `esbuild@0.28.2` installation scripts: its reviewed optional platform binary
+already supplies the exercised build API. Unknown installation scripts remain
+errors under the default strict policy. The
+[pnpm build policy](https://pnpm.io/settings/build#allowbuilds) and
+[esbuild installation guidance](https://esbuild.github.io/getting-started/#additional-npm-flags)
+describe this route. Dependency versions, integrity and build outputs are not
+changed by this policy decision.
+
+Because the workspace policy is a closed source input, the correction requires
+fresh producer proofs and their authenticated admission. Complete CI, final
+review and protected delivery remain required after that successor.
 The source campaign's full CI rejected its older admission coordinates; those
 expected refusals are not recorded as successful complete CI. Current platform
 and runtime evidence retains its explicit limits, including Linux-only native
