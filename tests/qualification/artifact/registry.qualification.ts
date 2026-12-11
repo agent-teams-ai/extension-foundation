@@ -22,6 +22,17 @@ const childEnvironment = artifactEnvironment();
 test("real registry roundtrip through a cold-installed public artifact package", { timeout: profile === "harbor" ? 1_500_000 : 600_000 }, async context => {
   assert.equal(platform, "linux");
   assert.equal(arch, "x64");
+  // A PR workflow checks out its head while GITHUB_SHA names the synthetic
+  // merge. Bind the actual source before acquiring tools or registry effects.
+  const candidate = (await runFile("git", ["rev-parse", "--verify", "HEAD"],
+    { cwd: repository, timeout: 30_000, env: childEnvironment })).stdout.trim();
+  assert.match(candidate, /^[0-9a-f]{40}$/u, "The registry receipt requires the actual checkout revision");
+  const expectedRevision = env.EF_QUALIFICATION_SOURCE_REVISION;
+  if (env.GITHUB_ACTIONS === "true" || expectedRevision !== undefined) {
+    assert.ok(expectedRevision !== undefined, "Actions must bind the selected qualification source revision");
+    assert.match(expectedRevision, /^[0-9a-f]{40}$/u, "The selected qualification source revision must be an exact commit");
+    assert.equal(candidate, expectedRevision, "The registry qualification must execute the selected source revision");
+  }
   assert.ok(env.EF_ARTIFACT_TOOLS_DIR);
   const tools = await selectedTools(env.EF_ARTIFACT_TOOLS_DIR);
   const metadata: unknown = JSON.parse(await readFile(join(repository, "node_modules", "typescript", "package.json"), "utf8"));
@@ -70,7 +81,7 @@ test("real registry roundtrip through a cold-installed public artifact package",
   const result = profile === "ghcr"
     ? await qualifyGhcrRegistry(repository, temporary, directory, tools, publicationSource)
     : await qualifyHarborRegistry(repository, temporary, directory, tools, publicationSource);
-  const receipt = { profile, candidate: env.GITHUB_SHA ?? null, runtime: process.version,
+  const receipt = { profile, candidate, runtime: process.version,
     archiveDigest, tools: releases, result };
   context.diagnostic(JSON.stringify(receipt));
   if (env.EF_QUALIFICATION_ARTIFACT_DIR !== undefined) {

@@ -1,0 +1,23 @@
+{
+  "admission_basis": "independent-replacement-or-release-lifecycle",
+  "schema_version": 4,
+  "conformance_version": "0.1.0",
+  "consumer_evidence": [
+    {
+      "conformance_result": "passed",
+      "consumer_id": "qualification.portable-catalog",
+      "consumer_repository": "agent-teams-ai/extension-foundation",
+      "evidence_kind": "independent-conformance",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/150256800272/steps/22/logs#sha256=509b4a2a5f539560ec37e85a45d4536ac5a809d473f77ea65cf5d917c50ac071",
+      "implementation_id": "extension.catalog.catalog-resolution",
+      "source_revision": "21cbf4d016996f072f2c58573065d3e82dea6873"
+    }
+  ],
+  "extraction_decision": "ADR-0017",
+  "neutrality_claim": "Portable ordinary library for explicit catalog authority routing and bounded authenticated catalog facts. It does not fetch, store, sign, grant, install or execute; the Host owns trust bootstrap, time, persistent checkpoints and product policy.",
+  "owner_repository": "agent-teams-ai/extension-foundation",
+  "package_id": "extension.catalog",
+  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0017, with an independent replacement or release lifecycle. Public npm publication, a stable public SPI and real product integration remain outside this admission; any later publication must reverify immutable package evidence through the applicable gate.",
+  "semantic_classification": "ordinary-library",
+  "semantic_extraction_decision": "not-applicable"
+}
