@@ -64,9 +64,9 @@ This is a proposal, not an accepted dependency or key topology.
 
 ## Executable strict-expiry candidate, 2026-12-11
 
-**Stage: TEST candidate implemented; final source-bound qualification pending.**
+**Stage: TEST candidate passed source-bound qualification; package admission open.**
 The inspected source is under
-[`tests/qualification/catalog` at `35212094`](https://github.com/agent-teams-ai/extension-foundation/tree/35212094295ced6c1ad00321099272fbd4a5e0ed/tests/qualification/catalog).
+[`tests/qualification/catalog` at `7b00f34b`](https://github.com/agent-teams-ai/extension-foundation/tree/7b00f34bc945dd1d712ef05ce0d269f96e4d6478/tests/qualification/catalog).
 It uses the public `Updater` and `Fetcher` contracts of
 [`tuf-js@6.0.3`](https://github.com/theupdateframework/tuf-js/tree/043f5e08fb601713c47f74071d97b32741f448cd)
 and standard [TUF metadata semantics](https://theupdateframework.github.io/specification/latest/index.html).
@@ -96,8 +96,12 @@ the signed catalog. The independently installed artifact consumer then verifies
 and uses that exact selected artifact through its existing authority boundary.
 Changed target bytes, an expired timestamp and a signed wrong-authority payload
 must refuse before any artifact delegation. This is an executable TEST join,
-not an admitted catalog package or product integration. Its final exact-source
-run and the surrounding required gates must be recorded before claiming PASS.
+not an admitted catalog package or product integration. The
+[exact-source package campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900277/job/150173116753)
+passed the joined path on Node 26 and Node 24, and the
+[shared Node 24 campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900237/job/150173117189)
+passed every catalog case. Those executions qualify this TEST adapter; the
+additional supported package and protected delivery gates remain separate.
 
 ### State, clock and recovery limits
 

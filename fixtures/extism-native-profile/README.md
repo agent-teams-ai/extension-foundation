@@ -1,8 +1,9 @@
 # Native Extism profile qualification
 
 This is a standalone TEST/research fixture. It supplies no production runtime,
-plugin SDK, supervisor or package admission. The candidate remains unqualified
-until the exact committed source and generated lockfile pass the hosted tests.
+plugin SDK, supervisor or package admission. The selected Linux x64 profile
+passed all nine hosted tests on 2026-12-11 with the exact source and committed
+lockfile recorded below. The result applies to this bounded TEST profile.
 The owning runtime choice remains in
 [OD-003](../../docs/open-decisions/OD-003-module-runtime-and-public-spi-choices.md).
 
@@ -22,8 +23,8 @@ actual download verification or the resulting complete Cargo.lock.
 The Extism source release is commit
 `1a5bde176874640d111e4047baa8087438a1917e`.
 Cargo generated the committed transitive lockfile on the isolated hosted runner.
-Final qualification must run the exact committed source with that lockfile; the
-successful dependency-resolution step alone is not execution evidence.
+Qualification runs the exact committed source with that lockfile; successful
+dependency resolution alone is not execution evidence.
 
 ## Selected resource and authority profile
 
@@ -55,14 +56,11 @@ non-relocating settings, as required by the upstream pool. The separate Extism
 `max_pages=32` setting does not replace those pool limits. The pool is the owner
 of the smaller absolute per-memory limit, table count/size and GC capacity.
 
-The first hosted run compiled the exact Rust source and started all nine tests,
-but the original 256 KiB pool rejected Extism's own 1 MiB initial kernel memory
-before the useful controls could execute. The selected capacity is therefore
-1 MiB per memory slot. The linear-growth, initial-size and GC refusal specimens
-exceed this revised capacity; the tests must still demonstrate their positive
-controls and refused effects on a subsequent exact-source run.
-The initial failure is recorded in
-[the native job on source d8c0666](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48834857504/job/150161766402).
+The 1 MiB capacity includes Extism's own initial kernel memory. An earlier
+256 KiB trial failed before the useful controls could execute, as recorded in
+[the initial native job](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48834857504/job/150161766402).
+The final linear-growth, initial-size and GC specimens exceed the selected
+capacity; their positive controls and resource refusals passed in the run below.
 
 The tests do not promise a total process RSS ceiling. Compiler/native code,
 allocator overhead, operating-system containment and arbitrary Host callbacks
@@ -99,19 +97,39 @@ The suite contains nine mandatory tests, with no ignored or conditional tests:
 All specimens are small and finite. There are no exploits, unbounded loops,
 memory-pressure attacks, real product adapters or GM/LMU changes.
 
+## Recorded hosted result
+
+The [native qualification job](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900237/job/150173581158)
+completed successfully on 2026-12-11. It compiled the locked dependencies and
+executed all nine tests: 9 passed, 0 failed, 0 ignored and 0 filtered out.
+
+| Evidence input | Observed value |
+| --- | --- |
+| Source revision | `7b00f34bc945dd1d712ef05ce0d269f96e4d6478` |
+| Native source Git blob | `bb8b58b8493521d082e99581dcb8e019a673f481` |
+| Cargo.lock Git blob | `0a823feac33926ff91f3cec25beff23aaf61d2bc` |
+| Compiler and target | Rust 1.97.0; `x86_64-unknown-linux-gnu` |
+| Locked native dependencies | Extism 1.42.0; Wasmtime 50.0.4 |
+| Execution | `cargo +1.97.0 test --locked`; all nine mandatory tests |
+| Retained observation artifact | `plugin-native-observations`, ID `16552341591` |
+
+This proof includes the useful receiver operation, denied effects, separate
+initialization/call fuel, actual execution stop, and the selected linear-memory,
+table and GC bounds. It does not expand the resource or adoption claims above.
+
 ## Running and accepting the candidate
 
-From this directory, use the pinned toolchain to generate the initial lockfile:
+From this directory, use the pinned toolchain and committed lockfile:
 
 ```sh
-cargo generate-lockfile
 cargo test --locked -- --nocapture --test-threads=1
 ```
 
 When invoking from the repository root, select `cargo +1.97.0` explicitly and
 pass `--manifest-path fixtures/extism-native-profile/Cargo.toml`.
-Keep the generated Cargo.lock with the fixture and rerun the exact committed
-source with `--locked`. Record the compiler version, complete dependency tree,
+Regenerate Cargo.lock only during explicit dependency maintenance, preserving
+the reviewed exact dependency pins. Requalify the resulting source and lock with
+`--locked`. Record the compiler version, complete dependency tree,
 source revision, selected OS/architecture and all nine actual test results.
 Unexpected compilation errors or resource behavior are qualification failures;
 the declared profile must not be broadened on the basis of source inspection.

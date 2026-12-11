@@ -41,13 +41,15 @@ EF work. It admitted no public contract or product Host.
 
 ## Private catalog admission proposal, 2026-12-11
 
-**Stage: proposed additional package/profile admission; TEST source implemented.**
+**Stage: proposed additional package/profile admission; TEST candidate qualified.**
 The [OD-002 candidate](OD-002-catalog-security-and-offline-operational-parameters.md#executable-strict-expiry-candidate-2026-12-11)
 already implements deterministic authority routing and standard TUF verification
 for connected and strict-expiry offline readers. The catalog-to-OCI fixture joins
 real signed metadata to the existing independently installed artifact consumer.
-Final exact-source qualification remains pending. Moving that code into a
-supported package is a separate admission result, not another discovery spike.
+The [source-bound checkpoint](../architecture/plugin-delivery-plan.md#executed-candidate-checkpoint-2026-12-11)
+records successful catalog and installed-artifact jobs on `7b00f34b`. Moving that
+code into a supported package is a separate admission result, not another
+discovery spike.
 
 ADR-0003 assigns portable contracts, verification primitives and conformance to
 EF; ADR-0004 already decides exact/longest-namespace/explicit-default routing
