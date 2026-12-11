@@ -1,31 +1,17 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createPublicKey } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { arch, platform } from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
-import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
+import { releases, selectedTools } from "./native-tools.ts";
+import { createArtifactPublisher, type SignedFixture } from "./artifact-publication.ts";
+export type { SignedFixture } from "./artifact-publication.ts";
 import { createHttpsRegistryConfiguration } from "./registry-https.ts";
 
 type Tools = Awaited<ReturnType<typeof selectedTools>>;
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
-
-export interface SignedFixture {
-  readonly repository: string;
-  readonly digest: `sha256:${string}`;
-  readonly transport: "https" | "loopback-http";
-  readonly registryConfig: string;
-  readonly signatureBytes: readonly number[];
-  readonly trustedPublisher: {
-    readonly id: string;
-    readonly publicKeyPem: string;
-    readonly keyDigest: `sha256:${string}`;
-  };
-  readonly expected: { readonly target: string; readonly scope: string; readonly contract: string; readonly revision: number; readonly loader: string };
-}
 
 async function freePort(): Promise<number> {
   const server = createServer();
@@ -80,61 +66,13 @@ export async function createRegistryFixture(directory: string, tools: Tools, tra
       await delay(50);
     }
     assert.ok(ready, `Registry readiness deadline exceeded: ${output}`);
-    const keyPrefix = join(directory, "publisher");
-    const signing = join(directory, "signing.json");
-    await runFile(tools.cosign.path, ["generate-key-pair", "--output-key-prefix", keyPrefix], {
-      timeout: 30_000, maxBuffer: 1024 * 1024, env: { ...process.env, COSIGN_PASSWORD: "" },
+    const { publish } = await createArtifactPublisher(directory, tools, {
+      repository, transport, registryConfig, ...(https === undefined ? {} : { caFile: https.caFile }),
     });
-    await runFile(tools.cosign.path, ["signing-config", "create", "--out", signing], { timeout: 30_000 });
-    const publicKeyPem = await readFile(`${keyPrefix}.pub`, "utf8");
-    const trustedPublisher = { id: "publisher/fixture", publicKeyPem,
-      keyDigest: sha256(createPublicKey(publicKeyPem).export({ type: "spki", format: "der" })) };
-    const expected = { target: `node/${platform}/${arch}`, scope: "example/publishing", contract: "document/export", revision: 3, loader: "document-export-v3" };
-    const flags = [...(https === undefined ? ["--plain-http"] : ["--ca-file", https.caFile]), "--registry-config", registryConfig];
     const blobPath = (digest: string): string => {
       assert.match(digest, /^sha256:[a-f0-9]{64}$/);
       const hex = digest.slice(7);
       return join(storage, "docker", "registry", "v2", "blobs", "sha256", hex.slice(0, 2), hex, "data");
-    };
-    const publish = async (name: string, source: string, annotations: Readonly<Record<string, string>> = {},
-      rewriteManifest?: (source: string) => string, assetContent = '{"prefix":"Published"}'): Promise<SignedFixture> => {
-      const candidate = join(directory, name);
-      await mkdir(join(candidate, "data"), { recursive: true });
-      await writeFile(join(candidate, "entry.mjs"), source);
-      await writeFile(join(candidate, "data", "labels.json"), assetContent);
-      const metadata = {
-        "dev.extension-foundation.target": expected.target,
-        "dev.extension-foundation.scope": expected.scope,
-        "dev.extension-foundation.contract": expected.contract,
-        "dev.extension-foundation.revision": String(expected.revision),
-        "dev.extension-foundation.loader": expected.loader,
-        "dev.extension-foundation.publisher": trustedPublisher.id,
-        "dev.extension-foundation.entry": "entry.mjs",
-        ...annotations,
-      };
-      await runFile(tools.oras.path, ["push", ...flags, "--artifact-type", "application/vnd.extension-foundation.esm-bundle.v1",
-        ...Object.entries(metadata).flatMap(([key, value]) => ["--annotation", `${key}=${value}`]),
-        `${repository}:${name}`, "entry.mjs:text/javascript", "data/labels.json:application/octet-stream"],
-      { cwd: candidate, timeout: 30_000, maxBuffer: 1024 * 1024 });
-      const manifest = join(candidate, "manifest.json");
-      if (rewriteManifest !== undefined) {
-        const initial = await runFile(tools.oras.path, ["manifest", "fetch", ...flags, `${repository}:${name}`], { timeout: 30_000 });
-        await writeFile(manifest, rewriteManifest(initial.stdout));
-        await runFile(tools.oras.path, ["manifest", "push", ...flags, "--media-type", "application/vnd.oci.image.manifest.v1+json", `${repository}:${name}`, manifest],
-          { timeout: 30_000, maxBuffer: 1024 * 1024 });
-      }
-      const resolved = await runFile(tools.oras.path, ["resolve", ...flags, `${repository}:${name}`], { timeout: 30_000 });
-      const identity = resolved.stdout.trim();
-      assert.match(identity, /^sha256:[a-f0-9]{64}$/);
-      const fetched = await runFile(tools.oras.path, ["manifest", "fetch", ...flags, `${repository}@${identity}`], { timeout: 30_000, encoding: "buffer" });
-      const digest = sha256(fetched.stdout);
-      assert.equal(digest, identity);
-      const bundle = join(candidate, "signature.json");
-      await writeFile(manifest, fetched.stdout);
-      await runFile(tools.cosign.path, ["sign-blob", "--yes", "--key", `${keyPrefix}.key`, "--signing-config", signing,
-        "--bundle", bundle, manifest], { timeout: 30_000, maxBuffer: 1024 * 1024, env: { ...process.env, COSIGN_PASSWORD: "" } });
-      return { repository, digest, transport, registryConfig,
-        signatureBytes: [...await readFile(bundle)], trustedPublisher, expected };
     };
     const moduleBlob = async (request: SignedFixture): Promise<string> => {
       const parsed: unknown = JSON.parse(await readFile(blobPath(request.digest), "utf8"));

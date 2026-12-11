@@ -1,0 +1,185 @@
+name: Plugin qualification
+
+on:
+  pull_request:
+  merge_group:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-plugin-profiles-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      native: ${{ steps.select.outputs.native }}
+      registry: ${{ steps.select.outputs.registry }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Select conservatively while the trusted selector is being introduced
+        id: select
+        env:
+          EF_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          EF_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # This bootstrap admits no omission. The reviewed successor selector
+          # must run from the trusted base before it can omit a profile.
+          test "$(git rev-parse HEAD)" = "$EF_HEAD"
+          printf '%s\n' 'native=true' 'registry=true' >> "$GITHUB_OUTPUT"
+          printf 'Conservative bootstrap: all profiles selected; base=%s head=%s\n' "$EF_BASE" "$EF_HEAD"
+
+  native:
+    name: plugin-native
+    needs: select
+    if: needs.select.outputs.native == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Select the exact native TEST toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.97.0 --profile minimal --component rustfmt --no-self-update
+          rustc +1.97.0 --version --verbose
+          cargo +1.97.0 tree --locked --manifest-path fixtures/extism-native-profile/Cargo.toml
+      - name: Execute native resource and effect qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.97.0 test --locked --manifest-path fixtures/extism-native-profile/Cargo.toml -- --nocapture --test-threads=1 | tee "$RUNNER_TEMP/ef-native-profile.log"
+      - name: Retain native TEST observations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-native-observations
+          path: ${{ runner.temp }}/ef-native-profile.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  ghcr:
+    name: plugin-ghcr
+    needs: select
+    # Credentialed publication is never selected for pull_request/merge_group.
+    if: needs.select.outputs.registry == 'true' && github.event_name == 'push' && github.repository_id == '1333298097'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    env:
+      EF_REGISTRY_PROFILE: ghcr
+      EF_ARTIFACT_TOOLS_DIR: ${{ runner.temp }}/ef-artifact-tools
+      EF_QUALIFICATION_ARTIFACT_DIR: ${{ runner.temp }}/ef-ghcr-node26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - run: pnpm qualification:typecheck && pnpm --dir packages/node-artifact build
+      - run: node tests/qualification/artifact/install-native-tools.ts
+      - name: Qualify real private GHCR publication and cleanup on Node 26
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: pnpm qualification:registry:check
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.22.3
+      - name: Qualify the same installed archive on Node 24
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-ghcr-node26/extension-foundation-node-artifact-0.0.0.tgz
+          EF_QUALIFICATION_ARTIFACT_DIR: ${{ runner.temp }}/ef-ghcr-node24
+        run: node tests/qualification/artifact/registry.qualification.ts
+      - name: Require identical independently installed archives
+        shell: bash
+        run: cmp "$RUNNER_TEMP/ef-ghcr-node26/extension-foundation-node-artifact-0.0.0.tgz" "$RUNNER_TEMP/ef-ghcr-node24/extension-foundation-node-artifact-0.0.0.tgz"
+      - name: Retain remote registry observations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-ghcr-observations
+          path: |
+            ${{ runner.temp }}/ef-ghcr-node26/*
+            ${{ runner.temp }}/ef-ghcr-node24/*
+          if-no-files-found: warn
+          retention-days: 30
+
+  cleanup-ghcr:
+    name: plugin-ghcr-cleanup
+    needs: [select, ghcr]
+    if: always() && github.event_name == 'push' && needs.select.outputs.registry == 'true' && needs.ghcr.result != 'skipped' && github.repository_id == '1333298097'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - name: Read back cleanup of only this run's private fixture packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EF_GHCR_CLEANUP_RUN_ID: ${{ github.run_id }}
+          EF_GHCR_CLEANUP_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: node tests/qualification/artifact/cleanup-ghcr.ts
+
+  gate:
+    name: plugin-qualification
+    if: always()
+    needs: [select, native, ghcr, cleanup-ghcr]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every selected applicable profile to succeed
+        env:
+          SELECT_RESULT: ${{ needs.select.result }}
+          NATIVE_SELECTED: ${{ needs.select.outputs.native }}
+          REGISTRY_SELECTED: ${{ needs.select.outputs.registry }}
+          NATIVE_RESULT: ${{ needs.native.result }}
+          GHCR_RESULT: ${{ needs.ghcr.result }}
+          CLEANUP_RESULT: ${{ needs.cleanup-ghcr.result }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$SELECT_RESULT" = success
+          if [ "$NATIVE_SELECTED" = true ]; then test "$NATIVE_RESULT" = success; fi
+          if [ "$REGISTRY_SELECTED" = true ] && [ "$EVENT_NAME" = push ]; then
+            test "$GHCR_RESULT" = success
+            test "$CLEANUP_RESULT" = success
+          else
+            printf '%s\n' 'GHCR publication not applicable here; this is not executed registry evidence.'
+          fi

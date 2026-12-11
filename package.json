@@ -63,7 +63,8 @@
     "tooling:typecheck": "tsc --project tsconfig.tooling.json --noEmit --pretty false",
     "qualification:core-packed:check": "node --test tests/packaged-core.test.ts",
     "qualification:artifact-packed:check": "node --test packages/node-artifact/qualification/native-process.qualification.ts packages/node-artifact/qualification/staging.qualification.ts && node tests/qualification/artifact/packed.qualification.ts",
-    "tooling:qualified:check": "node architecture/checks/toolchain-qualification.ts"
+    "tooling:qualified:check": "node architecture/checks/toolchain-qualification.ts",
+    "qualification:registry:check": "node tests/qualification/artifact/registry.qualification.ts"
   },
   "devDependencies": {
     "@agent-teams/docs-protocol": "0.7.1",
@@ -85,6 +86,7 @@
     "stack-toolchain": "0.5.0",
     "@tufjs/canonical-json": "catalog:",
     "@tufjs/models": "catalog:",
-    "tuf-js": "catalog:"
+    "tuf-js": "catalog:",
+    "electron": "catalog:"
   }
 }

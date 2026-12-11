@@ -12,6 +12,7 @@ policies:
     - "@dagrejs/graphlib"
     - "@deepseek-ai/cordis"
     - "@extism/extism"
+    - electron
     - "@tufjs/canonical-json"
     - "@tufjs/models"
     - tuf-js

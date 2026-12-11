@@ -222,6 +222,12 @@ boundaries:
       - tests/qualification/artifact/registry-https.ts
       - tests/qualification/artifact/authenticated-registry.ts
       - tests/qualification/artifact/catalog-artifact.ts
+      - tests/qualification/artifact/artifact-publication.ts
+      - tests/qualification/artifact/remote-registry.ts
+      - tests/qualification/artifact/ghcr-registry.ts
+      - tests/qualification/artifact/registry.qualification.ts
+      - tests/qualification/artifact/cleanup-ghcr.ts
+      - tests/qualification/artifact/publication-source.ts
       - tests/architecture-topology.test.mjs
       - tests/docs-protocol-qualification.test.mjs
       - tests/document-authoring.test.mjs
@@ -325,6 +331,7 @@ boundaries:
         - "@dagrejs/graphlib"
         - "@deepseek-ai/cordis"
         - "@extism/extism"
+        - electron
         - "@agent-teams/docs-protocol"
         - "@agent-teams/engineering-foundation"
         - fast-check

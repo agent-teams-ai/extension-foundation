@@ -1,20 +1,16 @@
 name: Prepare plugin candidate dependency lock
-
 on:
   push:
     branches: [feat/plugin-foundation-completion]
     paths: [.github/workflows/plugin-candidate-preparation.yml]
-
 permissions:
   contents: read
-
 jobs:
   prepare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     env:
-      # Temporary resolver inputs, not qualification or package admission.
-      # The runner writes no branch. Remove after committing generated locks.
+      # Temporary resolver inputs only; remove after the generated lock is committed.
       EF_PROPOSED_PACKAGE: |
           {
             "name": "@agent-teams/extension-foundation-repository",
@@ -81,7 +77,8 @@ jobs:
               "tooling:typecheck": "tsc --project tsconfig.tooling.json --noEmit --pretty false",
               "qualification:core-packed:check": "node --test tests/packaged-core.test.ts",
               "qualification:artifact-packed:check": "node --test packages/node-artifact/qualification/native-process.qualification.ts packages/node-artifact/qualification/staging.qualification.ts && node tests/qualification/artifact/packed.qualification.ts",
-              "tooling:qualified:check": "node architecture/checks/toolchain-qualification.ts"
+              "tooling:qualified:check": "node architecture/checks/toolchain-qualification.ts",
+              "qualification:registry:check": "node tests/qualification/artifact/registry.qualification.ts"
             },
             "devDependencies": {
               "@agent-teams/docs-protocol": "0.7.1",
@@ -104,7 +101,8 @@ jobs:
               "@tufjs/canonical-json": "catalog:",
               "@tufjs/models": "catalog:",
               "tuf-js": "catalog:",
-              "electron": "catalog:"
+              "electron": "catalog:",
+              "@agent-teams/ci-input-proof": "0.1.3"
             }
           }
       EF_PROPOSED_WORKSPACE: |
@@ -154,24 +152,6 @@ jobs:
             - "@agent-teams/docs-protocol@0.6.9"
             - "@agent-teams/docs-protocol-agent-teams@0.8.0"
             - "@agent-teams/engineering-foundation@4.0.3"
-      EF_NATIVE_MANIFEST: |
-          [package]
-          name = "extension-foundation-extism-native-profile-qualification"
-          version = "0.0.0"
-          edition = "2024"
-          rust-version = "1.97.0"
-          publish = false
-          
-          [workspace]
-          resolver = "3"
-          
-          [lib]
-          path = "src/lib.rs"
-          doctest = false
-          
-          [dev-dependencies]
-          extism = { version = "=1.42.0", default-features = false }
-          wasmtime = { version = "=50.0.4", default-features = false, features = ["runtime", "std", "pooling-allocator"] }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -180,10 +160,11 @@ jobs:
         with:
           node-version-file: .node-version
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - name: Resolve exact JavaScript development candidates
+      - name: Resolve reviewed public CI input comparator
         shell: bash
         run: |
           set -euo pipefail
+          npm view @agent-teams/ci-input-proof@0.1.3 dist.integrity dist.tarball gitHead --json
           printf '%s\n' "$EF_PROPOSED_PACKAGE" > package.json
           printf '%s\n' "$EF_PROPOSED_WORKSPACE" > pnpm-workspace.yaml
           pnpm install --lockfile-only --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
@@ -191,16 +172,3 @@ jobs:
           base64 --wrap=76 pnpm-lock.yaml
           printf '%s\n' 'EF_DEPENDENCY_LOCK_END'
           sha256sum pnpm-lock.yaml
-      - name: Resolve exact native TEST candidate dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          rustup toolchain install 1.97.0 --profile minimal --no-self-update
-          mkdir -p "$RUNNER_TEMP/ef-native-candidate/src"
-          printf '%s\n' "$EF_NATIVE_MANIFEST" > "$RUNNER_TEMP/ef-native-candidate/Cargo.toml"
-          printf '%s\n' '// Resolver-only target; no execution evidence.' > "$RUNNER_TEMP/ef-native-candidate/src/lib.rs"
-          cargo +1.97.0 generate-lockfile --manifest-path "$RUNNER_TEMP/ef-native-candidate/Cargo.toml"
-          printf '%s\n' 'EF_NATIVE_LOCK_BEGIN'
-          base64 --wrap=76 "$RUNNER_TEMP/ef-native-candidate/Cargo.lock"
-          printf '%s\n' 'EF_NATIVE_LOCK_END'
-          sha256sum "$RUNNER_TEMP/ef-native-candidate/Cargo.lock"

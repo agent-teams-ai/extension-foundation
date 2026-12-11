@@ -13,17 +13,12 @@ import { qualifyIndependentAuthor } from "./author-host.ts";
 import { qualifyAuthenticatedRegistry } from "./authenticated-registry.ts";
 import { qualifyCatalogArtifact } from "./catalog-artifact.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
+import { publicationSource as source } from "./publication-source.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const source = `\uFEFF// Original UTF-8: Привет Мир 🚀
-globalThis.efArtifactWitness.evaluations++;
-export function publish(title) {
-  globalThis.efArtifactWitness.effects++;
-  return { title, slug: title.toLowerCase().replaceAll(" ", "-") };
-}
-`;
+
 
 async function pnpm(args: readonly string[], cwd: string): Promise<void> {
   // The Node 24 consumer installs the retained Node 26 producer archive

@@ -1,0 +1,17 @@
+[package]
+name = "extension-foundation-extism-native-profile-qualification"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97.0"
+publish = false
+
+[workspace]
+resolver = "3"
+
+[lib]
+path = "src/lib.rs"
+doctest = false
+
+[dev-dependencies]
+extism = { version = "=1.42.0", default-features = false }
+wasmtime = { version = "=50.0.4", default-features = false, features = ["runtime", "std", "pooling-allocator"] }
