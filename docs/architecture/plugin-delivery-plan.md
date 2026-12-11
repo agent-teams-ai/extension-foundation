@@ -12,7 +12,7 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Purpose
 
-**Execution continuation selected 2026-12-10.** This is the plugin-specific workstream for
+**Execution scope clarified 2026-12-11.** This is the plugin-specific workstream for
 Extension Foundation. The shared [foundation delivery plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)
 in Live Module Updates owns the cross-repository sequence and supported complete
 update profiles. Its original proposed consolidation was published in
@@ -25,9 +25,11 @@ provides the shared operation steps. The [joint review record](https://github.co
 retains independent critiques and their corrections. These are current navigation
 links; the source and execution baselines below retain their exact identities.
 
-Start with the [remaining C6b execution](#remaining-c6b-execution-2026-12-10), then the
+Start with the [plugin-only E2E completion](#plugin-only-e2e-completion-2026-12-11), then the
 [contract-first execution programme](#contract-first-execution-programme-2026-12-09).
-It is the current work assignment and reading route. The
+These select the current work assignment and reading route. The
+[December 10 C6b packet](#remaining-c6b-execution-2026-12-10) retains later product
+and public admission work; those integrations are outside this assignment. The
 [December 6 handoff](#current-work-and-agent-handoff-2026-12-06)
 and [experimental-plugin continuation](#first-useful-experimental-plugin-2026-12-07)
 retain the completed baseline and the fixture-first scope boundary.
@@ -59,7 +61,122 @@ package behavior from managed tooling and final admission. There is no released
 public extension SPI or complete production plugin Host. The November 23
 70–75% rubric concerns bounded live-update planning, not plugin completion.
 
+## Plugin-only E2E completion, 2026-12-11
+
+**Owner instruction:** finish plugins end-to-end, detail or research the plans
+where needed, and do not integrate into real products. Another agent owns the
+module work. This selects EF's existing private packaged plugin profile and
+its independent disposable author/Host journey. It does not assign changes to
+Get Modular, LMU, Orchestrator, Runtime, Platform or the frontend. Their existing
+contracts and qualified evidence are dependencies, not additional work here.
+The broader December 10 packet below remains a future owner route, not an
+instruction to start a real product Host in order to finish this increment.
+
+### Audited remaining seam
+
+The inspected baseline is
+[`c2594f52`](https://github.com/agent-teams-ai/extension-foundation/commit/c2594f521721ae5b8d0fde738e977bbb363ea9b6),
+including merged [#85](https://github.com/agent-teams-ai/extension-foundation/pull/85).
+The ordinary core already provides exact point/operation/payload-contract
+matching and complete structural/tuple preflight. The
+[earlier TEST adapter](https://github.com/agent-teams-ai/extension-foundation/blob/c2594f521721ae5b8d0fde738e977bbb363ea9b6/tests/qualification/candidate-envelope-v2.ts)
+still uses separate operation and contract lists and matches each payload
+individually. The
+[signed author journey](https://github.com/agent-teams-ai/extension-foundation/blob/c2594f521721ae5b8d0fde738e977bbb363ea9b6/tests/qualification/artifact/author-host.ts)
+installs that adapter, so its successful run does not exercise the new complete
+tuple boundary. This is a specific integration gap inside qualification, not
+missing product authority or a reason to add another plugin manager.
+
+Keep the TEST adapter as a bounded JSON decoder followed by the installed
+`matchPointContributions` API. The core owns inert snapshots, exact bindings,
+whole-candidate rejection and payload validation. The disposable Host retains
+its useful review/quota semantics and separate receiver authority. The generated
+draft JSON Schema remains independently qualified author guidance; it is not a
+second runtime admission authority. Its Unicode character bounds and the core's
+UTF-16 budgets retain their documented distinct measurements.
+
+### Coherent implementation and acceptance
+
+| Step and owner | Changed surface | Required observation |
+| --- | --- | --- |
+| EF qualification: consume the shipped tuple API | Existing candidate adapter and its focused tests | All four declarations use explicit operation/contract bindings; malformed carriers and incompatible tuples, required or optional, refuse the complete batch before owner predicates; no selected prefix escapes |
+| EF qualification: signed independent author | Existing `artifact/author-host.ts` and packaged review Host | Real signed incompatible tuple refuses with zero owner predicates, executable evaluations and protected writes; compatible metadata for an unsupported execution operation still refuses before evaluation; useful valid review/quota behavior and explicit optional omissions still work |
+| EF delivery: verify the same supplied archives | Existing package-conformance workflow and native commands | Separate contract, author and admission archives; producer sources removed; installed strict declarations; actual ORAS/Cosign/Distribution execution on Node 26 and the retained artifacts on Node 24 |
+| EF delivery: refresh authenticated admission | Existing package admissions and evidence policy | Successful push collector supplies exact source, artifact and conformance coordinates; current PR verifier accepts that unchanged qualification closure; complete checks and reviewed delivery follow |
+
+Reuse the current native campaign, not a new framework or a mock registry.
+It selects Linux x64, Node 26.12.1 and 24.22.3, pnpm 11.20.0, TypeScript 7.0.2,
+ORAS 1.4.0, Cosign 3.1.6 and Distribution 3.1.2 on disposable loopback storage.
+The core and Node artifact production APIs remain unchanged. The private TEST
+adapter's previous signature, failure mapping and independent operation list
+are replaced together at their callers; no compatibility shim is needed for an
+unpublished fixture. No persisted product state needs migration.
+
+Focused commands are `pnpm qualification:typecheck` and the two existing
+candidate-envelope test files after the core build. Then use
+`pnpm qualification:core-packed:check` and
+`pnpm qualification:artifact-packed:check` with the verified native tools.
+Retain the producer output and run the existing Node 24 consumer route against
+those archives. Repository delivery still requires `pnpm check:changed`,
+`pnpm check:fast`, complete CI, Docs Protocol, package conformance/admission and
+source identity. A local pass cannot replace the authenticated push collector.
+Do not hand-construct its receipts or use an older source's passing result.
+
+The highest-risk unknown is whether the signed Host accidentally still follows
+its old semantic path. Falsify that with a signed candidate whose point supports
+both operations but whose payload contract is only declared under the other
+operation, placed after a valid contribution. Observe the exact refusal and
+zero payload predicates/evaluations/effects. Keep existing signature, digest,
+target, required/optional, authority and cleanup controls in the same campaign.
+
+**Incremental estimate:** P = 0 production LOC; T = 120–260 changed qualification
+LOC, with duplicated matcher code removed; documentation = 80–130 lines.
+Allow 1–2 focused engineer-days including review and delivery, assuming the
+existing CI and native releases remain available. Complexity 3/10, expected
+reliability within this private profile 8/10, confidence in fitness 9/10 and
+estimate confidence 8/10. These are planning judgments, not a test-count or
+code-size target. One EF PR owns the adapter, rejecting cases, plan and refreshed
+evidence; its integration owner controls shared admission records. Rollback is a
+reviewed source revert with refreshed evidence, not reuse of stale receipts.
+
+### Completion boundary and later work
+
+**Qualified implementation:** [PR #86](https://github.com/agent-teams-ai/extension-foundation/pull/86)
+uses producer source `2e2fdc4419bccf99754d86af0b80d2fd3d59fff3`. The authenticated
+[push campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48800066785)
+passed both the actual package job and its separate evidence collector.
+The final local signed runs also passed on Node 26.12.1 and Node 24.22.3:
+21 artifact/transport rejecting controls, 20 author preflight refusals and
+three receiver refusals per runtime, alongside useful review/quota behavior.
+The incompatible tuple caused zero owner predicates, evaluations and effects;
+the compatible unsupported execution profile refused before evaluation.
+The four retained artifact/contract/admission/author archives were byte-identical
+across runtimes, and the core digest also matched. The independent review's
+missing executable-profile control was added and its final review was clean.
+This is technical review, not a GitHub approval. PR #86 retains exact delivery
+checks and resulting-main observations; the producer proof alone does not
+represent those later results. Historical LMU receipts keep their original
+source/archive identities and are not relabeled by this EF qualification.
+
+Close this plugin-only increment when the actual authored archive passes the
+signed installed route on both selected Node runtimes, all affected source and
+repository gates pass, and the reviewed result is delivered and verified on
+main. Preserve exact run/source links in the delivery record. C1–C6a are already
+closed for their declared profiles; do not repeat their LMU implementation.
+
+Real product installation/current authority/human confirmation, stable public
+SPI and npm publication remain separate admission milestones under ADR-0016
+and the applicable successors. Browser/Desktop execution, hostile-code
+containment, broader registries and fleet/state-migration profiles retain their
+own plans and qualified evidence requirements. They are not implied by this
+Linux private author journey and are not added to this task. No new owner-level
+architecture choice is needed to reuse the already shipped matcher.
+
 ## Remaining C6b execution, 2026-12-10
+
+**Historical continuation packet:** the December 11 owner scope above selects
+the current EF-only work. The product and public rows below remain explicitly
+outside that assignment; their accepted contracts are preserved.
 
 The owner requested completion of the remaining plan after the C6a closure.
 This selects C6b preparation and implementation as the current continuation;

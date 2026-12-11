@@ -178,6 +178,8 @@ export async function qualifyIndependentAuthor(
   ]);
   const optionalRule = await publish("review-optional-rule", "b", base.digest, [{ ...rule, required: false }, quota]);
   const invalidSettings = await publish("review-invalid", "b", base.digest, [{ ...rule, payload: { limit: 0 } }, quota]);
+  const operationContractMismatch = await publish("review-operation-contract", "b", base.digest,
+    [quota, { ...rule, operation: "observe", required: false }]);
   const unknown = { ...rule, id: "optional/presentation", extensionPoint: { id: "presentation/future", revision: 1 }, required: false };
   const semanticRefusals = [];
   for (const [name, value, reason] of [
@@ -185,8 +187,10 @@ export async function qualifyIndependentAuthor(
     ["optional-quota-payload-swapped", [rule, { ...quota, payload: rule.payload, required: false }], "invalid-contribution-payload"],
     ["point-swapped", [rule, { ...quota, extensionPoint: rule.extensionPoint }], "unknown-required-contract"],
     ["unsupported-operation", [rule, { ...quota, operation: "replace", required: false }], "unsupported-point-operation"],
+    ["unsupported-execution-profile", [{ ...rule, operation: "observe",
+      contract: { id: "document/review-observer", revision: 1 } }, quota], "unsupported-review-rule-profile"],
     ["unknown-required-point", [...contributions, { ...unknown, required: true }], "unknown-required-point"],
-    ["optional-arbitrary-entry", [...contributions, { ...unknown, entry: "unreviewed.js" }], "invalid-candidate-envelope"],
+    ["optional-arbitrary-entry", [...contributions, { ...unknown, entry: "unreviewed.js" }], "invalid-contribution-carrier"],
   ] as const) {
     semanticRefusals.push({ name, request: await publish(name, "b", base.digest, value), reason });
   }
@@ -232,7 +236,7 @@ export async function qualifyIndependentAuthor(
     `export { validateCandidateEnvelope } from "${adapterName}/schema";\n`);
   await writeFile(join(host, "inputs.ts"), 'import type { ReviewInputs } from "./review-host.js";\nexport const inputs = ' +
     JSON.stringify({ tools: { oras: tools.oras, cosign: tools.cosign }, stagingRoot, base, alternateBase, baseWithRule,
-      extension, incompatibleContract, ambiguousMetadata, multipleRules, optionalRule, invalidSettings,
+      extension, incompatibleContract, ambiguousMetadata, multipleRules, optionalRule, invalidSettings, operationContractMismatch,
       semanticRefusals, unknownOptional, reordered, unrelated }) + " satisfies ReviewInputs;\n");
   const hostFiles = await compile(compiler, host,
     ["review-host.ts", "consumer.ts", "review-contract.ts", "candidate-admission.ts", "candidate-schema-consumer.ts", "inputs.ts"], true);
@@ -252,7 +256,7 @@ export async function qualifyIndependentAuthor(
   const result: unknown = JSON.parse(observed.stdout);
   assert.deepEqual(result, { finding: "Title length 9 exceeds 5", quota: { allowed: true, free: 5 }, omitted: [],
     optionalOmissions: [{ id: "optional/presentation", reason: "unknown-point" }], capabilityOmissions: ["document/format"],
-    writes: ["Title length 9 exceeds 5"], preflightRefusals: 18, receiverRefusals: 3, unrelatedUnchanged: true,
+    writes: ["Title length 9 exceeds 5"], preflightRefusals: 20, receiverRefusals: 3, unrelatedUnchanged: true, tuplePredicateCalls: 0,
     refusalEvaluations: 0, refusalEffects: 0, actualEvaluations: 6, actualEffects: 1,
     selected: { base: base.digest, extension: extension.digest } });
   const evidence = { contractArchive: sha256(await readFile(contractArchive)), adapterArchive: sha256(await readFile(adapterArchive)),

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {
   ArtifactError, createNodeArtifactVerifier, type NodeArtifactTools, type VerifiedNodeArtifact,
 } from "@extension-foundation/node-artifact";
-import { fixtureEncodedByteLimit, qualifyCandidate, validateCandidateEnvelope, type FixturePoint } from "./candidate-admission.js";
+import { fixtureEncodedByteLimit, qualifyCandidate, type FixturePoint } from "./candidate-admission.js";
 import type { SignedInput } from "./consumer.js";
 import { quotaSettings, reviewSettings, type QuotaPlugin, type ReviewPlugin, type ReviewSettings } from "./review-contract.js";
 
@@ -18,6 +18,7 @@ export interface ReviewInputs {
   readonly multipleRules: SignedInput;
   readonly optionalRule: SignedInput;
   readonly invalidSettings: SignedInput;
+  readonly operationContractMismatch: SignedInput;
   readonly semanticRefusals: readonly { readonly name: string; readonly request: SignedInput; readonly reason: string }[];
   readonly unknownOptional: SignedInput;
   readonly reordered: SignedInput;
@@ -29,12 +30,6 @@ const record = (value: unknown): value is Record<string, unknown> =>
 const plugin = (value: unknown): value is ReviewPlugin & QuotaPlugin =>
   record(value) && typeof value.review === "function" && typeof value.admitQueue === "function" &&
     typeof value.publishFinding === "function";
-const points: readonly FixturePoint<unknown>[] = [
-  { id: "document/review", revision: 1, operations: ["add"],
-    contracts: [{ id: "document/review-rule", revision: 1, validate: reviewSettings }] },
-  { id: "scheduler/admission", revision: 1, operations: ["add"],
-    contracts: [{ id: "scheduler/quota", revision: 5, validate: quotaSettings }] },
-];
 
 function metadata(artifact: VerifiedNodeArtifact, identity: string) {
   // This private fixture retains the compact round-trip restriction of the
@@ -54,6 +49,18 @@ function metadata(artifact: VerifiedNodeArtifact, identity: string) {
 /** Disposable trusted cooperative TEST Host; this fixture has no resolver or lifecycle engine. */
 export async function observeReview(input: ReviewInputs) {
   const witness = { evaluations: 0, effects: 0 };
+  let payloadPredicates = 0;
+  const counted = <Payload>(validate: (value: unknown) => value is Payload) =>
+    (value: unknown): value is Payload => { payloadPredicates++; return validate(value); };
+  const points: readonly FixturePoint<unknown>[] = [
+    { id: "document/review", revision: 1, contracts: [
+      { operation: "add", id: "document/review-rule", revision: 1, validate: counted(reviewSettings) },
+      // Metadata-only second tuple: this Host's executable profile remains Add.
+      { operation: "observe", id: "document/review-observer", revision: 1, validate: counted(reviewSettings) },
+    ] },
+    { id: "scheduler/admission", revision: 1,
+      contracts: [{ operation: "add", id: "scheduler/quota", revision: 5, validate: counted(quotaSettings) }] },
+  ];
   Object.assign(globalThis, { efReviewWitness: witness });
   const verifier = createNodeArtifactVerifier({ tools: input.tools, stagingRoot: input.stagingRoot });
   const verify = ({ signatureBytes, ...request }: SignedInput) =>
@@ -89,12 +96,13 @@ export async function observeReview(input: ReviewInputs) {
     if (declaration.requiredDigest !== base.facts.digest) throw new Error("dependency-conflict");
     const encoded = JSON.stringify(declaration.contributions);
     if (encoded === undefined) throw new Error("invalid-candidate-envelope");
-    const selected = qualifyCandidate(encoded, validateCandidateEnvelope, points);
+    const selected = qualifyCandidate(encoded, points);
     if (!selected.ok) throw new Error(selected.reason);
     // Both semantic owners must finish before exposing any selected implementation.
     const rule = selected.selected.find(entry => entry.id === "document/title-length");
     const quota = selected.selected.find(entry => entry.id === "account/review-budget");
     if (selected.selected.length !== 2 || rule === undefined || quota === undefined || !rule.required || !quota.required ||
+      rule.operation !== "add" || quota.operation !== "add" ||
       rule.extensionPoint.id !== "document/review" || quota.extensionPoint.id !== "scheduler/admission" ||
       !reviewSettings(rule.payload) || !quotaSettings(quota.payload)) throw new Error("unsupported-review-rule-profile");
     const effective = configured ?? rule.payload;
@@ -142,8 +150,14 @@ export async function observeReview(input: ReviewInputs) {
   for (const item of input.semanticRefusals) {
     await rejection(admit(input.base, item.request, false), error => error instanceof Error && error.message === item.reason);
   }
+  const beforeTuple = payloadPredicates;
+  await rejection(admit(input.base, input.operationContractMismatch, false), /unsupported-operation-contract/u);
+  const tuplePredicateCalls = payloadPredicates - beforeTuple;
+  assert.equal(tuplePredicateCalls, 0, "The complete signed candidate refuses before even its valid prefix's predicate");
 
+  const beforeUseful = payloadPredicates;
   const admitted = await admit(input.base, input.extension, false);
+  assert.equal(payloadPredicates - beforeUseful, 2, "Successful admission proves both owner predicate counters are live");
   assert.deepEqual(admitted.effective, { limit: 80 });
   assert.equal(admitted.review("123456789", admitted.effective), null);
   assert.equal(admitted.format, undefined);
@@ -205,6 +219,7 @@ export async function observeReview(input: ReviewInputs) {
   assert.deepEqual(witness, { evaluations: 6, effects: 1 });
   return { finding, quota: quotaResult, omitted: admitted.omitted, optionalOmissions: optional.omitted,
     capabilityOmissions: admitted.capabilityOmissions, writes, preflightRefusals, receiverRefusals: 3,
+    tuplePredicateCalls,
     refusalEvaluations: 0, refusalEffects: 0, actualEvaluations: witness.evaluations, actualEffects: witness.effects,
     unrelatedUnchanged: true, selected: { base: input.base.digest, extension: configured.digest } };
 }

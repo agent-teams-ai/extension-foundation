@@ -28,13 +28,13 @@ const contract: OwnerContract<Value> = {
   },
 };
 const points: readonly FixturePoint<Value>[] = [{
-  id: "fixture/point", revision: 1, operations, contracts: [contract],
+  id: "fixture/point", revision: 1, contracts: operations.map(operation => ({ ...contract, operation })),
 }];
 function entry(operation: CandidateOperation = "add", patch: Partial<CandidateEnvelope> = {}): CandidateEnvelope {
   return { schemaVersion: 2, id: `fixture/${operation}`, extensionPoint: { id: "fixture/point", revision: 1 },
     contract: { id: contract.id, revision: contract.revision }, operation, required: true, payload: { value: 7 }, ...patch };
 }
-const check = (entries: readonly unknown[], owners = points) => qualifyCandidate(JSON.stringify(entries), validate, owners);
+const check = (entries: readonly unknown[], owners = points) => qualifyCandidate(JSON.stringify(entries), owners);
 function refuses(entries: readonly unknown[], reason: string, owners = points): void {
   assert.deepEqual(check(entries, owners), { ok: false, reason });
 }
@@ -67,7 +67,7 @@ test("the neutral point matcher preserves every decision in the earlier independ
   }
 });
 
-test("all four candidate operation descriptors traverse JSON, schema and the actual payload matcher", () => {
+test("all four candidate operation descriptors traverse JSON and the public point matcher", () => {
   const source = operations.map(operation => entry(operation));
   const result = check(source);
   assert.deepEqual(result, { ok: true, selected: source, omitted: [] });
@@ -81,16 +81,16 @@ test("all four candidate operation descriptors traverse JSON, schema and the act
 });
 
 test("malformed and optional malformed carriers reject before owner payload validation", () => {
-  assert.deepEqual(qualifyCandidate("{", validate, points), { ok: false, reason: "invalid-json" });
+  assert.deepEqual(qualifyCandidate("{", points), { ok: false, reason: "invalid-json" });
   for (const input of ["null", "{}", "[]"]) {
-    assert.deepEqual(qualifyCandidate(input, validate, points), { ok: false, reason: "invalid-contribution-carrier" });
+    assert.deepEqual(qualifyCandidate(input, points), { ok: false, reason: "invalid-contribution-carrier" });
   }
   refuses([null], "invalid-contribution-carrier");
-  refuses([{ ...entry(), operation: "remove", required: false }], "invalid-candidate-envelope");
-  refuses([{ ...entry(), required: false, factory: "./plugin.js" }], "invalid-candidate-envelope");
+  refuses([{ ...entry(), operation: "remove", required: false }], "invalid-contribution-carrier");
+  refuses([{ ...entry(), required: false, factory: "./plugin.js" }], "invalid-contribution-carrier");
   refuses([{ ...entry(), required: false, extensionPoint: { id: "fixture/missing", revision: 1 },
-    factory: "./plugin.js" }], "invalid-candidate-envelope");
-  refuses([{ ...entry(), extensionPoint: { id: "fixture/point", revision: 0 } }], "invalid-candidate-envelope");
+    factory: "./plugin.js" }], "invalid-contribution-carrier");
+  refuses([{ ...entry(), extensionPoint: { id: "fixture/point", revision: 0 } }], "invalid-contribution-carrier");
   refuses(Array.from({ length: 65 }, (_, index) => entry("add", { id: `fixture/item-${index}` })),
     "invalid-contribution-carrier");
 });
@@ -112,10 +112,27 @@ test("extension-point identity and exact revision gate the entire candidate", ()
 
 test("unsupported operation refuses even when optional and before every owner payload predicate", () => {
   let calls = 0;
-  const owners: readonly FixturePoint<Value>[] = [{ ...points[0]!, operations: ["add"],
-    contracts: [{ ...contract, validate(value): value is Value { calls += 1; return contract.validate(value); } }] }];
+  const owners: readonly FixturePoint<Value>[] = [{ ...points[0]!,
+    contracts: [{ ...contract, operation: "add", validate(value): value is Value { calls += 1; return contract.validate(value); } }] }];
   refuses([entry(), entry("replace", { required: false })], "unsupported-point-operation", owners);
   assert.equal(calls, 0);
+});
+
+test("known point operations never admit another operation's payload contract, even when optional", () => {
+  let calls = 0;
+  const counted = (value: unknown): value is Value => { calls++; return contract.validate(value); };
+  const owners: readonly FixturePoint<Value>[] = [{ id: "fixture/point", revision: 1, contracts: [
+    { ...contract, operation: "add", validate: counted },
+    { id: "fixture/observation", revision: 1, operation: "observe", validate: counted },
+  ] }];
+  const observation = entry("observe", { contract: { id: "fixture/observation", revision: 1 } });
+  assert.equal(check([entry(), observation], owners).ok, true);
+  assert.equal(calls, 2, "Both exact tuples reach the real owner predicates");
+  for (const required of [true, false]) {
+    calls = 0;
+    refuses([entry(), { ...observation, contract: entry().contract, required }], "unsupported-operation-contract", owners);
+    assert.equal(calls, 0, "A mismatched later tuple must refuse before the valid prefix's predicate");
+  }
 });
 
 test("existing required and optional payload-contract rules remain exact and point-scoped", () => {
@@ -130,7 +147,8 @@ test("existing required and optional payload-contract rules remain exact and poi
     { id: "fixture/add", reason: "unknown-contract" },
     { id: "fixture/observe", reason: "unsupported-revision" },
   ] });
-  const other = { ...points[0]!, id: "fixture/other", contracts: [{ ...contract, id: "fixture/other-value" }] };
+  const other = { ...points[0]!, id: "fixture/other", contracts: operations.map(operation =>
+    ({ ...contract, id: "fixture/other-value", operation })) };
   refuses([entry("add", { contract: { id: "fixture/other-value", revision: 1 } })],
     "unknown-required-contract", [...points, other]);
 });
@@ -140,27 +158,28 @@ test("duplicate identity rejects across different points and optional omissions"
     extensionPoint: { id: "fixture/missing", revision: 1 } })], "duplicate-contribution-identity");
 });
 
-test("byte, finite-number, node and depth limits apply before every schema callback", () => {
+test("byte, finite-number, node and depth limits apply before every owner payload callback", () => {
   let calls = 0;
-  const counted = (value: unknown): value is CandidateEnvelope => { calls += 1; return validate(value); };
+  const owners: readonly FixturePoint<Value>[] = [{ ...points[0]!, contracts: [{ ...contract, operation: "add",
+    validate(value): value is Value { calls++; return contract.validate(value); } }] }];
   const oversized = JSON.stringify([entry("add", { payload: { value: "\u00e9".repeat(fixtureEncodedByteLimit / 2) } })]);
   assert.ok(oversized.length < fixtureEncodedByteLimit);
-  assert.deepEqual(qualifyCandidate(oversized, counted, points), { ok: false, reason: "encoded-byte-limit" });
+  assert.deepEqual(qualifyCandidate(oversized, owners), { ok: false, reason: "encoded-byte-limit" });
   const nonfinite = JSON.stringify([entry()]).replace('"value":7', '"value":1e400');
-  assert.deepEqual(qualifyCandidate(nonfinite, counted, points), { ok: false, reason: "invalid-contribution-carrier" });
+  assert.deepEqual(qualifyCandidate(nonfinite, owners), { ok: false, reason: "invalid-contribution-carrier" });
   const manyNodes = JSON.stringify([entry("add", { payload: Array.from({ length: 2_048 }, () => 0) })]);
-  assert.deepEqual(qualifyCandidate(manyNodes, counted, points), { ok: false, reason: "invalid-contribution-carrier" });
+  assert.deepEqual(qualifyCandidate(manyNodes, owners), { ok: false, reason: "invalid-contribution-carrier" });
   let deep: unknown = 1;
   for (let index = 0; index < 20; index += 1) deep = { nested: deep };
-  assert.deepEqual(qualifyCandidate(JSON.stringify([entry("add", { payload: deep })]), counted, points),
+  assert.deepEqual(qualifyCandidate(JSON.stringify([entry("add", { payload: deep })]), owners),
     { ok: false, reason: "invalid-contribution-carrier" });
   assert.equal(calls, 0);
 });
 
 test("owner predicates see frozen data and cannot change later owner definitions", () => {
-  const later = { ...contract, validate: (_value: unknown): _value is Value => false };
+  const later = { ...contract, operation: "observe" as const, validate: (_value: unknown): _value is Value => false };
   const second = { ...points[0]!, id: "fixture/second", contracts: [later] };
-  const first = { ...points[0]!, contracts: [{ ...contract, validate(value: unknown): value is Value {
+  const first = { ...points[0]!, contracts: [{ ...contract, operation: "add" as const, validate(value: unknown): value is Value {
     assert.ok(Object.isFrozen(value));
     assert.throws(() => Object.assign(value as object, { value: 99 }), TypeError);
     later.validate = contract.validate;
