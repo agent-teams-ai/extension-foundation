@@ -12,6 +12,14 @@ const source: CatalogSourceDescriptor = {
   targetsUrl: "https://catalog.example/targets", bootstrapRootDigest: "sha256:" + "0".repeat(64),
 };
 
+test("a disallowed target transport returns an exact refusal before cache work", async () => {
+  equal(await readCatalog({
+    source: { ...source, targetsUrl: "file:///not-an-approved-source" },
+    metadataDirectory: "/not-acquired/cache", targetDirectory: "/not-acquired/targets", now: () => new Date(),
+  }).then(() => "unexpected-success", (error: unknown) =>
+    error instanceof CatalogRefusal ? error.reason : "unexpected-error"), "invalid-source");
+});
+
 test("unusable source URLs refuse before cache or network work", async () => {
   for (const metadataUrl of ["file:///tmp/catalog", "http://catalog.example/metadata", "https://user:password@catalog.example/",
     "https://catalog.example/?token=secret", "https://catalog.example/#fragment", "not-an-address"]) {

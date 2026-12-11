@@ -20,6 +20,18 @@ const bytes = (value: string): Uint8Array => new TextEncoder().encode(value);
 const refusal = (reason: CatalogFailure) => (error: unknown): boolean =>
   error instanceof CatalogRefusal && error.reason === reason;
 
+test("an exact extension authority takes precedence over a matching namespace and default", () => {
+  deepEqual(createCatalogRouter({
+    sources: [source, { ...source, authorityId: "authority.other" }],
+    exact: [{ extensionId: query.extensionId, authorityId: source.authorityId }],
+    namespaces: [{ namespacePath: query.namespacePath, authorityId: "authority.other" }],
+    defaultAuthorityId: "authority.other",
+  }).select(query), {
+    authorityId: "authority.primary", metadataUrl: "https://catalog.example/metadata",
+    targetsUrl: "https://catalog.example/targets", bootstrapRootDigest: "sha256:" + "1".repeat(64),
+  });
+});
+
 test("portable routing captures one authority before a useful immutable release lookup", async () => {
   const mutable = { ...source };
   const router = createCatalogRouter({ sources: [mutable], exact: [], namespaces: [

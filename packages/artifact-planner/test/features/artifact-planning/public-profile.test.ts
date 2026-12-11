@@ -7,11 +7,13 @@ const encoded = JSON.stringify({ publisher: "qualification", id: "example/featur
   requires: [], host: [], peers: [], optional: [], provides: [], extensions: [], permissions: ["requested/read"] });
 const digest = `sha256:${"1".repeat(64)}`;
 
-test("captured release data has a closed bounded schema and a separate digest", async () => {
-  const release = readReleaseManifest(encoded, digest);
-  equal(release.digest, digest);
-  equal(Object.isFrozen(release), true);
-  equal(Object.isFrozen(release.requires), true);
+test("captured release data has a closed bounded schema and a separate digest", () => {
+  deepEqual(readReleaseManifest(encoded, digest), {
+    publisher: "qualification", id: "example/feature", version: "1.0.0", target: "node", digest,
+    requires: [], host: [], peers: [], optional: [], provides: [], extensions: [], permissions: ["requested/read"],
+  });
+  equal(Object.isFrozen(readReleaseManifest(encoded, digest)), true);
+  equal(Object.isFrozen(readReleaseManifest(encoded, digest).requires), true);
   throws(() => readReleaseManifest(encoded.replace('"publisher":', '"digest":"self-asserted","publisher":'), digest),
     /invalid-release-manifest/u);
   throws(() => readReleaseManifest(encoded, "tag:latest"), /invalid-release-manifest/u);
