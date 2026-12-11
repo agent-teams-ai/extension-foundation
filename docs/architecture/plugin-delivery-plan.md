@@ -43,71 +43,89 @@ macOS, 112 passed plus one explicit symlink-privilege skip on Windows, and
 qualification 283/283. The symlink case actually executed on Linux and macOS.
 These results qualify that source; they do not certify the changes below.
 
-### Remaining coherent increment
+### Qualified correction, PR #88
 
-The follow-up audit found an online/offline URL discrepancy, an exact-limit
-solver counter defect, a missing cold-browser witness for portable behavior,
-and stale current navigation. Keep
-these related plugin-consumer corrections in one reviewed PR. No additional
-production package, dependency mechanism, loader, sandbox or generic test
-framework is required.
+The follow-up audit corrected two defects, added the missing installed portable
+browser witness and reconciled the current developer route. The executable
+checkpoint is
+[`fe67230b`](https://github.com/agent-teams-ai/extension-foundation/commit/fe67230b688deddc980e3308417d7f62b48a0ce7).
+Its [five-package producer and authenticated collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48894640858)
+bind source-input digest
+`sha256:5ff84b3b5bda1142baae485aef1f268329ce77dbee165ca9363a3a648a8f7a89`.
+Admission metadata retains that actual source and attempt; a metadata-only
+successor does not relabel the proof.
 
-| Step and owner | Allowed change and expected outcome | Required observation |
+| Accepted outcome | Observed result | Evidence and boundary |
 | --- | --- | --- |
-| F1: Node catalog adapter | Normalize the offline transport's configured URL prefixes with the same standard URL semantics used by the official updater; retain exact file-name and source boundaries | One accepted noncanonical source works through both connected and signed-directory reads; shared and distinct metadata/target endpoints work; existing expiry, signature, rollback and file rejection controls remain enforced |
-| F1b: planner turn budget | Keep the existing bounded solver cancellation point finite at the largest accepted unsigned 32-bit turn limit | A focused Rust boundary test admits the last allowed turn, refuses the next and remains refused; the normal finite budget and installed WASM corpus retain their results |
-| F2: portable browser qualification | Reuse the existing Chromium server/Playwright lifecycle with a separate cold consumer of the exact core/catalog archives | Useful visible contribution from selected catalog facts; inert imports and installed public declarations; incompatible required contribution, invalid/expired authority facts and receiver revocation have zero protected effects; optional omission and actual listener disposal are observable |
-| F3: developer route and current documentation | Update existing README/package navigation, system map and open-decision status; keep accepted ADRs and historical receipts unchanged | One executable route names runtime/tool prerequisites, private archive installation, focused commands and complete gates; current status no longer sends an agent back to completed package/merge work |
-| F4: integration and delivery | Review the whole change, regenerate genuine source-bound package evidence and use the existing owner delivery route | All applicable exact-head checks, installed consumers, main verification and test-resource cleanup complete; no skipped, queued or historical result is counted as execution |
+| F1: connected/offline catalog URL parity | Canonical and noncanonical URL spellings, including shared metadata/target endpoints, return the same verified facts. Offline import makes no network requests. Existing signature, expiry, rotation and rollback controls pass. | Actual signed catalog campaign on Node 26 and Node 24, 14/14 per runtime; source descriptors and trust ownership are unchanged |
+| F1b: finite planner turn budget | The last permitted unsigned 32-bit turn is admitted; the next and subsequent attempts refuse. Ordinary finite counts are preserved. | Two native Rust boundary tests plus the installed Node 24/26 and Chromium WASM corpus |
+| F2: installed portable browser behavior | The retained core/catalog archives produce one visible useful contribution. Five preparation refusals and current receiver revocation add no effects; the full optional omission and actual removal of all nine listeners are asserted. | Real Chromium, empty-cache offline installation, exact archive/graph checks, strict installed declarations and inert public-root imports; no browser TUF or OCI installer claim |
+| F3: authoring and current navigation | Existing guides now give the clean package-build order, private archive installation and focused/native/browser/full gate routes. Accepted package choices, historical receipts and later owner work have separate current navigation. | Source-reviewed guides and complete Foundation checks; accepted ADR bytes remain unchanged |
+| F4: reviewed delivery | Five genuine package proofs bind the changed closed source. Consult the PR delivery record for the final exact-head checks, permitted owner merge, resulting-main verification and owned-resource cleanup. | [PR #88](https://github.com/agent-teams-ai/extension-foundation/pull/88); producer success alone does not replace those gates |
 
-F1's falsifying case is a source URL accepted by the Node reader and normalized
-by upstream TUF, which the raw offline prefix comparison rejects before useful
-output. Its correction must not change logical authority, bootstrap-root binding,
-cache recovery, expiry or filename admission. Extend the existing signed source
-case rather than creating another fake verifier.
+The URL correction normalizes only the offline transport prefix with the same
+standard URL semantics as the official updater. It preserves logical authority,
+bootstrap-root binding, cache recovery, strict expiry and filename admission.
+The existing signed-source case first reproduced the old discrepancy, then
+passed with shared and distinct metadata/target endpoints.
 
-F1b's counter previously saturated at its numeric maximum, so an otherwise
-accepted maximum budget could never reach the greater-than comparison. Check
-the limit before incrementing or report arithmetic exhaustion. Qualify the
-counter close to that boundary directly; a multi-billion-turn workload is not
-needed to demonstrate the invariant. Preserve normal observed turn counts and
-the existing refusal category rather than lowering accepted input limits.
+The solver now reports arithmetic exhaustion rather than saturating forever
+at the accepted maximum budget. The boundary tests exercise the final allowed
+turn directly; no multi-billion-turn run or lowered accepted input limit is
+needed. The existing refusal category and normal observed counts are retained.
 
-F2 uses a consumer separate from the planner-only installation, preserving that
-package's independent dependency-closure proof. Only the full browser route
-claims this additional observation; Node 24's explicit `--node-only` route
-retains its partial status. The consumer must resolve public roots from its
-actual archive installation, not workspace aliases or producer source. Portable
-catalog facts are supplied after the selected trust boundary; this test does
-not run TUF or OCI loading in the browser and cannot establish those profiles.
+The portable consumer remains separate from the planner-only installation,
+preserving that package's independent dependency closure. Only the full
+Chromium route claims the additional browser observations; Node 24's explicit
+`--node-only` route remains partial. Runtime code resolves the actual installed
+public roots, and the bundle inventory rejects checkout implementation sources.
+Portable catalog facts arrive after the selected trust boundary.
 
-The integration owner controls this plan, root scripts, workspace lock,
-workflows, admission records and final delivery. The catalog writer owns only
-its adapter and existing signed qualification case. The browser writer owns
-the existing browser harness and its new consumer fixture. A documentation
-writer may update the named current navigation files; shared files have one
-writer. All consumers and registries are disposable test environments.
+Clean hosted execution also exposed an incomplete omission expectation, a
+fixture typecheck ordered before its package declarations, and missing explicit
+development-only public dependency declarations. The exact expectation, build
+order and existing fixture boundary were corrected. The fixture's new package
+access is limited to the declared core/catalog public roots; private implementation
+imports remain forbidden. Earlier failed or cancelled campaigns are retained as
+diagnostics and are not counted as successful full qualification.
 
-| Estimate, excluding generated output and existing code moved | Production/tooling LOC | Tests/fixtures LOC | Documentation LOC | Complexity / reliability / confidence |
+The integration owner controlled the plan, workspace lock, workflows, admission
+records and delivery. The catalog and browser writers used separate source
+areas, followed by independent review of the combined change and corrections.
+All consumers and registries are disposable qualification environments.
+
+| Original planning estimate, now superseded by the measured source checkpoint | Production/tooling LOC | Tests/fixtures LOC | Documentation LOC | Complexity / reliability / confidence |
 | --- | ---: | ---: | ---: | --- |
 | F1 URL parity correction | 1–15 | 30–90 | 10–30 | 2 / 8 / 9 |
 | F1b finite turn-limit correction | 3–12 | 20–40 | 10–20 | 2 / 8 / 9 |
-| F2 cold-browser useful behavior | 0 | 250–400 | 30–70 | 4 / 8 / 8 |
+| F2 cold-browser useful behavior | 0 production | 250–400 | 30–70 | 4 / 8 / 8 |
 | F3 current route and status reconciliation | 0 | 0 | 180–360 changed | 2 / 9 / 9 |
 
-Scores are judgments out of ten, not availability or completion percentages.
-The envelope is 1–3 focused engineer-days with existing prerequisites; hosted
-queue time is not estimated. LOC are planning ranges, not quotas. F4 reuses
-existing gates and evidence tooling; metadata refresh is not new production
-mechanism. Update these estimates if the audit demonstrates another real gap.
+Those scores are original judgments out of ten. The 1–3 focused engineer-day
+envelope was a planning estimate, not measured elapsed time. F3 documentation
+exceeded its original range to correct existing navigation and add the
+reproducible private-consumer instructions; that is completed work, not remaining
+LOC. The accepted implementation adds no production package or dependency.
 
-Run focused catalog tests and the actual browser consumer first, then the
-effective strict compiler projects, Docs Protocol and required full checks.
-The existing package producer and authenticated collector must bind the changed
-closed source inputs; retain the proof's actual source/run coordinates when
-updating admission. A later metadata-only commit does not relabel that proof.
-Rollback is a reviewed source revert and regenerated evidence, not deletion of
-a user's catalog cache or reuse of another source's receipt.
+The measured Git delta from delivered baseline `f8fc634e` to executable source
+`fe67230b` is 25 files, **830 added / 138 removed lines**, classified below.
+Counts include comments and blank lines; they are not a complexity metric or
+a target. Later admission coordinates and this evidence update are excluded.
+
+| Observed source category | Added | Removed |
+| --- | ---: | ---: |
+| Production implementation, including comments | 5 | 2 |
+| Focused Rust boundary tests | 25 | 0 |
+| TypeScript qualification tests and fixtures | 327 | 24 |
+| Workflow, dependency profile, development manifest and lock wiring | 24 | 7 |
+| Existing documentation and developer navigation | 449 | 105 |
+
+No accepted F1–F3 implementation item remains unimplemented at this checkpoint.
+Use the PR's actual delivery state for F4 rather than repeating the source
+campaign or treating a queued check as a pass. Future source changes require
+new producer evidence. Rollback remains a reviewed source revert with regenerated
+evidence, not deletion of a user's catalog cache or reuse of another source's
+receipt.
 
 ### Explicit later work
 
@@ -122,7 +140,7 @@ into an unfinished public release.
 
 Use the [authoring and qualification route](../../packages/README.md#authoring-and-qualification-route)
 for the next concrete developer action. The tables above distinguish delivered
-mechanisms, this active correction and later owner work; do not sum historical
+mechanisms, this qualified correction and later owner work; do not sum historical
 LOC envelopes below into a new remaining-code count.
 
 ## Authorized private package completion, 2026-12-11
