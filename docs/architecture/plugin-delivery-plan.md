@@ -22,7 +22,7 @@ build/export delta. It does not add a generic scaffolder or an upstream release
 dependency for this single asset profile. ADR-0016 remains the accepted owner of
 the existing two packages.
 
-**Current stage: five qualified archives and installation-policy correction.** The
+**Current stage: five qualified archives and final protected delivery.** The
 prior TEST campaigns are retained below as historical evidence. Each new
 identity now has its own cold installed consumer and authenticated producer proof.
 Catalog connected/offline expiry remains strict; the Host owns cache, checkpoint
@@ -42,39 +42,44 @@ Its cold consumer still installs an actual archive through npm and verifies
 the exact locked dependency bytes before execution.
 
 The executable source at
-[`48e1d477`](https://github.com/agent-teams-ai/extension-foundation/commit/48e1d477e373cda0166f49bebd25d53ced7b1bb1)
+[`10994449`](https://github.com/agent-teams-ai/extension-foundation/commit/109944493daccf6e414320e874abfb72cf41f482)
 has completed the fresh qualification below. All five collected proofs bind
 source-input digest
-`sha256:59488c7675f6ce1d479e16ded70c7a4fb8b8a24c87c351c499f201886e31687f`.
+`sha256:e12a8345ff6d73b4b85ff901b5b9a336bd48db8407d480db1a2ac2fc14acae05`.
 The admission successor changes proof coordinates and this plan only; the
 authenticated admission check must still verify that its selected source bytes
 match those proofs. A successful producer does not replace that check.
 
 | Current evidence | Observed result |
 | --- | --- |
-| [Five-package producer and collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365104) | All five archives built; independent installed consumers, closure/type/import checks and five authenticated proof records passed |
-| [Planner producer](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365104/job/150267073034) | Same packaged WASM on Node 26, Node 24 and real Chromium; 63 semantic cases and 104 actual WASM calls in each runtime; rejected policy and malformed inputs made zero WASM calls |
-| [Push plugin campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365112) and [PR plugin campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865376983) | Strict online/offline TUF catalog: 14/14; installed catalog-to-planner-to-artifact Host journey: two useful effects and zero effects in all five refusal cases; real Electron, nine native Extism cases and official Harbor profile passed |
-| [GHCR attempt 2](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365112/job/150269648816) and [independent cleanup](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48865365112/job/150270465036) | Node 26 and Node 24 useful effects and credential/signature/current-authority refusals passed; exact attempt-owned packages and versions returned 404 after deletion |
+| [Five-package producer and collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48868735310) | All five archives built; independent installed consumers, closure/type/import checks and five authenticated proof records passed |
+| [Planner producer](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48868735310/job/150279109336) | Same packaged WASM on Node 26, Node 24 and real Chromium; 63 semantic cases and 104 actual WASM calls in each runtime; rejected policy and malformed inputs made zero WASM calls |
+| [Push plugin campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48868735222) and [PR plugin campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48868739498) | Strict online/offline TUF catalog: 14/14; installed catalog-to-planner-to-artifact Host journey: two useful effects and zero effects in all five refusal cases; real Electron, nine native Extism cases and official Harbor profile passed |
+| [GHCR attempt 1](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48868735222/job/150279519886) and [independent cleanup](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48868735222/job/150280265618) | Node 26 and Node 24 useful effects and credential/signature/current-authority refusals passed; exact attempt-owned packages and versions returned 404 after deletion |
 
-The metadata successor
+The earlier metadata successor
 [`b946f24b`](https://github.com/agent-teams-ai/extension-foundation/commit/b946f24b2717a592901cefb08a9e9b7fba08ce5b)
 passed [authenticated admission](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48867588255/job/150275014356)
-for all five records. The central Docs Protocol's ordinary frozen install then
-identified an unreviewed esbuild postinstall. The workspace now explicitly denies
+for all five previous records. The central Docs Protocol's ordinary frozen install
+then identified an esbuild postinstall without an explicit policy. The workspace explicitly denies
 only `esbuild@0.28.2` installation scripts: its reviewed optional platform binary
 already supplies the exercised build API. Unknown installation scripts remain
 errors under the default strict policy. The
 [pnpm build policy](https://pnpm.io/settings/build#allowbuilds) and
 [esbuild installation guidance](https://esbuild.github.io/getting-started/#additional-npm-flags)
 describe this route. Dependency versions, integrity and build outputs are not
-changed by this policy decision.
+changed by this policy decision. The corrected source's
+[ordinary frozen install](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48868739841/job/150280125417)
+installed all 360 dependencies successfully with that policy. The remaining
+wording diagnostic in that Docs job is corrected by this documentation successor.
 
-Because the workspace policy is a closed source input, the correction requires
-fresh producer proofs and their authenticated admission. Complete CI, final
-review and protected delivery remain required after that successor.
-The source campaign's full CI rejected its older admission coordinates; those
-expected refusals are not recorded as successful complete CI. Current platform
+The current result metadata binds the fresh producer proofs including that
+workspace policy. Final delivery uses authenticated admission, complete CI and
+the repository's existing review and merge rules; the current outcomes are
+maintained in [PR #87](https://github.com/agent-teams-ai/extension-foundation/pull/87).
+The source campaign's full CI rejected its older admission coordinates and
+reported the wording diagnostic; those failures are not recorded as successful
+complete CI. Current platform
 and runtime evidence retains its explicit limits, including Linux-only native
 Extism and Desktop profiles. Passing a previous fixture does not close any newly
 introduced package gate.

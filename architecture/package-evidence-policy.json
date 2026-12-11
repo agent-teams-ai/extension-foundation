@@ -343,7 +343,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.node-chromium-artifact-planner",
       "implementationId": "extension.artifact-planner.artifact-planning",
-      "conformanceSha256": "sha256:a602157fc19684397f2ba305ccebef57fb9af82d1633c19ca4fd881e64eb5f97",
+      "conformanceSha256": "sha256:3bd80c102fc0e47620544ecd090a70dd50ed8ae0f6f0e6c3e0cc36b665bb80d1",
       "artifactName": "extension-foundation-artifact-planner-0.0.0.tgz",
       "artifactSha256": "sha256:42a042846650c32d32684992f9c948a65bdd172a6b0e958c2bfcdc4ed5e31cf7",
       "sourceInputs": {
