@@ -30,6 +30,6 @@ export const qualificationPackages = [
     packageId: "extension.node-artifact", packageRoot: "packages/node-artifact", consumerId: "qualification.signed-artifact-host",
     implementationId: "extension.node-artifact.verified-artifact", conformanceVersion: "0.1.0",
     artifactName: "extension-foundation-node-artifact-0.0.0.tgz", stepName: "Artifact conformance proof",
-    conformanceInputs: { roots: ["packages/node-artifact/qualification", "tests/qualification/artifact", "tests/fixtures/packaged-artifact"], files: [] },
+    conformanceInputs: { roots: ["packages/node-artifact/qualification", "tests/qualification/artifact", "tests/qualification/catalog", "tests/fixtures/packaged-artifact"], files: [] },
   },
 ] as const;

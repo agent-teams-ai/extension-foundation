@@ -221,6 +221,7 @@ boundaries:
       - tests/qualification/extism-profile.test.ts
       - tests/qualification/artifact/registry-https.ts
       - tests/qualification/artifact/authenticated-registry.ts
+      - tests/qualification/artifact/catalog-artifact.ts
       - tests/architecture-topology.test.mjs
       - tests/docs-protocol-qualification.test.mjs
       - tests/document-authoring.test.mjs
