@@ -13,7 +13,9 @@ mod tests {
     use wasmtime::{Config, PoolingAllocationConfig};
 
     const PAGE: usize = 65_536;
-    const MEMORY_BYTES: usize = 4 * PAGE;
+    // The official Extism kernel itself declares a 1 MiB initial memory.
+    // The same absolute pool capacity bounds that kernel, each guest memory and GC.
+    const MEMORY_BYTES: usize = 16 * PAGE;
     const TABLE_ELEMENTS: usize = 16;
     const GENEROUS_FUEL: u64 = 5_000_000;
     const SCARCE_FUEL: u64 = 10_000;
@@ -102,7 +104,7 @@ mod tests {
 
         let mut manifest = Manifest::new([Wasm::data(wat.as_bytes().to_vec())])
             .disallow_all_hosts()
-            .with_memory_max(8)
+            .with_memory_max(32)
             .with_timeout(Duration::from_secs(5));
         manifest.allowed_paths = Some(Default::default());
         manifest.memory.max_var_bytes = Some(0);
@@ -274,7 +276,7 @@ mod tests {
             (call $receive (memory.size)))
           (func (export "exceed")
             (call $receive (i32.const 30))
-            (if (i32.ne (memory.grow (i32.const 4)) (i32.const -1))
+            (if (i32.ne (memory.grow (i32.const 16)) (i32.const -1))
               (then unreachable))))"#;
         let mut p = plugin(wat, &receiver, GENEROUS_FUEL, GENEROUS_FUEL).expect("linear witness");
         invoke(&mut p, "small", "").expect("small guest allocation");
@@ -318,7 +320,7 @@ mod tests {
             (call $receive (array.len (array.new_default $bytes (i32.const 8)))))
           (func (export "exceed")
             (call $receive (i32.const 60))
-            (drop (array.new_default $bytes (i32.const 524288)))
+            (drop (array.new_default $bytes (i32.const 2097152)))
             (call $receive (i32.const 61))))"#;
         let mut p = plugin(wat, &receiver, GENEROUS_FUEL, GENEROUS_FUEL).expect("GC witness");
         invoke(&mut p, "small", "").expect("small GC allocation");
@@ -336,7 +338,7 @@ mod tests {
     #[test]
     fn pool_refuses_excess_initial_sizes_and_multiple_guest_resources() {
         for (declarations, expected) in [
-            ("(memory 5)", "memor"),
+            ("(memory 17)", "memor"),
             ("(table 17 funcref)", "table"),
             ("(memory 1) (memory 1)", "memor"),
             ("(table 1 funcref) (table 1 funcref)", "table"),

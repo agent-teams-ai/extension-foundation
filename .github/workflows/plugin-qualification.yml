@@ -167,7 +167,7 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
-      - run: pnpm qualification:typecheck && pnpm --dir packages/node-artifact build
+      - run: pnpm --recursive --filter "./packages/**" build && pnpm qualification:typecheck
       - name: Select runner-owned registry directories
         shell: bash
         run: |
@@ -270,9 +270,8 @@ jobs:
           unzip -q "$RUNNER_TEMP/ef-electron.zip" -d "$RUNNER_TEMP/ef-electron"
           sudo chown root:root "$RUNNER_TEMP/ef-electron/chrome-sandbox"
           sudo chmod 4755 "$RUNNER_TEMP/ef-electron/chrome-sandbox"
-          printf 'EF_ELECTRON_PATH=%s/ef-electron/electron\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          printf 'EF_ARTIFACT_TOOLS_DIR=%s/ef-artifact-tools\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          printf 'EF_QUALIFICATION_ARTIFACT_DIR=%s/ef-desktop-observations\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'EF_ELECTRON_PATH=%s/ef-electron/electron\nEF_ARTIFACT_TOOLS_DIR=%s/ef-artifact-tools\nEF_QUALIFICATION_ARTIFACT_DIR=%s/ef-desktop-observations\n' \
+            "$RUNNER_TEMP" "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - run: node tests/qualification/artifact/install-native-tools.ts
       - name: Qualify the installed public package through real sandboxed Electron IPC
         shell: bash

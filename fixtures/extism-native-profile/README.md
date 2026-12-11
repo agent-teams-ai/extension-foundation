@@ -41,7 +41,7 @@ Wasmtime's existing pooling allocator owns the selected memory and table limits.
 | HTTP | Compiled out through Extism features; all hosts also denied |
 | File/HTTP module registration | Compiled out; fixture supplies in-memory source only |
 | Extism variables | Disabled |
-| Linear-memory/GC pool | Four memory slots, each at most 256 KiB |
+| Linear-memory/GC pool | Four memory slots, each at most 1 MiB |
 | Memories per guest module | At most one |
 | GC heaps | At most one, sharing the bounded memory pool |
 | Tables | At most two pool slots; one per module; 16 elements per table |
@@ -52,8 +52,17 @@ Wasmtime's existing pooling allocator owns the selected memory and table limits.
 
 Memory and GC reservations use the same fixed capacity, guard size and
 non-relocating settings, as required by the upstream pool. The separate Extism
-`max_pages=8` setting does not replace those pool limits. The pool is the owner
+`max_pages=32` setting does not replace those pool limits. The pool is the owner
 of the smaller absolute per-memory limit, table count/size and GC capacity.
+
+The first hosted run compiled the exact Rust source and started all nine tests,
+but the original 256 KiB pool rejected Extism's own 1 MiB initial kernel memory
+before the useful controls could execute. The selected capacity is therefore
+1 MiB per memory slot. The linear-growth, initial-size and GC refusal specimens
+exceed this revised capacity; the tests must still demonstrate their positive
+controls and refused effects on a subsequent exact-source run.
+The initial failure is recorded in
+[the native job on source d8c0666](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48834857504/job/150161766402).
 
 The tests do not promise a total process RSS ceiling. Compiler/native code,
 allocator overhead, operating-system containment and arbitrary Host callbacks
@@ -79,7 +88,7 @@ The suite contains nine mandatory tests, with no ignored or conditional tests:
 6. A small guest memory growth succeeds. A bounded larger growth is refused
    despite the guest omitting its own maximum.
 7. The same positive/refusal check applies to a table without a guest maximum.
-8. A small GC allocation succeeds; a bounded 512 KiB request exceeds the
+8. A small GC allocation succeeds; a bounded 2 MiB request exceeds the
    configured pool and cannot reach its following effect.
 9. Initial memory/table sizes and multiple guest memories/tables must satisfy
    the pool's admission limits.

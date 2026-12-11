@@ -39,6 +39,108 @@ independent author journey and refresh source-bound qualification. That work
 is complete; its narrower interpretation does not exclude the current remaining
 EF work. It admitted no public contract or product Host.
 
+## Private catalog admission proposal, 2026-12-11
+
+**Stage: proposed additional package/profile admission; TEST source implemented.**
+The [OD-002 candidate](OD-002-catalog-security-and-offline-operational-parameters.md#executable-strict-expiry-candidate-2026-12-11)
+already implements deterministic authority routing and standard TUF verification
+for connected and strict-expiry offline readers. The catalog-to-OCI fixture joins
+real signed metadata to the existing independently installed artifact consumer.
+Final exact-source qualification remains pending. Moving that code into a
+supported package is a separate admission result, not another discovery spike.
+
+ADR-0003 assigns portable contracts, verification primitives and conformance to
+EF; ADR-0004 already decides exact/longest-namespace/explicit-default routing
+and no fallback. The current assignment authorizes implementation, correction
+and qualification of those mechanics. It does not reopen their accepted owners
+or require an approval for each adapter function.
+[ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
+admits exactly two named packages, so a supported additional boundary needs an
+explicit scoped admission successor. This proposed packet supplies that concrete
+choice without inventing an owner acceptance.
+
+### Proposed minimal owned surfaces
+
+| Boundary | Proposed package and role | Cohesive responsibility |
+| --- | --- | --- |
+| Portable catalog | `extension.catalog`, `@extension-foundation/catalog`, `packages/catalog`; `foundation-component`, feature `catalog-resolution` | Immutable query/source/release/snapshot/checkpoint facts, deterministic route selection, bounded payload admission and exact release selection |
+| Node catalog adapter | `extension.node-catalog`, `@extension-foundation/node-catalog`, `packages/node-catalog`; `integration-adapter`, feature `verified-catalog` | Official `tuf-js@6.0.3` reader, explicit bootstrap/cache binding, connected repository and strict-expiry signed-directory transport |
+
+Both are proposed ordinary libraries, private `0.0.0`, on the existing
+independent-replacement-or-release-lifecycle basis. The portable surface has no
+Node, TUF, artifact-loader, GM or product dependency. The Node package depends on
+the portable facts and the official verifier; TUF classes do not become portable
+public types. The outer consumer binds the selected repository, digest and
+publisher to artifact verification and its own current authority.
+
+The bounded contract to review is schema 1, one digest-pinned release per
+extension query, explicit immutable authority/namespace identities, distinct
+public moderation outcomes, a version-plus-content-digest checkpoint and closed
+refusals. It adds no SemVer solving or catalog search. The Host supplies an
+approved bootstrap root, protected serialized cache, checkpoint persistence and
+valid clock environment. Root thresholds are verified from trusted metadata,
+not chosen by this library. Strict expiry includes the offline reader; schema
+migration, grace, crash-atomic recovery and concurrent writers are not implied.
+
+The catalog owner retains canonical PostgreSQL state, publication/signing,
+custody, moderation and recovery policy. Products retain installation, grants
+and effects; GM and LMU retain their existing operation owners. No service,
+permission store, scheduler, SDK or new lifecycle/sandbox mechanism is proposed.
+
+### Concrete package alternatives and remaining cost
+
+| Option | Concrete result | Incremental P / T / D LOC | Engineer-days | U / N / C |
+| --- | --- | --- | --- | --- |
+| A: separate catalog and Node catalog, recommended | Two cohesive private packages with the strict connected/offline profile above; contribution-only consumers remain independent | 150–350 / 250–500 / 80–140 | 3–6 | 9 / 8 / 5 |
+| B: catalog feature in core plus Node catalog | Reuse the admitted core boundary for portable catalog facts; add one Node package; widen core's purpose, exports and qualification subject | 130–320 / 250–480 / 70–130 | 3–6 | 7 / 8 / 4 |
+| C: retain TEST-only catalog | Keep direct-digest artifact delivery and this source candidate; no supported catalog library | 0 / 0 / 20–60 | 0.5–1 | 5 / 8 within TEST scope / 2 |
+
+P is changed handwritten production, admission and integration code; T is package
+and installed-consumer qualification, reusing the current signed specimens; D
+is admission/profile documentation after this packet. Moving existing candidate
+lines is not new implementation. Estimates exclude generated scaffolds, locks,
+service/KMS infrastructure, deployment, GM/LMU and real product integrations.
+They assume one experienced engineer, existing tooling and focused review.
+U is confidence in fitness, N expected reliability within the stated scope,
+and C implementation/maintenance complexity, all out of ten; higher C is worse.
+These are judgments, not measured availability. LOC/time confidence is medium.
+Do not add alternatives or add these costs to the earlier pre-candidate routing
+and trust estimates. C does not complete reusable catalog delivery.
+
+A is recommended because catalog contracts and Node verification have distinct
+consumers and dependency lifecycles from contributions and artifact evaluation.
+Its strongest cost is two additional maintained release/admission boundaries.
+B saves a boundary but couples unrelated consumers to core release and export
+changes. Neither option may silently expand ADR-0016's exact package list.
+
+### Ordinary implementation after the scoped choice
+
+Use the existing `foundation.node-typescript-library-boundary@1` recipe and
+`foundation.node-typescript-pnpm-esm@1` profile from the qualified Foundation
+4.0.3 installation. The portable package uses
+`extension-foundation-library-boundary` with `tsconfig.json`; the Node package
+uses `extension-foundation-node-adapter` with `tsconfig.node-adapter.json`.
+Generate genuine current plans through the existing scaffold route. This profile
+needs no WASM asset recipe or new Foundation mechanism.
+
+The scoped successor records only the selected exact packages/features and
+strict trust/wire profile, preserving ADR-0016's private preparation, curated
+root exports, source boundaries and authentic admission obligations. After that
+decision, implement the owned surfaces, install actual packed archives in clean
+Node 24/26 consumers, and replay useful, refusing and orderly-restart cases
+through their public roots. Include all source/lock/toolchain/consumer/workflow
+inputs in qualification. A separate successful producer step and authenticated
+provider evidence must certify these packages' bytes; existing core/artifact
+receipts cannot certify them. Retain topology, strict declarations, required CI
+and independent protected-PR review.
+
+The material owner choice is A, B or continued TEST-only C and the exact strict
+profile admitted with it. Routine implementation of accepted mechanics needs no
+additional choice. Deployment custody, quorum, expiry/grace and recovery targets
+remain explicit owner policy under OD-002; they need not be globally selected to
+admit this bounded reader. No public npm release, stable SPI, product Host or
+production key topology is accepted by this document.
+
 ## Private artifact planner admission proposal, 2026-12-11
 
 **Stage: proposed, pending the applicable owner decision.** The existing

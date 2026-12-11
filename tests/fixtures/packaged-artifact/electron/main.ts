@@ -4,15 +4,13 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from "electron";
-import { createPublicationReceiver } from "./remote-consumer.js";
-import { inputs, userDataRoot } from "./inputs.js";
+import { createPublicationReceiver, type PublicationInputs } from "../remote-consumer.js";
 import type { PublicationChannel, PublicationReply, RefusalReason, RendererCall } from "./contracts.js";
 
 // Electron main is ordinary Node ESM under the external consumer's type:module.
 // Renderer sandbox/context checks follow the exact v45.5.0 security/ESM docs.
 app.enableSandbox();
 app.disableHardwareAcceleration();
-app.setPath("userData", userDataRoot);
 app.on("window-all-closed", () => { /* Close evidence is emitted before normal app.quit(). */ });
 
 const channel: PublicationChannel = "ef-qualification:publish";
@@ -46,7 +44,8 @@ async function renderer(window: BrowserWindow, call: RendererCall): Promise<unkn
   return result;
 }
 
-async function qualify(): Promise<void> {
+async function qualify(inputs: PublicationInputs, userDataRoot: string): Promise<void> {
+  app.setPath("userData", userDataRoot);
   assert.equal(process.platform, "linux");
   assert.equal(process.arch, "x64");
   assert.equal(process.versions.electron, "45.5.0");
@@ -158,9 +157,11 @@ async function qualify(): Promise<void> {
   app.quit();
 }
 
-try { await qualify(); }
-catch (error) {
-  console.error("EF_ELECTRON_FAILURE", error);
-  for (const window of BrowserWindow.getAllWindows()) window.destroy();
-  app.exit(1);
+export async function runElectronQualification(inputs: PublicationInputs, userDataRoot: string): Promise<void> {
+  try { await qualify(inputs, userDataRoot); }
+  catch (error) {
+    console.error("EF_ELECTRON_FAILURE", error);
+    for (const window of BrowserWindow.getAllWindows()) window.destroy();
+    app.exit(1);
+  }
 }

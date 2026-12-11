@@ -54,44 +54,53 @@ export async function qualifyElectronHost(
   const fixtures = join(repository, "tests", "fixtures", "packaged-artifact");
   const project = join(directory, "electron-host");
   const output = join(project, "output");
+  const desktop = join(project, "electron");
   const stagingRoot = join(temporary, "electron-staging");
   const userDataRoot = join(temporary, "electron-user-data");
   await mkdir(project);
+  await mkdir(desktop);
   await mkdir(stagingRoot);
   await mkdir(userDataRoot);
   for (const name of ["main.ts", "preload.cts", "renderer.ts", "contracts.ts"]) {
-    await copyFile(join(fixtures, "electron", name), join(project, name));
+    await copyFile(join(fixtures, "electron", name), join(desktop, name));
   }
   await copyFile(join(fixtures, "remote-consumer.ts"), join(project, "remote-consumer.ts"));
 
   // The scriptless dev package contributes its official declarations only.
   // Runtime executable selection is independently pinned and checked above.
   const typesRoot = join(repository, "node_modules", "electron");
-  const packageMetadata: unknown = JSON.parse(await readFile(join(typesRoot, "package.json"), "utf8"));
+  const declarationMetadata = await readFile(join(typesRoot, "package.json"));
+  const packageMetadata: unknown = JSON.parse(declarationMetadata.toString("utf8"));
   assert.ok(record(packageMetadata) && packageMetadata.version === electronRelease.version);
   const declarationBytes = await readFile(join(typesRoot, "electron.d.ts"));
-  await writeFile(join(project, "electron.d.ts"), declarationBytes);
+  const declarationsRoot = join(project, "electron-declarations");
+  await mkdir(declarationsRoot);
+  // Preserve Electron's original declaration package scope: its export assignments
+  // are CommonJS declarations even when the consuming main uses native Node ESM.
+  await writeFile(join(declarationsRoot, "package.json"), declarationMetadata);
+  await writeFile(join(declarationsRoot, "electron.d.ts"), declarationBytes);
 
   // The original packed campaign deliberately mutates its OCI executable blob.
   // Give this independently evaluated Desktop payload distinct immutable bytes.
   const good = await registry.publish("electron-host", source + "\n// Independent Electron main qualification payload.\n");
   const inputs = { tools: { oras: tools.oras, cosign: tools.cosign }, stagingRoot, good };
-  await writeFile(join(project, "inputs.ts"),
-    'import type { PublicationInputs } from "./remote-consumer.js";\nexport const inputs = ' +
-    JSON.stringify(inputs, null, 2) + " satisfies PublicationInputs;\nexport const userDataRoot = " +
-    JSON.stringify(userDataRoot) + ";\n");
+  await writeFile(join(project, "bootstrap.ts"),
+    'import { runElectronQualification } from "./electron/main.js";\n' +
+    'import type { PublicationInputs } from "./remote-consumer.js";\nconst inputs = ' +
+    JSON.stringify(inputs, null, 2) + " satisfies PublicationInputs;\n" +
+    "await runElectronQualification(inputs, " + JSON.stringify(userDataRoot) + ");\n");
 
   const strict = {
     target: "ES2024", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true,
-    skipLibCheck: false, noEmitOnError: true, outDir: "output",
+    skipLibCheck: false, noEmitOnError: true, rootDir: ".", outDir: "output",
   };
   await writeFile(join(project, "tsconfig.node.json"), JSON.stringify({
     compilerOptions: { ...strict, module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2024", "DOM"], types: ["node"] },
-    files: ["main.ts", "preload.cts", "contracts.ts", "remote-consumer.ts", "inputs.ts", "electron.d.ts"],
+    files: ["electron/main.ts", "electron/preload.cts", "electron/contracts.ts", "remote-consumer.ts", "bootstrap.ts", "electron-declarations/electron.d.ts"],
   }, null, 2));
   await writeFile(join(project, "tsconfig.renderer.json"), JSON.stringify({
     compilerOptions: { ...strict, module: "ESNext", moduleResolution: "Bundler", lib: ["ES2024", "DOM"], types: [] },
-    files: ["renderer.ts", "contracts.ts"],
+    files: ["electron/renderer.ts", "electron/contracts.ts"],
   }, null, 2));
   const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
   const compile = async (configuration: string) => {
@@ -102,17 +111,17 @@ export async function qualifyElectronHost(
   const nodeFiles = await compile("tsconfig.node.json");
   assert.ok(nodeFiles.some(file => file.startsWith(join(directory, "node_modules") + sep) &&
     file.includes("@extension-foundation") && file.endsWith("index.d.ts")), "Use the installed public package declarations");
-  assert.ok(nodeFiles.includes(join(project, "electron.d.ts")));
+  assert.ok(nodeFiles.includes(join(declarationsRoot, "electron.d.ts")));
   assert.ok(nodeFiles.every(file => !file.startsWith(join(repository, "packages") + sep)), "No producer package source or output alias");
   const rendererFiles = await compile("tsconfig.renderer.json");
   assert.ok(rendererFiles.every(file => !file.includes(sep + "@types" + sep + "node" + sep) && !file.endsWith("electron.d.ts")),
     "The DOM renderer must compile independently of Node and Electron ambient APIs");
-  await copyFile(join(fixtures, "electron", "index.html"), join(output, "index.html"));
-  const preload = await readFile(join(output, "preload.cjs"), "utf8");
+  await copyFile(join(fixtures, "electron", "index.html"), join(output, "electron", "index.html"));
+  const preload = await readFile(join(output, "electron", "preload.cjs"), "utf8");
   assert.deepEqual([...preload.matchAll(/\brequire\("([^"]+)"\)/gu)].map(match => match[1]), ["electron"],
     "Sandboxed preload can require only the Electron bridge, with all local contract imports erased");
 
-  const running = runFile(executable, [join(output, "main.js")],
+  const running = runFile(executable, [join(output, "bootstrap.js")],
     { cwd: project, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
   const childPid = running.child.pid;
   const execution = await running;
@@ -153,6 +162,7 @@ export async function qualifyElectronHost(
   assert.deepEqual(await readdir(stagingRoot), []);
   return {
     release: electronRelease, executableDigest, declarationsDigest: sha256(declarationBytes),
+    declarationPackageDigest: sha256(declarationMetadata),
     nodeCompilerInputs: nodeFiles.length, rendererCompilerInputs: rendererFiles.length,
     actualProcessExitVerified: true, emptyStagingVerified: true, observed,
   };

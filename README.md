@@ -107,6 +107,12 @@ pnpm check
 Engineering policy and deterministic checks come from the exact published
 `@agent-teams/engineering-foundation` development dependency.
 
+Finite external commands use [node-or-bun](https://github.com/agent-teams-ai/node-or-bun)
+with an explicitly selected adapter under the
+[shared process contract](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution).
+Keep native custody exceptions explicit at their existing owner; do not add a
+parallel command or lifecycle framework.
+
 Document discovery and create-only authoring use the canonical unified Docs
 Protocol profile at `architecture/foundation/docs-protocol.yaml`. Start with
 `pnpm docs:info`, then preview a new document with

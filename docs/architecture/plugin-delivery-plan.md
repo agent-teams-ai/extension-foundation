@@ -89,10 +89,10 @@ package admission and stable publication separate in every result.
 
 | Increment | Existing owner and allowed surface | Concrete next result and gate |
 | --- | --- | --- |
-| P1: authority selection | EF, ADR-0004; catalog qualification first | Exact-extension, longest-namespace and explicit-default routing with equal-specificity rejection; selected-source failure never falls back; no catalog server or product authority store |
-| P2: signed catalog trust | EF, OD-002; catalog qualification and researched decision | Qualify a selected established implementation against signed metadata, rotation, expiry, retained-version rollback and interrupted publication; caller owns trust state/custody; an experiment does not accept a production key/TTL/offline policy |
+| P1: authority selection | EF, ADR-0004; implemented TEST candidate | Exact/longest-namespace/explicit-default routing and no fallback are implemented; final exact-source qualification pending; proposed supported package route is in the catalog admission packet below |
+| P2: signed catalog trust | EF, OD-002; implemented TUF candidate | Connected and strict-expiry offline readers reuse official tuf-js; real signed rotation, restart/rollback, interrupted publication and catalog-to-OCI specimens exist; final source-bound evidence pending; no production custody or expiry default is inferred |
 | P3: registry transport | Existing node-artifact and artifact qualification | Real HTTPS and authentication on disposable Distribution with trusted temporary CA, wrong-CA/credentials rejection and cleanup; GHCR/Harbor remain separate interoperability targets until actually exercised |
-| P4: author/resolver delivery | EF, OD-003 and ADR-0016 successor preparation | Reuse the existing author journey and PubGrub implementation; specify supported contracts, WASM build/asset custody and installed-consumer proof; do not silently add a package to the two-package admission |
+| P4: author/resolver delivery | EF, OD-003 and ADR-0016 successor preparation | Preserve the existing cold-packed Node/Chromium PubGrub evidence; the remainder is a supported ordinary package and pinned WASM build/asset admission, not another solver or duplicate fixture |
 | P5: Browser/Desktop | EF artifact/contract adapters; existing execution owners | Select a concrete disposable profile and execute the installed behavior at its actual realm/privilege boundary; preserve existing target guards until corresponding native proof and admission exist |
 | P6: untrusted profile | Existing execution mechanism, EF admission adapter | Research and qualify one bounded candidate with actual denied effects, resource bounds and physical termination; no new sandbox, supervisor or lifecycle owner; a Worker or signature is insufficient |
 
@@ -128,12 +128,31 @@ owning campaign. Final delivery uses `pnpm check:changed`, `pnpm check:fast`,
 the complete CI/Docs Protocol gates and authenticated package admission against
 the current source inputs. Keep credentials outside source, logs and archives.
 
+### Catalog candidate and admission handoff
+
+The [OD-002 candidate record](../open-decisions/OD-002-catalog-security-and-offline-operational-parameters.md#executable-strict-expiry-candidate-2026-12-11)
+owns exact mechanism, state/clock limitations and offline semantics. The
+[OD-003 package packet](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md#private-catalog-admission-proposal-2026-12-11)
+compares separate catalog/Node catalog packages, core reuse and continued
+TEST-only delivery. The recommended strict connected/offline profile needs no
+catalog service, grant store, new supervisor or Foundation recipe.
+
+Ordinary routing, verification adapter fixes and E2E qualification are already
+authorized by this assignment. The material remaining choice is the exact
+additional private package/profile admission beyond ADR-0016's two boundaries.
+Future deployment key custody, quorum, TTL/grace and recovery policy remain with
+the catalog operator; choosing every deployment parameter is not a prerequisite
+for the bounded verifier. Preserve the distinction between source implemented,
+observed execution, package admission and stable publication.
+
 ### Remaining cost and evidence ledger
 
 The audit counted 981 nonblank implementation lines in the two admitted packages
 and 556 existing implementation lines in the PubGrub candidate. Moving those
-lines is not new implementation. The following are estimates of new/changed
-handwritten code, not quotas, net growth or measured readiness percentages.
+lines is not new implementation. The following table preserves the initial
+pre-implementation planning envelopes; it is not a current remaining-code count.
+These are estimates of new/changed handwritten code, not quotas, net growth or
+measured readiness percentages.
 
 | Bounded increment | Production/tooling LOC | Qualification LOC | Documentation LOC | Confidence |
 | --- | ---: | ---: | ---: | ---: |
@@ -144,8 +163,9 @@ handwritten code, not quotas, net growth or measured readiness percentages.
 | Optional supported resolver promotion | 80–200, plus existing code moved | 150–350 | 100–200 | 5/10 |
 | Browser/Desktop/untrusted adapters combined | 400–950 | 1,200–2,450 | 350–630 | 2–3/10 |
 
-The first five rows imply approximately 6–15 focused engineer-days with ready
-prerequisites; this is not a delivery promise. Expected reliability for each
+At that audit baseline, the first five rows implied approximately 6–15 focused
+engineer-days with ready prerequisites; this is not the current remaining-time
+estimate or a delivery promise. Expected reliability for each
 declared bounded mechanism is 7–8/10; complexity is 3–4/10 for routing/transport,
 5–6/10 for packaging/trust and 6–8/10 for execution-profile integration.
 These are judgments, not observed availability. Runtime/sandbox implementation,
@@ -153,11 +173,30 @@ catalog backend, deployment, owner decisions and real project adoption are not
 priced into adapter LOC. Native OS work can overlap Desktop work; do not add
 overlapping ranges into an exact whole-program total.
 
-Highest-risk unknowns are the new trust profile's persistent failure semantics,
-the official WASM package recipe and actual execution-owner guarantees. Their
-first falsifying cases are a retained-version rollback after restart, installing
-and executing the exact resolver archive without producer sources, and observing
-a denied effect plus physical stop at the selected execution boundary.
+**Updated catalog residual after the current TEST candidate:** the eight catalog
+files contain 880 physical source lines, including contracts, adapters, real
+signed fixtures and assertions. They are not 880 new lines still to write.
+Subject to option A in OD-003, the estimated additional work is:
+
+| Remaining catalog delivery | Production/admission/tooling LOC | Package/consumer qualification LOC | Documentation LOC | Engineer-days |
+| --- | ---: | ---: | ---: | ---: |
+| Strict portable catalog plus Node catalog admission | 150–350 | 250–500 | 80–140 | 3–6 |
+
+This estimate starts after the implemented candidate and this decision packet;
+simple source relocation and generated scaffolds/locks are excluded. Reuse the
+existing signed specimens and installed artifact join. The estimate includes
+public-root packaging, exact source/evidence binding and independently installed
+Node consumers; it excludes catalog backend/custody operations, GM/LMU and real
+products. Confidence is medium. Replace the original routing/trust budgets with
+this residual when planning that selected option; do not add them together.
+Until final exact-source CI passes, execution remains pending. An unknown test
+failure is a risk to diagnose, not a reason to budget redundant experiments.
+
+The remaining catalog admission falsifier is a clean installed public package
+that retains accepted metadata/checkpoint across restart and refuses an older
+signed catalog before artifact delegation. Reuse the existing specimen against
+the actual archive. The WASM package recipe and execution-owner guarantees
+retain their separate admission/evidence packets; do not repeat completed spikes.
 Record executed commands/source/artifact identities as each increment finishes.
 Rollback is a reviewed source revert with regenerated evidence; historical
 receipts are never edited to certify changed executable inputs.

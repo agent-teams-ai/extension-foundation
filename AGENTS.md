@@ -153,6 +153,15 @@ Follow the repository's [agent review and reviewer-assignment policy](.github/ag
 
 ## Engineering Workflow
 
+For new or materially changed maintained JS/TS finite external commands, use
+[node-or-bun](https://github.com/agent-teams-ai/node-or-bun) directly or an
+existing qualified runner that delegates to it. Select Node or Bun explicitly
+at the existing entrypoint; do not add runtime detection or another generic
+runner. Develop reusable gaps upstream, record concrete specialized exceptions
+in the owning plan/review, and preserve unrelated working call sites. Follow
+the [process execution rule](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution)
+for the supported contract and qualification.
+
 Engineering Foundation is an exact development dependency and must never enter
 production dependencies. The supported tooling runtimes are Node 24.22.1 or newer
 within Node 24, and Node 26.12.1 or newer within Node 26, with Node 26.12.1 as the default. Run `pnpm tooling:qualified:check` before
