@@ -9,7 +9,7 @@ domain language, feature-owned extension points, authority, state, and host.
 
 Start with the [Plugin Delivery Plan](docs/architecture/plugin-delivery-plan.md)
 for the plugin-specific contracts, owners and qualification still needed.
-The [current plugin-only E2E scope](docs/architecture/plugin-delivery-plan.md#plugin-only-e2e-completion-2026-12-11)
+The [current plugin foundation continuation](docs/architecture/plugin-delivery-plan.md#plugin-foundation-continuation-2026-12-11)
 uses independently installed test consumers; real product integration and module
 implementation are separate work streams. The
 [current system map](docs/architecture/live-extension-system-map.md) connects
@@ -34,21 +34,29 @@ The current implementation/adoption status remains explicit below.
 
 ## Status
 
-Two private `0.0.0` package implementations are now materialized under
-[ADR-0016](docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md):
+Five private `0.0.0` package implementations are materialized under
+[ADR-0016](docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
+and its scoped package-set successor
+[ADR-0017](docs/decisions/0017-private-catalog-and-artifact-planner-packages.md):
 
 | Package | Responsibility | Public usage and executable examples |
 | --- | --- | --- |
 | `@extension-foundation/core` | Owner-defined contribution contracts, exact revisions, explicit omissions and bounded inert metadata | [Core guide](packages/core/README.md), [two installed consumers](tests/packaged-core.test.ts) |
 | `@extension-foundation/node-artifact` | Digest-pinned OCI retrieval, direct-key Cosign verification, captured bundle evaluation and a typed Host binding | [Node artifact guide](packages/node-artifact/README.md), [real native campaign](tests/qualification/artifact/packed.qualification.ts) |
+| `@extension-foundation/catalog` | Portable authority routing, closed catalog snapshots, rollback checks and release selection | [Catalog guide](packages/catalog/README.md), [installed catalog consumers](tests/qualification/catalog/packed.qualification.ts) |
+| `@extension-foundation/node-catalog` | Official TUF verification with strict connected and offline expiry | [Node catalog guide](packages/node-catalog/README.md), [signed trust campaign](tests/qualification/catalog-trust.test.ts) |
+| `@extension-foundation/artifact-planner` | Bounded artifact dependency planning through an explicit caller-owned WASM instance | [Planner guide](packages/artifact-planner/README.md), [installed Node and Chromium consumers](fixtures/pubgrub-wasm-spike/ts/qualify.ts) |
 
-These remain provisional private libraries. The [2026-12-04 qualification successor](docs/research/packaged-foundation-qualification-2026-11-26.md#2026-12-04-successor-package-qualification--exact-refreshed-source)
-records successful frozen installation, independent core consumers, native signed
-OCI qualification, the same-artifact LMU consumer runtime and fresh authenticated
-package-admission receipts on the reconciled source. This is ordinary-library
-admission only: it does not admit a public plugin SPI or production Host, and it
-does not prove product authorization or hostile-code containment. Public npm
-publication remains deferred.
+These remain provisional private libraries. The
+[package admission records](architecture/package-admissions) and completed
+source-bound provider checks establish each candidate's admission. The
+[2026-12-04 qualification successor](docs/research/packaged-foundation-qualification-2026-11-26.md#2026-12-04-successor-package-qualification--exact-refreshed-source)
+retains the original pair's frozen-install, independent-consumer and signed-OCI
+evidence; it cannot qualify the three additional identities. Their installed
+campaigns cover strict catalog trust, the planner's actual WASM and a joined
+catalog-to-planner-to-artifact operation in disposable consumers. Ordinary-library
+admission does not admit a public plugin SPI or production Host, or prove product
+authorization or hostile-code containment. Public npm publication remains deferred.
 
 Production Host admission, durable installation/grants, stable public SPI and
 hostile-code containment retain the existing owner gates. The
@@ -106,6 +114,12 @@ pnpm check
 
 Engineering policy and deterministic checks come from the exact published
 `@agent-teams/engineering-foundation` development dependency.
+
+Finite external commands use [node-or-bun](https://github.com/agent-teams-ai/node-or-bun)
+with an explicitly selected adapter under the
+[shared process contract](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution).
+Keep native custody exceptions explicit at their existing owner; do not add a
+parallel command or lifecycle framework.
 
 Document discovery and create-only authoring use the canonical unified Docs
 Protocol profile at `architecture/foundation/docs-protocol.yaml`. Start with

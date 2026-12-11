@@ -10,18 +10,16 @@ import { createRegistryFixture, type SignedFixture } from "./registry-fixture.ts
 import { installConsumer } from "./install-consumer.ts";
 import { qualifyContentTransfer } from "./content-transfer.ts";
 import { qualifyIndependentAuthor } from "./author-host.ts";
+import { qualifyAuthenticatedRegistry } from "./authenticated-registry.ts";
+import { qualifyCatalogArtifact } from "./catalog-artifact.ts";
+import { qualifyElectronHost } from "./electron-host.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
+import { publicationSource as source } from "./publication-source.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const source = `\uFEFF// Original UTF-8: Привет Мир 🚀
-globalThis.efArtifactWitness.evaluations++;
-export function publish(title) {
-  globalThis.efArtifactWitness.effects++;
-  return { title, slug: title.toLowerCase().replaceAll(" ", "-") };
-}
-`;
+
 
 async function pnpm(args: readonly string[], cwd: string): Promise<void> {
   // The Node 24 consumer installs the retained Node 26 producer archive
@@ -196,6 +194,14 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
     await assert.rejects(runFile(execPath, ["--input-type=module", "-e", `await import("@extension-foundation/node-artifact/${path}");`],
       { cwd: directory, timeout: 30_000, maxBuffer: 1024 * 1024 }),
     (error: unknown) => error instanceof Error && "stderr" in error && typeof error.stderr === "string" && error.stderr.includes("ERR_PACKAGE_PATH_NOT_EXPORTED"));
+  }
+  const authenticatedRegistry = await qualifyAuthenticatedRegistry(repository, temporary, directory, tools, source);
+  context.diagnostic(`authenticated registry ${JSON.stringify(authenticatedRegistry)}`);
+  const catalogArtifact = await qualifyCatalogArtifact(repository, temporary, registry, tools, source, archive, types.version, pnpm);
+  context.diagnostic(`signed catalog to installed artifact ${JSON.stringify(catalogArtifact)}`);
+  if (env.EF_QUALIFY_ELECTRON === "1") {
+    const desktop = await qualifyElectronHost(repository, temporary, directory, registry, tools, source);
+    context.diagnostic(`Electron installed artifact consumer ${JSON.stringify(desktop)}`);
   }
   const retainedCore = inputArchive === undefined ? undefined : join(dirname(inputArchive), "extension-foundation-core-0.0.0.tgz");
   const authorJourney = await qualifyIndependentAuthor(repository, temporary, registry, pnpm, archive, types.version, tools, retainedCore);

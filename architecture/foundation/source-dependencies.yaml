@@ -7,6 +7,9 @@ packageRoots:
   - packages/core
   - packages/node-artifact
   - fixtures/pubgrub-wasm-spike
+  - packages/catalog
+  - packages/node-catalog
+  - packages/artifact-planner
 rootPackage: true
 governedRoots:
   - architecture/checks
@@ -19,6 +22,13 @@ governedRoots:
   - packages/node-artifact/src
   - packages/node-artifact/test
   - packages/node-artifact/qualification
+  - packages/catalog/src
+  - packages/catalog/test
+  - packages/node-catalog/src
+  - packages/node-catalog/test
+  - packages/artifact-planner/src
+  - packages/artifact-planner/test
+  - packages/artifact-planner/tooling
 boundaries:
   - id: repository.architecture-checks
     dependencyMode: development
@@ -189,9 +199,10 @@ boundaries:
     roots:
       - fixtures/pubgrub-wasm-spike/ts
     entrypoints:
-      - fixtures/pubgrub-wasm-spike/ts/index.ts
+      - fixtures/pubgrub-wasm-spike/ts/qualify.ts
     allow:
-      boundaries: []
+      boundaries:
+        - package.extension.artifact-planner
       builtins:
         - node:assert/strict
         - node:crypto
@@ -203,18 +214,40 @@ boundaries:
         - node:url
         - node:worker_threads
         - node:zlib
+        - node:module
       packages:
         - esbuild
         - node-or-bun
         - playwright
         - semver
+        - yaml
+        - "@extension-foundation/artifact-planner"
       runtimeReferences: []
-    packageExports:
-      - .
-      - ./solver.wasm
   - id: repository.tests
     dependencyMode: development
     roots:
+      - tests/plugin-qualification-selection.test.ts
+      - tests/qualification/artifact/registry-tls.ts
+      - tests/qualification/artifact/native-tools.test.ts
+      - tests/qualification/artifact/finite-command-fixture.ts
+      - tests/qualification/artifact/ghcr-package.ts
+      - tests/qualification/artifact/harbor-install.ts
+      - tests/qualification/artifact/harbor-http.ts
+      - tests/qualification/artifact/harbor-registry.ts
+      - tests/qualification/artifact/electron-host.ts
+      - tests/qualification/catalog
+      - tests/qualification/catalog-trust.test.ts
+      - tests/qualification/extism
+      - tests/qualification/extism-profile.test.ts
+      - tests/qualification/artifact/registry-https.ts
+      - tests/qualification/artifact/authenticated-registry.ts
+      - tests/qualification/artifact/catalog-artifact.ts
+      - tests/qualification/artifact/artifact-publication.ts
+      - tests/qualification/artifact/remote-registry.ts
+      - tests/qualification/artifact/ghcr-registry.ts
+      - tests/qualification/artifact/registry.qualification.ts
+      - tests/qualification/artifact/cleanup-ghcr.ts
+      - tests/qualification/artifact/publication-source.ts
       - tests/architecture-topology.test.mjs
       - tests/docs-protocol-qualification.test.mjs
       - tests/document-authoring.test.mjs
@@ -268,7 +301,11 @@ boundaries:
       - tests/fixtures/packaged-artifact
       - tests/admission-evidence-repository.test.ts
       - tests/source-boundary-fixture.ts
+      - tests/fixtures/packaged-catalog
     entrypoints:
+      - tests/plugin-qualification-selection.test.ts
+      - tests/qualification/catalog-trust.test.ts
+      - tests/qualification/extism-profile.test.ts
       - tests/architecture-topology.test.mjs
       - tests/docs-protocol-qualification.test.mjs
       - tests/document-authoring.test.mjs
@@ -298,6 +335,7 @@ boundaries:
       - tests/source-boundary-fixture.ts
     allow:
       boundaries:
+        - repository.plugin-qualification
         - repository.architecture-checks
         - repository.package-policy
         - repository.package-policy-sources
@@ -309,10 +347,19 @@ boundaries:
         - package.extension.core
         - package.extension.node-artifact
         - repository.scaffold-preparation
+        - package.extension.catalog
+        - package.extension.node-catalog
+        - package.extension.artifact-planner
       packages:
+        - "@agent-teams/ci-input-proof"
+        - node-or-bun
+        - "@tufjs/canonical-json"
+        - "@tufjs/models"
+        - tuf-js
         - "@dagrejs/graphlib"
         - "@deepseek-ai/cordis"
         - "@extism/extism"
+        - electron
         - "@agent-teams/docs-protocol"
         - "@agent-teams/engineering-foundation"
         - fast-check
@@ -321,6 +368,9 @@ boundaries:
         - "@extension-foundation/core"
         - "@extension-foundation/node-artifact"
         - oxc-parser
+        - "@extension-foundation/catalog"
+        - "@extension-foundation/node-catalog"
+        - "@extension-foundation/artifact-planner"
       builtins:
         - node:assert/strict
         - node:child_process
@@ -329,6 +379,7 @@ boundaries:
         - node:fs
         - node:fs/promises
         - node:http
+        - node:https
         - node:net
         - node:os
         - node:path
@@ -339,6 +390,7 @@ boundaries:
         - node:util
         - node:worker_threads
         - node:process
+        - node:module
       runtimeReferences: []
   - id: repository.artifact-content-recipient
     dependencyMode: development
@@ -544,4 +596,168 @@ boundaries:
       builtins:
         - node:fs/promises
         - node:path
+      runtimeReferences: []
+  - id: repository.plugin-qualification
+    dependencyMode: development
+    roots:
+      - architecture/checks/plugin-qualification
+    entrypoints:
+      - architecture/checks/plugin-qualification/selection.ts
+      - architecture/checks/plugin-qualification/select.ts
+    allow:
+      boundaries:
+        - repository.admission-evidence
+      packages:
+        - "@agent-teams/ci-input-proof"
+        - node-or-bun
+      builtins:
+        - node:fs
+        - node:path
+        - node:url
+      runtimeReferences: []
+  - id: package.extension.catalog
+    dependencyMode: runtime
+    roots:
+      - packages/catalog/src/index.ts
+    entrypoints:
+      - packages/catalog/src/index.ts
+    allow:
+      boundaries:
+        - package.extension.catalog.feature.catalog-resolution
+      packages: []
+      builtins: []
+      runtimeReferences: []
+    packageExports:
+      - .
+  - id: package.extension.catalog.feature.catalog-resolution
+    dependencyMode: runtime
+    roots:
+      - packages/catalog/src/features/catalog-resolution
+    entrypoints:
+      - packages/catalog/src/features/catalog-resolution/index.ts
+    allow:
+      boundaries: []
+      packages: []
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.catalog.feature.catalog-resolution.test
+    dependencyMode: development
+    roots:
+      - packages/catalog/test/features/catalog-resolution
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.catalog.feature.catalog-resolution
+      packages: []
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
+  - id: package.extension.node-catalog
+    dependencyMode: runtime
+    roots:
+      - packages/node-catalog/src/index.ts
+    entrypoints:
+      - packages/node-catalog/src/index.ts
+    allow:
+      boundaries:
+        - package.extension.node-catalog.feature.verified-catalog
+      packages: []
+      builtins: []
+      runtimeReferences: []
+    packageExports:
+      - .
+  - id: package.extension.node-catalog.feature.verified-catalog
+    dependencyMode: runtime
+    roots:
+      - packages/node-catalog/src/features/verified-catalog
+    entrypoints:
+      - packages/node-catalog/src/features/verified-catalog/index.ts
+    allow:
+      boundaries:
+        - package.extension.catalog
+      packages:
+        - "@extension-foundation/catalog"
+        - tuf-js
+      builtins:
+        - node:crypto
+        - node:fs
+        - node:os
+        - node:path
+      runtimeReferences: []
+  - id: package.extension.node-catalog.feature.verified-catalog.test
+    dependencyMode: development
+    roots:
+      - packages/node-catalog/test/features/verified-catalog
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.node-catalog.feature.verified-catalog
+        - package.extension.catalog
+      packages:
+        - "@extension-foundation/catalog"
+      builtins:
+        - node:assert/strict
+        - node:test
+        - node:crypto
+        - node:fs
+        - node:os
+        - node:path
+      runtimeReferences: []
+  - id: package.extension.artifact-planner
+    dependencyMode: runtime
+    roots:
+      - packages/artifact-planner/src/index.ts
+    entrypoints:
+      - packages/artifact-planner/src/index.ts
+    allow:
+      boundaries:
+        - package.extension.artifact-planner.feature.artifact-planning
+      packages: []
+      builtins: []
+      runtimeReferences: []
+    packageExports:
+      - .
+      - ./solver.wasm
+  - id: package.extension.artifact-planner.feature.artifact-planning
+    dependencyMode: runtime
+    roots:
+      - packages/artifact-planner/src/features/artifact-planning
+    entrypoints:
+      - packages/artifact-planner/src/features/artifact-planning/index.ts
+    allow:
+      boundaries: []
+      packages:
+        - semver
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.artifact-planner.feature.artifact-planning.test
+    dependencyMode: development
+    roots:
+      - packages/artifact-planner/test/features/artifact-planning
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.artifact-planner.feature.artifact-planning
+      packages: []
+      builtins:
+        - node:assert/strict
+        - node:test
+        - node:fs/promises
+      runtimeReferences: []
+  - id: repository.artifact-planner-build
+    dependencyMode: development
+    roots:
+      - packages/artifact-planner/tooling
+    entrypoints:
+      - packages/artifact-planner/tooling/build.ts
+    allow:
+      boundaries: []
+      packages:
+        - node-or-bun
+        - esbuild
+      builtins:
+        - node:fs/promises
+        - node:path
+        - node:url
       runtimeReferences: []

@@ -1,0 +1,23 @@
+{
+  "admission_basis": "independent-replacement-or-release-lifecycle",
+  "schema_version": 4,
+  "conformance_version": "0.1.0",
+  "consumer_evidence": [
+    {
+      "conformance_result": "passed",
+      "consumer_id": "qualification.node-chromium-artifact-planner",
+      "consumer_repository": "agent-teams-ai/extension-foundation",
+      "evidence_kind": "independent-conformance",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/150279109336/steps/24/logs#sha256=0dddbc151ca48a11757fc40bd2e6a039d67f076503fda60e28376f559de5ea31",
+      "implementation_id": "extension.artifact-planner.artifact-planning",
+      "source_revision": "109944493daccf6e414320e874abfb72cf41f482"
+    }
+  ],
+  "extraction_decision": "ADR-0017",
+  "neutrality_claim": "Portable ordinary library that plans inert authenticated release facts under one versioned finite artifact-selection policy. The Host supplies the same-package WASM resource, captured manifests, current revision and allowed changes, and owns Worker lifetime and effect authority. The package does not install, grant, activate, own state or duplicate Get Modular composition or Live Module Updates.",
+  "owner_repository": "agent-teams-ai/extension-foundation",
+  "package_id": "extension.artifact-planner",
+  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0017, with an independent replacement or release lifecycle. Public npm publication, a stable public SPI and real product integration remain outside this admission; any later publication must reverify immutable package evidence through the applicable gate.",
+  "semantic_classification": "ordinary-library",
+  "semantic_extraction_decision": "not-applicable"
+}

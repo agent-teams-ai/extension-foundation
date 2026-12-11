@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { digestSourceInputs, readSourceInputs, sha256 } from "../architecture/checks/admission-evidence/index.ts";
-import { qualificationSourceInputs } from "../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualificationPackages, qualificationSourceInputs } from "../architecture/checks/admission-evidence/qualification-profile.ts";
 
 test("closed source inventory includes real files and detects additions/content changes while excluding receipt-only docs", async () => {
   const root = await mkdtemp(join(tmpdir(), "ef-admission-inputs-"));
@@ -30,7 +30,7 @@ test("closed source inventory includes real files and detects additions/content 
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("qualification evidence changes when any executed toy package input changes", async () => {
+test("qualification evidence binds package, Rust build and installed consumer inputs", async () => {
   const root = await mkdtemp(join(tmpdir(), "ef-qualification-inputs-"));
   try {
     for (const path of qualificationSourceInputs.roots) {
@@ -40,19 +40,35 @@ test("qualification evidence changes when any executed toy package input changes
       await mkdir(dirname(join(root, path)), { recursive: true });
       await writeFile(join(root, path), "unchanged qualification input\n");
     }
-    const fixture = join(root, "fixtures/qualification-toy-package");
-    await mkdir(fixture, { recursive: true });
-    const original = "qualified toy package input\n";
-    const names = ["index.js", "index.d.ts", "package.json"];
-    for (const name of names) await writeFile(join(fixture, name), original);
+    const original = "qualified package input\n";
+    const paths = ["fixtures/qualification-toy-package/index.js", "fixtures/qualification-toy-package/index.d.ts",
+      "fixtures/qualification-toy-package/package.json", "packages/catalog/src/index.ts", "packages/node-catalog/src/index.ts",
+      "packages/artifact-planner/solver/src/lib.rs", "packages/artifact-planner/solver/Cargo.lock",
+      "packages/artifact-planner/solver/LICENSE.pubgrub", "packages/artifact-planner/tooling/build.ts",
+      "fixtures/pubgrub-wasm-spike/ts/qualify.ts", "fixtures/pubgrub-wasm-spike/package.json",
+      "pnpm-lock.yaml", "pnpm-workspace.yaml"];
+    for (const path of paths) {
+      await mkdir(dirname(join(root, path)), { recursive: true });
+      await writeFile(join(root, path), original);
+    }
     const provedInputs = digestSourceInputs(await readSourceInputs(root, qualificationSourceInputs));
-    for (const name of names) {
-      await writeFile(join(fixture, name), "changed toy package input\n");
+    const planner = qualificationPackages.find(value => value.packageId === "extension.artifact-planner");
+    assert.ok(planner);
+    const plannerInputs = digestSourceInputs(await readSourceInputs(root, planner.conformanceInputs));
+    for (const path of paths) {
+      await writeFile(join(root, path), "changed package input\n");
       assert.notEqual(digestSourceInputs(await readSourceInputs(root, qualificationSourceInputs)), provedInputs,
-        `${name} changes must invalidate the previously qualified source digest`);
-      await writeFile(join(fixture, name), original);
+        `${path} changes must invalidate the previously qualified source digest`);
+      if (path === "pnpm-lock.yaml" || path === "pnpm-workspace.yaml" || path === "fixtures/pubgrub-wasm-spike/package.json") {
+        assert.notEqual(digestSourceInputs(await readSourceInputs(root, planner.conformanceInputs)), plannerInputs,
+          `${path} changes must invalidate the planner's installed-consumer proof`);
+      }
+      await writeFile(join(root, path), original);
     }
     assert.equal(digestSourceInputs(await readSourceInputs(root, qualificationSourceInputs)), provedInputs);
+    await writeFile(join(root, "packages/artifact-planner/tooling/extra.ts"), "new build input\n");
+    assert.notEqual(digestSourceInputs(await readSourceInputs(root, qualificationSourceInputs)), provedInputs,
+      "new build source files must invalidate the previously qualified source digest");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

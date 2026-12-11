@@ -18,19 +18,222 @@ related:
 <!-- cspell:words PubGrub -->
 
 For current work selection, use the delivery plan's
-[plugin-only E2E completion](../architecture/plugin-delivery-plan.md#plugin-only-e2e-completion-2026-12-11).
+[plugin foundation continuation](../architecture/plugin-delivery-plan.md#plugin-foundation-continuation-2026-12-11).
 The dated entries below preserve their decision and evidence scope. Resolve an
 assigned choice at its actual owner and link an existing accepted resolution
 instead of treating older open wording as a new decision request. The plan's
 [six boundaries before wider authoring](../architecture/plugin-delivery-plan.md#scale-pre-mortem-and-earliest-irreversible-boundaries)
 organize the next scoped packet; they do not adopt a public API or supersede an ADR.
 
-**Scope clarification, 2026-12-11:** finish the EF private packaged plugin E2E
-and detail its plans, without real product integration. Another agent owns
-module implementation. Reuse the shipped exact tuple matcher in the existing
-signed independent author journey, refresh source-bound qualification, and
-retain the current package/public-SPI distinction. This changes work selection;
-it neither changes accepted ADRs nor admits a public contract or product Host.
+**Current continuation, 2026-12-11:** after the completion audit, the owner
+explicitly requested the remaining plugin foundation work, including research
+and detailed plans, without integration into real projects. Another agent owns
+module implementation. The completed private author journey in #86 is one
+finished profile, not the full assignment. The current plan includes catalog
+authority/trust, registry interoperability, author/resolver delivery and selected
+Browser/Desktop/untrusted qualification. Accepted ownership, package admission
+and stable-publication gates remain in force.
+
+**Historical PR #86 scope:** reuse the shipped exact tuple matcher in the signed
+independent author journey and refresh source-bound qualification. That work
+is complete; its narrower interpretation does not exclude the current remaining
+EF work. It admitted no public contract or product Host.
+
+## Accepted private catalog and planner route, 2026-12-11
+
+The owner explicitly selected catalog option A and delegated the planner route
+to the implementing agent. [ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md)
+authorizes exactly the two catalog packages and the private artifact planner.
+The planner uses option A: the unchanged official ordinary Foundation plan plus
+an exact package-local WASM asset/build/compiler delta. This reuses the existing
+qualified engine without introducing a generic generator or waiting for a new
+upstream Foundation release. The portable catalog has no runtime dependency; the
+planner declares its exact SemVer dependency and verifies the installed closure.
+
+The following alternatives and costs are retained as the decision record. They
+are no longer a request for an owner choice about these three package identities.
+Source implementation, genuine archive qualification and protected delivery
+remain separate from owner authorization. No real product, catalog service,
+GM/LMU implementation, production runtime or stable public SPI is admitted here.
+
+## Private catalog admission proposal, 2026-12-11
+
+**Stage: proposed additional package/profile admission; TEST candidate qualified.**
+The [OD-002 candidate](OD-002-catalog-security-and-offline-operational-parameters.md#executable-strict-expiry-candidate-2026-12-11)
+already implements deterministic authority routing and standard TUF verification
+for connected and strict-expiry offline readers. The catalog-to-OCI fixture joins
+real signed metadata to the existing independently installed artifact consumer.
+The [source-bound checkpoint](../architecture/plugin-delivery-plan.md#executed-candidate-checkpoint-2026-12-11)
+records successful catalog and installed-artifact jobs on `7b00f34b`. Moving that
+code into a supported package is a separate admission result, not another
+discovery spike.
+
+ADR-0003 assigns portable contracts, verification primitives and conformance to
+EF; ADR-0004 already decides exact/longest-namespace/explicit-default routing
+and no fallback. The current assignment authorizes implementation, correction
+and qualification of those mechanics. It does not reopen their accepted owners
+or require an approval for each adapter function.
+[ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
+admits exactly two named packages, so a supported additional boundary needs an
+explicit scoped admission successor. This proposed packet supplies that concrete
+choice without inventing an owner acceptance.
+
+### Proposed minimal owned surfaces
+
+| Boundary | Proposed package and role | Cohesive responsibility |
+| --- | --- | --- |
+| Portable catalog | `extension.catalog`, `@extension-foundation/catalog`, `packages/catalog`; `foundation-component`, feature `catalog-resolution` | Immutable query/source/release/snapshot/checkpoint facts, deterministic route selection, bounded payload admission and exact release selection |
+| Node catalog adapter | `extension.node-catalog`, `@extension-foundation/node-catalog`, `packages/node-catalog`; `integration-adapter`, feature `verified-catalog` | Official `tuf-js@6.0.3` reader, explicit bootstrap/cache binding, connected repository and strict-expiry signed-directory transport |
+
+Both are proposed ordinary libraries, private `0.0.0`, on the existing
+independent-replacement-or-release-lifecycle basis. The portable surface has no
+Node, TUF, artifact-loader, GM or product dependency. The Node package depends on
+the portable facts and the official verifier; TUF classes do not become portable
+public types. The outer consumer binds the selected repository, digest and
+publisher to artifact verification and its own current authority.
+
+The bounded contract to review is schema 1, one digest-pinned release per
+extension query, explicit immutable authority/namespace identities, distinct
+public moderation outcomes, a version-plus-content-digest checkpoint and closed
+refusals. It adds no SemVer solving or catalog search. The Host supplies an
+approved bootstrap root, protected serialized cache, checkpoint persistence and
+valid clock environment. Root thresholds are verified from trusted metadata,
+not chosen by this library. Strict expiry includes the offline reader; schema
+migration, grace, crash-atomic recovery and concurrent writers are not implied.
+
+The catalog owner retains canonical PostgreSQL state, publication/signing,
+custody, moderation and recovery policy. Products retain installation, grants
+and effects; GM and LMU retain their existing operation owners. No service,
+permission store, scheduler, SDK or new lifecycle/sandbox mechanism is proposed.
+
+### Concrete package alternatives and remaining cost
+
+| Option | Concrete result | Incremental P / T / D LOC | Engineer-days | U / N / C |
+| --- | --- | --- | --- | --- |
+| A: separate catalog and Node catalog, recommended | Two cohesive private packages with the strict connected/offline profile above; contribution-only consumers remain independent | 150–350 / 250–500 / 80–140 | 3–6 | 9 / 8 / 5 |
+| B: catalog feature in core plus Node catalog | Reuse the admitted core boundary for portable catalog facts; add one Node package; widen core's purpose, exports and qualification subject | 130–320 / 250–480 / 70–130 | 3–6 | 7 / 8 / 4 |
+| C: retain TEST-only catalog | Keep direct-digest artifact delivery and this source candidate; no supported catalog library | 0 / 0 / 20–60 | 0.5–1 | 5 / 8 within TEST scope / 2 |
+
+P is changed handwritten production, admission and integration code; T is package
+and installed-consumer qualification, reusing the current signed specimens; D
+is admission/profile documentation after this packet. Moving existing candidate
+lines is not new implementation. Estimates exclude generated scaffolds, locks,
+service/KMS infrastructure, deployment, GM/LMU and real product integrations.
+They assume one experienced engineer, existing tooling and focused review.
+U is confidence in fitness, N expected reliability within the stated scope,
+and C implementation/maintenance complexity, all out of ten; higher C is worse.
+These are judgments, not measured availability. LOC/time confidence is medium.
+Do not add alternatives or add these costs to the earlier pre-candidate routing
+and trust estimates. C does not complete reusable catalog delivery.
+
+A is recommended because catalog contracts and Node verification have distinct
+consumers and dependency lifecycles from contributions and artifact evaluation.
+Its strongest cost is two additional maintained release/admission boundaries.
+B saves a boundary but couples unrelated consumers to core release and export
+changes. Neither option may silently expand ADR-0016's exact package list.
+
+### Ordinary implementation after the scoped choice
+
+Use the existing `foundation.node-typescript-library-boundary@1` recipe and
+`foundation.node-typescript-pnpm-esm@1` profile from the qualified Foundation
+4.0.3 installation. The portable package uses
+`extension-foundation-library-boundary` with `tsconfig.json`; the Node package
+uses `extension-foundation-node-adapter` with `tsconfig.node-adapter.json`.
+Generate genuine current plans through the existing scaffold route. This profile
+needs no WASM asset recipe or new Foundation mechanism.
+
+The scoped successor records only the selected exact packages/features and
+strict trust/wire profile, preserving ADR-0016's private preparation, curated
+root exports, source boundaries and authentic admission obligations. After that
+decision, implement the owned surfaces, install actual packed archives in clean
+Node 24/26 consumers, and replay useful, refusing and orderly-restart cases
+through their public roots. Include all source/lock/toolchain/consumer/workflow
+inputs in qualification. A separate successful producer step and authenticated
+provider evidence must certify these packages' bytes; existing core/artifact
+receipts cannot certify them. Retain topology, strict declarations, required CI
+and independent protected-PR review.
+
+The material owner choice is A, B or continued TEST-only C and the exact strict
+profile admitted with it. Routine implementation of accepted mechanics needs no
+additional choice. Deployment custody, quorum, expiry/grace and recovery targets
+remain explicit owner policy under OD-002; they need not be globally selected to
+admit this bounded reader. No public npm release, stable SPI, product Host or
+production key topology is accepted by this document.
+
+## Private artifact planner admission proposal, 2026-12-11
+
+**Stage: proposed, pending the applicable owner decision.** The existing
+PubGrub/WASM implementation already has independently installed Node/Chromium
+qualification. It remains a TEST dependency under
+[ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md),
+which admits exactly two other packages. Moving its source is not a new solver
+implementation and does not automatically admit its package or build profile.
+
+The proposed additional boundary is package ID `extension.artifact-planner`,
+package name `@extension-foundation/artifact-planner`, path
+`packages/artifact-planner`, feature `artifact-planning`, ordinary-library,
+private version `0.0.0`. Its admission basis is an independent replacement or
+release lifecycle. It turns finite authenticated release metadata into an exact
+artifact lock or an explicit bounded refusal. It owns no network, installation,
+grants, artifact evaluation, GM composition or LMU operation.
+
+Keep solver ranks and engine details private. The proposed root exposes an inert
+`createArtifactPlanner(wasmBytes)` constructor, a planner operation, release
+manifest decoding and the corresponding metadata/result types. Construction
+explicitly compiles caller-supplied WASM bytes. A provisional policy identity
+binds the lock semantics; unknown policy/version refuses rather than guessing
+migration. This is not a stable extension SPI or a new universal SDK.
+
+### Concrete build and admission alternatives
+
+| Option | Concrete scope | Incremental P / T LOC | Engineer-days | Reliability / confidence / complexity |
+| --- | --- | --- | --- | --- |
+| A: exact package-local asset profile, recommended conditionally | Apply the unchanged official scaffold, then an explicitly admitted final manifest/build delta for this one package; preserve ordinary TypeScript package rules elsewhere | 80–200 runtime plus 100–220 build/admission; 150–300 tests | 3–6 | 8 / 8 / 6 |
+| B: qualified upstream scaffold recipe successor | Add the necessary asset/build capability at the existing Foundation owner, qualify and adopt its release, then use it for this package | 200–450 upstream/integration; 250–500 tests, excluding existing solver | 4–8 | 8 / 7 / 7 |
+| C: retain direct-digest delivery and TEST-only resolver | No admitted resolver package; preserve current exact artifact route and candidly leave dependency-planner delivery open | 0 runtime; 40–100 tests only if a newly exposed gap needs them | 0.5–1 | 8 within the narrower route / 5 / 2 |
+
+These are engineering judgments, not measured availability. Option C does not
+complete supported dependency planning. Option B has a separate tooling-owner
+dependency; this assignment does not silently start that work. Option A is the
+smallest bounded delivery if its exact local profile is accepted. Its strongest
+counterexample is policy duplication: an overly general local recipe would
+become a second scaffold system. Limit the delta to the one admitted package and
+keep the actual official scaffold plan and digest unchanged.
+
+For option A the exact profile retains root import/types and `files: [dist]`,
+adds only the `./solver.wasm` asset export, and extends the official compiler
+build with a reviewed TypeScript build entry. It uses locked Rust 1.92.0,
+the WASM target and existing exact bundler/SemVer dependencies, copies necessary
+source/license notices, and adds no install script or network fallback.
+The WASM belongs to this Host dependency; it is not an executable companion
+silently admitted by the Node plugin artifact loader.
+
+The current official Foundation 4.0.3 recipe has no WASM build/export parameter.
+Its actual TypeScript scaffold is retained as provenance; a local delta must not
+be presented as output supported by that original recipe. Package-local
+preparation must verify all existing admissions and the new exact effective
+owner; deleting the admission directory or bypassing it is prohibited.
+
+### Falsifying acceptance and remaining owner action
+
+Prepare the exact contract/build candidate and review the complete package
+profile before materialization. After the scoped owner decision, record its
+successor without changing accepted ADR-0016, add the single catalog/ownership
+entry and official scaffold, cover Rust/build/lock/asset inputs in source-bound
+qualification, and extend topology only for the exact accepted asset profile.
+
+Build one archive and execute that same archive in isolated Node and Chromium
+consumers without producer sources. Check inert imports, strict declarations,
+closed private exports, exact locks, incompatible/unsatisfiable metadata,
+bounded refusal and owned Worker cleanup. The package receives its own genuine
+successful producer step and authenticated evidence; existing core/artifact
+receipts do not certify it. Only then may admission metadata refer to the
+observed run. Preserve ordinary review, required checks and resulting-main proof.
+
+The owner-level action is selection of A, B or continued TEST-only C. The current
+request authorizes completing the plugin foundation, but this record does not
+invent acceptance of a specific new package/build policy. HTTPS qualification,
+catalog candidates and execution-profile research proceed independently.
 
 **Earlier continuation, 2026-12-10:** the owner requested the remaining plan
 after C6a. [EF #85](https://github.com/agent-teams-ai/extension-foundation/pull/85)

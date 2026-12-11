@@ -50,10 +50,9 @@ jobs:
         working-directory: fixtures/pubgrub-wasm-spike
         shell: bash
         run: |
-          rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown
+          rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
           test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
           cargo +1.92.0 --version
-          npm ci --ignore-scripts --no-audit --no-fund
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
           import { readFileSync } from "node:fs";
@@ -62,11 +61,10 @@ jobs:
           }
           NODE
           test "$(node node_modules/typescript/bin/tsc --version)" = 'Version 7.0.2'
-      - name: Build locked WASM and check the complete strict TypeScript package
+      - name: Build the supported planner and check strict consumer tooling
         working-directory: fixtures/pubgrub-wasm-spike
         shell: bash
         run: |
-          cargo +1.92.0 build --release --locked --target wasm32-unknown-unknown
           node ts/build.ts
           node node_modules/typescript/bin/tsc --project tsconfig.json
       - name: Install the pinned Chromium headless shell
@@ -77,6 +75,7 @@ jobs:
         working-directory: fixtures/pubgrub-wasm-spike
         shell: bash
         run: node ts/qualify.ts
+      - run: pnpm --recursive --filter "./packages/**" build
       - run: pnpm check
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -189,6 +188,8 @@ jobs:
     name: architecture-windows
     runs-on: windows-2025
     timeout-minutes: 15
+    env:
+      CARGO_BUILD_JOBS: "2"
     steps:
       # Admission binds exact producer bytes, not platform-normalized text.
       - name: Preserve committed source bytes on Windows
@@ -208,10 +209,19 @@ jobs:
           version: 11.20.0
           cache: true
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - name: Select the exact supported planner build toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'CARGO_TARGET_DIR=%s/ef-planner-target\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
+      - run: pnpm --recursive --filter "./packages/**" build
       - run: pnpm lockfile:peers:check
       - run: pnpm architecture:check
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          EF_PLUGIN_SELECTION_DIAGNOSTICS: '1'
       - run: pnpm qualification:check
       - run: pnpm packages:check
 
@@ -222,6 +232,8 @@ jobs:
     name: architecture-macos
     runs-on: macos-15
     timeout-minutes: 15
+    env:
+      CARGO_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -235,6 +247,14 @@ jobs:
           version: 11.20.0
           cache: true
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - name: Select the exact supported planner build toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'CARGO_TARGET_DIR=%s/ef-planner-target\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
+      - run: pnpm --recursive --filter "./packages/**" build
       - run: pnpm lockfile:peers:check
       - run: pnpm architecture:check
         env:

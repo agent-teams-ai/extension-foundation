@@ -17,6 +17,8 @@ jobs:
     name: package-conformance
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,6 +27,7 @@ jobs:
       - name: Select the runner-owned qualification directories
         shell: bash
         run: |
+          printf 'CARGO_TARGET_DIR=%s/ef-planner-target\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'EF_ARTIFACT_TOOLS_DIR=%s/ef-artifact-tools\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'EF_QUALIFICATION_ARTIFACT_DIR=%s/ef-qualified-packages\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -34,6 +37,13 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - name: Select the exact planner build and qualification toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
+          test "$(node fixtures/pubgrub-wasm-spike/node_modules/typescript/bin/tsc --version)" = 'Version 7.0.2'
       - run: pnpm architecture:admission:test && pnpm architecture:feature-module-profile && pnpm architecture:feature-module-profile:test
       - name: Select the exact patched browser for qualification
         shell: bash
@@ -43,10 +53,16 @@ jobs:
           unzip -q "$RUNNER_TEMP/ef-chrome.zip" -d "$RUNNER_TEMP/ef-browser"
           "$RUNNER_TEMP/ef-browser/chrome-linux64/chrome" --version
           printf 'EF_QUALIFICATION_BROWSER=%s\n' "$RUNNER_TEMP/ef-browser/chrome-linux64/chrome" >> "$GITHUB_ENV"
-      - run: pnpm tooling:typecheck && pnpm qualification:check && pnpm --recursive --filter "./packages/**" check
+      - run: pnpm --recursive --filter "./packages/**" check && pnpm tooling:typecheck && pnpm qualification:check
       - run: mkdir -p "$EF_QUALIFICATION_ARTIFACT_DIR"
       - name: Qualify independently installed core consumers
         run: pnpm qualification:core-packed:check
+      - name: Qualify independently installed catalog and strict TUF consumers on Node 26
+        run: pnpm qualification:catalog-packed:check
+      - name: Qualify the supported planner archive and WASM in Node 26 and Chromium
+        run: |
+          node fixtures/pubgrub-wasm-spike/node_modules/typescript/bin/tsc --project fixtures/pubgrub-wasm-spike/tsconfig.json
+          node fixtures/pubgrub-wasm-spike/ts/qualify.ts
       - name: Install exact verified native tools
         run: node tests/qualification/artifact/install-native-tools.ts
       - name: Qualify signed OCI artifact through installed public package
@@ -59,17 +75,23 @@ jobs:
         env:
           EF_QUALIFICATION_ARTIFACT_DIR: ${{ runner.temp }}/ef-qualified-packages-node24
           EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/extension-foundation-node-artifact-0.0.0.tgz
+          EF_CATALOG_INPUT_ARCHIVE_DIR: ${{ runner.temp }}/ef-qualified-packages
+          EF_PLANNER_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/extension-foundation-artifact-planner-0.0.0.tgz
         run: |
+          node tests/qualification/catalog/packed.qualification.ts
+          node fixtures/pubgrub-wasm-spike/ts/qualify.ts --node-only
           node --test packages/node-artifact/qualification/native-process.qualification.ts packages/node-artifact/qualification/staging.qualification.ts
           node tests/qualification/artifact/packed.qualification.ts
       - name: Require identical tested artifacts across runtimes
         shell: bash
         run: |
           set -euo pipefail
-          for archive in extension-foundation-node-artifact-0.0.0.tgz ef-qualification-document-review-contract-0.0.0.tgz ef-qualification-candidate-admission-0.0.0.tgz ef-qualification-document-review-author-0.0.0.tgz; do
+          for archive in extension-foundation-node-artifact-0.0.0.tgz extension-foundation-catalog-0.0.0.tgz extension-foundation-node-catalog-0.0.0.tgz extension-foundation-artifact-planner-0.0.0.tgz ef-qualification-document-review-contract-0.0.0.tgz ef-qualification-candidate-admission-0.0.0.tgz ef-qualification-document-review-author-0.0.0.tgz; do
             cmp "$EF_QUALIFICATION_ARTIFACT_DIR/$archive" "$RUNNER_TEMP/ef-qualified-packages-node24/$archive"
           done
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/candidate-author-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/candidate-author-journey-node24.json"
+          cp "$RUNNER_TEMP/ef-qualified-packages-node24/catalog-qualification.json" "$EF_QUALIFICATION_ARTIFACT_DIR/catalog-qualification-node24.json"
+          cp "$RUNNER_TEMP/ef-qualified-packages-node24/artifact-planner-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/artifact-planner-journey-node24.json"
       # Separate reviewed steps prevent candidate/test stdout from impersonating proof output.
       - name: Core conformance proof
         if: github.event_name == 'push'
@@ -77,14 +99,23 @@ jobs:
       - name: Artifact conformance proof
         if: github.event_name == 'push'
         run: node architecture/checks/admission-evidence/emit-proof.ts extension.node-artifact
+      - name: Catalog conformance proof
+        if: github.event_name == 'push'
+        run: node architecture/checks/admission-evidence/emit-proof.ts extension.catalog
+      - name: Node catalog conformance proof
+        if: github.event_name == 'push'
+        run: node architecture/checks/admission-evidence/emit-proof.ts extension.node-catalog
+      - name: Planner conformance proof
+        if: github.event_name == 'push'
+        run: node architecture/checks/admission-evidence/emit-proof.ts extension.artifact-planner
       - name: Retain the exact independently tested package archives
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qualified-extension-packages
           path: |
             ${{ env.EF_QUALIFICATION_ARTIFACT_DIR }}/*.tgz
-            ${{ env.EF_QUALIFICATION_ARTIFACT_DIR }}/candidate-author-journey.json
-            ${{ env.EF_QUALIFICATION_ARTIFACT_DIR }}/candidate-author-journey-node24.json
+            ${{ env.EF_QUALIFICATION_ARTIFACT_DIR }}/*.json
+            fixtures/pubgrub-wasm-spike/results/*.json
           if-no-files-found: error
           retention-days: 30
 

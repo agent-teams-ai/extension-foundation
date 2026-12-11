@@ -26,8 +26,9 @@ export function createLoadPackagePolicy({ loadCatalog, loadAllowedRoles, loadAdm
     const { diagnosticGroups, rootValid, ...policy } = catalogPolicy(catalog, allowedRoles);
     const admissionsById = new Map();
     const admissionRecordDigestsById = new Map();
+    const missingAdmissionErrorsById = new Map();
     if (!rootValid) {
-      return { ...policy, admissionsById, admissionRecordDigestsById };
+      return { ...policy, admissionsById, admissionRecordDigestsById, missingAdmissionErrorsById };
     }
     const errors = [...admissionDirectory.errors];
     const expectedAdmissionFiles = new Set();
@@ -46,9 +47,18 @@ export function createLoadPackagePolicy({ loadCatalog, loadAllowedRoles, loadAdm
           admissionsById.set(entry.id, admission);
           admissionRecordDigestsById.set(entry.id, digest);
         } catch (error) {
-          errors.push(
-            `${entry.id}: admission evidence is missing or invalid: ${error instanceof Error ? error.message : String(error)}`,
-          );
+          const diagnostic = `${entry.id}: admission evidence is missing or invalid: ${error instanceof Error ? error.message : String(error)}`;
+          errors.push(diagnostic);
+          // Classify absence without weakening full admission. A present entry,
+          // including a dangling symlink or an unreadable record, is never a
+          // preparation candidate. The scaffold owner decides whether this one
+          // missing identity has explicit accepted preparation authority.
+          if (admissionDirectory.available && error instanceof Error &&
+              error.code === "ENOENT" && !admissionDirectory.entries.some(
+                item => item.name === packageAdmissionPath(entry).slice(PACKAGE_ADMISSION_DIRECTORY.length + 1),
+              )) {
+            missingAdmissionErrorsById.set(entry.id, diagnostic);
+          }
         }
       }
       errors.push(...relationErrors);
@@ -62,6 +72,6 @@ export function createLoadPackagePolicy({ loadCatalog, loadAllowedRoles, loadAdm
         }
       }
     }
-    return { ...policy, admissionsById, admissionRecordDigestsById, errors };
+    return { ...policy, admissionsById, admissionRecordDigestsById, missingAdmissionErrorsById, errors };
   };
 }

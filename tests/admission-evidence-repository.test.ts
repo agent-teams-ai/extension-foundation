@@ -21,13 +21,19 @@ function fixturePolicy() {
         implementationId: "extension.core.contributions", artifactName: "extension-foundation-core-0.0.0.tgz", stepName: "Core conformance proof" },
       { ...common, packageId: "extension.node-artifact", consumerId: "qualification.signed-artifact-host",
         implementationId: "extension.node-artifact.verified-artifact", artifactName: "extension-foundation-node-artifact-0.0.0.tgz", stepName: "Artifact conformance proof" },
+      { ...common, packageId: "extension.catalog", consumerId: "qualification.portable-catalog",
+        implementationId: "extension.catalog.catalog-resolution", artifactName: "extension-foundation-catalog-0.0.0.tgz", stepName: "Catalog conformance proof" },
+      { ...common, packageId: "extension.node-catalog", consumerId: "qualification.strict-tuf-catalog",
+        implementationId: "extension.node-catalog.verified-catalog", artifactName: "extension-foundation-node-catalog-0.0.0.tgz", stepName: "Node catalog conformance proof" },
+      { ...common, packageId: "extension.artifact-planner", consumerId: "qualification.node-chromium-artifact-planner",
+        implementationId: "extension.artifact-planner.artifact-planning", artifactName: "extension-foundation-artifact-planner-0.0.0.tgz", stepName: "Planner conformance proof" },
     ],
   };
 }
 
 test("repository metadata cannot narrow the executable qualification source subject", () => {
   const policy = fixturePolicy();
-  assert.equal(decodeRepositoryAdmissionPolicy(policy).packages.length, 2);
+  assert.equal(decodeRepositoryAdmissionPolicy(policy).packages.length, 5);
   for (const replacement of [
     { roots: [], files: [".github/workflows/package-conformance.yml"] },
     { roots: ["packages/core/src"], files: [".github/workflows/package-conformance.yml"] },
@@ -61,7 +67,7 @@ test("repository authority reader rejects duplicate JSON, symbolic links, hardli
     await mkdir(directory);
     const bytes = JSON.stringify(fixturePolicy());
     await writeFile(path, bytes);
-    assert.equal((await readRepositoryAdmissionPolicy(root)).packages.length, 2);
+    assert.equal((await readRepositoryAdmissionPolicy(root)).packages.length, 5);
     await writeFile(path, bytes.replace('"schemaVersion":1', '"schemaVersion":0,"schemaVersion":1'));
     await assert.rejects(() => readRepositoryAdmissionPolicy(root), /DUPLICATE_JSON_KEY:schemaVersion/u);
     await rm(path);

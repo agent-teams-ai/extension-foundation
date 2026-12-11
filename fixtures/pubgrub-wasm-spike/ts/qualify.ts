@@ -1,73 +1,145 @@
+import assert from "node:assert/strict";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { build } from "esbuild";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { parse as parseYaml } from "yaml";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { record } from "./engine.ts";
 import { qualifyBrowser } from "./browser.ts";
 
+function object(value: unknown): Record<string, unknown> {
+  assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
+  return value as Record<string, unknown>;
+}
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const packageRoot = resolve(root, "../../packages/artifact-planner");
 const executor = createProcessExecutor(createNodeProcessAdapter());
-const consumer = await mkdtemp(join(tmpdir(), "c6a-packed-consumer-"));
-const packageDirectory = join(root, "artifacts"); await mkdir(packageDirectory, { recursive: true });
+const packageDirectory = process.env["EF_QUALIFICATION_ARTIFACT_DIR"] ?? join(root, "artifacts");
+if (!isAbsolute(packageDirectory)) throw new Error("planner-artifact-directory-invalid");
+await mkdir(packageDirectory, { recursive: true });
+await mkdir(join(root, "results"), { recursive: true });
+const consumer = await mkdtemp(join(tmpdir(), "ef-planner-consumer-"));
 try {
-  const packed = await executor.run({ command: "npm", args: ["pack", "--json", "--ignore-scripts", "--pack-destination", packageDirectory],
-    cwd: root, timeoutMs: 60_000 });
-  if (packed.exitCode !== 0) { throw new Error("private-pack-failed", { cause: packed }); }
-  const information: unknown = JSON.parse(packed.stdout);
-  if (!Array.isArray(information) || information.length !== 1) { throw new Error("pack-receipt-invalid"); }
-  const receipt = record(information[0]);
-  if (typeof receipt["filename"] !== "string" || typeof receipt["integrity"] !== "string") { throw new Error("pack-identity-invalid"); }
-  const archive = join(packageDirectory, receipt["filename"]);
-  await writeFile(join(consumer, "package.json"), JSON.stringify({ name: "isolated-c6a-consumer", private: true, type: "module" }) + "\n");
-  const installation = await executor.run({ command: "npm", args: ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--omit=dev", "--package-lock=false", archive],
-    cwd: consumer, timeoutMs: 60_000 });
-  if (installation.exitCode !== 0) { throw new Error("isolated-archive-install-failed", { cause: installation }); }
-  const installed = await readdir(join(consumer, "node_modules"));
-  if (installed.some(value => value !== "@private" && value !== ".package-lock.json")) { throw new Error("unexpected-runtime-dependency"); }
+  const selected = process.env["EF_PLANNER_INPUT_ARCHIVE"];
+  let archive: string;
+  if (selected !== undefined) {
+    if (!isAbsolute(selected) || basename(selected) !== "extension-foundation-artifact-planner-0.0.0.tgz") {
+      throw new Error("planner-input-archive-identity-invalid");
+    }
+    archive = join(packageDirectory, basename(selected));
+    if (resolve(selected) !== resolve(archive)) await copyFile(selected, archive);
+  } else {
+    archive = join(packageDirectory, "extension-foundation-artifact-planner-0.0.0.tgz");
+    await rm(archive, { force: true });
+    const packed = await executor.run({ command: "pnpm", args: ["pack", "--pack-destination", packageDirectory],
+      cwd: packageRoot, timeoutMs: 660_000, strictUtf8: true });
+    if (packed.exitCode !== 0 || packed.signal !== null) throw new Error("private-planner-pack-failed");
+  }
+  const archiveSha256 = createHash("sha256").update(await readFile(archive)).digest("hex");
+  await writeFile(join(consumer, "package.json"), JSON.stringify({ name: "isolated-ef-planner-consumer", private: true, type: "module" }) + "\n");
+  const metadataCache = join(consumer, "npm-cache");
+  await mkdir(metadataCache);
+  assert.deepEqual(await readdir(metadataCache), []);
+  const metadata = await executor.run({ command: "npm", args: ["install", "--package-lock-only", "--ignore-scripts",
+    "--no-audit", "--no-fund", "--cache", metadataCache, archive], cwd: consumer, timeoutMs: 60_000, strictUtf8: true });
+  if (metadata.exitCode !== 0 || metadata.signal !== null) throw new Error("isolated-planner-metadata-failed");
+  const reviewed = object(parseYaml(await readFile(resolve(root, "../../pnpm-lock.yaml"), "utf8")));
+  const lock = object(JSON.parse(await readFile(join(consumer, "package-lock.json"), "utf8")));
+  assert.equal(lock["lockfileVersion"], 3);
+  const entries = object(lock["packages"]);
+  assert.deepEqual(Object.keys(entries).sort(), ["", "node_modules/@extension-foundation/artifact-planner", "node_modules/semver"]);
+  const own = object(entries["node_modules/@extension-foundation/artifact-planner"]);
+  assert.equal(own["integrity"], "sha512-" + createHash("sha512").update(await readFile(archive)).digest("base64"));
+  assert.deepEqual(own["dependencies"], { semver: "7.8.5" });
+  const resolvedSemver = object(entries["node_modules/semver"]);
+  const plannerDependencies = object(object(object(reviewed["importers"])["packages/artifact-planner"])["dependencies"]);
+  assert.equal(object(plannerDependencies["semver"])["version"], "7.8.5");
+  const approvedSemver = object(object(object(reviewed["packages"])["semver@7.8.5"])["resolution"]);
+  const approvedEdges = object(object(reviewed["snapshots"])["semver@7.8.5"]);
+  assert.equal(resolvedSemver["version"], "7.8.5");
+  assert.equal(typeof approvedSemver["integrity"], "string");
+  assert.equal(resolvedSemver["integrity"], approvedSemver["integrity"]);
+  for (const edge of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+    assert.deepEqual(resolvedSemver[edge], approvedEdges[edge]);
+  }
+  const installation = await executor.run({ command: "npm", args: ["ci", "--ignore-scripts", "--no-audit", "--no-fund",
+    "--omit=dev", "--cache", metadataCache], cwd: consumer, timeoutMs: 60_000, strictUtf8: true });
+  if (installation.exitCode !== 0 || installation.signal !== null) throw new Error("isolated-planner-archive-install-failed");
+  const installed = (await readdir(join(consumer, "node_modules"))).filter(name => !name.startsWith(".")).sort();
+  if (JSON.stringify(installed) !== JSON.stringify(["@extension-foundation", "semver"])) {
+    throw new Error("unexpected-planner-runtime-dependency");
+  }
+  const scope = await readdir(join(consumer, "node_modules/@extension-foundation"));
+  const manifest: unknown = JSON.parse(await readFile(join(consumer, "node_modules/@extension-foundation/artifact-planner/package.json"), "utf8"));
+  const semver: unknown = JSON.parse(await readFile(join(consumer, "node_modules/semver/package.json"), "utf8"));
+  if (scope.length !== 1 || scope[0] !== "artifact-planner" || typeof manifest !== "object" || manifest === null
+    || !("name" in manifest) || manifest.name !== "@extension-foundation/artifact-planner" || !("version" in manifest) || manifest.version !== "0.0.0"
+    || typeof semver !== "object" || semver === null || !("version" in semver) || semver.version !== "7.8.5") {
+    throw new Error("installed-planner-identity-invalid");
+  }
   await writeFile(join(consumer, "contract.ts"), [
-    'import { createEngine, plan, type PlannerInput, type PlanResult } from "@private/c6a-resolver-spike";',
-    'export const invoke = async (bytes: Uint8Array<ArrayBuffer>, input: PlannerInput): Promise<PlanResult> => plan(input, await createEngine(bytes));',
+    'import { createArtifactPlanner, artifactPlannerPolicy, readReleaseManifest, type PlannerInput, type PlanResult, type ArtifactPlanner } from "@extension-foundation/artifact-planner";',
+    'export const invoke = async (bytes: Uint8Array<ArrayBuffer>, input: PlannerInput): Promise<PlanResult> => (await createArtifactPlanner(bytes)).plan(input);',
+    'export const identity: string = artifactPlannerPolicy;',
+    'export const decoded = readReleaseManifest;',
+    '// @ts-expect-error The solver ABI is private.',
+    'import type { Engine } from "@extension-foundation/artifact-planner";',
+    '// @ts-expect-error The instance exposes no raw solver.',
+    'export const hidden = (planner: ArtifactPlanner) => planner.engine;',
     "",
   ].join("\n"));
   await writeFile(join(consumer, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true,
-    module: "NodeNext", moduleResolution: "NodeNext", target: "ES2024", lib: ["ES2024", "DOM"], types: [] }, files: ["contract.ts"] }) + "\n");
+    module: "NodeNext", moduleResolution: "NodeNext", target: "ES2024", lib: ["ES2024"], types: [] }, files: ["contract.ts"] }) + "\n");
   const declarations = await executor.run({ command: process.execPath,
-    args: [join(root, "node_modules/typescript/bin/tsc"), "--project", join(consumer, "tsconfig.json")], cwd: consumer, timeoutMs: 60_000 });
-  if (declarations.exitCode !== 0) { throw new Error("isolated-declarations-failed", { cause: declarations }); }
+    args: [join(root, "node_modules/typescript/bin/tsc"), "--project", join(consumer, "tsconfig.json")], cwd: consumer, timeoutMs: 60_000, strictUtf8: true });
+  if (declarations.exitCode !== 0) throw new Error("isolated-planner-declarations-failed");
   await build({ absWorkingDir: root, entryPoints: ["ts/packed-node.ts", "ts/worker-node.ts"], outdir: consumer,
-    bundle: true, format: "esm", platform: "node", target: "node24", external: ["@private/c6a-resolver-spike"] });
+    bundle: true, format: "esm", platform: "node", target: "node24", external: ["@extension-foundation/artifact-planner"] });
   await writeFile(join(consumer, "node-bootstrap.js"), [
-    'import * as api from "@private/c6a-resolver-spike";',
-    'import { runNode } from "./packed-node.js";',
-    'await runNode(api, new URL(import.meta.resolve("@private/c6a-resolver-spike/solver.wasm")), () => import("@private/c6a-resolver-spike/ts/planner.ts"));',
+    'import assert from "node:assert/strict";',
+    'const originalCompile = WebAssembly.compile;',
+    'const originalFetch = globalThis.fetch;',
+    'Object.defineProperty(WebAssembly, "compile", { configurable: true, writable: true, value: () => { throw new Error("import-compiled-wasm"); } });',
+    'globalThis.fetch = () => { throw new Error("import-started-network"); };',
+    'const api = await import("@extension-foundation/artifact-planner");',
+    'Object.defineProperty(WebAssembly, "compile", { configurable: true, writable: true, value: originalCompile });',
+    'globalThis.fetch = originalFetch;',
+    'assert.deepEqual(Object.keys(api).sort(), ["artifactPlannerPolicy", "createArtifactPlanner", "readReleaseManifest"]);',
+    'assert.equal(api.artifactPlannerPolicy, "extension.artifact-planning/v1");',
+    'await assert.rejects(api.createArtifactPlanner(new Uint8Array([0])), WebAssembly.CompileError);',
+    'const { runNode } = await import("./packed-node.js");',
+    'await runNode(api, new URL(import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")), () => import("@extension-foundation/artifact-planner/dist/features/artifact-planning/engine.js"));',
     "",
   ].join("\n"));
   await writeFile(join(consumer, "worker-bootstrap.js"), [
-    'import * as api from "@private/c6a-resolver-spike";',
+    'import * as api from "@extension-foundation/artifact-planner";',
     'import { runWorker } from "./worker-node.js";',
-    'await runWorker(api, new URL(import.meta.resolve("@private/c6a-resolver-spike/solver.wasm")));',
+    'await runWorker(api, new URL(import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")));',
     "",
   ].join("\n"));
-  const executed = await executor.run({ command: process.execPath, args: [join(consumer, "node-bootstrap.js")], cwd: consumer, timeoutMs: 60_000 });
-  if (executed.exitCode !== 0) { throw new Error("isolated-runtime-failed", { cause: executed }); }
+  const executed = await executor.run({ command: process.execPath, args: [join(consumer, "node-bootstrap.js")], cwd: consumer,
+    timeoutMs: 60_000, strictUtf8: true });
+  if (executed.exitCode !== 0) throw new Error("isolated-planner-runtime-failed");
   const node: unknown = JSON.parse(await readFile(join(consumer, "packed-node.json"), "utf8"));
-  const result: { archive: string; integrity: string; archiveSha256: string; runtimeDependencies: readonly string[];
-    isolatedDeclarations: string; node: unknown; browser: object } = { archive: receipt["filename"], integrity: receipt["integrity"],
-    archiveSha256: createHash("sha256").update(await readFile(archive)).digest("hex"),
-    runtimeDependencies: [], isolatedDeclarations: "passed", node, browser: { status: "not-run", reason: "browser execution is separately required" } };
+  const result: { archive: string; archiveSha256: string; runtimeDependencies: readonly string[]; dependencyIntegrity: string;
+    isolatedDeclarations: string; inertImport: string; invalidWasmRejected: boolean; node: unknown; browser: object } = { archive: basename(archive), archiveSha256, runtimeDependencies: ["semver@7.8.5"], dependencyIntegrity: "reviewed locked bytes and closed graph", isolatedDeclarations: "passed",
+    inertImport: "passed", invalidWasmRejected: true, node, browser: { status: "not-run", reason: "separate browser execution required" } };
   await writeFile(join(root, "results/packed.json"), JSON.stringify(result, null, 2) + "\n");
   console.log(executed.stdout);
   if (!process.argv.includes("--node-only")) {
     try { result.browser = await qualifyBrowser(root, consumer); }
     catch (cause) {
       result.browser = { status: "failed", error: cause instanceof Error ? cause.message : String(cause) };
-      await writeFile(join(root, "results/packed.json"), JSON.stringify(result, null, 2) + "\n"); throw cause;
+      await writeFile(join(root, "results/packed.json"), JSON.stringify(result, null, 2) + "\n");
+      throw cause;
     }
   }
-  await writeFile(join(root, "results/packed.json"), JSON.stringify(result, null, 2) + "\n");
-  console.log(JSON.stringify({ archive, sha256: result.archiveSha256, isolatedDeclarations: "passed", browser: result.browser }));
+  const encoded = JSON.stringify(result, null, 2) + "\n";
+  await writeFile(join(root, "results/packed.json"), encoded);
+  await writeFile(join(packageDirectory, "artifact-planner-journey.json"), encoded);
+  console.log(JSON.stringify({ archive, sha256: archiveSha256, isolatedDeclarations: "passed", browser: result.browser }));
 } finally { await rm(consumer, { recursive: true, force: true }); }

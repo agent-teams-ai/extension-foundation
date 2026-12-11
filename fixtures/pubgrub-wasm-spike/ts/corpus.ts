@@ -1,6 +1,13 @@
-import type { Engine } from "./engine.ts";
-import { releaseManifest } from "./planner.ts";
-import type { PlannerInput, PlanResult, Release, Requirement } from "./model.ts";
+import type { ArtifactPlanner, PlannerInput, PlanResult, Release, Requirement } from "@extension-foundation/artifact-planner";
+import type { ObservedPlanner } from "./observed-planner.ts";
+
+// Deliberately handwritten wire fixture: expected outcomes never call the producer's encoder.
+const acceptedPolicy = "extension.artifact-planning/v1";
+function releaseManifest(release: Release): string {
+  return JSON.stringify({ publisher: release.publisher, id: release.id, version: release.version, target: release.target,
+    requires: release.requires, host: release.host, peers: release.peers, optional: release.optional,
+    provides: release.provides, extensions: release.extensions, permissions: release.permissions });
+}
 
 const requirement = (id: string, range = "*"): Requirement => ({ id, range });
 /** Synthetic catalog identities, not a claim of signed OCI artifact verification. */
@@ -10,7 +17,7 @@ function release(id: string, version: string, serial: number, extra: Partial<Rel
 }
 function input(releases: readonly Release[], roots: readonly Requirement[], extra: Partial<PlannerInput> = {}): PlannerInput {
   const plugins = [...new Set(releases.map(value => value.id))];
-  return { snapshot: "catalog/closed-1", window: "explicit-listed-releases", complete: true, plugins, releases,
+  return { policy: acceptedPolicy, snapshot: "catalog/closed-1", window: "explicit-listed-releases", complete: true, plugins, releases,
     manifests: Object.fromEntries(releases.map(value => [value.digest, releaseManifest(value)])),
     scope: "host/fixture", target: "node", expectedRevision: "revision/1", hostRevision: "revision/1", roots,
     bundles: [], capabilities: [], peerBindings: {}, points: [], denied: [], changes: { add: plugins, replace: [], remove: [] },
@@ -34,25 +41,27 @@ export function scenarios(): readonly Scenario[] {
   const needsPeer1 = release("A", "1.0.0", 9, { peers: [requirement("peer/api", "^1")] });
   const needsPeer2 = release("A", "2.0.0", 10, { peers: [requirement("peer/api", "^2")] });
   const z = release("Z", "1.0.0", 11, { requires: [requirement("D", "^1")] });
-  const prior = { target: "node", scope: "host/fixture", entries: [a1, d1, z].map(entry) };
+  const prior = { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [a1, d1, z].map(entry) };
   const cyclicA = release("A", "2.0.0", 12, { requires: [requirement("B", "1.0.0")] });
   const acyclicA = release("A", "1.0.0", 13);
   const cyclicB = release("B", "1.0.0", 14, { requires: [requirement("A", "^2")] });
   const initial = release("A", "1.0.0", 15);
   const addition = input([initial, a2, d2], [requirement("A", "2.0.0")], {
-    prior: { target: "node", scope: "host/fixture", entries: [entry(initial)] }, changes: { add: [], replace: ["A"], remove: [] } });
+    prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [entry(initial)] }, changes: { add: [], replace: ["A"], remove: [] } });
   const pr1 = release("A", "1.2.3-beta.1", 16); const pr2 = release("A", "1.3.0-beta.1", 17);
   const stable = release("A", "1.2.3", 18);
   const permissioned = release("A", "1.0.0", 19, { requires: [requirement("D", "1.0.0")], permissions: ["document/read"] });
   const otherPeer = release("Q", "1.0.0", 32, { provides: [{ id: "peer/api", version: "1.0.0" }] });
   const peerUpdate = input([needsPeer1, peer1, otherPeer], [requirement("A"), requirement("P"), requirement("Q")], {
-    peerBindings: { "peer/api": ["Q"] }, prior: { target: "node", scope: "host/fixture", entries: [needsPeer1, peer1, otherPeer].map(entry),
+    peerBindings: { "peer/api": ["Q"] }, prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [needsPeer1, peer1, otherPeer].map(entry),
       peerBindings: { "peer/api": ["P"] } }, changes: { add: [], replace: [], remove: [] } });
   const reverseChain = input([initial, release("B", "1.0.0", 33, { requires: [requirement("A")] }),
     release("Z", "1.0.0", 34, { requires: [requirement("B")] })], [requirement("Z")]);
   const reversePeer = input([peer1, release("Z", "1.0.0", 35, { peers: [requirement("peer/api", "^1")] })],
     [requirement("Z"), requirement("P")], { peerBindings: { "peer/api": ["P"] } });
   return [
+    { name: "unknown-input-policy-refuses", input: { ...diamond, policy: "extension.artifact-planning/v2" }, expected: "refused:unsupported-policy" },
+    { name: "unknown-prior-policy-refuses", input: { ...diamond, prior: { ...prior, policy: "unknown/v1" } }, expected: "refused:unsupported-policy" },
     { name: "direct-and-transitive", input: input([a1, d1, d2], [requirement("A", "1.0.0")]), expected: "A@1.0.0,D@1.0.0" },
     { name: "opaque-object-key-identity", input: input([release("__proto__", "1.0.0", 32)], [requirement("__proto__")]), expected: "__proto__@1.0.0" },
     { name: "greedy-failure-diamond", input: diamond, expected: "A@1.0.0,B@1.0.0,D@1.0.0" },
@@ -72,7 +81,7 @@ export function scenarios(): readonly Scenario[] {
       { peerBindings: { "peer/api": ["P"] } }), expected: "refused:unsatisfiable", check: result =>
       demand(result.status === "refused" && result.details.some(value => value.includes("missing-peer:peer/api")), "missing-peer-explicit") },
     { name: "prior-transitive-does-not-establish-peer-presence", input: input([needsPeer1, peer1], [requirement("A")], {
-      peerBindings: { "peer/api": ["P"] }, prior: { target: "node", scope: "host/fixture", entries: [entry(peer1)] } }), expected: "refused:unsatisfiable" },
+      peerBindings: { "peer/api": ["P"] }, prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [entry(peer1)] } }), expected: "refused:unsatisfiable" },
     { name: "required-peer-functional-cycle", input: input([needsPeer1, release("P", "1.0.0", 31, {
       provides: [{ id: "peer/api", version: "1.0.0" }], requires: [requirement("A")] })], [requirement("A"), requirement("P")],
     { peerBindings: { "peer/api": ["P"] } }), expected: "refused:unsupported-selected-cycle" },
@@ -138,7 +147,7 @@ export function scenarios(): readonly Scenario[] {
     { name: "new-transitive-addition-needs-allowed-delta", input: addition, expected: "refused:change-set-exceeded" },
     { name: "explicitly-authorized-transitive-addition", input: { ...addition, changes: { add: ["D"], replace: ["A"], remove: [] } }, expected: "A@2.0.0,D@2.0.0" },
     { name: "orphan-removal-is-visible-delta", input: input([release("A", "2.0.0", 30), d1], [requirement("A")], {
-      prior: { target: "node", scope: "host/fixture", entries: [a1, d1].map(entry) }, changes: { add: [], replace: ["A"], remove: [] } }), expected: "refused:change-set-exceeded" },
+      prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [a1, d1].map(entry) }, changes: { add: [], replace: ["A"], remove: [] } }), expected: "refused:change-set-exceeded" },
     { name: "explicit-window-unsat", input: input([a2, d2, b], [requirement("A"), requirement("B")], { window: "only-A2-and-D2" }), expected: "refused:unsatisfiable" },
     { name: "incomplete-page", input: { ...diamond, complete: false }, expected: "refused:input-incomplete" },
     { name: "undeclared-missing-dependency", input: input([a1], [requirement("A")]), expected: "refused:input-incomplete" },
@@ -166,16 +175,17 @@ export function scenarios(): readonly Scenario[] {
   ];
 }
 
-export function runCorpus(engine: Engine, plan: (input: PlannerInput, engine: Engine) => PlanResult) {
+export function runCorpus(engine: ObservedPlanner, plan: ArtifactPlanner["plan"]) {
   const rows: { readonly name: string; readonly outcome: string; readonly engineCalls: number; readonly turns: number }[] = [];
   for (const scenario of scenarios()) {
     const before = engine.calls();
-    const result = plan(scenario.input, engine);
+    const result = plan(scenario.input);
     demand(versions(result) === scenario.expected, scenario.name + ": expected " + scenario.expected + ", got " + versions(result));
     scenario.check?.(result);
+    if (scenario.name.startsWith("unknown-")) demand(engine.calls() === before, "unknown-policy-must-not-call-engine");
     const permuted: PlannerInput = { ...scenario.input, plugins: [...scenario.input.plugins].reverse(), roots: [...scenario.input.roots].reverse(),
       releases: [...scenario.input.releases].reverse().map(value => ({ ...value, requires: [...value.requires].reverse(), peers: [...value.peers].reverse() })) };
-    const repeated = plan(permuted, engine);
+    const repeated = plan(permuted);
     demand(result.status === repeated.status && (result.status === "planned" && repeated.status === "planned" ? result.canonical === repeated.canonical
       : result.status === "refused" && repeated.status === "refused" && result.reason === repeated.reason
         && JSON.stringify(result.details) === JSON.stringify(repeated.details)), scenario.name + ": deterministic lock/refusal");
@@ -183,11 +193,14 @@ export function runCorpus(engine: Engine, plan: (input: PlannerInput, engine: En
   }
   const unchanged = scenarios().find(value => value.name === "direct-and-transitive");
   if (unchanged === undefined) { throw new Error("missing-lock-stability-case"); }
-  const planned = plan(unchanged.input, engine);
+  const planned = plan(unchanged.input);
   demand(planned.status === "planned", "lock-created-before-catalog-changed");
   if (planned.status === "planned") {
     const original = planned.canonical;
-    const laterCatalog = plan({ ...unchanged.input, snapshot: "catalog/changed", releases: [] }, engine);
+    const decoded: unknown = JSON.parse(original);
+    demand(typeof decoded === "object" && decoded !== null && "policy" in decoded && typeof decoded.policy === "object"
+      && decoded.policy !== null && "id" in decoded.policy && decoded.policy.id === acceptedPolicy, "canonical-lock-policy-identity");
+    const laterCatalog = plan({ ...unchanged.input, snapshot: "catalog/changed", releases: [] });
     demand(planned.canonical === original && laterCatalog.status === "refused", "catalog-does-not-mutate-lock");
     const calls = engine.calls();
     const offlineDigests = planned.entries.map(value => value.digest);

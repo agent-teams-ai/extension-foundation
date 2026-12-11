@@ -1,0 +1,134 @@
+# Private artifact planner
+
+`@extension-foundation/artifact-planner` turns a finite authenticated release
+snapshot into an exact artifact lock or an explicit refusal. It is an ordinary
+private `0.0.0` library under
+[ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md).
+It reuses the qualified PubGrub/WASM candidate; it introduces no second solver,
+registry, installer, grant store, GM composition graph or LMU update operation.
+Public npm publication, a stable plugin SPI and real product integration remain
+outside this package's admitted scope. Actual source-bound qualification and
+protected delivery status belong to the
+[plugin delivery plan](../../docs/architecture/plugin-delivery-plan.md).
+
+## Public API and ownership
+
+The public root exports `createArtifactPlanner`, `artifactPlannerPolicy` and
+`readReleaseManifest`, with the corresponding planner, release and result types.
+The only additional export is the `./solver.wasm` asset. Solver ranks, raw engine
+methods and implementation modules are private.
+
+Importing the root does not read a file, fetch metadata, compile WASM, construct
+an instance or start a Worker. The explicit asynchronous factory compiles and
+instantiates its argument; the returned frozen object exposes synchronous
+`plan(input)`. Supply unchanged `./solver.wasm` bytes from the **same admitted
+package/version**. This parameter lets the Host own asset transport; it does
+not admit arbitrary WASM. Compilation, start functions and calls of other WASM
+bytes have no claimed resource or termination bounds.
+
+A Node Host can load the admitted asset explicitly:
+
+```ts
+import { readFile } from "node:fs/promises";
+import {
+  createArtifactPlanner,
+  type PlannerInput,
+} from "@extension-foundation/artifact-planner";
+
+const asset = new URL(import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm"));
+const planner = await createArtifactPlanner(Uint8Array.from(await readFile(asset)));
+
+export function selectArtifacts(input: PlannerInput) {
+  return planner.plan(input);
+}
+```
+
+A browser Host supplies bytes obtained through its own asset pipeline. The
+package never selects a URL or retries a different source. The planner has no
+Worker pool, cancellation mechanism or hidden lifetime manager. When physical
+stop is required, the Host puts the synchronous operation in its existing
+Worker boundary and awaits that owner's actual closure. The Node and Chromium
+qualification harnesses exercise real work, termination and discarded late
+replies; those observations are not a production latency guarantee.
+
+## Finite data contract
+
+`PlannerInput` explicitly identifies its policy, snapshot, finite release
+window, completeness, scope, target, current Host revision and desired roots.
+It supplies captured release manifests, bundles, capabilities, explicit peer
+bindings, extension-point compatibility and permitted add/remove/replace/rebind
+changes. A prior lock also carries its exact policy identity. Unknown input or
+prior policy refuses with `unsupported-policy` before invoking the solver;
+there is no guessed schema migration.
+
+The supported policy is `extension.artifact-planning/v1`. It binds one version
+per plugin identity/target/scope, the exact locked PubGrub revision, SemVer 7.8.5
+and the adapter semantics into the canonical result. A successful result has
+frozen exact publisher/id/version/target/digest entries, explicit optional
+outcomes and the allowed delta. Reading those locked digests later does not
+perform another resolve. Catalog changes cannot mutate an existing lock.
+
+`readReleaseManifest(encoded, digest)` decodes closed, bounded inert JSON and
+receives the verified artifact digest separately. Extra keys, malformed fields
+and invalid digests refuse; the manifest cannot assert its own digest. The
+planner checks captured release facts against these decoded bytes. Authenticity
+of those bytes, catalog routing and current permission remain with their owners.
+Compatibility, optional availability and requested permissions never grant
+execution authority or inherit grants along dependency edges.
+
+The caller supplies byte, candidate, package, edge, depth, solver-turn and
+diagnostic budgets. Incomplete metadata, stale Host revisions, conflicting
+coordinates, unsupported ranges, incompatible peers, selected cycles,
+unauthorized deltas and exhausted budgets refuse. A selected cycle is a bounded
+unsupported result, not a proof that every alternative is unsatisfiable. Invalid
+WASM and unexpected engine/runtime failures reject or throw; they are not
+rewritten into a successful plan. The caller retains input admission, effect
+authority, instance replacement and outstanding-work ownership.
+
+## Build and package profile
+
+The official Foundation 4.0.3 ordinary TypeScript scaffold remains provenance.
+ADR-0017 admits only this package's additional build step, portable WASM type
+libraries and `./solver.wasm` export. It does not extend Foundation's recipe or
+create another scaffolding system.
+
+The ordinary compiler emits strict JavaScript and declarations. `tooling/build.ts`
+uses `node-or-bun` to build the locked Rust 1.92.0 `wasm32-unknown-unknown`
+target, then the exact esbuild input bundles the public root and SemVer. Build
+inputs, licenses and wrapper source live under `solver/`; the archive includes
+WASM, declarations, notices and required source/license material under `dist`.
+No installed-package script downloads or builds a runtime artifact.
+
+SemVer is an ordinary exact production dependency because maintained source
+imports it. The public root also bundles it for direct browser portability.
+The installed-consumer check verifies the exact `semver@7.8.5` dependency closure;
+it does not claim a package without runtime dependencies. Engineering Foundation,
+TypeScript, the bundler and process tooling are development dependencies only.
+
+From the repository root, with its pinned Node/pnpm installation:
+
+```sh
+rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown
+pnpm --dir packages/artifact-planner check
+pnpm --dir packages/artifact-planner pack --pack-destination /absolute/archives
+```
+
+Set `CARGO_TARGET_DIR` to an owned external cache when reusing Rust build output
+across ordinary clean/prepack operations. Without that setting, build output
+stays in the package's ignored `.cache/cargo` directory. Generated output and
+dependency caches do not become source-proof inputs.
+
+## Actual qualification route
+
+The maintained [installed harness](../../fixtures/pubgrub-wasm-spike/README.md)
+uses one packed archive in cold Node and Chromium consumers. It checks the
+curated runtime root, inert import, strict declarations without Node globals,
+private-path refusal, exact installed dependency/asset identities, malformed
+WASM refusal, semantic corpus and actual Worker custody. Node 24 reuses the
+Node 26 archive rather than building another identity. A separate outer fixture
+joins installed catalog facts, this planner's exact result and the installed
+artifact verifier before a current-authority useful effect.
+
+Historical spike receipts do not qualify this new package identity. The
+package's own successful producer and authenticated source/artifact evidence,
+all required CI and protected review remain the delivery criteria.

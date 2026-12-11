@@ -7,6 +7,10 @@
     "skipLibCheck": false,
     "types": [
       "node"
+    ],
+    "lib": [
+      "ES2024",
+      "DOM"
     ]
   },
   "include": [
@@ -14,6 +18,7 @@
     "architecture/checks/**/*.mts",
     "tests/*.ts",
     "packages/*/test/**/*.ts",
-    "packages/node-artifact/qualification/**/*.ts"
+    "packages/node-artifact/qualification/**/*.ts",
+    "packages/artifact-planner/tooling/build.ts"
   ]
 }

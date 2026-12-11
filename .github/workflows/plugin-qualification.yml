@@ -1,0 +1,379 @@
+name: Plugin qualification
+
+on:
+  pull_request:
+  merge_group:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-plugin-profiles-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      native: ${{ steps.select.outputs.native }}
+      registry: ${{ steps.select.outputs.registry }}
+      desktop: ${{ steps.select.outputs.desktop }}
+      report: ${{ steps.select.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          path: candidate
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 26.12.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.20.0
+      - name: Bind a protected selection source separately from the compared revisions
+        env:
+          EF_PLUGIN_EVENT: ${{ github.event_name }}
+          EF_PLUGIN_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          EF_PLUGIN_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EF_TARGET_REF: ${{ github.event.pull_request.base.ref || github.event.merge_group.base_ref || github.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          EF_CANDIDATE="$GITHUB_WORKSPACE/candidate"
+          EF_TRUSTED="$RUNNER_TEMP/ef-plugin-trusted"
+          test "$(git -C "$EF_CANDIDATE" rev-parse HEAD)" = "$EF_PLUGIN_HEAD"
+          EF_TRUSTED_SHA=''
+          case "$EF_PLUGIN_EVENT" in
+            pull_request|merge_group)
+              case "$EF_TARGET_REF" in main|refs/heads/main) EF_TRUSTED_SHA="$EF_PLUGIN_BASE";; esac
+              ;;
+            push)
+              if [ "$EF_TARGET_REF" = refs/heads/main ]; then
+                EF_TRUSTED_SHA="$EF_PLUGIN_BASE"
+              else
+                EF_TRUSTED_SHA="$(git -C "$EF_CANDIDATE" rev-parse --verify refs/remotes/origin/main 2>/dev/null || true)"
+              fi
+              ;;
+          esac
+          printf 'EF_PLUGIN_EVENT=%s\nEF_PLUGIN_BASE=%s\nEF_PLUGIN_HEAD=%s\nEF_PLUGIN_REPOSITORY=%s\nEF_PLUGIN_TRUSTED_ROOT=%s\nEF_PLUGIN_TRUSTED_SHA=%s\n' \
+            "$EF_PLUGIN_EVENT" "$EF_PLUGIN_BASE" "$EF_PLUGIN_HEAD" "$EF_CANDIDATE" "$EF_TRUSTED" "$EF_TRUSTED_SHA" >> "$GITHUB_ENV"
+          EF_TRUSTED_READY=false
+          if [[ "$EF_TRUSTED_SHA" =~ ^[0-9a-f]{40}$ ]] && [[ ! "$EF_TRUSTED_SHA" =~ ^0+$ ]] &&
+              git -C "$EF_CANDIDATE" cat-file -e "$EF_TRUSTED_SHA:architecture/checks/plugin-qualification/select.ts" 2>/dev/null; then
+            git -C "$EF_CANDIDATE" worktree add --detach "$EF_TRUSTED" "$EF_TRUSTED_SHA"
+            EF_TRUSTED_READY=true
+          fi
+          printf 'EF_PLUGIN_TRUSTED_READY=%s\n' "$EF_TRUSTED_READY" >> "$GITHUB_ENV"
+      - name: Select from the trusted lock and complete immutable Git inputs
+        id: select
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$EF_PLUGIN_TRUSTED_READY" = true ] &&
+              pnpm --dir "$EF_PLUGIN_TRUSTED_ROOT" install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies; then
+            if node "$EF_PLUGIN_TRUSTED_ROOT/architecture/checks/plugin-qualification/select.ts"; then exit 0; fi
+          fi
+          # A missing initial selector, history or dependency never permits omission.
+          printf '%s\n' 'native=true' 'registry=true' 'desktop=true' >> "$GITHUB_OUTPUT"
+          printf 'report={"schemaVersion":1,"head":"%s","reason":"trusted-selector-unavailable","allSelected":true}\n' "$EF_PLUGIN_HEAD" >> "$GITHUB_OUTPUT"
+          printf 'All profiles selected: trusted selector unavailable; candidate=%s trusted=%s base=%s\n' \
+            "$EF_PLUGIN_HEAD" "$EF_PLUGIN_TRUSTED_SHA" "$EF_PLUGIN_BASE"
+
+  shared:
+    name: plugin-shared-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      # Prepare public declarations only. This shared type/candidate profile
+      # does not execute or claim the planner's WASM build qualification.
+      - run: pnpm --recursive --filter "./packages/**" exec tsc --project tsconfig.json --pretty false
+      - run: pnpm tooling:typecheck && pnpm qualification:typecheck && pnpm architecture:plugin-selection:test && pnpm qualification:commands:test
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.22.3
+      - name: Qualify catalog and experimental Worker profile on Node 24
+        run: node --test --test-concurrency=1 tests/qualification/catalog-trust.test.ts tests/qualification/extism-profile.test.ts tests/qualification/artifact/native-tools.test.ts
+
+  native:
+    name: plugin-native
+    needs: [select, shared]
+    if: needs.select.outputs.native == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Select the exact native TEST toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.97.0 --profile minimal --component rustfmt --no-self-update
+          rustc +1.97.0 --version --verbose
+          cargo +1.97.0 tree --locked --manifest-path fixtures/extism-native-profile/Cargo.toml
+      - name: Execute native resource and effect qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.97.0 test --locked --manifest-path fixtures/extism-native-profile/Cargo.toml -- --nocapture --test-threads=1 | tee "$RUNNER_TEMP/ef-native-profile.log"
+      - name: Retain native TEST observations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-native-observations
+          path: ${{ runner.temp }}/ef-native-profile.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  ghcr:
+    name: plugin-ghcr
+    needs: [select, shared]
+    # Credentialed publication is never selected for pull_request/merge_group.
+    if: needs.select.outputs.registry == 'true' && github.event_name == 'push' && github.repository_id == '1333298097'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    env:
+      EF_REGISTRY_PROFILE: ghcr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      # This profile exercises only the artifact adapter. Shared checks above
+      # already type-check the complete source at this same candidate revision.
+      - run: pnpm --dir packages/node-artifact build
+      - name: Select runner-owned registry directories
+        shell: bash
+        run: |
+          printf 'EF_ARTIFACT_TOOLS_DIR=%s/ef-artifact-tools\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'EF_QUALIFICATION_ARTIFACT_DIR=%s/ef-ghcr-node26\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node tests/qualification/artifact/install-native-tools.ts
+      - name: Qualify real private GHCR publication and cleanup on Node 26
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EF_QUALIFICATION_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: pnpm qualification:registry:check
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.22.3
+      - name: Qualify the same installed archive on Node 24
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EF_QUALIFICATION_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+          EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-ghcr-node26/extension-foundation-node-artifact-0.0.0.tgz
+          EF_QUALIFICATION_ARTIFACT_DIR: ${{ runner.temp }}/ef-ghcr-node24
+        run: node tests/qualification/artifact/registry.qualification.ts
+      - name: Require identical independently installed archives
+        shell: bash
+        run: cmp "$RUNNER_TEMP/ef-ghcr-node26/extension-foundation-node-artifact-0.0.0.tgz" "$RUNNER_TEMP/ef-ghcr-node24/extension-foundation-node-artifact-0.0.0.tgz"
+      - name: Retain remote registry observations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-ghcr-observations
+          path: |
+            ${{ runner.temp }}/ef-ghcr-node26/*
+            ${{ runner.temp }}/ef-ghcr-node24/*
+          if-no-files-found: warn
+          retention-days: 30
+
+  harbor:
+    name: plugin-harbor
+    needs: [select, shared]
+    if: needs.select.outputs.registry == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      EF_REGISTRY_PROFILE: harbor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - run: pnpm --dir packages/node-artifact build
+      - name: Select runner-owned Harbor qualification directories
+        shell: bash
+        run: |
+          printf 'EF_ARTIFACT_TOOLS_DIR=%s/ef-artifact-tools\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'EF_QUALIFICATION_ARTIFACT_DIR=%s/ef-harbor-observations\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: node tests/qualification/artifact/install-native-tools.ts
+      - name: Qualify the exact official Harbor release on this disposable runner
+        env:
+          EF_QUALIFICATION_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: pnpm qualification:registry:check
+      - name: Retain actual Harbor observations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-harbor-observations
+          path: ${{ runner.temp }}/ef-harbor-observations/*
+          if-no-files-found: warn
+          retention-days: 30
+
+  desktop:
+    name: plugin-desktop
+    needs: [select, shared]
+    if: needs.select.outputs.desktop == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      EF_QUALIFY_ELECTRON: '1'
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - name: Select the exact planner build and disposable consumer tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'CARGO_TARGET_DIR=%s/ef-planner-target\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
+      - run: pnpm --recursive --filter "./packages/**" build
+      - name: Install the exact official Electron runtime and sandbox helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 --output "$RUNNER_TEMP/ef-electron.zip" 'https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-linux-x64.zip'
+          printf '%s  %s\n' '36b44cd0c3d355ee74557bea2353e4539f96e1a09733a52a052bd093134a6142' "$RUNNER_TEMP/ef-electron.zip" | sha256sum --check --strict -
+          mkdir "$RUNNER_TEMP/ef-electron"
+          unzip -q "$RUNNER_TEMP/ef-electron.zip" -d "$RUNNER_TEMP/ef-electron"
+          sudo chown root:root "$RUNNER_TEMP/ef-electron/chrome-sandbox"
+          sudo chmod 4755 "$RUNNER_TEMP/ef-electron/chrome-sandbox"
+          printf 'EF_ELECTRON_PATH=%s/ef-electron/electron\nEF_ARTIFACT_TOOLS_DIR=%s/ef-artifact-tools\nEF_QUALIFICATION_ARTIFACT_DIR=%s/ef-desktop-observations\n' \
+            "$RUNNER_TEMP" "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Qualify the private catalog archives for the complete installed artifact journey
+        run: pnpm qualification:catalog-packed:check
+      - name: Qualify the same supported planner archive in the Desktop host's Node profile
+        run: node fixtures/pubgrub-wasm-spike/ts/qualify.ts --node-only
+      - run: node tests/qualification/artifact/install-native-tools.ts
+      - name: Qualify the installed public package through real sandboxed Electron IPC
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run --auto-servernum pnpm qualification:artifact-packed:check | tee "$RUNNER_TEMP/ef-desktop-profile.log"
+      - name: Retain actual Desktop observations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-desktop-observations
+          path: |
+            ${{ runner.temp }}/ef-desktop-profile.log
+            ${{ runner.temp }}/ef-desktop-observations/*
+          if-no-files-found: warn
+          retention-days: 30
+
+  cleanup-ghcr:
+    name: plugin-ghcr-cleanup
+    needs: [select, ghcr]
+    if: always() && github.event_name == 'push' && needs.select.outputs.registry == 'true' && needs.ghcr.result != 'skipped' && github.repository_id == '1333298097'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - name: Read back cleanup of only this run's private fixture packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EF_GHCR_CLEANUP_RUN_ID: ${{ github.run_id }}
+          EF_GHCR_CLEANUP_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: node tests/qualification/artifact/cleanup-ghcr.ts
+
+  gate:
+    name: plugin-qualification
+    if: always()
+    needs: [select, shared, native, harbor, desktop, ghcr, cleanup-ghcr]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every selected applicable profile to succeed
+        env:
+          SELECT_RESULT: ${{ needs.select.result }}
+          SHARED_RESULT: ${{ needs.shared.result }}
+          NATIVE_SELECTED: ${{ needs.select.outputs.native }}
+          REGISTRY_SELECTED: ${{ needs.select.outputs.registry }}
+          DESKTOP_SELECTED: ${{ needs.select.outputs.desktop }}
+          NATIVE_RESULT: ${{ needs.native.result }}
+          HARBOR_RESULT: ${{ needs.harbor.result }}
+          DESKTOP_RESULT: ${{ needs.desktop.result }}
+          GHCR_RESULT: ${{ needs.ghcr.result }}
+          CLEANUP_RESULT: ${{ needs.cleanup-ghcr.result }}
+          EVENT_NAME: ${{ github.event_name }}
+          SELECTION_REPORT: ${{ needs.select.outputs.report }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$SELECT_RESULT" = success
+          test "$SHARED_RESULT" = success
+          for selection in "$NATIVE_SELECTED" "$REGISTRY_SELECTED" "$DESKTOP_SELECTED"; do
+            case "$selection" in true|false) ;; *) exit 1;; esac
+          done
+          test -n "$SELECTION_REPORT"
+          printf '%s\n' "$SELECTION_REPORT"
+          if [ "$NATIVE_SELECTED" = true ]; then test "$NATIVE_RESULT" = success; else test "$NATIVE_RESULT" = skipped; fi
+          if [ "$REGISTRY_SELECTED" = true ]; then test "$HARBOR_RESULT" = success; else test "$HARBOR_RESULT" = skipped; fi
+          if [ "$DESKTOP_SELECTED" = true ]; then test "$DESKTOP_RESULT" = success; else test "$DESKTOP_RESULT" = skipped; fi
+          if [ "$REGISTRY_SELECTED" = true ] && [ "$EVENT_NAME" = push ]; then
+            test "$GHCR_RESULT" = success
+            test "$CLEANUP_RESULT" = success
+          else
+            test "$GHCR_RESULT" = skipped
+            test "$CLEANUP_RESULT" = skipped
+            printf '%s\n' 'GHCR publication not applicable here; this is not executed registry evidence.'
+          fi

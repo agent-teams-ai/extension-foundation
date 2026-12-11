@@ -7,7 +7,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import standalone from "ajv/dist/standalone/index.js";
 import { parse } from "yaml";
 import { installConsumer } from "./install-consumer.ts";
-import { runFile, sha256 } from "./native-tools.ts";
+import { runFile, runNativeFile, sha256 } from "./native-tools.ts";
 import type { createRegistryFixture } from "./registry-fixture.ts";
 
 type Registry = Awaited<ReturnType<typeof createRegistryFixture>>;
@@ -136,12 +136,12 @@ export async function qualifyIndependentAuthor(
   await writeProject(author, authorName, {}, { [contractName]: "0.0.0" });
   const authorArchive = await selectArchive(await pack(pnpm, author, join(temporary, "author-archives")));
   // Publish the actual emitted entry extracted from the independently packed archive.
-  const source = (await runFile("tar", ["-xOzf", authorArchive, "package/output/index.js"],
+  const source = (await runNativeFile("tar", ["-xOzf", authorArchive, "package/output/index.js"],
     { encoding: "buffer", timeout: 30_000 })).stdout;
   const sourceText = source.toString("utf8");
   assert.deepEqual(Buffer.from(sourceText), source);
   assert.ok(!sourceText.includes(contractName), "The executable must not import its compile-time contract");
-  const declarationBytes = (await runFile("tar", ["-xOzf", authorArchive, "package/output/contributions.json"],
+  const declarationBytes = (await runNativeFile("tar", ["-xOzf", authorArchive, "package/output/contributions.json"],
     { encoding: "buffer", timeout: 30_000 })).stdout;
   assert.deepEqual(declarationBytes, Buffer.from(declarations.stdout.trim()));
   const contributions: unknown = JSON.parse(declarationBytes.toString("utf8"));

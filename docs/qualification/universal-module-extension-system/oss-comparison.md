@@ -114,3 +114,17 @@ does not claim readiness, publication, drain, recovery, or isolation.
 
 Implementation qualification must pin exact release or commit evidence; living
 documentation links are orientation, not immutable proof.
+
+## 2026-12-11 experimental SDK continuation
+
+The machine-readable Extism entry now pins the exact JavaScript SDK
+`2.0.0-rc13` used by the current TEST campaign. It is a prerelease and is not
+production admission. Its worker timeout and close observations are separate
+from native Wasmtime memory and fuel qualification. The SDK's variable and
+transfer budgets are not a general guest or process memory ceiling.
+
+The earlier `1.0.3` count-vowels experiment remains historical evidence in
+[the original source snapshot](https://github.com/agent-teams-ai/extension-foundation/blob/8ba4ee3bbb5eb4cea2f125201f74df96fd7d5ef9/docs/qualification/universal-module-extension-system/oss-comparison.yaml).
+Those observations are not relabelled as a run of the new archive. Current
+executable cases live in `tests/qualification/extism/candidate.test.ts`; their
+result must come from the exact candidate commit's completed CI.

@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "protocolVersion": 1,
+  "compiler": {
+    "id": "@agent-teams/engineering-foundation",
+    "version": "4.0.3"
+  },
+  "intent": {
+    "compositionId": "extension-foundation-node-adapter",
+    "schemaVersion": 1,
+    "targetRef": "extension.node-catalog"
+  },
+  "intentDigest": "sha256:be917c8346584fed6b3cc87f878257c5dc9dcf901691ed74daa3a22195f58f47",
+  "composition": {
+    "id": "extension-foundation-node-adapter",
+    "scaffoldProfile": {
+      "id": "foundation.node-typescript-pnpm-esm",
+      "contractVersion": 1
+    },
+    "recipe": {
+      "id": "foundation.node-typescript-library-boundary",
+      "contractVersion": 1
+    },
+    "facets": [],
+    "policies": []
+  },
+  "definitions": [
+    {
+      "kind": "recipe",
+      "ref": {
+        "id": "foundation.node-typescript-library-boundary",
+        "contractVersion": 1
+      },
+      "contractDigest": "sha256:f3f5dff41767853e78f7bacedee3fbaef6b96a0fb70cbb843dcd311ed12b88c3"
+    },
+    {
+      "kind": "scaffold-profile",
+      "ref": {
+        "id": "foundation.node-typescript-pnpm-esm",
+        "contractVersion": 1
+      },
+      "contractDigest": "sha256:09c81de71ac8a4663d0834ef3fcf1db839527e7a7845e3fb77fd6b30f61a67da"
+    }
+  ],
+  "resolved": {
+    "profileParameters": {
+      "tsconfigBase": "tsconfig.node-adapter.json"
+    },
+    "recipeParameters": {},
+    "facets": [],
+    "policies": []
+  },
+  "operations": [
+    {
+      "id": "materialize/packages/node-catalog/package.json",
+      "kind": "materialize-file",
+      "path": "packages/node-catalog/package.json",
+      "precondition": {
+        "state": "absent"
+      },
+      "after": {
+        "digest": "sha256:a11f0b6da0a6b3792b485f4016c191ec601c2b8e0e93a685318250f2e103b976",
+        "size": 832,
+        "mode": "0644",
+        "mediaType": "application/json",
+        "contentBase64": "ewogICJuYW1lIjogIkBleHRlbnNpb24tZm91bmRhdGlvbi9ub2RlLWNhdGFsb2ciLAogICJ2ZXJzaW9uIjogIjAuMC4wIiwKICAicHJpdmF0ZSI6IHRydWUsCiAgInR5cGUiOiAibW9kdWxlIiwKICAic2NyaXB0cyI6IHsKICAgICJidWlsZCI6ICJ0c2MgLS1wcm9qZWN0IHRzY29uZmlnLmpzb24gLS1wcmV0dHkgZmFsc2UiLAogICAgImNoZWNrIjogInBucG0gcnVuIGNsZWFuICYmIHBucG0gcnVuIHR5cGVjaGVjayAmJiBwbnBtIHJ1biBidWlsZCAmJiBwbnBtIHJ1biB0ZXN0IiwKICAgICJjbGVhbiI6ICJub2RlIC1lIFwiY29uc3QgZnM9cmVxdWlyZSgnbm9kZTpmcycpOyBmb3IgKGNvbnN0IHBhdGggb2YgWydkaXN0JywnLmNhY2hlJ10pIGZzLnJtU3luYyhwYXRoLCB7IHJlY3Vyc2l2ZTogdHJ1ZSwgZm9yY2U6IHRydWUgfSlcIiIsCiAgICAicHJlcGFjayI6ICJwbnBtIHJ1biBjbGVhbiAmJiBwbnBtIHJ1biBidWlsZCIsCiAgICAidGVzdCI6ICJub2RlIC0tdGVzdCAtLXRlc3QtY29uY3VycmVuY3k9MSIsCiAgICAidHlwZWNoZWNrIjogInRzYyAtLXByb2plY3QgdHNjb25maWcuanNvbiAtLW5vRW1pdCAtLXByZXR0eSBmYWxzZSIKICB9LAogICJhZ2VudFRlYW1zQXJjaGl0ZWN0dXJlIjogewogICAgInJvbGUiOiAiaW50ZWdyYXRpb24tYWRhcHRlciIsCiAgICAib3duZXJEb2N1bWVudCI6ICJBRFItMDAxNyIKICB9LAogICJmaWxlcyI6IFsKICAgICJkaXN0IgogIF0sCiAgImV4cG9ydHMiOiB7CiAgICAiLiI6IHsKICAgICAgInR5cGVzIjogIi4vZGlzdC9pbmRleC5kLnRzIiwKICAgICAgImltcG9ydCI6ICIuL2Rpc3QvaW5kZXguanMiCiAgICB9CiAgfQp9Cg=="
+      },
+      "causes": [
+        "foundation.node-typescript-library-boundary"
+      ]
+    },
+    {
+      "id": "materialize/packages/node-catalog/src/index.ts",
+      "kind": "materialize-file",
+      "path": "packages/node-catalog/src/index.ts",
+      "precondition": {
+        "state": "absent"
+      },
+      "after": {
+        "digest": "sha256:8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+        "size": 11,
+        "mode": "0644",
+        "mediaType": "text/plain",
+        "contentBase64": "ZXhwb3J0IHt9Owo="
+      },
+      "causes": [
+        "foundation.node-typescript-library-boundary"
+      ]
+    },
+    {
+      "id": "materialize/packages/node-catalog/tsconfig.json",
+      "kind": "materialize-file",
+      "path": "packages/node-catalog/tsconfig.json",
+      "precondition": {
+        "state": "absent"
+      },
+      "after": {
+        "digest": "sha256:a0dd2275b22606549b3627498c15b25719e69ace7c294d993f638127a847e5f4",
+        "size": 372,
+        "mode": "0644",
+        "mediaType": "application/json",
+        "contentBase64": "ewogICJleHRlbmRzIjogIi4uLy4uL3RzY29uZmlnLm5vZGUtYWRhcHRlci5qc29uIiwKICAiY29tcGlsZXJPcHRpb25zIjogewogICAgImNvbXBvc2l0ZSI6IHRydWUsCiAgICAiZGVjbGFyYXRpb24iOiB0cnVlLAogICAgImRlY2xhcmF0aW9uTWFwIjogdHJ1ZSwKICAgICJub0VtaXQiOiBmYWxzZSwKICAgICJvdXREaXIiOiAiZGlzdCIsCiAgICAicm9vdERpciI6ICJzcmMiLAogICAgInRzQnVpbGRJbmZvRmlsZSI6ICIuY2FjaGUvdHNjb25maWcudHNidWlsZGluZm8iCiAgfSwKICAiaW5jbHVkZSI6IFsKICAgICJzcmMvKiovKi50cyIsCiAgICAic3JjLyoqLyoudHN4IiwKICAgICJzcmMvKiovKi5tdHMiLAogICAgInNyYy8qKi8qLmN0cyIKICBdCn0K"
+      },
+      "causes": [
+        "foundation.node-typescript-library-boundary"
+      ]
+    }
+  ],
+  "diagnostics": [],
+  "projectId": "extension-foundation",
+  "authority": {
+    "configPath": "architecture/foundation/scaffolding.yaml",
+    "targetCatalogPath": "architecture/package-catalog.json"
+  },
+  "authorityEvidence": {
+    "schemaVersion": 1,
+    "verifier": {
+      "id": "foundation.markdown-yaml-owner",
+      "contractVersion": 1
+    },
+    "projectId": "extension-foundation",
+    "targetRef": "extension.node-catalog",
+    "targetIdentityDigest": "sha256:9ebf78989c5f566eb5e48b8c9163d189fdbdd32cb67ccbebac277284af5fa44c",
+    "ownerDocument": {
+      "id": "ADR-0017",
+      "path": "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
+      "status": "accepted"
+    },
+    "sources": [
+      {
+        "role": "config",
+        "assertion": {
+          "path": "architecture/foundation/scaffolding.yaml",
+          "state": "file",
+          "digest": "sha256:f12045e8a881dbf74f0f44b10f4f7f9a5e0f944d41b4df59aa37d81894a005ca",
+          "size": 1364
+        }
+      },
+      {
+        "role": "owner-document",
+        "assertion": {
+          "path": "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
+          "state": "file",
+          "digest": "sha256:17f7cddb9e83f5178630b1e8c1ab84ee90793f77fb6536e09116b9e193fd11f2",
+          "size": 10221
+        }
+      },
+      {
+        "role": "target-catalog",
+        "assertion": {
+          "path": "architecture/package-catalog.json",
+          "state": "file",
+          "digest": "sha256:e5ff357b9f5a7bed17d30d0e26429793ad42628052d0c2931f34e1ad949a89d2",
+          "size": 1128
+        }
+      }
+    ],
+    "evidenceDigest": "sha256:d20f993e68beff5e11723fd65302d06324e4cd7466e1e332b7679e024bde144e"
+  },
+  "authoritySnapshotDigest": "sha256:da8b3eecbb3bb53ae966c737da9aac7af42f54c206d9eaf9a2c645351b7ea59b",
+  "target": {
+    "id": "extension.node-catalog",
+    "role": "integration-adapter",
+    "path": "packages/node-catalog",
+    "packageName": "@extension-foundation/node-catalog",
+    "ownerDocument": {
+      "id": "ADR-0017",
+      "path": "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md"
+    }
+  },
+  "readSet": [
+    {
+      "path": "architecture/foundation/scaffolding.yaml",
+      "state": "file",
+      "digest": "sha256:f12045e8a881dbf74f0f44b10f4f7f9a5e0f944d41b4df59aa37d81894a005ca",
+      "size": 1364
+    },
+    {
+      "path": "architecture/package-catalog.json",
+      "state": "file",
+      "digest": "sha256:e5ff357b9f5a7bed17d30d0e26429793ad42628052d0c2931f34e1ad949a89d2",
+      "size": 1128
+    },
+    {
+      "path": "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
+      "state": "file",
+      "digest": "sha256:17f7cddb9e83f5178630b1e8c1ab84ee90793f77fb6536e09116b9e193fd11f2",
+      "size": 10221
+    }
+  ],
+  "requiredAdapterCapabilities": [
+    "materialize-file/v1"
+  ],
+  "planDigest": "sha256:2424d43b18232f108fbd13515f4398be4c5dd47bde38efab451dde431a6a2405"
+}

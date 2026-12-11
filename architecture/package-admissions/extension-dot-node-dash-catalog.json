@@ -1,0 +1,23 @@
+{
+  "admission_basis": "independent-replacement-or-release-lifecycle",
+  "schema_version": 4,
+  "conformance_version": "0.1.0",
+  "consumer_evidence": [
+    {
+      "conformance_result": "passed",
+      "consumer_id": "qualification.strict-tuf-catalog",
+      "consumer_repository": "agent-teams-ai/extension-foundation",
+      "evidence_kind": "independent-conformance",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/150279109336/steps/23/logs#sha256=ccf6774e7852a7695b52e651425132102e61c08291cff7b85b2cd54807113b00",
+      "implementation_id": "extension.node-catalog.verified-catalog",
+      "source_revision": "109944493daccf6e414320e874abfb72cf41f482"
+    }
+  ],
+  "extraction_decision": "ADR-0017",
+  "neutrality_claim": "Node-only ordinary library for connected and offline catalog verification through the standard pinned TUF client and the portable catalog public root. The Host owns cache and checkpoint custody, trusted time and bootstrap policy; catalog publication, grants, product state and execution remain outside the package.",
+  "owner_repository": "agent-teams-ai/extension-foundation",
+  "package_id": "extension.node-catalog",
+  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0017, with an independent replacement or release lifecycle. Public npm publication, a stable public SPI and real product integration remain outside this admission; any later publication must reverify immutable package evidence through the applicable gate.",
+  "semantic_classification": "ordinary-library",
+  "semantic_extraction_decision": "not-applicable"
+}

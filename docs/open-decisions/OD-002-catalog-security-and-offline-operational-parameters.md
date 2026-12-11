@@ -13,6 +13,18 @@ related:
 
 # OD-002: Catalog Security and Offline Operational Parameters
 
+## Accepted bounded reader profile, 2026-12-11
+
+The owner selected the two-package option A in PR #87.
+[ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md)
+authorizes the portable catalog and Node TUF reader with ordinary strict expiry
+in connected and offline operation. The exact package boundary and this bounded
+trust profile are decided. Production custody, quorum, clock/recovery, retention
+and service deployment parameters remain open as described below; no global TTL
+or offline grace policy is inferred. Current package implementation and genuine
+installed-archive qualification are tracked in the delivery plan. The TEST
+evidence and prior proposal below remain historical source records.
+
 ## Decision required
 
 Choose production parameters and recovery procedures for signed catalog
@@ -61,6 +73,86 @@ This is a proposal, not an accepted dependency or key topology.
   key compromise and operator error.
 - Cosign-only signatures over snapshot blobs. Reuses artifact tooling, but does
   not by itself define root rotation, delegation, expiry, or rollback semantics.
+
+## Executable strict-expiry candidate, 2026-12-11
+
+**Stage: TEST candidate passed source-bound qualification; package admission open.**
+The inspected source is under
+[`tests/qualification/catalog` at `7b00f34b`](https://github.com/agent-teams-ai/extension-foundation/tree/7b00f34bc945dd1d712ef05ce0d269f96e4d6478/tests/qualification/catalog).
+It uses the public `Updater` and `Fetcher` contracts of
+[`tuf-js@6.0.3`](https://github.com/theupdateframework/tuf-js/tree/043f5e08fb601713c47f74071d97b32741f448cd)
+and standard [TUF metadata semantics](https://theupdateframework.github.io/specification/latest/index.html).
+The exact dependency is locked in this repository. The upstream implementation
+is MIT-licensed and accepts the repository's Node 24 and 26 versions.
+`@tufjs/models@5.0.3` and `@tufjs/canonical-json@2.0.0` construct signed TEST
+metadata; the proposed reader does not own a publisher or invent cryptography.
+An upstream conformance result does not qualify these EF adapter bytes.
+
+| Candidate profile | Actual mechanism and bounded claim |
+| --- | --- |
+| Connected reader | Standard TUF repository served by a disposable loopback HTTP server; pinned bootstrap root, root rotation, metadata expiry, target length/hash and retained-version checks |
+| Strict offline import | Read-only directory containing the same signed repository format; a public `Fetcher` feeds the standard `Updater`, preserving sequential roots, metadata cache and accepted checkpoint without network or cached-only bypass |
+
+The executable cases cover exact/longest-namespace/default authority selection,
+conflict refusal and no fallback; old-and-new root thresholds; rejected retired
+targets keys; expired and tampered metadata; rollback across a new process;
+interrupted publication followed by recovery; and offline missing-root,
+expiry and tamper refusal. The closed schema 1 payload separately binds
+authority, version, validity window and content digest. A same-version change
+refuses as equivocation. Public moderation outcomes remain distinct, and
+restricted outcomes refuse new resolution without acquiring product authority.
+
+The [catalog-to-artifact join](../../tests/qualification/artifact/catalog-artifact.ts)
+puts the actual published OCI repository, digest and publisher reference into
+the signed catalog. The independently installed artifact consumer then verifies
+and uses that exact selected artifact through its existing authority boundary.
+Changed target bytes, an expired timestamp and a signed wrong-authority payload
+must refuse before any artifact delegation. This is an executable TEST join,
+not an admitted catalog package or product integration. The
+[exact-source package campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900277/job/150173116753)
+passed the joined path on Node 26 and Node 24, and the
+[shared Node 24 campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900237/job/150173117189)
+passed every catalog case. Those executions qualify this TEST adapter; the
+additional supported package and protected delivery gates remain separate.
+
+### State, clock and recovery limits
+
+The consuming Host supplies the approved bootstrap root and selected authority,
+protects and serializes the metadata directory, and durably retains the accepted
+catalog checkpoint. Explicit first-use bootstrap refuses a nonempty cache;
+failed trust state is not silently reset. Root/key rotation retains logical
+authority identity. Production key generation, custody, signing, moderation,
+publication and backup remain with the catalog owner under
+[ADR-0003](../decisions/0003-postgresql-canonical-catalog-state-and-signed-snapshots.md).
+
+The payload clock handle is captured at invocation. TUF itself uses the host
+wall clock fixed for each new `Updater`; its public API provides no injected
+clock. Payload clock injection therefore does not establish TUF clock control.
+The upstream file cache and this fixture demonstrate orderly restart, not
+atomic recovery after power loss or concurrent writers. No key quorum, expiry,
+skew allowance, retention, grace period, RPO or RTO is inferred from fixture
+values. Offline import enforces ordinary expiry and does not promise indefinite
+air-gapped availability or N/N-1 payload migration.
+
+### Remaining decision and execution route
+
+The smallest proposed delivery is the strict connected-plus-offline reader and
+portable routing contracts described in the
+[private catalog admission packet](OD-003-module-runtime-and-public-spi-choices.md#private-catalog-admission-proposal-2026-12-11).
+That packet compares concrete package alternatives and incremental cost from
+this existing candidate. Routing, bounded parsing, established-library reuse,
+source fixes and independent qualification already follow the assigned plugin
+work; they do not require a new operational-policy choice.
+
+The material choice is the exact additional private package boundary and its
+supported strict trust/wire profile. Once that profile is admitted, caller-owned
+custody and deployment parameters can remain explicit inputs; resolving every
+future production operating parameter is not a prerequisite for this bounded
+reader. A real deployment still needs its owner's documented custody,
+clock/recovery and availability policy. Managed KMS/HSM integration, grace-based
+offline operation, publication service and moderation retention are separate
+owner work, not missing implementation in this reader. This packet does not
+resolve OD-002 or change an accepted ADR.
 
 ## Acceptance criteria
 

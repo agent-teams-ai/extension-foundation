@@ -1,5 +1,11 @@
 # Agent Navigation
 
+For PR delivery, resolve the authenticated maintainer through
+[Review and Reviewer Assignment](#review-and-reviewer-assignment) before
+reporting a missing approval. The owner and `main-maintainer` are the same
+GitHub account, `777genius`; an agent acts under that account's delegated task
+authority, not as a separate human reviewer.
+
 **Live-update-first:** before applicable module design, implementation or review, read the [organization rule and maintained executable examples](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md#live-update-first-start-here). Check the current example sources and qualification status before copying them; use LMU only for qualified target profiles and keep any temporary fallback explicit in the owning plan/ADR.
 
 This repository owns product-neutral extension infrastructure for Agent Teams
@@ -34,7 +40,7 @@ Start with:
 - [Implemented contribution core and contract examples](packages/core/README.md)
 - [Verified artifact adapter and explicit native limits](packages/node-artifact/README.md)
 - [Package qualification and remaining admission work](docs/research/packaged-foundation-qualification-2026-11-26.md)
-- [Current plugin-only E2E scope and completion criteria](docs/architecture/plugin-delivery-plan.md#plugin-only-e2e-completion-2026-12-11)
+- [Current plugin foundation continuation and completion criteria](docs/architecture/plugin-delivery-plan.md#plugin-foundation-continuation-2026-12-11)
 - [Plugin delivery responsibilities and open contracts](docs/architecture/plugin-delivery-plan.md)
 - [Current live extension system map](docs/architecture/live-extension-system-map.md)
 - [Shared foundation delivery plan, proposed](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)
@@ -149,9 +155,32 @@ does not publish a package or select a universal plugin interface.
 
 ## Review and Reviewer Assignment
 
-Follow the repository's [agent review and reviewer-assignment policy](.github/agent-review-policy.md) for every pull request. Reviewer requests are prohibited unless the owner explicitly asks for a named person or team to be assigned. By default, agents perform the complete self-review, fix all in-scope findings, and repeat review and E2E until clean. Self-review is not an independent APPROVED; never bypass a protected approval gate.
+Follow the repository's [agent review and reviewer-assignment policy](.github/agent-review-policy.md)
+and the organization's [maintainer identity resolution](https://github.com/agent-teams-ai/.github/blob/main/GOVERNANCE.md#maintainer-identity-resolution)
+for every pull request. Reviewer requests require explicit owner instruction.
+Complete review, fix every in-scope finding and repeat the applicable E2E until
+clean. Self-review is not an independent GitHub APPROVED.
+
+The owner confirmed on 2026-12-11 that `main-maintainer` means `777genius`,
+not an additional person for agents to find. When that authenticated owner
+directs delivery of an owner-authored PR, follow the existing
+[owner merge route](https://github.com/agent-teams-ai/.github/blob/main/GOVERNANCE.md#github-plugin-merge-route):
+verify the account, current source identities, live ruleset permission and all
+required checks before using the already-configured owner exception. Preserve
+required checks and branch protection, bind the merge to the reviewed head,
+and verify the resulting main commit. If that route is unavailable, identify
+the actual missing permission or approval after completing independent work.
 
 ## Engineering Workflow
+
+For new or materially changed maintained JS/TS finite external commands, use
+[node-or-bun](https://github.com/agent-teams-ai/node-or-bun) directly or an
+existing qualified runner that delegates to it. Select Node or Bun explicitly
+at the existing entrypoint; do not add runtime detection or another generic
+runner. Develop reusable gaps upstream, record concrete specialized exceptions
+in the owning plan/review, and preserve unrelated working call sites. Follow
+the [process execution rule](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution)
+for the supported contract and qualification.
 
 Engineering Foundation is an exact development dependency and must never enter
 production dependencies. The supported tooling runtimes are Node 24.22.1 or newer

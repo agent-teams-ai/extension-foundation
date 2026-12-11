@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { installCatalogConsumer } from "../catalog/install-consumer.ts";
 
 function fields(value: unknown): ReadonlyMap<string, unknown> {
   assert.ok(value !== null && typeof value === "object" && !Array.isArray(value));
@@ -19,6 +20,12 @@ export async function installConsumer(
   pnpm: (args: readonly string[], cwd: string) => Promise<void>,
   extraArchives: Readonly<Record<string, string>> = {},
 ): Promise<void> {
+  if (extraArchives["@extension-foundation/catalog"] !== undefined || extraArchives["@extension-foundation/node-catalog"] !== undefined) {
+    assert.ok(extraArchives["@extension-foundation/catalog"] && extraArchives["@extension-foundation/node-catalog"], "The joined consumer supplies both catalog archives");
+    await installCatalogConsumer(repository, directory,
+      { ...extraArchives, "@extension-foundation/node-artifact": archive }, pnpm, false);
+    return;
+  }
   const approved = fields(parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")));
   const approvedPackages = fields(approved.get("packages"));
   const approvedSnapshots = fields(approved.get("snapshots"));
