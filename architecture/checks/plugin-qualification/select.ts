@@ -1,10 +1,12 @@
-import { execFileSync } from "node:child_process";
-import { appendFileSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { InputLeaf } from "@agent-teams/ci-input-proof";
+import { createProcessExecutor, PROCESS_CAPTURE_LIMIT_BYTES } from "node-or-bun";
+import { createNodeProcessAdapter } from "node-or-bun/node";
 import { selectAll, selectProfiles, type Selections } from "./selection.ts";
 
+const processExecutor = createProcessExecutor(createNodeProcessAdapter());
 const commit = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{40}$/.test(value) && !/^0+$/.test(value);
 const events = new Set(["pull_request", "push", "merge_group"]);
@@ -15,22 +17,24 @@ const controls = [
   "architecture/checks/admission-evidence/qualification-profile.ts",
   "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
 ];
-function git(repository: string, args: readonly string[]): Buffer {
-  return execFileSync("git", ["--no-pager", "--no-optional-locks", "--no-replace-objects",
-    "-c", "core.fsmonitor=false", "-c", "diff.external=", ...args],
-  { cwd: repository, timeout: 30_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true });
+async function git(repository: string, args: readonly string[]): Promise<string> {
+  const result = await processExecutor.run({
+    command: "git", args: ["--no-pager", "--no-optional-locks", "--no-replace-objects",
+      "-c", "core.fsmonitor=false", "-c", "diff.external=", ...args],
+    cwd: repository, timeoutMs: 30_000, strictUtf8: true,
+    maxCaptureBytesTotal: PROCESS_CAPTURE_LIMIT_BYTES,
+  });
+  if (result.exitCode !== 0 || result.signal !== null) throw new Error("git command failed");
+  return result.stdout;
 }
-function text(bytes: Uint8Array): string {
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-}
-function revision(repository: string, value: string): string {
-  const resolved = text(git(repository, ["rev-parse", "--verify", "--end-of-options", value + "^{commit}"])).trim();
+async function revision(repository: string, value: string): Promise<string> {
+  const resolved = (await git(repository, ["rev-parse", "--verify", "--end-of-options", value + "^{commit}"])).trim();
   if (!commit(resolved) || resolved !== value) throw new Error("unavailable revision");
   return resolved;
 }
-export function readTree(repository: string, revisionId: string): readonly InputLeaf[] {
+export async function readTree(repository: string, revisionId: string): Promise<readonly InputLeaf[]> {
   if (!commit(revisionId)) throw new Error("invalid revision");
-  const encoded = text(git(repository, ["ls-tree", "-r", "-z", "--full-tree", revisionId]));
+  const encoded = await git(repository, ["ls-tree", "-r", "-z", "--full-tree", revisionId]);
   if (!encoded.endsWith("\0")) throw new Error("incomplete tree");
   const records = encoded.slice(0, -1).split("\0");
   if (records.length > 65_536) throw new Error("tree limit");
@@ -66,43 +70,66 @@ export function fallback(input: Partial<SelectionInput>, reason: string): Select
 }
 
 /** Complete immutable Git inventories; no PR pagination or latest-commit shortcut. */
-export function selectRepository(input: SelectionInput): SelectionReport {
+export async function selectRepository(input: SelectionInput): Promise<SelectionReport> {
+  const captured = { repository: input.repository, event: input.event, base: input.base, head: input.head };
+  let stage = "input";
   try {
-    if (!events.has(input.event) || !commit(input.base) || !commit(input.head)) throw new Error("unknown event or revision");
-    const repository = realpathSync(input.repository);
-    if (realpathSync(text(git(repository, ["rev-parse", "--show-toplevel"])).trim()) !== repository ||
-        text(git(repository, ["rev-parse", "HEAD"])).trim() !== input.head) throw new Error("wrong candidate checkout");
-    revision(repository, input.base);
-    revision(repository, input.head);
-    let comparisonBase = input.base;
-    if (input.event !== "push") {
-      const bases = text(git(repository, ["merge-base", "--all", "--", input.base, input.head])).trim().split("\n");
+    if (!events.has(captured.event) || !commit(captured.base) || !commit(captured.head)) throw new Error("unknown event or revision");
+    stage = "checkout-directory";
+    const repository = realpathSync(captured.repository);
+    const reportedRoot = (await git(repository, ["rev-parse", "--show-toplevel"])).trim();
+    // realpath spelling is not unique on Windows. Compare the directory's
+    // native identity, not guessed casing, separators or a shortened pathname.
+    const requested = statSync(repository, { bigint: true });
+    const reported = statSync(reportedRoot, { bigint: true });
+    if (!requested.isDirectory() || !reported.isDirectory() || requested.ino === 0n ||
+        requested.dev !== reported.dev || requested.ino !== reported.ino) throw new Error("wrong candidate directory");
+    stage = "checkout-head";
+    if ((await git(repository, ["rev-parse", "HEAD"])).trim() !== captured.head) throw new Error("wrong candidate checkout");
+    stage = "source-revisions";
+    await revision(repository, captured.base);
+    await revision(repository, captured.head);
+    let comparisonBase = captured.base;
+    stage = "comparison-base";
+    if (captured.event !== "push") {
+      const bases = (await git(repository, ["merge-base", "--all", "--", captured.base, captured.head])).trim().split("\n");
       const onlyBase = bases[0];
       if (bases.length !== 1 || !commit(onlyBase)) throw new Error("unknown merge base");
       comparisonBase = onlyBase;
     }
-    const before = readTree(repository, comparisonBase);
-    const after = readTree(repository, input.head);
-    return { schemaVersion: 1, event: input.event, base: input.base, head: input.head,
+    stage = "before-tree";
+    const before = await readTree(repository, comparisonBase);
+    stage = "after-tree";
+    const after = await readTree(repository, captured.head);
+    stage = "profile-inputs";
+    return { schemaVersion: 1, event: captured.event, base: captured.base, head: captured.head,
       comparisonBase, trustedSourceSHA: null, profiles: selectProfiles(before, after) };
-  } catch {
-    return fallback(input, "input-unavailable-or-unsupported");
+  } catch (error) {
+    if (process.env.EF_PLUGIN_SELECTION_DIAGNOSTICS === "1") {
+      const code = error instanceof Error && "code" in error && typeof error.code === "string"
+        && /^[A-Za-z0-9_-]{1,64}$/.test(error.code) ? error.code : null;
+      process.stderr.write(JSON.stringify({ diagnostic: "plugin-selection-refused", stage, code }) + "\n");
+    }
+    return fallback(captured, "input-unavailable-or-unsupported");
   }
 }
 
 /** The caller installs the trusted base lock and runs before any candidate code. */
-export function assertTrustedSource(trustedRoot: string, trustedSourceSHA: string): void {
-  if (!commit(trustedSourceSHA) || text(git(trustedRoot, ["rev-parse", "HEAD"])).trim() !== trustedSourceSHA) {
+export async function assertTrustedSource(trustedRoot: string, trustedSourceSHA: string): Promise<void> {
+  if (!commit(trustedSourceSHA) || (await git(trustedRoot, ["rev-parse", "HEAD"])).trim() !== trustedSourceSHA) {
     throw new Error("wrong trusted source");
   }
   for (const path of controls) {
     const absolute = join(trustedRoot, path);
-    if (!lstatSync(absolute).isFile() ||
-        !readFileSync(absolute).equals(git(trustedRoot, ["show", trustedSourceSHA + ":" + path]))) throw new Error("untrusted control file");
+    if (!lstatSync(absolute).isFile()) throw new Error("untrusted control file");
+    // Git compares raw blob identities without filters or text normalization.
+    const actual = (await git(trustedRoot, ["hash-object", "--no-filters", "--", absolute])).trim();
+    const expected = (await git(trustedRoot, ["rev-parse", "--verify", "--end-of-options", trustedSourceSHA + ":" + path])).trim();
+    if (!commit(actual) || !commit(expected) || actual !== expected) throw new Error("untrusted control file");
   }
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const input = {
     repository: process.env.EF_PLUGIN_REPOSITORY ?? "",
     event: process.env.EF_PLUGIN_EVENT ?? "",
@@ -115,8 +142,8 @@ function main(): void {
     // workflow supplies a separate protected source identity; never infer it.
     const trustedSourceSHA = process.env.EF_PLUGIN_TRUSTED_SHA;
     if (!commit(trustedSourceSHA)) throw new Error("missing trusted source identity");
-    assertTrustedSource(resolve(dirname(fileURLToPath(import.meta.url)), "../../.."), trustedSourceSHA);
-    report = { ...selectRepository(input), trustedSourceSHA };
+    await assertTrustedSource(resolve(dirname(fileURLToPath(import.meta.url)), "../../.."), trustedSourceSHA);
+    report = { ...(await selectRepository(input)), trustedSourceSHA };
   } catch {
     report = fallback(input, "trusted-source-unavailable");
   }
@@ -128,4 +155,4 @@ function main(): void {
     "desktop=" + report.profiles.desktop.selected + "\n" +
     "report=" + JSON.stringify(report) + "\n");
 }
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) main();
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) await main();

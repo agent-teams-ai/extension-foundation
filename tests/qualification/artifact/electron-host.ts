@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join, sep } from "node:path";
 import { arch, env, execPath, platform } from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { runFile, sha256, type selectedTools } from "./native-tools.ts";
+import { runFile, runNativeFile, sha256, type selectedTools } from "./native-tools.ts";
 import type { createRegistryFixture } from "./registry-fixture.ts";
 
 type Registry = Awaited<ReturnType<typeof createRegistryFixture>>;
@@ -88,7 +88,7 @@ export async function qualifyElectronHost(
     'import { runElectronQualification } from "./electron/main.js";\n' +
     'import type { PublicationInputs } from "./remote-consumer.js";\nconst inputs = ' +
     JSON.stringify(inputs, null, 2) + " satisfies PublicationInputs;\n" +
-    "await runElectronQualification(inputs, " + JSON.stringify(userDataRoot) + ");\n");
+    "runElectronQualification(inputs, " + JSON.stringify(userDataRoot) + ");\n");
 
   const strict = {
     target: "ES2024", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true,
@@ -121,7 +121,7 @@ export async function qualifyElectronHost(
   assert.deepEqual([...preload.matchAll(/\brequire\("([^"]+)"\)/gu)].map(match => match[1]), ["electron"],
     "Sandboxed preload can require only the Electron bridge, with all local contract imports erased");
 
-  const running = runFile(executable, [join(output, "bootstrap.js")],
+  const running = runNativeFile(executable, [join(output, "bootstrap.js")],
     { cwd: project, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
   const childPid = running.child.pid;
   const execution = await running;

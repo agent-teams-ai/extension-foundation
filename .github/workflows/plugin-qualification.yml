@@ -99,12 +99,12 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
-      - run: pnpm --dir packages/core build && pnpm tooling:typecheck && pnpm qualification:typecheck && pnpm architecture:plugin-selection:test
+      - run: pnpm --dir packages/core build && pnpm tooling:typecheck && pnpm qualification:typecheck && pnpm architecture:plugin-selection:test && pnpm qualification:commands:test
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24.22.3
       - name: Qualify catalog and experimental Worker profile on Node 24
-        run: node --test --test-concurrency=1 tests/qualification/catalog-trust.test.ts tests/qualification/extism-profile.test.ts
+        run: node --test --test-concurrency=1 tests/qualification/catalog-trust.test.ts tests/qualification/extism-profile.test.ts tests/qualification/artifact/native-tools.test.ts
 
   native:
     name: plugin-native

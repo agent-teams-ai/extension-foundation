@@ -3,7 +3,7 @@ import { createPublicKey } from "node:crypto";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { arch, platform } from "node:process";
-import { runFile, selectedTools, sha256 } from "./native-tools.ts";
+import { runFile, runNativeFile, selectedTools, sha256 } from "./native-tools.ts";
 
 export interface SignedFixture {
   readonly repository: string;
@@ -84,7 +84,7 @@ export async function createArtifactPublisher(
     const resolved = await runFile(tools.oras.path, ["resolve", ...flags, `${repository}:${name}`], options);
     const identity = resolved.stdout.trim();
     assert.match(identity, /^sha256:[a-f0-9]{64}$/u);
-    const fetched = await runFile(tools.oras.path, ["manifest", "fetch", ...flags, `${repository}@${identity}`],
+    const fetched = await runNativeFile(tools.oras.path, ["manifest", "fetch", ...flags, `${repository}@${identity}`],
       { ...options, encoding: "buffer" });
     const digest = sha256(fetched.stdout);
     assert.equal(digest, identity);

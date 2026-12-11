@@ -212,6 +212,7 @@ jobs:
       - run: pnpm architecture:check
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          EF_PLUGIN_SELECTION_DIAGNOSTICS: '1'
       - run: pnpm qualification:check
       - run: pnpm packages:check
 

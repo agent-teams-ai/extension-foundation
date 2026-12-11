@@ -62,10 +62,11 @@
     "architecture:admission:test": "node --test --test-concurrency=1 tests/admission-evidence.test.ts tests/admission-evidence-repository.test.ts tests/admission-evidence-provider.test.ts tests/admission-evidence-inputs.test.ts tests/scaffold-preparation.test.ts tests/package-layers.test.ts tests/source-safety-inert-metadata.test.ts",
     "tooling:typecheck": "tsc --project tsconfig.tooling.json --noEmit --pretty false",
     "qualification:core-packed:check": "node --test tests/packaged-core.test.ts",
-    "qualification:artifact-packed:check": "node --test packages/node-artifact/qualification/native-process.qualification.ts packages/node-artifact/qualification/staging.qualification.ts && node tests/qualification/artifact/packed.qualification.ts",
+    "qualification:artifact-packed:check": "pnpm qualification:commands:test && node --test packages/node-artifact/qualification/native-process.qualification.ts packages/node-artifact/qualification/staging.qualification.ts && node tests/qualification/artifact/packed.qualification.ts",
     "tooling:qualified:check": "node architecture/checks/toolchain-qualification.ts",
     "qualification:registry:check": "node tests/qualification/artifact/registry.qualification.ts",
-    "architecture:plugin-selection:test": "node --test tests/plugin-qualification-selection.test.ts"
+    "architecture:plugin-selection:test": "node --test tests/plugin-qualification-selection.test.ts",
+    "qualification:commands:test": "node --test tests/qualification/artifact/native-tools.test.ts"
   },
   "devDependencies": {
     "@agent-teams/docs-protocol": "0.7.1",
@@ -89,6 +90,7 @@
     "@tufjs/models": "catalog:",
     "tuf-js": "catalog:",
     "electron": "catalog:",
-    "@agent-teams/ci-input-proof": "0.1.3"
+    "@agent-teams/ci-input-proof": "0.1.3",
+    "node-or-bun": "catalog:"
   }
 }

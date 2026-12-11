@@ -25,6 +25,7 @@ catalog:
   es-module-lexer: 3.0.5
   markdownlint-cli2: 0.23.2
   oxc-parser: 0.146.0
+  node-or-bun: 0.3.0
   typescript: 7.0.2
   tuf-js: 6.0.3
   yaml: 2.9.0

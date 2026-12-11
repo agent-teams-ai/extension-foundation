@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { canonicalize } from "@tufjs/canonical-json";
+import { createProcessExecutor } from "node-or-bun";
+import { createNodeProcessAdapter } from "node-or-bun/node";
 import { createCatalogRouter } from "./authority.ts";
 import { readCatalogBundle } from "./bundle-source.ts";
 import {
@@ -18,7 +18,7 @@ import {
 } from "./repository-fixture.ts";
 import { bootstrapCatalogCache, readCatalog, resolveCatalogRelease, sha256, type CatalogReaderOptions } from "./tuf-source.ts";
 
-const run = promisify(execFile);
+const processExecutor = createProcessExecutor(createNodeProcessAdapter());
 const query = { extensionId: "extension.review", namespacePath: ["namespace.tools"] };
 const initialRelease: CatalogRelease = {
   ...query, publisherId: "publisher/fixture", releaseVersion: "1.0.0",
@@ -70,10 +70,16 @@ function metadataVersion(directory: string, role: string): number {
 }
 
 async function childRead(options: CatalogReaderOptions, previous: CatalogCheckpoint, bundleDirectory?: string): Promise<CatalogFacts> {
-  const result = await run(process.execPath, [fileURLToPath(new URL("./consumer.ts", import.meta.url)), JSON.stringify({
-    source: options.source, metadataDirectory: options.metadataDirectory, targetDirectory: options.targetDirectory, previous,
-    ...(bundleDirectory ? { bundleDirectory } : {}),
-  })], { timeout: 15_000, maxBuffer: 100_000 });
+  const result = await processExecutor.run({
+    command: process.execPath,
+    args: [fileURLToPath(new URL("./consumer.ts", import.meta.url)), JSON.stringify({
+      source: options.source, metadataDirectory: options.metadataDirectory, targetDirectory: options.targetDirectory, previous,
+      ...(bundleDirectory ? { bundleDirectory } : {}),
+    })],
+    cwd: process.cwd(), timeoutMs: 15_000, strictUtf8: true, maxCaptureBytesTotal: 100_000,
+  });
+  assert.equal(result.exitCode, 0, "catalog consumer failed");
+  assert.equal(result.signal, null);
   return JSON.parse(result.stdout) as CatalogFacts;
 }
 

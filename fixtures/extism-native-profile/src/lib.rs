@@ -228,8 +228,11 @@ mod tests {
         let positive = Receiver::new();
         let mut p = plugin(INITIALIZATION, &positive, GENEROUS_FUEL, GENEROUS_FUEL)
             .expect("positive initialization profile");
+        // Extism links this reactor during build, then instantiates the main
+        // module again for the first call. Both starts use initialization fuel.
+        assert_eq!(positive.values(), vec![10, 11], "build-time reactor initialization");
         invoke(&mut p, "run", "").expect("finite initialization completes");
-        assert_eq!(positive.values(), vec![10, 11, 12]);
+        assert_eq!(positive.values(), vec![10, 11, 10, 11, 12]);
 
         let denied = Receiver::new();
         let result = plugin(INITIALIZATION, &denied, SCARCE_FUEL, GENEROUS_FUEL)

@@ -82,7 +82,10 @@ The suite contains nine mandatory tests, with no ignored or conditional tests:
 3. A positive TCP control proves the loopback receiver is reachable; the
    disabled native HTTP function fails before a new connection reaches it.
 4. A finite initialization workload completes with its positive budget, enters
-   under a smaller budget, and stops before its next effect.
+   under a smaller budget, and stops before its next effect. Extism links this
+   reactor at build time and instantiates it again for the first call. The
+   positive oracle checks both exact initialization sequences separately;
+   it does not assume initialization happens only once.
 5. A finite exported workload stops on its separate call fuel budget; a later
    ping succeeds on the same native plugin.
 6. A small guest memory growth succeeds. A bounded larger growth is refused

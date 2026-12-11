@@ -90,7 +90,7 @@ export async function createHarborFixture(temporary: string, tools: Awaited<Retu
   }
   const environment = artifactEnvironment();
   const command = (file: string, args: readonly string[], timeout = 60_000) =>
-    runFile(file, [...args], { timeout, maxBuffer: 8 * 1024 * 1024, env: environment });
+    runFile(file, [...args], { timeout, maxBuffer: 4 * 1024 * 1024, env: environment });
   assert.equal((await command("docker", ["ps", "--all", "--quiet"])).stdout.trim(), "",
     "The official installer requires its own fresh Docker daemon");
   const imageInventory = async () => {
@@ -122,6 +122,13 @@ export async function createHarborFixture(temporary: string, tools: Awaited<Retu
   environment.TERM = "xterm";
   delete environment.host;
   const compose = ["compose", "--project-name", composeName, "--file", join(bundle, "docker-compose.yml")];
+  // The official prepare container writes root-owned secret configuration.
+  // Run its installer and Compose as root, with only these non-secret values.
+  // No sudo -E, inherited token, chmod relaxation or alternate Docker context.
+  const rootArguments = ["-n", "--", "/usr/bin/env", "--ignore-environment",
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "HOME=/root", "LANG=C.UTF-8", "TERM=xterm",
+    "COMPOSE_PROJECT_NAME=" + composeName, "HARBOR_BUNDLE_DIR=" + bundle];
   const images: HarborImage[] = [];
   let installationAttempted = false;
   let api: ReturnType<typeof harborApi> | undefined;
@@ -144,7 +151,7 @@ export async function createHarborFixture(temporary: string, tools: Awaited<Retu
           if (absent(error)) return false;
           throw error;
         });
-        if (present) await command("docker", [...compose, "down", "--volumes", "--remove-orphans", "--timeout", "30"], 120_000);
+        if (present) await command("sudo", [...rootArguments, "docker", ...compose, "down", "--volumes", "--remove-orphans", "--timeout", "30"], 120_000);
       } catch (error) { errors.push(error); }
     }
     try {
@@ -177,7 +184,7 @@ export async function createHarborFixture(temporary: string, tools: Awaited<Retu
         assert.ok((await lstat(owned)).isDirectory());
         await rm(owned, { recursive: true, force: true }).catch(async (error: unknown) => {
           if (!(error instanceof Error) || !("code" in error) || !["EACCES", "EPERM"].includes(String(error.code))) throw error;
-          await command("sudo", ["-n", "rm", "-rf", "--", owned], 60_000);
+          await command("sudo", [...rootArguments, "rm", "-rf", "--", owned], 60_000);
         });
         await assert.rejects(lstat(owned), absent);
       } catch (error) { errors.push(error); }
@@ -188,6 +195,11 @@ export async function createHarborFixture(temporary: string, tools: Awaited<Retu
     return { containersStopped: true, networksRemoved: true, volumesRemoved: true, ownedFilesRemoved: true, ownedImagesRemoved: true, preexistingImagesPreserved: true };
   };
   try {
+    const daemon = (await command("docker", ["info", "--format", "{{.ID}}"])).stdout.trim();
+    assert.ok(daemon.length > 0);
+    assert.equal((await command("sudo", [...rootArguments, "docker", "info", "--format", "{{.ID}}"])).stdout.trim(), daemon,
+      "The installer and cleanup must use the same isolated Docker daemon");
+    assert.equal((await command("sudo", [...rootArguments, "docker", "compose", "version", "--short"])).stdout.trim(), composeVersion);
     const filesystem = await statfs(owned, { bigint: true });
     const capacity = { cpus: cpus().length, totalMemoryBytes: totalmem(),
       filesystemTotalBytes: (filesystem.blocks * filesystem.bsize).toString(),
@@ -255,8 +267,8 @@ export async function createHarborFixture(temporary: string, tools: Awaited<Retu
     api = harborApi(address, await readFile(tls.caFile), password);
     installationAttempted = true;
     // Coreutils timeout owns the installer's process group. No security options are rewritten.
-    await runFile("timeout", ["--signal=TERM", "--kill-after=10s", "600s", "bash", "./install.sh"],
-      { cwd: bundle, env: environment, timeout: 620_000, maxBuffer: 8 * 1024 * 1024 });
+    await runFile("sudo", [...rootArguments, "timeout", "--signal=TERM", "--kill-after=10s", "600s", "bash", "./install.sh"],
+      { cwd: bundle, env: environment, timeout: 620_000, maxBuffer: 4 * 1024 * 1024 });
     await rm(imageArchive);
     for (const image of images) {
       assert.equal((await command("docker", ["image", "inspect", "--format", "{{.Id}}", image.reference])).stdout.trim(), image.digest);
@@ -264,7 +276,7 @@ export async function createHarborFixture(temporary: string, tools: Awaited<Retu
     const loadedImages = await imageInventory();
     assert.ok([...loadedImages.ids].every(id => originalImages.ids.has(id) || images.some(image => image.digest === id)),
       "The installer may only add images bound by the signed offline archive");
-    const runningImages = (await command("docker", [...compose, "config", "--images"])).stdout.trim().split(/\r?\n/u);
+    const runningImages = (await command("sudo", [...rootArguments, "docker", ...compose, "config", "--images"])).stdout.trim().split(/\r?\n/u);
     assert.ok(runningImages.length > 0 && runningImages.every(reference => images.some(image => image.reference === reference)));
     let health: unknown;
     for (let attempt = 0; attempt < 60; attempt++) {

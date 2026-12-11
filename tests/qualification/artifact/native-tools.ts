@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
+import { createProcessExecutor, PROCESS_CAPTURE_LIMIT_BYTES } from "node-or-bun";
+import { createNodeProcessAdapter } from "node-or-bun/node";
 
 /** Official Linux x64 release assets, checked against publisher checksum files. */
 export const releases = Object.freeze({
@@ -27,7 +29,54 @@ export const releases = Object.freeze({
   }),
 });
 
-export const runFile = promisify(execFile);
+const finiteCommands = createProcessExecutor(createNodeProcessAdapter());
+
+interface FiniteCommandOptions {
+  readonly cwd?: string;
+  readonly env?: NodeJS.ProcessEnv;
+  readonly timeout?: number;
+  /** Combined stdout/stderr byte budget, bounded by the shared 4 MiB ceiling. */
+  readonly maxBuffer?: number;
+}
+
+/** Ordinary finite text commands delegate capture, deadlines and cleanup to the shared owner. */
+export async function runFile(command: string, args: readonly string[], options: FiniteCommandOptions = {}) {
+  const environment: Record<string, string> = {};
+  if (options.env !== undefined) {
+    for (const [key, value] of Object.entries(options.env)) {
+      if (value !== undefined) environment[key] = value;
+    }
+  }
+  const result = await finiteCommands.run({
+    command, args, cwd: options.cwd ?? process.cwd(), strictUtf8: true,
+    maxCaptureBytesTotal: options.maxBuffer ?? PROCESS_CAPTURE_LIMIT_BYTES,
+    ...(options.env === undefined ? {} : { environment }),
+    ...(options.timeout === undefined ? {} : { timeoutMs: options.timeout }),
+  });
+  if (result.exitCode !== 0 || result.signal !== null) {
+    // Preserve the existing qualification oracles for an ordinary child exit.
+    // Output is explicit-access only; argv, environment and captured content
+    // never enter the error message, enumeration or JSON serialization.
+    const failure = new Error("Qualification command exited unsuccessfully");
+    Object.defineProperties(failure, {
+      code: { value: result.exitCode, enumerable: true },
+      signal: { value: result.signal, enumerable: true },
+      killed: { value: false, enumerable: true },
+      stdout: { value: result.stdout },
+      stderr: { value: result.stderr },
+      facts: { value: result.facts, enumerable: true },
+    });
+    throw failure;
+  }
+  return { stdout: result.stdout, stderr: result.stderr };
+}
+
+/**
+ * Bounded native exception: exact artifact/archive bytes cannot pass through
+ * text decoding, and the Electron qualification owns its actual ChildProcess
+ * PID. Ordinary text commands must use runFile.
+ */
+export const runNativeFile = promisify(execFile);
 export const sha256 = (value: Uint8Array | string): `sha256:${string}` =>
   `sha256:${createHash("sha256").update(value).digest("hex")}`;
 

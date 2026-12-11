@@ -217,6 +217,9 @@ boundaries:
     roots:
       - tests/plugin-qualification-selection.test.ts
       - tests/qualification/artifact/registry-tls.ts
+      - tests/qualification/artifact/native-tools.test.ts
+      - tests/qualification/artifact/finite-command-fixture.ts
+      - tests/qualification/artifact/ghcr-package.ts
       - tests/qualification/artifact/harbor-install.ts
       - tests/qualification/artifact/harbor-http.ts
       - tests/qualification/artifact/harbor-registry.ts
@@ -334,6 +337,7 @@ boundaries:
         - repository.scaffold-preparation
       packages:
         - "@agent-teams/ci-input-proof"
+        - node-or-bun
         - "@tufjs/canonical-json"
         - "@tufjs/models"
         - tuf-js
@@ -586,8 +590,8 @@ boundaries:
         - repository.admission-evidence
       packages:
         - "@agent-teams/ci-input-proof"
+        - node-or-bun
       builtins:
-        - node:child_process
         - node:fs
         - node:path
         - node:url

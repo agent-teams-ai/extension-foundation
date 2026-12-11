@@ -53,7 +53,9 @@ async function qualify(inputs: PublicationInputs, userDataRoot: string): Promise
   for (const flag of ["no-sandbox", "disable-setuid-sandbox", "disable-gpu-sandbox"]) {
     assert.equal(app.commandLine.hasSwitch(flag), false, "The selected Desktop profile requires its real sandbox");
   }
+  console.log("EF_ELECTRON_PHASE await-ready");
   await app.whenReady();
+  console.log("EF_ELECTRON_PHASE ready");
 
   let authorized = true;
   let receiverAuthorityCalls = 0;
@@ -99,6 +101,7 @@ async function qualify(inputs: PublicationInputs, userDataRoot: string): Promise
   });
 
   await Promise.all([mainWindow.loadFile(html), otherWindow.loadFile(html)]);
+  console.log("EF_ELECTRON_PHASE windows-loaded");
   const initialState = {
     visibleResult: "Ready", buttonLabel: "Publish", bridgeKeys: ["environment", "publish"],
     hasNodeRequire: false, hasNodeProcess: false,
@@ -111,6 +114,8 @@ async function qualify(inputs: PublicationInputs, userDataRoot: string): Promise
   const visibleState = { ...initialState, visibleResult: "Published Desktop Review as desktop-review" };
   assert.deepEqual(await renderer(mainWindow, { method: "state", args: [] }), visibleState);
   assert.deepEqual(witness, { evaluations: 1, effects: 1 });
+
+  console.log("EF_ELECTRON_PHASE positive-effect");
 
   // Same URL and sandbox flags, different actual WebContents: URL-only fencing is insufficient.
   assert.deepEqual(await renderer(otherWindow, { method: "retained", args: ["Wrong Sender"] }),
@@ -134,6 +139,7 @@ async function qualify(inputs: PublicationInputs, userDataRoot: string): Promise
   assert.deepEqual(witness, { evaluations: 1, effects: 1 });
   assert.deepEqual(refusals, { sender: 1, argument: 1, "authority-before": 1, "authority-after": 1 });
   assert.equal(receiverAuthorityCalls, 2);
+  console.log("EF_ELECTRON_PHASE refusals-verified");
   assert.deepEqual(await renderer(mainWindow, { method: "state", args: [] }), visibleState);
   assert.deepEqual(await readdir(inputs.stagingRoot), []);
 
@@ -146,6 +152,7 @@ async function qualify(inputs: PublicationInputs, userDataRoot: string): Promise
     assert.equal(window.isDestroyed(), true);
   }
   ipcMain.removeHandler(channel);
+  console.log("EF_ELECTRON_PHASE windows-closed");
   const message = "EF_ELECTRON_RESULT " + JSON.stringify({
     pid: process.pid, rendererProcessIds, versions: process.versions, result, visibleState, refusals,
     witness, receiverAuthorityCalls, facts: receiver.facts, closedWindows: 2,
@@ -157,11 +164,12 @@ async function qualify(inputs: PublicationInputs, userDataRoot: string): Promise
   app.quit();
 }
 
-export async function runElectronQualification(inputs: PublicationInputs, userDataRoot: string): Promise<void> {
-  try { await qualify(inputs, userDataRoot); }
-  catch (error) {
+export function runElectronQualification(inputs: PublicationInputs, userDataRoot: string): void {
+  // Electron emits ready after the ESM entry resolves. Own the async journey
+  // here; awaiting it at the entry's top level would block app.whenReady().
+  void qualify(inputs, userDataRoot).catch(error => {
     console.error("EF_ELECTRON_FAILURE", error);
     for (const window of BrowserWindow.getAllWindows()) window.destroy();
     app.exit(1);
-  }
+  });
 }

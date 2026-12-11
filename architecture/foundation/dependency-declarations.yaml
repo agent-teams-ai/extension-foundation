@@ -9,6 +9,7 @@ policies:
   reservedScopes:
     - "@agent-teams/"
   developmentOnlyPackages:
+    - node-or-bun
     - "@dagrejs/graphlib"
     - "@deepseek-ai/cordis"
     - "@extism/extism"
