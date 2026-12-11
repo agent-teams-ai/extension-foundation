@@ -23,7 +23,7 @@ The package owns PubGrub revision
 `65355b4a1192c5a0fadb81f301e6dea713ae78d8`, Rust/Cargo 1.92.0, the locked WASM
 target and SemVer 7.8.5. Its ordinary strict compiler and package build are
 selected by the shared workspace lock. This existing TEST fixture is an explicit
-pnpm workspace member with a development dependency on the planner public root;
+pnpm workspace member with development dependencies on the planner, core and catalog public roots;
 it is not another admitted production package. The fixture retains TypeScript
 7.0.2, esbuild 0.28.2, Playwright 1.65.1 and node-or-bun 0.3.0.
 
@@ -33,13 +33,15 @@ Rust toolchain. Then run from the repository root:
 ```sh
 rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown
 pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-node fixtures/pubgrub-wasm-spike/ts/build.ts
+pnpm --recursive --filter "./packages/**" build
 pnpm --dir fixtures/pubgrub-wasm-spike exec tsc --project tsconfig.json
 pnpm --dir fixtures/pubgrub-wasm-spike exec playwright install chromium --only-shell
 node fixtures/pubgrub-wasm-spike/ts/qualify.ts
 ```
 
-`ts/build.ts` delegates to the maintained package's ordinary build. `pnpm pack`
+Build all supported packages before checking the fixture's strict consumer types;
+the portable browser entry consumes the installed core/catalog declarations too.
+`ts/build.ts` remains the planner-only delegate to that package's ordinary build. `pnpm pack`
 executes its normal prepack lifecycle and converts the workspace catalog
 reference into the exact installed SemVer dependency. `CARGO_TARGET_DIR` may
 select an owned external cache; package clean otherwise removes its local

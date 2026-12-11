@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { build } from "esbuild";
 import { chromium } from "playwright";
+import type { OmittedPointContribution } from "@extension-foundation/core";
 import type { PortableBrowserConsumer } from "./portable-consumer.ts";
 
 export async function qualifyBrowser(root: string, consumer: string, portable: PortableBrowserConsumer): Promise<object> {
@@ -103,7 +104,9 @@ export async function qualifyBrowser(root: string, consumer: string, portable: P
     assert.equal(await page.locator("#heading").textContent(), expectedHeading);
     assert.equal(await page.locator("#heading").getAttribute("data-digest"), "sha256:" + "a".repeat(64));
     const omissions = await page.evaluate(() => window.__efPortableObservation?.omissions);
-    assert.deepEqual(omissions, [{ id: "optional/presentation", reason: "unknown-point" }]);
+    const expectedOmissions = [{ id: "optional/presentation", extensionPoint: { id: "browser/unknown", revision: 1 },
+      contract: { id: "browser/heading-options", revision: 1 }, operation: "add", reason: "unknown-point" }] satisfies readonly OmittedPointContribution[];
+    assert.deepEqual(omissions, expectedOmissions);
     const refusals = [
       ["required", "unknown-required-point"], ["optional-invalid", "invalid-contribution-payload"],
       ["optional-operation", "unsupported-point-operation"], ["expired", "catalog-not-current"], ["wrong-authority", "wrong-authority"],
