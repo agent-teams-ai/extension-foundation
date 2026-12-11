@@ -1,6 +1,6 @@
 import { appendFileSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import type { InputLeaf } from "@agent-teams/ci-input-proof";
 import { createProcessExecutor, PROCESS_CAPTURE_LIMIT_BYTES } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
@@ -155,4 +155,5 @@ async function main(): Promise<void> {
     "desktop=" + report.profiles.desktop.selected + "\n" +
     "report=" + JSON.stringify(report) + "\n");
 }
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) await main();
+// Runtime entry identity survives directory aliases and macOS temporary paths.
+if (import.meta.main) await main();

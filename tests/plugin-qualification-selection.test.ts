@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { execPath } from "node:process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
 import type { InputLeaf } from "@agent-teams/ci-input-proof";
 import { createProcessExecutor, PROCESS_CAPTURE_LIMIT_BYTES } from "node-or-bun";
@@ -191,6 +191,7 @@ test("the actual CLI separates protected source from feature comparison and neve
   const temporary = mkdtempSync(join(tmpdir(), "ef-plugin-trust-"));
   const repository = join(temporary, "candidate");
   const trusted = join(temporary, "trusted");
+  const trustedAlias = join(temporary, "trusted-alias");
   mkdirSync(repository);
   try {
     await git(repository, "init", "-q", "-b", "main");
@@ -206,15 +207,16 @@ test("the actual CLI separates protected source from feature comparison and neve
     const trustedSourceSHA = await save(repository, "protected source");
     await git(repository, "worktree", "add", "--quiet", "--detach", trusted, trustedSourceSHA);
     // Reuse the actual installed public SDK. No package implementation is copied
-    // or replaced, and the disposable link is absent from the Git census.
+    // or replaced, and the disposable links are absent from the Git census.
     symlinkSync(fileURLToPath(new URL("../node_modules", import.meta.url)), join(trusted, "node_modules"), "junction");
+    symlinkSync(trusted, trustedAlias, "junction");
     put(repository, "README.md", "feature before\n");
     const base = await save(repository, "feature before");
     put(repository, "README.md", "feature head\n");
     const head = await save(repository, "feature head");
     assert.notEqual(base, trustedSourceSHA);
 
-    const observe = async (trustedIdentity: string | undefined): Promise<unknown> => {
+    const environment = (trustedIdentity: string | undefined): Readonly<Record<string, string>> => {
       const env: NodeJS.ProcessEnv = { ...process.env,
         EF_PLUGIN_EVENT: "push", EF_PLUGIN_REPOSITORY: repository, EF_PLUGIN_BASE: base, EF_PLUGIN_HEAD: head,
         GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: join(temporary, "no-global-config") };
@@ -222,23 +224,30 @@ test("the actual CLI separates protected source from feature comparison and neve
         "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS"]) delete env[key];
       if (trustedIdentity === undefined) delete env.EF_PLUGIN_TRUSTED_SHA;
       else env.EF_PLUGIN_TRUSTED_SHA = trustedIdentity;
+      return Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined));
+    };
+    const observe = async (trustedIdentity: string | undefined, launchRoot = trusted): Promise<unknown> => {
       const result = await processExecutor.run({
-        command: execPath, args: [join(trusted, "architecture/checks/plugin-qualification/select.ts")],
+        command: execPath, args: [join(launchRoot, "architecture/checks/plugin-qualification/select.ts")],
         cwd: trusted, timeoutMs: 30_000, strictUtf8: true, maxCaptureBytesTotal: PROCESS_CAPTURE_LIMIT_BYTES,
-        environment: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)),
+        environment: environment(trustedIdentity),
       });
       assert.equal(result.exitCode, 0, "selector CLI failed");
       assert.equal(result.signal, null);
+      assert.notEqual(result.stdout.trim(), "", "selector CLI emitted no report");
       return JSON.parse(result.stdout);
     };
-    assert.deepEqual(await observe(trustedSourceSHA), {
+    const expected = {
       schemaVersion: 1, event: "push", base, head, comparisonBase: base, trustedSourceSHA,
       profiles: {
         native: { selected: false, reason: "not-affected" },
         registry: { selected: false, reason: "not-affected" },
         desktop: { selected: false, reason: "not-affected" },
       },
-    });
+    };
+    assert.deepEqual(await observe(trustedSourceSHA), expected);
+    assert.deepEqual(await observe(trustedSourceSHA, trustedAlias), expected,
+      "a directory alias must still execute the actual CLI entry point");
     for (const missingOrFeatureIdentity of [undefined, base]) {
       assert.deepEqual(await observe(missingOrFeatureIdentity), {
         schemaVersion: 1, event: "push", base, head, comparisonBase: null, trustedSourceSHA: null,
@@ -249,5 +258,18 @@ test("the actual CLI separates protected source from feature comparison and neve
         },
       });
     }
+
+    const importOutput = join(temporary, "import-output");
+    const imported = await processExecutor.run({
+      command: execPath,
+      args: ["--input-type=module", "--eval", "await import(process.argv[1]);",
+        pathToFileURL(join(trustedAlias, "architecture/checks/plugin-qualification/select.ts")).href],
+      cwd: trusted, timeoutMs: 30_000, strictUtf8: true, maxCaptureBytesTotal: PROCESS_CAPTURE_LIMIT_BYTES,
+      environment: { ...environment(trustedSourceSHA), GITHUB_OUTPUT: importOutput },
+    });
+    assert.equal(imported.exitCode, 0, "selector import failed");
+    assert.equal(imported.signal, null);
+    assert.equal(imported.stdout, "", "importing the selector must not emit a selection report");
+    assert.equal(existsSync(importOutput), false, "importing the selector must not create workflow outputs");
   } finally { rmSync(temporary, { recursive: true, force: true }); }
 });
