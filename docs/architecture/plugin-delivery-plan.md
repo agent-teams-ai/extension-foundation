@@ -112,7 +112,7 @@ any new supported package/profile remain separate completion conditions.
 
 | Evidence | Observed result |
 | --- | --- |
-| [Shared checks](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900237/job/150173117189) | Strict tooling/qualification typechecks; six selector tests and four real finite-command tests on Node 26; all 24 catalog, JS Extism and finite-command cases on Node 24 passed |
+| [Shared checks](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900237/job/150173117189) | Strict tooling/qualification type checks; six selector tests and four real finite-command tests on Node 26; all 24 catalog, JS Extism and finite-command cases on Node 24 passed |
 | [Package campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900277/job/150173116753) | Cold-installed core and artifact packages; same artifact archive on Node 26 and Node 24; authenticated HTTPS, catalog-to-OCI join, useful effects and refusing controls passed |
 | [GHCR](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900237/job/150173580792) | Real private publication and installed use on Node 26 and Node 24; wrong/missing credentials and wrong signature refused; own package deletion and package/version 404 readback passed |
 | [Harbor](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900237/job/150173580802) | Exact official 2.15.5 release and signature; private project, publisher and read-only robot; useful call, wrong CA/credentials/signature and reader-push refusal; API absence and physical owned-resource cleanup passed |
@@ -129,7 +129,7 @@ executable source or any proposed additional package.
 
 The [old GHCR cleanup](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900393/job/150173117455)
 also completed: its exact private package was soft-deleted with package and
-contained-version 404 readbacks. Harbor removed its own containers, networks,
+contained-version 404 readback. Harbor removed its own containers, networks,
 volumes, files and twelve loaded images while preserving six preexisting images.
 These are observed API absence and owned-resource cleanup, not claims of a
 registry's irreversible physical data purge.
