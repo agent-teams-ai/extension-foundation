@@ -1,7 +1,6 @@
 import { execFile, type ChildProcess, type ExecFileException } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
-import { constants } from "node:os";
 import { isAbsolute } from "node:path";
 import { ArtifactError, ArtifactNativeCommandError, type ArtifactNativeCommandFacts, type NativeExecutable, type Sha256 } from "./contracts.ts";
 import { isDigest } from "./manifest.ts";
@@ -30,6 +29,18 @@ function spawnCode(value: unknown): ArtifactNativeCommandFacts["spawnCode"] {
   switch (value) {
     case "ENOENT": case "EACCES": case "EPERM": case "EAGAIN": case "ENOMEM":
     case "EMFILE": case "ENFILE": case "E2BIG": case "ENOEXEC": return value;
+    default: return "unknown";
+  }
+}
+
+function observedSignal(value: unknown): ArtifactNativeCommandFacts["signal"] {
+  switch (value) {
+    case null: return null;
+    case "SIGHUP": case "SIGINT": case "SIGQUIT": case "SIGILL": case "SIGTRAP": case "SIGABRT": case "SIGIOT":
+    case "SIGBUS": case "SIGFPE": case "SIGKILL": case "SIGUSR1": case "SIGSEGV": case "SIGUSR2": case "SIGPIPE":
+    case "SIGALRM": case "SIGTERM": case "SIGSTKFLT": case "SIGCHLD": case "SIGCONT": case "SIGSTOP": case "SIGTSTP":
+    case "SIGTTIN": case "SIGTTOU": case "SIGURG": case "SIGXCPU": case "SIGXFSZ": case "SIGVTALRM": case "SIGPROF":
+    case "SIGWINCH": case "SIGIO": case "SIGPOLL": case "SIGPWR": case "SIGSYS": case "SIGUNUSED": return value;
     default: return "unknown";
   }
 }
@@ -76,10 +87,9 @@ export function command(executable: string, args: readonly string[], timeout: nu
       settled = true;
       clearTimeout(deadline);
       if (commandError !== null || inputFailed || deadlineExceeded || output === undefined) {
-        const signalNumber = signal === null ? undefined : constants.signals[signal];
         reject(new ArtifactNativeCommandError(code, {
           exitCode: spawned && exitCode !== null && Number.isInteger(exitCode) && exitCode >= 0 && exitCode <= 255 ? exitCode : null,
-          signal: signalNumber !== undefined && Number.isInteger(signalNumber) && signalNumber > 0 && signalNumber <= 64 ? signalNumber : null,
+          signal: observedSignal(signal),
           spawnCode: spawned ? null : spawnCode(commandError?.code),
           deadlineExceeded, outputLimitExceeded: commandError?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
           stdinFailed: inputFailed, terminationSignalSent: child.killed,

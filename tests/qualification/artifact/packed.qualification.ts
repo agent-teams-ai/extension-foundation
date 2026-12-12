@@ -20,6 +20,32 @@ const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
+/** Only this fixture's bounded stdout record may reach the outer test reporter. */
+function installedNativeFailureDiagnostic(error: unknown): string | undefined {
+  if (!(error instanceof Error) || !("stdout" in error) || typeof error.stdout !== "string"
+    || error.stdout.length > 1_024 || Buffer.byteLength(error.stdout) > 1_024) return undefined;
+  let value: unknown;
+  try { value = JSON.parse(error.stdout); } catch { return undefined; }
+  if (!object(value) || Object.keys(value).sort().join(",") !== "facts,phase,tag"
+    || value.tag !== "ef-installed-native-failure/v1" || !object(value.facts)
+    || (value.phase !== "artifact.tool" && value.phase !== "artifact.transport" && value.phase !== "artifact.signature")) return undefined;
+  if (Object.keys(value.facts).sort().join(",") !== "deadlineExceeded,exitCode,outputLimitExceeded,signal,spawnCode,stdinFailed,terminationSignalSent") return undefined;
+  const { exitCode, signal, spawnCode, deadlineExceeded, outputLimitExceeded, stdinFailed, terminationSignalSent } = value.facts;
+  if (exitCode !== null && (typeof exitCode !== "number" || !Number.isInteger(exitCode) || exitCode < 0 || exitCode > 255)) return undefined;
+  if (signal !== null && (typeof signal !== "string" || ![
+    "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGIOT", "SIGBUS", "SIGFPE", "SIGKILL", "SIGUSR1",
+    "SIGSEGV", "SIGUSR2", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGSTKFLT", "SIGCHLD", "SIGCONT", "SIGSTOP", "SIGTSTP",
+    "SIGTTIN", "SIGTTOU", "SIGURG", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGIO", "SIGPOLL", "SIGPWR",
+    "SIGSYS", "SIGUNUSED", "unknown",
+  ].includes(signal))) return undefined;
+  if (spawnCode !== null && (typeof spawnCode !== "string" || ![
+    "ENOENT", "EACCES", "EPERM", "EAGAIN", "ENOMEM", "EMFILE", "ENFILE", "E2BIG", "ENOEXEC", "unknown",
+  ].includes(spawnCode))) return undefined;
+  if ([deadlineExceeded, outputLimitExceeded, stdinFailed, terminationSignalSent].some(flag => typeof flag !== "boolean")) return undefined;
+  return JSON.stringify({ tag: "ef-installed-native-failure/v1", phase: value.phase,
+    facts: { exitCode, signal, spawnCode, deadlineExceeded, outputLimitExceeded, stdinFailed, terminationSignalSent } });
+}
+
 
 async function pnpm(args: readonly string[], cwd: string): Promise<void> {
   // The Node 24 consumer installs the retained Node 26 producer archive
@@ -170,9 +196,37 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   assert.ok(["content-copy.ts", "content-recipient.ts"].every(name => files.includes(join(directory, name))),
     "Both transfer fixtures must be actual inputs to the strict external compiler");
   const transfer = await qualifyContentTransfer(directory);
-  const execution = await runFile(execPath, ["--input-type=module", "-e",
-    'import { observe } from "./output/consumer.js"; import { inputs } from "./output/inputs.js"; console.log(JSON.stringify(await observe(inputs)));'],
-  { cwd: directory, timeout: 120_000, maxBuffer: 1024 * 1024 });
+  const nativeDiagnostics: string[] = [];
+  let originalFailure: unknown;
+  const runConsumer = async (mismatch: boolean) => {
+    try {
+      return await runFile(execPath, ["--input-type=module", "-e",
+        'import { observeWithNativeFailureReport } from "./output/consumer.js"; import { inputs } from "./output/inputs.js";'
+        + 'const selected = process.argv[1] === "native-failure-regression" ? { ...inputs, failures: inputs.failures.filter(item => item.name === "tampered-signature").map(item => ({ ...item, code: "artifact.identity" })) } : inputs;'
+        + 'console.log(JSON.stringify(await observeWithNativeFailureReport(selected)));', ...(mismatch ? ["native-failure-regression"] : [])],
+      { cwd: directory, timeout: 120_000, maxBuffer: 1024 * 1024 });
+    } catch (error) {
+      originalFailure = error;
+      const diagnostic = installedNativeFailureDiagnostic(error);
+      if (diagnostic !== undefined) { nativeDiagnostics.push(diagnostic); context.diagnostic(`installed native failure ${diagnostic}`); }
+      throw error;
+    }
+  };
+  // Exercise the exact AssertionError.actual path before the normal Host mutates the good blob.
+  await assert.rejects(runConsumer(true), (error: unknown) => {
+    assert.equal(error, originalFailure, "The reporter must rethrow the original unsuccessful child result");
+    assert.ok(error instanceof Error && "code" in error && error.code === 1 && "signal" in error && error.signal === null);
+    return true;
+  });
+  assert.equal(nativeDiagnostics.length, 1);
+  const retainedDiagnostic = nativeDiagnostics.at(0);
+  assert.ok(retainedDiagnostic);
+  const nativeFailure: unknown = JSON.parse(retainedDiagnostic);
+  assert.ok(object(nativeFailure) && nativeFailure.phase === "artifact.signature" && object(nativeFailure.facts));
+  assert.ok(typeof nativeFailure.facts.exitCode === "number" && nativeFailure.facts.exitCode > 0);
+  assert.deepEqual(nativeFailure.facts, { exitCode: nativeFailure.facts.exitCode, signal: null, spawnCode: null,
+    deadlineExceeded: false, outputLimitExceeded: false, stdinFailed: false, terminationSignalSent: false });
+  const execution = await runConsumer(false);
   const observed: unknown = JSON.parse(execution.stdout);
   assert.ok(object(observed) && typeof observed.resolved === "string");
   assert.deepEqual(observed.result, [{ title: "Early Work", slug: "early-work" }, { title: "Second Edition", slug: "second-edition" }]);

@@ -251,7 +251,7 @@ transport, signature, manifest, identity, closure, staging, binding, authority
 and export failures. `ArtifactNativeCommandError` preserves the existing
 `artifact.tool`, `artifact.transport` or `artifact.signature` phase code and
 fixed message. Its frozen `facts` contain only the observed nonnegative exit
-status, Linux signal number, allowlisted launch-error code, and independent
+status, allowlisted Linux signal name, allowlisted launch-error code, and independent
 deadline, output-limit, input-delivery and termination-signal flags. A launch
 failure has no process exit status. A sent signal is not proof of termination;
 the command settles only after the actual child `close` event.
@@ -327,6 +327,13 @@ termination tests. Those Node subprocess fixtures are deterministic custody
 controls, not ORAS/Cosign qualification. They cannot be silently skipped by the
 native campaign. Package admission authenticates its own source-bound workflow
 proof separately.
+
+The installed campaign also forces an unexpected signature refusal through its
+existing assertion and child-process boundary. A bounded fixture record carries
+only the public native phase and facts into the outer test report; the child
+keeps its nonzero exit and the reporter rethrows the original failed result.
+Captured stderr and other raw process content remain private. This diagnostic
+control does not establish the cause of an earlier unexplained failure.
 
 Primary mechanisms: [ORAS 1.4.0](https://github.com/oras-project/oras/releases/tag/v1.4.0),
 [Cosign 3.1.6](https://github.com/sigstore/cosign/releases/tag/v3.1.6),

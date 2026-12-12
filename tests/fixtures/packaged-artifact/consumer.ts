@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { readdir, writeFile } from "node:fs/promises";
 import {
   ArtifactError, ArtifactNativeCommandError, createNodeArtifactVerifier,
@@ -131,4 +132,26 @@ export async function observe(input: FixtureInputs) {
     distinctAttemptIdentities: first.evaluationId !== second.evaluationId,
     capturedBytesSurvivedSubstitution: true, authorityCalls,
     resolved: import.meta.resolve("@extension-foundation/node-artifact") };
+}
+
+/** This one installed fixture reports a safe native failure without replacing its failed exit. */
+export async function observeWithNativeFailureReport(input: FixtureInputs) {
+  try { return await observe(input); }
+  catch (error) {
+    const native = error instanceof ArtifactNativeCommandError ? error
+      : error instanceof assert.AssertionError && error.actual instanceof ArtifactNativeCommandError ? error.actual : undefined;
+    if (native !== undefined && (native.code === "artifact.tool" || native.code === "artifact.transport" || native.code === "artifact.signature")) {
+      const facts = native.facts;
+      const diagnostic = JSON.stringify({ tag: "ef-installed-native-failure/v1", phase: native.code,
+        facts: { exitCode: facts.exitCode, signal: facts.signal, spawnCode: facts.spawnCode,
+          deadlineExceeded: facts.deadlineExceeded, outputLimitExceeded: facts.outputLimitExceeded,
+          stdinFailed: facts.stdinFailed, terminationSignalSent: facts.terminationSignalSent } });
+      if (Buffer.byteLength(diagnostic) <= 1_024) {
+        // Synchronous bounded output is complete before the original error exits this child.
+        try { writeFileSync(1, diagnostic + "\n"); }
+        catch { /* Reporting failure must not replace the original failed outcome. */ }
+      }
+    }
+    throw error;
+  }
 }

@@ -147,8 +147,13 @@ export class ArtifactError extends Error {
 export interface ArtifactNativeCommandFacts {
   /** Actual process exit status, never a negative spawn errno. */
   readonly exitCode: number | null;
-  /** Actual POSIX signal number in the supported Linux profile. */
-  readonly signal: number | null;
+  /** Actual observed Linux signal name; unrecognized names become unknown. */
+  readonly signal:
+    | "SIGHUP" | "SIGINT" | "SIGQUIT" | "SIGILL" | "SIGTRAP" | "SIGABRT" | "SIGIOT" | "SIGBUS" | "SIGFPE"
+    | "SIGKILL" | "SIGUSR1" | "SIGSEGV" | "SIGUSR2" | "SIGPIPE" | "SIGALRM" | "SIGTERM" | "SIGSTKFLT"
+    | "SIGCHLD" | "SIGCONT" | "SIGSTOP" | "SIGTSTP" | "SIGTTIN" | "SIGTTOU" | "SIGURG" | "SIGXCPU"
+    | "SIGXFSZ" | "SIGVTALRM" | "SIGPROF" | "SIGWINCH" | "SIGIO" | "SIGPOLL" | "SIGPWR" | "SIGSYS" | "SIGUNUSED"
+    | "unknown" | null;
   /** Allowlisted launch failure; null once a child has actually spawned. */
   readonly spawnCode: "ENOENT" | "EACCES" | "EPERM" | "EAGAIN" | "ENOMEM" | "EMFILE" | "ENFILE" | "E2BIG" | "ENOEXEC" | "unknown" | null;
   /** The owner's deadline fired before command capture settled; not a cause-of-death claim. */

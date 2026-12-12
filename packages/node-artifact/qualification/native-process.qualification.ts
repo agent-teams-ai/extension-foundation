@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { constants, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { arch, execPath, kill, platform } from "node:process";
 import test from "node:test";
@@ -50,7 +50,7 @@ for (const kind of ["stdin", "timeout", "output-limit", "nonzero-exit", "externa
       kind === "timeout" ? 500 : 5_000, 1024, code, kind === "stdin" ? Buffer.alloc(1024 * 1024) : undefined),
     safeFailure({ ...noIntervention,
       exitCode: kind === "nonzero-exit" ? 7 : null,
-      signal: kind === "nonzero-exit" ? null : constants.signals.SIGKILL,
+      signal: kind === "nonzero-exit" ? null : "SIGKILL",
       deadlineExceeded: kind === "timeout", outputLimitExceeded: kind === "output-limit", stdinFailed: kind === "stdin",
       terminationSignalSent: kind === "stdin" || kind === "timeout" || kind === "output-limit",
     }, code, [execPath, source, pidFile, directory, "xxxx"]));
