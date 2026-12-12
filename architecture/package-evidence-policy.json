@@ -263,7 +263,7 @@
       "implementationId": "extension.node-catalog.verified-catalog",
       "conformanceSha256": "sha256:b0e51401c09df54e58a99041719b8be27625e357835fa45e1ab8c1286f079757",
       "artifactName": "extension-foundation-node-catalog-0.0.0.tgz",
-      "artifactSha256": "sha256:fc372bdebe1f4c7ffdf84b321997dcb7a820e4c3348b5ca3cd4760dad585064a",
+      "artifactSha256": "sha256:299e1cc38a0fab11a7474359c71bc2a7362c091e8fd95f031794b13c95f456a1",
       "sourceInputs": {
         "roots": [
           "architecture/checks",

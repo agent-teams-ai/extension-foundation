@@ -22,7 +22,7 @@ assignment or a reason to repeat a completed campaign.
 
 ### Accepted plan coverage
 
-**Coverage review, 2026-12-12:** the delivered source is
+**Coverage review, 2026-12-12:** the review inspected the delivered source
 [`9c1626e0`](https://github.com/agent-teams-ai/extension-foundation/commit/9c1626e052cfd05422c1200badb8038cedfd1837),
 the resulting main of PR #88. The review followed the complete A0–A6, E0–E6,
 C0–C6 and P1–P6 cards, their accepted ADRs, current package sources and retained
@@ -33,7 +33,7 @@ production profile or research proposal below is delivered.
 | Plan items | Delivered implementation and useful evidence | Remaining boundary |
 | --- | --- | --- |
 | A0 / E0 / C0: scope and owners | ADR-0016/0017 admit exactly five private ordinary libraries; the [current system map](live-extension-system-map.md) separates EF, GM, LMU and Host responsibilities | A new package, public contract or stronger profile needs its own applicable admission; the owner/source inventory must be refreshed when that work is assigned |
-| A1 / E1: authenticated package admission | [Evidence verifier](../../architecture/checks/admission-evidence/index.ts), closed source inventory, real producer/collector and [five admission records](../../architecture/package-admissions); unavailable, changed or substituted evidence refuses | Every changed source/archive still needs genuine matching evidence; an earlier green run is not transferable to changed bytes |
+| A1 / E1: authenticated package admission | [Evidence verifier](../../architecture/checks/admission-evidence/index.ts), closed source inventory, real producer/collector and [five-package evidence policy](../../architecture/package-evidence-policy.json); unavailable, changed or substituted evidence refuses | Every changed source/archive still needs genuine matching evidence; an earlier green run is not transferable to changed bytes |
 | A2 / E2 / C1–C2 and the EF part of C6b | [Core public contract](../../packages/core/README.md#exact-point-and-operation-contracts) admits exact point, operation and payload-revision tuples; installed consumers exercise all four declarations, two owner payloads, complete preflight and explicit optional omission | Typed payload meaning and execution stay with the point owner; these declarations are not a published universal SPI |
 | A3 / E3 and captured-content successor | [Node artifact adapter](../../packages/node-artifact/README.md) verifies the actual digest/signature/closure, evaluates captured bytes under current authority and exports detached content; signed installed consumers exercise useful effects and refusals | Trusted finite Node code only; Host receivers own effect authorization and the execution owner owns retirement |
 | A4 / private E6 / C6a | [Packed author and Host qualification](../../tests/qualification/artifact/author-host.ts), separate contract/implementation archives, independently compiled author, strict public declarations, import/dependency closure and source-bound admission | Separate test Hosts do not establish independent public-SPI implementations or production adoption |
@@ -77,16 +77,36 @@ The remaining work outside this assignment is explicit:
 | Additional execution, state and scale profiles | Existing Host, custody, GM and LMU owners; [C5 profile card](#c5-execution-card-state-recovery-and-profile-limits) | The particular browser installer, OS/isolation, durable observation, migration or scale discriminator; no generic new runtime or framework is authorized by an estimate |
 
 The present reconciliation fixes current navigation and the Node catalog guide's
-offline-file claim that was too broad. It changes no implementation or accepted contract.
+offline-file claim that was too broad. It changes no implementation or accepted
+contract.
 Verified cache reuse is part of the existing TUF refresh route; strict expiry,
 returned-byte verification and no-network-fallback behavior remain intact.
 Because the package README belongs to its archive and closed source subject,
-this documentation correction still requires a fresh package producer proof
-and exact-head admission before delivery. Production/test LOC for this
-reconciliation are both zero; historical implementation estimates are not
-remaining work. Review covers factual status, authority boundaries and the
-developer reading route; documentation checks and ordinary required CI retain
-their existing owners.
+this documentation correction received a fresh package campaign at
+[`9129e881`](https://github.com/agent-teams-ai/extension-foundation/commit/9129e881782e3a921b7b354f5e21aeb74b5f47b9).
+The [successful producer and collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48902706065)
+bind all five actual records to push attempt 1 and
+`sha256:f73efa0a719a735b236617a45d8dc23c15e8416dc60084aa5fccb03c7e6237c2`.
+Only the Node catalog archive changed; the other four archive digests and all
+conformance-source digests stayed identical. The metadata successor retains
+that tested source instead of relabeling proof as its own commit.
+
+The source campaign passed both Node catalog runs (14/14 on Node 24 and 26),
+the actual planner archive in Node and Chromium (63 cases and 104 WASM calls),
+the installed portable browser witness and both Rust boundary tests. The
+[runtime campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48902706038)
+passed all eight jobs, and [independent GHCR cleanup](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48903199390)
+confirmed both attempt-owned packages absent. Source CI also found one new
+directory link without a README; it now points to the actual policy file and
+the complete local Foundation check passes. The source candidate's old admission
+coordinates correctly refused changed inputs; those initial full-gate failures
+are not counted as passes. [PR #89](https://github.com/agent-teams-ai/extension-foundation/pull/89)
+owns the final exact-head admission, review, delivery and resulting-main record.
+
+Production/test LOC for this reconciliation are both zero; historical
+implementation estimates are not remaining work. Review covers factual status,
+authority boundaries and the developer reading route; documentation checks and
+ordinary required CI retain their existing owners.
 
 ### Delivered baseline
 
