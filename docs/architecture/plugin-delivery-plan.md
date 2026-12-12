@@ -12,13 +12,89 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Current plugin work and evidence
 
-**Owner assignment refreshed 2026-12-12:** finish the remaining accepted plugin
-foundation work, correct defects and improve authoring and plan navigation using
-disposable examples. Do not integrate into real products, implement the catalog
-service, or take over Get Modular or Live Module Updates. This section is the
-current execution entrypoint. Dated sections below retain their original
-decisions, estimates and evidence; an old remaining-work sentence is not a new
-assignment or a reason to repeat a completed campaign.
+**Owner assignment extended 2026-12-12:** finish the remaining non-product plugin
+foundation directions, starting with **basic contracts and composition** before
+the other implementation increments. Prepare for many independently authored
+modules, plugins and consuming projects. Use the existing Get Modular assembly,
+its Effect integration and the complete Live Module Updates operation through
+their public contracts. Qualify realistic disposable consumers; real product
+integration, the catalog service and changes owned by the other module executor
+remain outside this assignment. Research and refine insufficiently specified
+parts before implementing them. Preserve SOLID, Clean Architecture, feature
+ownership and one implementation per shared mechanism.
+
+This section is the current execution entrypoint. The prior private baseline at
+`e678ae76e7e3207c8641340930cbb75d3fcd36c3` and the dated coverage below remain
+completed evidence for their narrower claims. They do not close this newly
+assigned work or qualify a stable public SPI, production Host or public release.
+
+### Remaining execution programme, 2026-12-12
+
+One integration owner controls this plan, package/public entries, dependency
+locks, source profiles, workflows, admission records and PR delivery. Parallel
+writers own disjoint implementation or qualification paths; exact shared inputs
+are integrated before a dependent writer consumes them. The current first
+branch is `feat/plugin-contracts-composition-20261212`. Each row is a coherent
+outcome, not a requirement to create another package or framework.
+
+| Order and outcome | Owner, reuse and allowed change | Exit evidence and current state |
+| --- | --- | --- |
+| R1: contracts and composition | EF contribution matching and owner-authored contract examples; outer test Host consumes actual GM assembly, its Effect adapter and LMU. Start in `packages/core`, existing packed consumers and their qualification route. Keep production EF independent of GM, Effect and LMU. | **In progress.** Exact explicitly listed revisions coexist without inferred conversion; two independently authored implementations of one contract; contract-only installation; supported N/N+1 and incompatible update; actual LMU A-to-B operation with admitted A retained, sibling work, disable/remove and restart/reconciliation. Source-bound package evidence and resulting-main checks are required. |
+| R2: authoritative candidates and dependency planning | Existing catalog/TUF and PubGrub packages; one signed bounded candidate universe bound to its snapshot. Resolve the schema/profile delta in OD-002 and its scoped successor before changing accepted semantics. | **Pending R1.** A signed catalog supplies multiple candidate versions; a dependency diamond requires a lower version; incomplete or inconsistent data refuses distinctly before execution. One installed version per plugin remains distinct from multiple available candidates. |
+| R3: supported artifact/executor seam | Existing artifact verification and qualified execution owner; reuse native Extism/Wasmtime where its finite profile fits. Record exact byte/ABI/target binding and required admission successor in OD-003. | **Pending R1 and profile decision.** A real verified artifact reaches the selected executor with useful typed output, incompatible/denied cases, bounded resource exhaustion and observed termination. No guest execution is inferred from an inert data asset or Host-side planner WASM. |
+| R4: aggregate resource and recovery profile | Consumer-owned test Host, native resource owner, GM/Effect scopes and LMU operation; no second updater, generic supervisor or canonical store in EF. | **Pending R1; R3 only for stronger execution claims.** Bounded concurrent preparation/execution, repeated replacement, retained old work, observable retirement, exhaustion and fresh-process reconciliation preserve owner data and authority. Record measured capacity for the selected workload only. |
+| R5: catalog trust custody and recovery readiness | Official TUF reader plus the smallest test Host persistence adapter; OD-002 owns clock, checkpoint, bootstrap and publication policy. | **Pending R2.** Serialized updates, interrupted persistence, checkpoint/cache agreement and backup recovery are exercised with disposable trust material. Production key custody and a publication service remain separate owner deployments. |
+| R6: author experience and release readiness | Existing package guides, independent packed authors, current plan and supported-profile documentation. Reuse Foundation checks and current package-admission mechanism. | **Pending the affected rows.** An author following the guide can build, install, invoke and update; incompatible input has actionable typed outcomes; package/version/support/migration policy and exact qualified artifacts are explicit. Actual public publication retains its accepted gate and is never inferred from private archives. |
+
+R1 reuses the existing schema-2 carrier and exact revision semantics. A Host
+may explicitly list more than one exact point/payload revision; this is not a
+range, automatic conversion, or a promise that one revision implements another.
+Reject duplicate complete identities, preflight the whole batch before trusted
+payload predicates, preserve optional omission and expose no selected prefix
+on refusal. Contract package version, payload revision, immutable artifact,
+installation, generation and current effect authority remain separate facts.
+
+For the composed R1 consumer, metadata admission precedes factory evaluation.
+Use Get Modular's public declaration/assembly mechanism, the existing Effect
+adapter and scoped lifetime, and LMU's actual update operation. The Host supplies
+literal implementation bindings, current authority and retained state. Prove a
+useful A invocation held across selection of B, incompatible B refusal without
+damaging A, unrelated useful work, exact-generation retirement, disabling fresh
+admission, removal after drain and applicable restart recovery. A Promise
+settlement or cooperative close report alone is not physical cleanup evidence.
+Do not copy an LMU test algorithm into another production coordinator.
+
+The first focused checks are the core feature tests/typecheck, the installed
+contract/author consumer and the actual composed lifecycle campaign. Final
+delivery runs the affected existing architecture, package, documentation,
+security and runtime gates, refreshes genuine package-admission evidence,
+reviews the exact head, merges through the existing owner route and verifies
+the resulting main. A pending job, omitted suite, old receipt or proposed
+decision is not a passed exit criterion. Keep completed evidence bound to its
+actual source and selected profile.
+
+| Planning envelope, handwritten incremental LOC | Production/integration | Tests/fixtures | Focused engineer-days | Complexity / reliability / confidence |
+| --- | ---: | ---: | ---: | --- |
+| R1 exact revisions and installed GM/Effect/LMU contract composition | 80–250 | 650–1,300 | 3–6 | 5 / 8 / 8 |
+| R2 signed candidate universe and joined planner | 250–550 | 500–1,000 | 3–6 | 6 / 8 / 7 |
+| R3 one admitted finite executor profile | 250–650 | 600–1,200 | 4–8 | 7 / 8 / 6 |
+| R4 selected aggregate and restart profile | 100–350 | 400–800 | 3–6 | 6 / 8 / 6 |
+| R5 test Host checkpoint/custody recovery | 150–350 | 350–700 | 2–5 | 6 / 8 / 7 |
+| R6 independent onboarding and release readiness | 0–100 | 150–350 | 1–3 | 3 / 8 / 7 |
+
+These initial estimates exclude generated code, dependency locks, documentation,
+native dependencies, CI queue time and real deployment. They are not code quotas,
+measured availability or a delivery promise. R3–R5 alternatives overlap, so their
+ranges must not be summed before the selected profiles are settled. The highest
+R1 risk is actual interoperability of the independently released GM/Effect/LMU
+cohort: check the installed public contracts and held-work lifecycle before
+growing the fixture. Later estimates are refined after that first result.
+
+Rollback is a reviewed source revert and renewed evidence for the resulting
+artifacts; it does not erase Host state, reset trusted checkpoints or relabel
+another source's receipts. Stable/public SPI admission, public release and real
+product adoption retain their existing owner gates. Readiness preparation can
+finish before those deployments, but their absent evidence remains explicit.
 
 ### Accepted plan coverage
 
@@ -67,7 +143,9 @@ behavior; no human authoring or time-to-first-plugin productivity benchmark is
 claimed. Broader UI/scale performance, a stable SPI, production containment and
 the 10,000–100,000-plugin capacity target retain their separate requirements.
 
-The remaining work outside this assignment is explicit:
+The prior private-stage handoff below remains historical scope evidence. The
+R1–R6 programme above now owns the newly assigned non-product preparation;
+actual product adoption, catalog service and public admission remain separate:
 
 | Later outcome | Owner and existing route | Evidence needed when that work is selected |
 | --- | --- | --- |
