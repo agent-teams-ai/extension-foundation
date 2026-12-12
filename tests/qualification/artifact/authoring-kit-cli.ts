@@ -10,6 +10,7 @@ import { createRegistryFixture } from "./registry-fixture.ts";
 import { runFile, runNativeFile, selectedTools, sha256 } from "./native-tools.ts";
 import { nativeFailureDiagnostic } from "./native-failure-report.ts";
 import { expectedReviewCheckpoint } from "./review-checkpoint-oracle.ts";
+import { installRelocatedProject, publishProjectReview, runProjectReview } from "./project-execution.ts";
 import { reviewArtifactBinding } from "../../fixtures/packaged-artifact/review-contributions.ts";
 import { reviewCaseNames } from "../../fixtures/packaged-artifact/review-conformance.ts";
 import { authoringHostName, authoringKitFiles, authoringKitProfile, authoringLocalPeers, type AuthoringKitArchive, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
@@ -175,8 +176,19 @@ async function main() {
     assert.ok(record(replacementObservation));
     assert.equal(replacementObservation.moduleDigest, author.executable);
     assert.equal(replacementObservation.digest, replacement.digest);
+    phase = "editable-project";
+    const project = await installRelocatedProject(join(root, "project"), join(work, "project"), pnpm, kit.project);
+    assert.deepEqual(project.facts, kit.project, "The independently installed project retains the selected kit source and dependency cohort");
+    const projectRequests = await publishProjectReview(registry, initialSource.toString("utf8"), author.source.toString("utf8"), contributions);
+    const projectStaging = join(work, "project-staging");
+    const projectNative = join(work, "project-native");
+    await mkdir(projectStaging);
+    await mkdir(projectNative);
+    const projectJourney = await runProjectReview(project.directory, { ...projectRequests, tools: { oras: tools.oras, cosign: tools.cosign } },
+      projectStaging, projectNative);
     const evidence = { status: "passed", profile: authoringKitProfile, kitManifest: sha256(kitBytes), toolchain: { ...kit.toolchain, node: process.version },
       source: author.capture, compilerConfiguration: author.compilerConfiguration, compilerInputs: author.compilerInputs,
+      project: { profile: project.facts.profile, lmu: project.facts.lmu, lock: project.facts.lock, sources: project.facts.sources, journey: projectJourney },
       bundleInputs: author.bundleInputs, declarations: kit.declarations, archive: author.archiveDigest,
       executable: author.executable, signedArtifact: replacement.digest, installed, restart };
     phase = "cleanup";

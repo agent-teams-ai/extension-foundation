@@ -79,9 +79,10 @@ export interface ArtifactBinding<Value> {
   readonly contract: string;
   readonly revision: number;
   readonly loader: string;
-  /** Synchronous admission at evaluation request, not a permanent effect grant. */
-  readonly authorize: (facts: VerifiedArtifactFacts) => boolean;
-  readonly validate: (exports: unknown) => exports is Value;
+  /** Receiver-free synchronous admission at evaluation request, not a permanent effect grant. */
+  readonly authorize: (this: void, facts: VerifiedArtifactFacts) => boolean;
+  /** Receiver-free export validation; closures and explicitly bound methods retain their own state. */
+  readonly validate: (this: void, exports: unknown) => exports is Value;
 }
 
 export interface EvaluatedArtifact<Value> {

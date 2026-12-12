@@ -17,6 +17,7 @@ const validOperation = (value: unknown): value is ContributionOperation =>
 const refusal = (reason: PointCompatibilityFailure): PointCompatibilityResult<never> =>
   Object.freeze({ ok: false, reason });
 type PointRevisions<Payload> = ReadonlyMap<string, ReadonlyMap<number, OwnerExtensionPoint<Payload>>>;
+type PointPayload<Point> = Point extends OwnerExtensionPoint<infer Payload> ? Payload : never;
 
 /** Read trusted configuration without invoking an accessor or inherited getter. */
 function ownValue(value: unknown, name: string): unknown {
@@ -108,6 +109,14 @@ function omit(entry: PointContribution, reason: OmittedPointContribution["reason
  * neither executes the four operations nor selects providers, orders wrappers,
  * creates subscriptions, grants authority or owns runtime lifetime.
  */
+export function matchPointContributions<const Points extends readonly OwnerExtensionPoint<unknown>[]>(
+  input: unknown,
+  points: Points,
+): PointCompatibilityResult<PointPayload<Points[number]>>;
+export function matchPointContributions<Payload>(
+  input: unknown,
+  points: readonly OwnerExtensionPoint<Payload>[],
+): PointCompatibilityResult<Payload>;
 export function matchPointContributions<Payload>(
   input: unknown,
   points: readonly OwnerExtensionPoint<Payload>[],

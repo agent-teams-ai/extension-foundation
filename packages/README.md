@@ -353,6 +353,69 @@ This domain scope does not imply hostile-code isolation or generic crash reuse.
 See the [integration decisions and migration](https://github.com/agent-teams-ai/extension-foundation/blob/main/docs/research/plugin-author-contracts-and-independent-development.md#integration-evolution-follow-through-2026-12-12)
 for the controlled failures, comparison and boundaries of the current evidence.
 
+### Start a project-owned plugin integration
+
+The kit produced for this project-integration source also contains an independent
+`project/` source packet. Copy that directory out of the kit before installing
+it. Its own manifest and frozen lock select LMU `0.4.0`, the three EF archives
+used by this profile, the pure Review contract, GM and Effect. The original kit
+continues to qualify its separate LMU `0.2.0` TEST Host. Neither installation
+may satisfy imports for the other.
+
+```sh
+cp -R review-authoring-kit/project ./my-plugin-host
+cd my-plugin-host
+pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+pnpm check
+pnpm build
+```
+
+Use the packet's pinned pnpm and selected Linux x64 Node `24.22.3` or
+`26.12.1`. The result is ordinary editable TypeScript in `src/` and its compiled
+`dist/` output. It imports actual public EF, GM, Effect and LMU roots; it does
+not import a generated TEST Host or candidate-admission package. The pure
+semantic author still needs only its own contract. This source reference is
+separate from the publication and support policy for EF libraries.
+
+| Project integration step | Existing owner and concrete input |
+| --- | --- |
+| Capture desired installation | `captureProjectBasis` copies installation, domain, scope, target and desired/configuration revisions before suspension |
+| Select signed artifacts | `selectProjectReview` verifies actual artifacts, reads their signed release metadata and runs the existing planner over the complete captured inventory |
+| Bind the selection | Explicit artifact bindings cover the exact selected coordinates; literal GM declarations map the one supported Review provider to the project operation |
+| Start the Host | `createProjectReviewPorts` resolves candidates from project-owned selected state; `createProjectReviewHost` retains initial custody before preparation |
+| Add or configure later | Plan a new selection, retain it in the project's existing state, and submit its exact candidate to the ordinary LMU runtime |
+| Publish and perform effects | The project authority compares expected head and captured basis in the same publication operation; the receiver checks current grants and active candidate when applying the effect |
+| Close or remove | Observe the original LMU outcome and cleanup report, wait for admitted work, and remove only resources whose original owner confirms closure |
+
+The copied owner is an editable single-process reference with finite receipts,
+not a durable permission or installation store. Connect the ports to the
+project's existing ownership model. A configuration-only change gets a new
+closure identity even when artifact bytes stay the same. Another installation
+gets an independent resource namespace even if local domain and generation
+names match. Selection of another release after startup does not require a
+second registry or an update coordinator.
+
+The supported graph is deliberately narrow: one Review execution provider with
+the maintained two-point metadata profile, optionally one inert artifact
+dependency. Unmapped runtime requirements, permissions or contribution shapes
+are refused before evaluation. Adding a concrete capability later means
+extending its owner contract and literal composition, then qualifying that
+path. Artifact dependency edges do not automatically become callable GM slots.
+Quota metadata is compatibility-checked and retained; this graph does not
+invoke a scheduler or enforce a quota on Review calls. The separate author
+conformance journey exercises `admitQueue` and its three semantic cases.
+
+The detailed source guide ships as `project/README.md`; its
+[repository copy](../fixtures/composed-review-consumer/README.md) explains
+bootstrap failure, original cleanup retention, current receiver authority and
+the optional PostgreSQL connection boundary. The joined qualification executes
+the copied source with actual signed A/B artifacts, actual planner selection,
+configuration-only replacement, in-flight A, stale publication refusal,
+independent installations and failed initial cleanup. The retained-kit consumer
+repeats that journey after the producer is removed, with a separate frozen
+installation. PostgreSQL crash recovery and product-specific consent flows
+are not claimed by this ordinary source packet.
+
 ### Reproduce verified Wasm capture and native execution
 
 Continue from a successful signed author/update producer above, retaining its

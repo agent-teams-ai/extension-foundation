@@ -1,4 +1,5 @@
 /** One generated private development fixture, not a published SDK or stable SPI. */
+import type { ProjectKitEvidence } from "./project-kit-profile.js";
 export const authoringKitProfile = "review-authoring-kit-v1";
 export const authoringHostName = "@ef-qualification/review-authoring-host";
 export const authoringKitFile = "review-authoring-kit.tgz";
@@ -20,5 +21,6 @@ export interface AuthoringKitManifest {
   readonly referenceAuthor: AuthoringKitArchive;
   readonly declarations: string;
   readonly files: Readonly<Record<(typeof authoringKitFiles)[number], string>>;
+  readonly project: ProjectKitEvidence;
   readonly toolchain: { readonly node: string; readonly pnpm: string; readonly typescript: string; readonly esbuild: string };
 }

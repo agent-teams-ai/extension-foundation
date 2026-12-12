@@ -308,6 +308,9 @@ boundaries:
       - tests/qualification/artifact/authoring-kit.ts
       - tests/qualification/artifact/authoring-kit-cli.ts
       - tests/qualification/artifact/authoring-kit.qualification.ts
+      - tests/qualification/artifact/project-execution.ts
+      - tests/qualification/artifact/project-kit.ts
+      - tests/qualification/artifact/project-packet.ts
       - tests/qualification/artifact/authoring-refusal.ts
       - tests/qualification/artifact/native-failure-report.ts
       - tests/qualification/artifact/review-checkpoint-oracle.ts
@@ -333,6 +336,7 @@ boundaries:
       - tests/fixtures/packaged-artifact/review-contributions.ts
       - tests/fixtures/packaged-artifact/review-conformance.ts
       - tests/fixtures/packaged-artifact/authoring-kit-profile.ts
+      - tests/fixtures/packaged-artifact/project-kit-profile.ts
       - tests/fixtures/packaged-artifact/review-authoring-starter.ts
       - tests/fixtures/packaged-artifact/review-authoring-finding.ts
       - tests/fixtures/packaged-artifact/review-declarations.ts
@@ -450,9 +454,11 @@ boundaries:
         - repository.tests
         - package.extension.core
         - package.extension.node-artifact
+        - package.extension.artifact-planner
       packages:
         - "@extension-foundation/core"
         - "@extension-foundation/node-artifact"
+        - "@extension-foundation/artifact-planner"
         - "@get-modular/core"
         - "@get-modular/assembly"
         - "@get-modular/effect"

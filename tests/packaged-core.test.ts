@@ -22,7 +22,7 @@ async function pnpm(args: readonly string[], cwd: string): Promise<void> {
   await runFile(process.execPath, [executable, ...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
 }
 
-async function consumer(directory: string, archive: string, fixture: string) {
+async function consumer(directory: string, archive: string, fixture: string, ownerFiles: readonly string[] = []) {
   await mkdir(directory);
   await writeFile(join(directory, "package.json"), JSON.stringify({
     name: "external-core-consumer", private: true, type: "module",
@@ -30,12 +30,13 @@ async function consumer(directory: string, archive: string, fixture: string) {
   }, null, 2));
   await copyFile(join(fixtures, fixture), join(directory, "consumer.ts"));
   await copyFile(join(fixtures, "types.ts"), join(directory, "types.ts"));
+  for (const file of ownerFiles) await copyFile(join(fixtures, file), join(directory, file));
   await writeFile(join(directory, "tsconfig.json"), JSON.stringify({
     compilerOptions: {
       target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2024"], types: [],
       strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true,
       skipLibCheck: false, noEmitOnError: true, declaration: true, outDir: "output",
-    }, files: ["consumer.ts", "types.ts"],
+    }, files: ["consumer.ts", "types.ts", ...ownerFiles],
   }, null, 2));
   await pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
   await pnpm(["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
@@ -89,7 +90,8 @@ test("one exact core archive supports independent strict installed consumers and
   const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
   const heading = await consumer(join(temporary, "heading"), archive, "headline-consumer.ts");
   const quota = await consumer(join(temporary, "quota"), archive, "quota-consumer.ts");
-  const points = await consumer(join(temporary, "points"), archive, "point-consumer.ts");
+  const points = await consumer(join(temporary, "points"), archive, "point-consumer.ts",
+    ["point-label-owner.ts", "point-limit-owner.ts"]);
   const revisions = await consumer(join(temporary, "revisions"), archive, "revision-consumer.ts");
   const receivers = await consumer(join(temporary, "receivers"), archive, "receiver-consumer.ts");
   assert.deepEqual(heading, {
@@ -108,6 +110,7 @@ test("one exact core archive supports independent strict installed consumers and
     values: [80, "observe", "decorate", "replace"], frozen: true,
     swappedOptional: "unsupported-operation-contract", rejectedBeforePredicates: true,
     unsupportedRequired: "unsupported-required-point-revision", omittedUnknownPoint: ["unknown-point"],
+    independentOwnerValues: ["EXTERNAL", 6],
   });
   assert.deepEqual(revisions, {
     oldBeforeUpgrade: 4, oldAndNewAfterUpgrade: [4, 3], newPointRevision: 3,

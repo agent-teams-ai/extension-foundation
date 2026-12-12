@@ -805,3 +805,97 @@ campaigns before adopting their source-bound package evidence.
 | C4: hosted source and genuine evidence | Exact source `c52a06f954185bf3565a5eb066e1a1122b116707` passed [run `49026465602`](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49026465602), attempt 1. Collector `150803051125` binds the successful package job `150800031282`, proof steps 23–27. All five records match the independently recomputed 358-file source digest `364c9eb81586fa92bb32746ad4e993d88b51ebdd2995b66b6ecf1fe2c1de51ec` and package-specific conformance fingerprints. The hosted planner archive is `ad541f9e4ddb10b770a7c2ead761faf56f8cf44f6990d8a8ae4609f27f0728d6`; the collector reference records these actual hosted bytes rather than the earlier local archive. Node 26 qualified the five installed core consumers, actual Node/Chromium planner, signed install/GM/LMU, ordinary author and finite native Wasm; Node 24 reused the retained cohort in its existing joined campaigns. The actual cross-runtime byte-comparison step passed |
 | C4a: archive comparison | The actual hosted artifact ZIP digest was verified before comparing planner archives. Of 28 files, 27 are byte-identical; only `dist/solver.wasm` differs. Its 16 embedded Cargo source paths have a local prefix 28 bytes longer than the hosted prefix, accounting for the observed 448-byte size difference. This identifies build-location sensitivity, not complete binary equivalence. The hosted archive has its own successful 86-case/140-call campaign in each selected Node and Chromium environment, including two actual browser Worker closures; admission uses those hosted bytes |
 | C5: final review and delivery | The five genuine references and policy fingerprints replace stale evidence; authority, source selection and required checks are unchanged. The metadata-only follow-through preserves the qualified source digest. [PR #95](https://github.com/agent-teams-ai/extension-foundation/pull/95) records final authenticated admission, exact reviewed head, applicable checks and protected delivery. Technical agent review is not independent human GitHub APPROVED; merge and resulting-main success require separate observation |
+
+## Editable project integration review, 2026-12-13
+
+The owner now needs a foundation that projects can directly compose and edit,
+before adding concrete product features. Supported EF publication belongs to a
+different agent. The baseline is merged PR #95 at
+`53cd5f334578bbccd189a8418365b97284fd567e`; prior completed R1–R6 work is not
+counted as new remaining work. The bounded implementation and acceptance owner
+is the [project integration plan](../architecture/plugin-delivery-plan.md#project-integration-foundation-2026-12-13)
+in [PR #96](https://github.com/agent-teams-ai/extension-foundation/pull/96).
+
+### Demonstrated gaps and selected boundaries
+
+Three independent audits found a specific missing join. Signed catalog/planner
+qualification and the useful GM/Effect/LMU Host were separate journeys, while
+the generated author kit delivered a compiled TEST Host. A project could not
+take the supplied editable composition, select actual signed releases and
+carry its own installation/configuration basis into that same useful lifecycle.
+This does not establish a need for a second catalog, updater or generic SDK.
+
+The selected change extends the existing private kit with source and an exact,
+independently installed LMU 0.4 cohort. It keeps the historical LMU 0.2 Host in a
+different manifest, lock and installation root. The actual planner owns artifact
+selection; literal GM declarations own executable wiring; Effect owns the
+native scope; LMU owns generation admission, retained calls and update handles.
+The small project owner supplies current basis, head, original receipts and
+effect reception. It is an editable finite reference, not a new service.
+
+Two small library type corrections support ordinary composition. The core can
+infer the payload union of an actual tuple of independently owned points while
+retaining explicit generic callers. Artifact authorization and validation
+declare the receiver-free calling convention already used at runtime. Neither
+change adds a registry of all feature types or changes runtime dispatch.
+
+| Question and credible alternatives | Selected result and falsifier |
+| --- | --- |
+| Document the separate journeys, copy a TEST Host, or join existing mechanisms in editable source | Join them in the existing kit. An external strict compiler and relocated consumer must use ordinary public roots without a producer checkout or TEST Host dependency |
+| Generic integration package or literal project composition | Keep a literal Review composition until a repeated reusable mechanism is demonstrated. No sixth production package or new update coordinator |
+| Check configuration only before preparation or in the existing publication operation | Capture it before suspension, then compare basis and expected head when atomically publishing head and original receipt. A changed basis with an unchanged LMU head must reject delayed publication |
+| Bootstrap-only candidate inventory or project-owned current selection | Capture a synchronous resolver from the project's existing state. A genuinely new selection created after startup must update through the same LMU operation |
+| Share one dependency installation or isolate retained and current cohorts | Separate 0.2/0.4 manifests, locks and roots; exact archive identities and local compiler resolution must reject accidental parent/cohort inheritance |
+| Treat successful disposal as proof of all cleanup or retain the original native outcome | Retain the actual file owner and its first finalizer result. Failed readiness followed by successful outer disposal must not erase a refused file close or release its permit |
+
+The metadata profile validates and retains both Review and Quota declarations.
+The literal runtime graph exposes Review and its finding receiver; it does not
+invoke a scheduler or enforce quotas on Review calls. The separate author
+conformance journey exercises all three `admitQueue` cases. Metadata
+requirements, artifact dependencies and callable GM slots remain different
+contracts. The source guide now states this distinction explicitly.
+
+The PostgreSQL recipe reuses the existing LMU adapter and these same narrow
+preparation/compatibility ports. The new orderly in-memory witness does not
+qualify atomic durable project publication, crash reconstruction or a product's
+grants. Borrowed project data remains with the project, and cooperative local
+JavaScript is not claimed to provide hostile-code isolation.
+
+### Review findings and concrete corrections
+
+| Finding | Correction and discriminating control |
+| --- | --- |
+| A pre-preparation revision check leaves a later publication race | The existing owner operation compares basis and head and commits head/receipt without suspension. Pause actual preparation, change the project basis while retaining the head, then require the original publication refusal and receipt |
+| Caller-owned planner output or configuration can change after selection | Copy scalar configuration and callbacks before awaiting; retain the full copied/frozen actual planner result and exact artifact bindings. Mutating the caller and a legitimate mutable planner wrapper cannot change the selection |
+| A fixed startup candidate array prevents later releases/configurations | The captured resolver reads the project's current selected snapshots. The signed scenario creates and activates a same-artifact/new-configuration selection after startup |
+| A domain/generation file key collides across separate installations | Include captured installation identity in the existing native key for the new project. Two real installations with the same local domain/generation and physical parent remain independently useful |
+| A synchronously throwing close can be called again and appear successful | Store the original initial cleanup promise before invoking foreign close. The control requires the identical original rejection and exactly one close call |
+| Failed readiness can hide a failed file finalizer behind successful later disposal | Create native custody before acquisition; reserve its one literal file slot; capture the actual descriptor close and permit owner. Retain the full original finalizer result and merge independent disposal debt. The original file and permit remain owned after refusal; emergency physical teardown never rewrites the report |
+| Generated cold CLI accidentally imports a producer-only YAML dependency | Separate packet readers/checkers from the producer/installer module. The generated CLI external import inventory is exactly `node-or-bun`, `node-or-bun/node` and `esbuild` |
+| Nested packet identity was checked after dependency installation | Compare the captured project facts before copying or installing, then verify finite packet membership and unchanged lock bytes |
+| Root-owned qualification imports back into the fixture create a package cycle | Keep the three qualification/facade sources inside the existing fixture package, retain the producer/profile helpers in the repository test boundary, and approve only the fixture's existing planner public root. The emitted cold packet bytes are unchanged; no root LMU dependency, package-cycle permission or source exclusion is added |
+
+The native correction follows the actual Effect 4.1.4 build-failure path:
+the failed Layer closes its child scope before the later outer runtime disposal.
+That later disposal can succeed after the original file finalizer failed.
+The earlier bridge therefore lost information. The fix retains ownership at
+that existing seam; it does not patch Effect or LMU, infer custody from counters,
+retry the native close, or add a general resource-tracking subsystem. Successful
+file cleanup includes the real permit release, and independent disposal errors
+remain separate debts. Raw graph callers preserve their thrown-finalizer
+behavior when no preparation captures the report.
+
+### Execution ledger
+
+| Step | Evidence and limits |
+| --- | --- |
+| P0: plan critique | Three independent audits and a revised plan preceded tracked implementation. The basis/head publication race, capture ordering and separate cohort roots were corrected before dependent source work |
+| P1: ordinary type contracts | Core 28/28 and Node artifact 15/15 tests passed; five strict installed core consumers and installed artifact declarations passed with TypeScript 7.0.2 and `skipLibCheck: false`. Existing explicit generic callers and incompatible type refusals remain |
+| P2: initial integrated source | Source `cfaa909eda442cf7f886ea0d253e9a4c78bf94e2` reached the new actual signed project in hosted package qualification after the retained author/composed/aggregate/restart scenarios. The new failed-initial-cleanup assertion rejected the false complete report. This run is a failure and supplies no admissible conformance proof |
+| P3: corrected native outcome | Source `d28ea1833acdcb8fc67d3c10b4d3fd87de5583a0` passed a focused genuine signed campaign using its previously cold-installed exact cohort and strict public declarations. All normal selection, held-A/new-B, configuration-only, stale-publication, receiver-revocation, installation-isolation and removal assertions passed. The unchanged initial-close control observed incomplete cleanup, one original close attempt, the retained descriptor and retained permit; physical test teardown did not change that outcome |
+| P3a: independent native discriminators and source review | All four real-file/Effect combinations passed: failed/ready preparation with successful/failed original cleanup. Successful cleanup reports zero debts; failed cleanup reports exactly one original debt, one attempt and the retained permit. Clearing observations or replacing the later file-close method cannot change the captured result. The borrowed descriptor stays open. Independent complete-diff/guide review and focused custody review found no remaining material issue within the literal profile; technical agent review is not human GitHub APPROVED |
+| P4: retained environment failures | A local complete author-kit attempt hit the unchanged old composed-process deadline during execution contention. A later cold installation was killed by the environment. Docs structural/quality checks and 8/9 contract tests passed, but one disposable authoring test reached its unchanged deadline. These attempts remain failures; no timeout, assertion, required check or permission boundary was weakened |
+| P4a: complete source ownership | The mandatory changed-work gate first found omitted source classifications, then the actual cross-package cycle. Source `a21e3f86148818f05498fd813e59c5f24f1e4b37` relocates only qualification ownership and updates the explicit producer path. Independent review approved the directional boundary; the actual Foundation source-dependency and full policy checks report zero diagnostics. Comparing the generated facade and unchanged harness confirms identical cold qualification bytes |
+| P5: complete hosted source | Source `a21e3f86148818f05498fd813e59c5f24f1e4b37` passed [push run `49040243337`](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49040243337), attempt 1. Package job `150844661292` passed the actual installed core, Node/Chromium planner, signed GM/LMU/author/source-kit and finite native Wasm campaigns. The retained Node 24 campaign and cross-runtime archive comparison passed. Collector `150847168522` emitted all five genuine references for proof steps 23–27; every proof matches the independently recomputed 379-file source digest `61481437572fe85882a2d6518f9b1aa3ab94e11d3def686cef1ba3ec3583e23b` and its own conformance fingerprint |
+| P5a: documentation and final source review | Hosted ordinary Docs job `150844768357` passed all 9 tests, including the locally timed-out authoring case. This does not retroactively turn that local failure into success. The separate trusted Docs controller moved during its run and correctly required a fresh snapshot. Complete independent source review of `a21e3f8` found no material omission; source movement and metadata delivery still require their own gates |
+| P6: admission and protected delivery | The metadata-only follow-through copies the five actual collector references and source revision and updates only corresponding conformance/artifact fingerprints. Source identities, policy scope, workflow identity and required checks remain unchanged. The separate authenticated final-head admission, final checks, protected merge and resulting-main outcomes are tracked in [PR #96](https://github.com/agent-teams-ai/extension-foundation/pull/96); technical agent approval is not human GitHub APPROVED |

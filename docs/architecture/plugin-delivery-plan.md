@@ -12,6 +12,237 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Current plugin work and evidence
 
+### Project integration foundation, 2026-12-13
+
+**Owner assignment:** make the existing plugin foundation directly usable by
+projects before adding their concrete product features. Prepare and critique a
+bounded implementation plan, execute independent lanes in parallel, qualify
+the actual installed integration and repeat review until material findings are
+closed. Another agent owns supported EF publication, release policy and npm
+delivery. This increment does not change that ownership or implement Orchestrator
+PR #174, a catalog service, a product grant/confirmation service or a new UI.
+
+**Starting source:** merged [PR #95](https://github.com/agent-teams-ai/extension-foundation/pull/95),
+main `53cd5f334578bbccd189a8418365b97284fd567e`. The five private library profiles,
+R1–R6, contract-only author route and prior signed lifecycle are delivered.
+Their old estimates are not remaining work. The new project-facing outcome is
+one editable, independently compiled integration of the existing contracts and
+mechanisms; it is not production adoption or stable/public SPI admission.
+
+#### Demonstrated gaps and useful exit
+
+1. A root receiving independently declared heterogeneous extension points must
+   currently maintain its own payload union or erase it to `unknown`. A strict
+   TypeScript 7.0.2 experiment rejects the natural tuple call with `TS2345`.
+   A small inference overload accepts that same call while preserving existing
+   explicit-payload calls and all runtime semantics. Unknown inputs stay unknown;
+   a string point ID alone does not establish a payload type.
+2. `ArtifactBinding` callbacks are already invoked without a receiver, but their
+   types do not declare that calling convention. Explicit receiver-dependent
+   methods can pass compilation and then lose their owner. Match the public
+   declarations to the existing behavior; ordinary functions, closures and
+   explicitly bound methods remain supported.
+3. The signed catalog/planner journey invokes its selected examples directly;
+   the GM/Effect/LMU Review journey uses fixed candidates. No current cold
+   consumer carries one actual selected artifact plan plus project configuration
+   into the useful composed update. The generated author kit includes a compiled
+   TEST Host, but does not provide editable project composition through ordinary
+   public library roots. Close this specific join and authoring gap in the
+   existing fixture/kit, preserving the independent qualification harness.
+
+Completion means that an external project can obtain the private exact cohort,
+compile the supplied editable Host composition without the producer checkout or
+TEST Host/admission dependencies, define its own narrow authority/effect ports,
+and exercise signed selection, useful invocation, replacement and cleanup.
+The project's semantic contract, configuration and state remain its own.
+The maintained Review/Quota behavior is the representative consumer, not a new
+product feature or a universal plugin category model.
+
+#### Selection and alternatives
+
+| Option | Incremental implementation / qualification LOC; focused engineer-days | Confidence / scoped reliability / complexity | Decision and falsifier |
+| --- | --- | --- | --- |
+| Document the current split journeys and retain compiled TEST Host delivery | 0–20 / 0–40; 1–2 | 5 / 8 / 2 | Insufficient for the assigned editable project outcome: a cold consumer still cannot connect a real selected plan to its own composed Host |
+| Extend the existing kit with a narrow editable project composition and actual selected-plan join; correct the two demonstrated type boundaries | 350–700 / 400–850; 3–6 | 8 / 9 / 5 | Selected within the existing private profiles. Producer removal, public-root-only compilation, changed configuration/plan and held-A/new-B useful effects must discriminate the implementation |
+| Introduce a separately admitted generic integration package/SDK | 800–1,600 / 900–1,800; 6–10 | 5 / 8 / 8 | Deferred: there is no demonstrated second reusable orchestration mechanism; it adds a package/admission surface before the direct composition has proved inadequate |
+
+These are new handwritten implementation/integration and qualification estimates,
+not quotas, measured reliability or delivery promises. Documentation, generated
+output, vendored archives, release engineering and product-owned services are
+excluded. The strongest counterexample to the selected route is a source kit
+that merely copies a hidden TEST Host and makes each project maintain lifecycle
+logic. The cold import graph and direct use of the existing LMU operation must
+reject that result. Revisit a shared API only for an observed repeated mechanism.
+
+#### Contracts that the implementation must preserve
+
+| Boundary | Owner and contract |
+| --- | --- |
+| Author semantics | Separately packed pure owner contract; payload behavior, errors and configuration belong to that point. A new feature exports its own point without editing a central payload-type union |
+| Contribution admission | Existing EF core performs whole-batch metadata/payload admission. The narrow project carrier decoder only bounds/decodes its selected wire profile; it cannot replace the matcher or infer grants |
+| Artifact selection | Actual signed candidate manifests and the existing WASM planner select an exact canonical plan. Every admitted eligible candidate is captured as required by ADR-0018; failed capture cannot shrink the universe |
+| Installation and configuration | Copy project-owned installation/domain identity, target/scope, desired/configuration basis and effective configuration before suspension. After actual asynchronous capture/planning, bind that original snapshot with the full exact selected plan and applicable ABI/composition/facade identities |
+| Module composition | Existing public GM declarations, bindings and assembly produce the actual useful graph. Select only explicitly mapped supported providers; refuse an unsupported selected entry before evaluation rather than silently dropping it |
+| Invocation and authority | The existing LMU facade retains generation affinity. The existing owner publication operation compares captured project basis and expected head and commits its new head/original receipt atomically. Project-owned receivers enforce current effect authority; selection identity is not a grant |
+| Lifetime and state | Existing LMU/Effect owners retain actual preparations, calls and cleanup. Keep initial/retained owners and recovery handles until ownership is actually released. Project data is borrowed; removing executable routing never implies deleting user data |
+| Failure and reconstruction | Preserve original LMU handle/receipt outcomes and uncertainty. No new result protocol, retry coordinator, Host database or recovery algorithm. Claim only the actually exercised orderly or separately qualified durable profile |
+| Distribution | Extend the existing private kit with source, exact cohort facts and instructions. Supported release, public package identities and publication stay with the release agent |
+
+Capture scalar inputs and callback references before awaiting. A mutated caller
+object must not alter an admitted selection; a current project revision change
+must refuse stale preparation/evaluation and publication. A revision check before
+an asynchronous preparation does not substitute for the owner's conditional
+publication. Use the existing LMU authority basis/head operation; the reference
+owner holds basis, head and original receipts in one state. Keep executable digest, configuration
+revision, installation identity and generation identity distinct. The outer
+consumer may bind these facts into its own finite candidate identity without
+introducing another EF wire format or declaring that identity to be authority.
+
+#### Parallel ownership and execution order
+
+| Lane | Allowed paths / writer | Exit |
+| --- | --- | --- |
+| M0: integration owner | This plan, OD-003, research, package guides, shared root/profile/kit wiring, admission records and PR | Record exact cohort and supported target; keep one shared-file writer and no publication changes |
+| M1: ordinary type contracts | Core matcher, Node artifact callback declarations and their existing installed consumers / author lane | Real TS7 rejects the old natural call and accepts the new heterogeneous owners; incompatible payload use and explicit receiver requirements still reject |
+| M2: exact project selection | New narrowly owned project-selection/contract files in the existing composed Review consumer / composition lane | Actual planner output and copied configuration select only matching captured artifacts and a supported literal GM binding; stale/changed inputs refuse before evaluation |
+| M3: editable project Host | Project Host/preparation-facing files in the same consumer and focused integration observations / Host lane | Ordinary public imports, actual existing LMU/GM/Effect ownership, useful replacement and truthful close/recovery outcomes |
+| M4: source delivery and integrated qualification | Existing author-kit producer/qualification and package campaign / integration owner | Editable source is relocated and compiled after producer removal; exact archive cohort and actual end-to-end outcomes are recorded |
+
+M0 selects the already published ordinary `live-module-updates@0.4.0` archive
+for the new project lane, preserving the exact retained 0.2 historical lane.
+The observed npm archive SHA-256 is
+`4c9b29448d1ebeb76c2c48b4a8008c06e8348b8afbe768e42121adb0c49aadb8`;
+the [successful LMU release](https://github.com/agent-teams-ai/live-module-updates/actions/runs/49031265815)
+is bound to `1bdad4636500efd4adad0270d6f1aa18494dfab2`. Confirm those bytes and
+actual public declarations in the installed consumer. Ordinary root use does
+not install SQL peers. The optional PostgreSQL recipe uses the same preparation
+and compatibility ports and the existing LMU adapter; this increment does not
+claim its separate crash/durable profile from an orderly in-memory witness.
+
+The retained author kit/Host 0.2 and editable project 0.4 have separate manifests,
+locks and installation roots. The project resolves exactly 0.4 from its own
+root and cannot acquire TEST Host/admission packages through the parent kit.
+
+Publish the plan in one Draft PR before tracked implementation. Review the
+contract and scope packet from ownership, lifecycle/authority and external
+consumer perspectives; apply findings before dependent writers start. M1 can
+then proceed independently while M2/M3 agree on their small shared contract.
+M4 integrates their reviewed source and runs focused installed checks before
+the existing complete source-bound producer. Preserve the current Node/Chromium,
+native signature, old author and aggregate/restart regressions; do not replace
+their historical evidence or weaken required checks. New finite JS/TS commands
+use the existing qualified node-or-bun-backed path.
+
+#### Falsifying acceptance and delivery
+
+- Two separately declared points compile through the installed core without a
+  central union; erased owners remain unknown, invalid explicit generics and
+  incorrect payload access reject. Existing explicit generic users still work.
+- Artifact authorize/validate ordinary callbacks observe no supplied receiver;
+  closures and bound methods work; an authorization refusal prevents evaluation.
+- Signed manifests feed the actual planner and produce the exact artifact set
+  used by GM. Tampered, unselected, unsupported or mismatched candidates never
+  evaluate; required/optional provider semantics remain with the existing planner.
+- Installation/configuration values are copied before suspension. Mutation,
+  stale desired revision, changed configuration under a reused identity, and an
+  altered exact plan cannot inherit the original selection or receipt.
+- Hold preparation under project basis r1, change the owner basis to r2 while
+  the LMU head remains unchanged, and finish preparation. The original publish
+  must refuse against the same captured basis and preserve its original outcome;
+  preparation success cannot authorize stale configuration.
+- Install/invoke A, refuse incompatible B, retain an actual A call while useful
+  B serves, and demonstrate a same-artifact configuration change with distinct
+  admitted identity and expected output. Current receiver denial withholds the
+  effect. Disable/remove preserve admitted ownership until settlement.
+- A failed preparation and incomplete cleanup retain their real owners and
+  original outcomes. No test cleanup path is presented as application success.
+  Existing user data/sibling useful work and the selected restart guarantees
+  remain intact; unsupported crash/remote-resource recovery is explicit.
+- Relocated editable Host source uses actual installed declarations and public
+  package roots, with no checkout aliases, candidate-admission TEST archive,
+  compiled TEST Host delegation or author global hook. The pure author remains
+  independent of Host, EF, GM and LMU runtime dependencies.
+- Self-review and independent complete-diff reviews cover code, types, packaging,
+  authority/lifetime and claims. Fix all in-scope findings, then run applicable
+  final-head gates, existing authorized merge and actual resulting-main checks.
+  Queued/skipped/failed results remain distinct from executed passes.
+
+The highest-risk unknown is whether the supposedly ordinary project still hides
+its plan/configuration or lifetime decisions inside qualification helpers. The
+source-hidden installed consumer and rejecting identity/custody cases are the
+primary falsifiers. Rollback returns to the previous complete private cohort;
+do not relabel old locks, archives or evidence. The existing
+[author/integration research](../research/plugin-author-contracts-and-independent-development.md)
+and LMU's current owner guide supply prior evidence; new observations and review
+dispositions are appended there rather than starting a parallel research roadmap.
+
+**Review ledger:** three independent source/contract audits identified these
+gaps. Plan review round one accepted the type/DX lane and found one material
+publication race: a pre-preparation revision check did not protect the later
+head/receipt commit. The selected owner operation and paused-preparation falsifier
+above close that plan gap. Review also separated initial scalar capture from
+post-verification plan binding and required independent 0.2/0.4 install roots.
+All three lanes approved the revised plan before implementation. M1 then passed
+its actual installed core/type checks; M2/M3 and the external harness passed
+strict TypeScript 7 checks against the selected public declarations. Independent
+implementation review corrected installation filename collisions and loss of a
+synchronously throwing initial close. The existing resource key now includes
+captured installation identity for the new project only; initial cleanup stores
+its original promise before calling the foreign owner. Both corrections have
+focused independent controls and are included in the signed installed campaign.
+
+Integration review also replaced a bootstrap-only candidate array with a
+captured synchronous project-owned resolver: a project can select a new release
+or configuration after startup without adding another registry. The real
+late-selection case is part of the joined harness. Source-delivery review moved
+the selected packet comparison before installation and removed an accidental
+`yaml` import from the generated CLI by separating producer and packet-consumer
+helpers. The installed signed proof and complete source review are recorded
+below; final admission and delivery remain separate gates.
+
+The first joined signed campaign exposed a real initial-cleanup defect: after
+failed readiness, Effect had already attempted the file finalizer and retained
+its failure in the failed child scope. A later successful runtime disposal hid
+that original failure from the previous bridge. The correction creates the
+actual native custody before acquisition, captures the original file close and
+permit owner, and retains the full original finalizer result. The same custody
+reports that debt without duplicating it as a disposal failure; an independent
+disposal failure remains separate. Raw graph callers retain their previous
+failure behavior. The real signed installed project then passed its full
+selection/update/configuration/isolation campaign, including the unchanged
+failed-initial-close assertion. That focused rerun reused its installed cohort;
+complete cold source-delivery and hosted proof remained separate at that
+checkpoint.
+
+The mandatory changed-work gate also found omitted source classifications and
+then an actual root/fixture dependency cycle. The three qualification/facade
+sources now belong to the existing composed-consumer fixture; producer/profile
+helpers remain in the repository test boundary. Only the fixture's actual
+planner public-root dependency is added. The cold packet's qualification bytes
+remain identical, and the complete Foundation policy reports zero diagnostics.
+Independent review approved this directional correction without a new package,
+root LMU dependency, cycle allowance or source exclusion.
+
+**Qualified source:** `a21e3f86148818f05498fd813e59c5f24f1e4b37` passed
+[push run `49040243337`](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49040243337),
+attempt 1. Package job `150844661292` and collector `150847168522` both
+completed successfully. All five genuine proof records bind the unchanged
+workflow identity and the independently recomputed 379-file source digest
+`61481437572fe85882a2d6518f9b1aa3ab94e11d3def686cef1ba3ec3583e23b`.
+The complete campaign passed independently installed core consumers, actual
+Node/Chromium planning, signed artifact and GM/LMU execution, the relocated
+author/source kit and finite native Wasm. The retained Node 24 campaign used
+the same selected artifact bytes; the actual cross-runtime comparison passed.
+Ordinary hosted Docs authoring separately passed 9/9 tests. Independent review
+of the complete source diff found no remaining material issue.
+
+The final follow-through changes only the five admission references, policy
+fingerprints and excluded delivery/research records. It must preserve that
+source digest, pass authenticated final-head admission and required checks,
+complete the already authorized merge, and verify resulting main. A technical
+agent review is not an independent human GitHub APPROVED. The existing owner
+route applies only with its actual identity, permission and check conditions.
+
 ### Owner callbacks and explicit optional providers, 2026-12-12
 
 **Current assignment:** review the implementation again before many independent

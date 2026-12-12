@@ -10,6 +10,9 @@ import { reviewArtifactBinding } from "../../fixtures/packaged-artifact/review-c
 import { adapterName, alternateAuthorName, authorName, compile, contractName, installContractOnly, pack, writeProject, type Pnpm } from "./author-project.ts";
 import { qualifyComposedReview } from "./composed-host.ts";
 import { createAuthoringKit } from "./authoring-kit.ts";
+import { createProjectKit } from "./project-kit.ts";
+import { publishProjectReview, runProjectReview } from "./project-execution.ts";
+import { projectLmuArchive } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, runNativeFile, sha256 } from "./native-tools.ts";
 import type { createRegistryFixture } from "./registry-fixture.ts";
@@ -267,13 +270,30 @@ export async function qualifyIndependentAuthor(
   const composed = await qualifyComposedReview(repository, temporary, pnpm, artifactArchive, typesVersion,
     { contractArchive, adapterArchive, coreArchive, lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz") },
     { tools: artifactTools, base, initial: extension, replacement, incompatible: incompatibleContract });
+  let plannerArchive: string;
+  if (retainedCore === undefined) {
+    const archives = join(temporary, "project-planner-archives");
+    await mkdir(archives);
+    await pnpm(["--dir", "packages/artifact-planner", "pack", "--pack-destination", archives], repository);
+    plannerArchive = join(archives, "extension-foundation-artifact-planner-0.0.0.tgz");
+  } else plannerArchive = join(env.EF_CATALOG_INPUT_ARCHIVE_DIR ?? dirname(retainedCore), "extension-foundation-artifact-planner-0.0.0.tgz");
+  const project = await createProjectKit({ repository, directory: join(temporary, "project-review-host"), pnpm,
+    archives: { [contractName]: contractArchive, "@extension-foundation/core": coreArchive,
+      "@extension-foundation/node-artifact": artifactArchive, "@extension-foundation/artifact-planner": plannerArchive,
+      "live-module-updates": join(fixtures, "vendor", projectLmuArchive) } });
+  const projectRequests = await publishProjectReview(registry, sourceText, replacementAuthor.sourceText, contributions);
+  const projectStaging = join(temporary, "project-review-staging");
+  const projectNative = join(temporary, "project-review-native");
+  await mkdir(projectStaging);
+  await mkdir(projectNative);
+  const projectJourney = await runProjectReview(project.directory, { ...projectRequests, tools: artifactTools }, projectStaging, projectNative);
   const authoringKit = retainedCore === undefined ? await createAuthoringKit({ repository, temporary, pnpm,
     contractArchive, adapterArchive, coreArchive, artifactArchive, referenceAuthorArchive: authorArchive, declarations: declarationBytes,
-    composedHost: join(temporary, "composed-review-host"), lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz") }) : undefined;
+    composedHost: join(temporary, "composed-review-host"), lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz"), project }) : undefined;
   const evidence = { contractArchive: sha256(await readFile(contractArchive)), adapterArchive: sha256(await readFile(adapterArchive)),
     authorArchive: sha256(await readFile(authorArchive)),
     alternateAuthorArchive: sha256(await readFile(replacementAuthor.archive)),
-    alternateExecutable: sha256(replacementAuthor.source), authorConformance, composed,
+    alternateExecutable: sha256(replacementAuthor.source), authorConformance, composed, project: { ...project.facts, journey: projectJourney },
     coreArchive: sha256(await readFile(coreArchive)), artifactArchive: sha256(await readFile(artifactArchive)),
     executable: sha256(source), declarations: sha256(declarationBytes),
     consumerLock: sha256(await readFile(join(host, "pnpm-lock.yaml"))), schemaProvenance, schemaResult, result,
@@ -290,6 +310,7 @@ export async function qualifyIndependentAuthor(
       await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "authoring-kit-producer.json"), JSON.stringify(evidence.authoringKit, null, 2), { flag: "wx" });
     }
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "composed-review-journey.json"), JSON.stringify(composed, null, 2), { flag: "wx" });
+    await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "project-review-journey.json"), JSON.stringify(evidence.project, null, 2), { flag: "wx" });
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "candidate-author-journey.json"), JSON.stringify(evidence, null, 2), { flag: "wx" });
   }
   return evidence;
