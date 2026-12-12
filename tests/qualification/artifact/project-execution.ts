@@ -59,7 +59,14 @@ export async function runProjectReview(directory: string, requests: ProjectReque
       'import { observeProjectReview } from "./qualification-output/qualification/project-consumer.js"; ' +
       'const input = JSON.parse(await readFile("qualification-inputs.json", "utf8")); ' +
       'console.log(JSON.stringify({ pid: process.pid, observed: await observeProjectReview(input) }));';
-    const result = await runFile(execPath, ["--input-type=module", "-e", code], { cwd: directory, timeout: 120_000, maxBuffer: 1024 * 1024 });
+    const result = await runFile(execPath, ["--input-type=module", "-e", code], { cwd: directory, timeout: 120_000, maxBuffer: 1024 * 1024 })
+      .catch((error: unknown) => {
+        // Report only the known harness location; captured output, paths and candidate diagnostics stay private.
+        const location = error instanceof Error && "stderr" in error && typeof error.stderr === "string"
+          ? /at observeProjectReview \([^\r\n]*\/qualification\/project-consumer\.js:(\d{1,5}):\d+\)/u.exec(error.stderr) : null;
+        if (location !== null) throw new Error("project-review-consumer-failed-at-line-" + location[1], { cause: error });
+        throw error;
+      });
     assert.equal(result.stderr, "");
     const evidence: unknown = JSON.parse(result.stdout);
     assert.ok(evidence !== null && typeof evidence === "object" && "pid" in evidence && "observed" in evidence);

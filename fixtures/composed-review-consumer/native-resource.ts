@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { open, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Exit, Semaphore } from "effect";
-import type { CandidateDescription } from "live-module-updates";
+import type { CandidateDescription, CleanupReport } from "live-module-updates";
 
 export interface NativeReviewRecord {
   readonly generationId: string;
@@ -40,6 +40,70 @@ export interface ScopedReviewEnvironment extends ReviewEnvironment {
   readonly domainId: string;
   /** Independently owned project installations may use the same local LMU domain label. */
   readonly installationId?: string;
+  /** The preparation creates this actual native owner before any acquisition. */
+  readonly nativeCustody?: NativeReviewCustody;
+}
+
+/** One owned file in this literal Review graph; observation arrays never establish custody. */
+export interface NativeReviewCustody {
+  readonly reserve: () => void;
+  readonly adopt: (record: NativeReviewRecord, environment: ScopedReviewEnvironment) => void;
+  readonly finalize: Effect.Effect<void>;
+  readonly report: () => Promise<CleanupReport>;
+}
+
+export function createNativeReviewCustody(capturedByPreparation = false): NativeReviewCustody {
+  let reserved = false;
+  let closeNative: Effect.Effect<void> | undefined;
+  let originalClose: Promise<CleanupReport> | undefined;
+  const finalize = Effect.suspend(() => {
+    if (originalClose !== undefined) {
+      const original = originalClose;
+      return Effect.asVoid(Effect.promise(() => original));
+    }
+    const pending = Promise.withResolvers<CleanupReport>();
+    originalClose = pending.promise;
+    return Effect.gen(function* () {
+      const result = yield* Effect.exit(closeNative ?? Effect.void);
+      pending.resolve(Object.freeze({ complete: Exit.isSuccess(result), settled: true,
+        debts: Object.freeze(Exit.isFailure(result) ? [result.cause] : []) }));
+      // The same preparation reports this native debt; do not duplicate it inside dispose's failure.
+      // Raw graph callers without that owner keep the former thrown-finalizer behavior.
+      if (!capturedByPreparation && Exit.isFailure(result)) return yield* Effect.failCause(result.cause);
+    });
+  });
+  return Object.freeze({
+    reserve: () => {
+      if (reserved) throw new Error("review-native-owner-already-reserved");
+      reserved = true;
+    },
+    adopt: (record: NativeReviewRecord, environment: ScopedReviewEnvironment) => {
+      if (!reserved || closeNative !== undefined) throw new Error("invalid-review-native-adoption");
+      const file = record.file;
+      const close = file.close.bind(file);
+      const beforeNativeClose = environment.beforeNativeClose?.bind(environment);
+      const budget = environment.budget;
+      const permits = budget?.permits;
+      closeNative = Effect.gen(function* () {
+        yield* Effect.promise(async () => {
+          record.closeAttempts++;
+          await beforeNativeClose?.(record);
+          await close();
+          record.releases++;
+        });
+        // Success includes the actual permit release; counters only observe that operation.
+        if (budget !== undefined && permits !== undefined) {
+          yield* permits.release(1);
+          budget.observed.held--;
+          budget.observed.closed++;
+        }
+      });
+    },
+    finalize,
+    report: () => originalClose ?? Promise.resolve(closeNative === undefined
+      ? { complete: true, settled: true, debts: [] }
+      : { complete: false, settled: false, debts: [new Error("review-native-finalizer-not-started")] }),
+  });
 }
 
 /** Domain-local generation identities must not collide in a shared native parent. */
@@ -54,7 +118,9 @@ export const ioError = (cause: unknown): Error => cause instanceof Error ? cause
 /** Effect owns the actual FD; observations never substitute for its original close flight. */
 export function acquireReviewFile(candidate: CandidateDescription, environment: ScopedReviewEnvironment) {
   const budget = environment.budget;
+  const nativeCustody = environment.nativeCustody ?? createNativeReviewCustody();
   return Effect.acquireRelease(Effect.gen(function* () {
+    nativeCustody.reserve();
     if (budget !== undefined) {
       if (!(yield* budget.permits.takeIfAvailable(1))) {
         budget.observed.refused++;
@@ -67,6 +133,7 @@ export function acquireReviewFile(candidate: CandidateDescription, environment: 
       const path = reviewResourcePath(environment.directory, environment.domainId, candidate.generationId, environment.installationId);
       const file = await open(path, "wx+");
       const record = { generationId: candidate.generationId, path, file, closeAttempts: 0, releases: 0 };
+      nativeCustody.adopt(record, environment);
       environment.records.push(record);
       return record;
     }, catch: ioError }));
@@ -80,21 +147,7 @@ export function acquireReviewFile(candidate: CandidateDescription, environment: 
     }
     if (budget !== undefined) budget.observed.opened++;
     return opened.value;
-  }), record => Effect.gen(function* () {
-    yield* Effect.promise(async () => {
-      record.closeAttempts++;
-      await environment.beforeNativeClose?.(record);
-      await record.file.close();
-      record.releases++;
-    });
-    // A rejected native close must leave the permit charged. The counters only
-    // observe the semaphore; they never decide whether another owner may open.
-    if (budget !== undefined) {
-      yield* budget.permits.release(1);
-      budget.observed.held--;
-      budget.observed.closed++;
-    }
-  }));
+  }), () => nativeCustody.finalize);
 }
 
 export function readMarker(file: FileHandle, expected: string) {

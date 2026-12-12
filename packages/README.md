@@ -395,12 +395,15 @@ gets an independent resource namespace even if local domain and generation
 names match. Selection of another release after startup does not require a
 second registry or an update coordinator.
 
-The supported graph is deliberately narrow: one Review provider with the
-required Review and Quota declarations, optionally one inert artifact
+The supported graph is deliberately narrow: one Review execution provider with
+the maintained two-point metadata profile, optionally one inert artifact
 dependency. Unmapped runtime requirements, permissions or contribution shapes
 are refused before evaluation. Adding a concrete capability later means
 extending its owner contract and literal composition, then qualifying that
 path. Artifact dependency edges do not automatically become callable GM slots.
+Quota metadata is compatibility-checked and retained; this graph does not
+invoke a scheduler or enforce a quota on Review calls. The separate author
+conformance journey exercises `admitQueue` and its three semantic cases.
 
 The detailed source guide ships as `project/README.md`; its
 [repository copy](../fixtures/composed-review-consumer/README.md) explains

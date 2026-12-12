@@ -10,6 +10,7 @@ export function createReviewPreparation(candidates: readonly CapturedReviewCandi
   return { open: context => {
     const candidate = selectCandidate(candidates, context.request.candidate);
     const scoped = { ...environment, domainId: context.domainId };
-    return openReviewCustody(candidate.description, ReviewRoots, () => prepareReviewGraph(candidate, scoped));
+    return openReviewCustody(candidate.description, ReviewRoots,
+      nativeCustody => prepareReviewGraph(candidate, { ...scoped, nativeCustody }));
   } };
 }

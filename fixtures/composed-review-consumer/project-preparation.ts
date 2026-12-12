@@ -44,7 +44,8 @@ export function createProjectReviewPorts(resolveSelection: (this: void, descript
     if (context.domainId !== selection.installation.domainId || !isCurrent(selection.basisId)) throw new Error("stale-project-preparation");
     const scoped = Object.freeze({ ...environment, domainId: context.domainId, installationId: selection.installation.installationId,
       mayEvaluate: () => isCurrent(selection.basisId), receive });
-    return openReviewCustody(selection.candidate.description, ProjectReviewRoots, () => prepareProjectReviewGraph(selection, scoped));
+    return openReviewCustody(selection.candidate.description, ProjectReviewRoots,
+      nativeCustody => prepareProjectReviewGraph(selection, { ...scoped, nativeCustody }));
   } });
   return Object.freeze({ compatibility, preparation });
 }

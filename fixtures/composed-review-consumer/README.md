@@ -1,5 +1,7 @@
 # Editable Review project composition
 
+<!-- cspell:words pnpmfile -->
+
 This is a small project-owned integration of the existing EF artifact planner,
 Get Modular, Effect and Live Module Updates. It supplies editable composition
 and startup code for the maintained Review/Quota example. It is an exact private
@@ -64,6 +66,13 @@ and signed release declarations must agree. Selected Host, peer, optional,
 provided-capability or permission declarations outside this literal graph are
 refused; artifact dependency edges never create GM slots or effect grants.
 Changing the graph requires an explicit project-owned declaration and binding.
+
+The two required declaration records establish metadata compatibility. The
+GM/LMU graph exposes the Review operation through `review` and `publishFinding`.
+Quota metadata is validated and retained in the signed candidate; this graph
+does not invoke a scheduler capability or enforce a quota on Review calls. The
+separate author-conformance journey checks `admitQueue` and its three semantic
+cases. Contribution requirements and GM slot requirements remain distinct.
 
 The candidate closure binds the captured basis, exact canonical plan, artifact
 roles and ABI/composition/facade identities. Generation identity remains
