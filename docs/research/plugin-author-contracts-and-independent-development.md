@@ -171,7 +171,7 @@ guides, not the old page as evidence of the current framework contract.
 | EF carrier schema | EF; structural shape of inert contribution facts | Reader/writer migration qualified separately from owner payload changes |
 | Extension point identity/revision | Capability owner; supported operations and binding semantics | Exact supported tuples; unsupported required point refuses |
 | Payload contract identity/revision | Payload owner; validated data meaning, units and defaults | Exact selected relation; no automatic range negotiation or coercion |
-| GM capability descriptor/revision | GM contract owner; provided callable/value shape | Preserve GM's exact revision and package-range rules, including its treatment of additive value changes |
+| GM capability descriptor/revision | GM contract owner; provided callable/value shape | Keep the capability ID permanent; increase revision for every value-type change, including additive changes, and publish outside the preceding contract package's caret range |
 | LMU invocation facade identity/revision | Facade owner; command/result shape and invocation lifetime | The selected Review facade differs from its GM port; qualify the explicit relation. An incompatible facade refuses before preparation |
 | Configuration and persistent state schema | Actual owner of that data | Admit a transition only when the selected point owns such data; a stateless author has no mandatory state migration |
 | Artifact digest and generation | Artifact verification and actual Host/LMU owners respectively | Digest selects immutable executable closure; generation selects admitted lifetime. Neither is a contract revision |
@@ -197,6 +197,15 @@ and consumes outputs; a callback receiver may have both obligations.
 | Broader provider input or narrower output | Are structural and semantic promises both preserved? | Type assignability is useful evidence, not a substitute for behavior or GM's exact revision policy |
 | Changed units/defaults/ordering/retry policy | Can identical source types now mean different behavior? | Semantic breaking change even if the declaration diff is empty |
 | Internal implementation or diagnostics only | Do public results, error identity, authority and lifetime remain the same? | Keep ordinary implementation freedom; do not require a new schema for every refactor |
+
+The existing [CMS contract rule](https://github.com/agent-teams-ai/get-modular/blob/f83823ad0f3ef2ed5cebbb1f5dfb34711d9651ed/docs/architecture/common-assembly.md#module-packages-and-contracts)
+applies independently of these role questions: every GM value-type change,
+including an additive one, increases its revision while preserving the capability
+ID and the meaning of published revisions. The selected generation requires
+the provider and each consumer to use the same revision. The accompanying
+contract package version must fall outside the previous caret range: a new
+minor for `0.x`, a new major from `1.0`. Passing source assignability or an
+optional-input case does not waive that existing revision rule.
 
 For this Review/Quota family, length is measured in **UTF-16 code units**.
 The formatter is called once only when a finding exists. Receiver allow/deny
@@ -246,6 +255,7 @@ are not checked into the repository as released artifacts.
 | S5: source-hidden consumer capability | Reviewer successfully launched exact Node inside a Linux mount namespace with the EF producer checkout hidden and independent source available | Establishes the test environment only. Run the complete generated kit there before claiming independence |
 | S6: implemented source-to-archive path | Two independent reviewers exercised the actual builder. A valid local helper exposed TypeScript 7 platform-library resolution and esbuild's unsupported Unicode filter flag; both were corrected narrowly. The strict two-file build, exact packed executable/declaration bytes and 14 semantic cases then passed. External runtime imports and an invalid typed export refused; a top-level throw sentinel was packed without execution | Exact Node `26.12.1`, TypeScript `7.0.2`, pnpm `11.20.0`, esbuild `0.28.2`. This proves the implemented check/bundle/pack path, not yet the relocated signed kit or native lifecycle |
 | S7: first complete kit | Local maintained producer/consumer passed in 97.5 seconds. An independent reviewer then repeated frozen cold install, native setup, original-project typecheck, signed invocation/replacement and a distinct fresh Host process with the EF checkout physically hidden. An unchanged independent two-file author passed; changing only its helper to count code points passed typechecking and failed semantic conformance | R1 kit SHA-256 `fcd0948c6811505cdfaf8fbc778a90e703f509b4783d644e842db9743a21357b`. This successful local packet precedes final report-identity, diagnostic and static-bootstrap corrections; it is not final-head or public release evidence |
+| S8: reviewed R2 kit | Maintained producer/consumer passed in 94.7 seconds after the static installed Host bootstrap, six-file manifest binding and actionable refusals were fixed. Independent first use hid the entire producer workspace, installed into a cold store, checked the original two-file project, exercised the same signed bytes and restored in a distinct process. The type-correct wrong-unit helper refused with `semantic-case-failed` / `utf16-over-limit`, without a success receipt | Source snapshot `3ee97983b8f39f746ea0a5ad19c2c87d114cd883`; kit SHA-256 `701a9a1ac5d97126d31f3fb164d79da050d19fd42f16e54e0e78f36330cd2ac4`. Source and independent usage reviewers approved this technical lane. Hosted final-source checks and package admission are separate delivery gates |
 
 S2 used `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`,
 `noEmitOnError` and `skipLibCheck: false`. Its reviewed semantic source SHA-256
@@ -267,6 +277,20 @@ changing only its helper to count code points produced
 `4db3473cef4da29797c48a96843f38e99e9b77773c5819eb0a6725b9c717e07b`
 and the `utf16-over-limit` case refused it. These local results do not claim
 publication or replace the final source-bound campaign.
+
+S8's installed independent author archive was
+`d7ebc58d0bbe0a77b13630c4d60095b717da305955aa8fd36cac3e104e2f74ea`.
+Its executable matched S6 unchanged; the original project's compiler closure
+contained 69 selected native TypeScript standard declarations, one installed
+semantic declaration and two author files, with no unexpected input. Host PID
+371 and restart PID 720 observed the same checkpoint and receipt bytes;
+disabled restart made no preparation, evaluation or effect calls. The success
+receipt's `kitManifest` matched actual `kit.json` SHA-256
+`7e71bd71f12068c218822b47c4f96cbf6a083cf5210bc67432a1f4e0a2c9c08a`.
+The final documentation correction replaces two checkout-relative links in
+the embedded guide and names the LMU archive through `kit.json`; it changes
+the guide bytes, not the reviewed runtime. Hosted qualification must still
+produce and test its own exact successor archive.
 
 ## Implementation sequence and reviewable acceptance
 
@@ -297,6 +321,14 @@ controls within that work. These are estimates, not a schedule or measured
 remaining LOC. Initial estimate confidence is 5/10, expected reliability 9/10
 and complexity 5/10; revise from the actual diff rather than silently widening
 the kit. Do not sum this allowance with already completed R1–R6 or LMU #69.
+
+Measured against the starting main at implementation snapshot `3ee97983`:
+35 qualification/fixture files added 1,149 lines and removed 209; four integration
+files added 29 and removed one; six documentation files added 599 and removed
+92. No production package source changed. These counts include extracted and
+moved helpers, the independent kit and maintained negative controls; they are
+not a claim that all changed lines implement new runtime behavior. The measured
+scope fits the combined development and qualification allowance above.
 
 No database, catalog service, general project generator, custom bundler,
 universal plugin SDK, renderer, generic transport or public release is needed
@@ -335,8 +367,9 @@ adoption gate is also its owner's exit, not an implied consequence of this kit.
 | --- | --- | --- |
 | R0: existing state and alternatives | Canonical carrier, pure closure, source-path independence, distinct identities and release evidence | Selected split contract plus generated private kit; rejected dependency leak and another generic SDK |
 | R1: falsifying experiments | Plain author, strict declaration closure, local helper bundling and missing baseline | S1–S4 discriminate the alternatives; remaining installed/lifecycle acceptance is explicit |
-| R2: implementation and external use | Actual changed source, owner joins, source-hidden independent author and semantic mutant | Independent review fixed the missing EF/artifact-to-GM support relation, narrowed documentation to the actual Review profile and distinguished GM graph preparation from LMU pre-preparation refusal. It separated the stable product-SPI packet from ordinary library publication. Original-project type resolution and a real fresh-process restart were added to the external acceptance. Contract source and document review passed; installed external acceptance is still pending |
-| R3: final delivery | Governed inputs, exact bytes, required checks, unresolved review findings and resulting delivery state | Pending final candidate; record actual source/run/report coordinates here |
+| R2: implementation and external use | Actual changed source, owner joins, source-hidden independent author and semantic mutant | Independent review fixed the missing EF/artifact-to-GM support relation, narrowed documentation to the actual Review profile and distinguished GM graph preparation from LMU pre-preparation refusal. It separated the stable product-SPI packet from ordinary library publication. Original-project type resolution and a real fresh-process restart were added to the external acceptance. These changes passed the complete S8 external campaign |
+| R3: final technical review | Exact runtime/toolchain, static installed Host root, source closure, report provenance, actionable failures and independent first use | S8 passed; two independent technical reviews approved with zero remaining material findings in their scopes. Actual missing-source/index, external runtime import and modified-launcher controls refuse. Embedded guide navigation was corrected without changing runtime semantics |
+| R4: final delivery | Governed inputs, exact bytes, required checks, unresolved review findings and resulting delivery state | Implementation published as `3ee97983b8f39f746ea0a5ad19c2c87d114cd883`. Await genuine current-source hosted qualification, authenticated package admission and final PR gates; no pending check is recorded as PASS |
 
 At the starting audit, the overall architectural direction was assessed at
 **9/10** and plan detail at **8/10**; the first public-release packet was **7/10**

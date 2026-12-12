@@ -291,17 +291,17 @@ The semantic package deliberately exports no contribution carrier. The outer
 EF declaration profile imports the existing root `PointContribution` and owns
 inert point/payload settings. The optional GM descriptor and the selected LMU
 command/result facade are separate profiles; their revisions are not aliases
-for each other. See the [contract and release research](../docs/research/plugin-author-contracts-and-independent-development.md)
+for each other. See the [contract and release research](https://github.com/agent-teams-ai/extension-foundation/blob/main/docs/research/plugin-author-contracts-and-independent-development.md)
 for the role/change matrix and public release exits.
 
 Package version, carrier schema, point/payload revisions, artifact digest and
 runtime generation remain distinct. Follow the
-[exact revision transition](core/README.md#adding-an-explicitly-supported-revision)
+[exact revision transition](https://github.com/agent-teams-ai/extension-foundation/blob/main/packages/core/README.md#adding-an-explicitly-supported-revision)
 when an owner changes a contract. The kit supports trusted cooperative
 Node/ESM development, not arbitrary hostile JavaScript, a production Host,
 crash recovery or a stable public support window. The retained LMU dependency
-is the exact archive identified above; an unrelated newer LMU PR is not
-silently selected.
+is the exact archive and digest recorded in this kit's `kit.json`. A newer LMU
+change requires an explicit cohort update and affected qualification.
 
 ### Reproduce verified Wasm capture and native execution
 

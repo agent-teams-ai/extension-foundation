@@ -111,10 +111,16 @@ all changed code and evidence independently; fix material findings and repeat
 affected acceptance; run required final-head gates and inspect the resulting
 delivery state. Record failed experiments and scope limits as well as passes.
 
-Initial research observations are source-backed; the plain-author semantic
-spike is not yet signed/native end-to-end evidence. Detailed research,
-implementation results and review dispositions are appended through the
-repository Docs Protocol and linked from this current entrypoint.
+Implementation is published in [PR #93](https://github.com/agent-teams-ai/extension-foundation/pull/93),
+source snapshot `3ee97983b8f39f746ea0a5ad19c2c87d114cd883`. The maintained R2
+kit campaign passed in 94.7 seconds; a separate reviewer then completed cold
+first use with the entire producer workspace hidden. The unchanged independent
+two-file author passed all 14 semantic cases, signed installed replacement and
+a distinct disabled-restart process. A type-correct wrong-unit helper failed
+the actual command without producing a successful receipt. Both independent
+technical reviews approved their scopes after the material findings were fixed.
+The research records exact artifact identities and limits; authenticated package
+admission and hosted final-source checks remain the delivery exit.
 
 The [author contract research and release packet](../research/plugin-author-contracts-and-independent-development.md)
 records the selected alternatives, strict dependency-leak falsifier,
@@ -140,10 +146,12 @@ This section is the current execution entrypoint. The prior private baseline at
 `e678ae76e7e3207c8641340930cbb75d3fcd36c3` and the dated coverage below retain
 their narrower claims. R1–R6 functional qualification and protected delivery
 subsequently completed on main `9aeaf93c`; the source and delivery coordinates
-below remain distinct. The current bounded correction addresses native-command
-failure diagnostics and actual close settlement. The two historical R6 failure
-causes remain unproven. None of these private records admits a stable public SPI,
-production Host or public release.
+below remain distinct. The completed bounded correction in
+[PR #92](https://github.com/agent-teams-ai/extension-foundation/pull/92)
+addressed native-command failure diagnostics and actual close settlement. The
+current author-contract assignment is PR #93 above. The two historical R6
+failure causes remain unproven. None of these private records admits a stable
+public SPI, production Host or public release.
 
 ### Remaining execution programme, 2026-12-12
 
