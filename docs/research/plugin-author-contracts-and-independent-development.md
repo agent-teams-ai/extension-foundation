@@ -256,6 +256,8 @@ are not checked into the repository as released artifacts.
 | S6: implemented source-to-archive path | Two independent reviewers exercised the actual builder. A valid local helper exposed TypeScript 7 platform-library resolution and esbuild's unsupported Unicode filter flag; both were corrected narrowly. The strict two-file build, exact packed executable/declaration bytes and 14 semantic cases then passed. External runtime imports and an invalid typed export refused; a top-level throw sentinel was packed without execution | Exact Node `26.12.1`, TypeScript `7.0.2`, pnpm `11.20.0`, esbuild `0.28.2`. This proves the implemented check/bundle/pack path, not yet the relocated signed kit or native lifecycle |
 | S7: first complete kit | Local maintained producer/consumer passed in 97.5 seconds. An independent reviewer then repeated frozen cold install, native setup, original-project typecheck, signed invocation/replacement and a distinct fresh Host process with the EF checkout physically hidden. An unchanged independent two-file author passed; changing only its helper to count code points passed typechecking and failed semantic conformance | R1 kit SHA-256 `fcd0948c6811505cdfaf8fbc778a90e703f509b4783d644e842db9743a21357b`. This successful local packet precedes final report-identity, diagnostic and static-bootstrap corrections; it is not final-head or public release evidence |
 | S8: reviewed R2 kit | Maintained producer/consumer passed in 94.7 seconds after the static installed Host bootstrap, six-file manifest binding and actionable refusals were fixed. Independent first use hid the entire producer workspace, installed into a cold store, checked the original two-file project, exercised the same signed bytes and restored in a distinct process. The type-correct wrong-unit helper refused with `semantic-case-failed` / `utf16-over-limit`, without a success receipt | Source snapshot `3ee97983b8f39f746ea0a5ad19c2c87d114cd883`; kit SHA-256 `701a9a1ac5d97126d31f3fb164d79da050d19fd42f16e54e0e78f36330cd2ac4`. Source and independent usage reviewers approved this technical lane. Hosted final-source checks and package admission are separate delivery gates |
+| S9: hosted source and delivered kit | Push package campaign `49004110422`, attempt 1, passed on `8090397ac6a74ab8a673aae4f49913a99eb98d23`, including the new author-kit step, native executor and retained Node 24 consumers. The downloaded actual kit contains the corrected standalone guide. Comparing every regular-file byte with S8 found exactly one difference: `README.md`; all other 21 files are identical | Actual kit SHA-256 `c15adf836f1ea3fcef10fb35b42216b37f745fe2e69c1e3da069464989b7c4d5`; artifact `16629791425`. The genuine collector emitted all five source-bound proofs. Their adoption and the final PR/resulting-main gates remain separate from this source qualification |
+| S10: actual initial API bootstrap | A new isolated typed-root toy on stock Foundation `4.0.3` / TypeScript `7.0.2` first refused ordinary checking without a baseline. At its actual initial `0.0.0` version with a genuine minor Changeset, `public-api-promote-release` created one native typed baseline; ordinary checking then passed without changing it. Patch-only classification and a missing baseline after versioning to `0.1.0` both refused without creating a baseline | Five actual CLI outcomes; no EF source/config/baseline change, fabricated released history or authenticated publication workflow. The supported v1 mechanism resolves the finite typed-root bootstrap choice; wildcard or asset bootstrap is not qualified by this experiment |
 
 S2 used `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`,
 `noEmitOnError` and `skipLibCheck: false`. Its reviewed semantic source SHA-256
@@ -291,6 +293,17 @@ The final documentation correction replaces two checkout-relative links in
 the embedded guide and names the LMU archive through `kit.json`; it changes
 the guide bytes, not the reviewed runtime. Hosted qualification must still
 produce and test its own exact successor archive.
+
+S10 used newly written package `@ef-qualification/bootstrap-review-point`;
+its source SHA-256 was
+`527b78f3c8e4843cf0c58534f2d595fa3ec5bbb32feeb972338695d4caeb3fd6`
+and created initial baseline SHA-256 was
+`31ded5cc3abc4d4d83b63b4e5070d675ded9eaeba5e3b63e238d6b6ecd51b81e`.
+The normal pre-promotion check returned `PUBLIC_API_EVIDENCE_UNAVAILABLE`;
+the two negative promotion controls returned
+`PUBLIC_API_BASELINE_BOOTSTRAP_CHANGESET_INSUFFICIENT` and
+`PUBLIC_API_BASELINE_BOOTSTRAP_NOT_INITIAL`. All refused with exit 2.
+The genuine initial promotion and subsequent normal check both exited 0.
 
 ## Implementation sequence and reviewable acceptance
 
@@ -345,12 +358,124 @@ its own applicable package/publication successor and release owner. This
 research does not decide a new blanket publication prerequisite for those
 libraries.
 
+### Concrete pre-adoption identity and compatibility decisions
+
+P2/P3 must not leave already chosen package identities or compatibility rules
+as unspecified future work. The first table records existing admitted facts;
+the following release choices are the recommended policy selected for the next
+applicable owner packet. They do not amend accepted ADRs, change the current
+private `0.0.0` manifests, assert registry ownership or perform a publication.
+
+#### Existing EF ordinary-library boundaries
+
+| Admitted package | Supported entrypoints in the current packet | Existing runtime dependency boundary |
+| --- | --- | --- |
+| `@extension-foundation/core` | `.`: compiled ESM and declarations | None; owner-defined contribution facts remain portable |
+| `@extension-foundation/node-artifact` | `.`: compiled ESM and declarations | Existing module lexer; artifact capture and loading stay in this Node adapter |
+| `@extension-foundation/catalog` | `.`: compiled ESM and declarations | None; catalog facts remain portable |
+| `@extension-foundation/node-catalog` | `.`: compiled ESM and declarations | The portable catalog and official `tuf-js` |
+| `@extension-foundation/artifact-planner` | `.`, plus exactly `./solver.wasm` | Existing SemVer dependency and owned WASM asset/build closure |
+
+[ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md),
+[ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md)
+and the actual manifests already select these names and boundaries. Curated
+root symbols are the baseline candidate; `src/*`, `dist/*`, fixture/Host paths,
+the development CLI and a CommonJS `require` entry are not supported imports.
+There is no need for a sixth universal contracts or author SDK package.
+
+Before publication, inspect the actual archive for resolved registry dependency
+coordinates, legal notices and permitted exports. A source manifest's
+`workspace:` or `catalog:` placeholder is not a publishable dependency proof.
+Foundation's existing baseline mechanism owns the exported-symbol comparison;
+this packet adds no second extractor. The semantic author contract stays free
+of EF, GM, LMU and Host implementation dependencies. Separate EF declaration
+and GM descriptor profiles retain their explicit purpose and dependencies.
+
+#### Selected recommendation for the first public release policy
+
+| Decision | Concrete recommended policy | Required evidence or limit |
+| --- | --- | --- |
+| Initial ordinary-library version | Start each selected library at `0.1.0`; support its named `0.1.x` family | No automatic release of all five packages, shared umbrella version or stable `1.0` claim from private qualification |
+| Patch changes | Preserve source and behavioral contracts throughout the supported minor family | An implementation fix must preserve published revision meaning, units, defaults, ordering, error identity and lifetime promises |
+| New or changed public surface | Use at least a new minor in `0.x`; a breaking change after `1.0` requires a major | GM additionally requires a new revision and a package version outside the preceding caret range for every value-type change, including additive changes |
+| Support window | Begin with one explicitly named minor family and its exact qualified cohorts | No implicit N-1, cross-revision negotiation, calendar LTS or promise of every runtime patch; expanding support is an explicit qualification decision |
+| Retirement and migration | Publish deprecation/migration instructions before removal in a permitted breaking release; preserve the unchanged caller/provider witnesses | Projects retain their selected immutable cohort until an explicit upgrade; changing a version does not convert payload or state |
+| Cohort qualification | Record package versions/digests, point/payload revisions, GM descriptor, LMU facade, runtime/target and compiler where applicable as distinct fields | A SemVer support line does not authorize a different GM revision or an untested Host/LMU combination |
+| Configuration and state | Declare owner, schema/revision and transition only for data the actual point owns; use explicit `none` for a stateless provider | Durable Host receipts, grants and native resource ownership are not implicitly plugin state |
+| Per-point policy | Name the supported operations and exact tuples, cardinality/order/conflict behavior, failure outcomes, units and callback/cancellation obligations | Unspecified operation or conversion is not a default. Reuse the role/change matrix above for both unchanged callers and providers |
+
+The current private evidence has precise scope: the author kit uses Linux x64,
+Node `26.12.1`, pnpm `11.20.0`, TypeScript `7.0.2` and esbuild `0.28.2`;
+the native artifact campaign also checks the same retained archives on Node
+`24.22.3`. Browser qualification belongs to the planner's selected Chromium
+profile. These observations do not imply a full-stack browser profile, every
+Node 24/26 patch or every TypeScript 7 release. The future published support
+table must name and qualify its own selected cohort.
+
+Keep the independent metadata planes exact: contribution carrier schema 2,
+point revision, payload revision and catalog schema 2 are different contracts.
+The planner's current closed `readReleaseManifest` shape does not have a
+`schemaVersion` field; its interpreter belongs to policy
+`extension.artifact-planning/v1`. Do not invent a common schema number or silently
+extend that decoder. A changed shape needs the owning decoder/policy successor
+and its migration evidence. Required unsupported tuples refuse; explicit
+optional omissions remain observable; malformed known payloads or unsupported
+known operations do not become valid through `required: false`.
+
+#### First product semantic contract candidate
+
+The existing selected product point has concrete semantics. Its owner is
+Orchestrator / Agent Context. Accepted
+[ADR-0121](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/2526abd0080782a2ff9627cfbf0624ee7396af76/docs/decisions/0121-first-server-manifest-summary-profile.md)
+and the [current owner port](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/2bbe160938b59530513cd345744c0741cd14476d/packages/contexts/agent-context/src/features/sandbox-manifest/application/ports/manifest-summary.ts)
+provide this candidate for the next owner packet:
+
+| Field | Existing candidate to preserve |
+| --- | --- |
+| Semantic exports | `ManifestSummaryInput`, `ManifestSummaryRequest`, `ManifestSummaryFormatter`, `manifestSummaryLimits` |
+| Reduced input | Read-only `name`, `workspace`, `agentProfileVersion`, `runPolicySnapshot`, optional `roleKey`, `createdAt`; preserve supplied values |
+| Callable port | Read-only function property `summarize(input, request): Promise<string>`; request contains only the original `AbortSignal` |
+| Size and output | 4,096 UTF-8 bytes for the reduced input and 2,048 for literal plain-text output; no truncation, repair or interpretation as active content |
+| Lifetime | Cooperative original cancellation; no implied process termination, automatic retry, wire serialization or authority grant |
+| Package identity preparation | Keep leaf `manifest-summary-contract`; its owner must confirm the actual controlled npm scope before external authors receive permanent imports |
+
+Orchestrator #174's current `@orchestrator-c6b/manifest-summary-contract` is a
+private `0.0.0` qualification identity, not an approved public coordinate. The
+`manifest/summary` example in EF's guide is also not the actual product point
+identity. The owner must select that permanent point ID and its exact
+operation/payload and GM/LMU relation; EF must not infer them from a package
+name or give the product contract a universal EF owner. The asynchronous
+Manifest Summary port and synchronous Review/Quota callbacks are distinct
+profiles, including their UTF-8 byte and UTF-16 code-unit semantics.
+
+These identity decisions can be prepared before product integration. Actual
+current `context.read`, authenticated Target, action-bound human confirmation,
+publisher/registry rights, protected receipts and fencing/recovery remain
+their owners' execution evidence. Numerical confirmation freshness or clock
+allowances are not invented here. The admitted real product slice and its two
+independent implementations remain necessary for stable product-point promotion.
+
+### Ordered release exits
+
+For the first finite typed contract root, select the existing Foundation v1
+initial-release route verified by S10. Prepare the genuine initial minor-or-major
+Changeset and extraction inputs while the actual package is still `0.0.0`.
+The reviewed release-owned workflow performs initial promotion before consuming
+that Changeset and advancing the version, then follows the normal version/release
+promotion flow. Starting at `0.1.0` with an absent baseline is too late for this
+bootstrap. Required PR CI must protect release-owned baseline mutation; normal
+feature checks remain read-only. The installed Foundation `4.0.3` README
+reserves `public-api-promote-release` for the Changesets version workflow.
+Do not copy the toy baseline or infer a qualified publication pipeline from
+this local mechanism test. Other export/asset profiles retain their actual
+supported route; v2 requires its separate trusted-history/authority qualification.
+
 | Exit | Concrete packet | Owner and stop condition |
 | --- | --- | --- |
 | P1: actual semantic point | Existing selected C6b manifest-summary point, its accepted six-field semantics and two independently authored implementations of that point | Actual point owner. Review/Quota fixtures cannot substitute; keep real-product integration outside this PR |
-| P2: release identity | Exact package names, permitted root exports, dependency/peer closure, initial version and supported runtime/cohort | Package/architecture owner. Existing five EF packages remain private `0.0.0`; do not turn the kit into a sixth production package |
-| P3: compatibility support | Role/change matrix, explicit revision policy, supported reader/writer and Host cohorts, error/config/state applicability and retirement/deprecation policy | Semantic and package owners. Do not promise a universal support window based on exact private archive checks |
-| P4: actual API baseline | Foundation-supported extraction and reviewed initial minor-or-higher change classification/promotion for the chosen release route | Release owner. Stock v1 needs genuine baseline lifecycle; v2 initial-unreleased needs its real trusted-history/authority route, not an unchecked switch |
+| P2: release identity | Apply the concrete ordinary-library names/exports and proposed `0.1.0` policy above; bind actual published dependency closure/cohort and the product owner's controlled namespace/point identity | Package/architecture owner. Existing five EF packages remain private `0.0.0`; do not turn the kit into a sixth production package or publish a fixture namespace |
+| P3: compatibility support | Apply the selected single-family recommendation, role/change matrix, exact revision rules, per-point error/config/state obligations and migration-before-removal policy | Semantic and package owners. Admit the actual published support table; do not infer another runtime, N-1 support or a calendar promise from private checks |
+| P4: actual API baseline | Execute the S10-supported v1 initial typed-root bootstrap in the protected release-owned flow, with a genuine minor-or-higher Changeset before leaving `0.0.0`, then normal version/promotion | Release owner. Actual baseline and mutation authority still need evidence; other profiles and v2 retain their separate qualified route |
 | P5: immutable publication | Build once, qualify exact archive bytes, use the existing approved publication identity/provenance route and retain digest | Publisher. A rebuilt tarball or successful dry-run is not publication of the qualified bytes |
 | P6: registry consumer | Download the actual registry artifact into a clean consumer, verify bytes/exports/peers and run unchanged provider/caller plus selected Host cases | Consumer qualification owner. Source imports, workspace links and a local pack do not establish registry usability |
 | P7: discoverability | Release-linked install/check/pack/run/update instructions, support limits, migration example and concrete troubleshooting | Author documentation owner. An independent agent walkthrough is useful evidence, not a measured human usability study |
@@ -369,7 +494,8 @@ adoption gate is also its owner's exit, not an implied consequence of this kit.
 | R1: falsifying experiments | Plain author, strict declaration closure, local helper bundling and missing baseline | S1–S4 discriminate the alternatives; remaining installed/lifecycle acceptance is explicit |
 | R2: implementation and external use | Actual changed source, owner joins, source-hidden independent author and semantic mutant | Independent review fixed the missing EF/artifact-to-GM support relation, narrowed documentation to the actual Review profile and distinguished GM graph preparation from LMU pre-preparation refusal. It separated the stable product-SPI packet from ordinary library publication. Original-project type resolution and a real fresh-process restart were added to the external acceptance. These changes passed the complete S8 external campaign |
 | R3: final technical review | Exact runtime/toolchain, static installed Host root, source closure, report provenance, actionable failures and independent first use | S8 passed; two independent technical reviews approved with zero remaining material findings in their scopes. Actual missing-source/index, external runtime import and modified-launcher controls refuse. Embedded guide navigation was corrected without changing runtime semantics |
-| R4: final delivery | Governed inputs, exact bytes, required checks, unresolved review findings and resulting delivery state | Implementation published as `3ee97983b8f39f746ea0a5ad19c2c87d114cd883`. Await genuine current-source hosted qualification, authenticated package admission and final PR gates; no pending check is recorded as PASS |
+| R4: final delivery | Governed inputs, exact bytes, required checks, unresolved review findings and resulting delivery state | S9's genuine source campaign passed; collector job `150730571977` binds package job `150727515257`, proof steps 23–27, on run `49004110422` / attempt 1. Source inventory has 357 files and SHA-256 `5763b39075f893200abc075802a3b80032f73f0ad7c1bc37f7ae6c05b20caa6b`. The six admission/policy metadata records adopt those exact proofs; final PR and resulting-main gates remain to be recorded |
+| R5: pre-adoption decision completeness | Separate decided package identities from proposed release/support policy and unavailable actual product evidence | Two additional read-only reviews requested concrete P2/P3 values and approved the resulting card. S10 resolved the stock typed-root bootstrap mechanism and its ordering through actual positive/negative CLI outcomes. The packet preserves the concrete owner product port without claiming its fixture namespace is public |
 
 At the starting audit, the overall architectural direction was assessed at
 **9/10** and plan detail at **8/10**; the first public-release packet was **7/10**

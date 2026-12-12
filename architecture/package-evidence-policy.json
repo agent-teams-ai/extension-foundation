@@ -6,7 +6,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
+      "workflowSha256": "sha256:d3956de53f257d8802973891c44b244787b6fef57220df6a33b093f43306ab3c",
       "jobName": "package-conformance",
       "stepName": "Core conformance proof",
       "allowedEvents": [
@@ -93,7 +93,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
+      "workflowSha256": "sha256:d3956de53f257d8802973891c44b244787b6fef57220df6a33b093f43306ab3c",
       "jobName": "package-conformance",
       "stepName": "Artifact conformance proof",
       "allowedEvents": [
@@ -102,7 +102,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.signed-artifact-host",
       "implementationId": "extension.node-artifact.verified-artifact",
-      "conformanceSha256": "sha256:9414ab585aa6fdffdcc5a895b655654a91aed55247c126302b66aa5722108a13",
+      "conformanceSha256": "sha256:da1d93c5061983fd95a5c590c40b59fa492b03979c74c183c8f754f876af7968",
       "artifactName": "extension-foundation-node-artifact-0.0.0.tgz",
       "artifactSha256": "sha256:25607419e2d65cc23b2c825999446a4385b86199eb90559e8c4c84eceec5d5a1",
       "sourceInputs": {
@@ -180,7 +180,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
+      "workflowSha256": "sha256:d3956de53f257d8802973891c44b244787b6fef57220df6a33b093f43306ab3c",
       "jobName": "package-conformance",
       "stepName": "Catalog conformance proof",
       "allowedEvents": [
@@ -189,7 +189,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.portable-catalog",
       "implementationId": "extension.catalog.catalog-resolution",
-      "conformanceSha256": "sha256:8cf4cef961a00a1f4d78cf6d48dc9e69a8f9a4f64eb1b487e9fa21e5982b27da",
+      "conformanceSha256": "sha256:317ff07c2ac0d9bc02dfc0ffca8b5424f6827bdf23c6d5007f0e206fba0ea4e9",
       "artifactName": "extension-foundation-catalog-0.0.0.tgz",
       "artifactSha256": "sha256:1e8a7c555f9b8a6c10a1faab25f5043da79d6306bfd0719edd25027b8d0b4d5a",
       "sourceInputs": {
@@ -267,7 +267,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
+      "workflowSha256": "sha256:d3956de53f257d8802973891c44b244787b6fef57220df6a33b093f43306ab3c",
       "jobName": "package-conformance",
       "stepName": "Node catalog conformance proof",
       "allowedEvents": [
@@ -276,7 +276,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.strict-tuf-catalog",
       "implementationId": "extension.node-catalog.verified-catalog",
-      "conformanceSha256": "sha256:2a87739e6b75e6f338d767344c65570ac6521dfab85a6b5b8952b57e38ed2956",
+      "conformanceSha256": "sha256:5c1466f9b0f5045e781b9d75d89156e41946530737edb412d110a0ff2a8ab859",
       "artifactName": "extension-foundation-node-catalog-0.0.0.tgz",
       "artifactSha256": "sha256:299e1cc38a0fab11a7474359c71bc2a7362c091e8fd95f031794b13c95f456a1",
       "sourceInputs": {
@@ -354,7 +354,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
+      "workflowSha256": "sha256:d3956de53f257d8802973891c44b244787b6fef57220df6a33b093f43306ab3c",
       "jobName": "package-conformance",
       "stepName": "Planner conformance proof",
       "allowedEvents": [

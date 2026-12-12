@@ -122,6 +122,14 @@ technical reviews approved their scopes after the material findings were fixed.
 The research records exact artifact identities and limits; authenticated package
 admission and hosted final-source checks remain the delivery exit.
 
+The source successor `8090397ac6a74ab8a673aae4f49913a99eb98d23` subsequently
+passed [push package qualification](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49004110422),
+including the standalone kit, native executor and retained Node 24 archives.
+Its genuine collector supplies all five admission updates. The delivered kit
+differs from independently checked R2 only in `README.md`; its corrected guide
+navigation was inspected in the actual uploaded archive. Final PR and
+resulting-main checks remain distinct delivery observations.
+
 The [author contract research and release packet](../research/plugin-author-contracts-and-independent-development.md)
 records the selected alternatives, strict dependency-leak falsifier,
 multi-file author experiment, stock Foundation baseline refusal, role/change
@@ -130,6 +138,14 @@ route uses a bounded local TypeScript graph and the existing esbuild after
 strict compilation; a self-contained artifact does not require a single-file
 author project. An independent reviewer exercises the kit with producer source
 hidden. These design experiments are not final candidate qualification.
+
+Its [concrete pre-adoption decisions](../research/plugin-author-contracts-and-independent-development.md#concrete-pre-adoption-identity-and-compatibility-decisions)
+also preserve the already admitted five package names and exports, select a
+recommended initial `0.1.0` / single-minor-family policy and migration-before-removal
+rule, and identify the actual Manifest Summary semantic candidate. Registry
+rights, the product owner's permanent namespace/point identity and actual
+publication/product evidence have explicit remaining owners; they are not
+silently supplied by fixture naming or a private qualification result.
 
 **Owner assignment extended 2026-12-12:** finish the remaining non-product plugin
 foundation directions, starting with **basic contracts and composition** before
