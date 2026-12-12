@@ -58,7 +58,12 @@ export async function openAggregateOwner(context: AggregateContext, input: {
     { domainId: input.domainId, receiptCapacity: input.receiptCapacity ?? 8 });
   const barriers = invocationBarriers();
   const environment: ReviewEnvironment = { directory: context.directory, borrowed: context.borrowed, records: [],
-    budget: input.budget, beforeInvoke: barriers.beforeInvoke, mayEvaluate: host.mayEvaluate, receive: host.receive,
+    observations: context.witness, budget: input.budget, beforeInvoke: barriers.beforeInvoke, mayEvaluate: host.mayEvaluate,
+    receive: (candidate, finding) => {
+      const accepted = host.receive(candidate, finding);
+      if (accepted) context.witness.effects++;
+      return accepted;
+    },
     ...(input.afterAcquire === undefined ? {} : { afterAcquire: input.afterAcquire }),
     ...(input.beforeNativeClose === undefined ? {} : { beforeNativeClose: input.beforeNativeClose }) };
   context.environments.push(environment);
@@ -106,7 +111,8 @@ export async function closeOwner(owner: AggregateOwner) {
 export async function withAggregateContext<Value>(input: AggregateReviewInputs, run: (context: AggregateContext) => Promise<Value>) {
   const previousWitness = Object.getOwnPropertyDescriptor(globalThis, "efReviewWitness");
   const witness = { evaluations: 0, effects: 0 };
-  Object.defineProperty(globalThis, "efReviewWitness", { value: witness, configurable: true, writable: true });
+  const initializerProbe = { evaluations: 0, effects: 0 };
+  Object.defineProperty(globalThis, "efReviewWitness", { value: initializerProbe, configurable: true, writable: true });
   const directory = await mkdtemp(join(input.stagingRoot, "aggregate-review-"));
   const borrowed = await open(input.userDataPath, "r");
   const owners: AggregateOwner[] = [];
@@ -115,6 +121,7 @@ export async function withAggregateContext<Value>(input: AggregateReviewInputs, 
     const originalUserBytes = await readFile(input.userDataPath);
     const captured = await captureReviewCandidates(input);
     assert.deepEqual(witness, { evaluations: 0, effects: 0 });
+    assert.deepEqual(initializerProbe, { evaluations: 0, effects: 0 });
     const result = await run({ input, directory, borrowed, captured, witness, owners, environments });
     assert.deepEqual(await readFile(input.userDataPath), originalUserBytes);
     await borrowed.stat();

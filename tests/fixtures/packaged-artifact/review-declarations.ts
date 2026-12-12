@@ -1,4 +1,4 @@
-import type { QuotaContribution, ReviewContribution } from "./review-contract.js";
+import type { QuotaContribution, ReviewContribution } from "./review-contributions.js";
 
 /** Author-owned data: compiled to an asset before signing, never evaluated by the Host. */
 export const contributions = [

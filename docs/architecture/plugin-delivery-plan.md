@@ -125,7 +125,6 @@ strict compilation; a self-contained artifact does not require a single-file
 author project. An independent reviewer exercises the kit with producer source
 hidden. These design experiments are not final candidate qualification.
 
-
 **Owner assignment extended 2026-12-12:** finish the remaining non-product plugin
 foundation directions, starting with **basic contracts and composition** before
 the other implementation increments. Prepare for many independently authored

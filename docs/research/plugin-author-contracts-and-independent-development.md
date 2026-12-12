@@ -103,7 +103,10 @@ Electron, business repositories or a provider SDK into the semantic root.
 
 The selected kit is an output artifact, not a new production package. It contains
 contract and cohort archives, compiled TEST Host code, a frozen development
-lock and a plain starter. Source assembly delegates existing author, verifier,
+lock and an ordinary editable starter project. The original project installs
+only the semantic contract archive and must pass strict checking before capture;
+working types only inside a tool-created temporary directory would leave the
+author's editor and own build broken. Source assembly delegates existing author, verifier,
 composition and LMU functions. The consumer uses the same packaged mechanism;
 it does not receive a second Host implementation. Relative archive references
 must resolve inside the relocated kit; loosening the ordinary package installer
@@ -169,7 +172,7 @@ guides, not the old page as evidence of the current framework contract.
 | Extension point identity/revision | Capability owner; supported operations and binding semantics | Exact supported tuples; unsupported required point refuses |
 | Payload contract identity/revision | Payload owner; validated data meaning, units and defaults | Exact selected relation; no automatic range negotiation or coercion |
 | GM capability descriptor/revision | GM contract owner; provided callable/value shape | Preserve GM's exact revision and package-range rules, including its treatment of additive value changes |
-| LMU invocation facade identity/revision | Facade owner; command/result shape and invocation lifetime | Separate from GM even when an adapter connects them; incompatible facade refuses before invocation |
+| LMU invocation facade identity/revision | Facade owner; command/result shape and invocation lifetime | The selected Review facade differs from its GM port; qualify the explicit relation. An incompatible facade refuses before preparation |
 | Configuration and persistent state schema | Actual owner of that data | Admit a transition only when the selected point owns such data; a stateless author has no mandatory state migration |
 | Artifact digest and generation | Artifact verification and actual Host/LMU owners respectively | Digest selects immutable executable closure; generation selects admitted lifetime. Neither is a contract revision |
 
@@ -236,11 +239,13 @@ are not checked into the repository as released artifacts.
 
 | Experiment | Method and result | Limit and maintained successor |
 | --- | --- | --- |
-| S1: ordinary semantic author | Remove TEST witness calls from a plain independently implemented author; same 11 Review and 3 Quota cases pass. A type-correct code-point counter fails the UTF-16 case | Node `24.24.0` source execution only. The shared semantic oracle and external kit must repeat it against actual installed bytes |
+| S1: ordinary semantic author | Remove TEST witness calls from an existing plain author; same 11 Review and 3 Quota cases pass. A type-correct code-point counter fails the UTF-16 case | Node `24.24.0` source execution only. The shared semantic oracle and external kit must repeat it against actual installed bytes |
 | S2: declaration dependency closure | Node `26.12.1`, TypeScript `7.0.2`, strict options, `skipLibCheck: false`; pure emitted semantic declarations compile in an isolated package layout. A provider with narrower accepted input refuses. EF declarations consume emitted installed-layout core types. Injecting an EF export into the pure root without EF fails with TS2307 | No npm pack/install/publication proof from this experiment. Existing cold author and declaration profiles are the maintained archive acceptance |
 | S3: normal local factoring | Actual packed/installed semantic contract plus `index.ts` and a local helper; strict TS `7.0.2` compile, esbuild `0.28.2`, two emitted local inputs, zero remaining runtime imports, all 14 semantic cases pass | Proves local helper feasibility, not arbitrary dependencies, signing or native lifecycle |
 | S4: stock Foundation API check | Exact Foundation `4.0.3` with unchanged private core `0.0.0`; missing `architecture/public-api/core.json` gives exit 2, `invalid-input`, `PUBLIC_API_EVIDENCE_UNAVAILABLE` | `summary.errors: 0` is not PASS. No baseline was generated or promoted; use the real release-owned bootstrap later |
 | S5: source-hidden consumer capability | Reviewer successfully launched exact Node inside a Linux mount namespace with the EF producer checkout hidden and independent source available | Establishes the test environment only. Run the complete generated kit there before claiming independence |
+| S6: implemented source-to-archive path | Two independent reviewers exercised the actual builder. A valid local helper exposed TypeScript 7 platform-library resolution and esbuild's unsupported Unicode filter flag; both were corrected narrowly. The strict two-file build, exact packed executable/declaration bytes and 14 semantic cases then passed. External runtime imports and an invalid typed export refused; a top-level throw sentinel was packed without execution | Exact Node `26.12.1`, TypeScript `7.0.2`, pnpm `11.20.0`, esbuild `0.28.2`. This proves the implemented check/bundle/pack path, not yet the relocated signed kit or native lifecycle |
+| S7: first complete kit | Local maintained producer/consumer passed in 97.5 seconds. An independent reviewer then repeated frozen cold install, native setup, original-project typecheck, signed invocation/replacement and a distinct fresh Host process with the EF checkout physically hidden. An unchanged independent two-file author passed; changing only its helper to count code points passed typechecking and failed semantic conformance | R1 kit SHA-256 `fcd0948c6811505cdfaf8fbc778a90e703f509b4783d644e842db9743a21357b`. This successful local packet precedes final report-identity, diagnostic and static-bootstrap corrections; it is not final-head or public release evidence |
 
 S2 used `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`,
 `noEmitOnError` and `skipLibCheck: false`. Its reviewed semantic source SHA-256
@@ -254,6 +259,15 @@ and executable bundle was
 These identify experiments, not the final candidate. The maintained command
 and final campaign receipts below must identify their own source and bytes.
 
+S6's reviewed builder source SHA-256 was
+`f4e784e6ab69e622c58112bc0099977fc9e75d3ba50f238321155018cc2cfb16`.
+The separate reviewer's unchanged valid two-file provider produced executable
+`78d273577987587ea07b69871071d0872fccbab64a98be42a0613a604d2a4ba3`;
+changing only its helper to count code points produced
+`4db3473cef4da29797c48a96843f38e99e9b77773c5819eb0a6725b9c717e07b`
+and the `utf16-over-limit` case refused it. These local results do not claim
+publication or replace the final source-bound campaign.
+
 ## Implementation sequence and reviewable acceptance
 
 | Stage | Concrete work | Exit and falsifier |
@@ -261,7 +275,7 @@ and final campaign receipts below must identify their own source and bytes.
 | A1: semantic boundary | Move EF carrier typing out of the pure Review/Quota root; consume canonical core types; give GM descriptor and LMU facade their own owners | Strict semantic-only author install; installed declaration profile; wrong tuple/descriptor/facade refusal; no production export growth |
 | A2: ordinary oracle | Share owner semantic cases between existing authors and external input; remove ordinary-author dependence on TEST globals | Plain independent implementation passes; wrong-unit mutant fails; actual Host observations remain effective |
 | A3: source and build | Capture admitted local files, typecheck against installed declarations, bundle emitted files and pack exact output | Local helper passes; escaped/external runtime inputs refuse; compiler diagnostics remain usable; no user script execution |
-| A4: kit producer | Package contract/cohort/compiled existing Host, exact tools/lock, starter and entry commands | Relocation preserves archive bindings; installed dependency closure is checked; no checkout path is embedded as a required dependency |
+| A4: kit producer | Package contract/cohort/compiled existing Host, exact tools/lock, editable starter project and entry commands | Relocation preserves archive bindings; the original author's project resolves installed semantic types and passes strict checking; its closure has no Host/tooling dependencies; no checkout path is embedded as a required dependency |
 | A5: external journey | Unpack kit, install frozen tools and check/pack author source with producer source hidden | Signed capture and useful invocation, incompatible B refusal, retained A across accepted B, selected disable/remove/restart/cleanup evidence; report identifies exact inputs |
 | A6: automation | Wire the existing qualification campaign and artifact retention; update governed source inputs and applicable authentic admissions | Current-source jobs pass; no required check or inventory exclusion is weakened; unrelated profiles retain their real applicability |
 | A7: documentation | Update author route, operations profiles, OD-003, current plan and this research; prepare release packet | A new author follows commands without internal-file substitution; existing historical receipts remain distinguishable |
@@ -289,11 +303,15 @@ universal plugin SDK, renderer, generic transport or public release is needed
 to prove this route. A test-only Linux mount namespace verifies source
 independence; it is not a new runtime dependency or JavaScript sandbox claim.
 
-## First public-release packet
+## First stable product-SPI release packet
 
-The author kit closes a development gap. Stable public distribution is a
-separate concrete release, with the following ordered exits. The packet can be
-prepared now; its gates must retain truthful status.
+The author kit closes a development gap. The selected stable product-point/SPI
+route has the following ordered release exits. The packet can be prepared now;
+its gates must retain truthful status. This does not require C6b product
+integration for every ordinary EF library publication: each library retains
+its own applicable package/publication successor and release owner. This
+research does not decide a new blanket publication prerequisite for those
+libraries.
 
 | Exit | Concrete packet | Owner and stop condition |
 | --- | --- | --- |
@@ -317,7 +335,7 @@ adoption gate is also its owner's exit, not an implied consequence of this kit.
 | --- | --- | --- |
 | R0: existing state and alternatives | Canonical carrier, pure closure, source-path independence, distinct identities and release evidence | Selected split contract plus generated private kit; rejected dependency leak and another generic SDK |
 | R1: falsifying experiments | Plain author, strict declaration closure, local helper bundling and missing baseline | S1–S4 discriminate the alternatives; remaining installed/lifecycle acceptance is explicit |
-| R2: implementation and external use | Actual changed source, owner joins, source-hidden independent author and semantic mutant | Pending implementation acceptance; do not label design spikes as E2E |
+| R2: implementation and external use | Actual changed source, owner joins, source-hidden independent author and semantic mutant | Independent review fixed the missing EF/artifact-to-GM support relation, narrowed documentation to the actual Review profile and distinguished GM graph preparation from LMU pre-preparation refusal. It separated the stable product-SPI packet from ordinary library publication. Original-project type resolution and a real fresh-process restart were added to the external acceptance. Contract source and document review passed; installed external acceptance is still pending |
 | R3: final delivery | Governed inputs, exact bytes, required checks, unresolved review findings and resulting delivery state | Pending final candidate; record actual source/run/report coordinates here |
 
 At the starting audit, the overall architectural direction was assessed at

@@ -62,6 +62,7 @@
     "architecture:admission:test": "node --test --test-concurrency=1 tests/admission-evidence.test.ts tests/admission-evidence-repository.test.ts tests/admission-evidence-provider.test.ts tests/admission-evidence-inputs.test.ts tests/scaffold-preparation.test.ts tests/package-layers.test.ts tests/source-safety-inert-metadata.test.ts",
     "tooling:typecheck": "tsc --project tsconfig.tooling.json --noEmit --pretty false",
     "qualification:core-packed:check": "node --test tests/packaged-core.test.ts",
+    "qualification:authoring-kit:check": "node tests/qualification/artifact/authoring-kit.qualification.ts",
     "qualification:artifact-packed:check": "pnpm qualification:commands:test && node --test packages/node-artifact/qualification/native-process.qualification.ts packages/node-artifact/qualification/staging.qualification.ts && node tests/qualification/artifact/packed.qualification.ts",
     "tooling:qualified:check": "node architecture/checks/toolchain-qualification.ts",
     "qualification:registry:check": "node tests/qualification/artifact/registry.qualification.ts",

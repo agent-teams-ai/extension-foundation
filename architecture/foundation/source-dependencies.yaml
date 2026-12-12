@@ -304,6 +304,13 @@ boundaries:
       - tests/qualification/artifact/packed.qualification.ts
       - tests/qualification/artifact/author-host.ts
       - tests/qualification/artifact/author-project.ts
+      - tests/qualification/artifact/external-author-source.ts
+      - tests/qualification/artifact/authoring-kit.ts
+      - tests/qualification/artifact/authoring-kit-cli.ts
+      - tests/qualification/artifact/authoring-kit.qualification.ts
+      - tests/qualification/artifact/authoring-refusal.ts
+      - tests/qualification/artifact/native-failure-report.ts
+      - tests/qualification/artifact/review-checkpoint-oracle.ts
       - tests/qualification/artifact/composed-host.ts
       - tests/qualification/artifact/content-transfer.ts
       - tests/qualification/artifact/wasm-execution.ts
@@ -323,6 +330,11 @@ boundaries:
       - tests/fixtures/packaged-artifact/author-conformance-consumer.ts
       - tests/fixtures/packaged-artifact/review-contract.ts
       - tests/fixtures/packaged-artifact/review-contract-types.ts
+      - tests/fixtures/packaged-artifact/review-contributions.ts
+      - tests/fixtures/packaged-artifact/review-conformance.ts
+      - tests/fixtures/packaged-artifact/authoring-kit-profile.ts
+      - tests/fixtures/packaged-artifact/review-authoring-starter.ts
+      - tests/fixtures/packaged-artifact/review-authoring-finding.ts
       - tests/fixtures/packaged-artifact/review-declarations.ts
       - tests/fixtures/packaged-artifact/review-host.ts
       - tests/admission-evidence-repository.test.ts
@@ -362,6 +374,10 @@ boundaries:
       - tests/fixtures/packaged-artifact/candidate-admission.ts
       - tests/fixtures/packaged-artifact/consumer.ts
       - tests/fixtures/packaged-artifact/review-contract.ts
+      - tests/fixtures/packaged-artifact/review-contributions.ts
+      - tests/fixtures/packaged-artifact/author-conformance-consumer.ts
+      - tests/fixtures/packaged-artifact/review-conformance.ts
+      - tests/fixtures/packaged-artifact/authoring-kit-profile.ts
     allow:
       boundaries:
         - repository.plugin-qualification
@@ -397,6 +413,7 @@ boundaries:
         - "@extension-foundation/core"
         - "@extension-foundation/node-artifact"
         - oxc-parser
+        - esbuild
         - "@extension-foundation/catalog"
         - "@extension-foundation/node-catalog"
         - "@extension-foundation/artifact-planner"
@@ -427,6 +444,7 @@ boundaries:
       - fixtures/composed-review-consumer
     entrypoints:
       - fixtures/composed-review-consumer/index.ts
+      - fixtures/composed-review-consumer/authoring-host.ts
     allow:
       boundaries:
         - repository.tests
@@ -444,6 +462,9 @@ boundaries:
         - node:assert/strict
         - node:fs/promises
         - node:path
+        - node:process
+        - node:url
+        - node:crypto
       runtimeReferences: []
   - id: repository.artifact-content-recipient
     dependencyMode: development

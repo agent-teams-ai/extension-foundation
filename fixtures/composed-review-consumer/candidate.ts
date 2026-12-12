@@ -3,7 +3,10 @@ import { createNodeArtifactVerifier, type VerifiedNodeArtifact } from "@extensio
 import type { CandidateDescription, CompatibilityPort } from "live-module-updates";
 import { fixtureEncodedByteLimit, qualifyCandidate, type FixturePoint } from "../../tests/fixtures/packaged-artifact/candidate-admission.js";
 import { quotaSettings, reviewSettings, type ReviewSettings } from "../../tests/fixtures/packaged-artifact/review-contract.js";
-import type { CapturedReviewCandidate, ComposedReviewInputs } from "./contracts.js";
+import {
+  quotaPayloadContract, quotaPoint, reviewPayloadContract, reviewPoint,
+} from "../../tests/fixtures/packaged-artifact/review-contributions.js";
+import { reviewInvocationContract, type CapturedReviewCandidate, type ComposedReviewInputs } from "./contracts.js";
 
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -23,10 +26,8 @@ export function readReviewMetadata(artifact: VerifiedNodeArtifact, identity: str
 }
 
 const points: readonly FixturePoint<unknown>[] = [
-  { id: "document/review", revision: 1,
-    contracts: [{ operation: "add", id: "document/review-rule", revision: 1, validate: reviewSettings }] },
-  { id: "scheduler/admission", revision: 1,
-    contracts: [{ operation: "add", id: "scheduler/quota", revision: 5, validate: quotaSettings }] },
+  { ...reviewPoint, contracts: [{ operation: "add", ...reviewPayloadContract, validate: reviewSettings }] },
+  { ...quotaPoint, contracts: [{ operation: "add", ...quotaPayloadContract, validate: quotaSettings }] },
 ];
 
 export async function captureReviewCandidates(input: ComposedReviewInputs) {
@@ -40,9 +41,9 @@ export async function captureReviewCandidates(input: ComposedReviewInputs) {
   assert.equal(baseMetadata.requiredDigest, null);
   assert.deepEqual(baseMetadata.contributions, []);
   const candidates: CapturedReviewCandidate[] = [];
-  for (const [generationId, request, configuredSettings, revision] of [
-    ["review-A", input.initial, undefined, "1"], ["review-B", input.replacement, replacementSettings, "1"],
-    ["review-incompatible", input.incompatible, replacementSettings, "2"],
+  for (const [generationId, request, configuredSettings] of [
+    ["review-A", input.initial, undefined], ["review-B", input.replacement, replacementSettings],
+    ["review-incompatible", input.incompatible, replacementSettings],
   ] as const) {
     const artifact = await verify(request);
     const metadata = readReviewMetadata(artifact, "publisher/fixture/b");
@@ -53,7 +54,7 @@ export async function captureReviewCandidates(input: ComposedReviewInputs) {
       : `${artifact.facts.digest}/review-limit/${configuredSettings.limit}`;
     candidates.push(Object.freeze({ artifact, contributions: metadata.contributions, configuredSettings,
       description: Object.freeze({ generationId,
-        closureId, contract: Object.freeze({ id: "document/review-rule", revision }),
+        closureId, contract: reviewInvocationContract,
         profile: "cooperative-operation-v1" as const }) }));
   }
   const [initial, replacement, incompatible] = candidates;
@@ -80,8 +81,8 @@ function admitReviewCandidate(selected: CapturedReviewCandidate): { readonly ok:
   const rule = result.selected.find(value => value.id === "document/title-length");
   const quota = result.selected.find(value => value.id === "account/review-budget");
   if (result.selected.length !== 2 || rule === undefined || quota === undefined || !rule.required || !quota.required ||
-    rule.operation !== "add" || quota.operation !== "add" || rule.extensionPoint.id !== "document/review" ||
-    quota.extensionPoint.id !== "scheduler/admission" || !reviewSettings(rule.payload) || !quotaSettings(quota.payload)) {
+    rule.operation !== "add" || quota.operation !== "add" || rule.extensionPoint.id !== reviewPoint.id ||
+    quota.extensionPoint.id !== quotaPoint.id || !reviewSettings(rule.payload) || !quotaSettings(quota.payload)) {
     return { ok: false, reason: "unsupported-review-rule-profile" };
   }
   return { ok: true, settings: selected.configuredSettings ?? rule.payload };
@@ -95,6 +96,9 @@ export function reviewConfiguration(candidate: CapturedReviewCandidate): ReviewS
 
 export function reviewCompatibility(candidates: readonly CapturedReviewCandidate[]): CompatibilityPort {
   return { check: ({ candidate }) => {
+    if (candidate.contract.id !== reviewInvocationContract.id || candidate.contract.revision !== reviewInvocationContract.revision) {
+      return { status: "refused", reason: "unsupported-review-invocation-contract" };
+    }
     const result = admitReviewCandidate(selectCandidate(candidates, candidate));
     return result.ok ? { status: "compatible" } : { status: "refused", reason: result.reason };
   } };

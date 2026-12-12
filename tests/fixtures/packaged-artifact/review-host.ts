@@ -5,6 +5,7 @@ import {
 import { fixtureEncodedByteLimit, qualifyCandidate, type FixturePoint } from "./candidate-admission.js";
 import type { SignedInput } from "./consumer.js";
 import { quotaSettings, reviewSettings, type QuotaPlugin, type ReviewPlugin, type ReviewSettings } from "./review-contract.js";
+import { quotaPayloadContract, quotaPoint, reviewArtifactBinding, reviewPayloadContract, reviewPoint } from "./review-contributions.js";
 
 export interface ReviewInputs {
   readonly tools: NodeArtifactTools;
@@ -49,19 +50,21 @@ function metadata(artifact: VerifiedNodeArtifact, identity: string) {
 /** Disposable trusted cooperative TEST Host; this fixture has no resolver or lifecycle engine. */
 export async function observeReview(input: ReviewInputs) {
   const witness = { evaluations: 0, effects: 0 };
+  const initializerProbe = { evaluations: 0, effects: 0 };
   let payloadPredicates = 0;
   const counted = <Payload>(validate: (value: unknown) => value is Payload) =>
     (value: unknown): value is Payload => { payloadPredicates++; return validate(value); };
   const points: readonly FixturePoint<unknown>[] = [
-    { id: "document/review", revision: 1, contracts: [
-      { operation: "add", id: "document/review-rule", revision: 1, validate: counted(reviewSettings) },
+    { ...reviewPoint, contracts: [
+      { operation: "add", ...reviewPayloadContract, validate: counted(reviewSettings) },
       // Metadata-only second tuple: this Host's executable profile remains Add.
       { operation: "observe", id: "document/review-observer", revision: 1, validate: counted(reviewSettings) },
     ] },
-    { id: "scheduler/admission", revision: 1,
-      contracts: [{ operation: "add", id: "scheduler/quota", revision: 5, validate: counted(quotaSettings) }] },
+    { ...quotaPoint,
+      contracts: [{ operation: "add", ...quotaPayloadContract, validate: counted(quotaSettings) }] },
   ];
-  Object.assign(globalThis, { efReviewWitness: witness });
+  // Only reference negative fixtures use this optional initializer probe.
+  Object.assign(globalThis, { efReviewWitness: initializerProbe });
   const verifier = createNodeArtifactVerifier({ tools: input.tools, stagingRoot: input.stagingRoot });
   const verify = ({ signatureBytes, ...request }: SignedInput) =>
     verifier.verify({ ...request, signatureBundle: Uint8Array.from(signatureBytes) });
@@ -71,12 +74,15 @@ export async function observeReview(input: ReviewInputs) {
     input.extension.digest, input.unknownOptional.digest, input.reordered.digest, input.unrelated.digest,
   ]);
   const evaluate = (artifact: VerifiedNodeArtifact) => artifact.evaluate({
-    contract: "document/review-rule", revision: 1, loader: "document-review-v1",
+    ...reviewArtifactBinding,
     authorize: facts => {
       evaluationRequests++;
       return facts.digest === artifact.facts.digest && evaluationAllowlist.has(facts.digest);
     },
-    validate: plugin,
+    validate: (value): value is ReviewPlugin & QuotaPlugin => {
+      witness.evaluations++;
+      return plugin(value);
+    },
   });
 
   // A single exact dependency remains an owner-declared requirement, not graph resolution.
@@ -103,7 +109,7 @@ export async function observeReview(input: ReviewInputs) {
     const quota = selected.selected.find(entry => entry.id === "account/review-budget");
     if (selected.selected.length !== 2 || rule === undefined || quota === undefined || !rule.required || !quota.required ||
       rule.operation !== "add" || quota.operation !== "add" ||
-      rule.extensionPoint.id !== "document/review" || quota.extensionPoint.id !== "scheduler/admission" ||
+      rule.extensionPoint.id !== reviewPoint.id || quota.extensionPoint.id !== quotaPoint.id ||
       !reviewSettings(rule.payload) || !quotaSettings(quota.payload)) throw new Error("unsupported-review-rule-profile");
     const effective = configured ?? rule.payload;
     // Export names are Host literals. JSON cannot supply an import, entry point or grant.
@@ -125,6 +131,7 @@ export async function observeReview(input: ReviewInputs) {
   const unrelatedBefore = independent.value.review("123456789", { limit: 5 });
   assert.equal(unrelatedBefore, "unrelated control");
   assert.deepEqual(witness, { evaluations: 1, effects: 0 }, "The actual module evaluation probe is live");
+  assert.deepEqual(initializerProbe, { evaluations: 1, effects: 0 }, "The reference initializer probe is live");
   const initialEvaluations = evaluationRequests;
   let preflightRefusals = 0;
   const rejection = async (attempt: Promise<unknown>, expected: RegExp | ((error: unknown) => boolean)) => {
@@ -132,6 +139,7 @@ export async function observeReview(input: ReviewInputs) {
     preflightRefusals++;
     assert.equal(evaluationRequests, initialEvaluations, "Refusal exposes no selected prefix to evaluation");
     assert.deepEqual(witness, { evaluations: 1, effects: 0 }, "Refused signed bytes were never evaluated or used");
+    assert.deepEqual(initializerProbe, { evaluations: 1, effects: 0 }, "Refusal cannot run the reference initializer");
   };
   const refusal = (code: string) => (error: unknown) => error instanceof ArtifactError && error.code === code;
   await rejection(admit(input.base, { ...input.extension, signatureBytes: input.base.signatureBytes }, false), refusal("artifact.signature"));
@@ -202,6 +210,7 @@ export async function observeReview(input: ReviewInputs) {
     if (!effectiveGrants.has("publisher/fixture/b") || generation !== admittedGeneration ||
       configured.digest !== input.extension.digest) return false;
     writes.push(text);
+    witness.effects++;
     return true;
   };
   assert.equal(configured.value.publishFinding(finding, receive), false, "A's grant cannot authorize B");

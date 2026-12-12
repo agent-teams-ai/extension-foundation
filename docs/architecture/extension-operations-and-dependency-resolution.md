@@ -1262,11 +1262,13 @@ only narrow, typed capability ports it was admitted to use. No ambient
 service lookup, direct database connection, raw secret or generic command
 dispatcher is exposed.
 
-The GM capability descriptor and LMU facade describe different shapes and own
-different identities/revisions. The selected Host explicitly relates them to
+In the selected Review profile, the GM capability descriptor and LMU facade
+describe different shapes and own different identities/revisions. The Host explicitly relates them to
 the admitted EF/artifact profile; matching a provider and caller inside GM is
 not sufficient if both silently moved outside that profile. Check the actual
-selected descriptor before preparation/evaluation. Do not derive the facade's
+selected descriptor at the start of graph preparation, before native resource
+acquisition and evaluation. The separate incompatible LMU facade refuses before
+preparation begins. Do not derive the facade's
 revision from GM or the payload schema merely because fixture numbers match.
 The [current authoring research](../research/plugin-author-contracts-and-independent-development.md)
 records the strict dependency and mapping falsifiers and the standalone kit

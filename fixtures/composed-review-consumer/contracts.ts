@@ -45,3 +45,6 @@ export interface ReviewCheckpoint {
 }
 
 export const reviewDomain = "fixture/document-review";
+
+/** LMU invokes this application facade, not the GM ReviewPlugin or EF settings payload. */
+export const reviewInvocationContract = Object.freeze({ id: "fixture/review-invocation", revision: "1" } as const);

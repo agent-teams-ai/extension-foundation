@@ -1,2 +1,5 @@
-// The isolated contract pack copies this single type authority, not this checkout bridge.
-export type { CandidateEnvelope, CandidateOperation } from "../../qualification/candidate-envelope-v2-contract.js";
+// The TEST adapter imports the existing carrier from its independently installed public root.
+export type {
+  ContributionOperation as CandidateOperation,
+  PointContribution as CandidateEnvelope,
+} from "@extension-foundation/core";

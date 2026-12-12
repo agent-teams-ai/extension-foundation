@@ -16,8 +16,8 @@ export async function writeProject(directory: string, name: string, dependencies
   await writeFile(join(directory, "package.json"), JSON.stringify({
     name, version: "0.0.0", private: true, type: "module", files: ["output"],
     exports: { ".": { types: "./output/index.d.ts", import: "./output/index.js" },
-      ...(name === contractName ? { "./candidate-envelope.schema.json": "./output/candidate-envelope.schema.json" } : {}),
-      ...(name === adapterName ? { "./schema": { types: "./output/schema.d.ts", import: "./output/schema.js" } } : {}) },
+      ...(name === adapterName ? { "./schema": { types: "./output/schema.d.ts", import: "./output/schema.js" },
+        "./candidate-envelope.schema.json": "./output/candidate-envelope.schema.json" } : {}) },
     dependencies, peerDependencies,
   }, null, 2));
 }

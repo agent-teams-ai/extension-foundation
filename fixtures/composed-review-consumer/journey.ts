@@ -40,14 +40,26 @@ async function removeOwnedArtifacts(input: JourneyInputs) {
 
 async function refuseIncompatible(input: JourneyInputs) {
   const { runtime, candidates, witness, environment } = input;
-  const before = { evaluations: witness.evaluations, files: environment.records.length };
+  const before = { evaluations: witness.evaluations, effects: witness.effects, files: environment.records.length };
+  for (const [id, revision] of [["document/review-rule", "1"], ["fixture/review-invocation", "2"]] as const) {
+    const wrong = runtime.startUpdate({ attemptId: `wrong-facade-${revision}`, candidate: {
+      ...candidates.initial.description, generationId: `wrong-facade-${revision}`, contract: { id, revision },
+    } });
+    assert.equal(wrong.status, "started");
+    if (wrong.status !== "started") throw new Error("wrong-review-facade-did-not-enter-planning");
+    const completed = await wrong.handle.completion;
+    assert.deepEqual(completed.planning, { status: "refused", reason: "unsupported-review-invocation-contract" });
+    assert.deepEqual(completed.preparation, { status: "not-started" });
+    assert.deepEqual(await wrong.handle.firstPublication, { status: "not-requested" });
+    assert.deepEqual({ evaluations: witness.evaluations, effects: witness.effects, files: environment.records.length }, before);
+  }
   const bad = runtime.startUpdate({ attemptId: "review-incompatible", candidate: candidates.incompatible.description });
   if (bad.status === "refused") throw new Error("incompatible-review-did-not-enter-planning");
   const result = await bad.handle.completion;
   assert.deepEqual(result.planning, { status: "refused", reason: "unsupported-required-revision" });
   assert.deepEqual(result.preparation, { status: "not-started" });
   assert.deepEqual(await bad.handle.firstPublication, { status: "not-requested" });
-  assert.deepEqual({ evaluations: witness.evaluations, files: environment.records.length }, before);
+  assert.deepEqual({ evaluations: witness.evaluations, effects: witness.effects, files: environment.records.length }, before);
   returned(await runtime.invoke({ title: "123456789" }), "review-A", { finding: null, published: false });
   return result.planning.reason;
 }
