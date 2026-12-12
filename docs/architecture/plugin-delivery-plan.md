@@ -12,6 +12,111 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Current plugin work and evidence
 
+### Author contract and independent development, 2026-12-12
+
+**Current owner assignment:** deepen and implement the pre-adoption author
+contract and independent developer journey. Record alternatives, focused
+experiments, implementation steps and repeated review in this Draft PR. The
+owner explicitly permits breaking changes now, before plugin adoption, to
+remove avoidable coupling. Keep the existing product-neutral owners and exact
+current compatibility rules. This assignment does not integrate real products
+or publish an unqualified stable product SPI.
+
+**Outcome:** an ordinary independent author can obtain the selected contract
+and a reproducible development kit, implement useful behavior without TEST
+instrumentation, check and pack their own source, install the resulting exact
+artifact in the existing disposable Host, and exercise A-to-B replacement,
+refusal and cleanup without editing EF fixtures or cloning EF source.
+
+#### Selected baseline and shared ownership
+
+- EF main: `fc814fd2e22fb083850db8c5206738c497acda87`.
+- GM core/assembly `0.8.0`, Effect adapter `0.1.2`, Effect `4.1.4`.
+- The composed consumer retains its already qualified LMU `0.2.0` archive,
+  SHA-256 `2f1120f039a40f92aff15c9d1857b9772b054a509f17802a93d4bce82ae94e05`.
+  It is not today's LMU main or a pending PR build.
+- [LMU #69](https://github.com/agent-teams-ai/live-module-updates/pull/69)
+  owns its role-aware API, emitted-JS baseline and bounded-history work.
+  Its moving head is not a dependency upgrade or passed evidence for EF.
+  Do not duplicate those mechanisms or resume Runtime/Custody Keeper here.
+- One integration owner controls root manifests, workflows, shared source
+  inventories, documentation, admission records and PR delivery. Contract
+  and author-tooling implementation lanes own disjoint paths; an independent
+  reviewer exercises the external route and the owner joins.
+
+#### Decisions and experiments before expansion
+
+| Question | Existing fact and selected narrow direction | Discriminating evidence |
+| --- | --- | --- |
+| Pure author dependency closure | Keep the semantic Review/Quota contract independent of EF, GM, Host and Node. Declaration authoring uses the existing EF root carrier in its separate development profile. | Compile and install the actual contract archive with no framework or implementation dependency; a dependency-leaking alternative must fail. |
+| One carrier authority | Core already implements schema-2 `PointContribution`. Remove redundant current handwritten carrier types without changing historical bytes or inventing another manifest. | Exact installed core types and negative operation/payload/reference cases. An alias that leaks EF into the pure root is rejected. |
+| Canonical owner identities | One source per semantic identity, not one ID/revision for all layers. GM capability and LMU invocation facade have different shapes. | Wrong EF tuple, GM descriptor or LMU facade revision refuses at its actual seam before evaluation/effect. |
+| Ordinary author versus TEST witness | Existing signed authors carry `efReviewWitness`; an external author must not implement that global. Separate owner semantic cases from fixture-only observations. | A plain author passes the same 11 Review plus 3 Quota semantics; a type-correct wrong-unit author fails. Host-owned observations witness actual evaluation/effects. |
+| External entry | Prefer a generated owner-specific private development kit and ordinary project scripts, delegating existing functions. A repository-only source flag does not close the checkout gap. | Copy the kit outside source, remove access to producer files, compile/check/pack/install the author's own input and run the existing lifecycle. |
+| New tooling surface | No sixth production package, generic SDK, production subpath or CLI is selected. Existing root exports and package admission remain effective. | The real package policy continues rejecting unadmitted production exports. The kit is a private development/qualification artifact. |
+| Compatibility | Apply caller/provider/Host role rules and preserve CMS exact revision rules. Optional input does not automatically mean compatible. | Meaningful unchanged consumer/implementer assertions and source-bound archive checks; reuse existing Foundation capability where applicable. |
+| Release claim | Prepare exact package/profile/export/support and promotion mapping; do not infer stable publication from a private archive. | Qualified bytes, reproducible kit, clear support limits and applicable package evidence; actual product-point and public publication gates remain distinct. |
+
+The useful product C6b candidate is already manifest-summary. Do not invent
+another product point or repeat its accepted policy choices. Review/Quota
+qualification does not automatically establish that different semantic SPI.
+The current real-product exclusion remains in force.
+
+#### Ordered implementation and acceptance
+
+| Step | Owned changes and reuse | Completion condition |
+| --- | --- | --- |
+| A1: contract separation | Current candidate-envelope aliases, Review/Quota semantic/declaration files and narrow CMS descriptor. Preserve core matcher and exact wire semantics. | Actual contract-only install stays pure; declaration profile consumes the existing core type; identities and facade mapping are explicit. |
+| A2: standalone author route | Existing author-project/author-host functions, shared semantic oracle, generated private kit and plain starter. Reuse qualified finite command owners. | An external source input needs neither EF checkout nor TEST globals; useful and intentionally wrong authors are distinguished. |
+| A3: actual installed composition | Existing composed Host, verified artifact, GM/Effect scopes and retained LMU operation. | Own packed implementation installs and invokes; incompatible candidate refuses; A is retained across B; selected disable/remove/restart/cleanup witnesses remain meaningful. |
+| A4: public contract packet | Current plan, OD-003, operation guidance, package author guide and source-backed research. | Existing versus proposed obligations, role/change matrix, reader/schema rules, state/lifetime applicability and precise release dependencies are explicit. |
+| A5: delivery qualification | Existing source inventory, package campaign, authenticated admission, Docs Protocol and native/installed gates. | Exact final source and artifacts are qualified; independent review findings are fixed; queued/skipped checks are not PASS. |
+
+For finite external JS/TS commands, use node-or-bun or the existing qualified
+delegating runner. Do not add runtime detection, shell command interpolation or
+a second generic process runner. Retained receipts and immutable input archives
+are not rewritten to make a changed source look previously qualified.
+
+Current implementation lanes:
+
+- Contract lane: candidate-envelope/review semantic and declaration source plus
+  the composed consumer's descriptor/facade mapping.
+- Author lane: author project/Host packaging, semantic conformance and external
+  kit input/output route.
+- Integration owner: governed documentation, root scripts/workflows, dependency
+  and source profiles, authentic admission and exact-head delivery.
+- Independent review: declaration closure, useful negative controls, ownership,
+  external first-use and final source review; no reviewer auto-assignment.
+
+#### Scope, estimates and review sequence
+
+Keep ordinary synchronous Review/Quota semantics for the first route. No new
+business state migration, arbitrary transport, hostile-code isolation profile,
+UI renderer, catalog service, universal context, resolver, lifecycle engine or
+public package release is added. State/receipt obligations apply only to the
+selected actual effect/Host profile; stateless authors do not implement a ledger.
+
+Initial estimate for one owner contract family and the existing Node/ESM Host:
+no new EF/GM/LMU core mechanism; approximately 200–500 development/helper lines,
+500–1,000 maintained qualification lines and 350–650 documentation lines, to be
+revised after experiments. These overlap existing code moves and must not be
+summed with completed R1–R6 or LMU #69. Price confidence is 5/10; expected
+engineering reliability 9/10, complexity 5/10. This is not a release deadline,
+human DX measurement or a commitment to all runtimes.
+
+Review order: compare credible alternatives and falsifying experiments; review
+the scoped plan before integration; implement disjoint lanes; run focused
+contract/author checks; execute the actual external installed journey; review
+all changed code and evidence independently; fix material findings and repeat
+affected acceptance; run required final-head gates and inspect the resulting
+delivery state. Record failed experiments and scope limits as well as passes.
+
+Initial research observations are source-backed; the plain-author semantic
+spike is not yet signed/native end-to-end evidence. Detailed research,
+implementation results and review dispositions are appended through the
+repository Docs Protocol and linked from this current entrypoint.
+
+
 **Owner assignment extended 2026-12-12:** finish the remaining non-product plugin
 foundation directions, starting with **basic contracts and composition** before
 the other implementation increments. Prepare for many independently authored
