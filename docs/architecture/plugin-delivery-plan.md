@@ -28,6 +28,13 @@ instrumentation, check and pack their own source, install the resulting exact
 artifact in the existing disposable Host, and exercise A-to-B replacement,
 refusal and cleanup without editing EF fixtures or cloning EF source.
 
+**Implementation and qualification:** complete for the selected private
+Review/Quota profile. The source-hidden independent journey, hosted source
+campaign and authenticated package admission below have passed. The exact final
+branch, protected delivery and resulting-main verification are recorded in
+[PR #93](https://github.com/agent-teams-ai/extension-foundation/pull/93).
+Public product-SPI admission and registry publication keep their separate exits.
+
 #### Selected baseline and shared ownership
 
 - EF main: `fc814fd2e22fb083850db8c5206738c497acda87`.
@@ -119,13 +126,16 @@ two-file author passed all 14 semantic cases, signed installed replacement and
 a distinct disabled-restart process. A type-correct wrong-unit helper failed
 the actual command without producing a successful receipt. Both independent
 technical reviews approved their scopes after the material findings were fixed.
-The research records exact artifact identities and limits; authenticated package
-admission and hosted final-source checks remain the delivery exit.
+The research records exact artifact identities, limits and subsequent hosted
+qualification and admission outcomes.
 
 The source successor `8090397ac6a74ab8a673aae4f49913a99eb98d23` subsequently
 passed [push package qualification](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49004110422),
 including the standalone kit, native executor and retained Node 24 archives.
-Its genuine collector supplies all five admission updates. The delivered kit
+Its genuine collector supplies all five admission updates. Authenticated
+[package admission](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49006166359/job/150734158379)
+then passed on metadata candidate `d89369121a15892ca8a0644d8fe1ea65ce7b35a5`.
+The delivered kit
 differs from independently checked R2 only in `README.md`; its corrected guide
 navigation was inspected in the actual uploaded archive. Final PR and
 resulting-main checks remain distinct delivery observations.

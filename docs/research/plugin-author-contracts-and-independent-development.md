@@ -494,12 +494,20 @@ adoption gate is also its owner's exit, not an implied consequence of this kit.
 | R1: falsifying experiments | Plain author, strict declaration closure, local helper bundling and missing baseline | S1–S4 discriminate the alternatives; remaining installed/lifecycle acceptance is explicit |
 | R2: implementation and external use | Actual changed source, owner joins, source-hidden independent author and semantic mutant | Independent review fixed the missing EF/artifact-to-GM support relation, narrowed documentation to the actual Review profile and distinguished GM graph preparation from LMU pre-preparation refusal. It separated the stable product-SPI packet from ordinary library publication. Original-project type resolution and a real fresh-process restart were added to the external acceptance. These changes passed the complete S8 external campaign |
 | R3: final technical review | Exact runtime/toolchain, static installed Host root, source closure, report provenance, actionable failures and independent first use | S8 passed; two independent technical reviews approved with zero remaining material findings in their scopes. Actual missing-source/index, external runtime import and modified-launcher controls refuse. Embedded guide navigation was corrected without changing runtime semantics |
-| R4: final delivery | Governed inputs, exact bytes, required checks, unresolved review findings and resulting delivery state | S9's genuine source campaign passed; collector job `150730571977` binds package job `150727515257`, proof steps 23–27, on run `49004110422` / attempt 1. Source inventory has 357 files and SHA-256 `5763b39075f893200abc075802a3b80032f73f0ad7c1bc37f7ae6c05b20caa6b`. The six admission/policy metadata records adopt those exact proofs; final PR and resulting-main gates remain to be recorded |
+| R4: final delivery | Governed inputs, exact bytes, required checks, unresolved review findings and resulting delivery state | S9's genuine source campaign passed; collector job `150730571977` binds package job `150727515257`, proof steps 23–27, on run `49004110422` / attempt 1. Source inventory has 357 files and SHA-256 `5763b39075f893200abc075802a3b80032f73f0ad7c1bc37f7ae6c05b20caa6b`. Six admission/policy metadata records adopt those exact proofs. Authenticated package-admission job `150734158379` passed on metadata candidate `d89369121a15892ca8a0644d8fe1ea65ce7b35a5`; the final protected-merge and resulting-main record belongs to PR #93 |
 | R5: pre-adoption decision completeness | Separate decided package identities from proposed release/support policy and unavailable actual product evidence | Two additional read-only reviews requested concrete P2/P3 values and approved the resulting card. S10 resolved the stock typed-root bootstrap mechanism and its ordering through actual positive/negative CLI outcomes. The packet preserves the concrete owner product port without claiming its fixture namespace is public |
 
 At the starting audit, the overall architectural direction was assessed at
 **9/10** and plan detail at **8/10**; the first public-release packet was **7/10**
 because it mixed fixture readiness, author independence and future publication.
 These are engineering judgments, not test statistics. The choices and exit
-conditions above make the work reviewable; no higher implementation-readiness
-score is claimed until the new external and delivery gates actually pass.
+conditions above make the work reviewable. After S8–S10 and the additional
+contract/release reviews, the plan's correctness and selected-increment detail
+are each assessed at **9/10**. This includes concrete P2/P3 recommendations and
+a supported P4 mechanism, not completion of public release gates. The independent
+author route, exact hosted source and authenticated admission have passed;
+[PR #93](https://github.com/agent-teams-ai/extension-foundation/pull/93) records
+the final reviewed head, applicable checks, merge and resulting-main verification.
+Public product-SPI readiness remains a different judgment, bounded by P1 and
+the actual P2–P7 owner/release evidence. No text-only planning improvement turns
+those remaining gates into successful execution.
