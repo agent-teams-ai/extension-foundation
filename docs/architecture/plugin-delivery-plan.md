@@ -230,13 +230,14 @@ current at `9aeaf93c`; dated evidence below keeps its original scope.
 | Area | Delivered or decided | Work that actually remains |
 | --- | --- | --- |
 | Private foundation R1–R6 | Five admitted private libraries; actual contract/GM/Effect/LMU consumers, authoritative finite planning, signed native execution, aggregate/custody recovery and independent author route; reviewed merge and resulting-main gates passed | Preserve each profile's bounds and qualify changed executable inputs again. The historical local R6 failures still have unproven causes |
-| Native command failure and settlement | Existing native byte-custody implementation and signed installed campaign; fixed public artifact refusal categories | Current bounded correction: finite safe failure facts and settlement on actual child close, followed by existing native-process and installed-artifact qualification |
+| Native command failure and settlement | PR #92 implements finite safe failure facts, actual child close settlement and bounded installed-campaign reporting; source `6fa37357` passed the existing Node 26/24 qualification | Final-head admission and delivery coordinates are maintained in PR #92; the historical R6 causes remain unproven |
 | Scale and author productivity | Bounded planner and cold installed author route are qualified | The larger catalog/graph measurements and human time-to-first-plugin/glue measurements below remain unqualified. Establish their profile and measured budgets; do not infer them from a passing walkthrough |
 | Catalog service and production trust | OD-001 topology and ADR-0017/0018 strict readers are selected; R5 qualifies finite TEST custody/recovery | Catalog owner still needs canonical writer/publication, production keys/quorum, cache/checkpoint/clock policy and operational backup/RPO/RTO under OD-002 |
 | Public SPI and product Host | Private package admission and owner-defined reference contracts are delivered | OD-003/C6b still require applicable public admission, compatibility/support/migration policy, production authority/state integration and real product evidence |
 | Additional target, UI and state profiles | Portable browser consumers, Linux Desktop/native and retained LMU PostgreSQL recovery have named evidence | Full browser installation, other native OS targets, production containment, additional UI continuity, migrations and fleet/stream guarantees need their actual selected owner profile and qualification |
 
-The current branch is `fix/native-artifact-failure-diagnostics-20261212`. Keep
+The correction is recorded in [PR #92](https://github.com/agent-teams-ai/extension-foundation/pull/92)
+on `fix/native-artifact-failure-diagnostics-20261212`. Keep
 this correction inside the existing Node native-process binary-custody exception;
 no generic runner, subprocess framework, production Host, public SPI or new
 package is selected. Preserve the existing artifact refusal codes and fixed
@@ -261,6 +262,33 @@ evidence. Complexity / reliability target / confidence is 3 / 9 / 8 within this
 finite profile. These are engineering planning estimates, not measured reliability
 or code quotas. Reuse the existing campaign rather than adding another readiness
 framework or roadmap.
+
+**Qualified correction source:** `6fa373578378d2e00cfd9c760754f2e69a958473`.
+The completed [package producer](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48976655964/job/150639570393)
+and [evidence collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48976655964/job/150642306458)
+both passed. The 343-file source inventory digest is
+`sha256:32c48b3a1a8ceac06d985a75be16b689c7ae82da7648a486b0b5c0846da46e34`;
+the unchanged workflow digest is
+`sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962`.
+These identities were independently recomputed from the exact Git blobs.
+
+Node 26.12.1 and 24.22.3 each passed all seven actual-child diagnostic/custody
+controls and the installed signed-artifact route. Each runtime's outer report
+retained the controlled `artifact.signature` refusal with native exit code 1
+and `origin: "assertion-actual"`; the original child failure remained a failure.
+The ordinary successful route, strict installed declarations, composed author
+journey and signed Wasm route passed, and the producer required identical tested
+archives across the runtimes. The Node artifact archive digest is
+`sha256:25607419e2d65cc23b2c825999446a4385b86199eb90559e8c4c84eceec5d5a1`.
+All five admission references are renewed from the collector's genuine proof
+steps 22–26; policy scope and required checks are unchanged.
+
+Independent production, reporting and documentation reviews accepted the
+correction. The reporting review's additional finding was fixed: a direct
+signature failure during good verification cannot stand in for the intended
+assertion-origin regression. This source qualification does not diagnose the
+two earlier R6 failures. Final-head checks, authorized merge and resulting-main
+verification remain separate delivery evidence, recorded in PR #92.
 
 For the remaining scale work, ADR-0018 still bounds the current signed universe
 to 128 coverage rows, 128 release rows and 65,536 bytes. The later 10k/100k catalog
@@ -497,7 +525,7 @@ backup high-water. No new project integration or shared mechanism owner results.
 
 The recorded `feat/plugin-readiness-20261212` programme completed through
 PR #91. Its R2/R3 parallelization and R4/R5 dependency sequence are historical
-execution guidance. The bounded native correction above is the current follow-up.
+execution guidance. The subsequent native correction and PR #92 are recorded above.
 Keep one coherent reviewed change; run focused strict/unit checks, then the
 applicable installed end-to-end campaign, independent exact-head review, fresh
 completed provider evidence, admission and all existing PR gates. Merge through
