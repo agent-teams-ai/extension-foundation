@@ -142,7 +142,8 @@ export async function observeWithNativeFailureReport(input: FixtureInputs) {
       : error instanceof assert.AssertionError && error.actual instanceof ArtifactNativeCommandError ? error.actual : undefined;
     if (native !== undefined && (native.code === "artifact.tool" || native.code === "artifact.transport" || native.code === "artifact.signature")) {
       const facts = native.facts;
-      const diagnostic = JSON.stringify({ tag: "ef-installed-native-failure/v1", phase: native.code,
+      const origin = error instanceof ArtifactNativeCommandError ? "direct" : "assertion-actual";
+      const diagnostic = JSON.stringify({ tag: "ef-installed-native-failure/v1", origin, phase: native.code,
         facts: { exitCode: facts.exitCode, signal: facts.signal, spawnCode: facts.spawnCode,
           deadlineExceeded: facts.deadlineExceeded, outputLimitExceeded: facts.outputLimitExceeded,
           stdinFailed: facts.stdinFailed, terminationSignalSent: facts.terminationSignalSent } });

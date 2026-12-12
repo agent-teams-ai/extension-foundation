@@ -26,8 +26,9 @@ function installedNativeFailureDiagnostic(error: unknown): string | undefined {
     || error.stdout.length > 1_024 || Buffer.byteLength(error.stdout) > 1_024) return undefined;
   let value: unknown;
   try { value = JSON.parse(error.stdout); } catch { return undefined; }
-  if (!object(value) || Object.keys(value).sort().join(",") !== "facts,phase,tag"
+  if (!object(value) || Object.keys(value).sort().join(",") !== "facts,origin,phase,tag"
     || value.tag !== "ef-installed-native-failure/v1" || !object(value.facts)
+    || (value.origin !== "direct" && value.origin !== "assertion-actual")
     || (value.phase !== "artifact.tool" && value.phase !== "artifact.transport" && value.phase !== "artifact.signature")) return undefined;
   if (Object.keys(value.facts).sort().join(",") !== "deadlineExceeded,exitCode,outputLimitExceeded,signal,spawnCode,stdinFailed,terminationSignalSent") return undefined;
   const { exitCode, signal, spawnCode, deadlineExceeded, outputLimitExceeded, stdinFailed, terminationSignalSent } = value.facts;
@@ -42,7 +43,7 @@ function installedNativeFailureDiagnostic(error: unknown): string | undefined {
     "ENOENT", "EACCES", "EPERM", "EAGAIN", "ENOMEM", "EMFILE", "ENFILE", "E2BIG", "ENOEXEC", "unknown",
   ].includes(spawnCode))) return undefined;
   if ([deadlineExceeded, outputLimitExceeded, stdinFailed, terminationSignalSent].some(flag => typeof flag !== "boolean")) return undefined;
-  return JSON.stringify({ tag: "ef-installed-native-failure/v1", phase: value.phase,
+  return JSON.stringify({ tag: "ef-installed-native-failure/v1", origin: value.origin, phase: value.phase,
     facts: { exitCode, signal, spawnCode, deadlineExceeded, outputLimitExceeded, stdinFailed, terminationSignalSent } });
 }
 
@@ -222,7 +223,8 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   const retainedDiagnostic = nativeDiagnostics.at(0);
   assert.ok(retainedDiagnostic);
   const nativeFailure: unknown = JSON.parse(retainedDiagnostic);
-  assert.ok(object(nativeFailure) && nativeFailure.phase === "artifact.signature" && object(nativeFailure.facts));
+  assert.ok(object(nativeFailure) && nativeFailure.origin === "assertion-actual"
+    && nativeFailure.phase === "artifact.signature" && object(nativeFailure.facts));
   assert.ok(typeof nativeFailure.facts.exitCode === "number" && nativeFailure.facts.exitCode > 0);
   assert.deepEqual(nativeFailure.facts, { exitCode: nativeFailure.facts.exitCode, signal: null, spawnCode: null,
     deadlineExceeded: false, outputLimitExceeded: false, stdinFailed: false, terminationSignalSent: false });
