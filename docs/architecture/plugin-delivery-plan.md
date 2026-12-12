@@ -112,10 +112,10 @@ final PR and resulting-main gates still apply.
 
 ### R2 implementation handoff
 
-The next private profile keeps the five existing package owners. A scoped
-successor to ADR-0017 must record the catalog schema change in OD-002 before
-implementation; it must not supersede unrelated package ownership or alter
-accepted decision bytes. Use one current schema rather than a permanent dual
+The next private profile keeps the five existing package owners.
+[ADR-0018](../decisions/0018-signed-bounded-catalog-candidates.md) records the
+scoped catalog schema change, also linked from OD-002. It does not supersede
+unrelated package ownership or alter earlier accepted decision bytes. Use one current schema rather than a permanent dual
 reader. The application schema and TUF metadata versions remain distinct.
 
 The signed schema-2 snapshot adds a finite candidate window with an identity,
@@ -140,6 +140,8 @@ retains active/deprecated rows, reports moderation exclusions, and preserves
 coverage when every version of a plugin is excluded. Catalog state does not
 become a Host permission or a grant.
 
+The resolver retains authority, authenticated snapshot digest and signed window
+ID/target/completeness/coverage. Those exact facts become planner inputs.
 The installed Host captures the exact eligible signed artifacts and their
 inert release manifests before planning. Compare the full set of immutable
 catalog descriptors with captured publisher, repository, digest, target,
@@ -162,19 +164,192 @@ existing signature/target-tamper and installed public-entry checks. Omit A2 in
 the absent-capture control: even an ultimately unselected candidate must not
 silently disappear from the signed complete universe.
 
-Private migration replaces the writer/reader cohort together and advances the
-catalog/TUF versions. Preserve trusted bootstrap, metadata and checkpoint
+Private migration uses the actual retained R1 catalog and Node catalog archives
+as a cold old-reader oracle, preserves their real checkpoint/cache and replaces
+the private writer/reader cohort together. Advance the distinct catalog/TUF
+versions: unchanged catalog version with new schema bytes refuses equivocation,
+and the next signed catalog version succeeds. Preserve trusted bootstrap, metadata and checkpoint
 history; deleting them to admit schema 2 would discard rollback protection.
 The old reader rejects schema 2 and the new reader rejects schema 1. This is a
 documented private cohort transition, not a stable public compatibility promise.
+
+### Reviewed R3 execution handoff
+
+[ADR-0019](../decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md)
+selects the explicit verified-Wasm capture and the separate finite native TEST
+consumer. Root owns `packages/node-artifact`, the installed signed campaign,
+workflow, source profiles and admission records. A separate writer owns only
+`fixtures/extism-native-profile`: its locked crates, mature Wasm preflight,
+executor, fixed corpus and retained native witnesses. The native interface and
+signed target are fixed before either writer implements the join.
+
+Reuse the existing finite `runFile` and registry publisher. Sign compiled corpus
+modules; the Host passes captured bytes and their module digest, with a current
+authority check before launch and a protected receiver check after compute.
+Require native useful vectors 7+3=10, 0+0=0, 4294967295+1=4294967296 and
+4294967295+4294967295=8589934590. A digest substitution, incompatible ABI,
+initializer, nonzero status, wrong output and finite fuel exhaustion each has an
+independent expected refusal. A healthy next native child must work after the
+exhausted one has physically exited. Do not replace these with a TS model or a
+Host-computed sum.
+
+Build native tools once in the package producer; the dedicated mandatory
+installed Wasm campaign exercises the same archive/binary on Node 26 and 24
+before the artifact proof. The native fixture, corpus, Cargo lock/toolchain and
+new consumer enter both the full source subject and artifact conformance inputs.
+The existing ESM, Electron, registry and nine native witnesses remain required.
+Measure cold workflow time before changing a justified job budget; no optional
+skip, reused old evidence or source exclusion qualifies the new path.
+
+### Reviewed R4 resource and renewal handoff
+
+Extend only the existing composed TEST Host and its actual GM/Effect/LMU ports.
+Use two independent Host authority/LMU domains sharing one native permit budget.
+The existing Effect semaphore admits a permit before a native file is opened;
+release it on open failure or after observed physical close. A close failure
+retains both the live file and permit. An unconditional `finally` release would
+falsely reclaim live capacity. Borrowed sibling resources remain outside owned
+capacity and survive another generation's retirement.
+
+The following witnesses distinguish aggregate limits from per-attempt limits:
+
+- At capacity three, two initial generations plus B preparation while A is held
+  fill the owner budget. A second domain's update refuses before opening or
+  evaluating. Actual A retirement frees one slot and a subsequent valid attempt
+  succeeds. Record the measured peak and open/close identities.
+- Hold a real preparation after native open and prove the candidate limit refuses
+  another preparation. With retained-predecessor capacity two, hold A and B while
+  C is current; D refuses before prepare until actual retirement frees capacity.
+- Hold four actual invocations across old/current generations. The fifth refuses
+  before its body; ending one invocation returns exactly one admission slot.
+- Perform sixteen replacements using two actual signed artifacts and distinct
+  generation/config identities. Every selected generation produces a useful
+  result, every owned file closes once, original receipts stay unchanged and a
+  borrowed sibling remains useful. This is sixteen replacements, not sixteen
+  independently published versions or an unbounded leak guarantee.
+- Exhaust finite retained attempt history and authority receipt capacity in
+  separate cases. LMU `maxAttempts` bounds retained history, including failures;
+  never delete records or reset a live runtime to turn it into a concurrency cap.
+- Force cleanup failure before `FileHandle.close`; prove the same descriptor
+  remains readable and its permit occupied. Original cleanup remains incomplete,
+  admission cannot overbook, and active renewal refuses. The current Effect
+  bridge has no qualified retry that can truthfully re-close an already closed
+  scope. Emergency fixture teardown closes the same resource for test hygiene;
+  it does not rewrite the failed result or count as recovery evidence.
+
+For active quiescent renewal, seal admission, drain all work and physically close
+all owned resources, preserving owner data and the selected enabled authority
+head. Write the active checkpoint outside removed resource directories, then
+observe the first process exit. A fresh process restores the same head and
+publication receipts through the same Host bootstrap, defaults grants to false,
+acquires a new resource for the selected generation and returns a useful result
+only under a fresh explicit grant. Replaying the original operation returns its
+original receipt without publication. A new incarnation's attempt history is
+permitted only after the prior process/resources are finished; authority receipt
+history is preserved.
+
+This profile qualifies orderly active renewal and fail-closed cleanup debt.
+Arbitrary crashes with surviving native owners use LMU's separately qualified
+PostgreSQL/cohort recovery profile, not a duplicate in-memory EF coordinator.
+Per-memory and aggregate selected-workload capacity are not an overall hard RSS
+limit. Keep disabled R1 restart and its handwritten history oracle intact.
+
+### Reviewed R5 persistence and backup handoff
+
+Use the actual official TUF reader with a minimal TEST Host persistence adapter
+under the existing catalog qualification route. One exclusive writer owns the
+cache/checkpoint; acquire an exclusive lock and read the latest Host record only
+afterward. The record binds authority/bootstrap, accepted checkpoint, completed
+cache inventory and operation stage. A temporary write, file sync and atomic
+rename qualify process interruption at the tested boundary, not arbitrary power
+loss. No new storage package, queue, KMS or service is required.
+
+TUF persists metadata during refresh. Its cache may legitimately advance even
+when the catalog is refused; the existing interrupted-publication test requires
+that high-water retention. Do not roll the cache back on every error or move all
+TUF writes into a clone committed only after successful catalog admission.
+Checkpoint/cache agreement is a bound relationship, not equality of every
+metadata version. Every trust check still uses `readCatalog`/`readCatalogBundle`
+and the standard verifier, not handwritten signature checks.
+
+Drive real child exit at physical persistence boundaries:
+
+- Before cache modification, preserve the prior checkpoint and permit a normal
+  read after the driver has observed the original child exit.
+- After complete verified read and sealed candidate/cache inventory, but before
+  accepted-checkpoint publication, a fresh process validates the exact sealed
+  inventory and completes/reverifies without downgrade.
+- After atomic publication but before reply, retry returns the same accepted
+  checkpoint and does not create a second logical publication.
+- During an unsealed upstream refresh, partial or corrupt cache refuses with
+  recovery required. Partial first bootstrap, lost custody and unknown high-water
+  state cannot auto-bootstrap or silently fall back.
+- Concurrent writer gets a busy refusal; a later fresh operation succeeds after
+  the owner exits. Stale-lock recovery requires the outer driver's observation
+  of that exact child's exit and lock identity, not age or a guessed PID.
+
+Backup a quiescent successful cache, targets and Host record with an exact
+inventory. Keep an independent protected high-water record outside the backup.
+Restore into a new protected directory, retain that high-water state and verify
+through the official reader. A valid current backup resumes; an older backup
+against newer high-water, foreign authority/bootstrap, missing or modified file,
+or absent independent high-water refuses. Correct subsequent signed publication
+can proceed only from proven recovered state. OD-002 remains open for production
+key custody, unknown crash durability, clock, quorum, RPO/RTO and deployment.
+
+### Reviewed R6 author and private release handoff
+
+`packages/README.md` remains the single author route: contract-only project,
+strict compilation, inert declarations, existing signed packaging/installation,
+useful invocation and actual composed update. Document concrete actions for exact
+revision, malformed payload, artifact identity and current-authority refusals;
+optional omission is not execution failure. Add no SDK, generator, generic CLI
+or parallel Host mechanism merely to demonstrate the route.
+
+A separate executor follows the guide cold using the existing independent author
+source and exact contract archive. Observe a real compiler diagnostic from one
+wrong signature, fix it, sign/install/invoke, reject an incompatible update with
+zero evaluation/effects, and complete A-to-B/cleanup. Retain the actual commands,
+source/archive/lock identities, observations and corrections prompted by the
+walkthrough. This is reproducibility evidence, not a human productivity study.
+Finish the readiness record only after the affected R2–R5 campaigns also pass.
+
+Private packages remain `0.0.0`: exact archive bytes and source-bound evidence
+identify the qualified candidate. Contract revision, package version, executable
+digest, installation and runtime generation are separate. The composed cohort
+uses the exact GM/Effect versions and retained LMU provenance. Each breaking
+change has a concrete migration and relevant old-reader/contract proof; no
+implicit conversion, stable support window or automatic downgrade is inferred.
+Support claims name only completed profiles and exact inputs. Public support/
+deprecation windows remain OD-003 owner policy; public publication and product
+adoption retain their existing separate gate.
+
+### Plan review and execution controls
+
+Three review passes preceded the remaining implementation: ownership/scope and
+accepted-history consistency; independent catalog and native contract review;
+and resource/persistence fault-boundary review against the actual reused APIs.
+The refinements require full unselected-candidate capture, signed planner
+provenance, real old-reader migration, pre-builder initializer refusal,
+cleanup-held capacity, legitimate TUF high-water advancement and independent
+backup high-water. No new project integration or shared mechanism owner results.
+
+The next branch is `feat/plugin-readiness-20261212`. Push coherent commits and
+keep one draft PR for the remaining programme. R2 catalog and R3 native lanes can
+run in parallel after R1 resulting-main checks pass. The signed diamond consumes
+the agreed catalog API; R4 and R5 reuse their finished prerequisites. Run focused
+strict/unit checks while implementing, then installed end-to-end campaigns,
+independent exact-head review, fresh completed provider evidence, admission and
+all existing PR gates. Merge through the existing owner route and verify main.
+A queued/running check is pending work, not a passed gate or a reason to stop.
 
 | Planning envelope, handwritten incremental LOC | Production/integration | Tests/fixtures | Focused engineer-days | Complexity / reliability / confidence |
 | --- | ---: | ---: | ---: | --- |
 | R1 exact revisions and installed GM/Effect/LMU contract composition | 80–250 | 650–1,300 | 3–6 | 5 / 8 / 8 |
 | R2 signed candidate universe and joined planner | 250–550 | 500–1,000 | 3–6 | 6 / 8 / 7 |
 | R3 one admitted finite executor profile | 250–650 | 600–1,200 | 4–8 | 7 / 8 / 6 |
-| R4 selected aggregate and restart profile | 100–350 | 400–800 | 3–6 | 6 / 8 / 6 |
-| R5 test Host checkpoint/custody recovery | 150–350 | 350–700 | 2–5 | 6 / 8 / 7 |
+| R4 selected aggregate and restart profile | 0 | 600–1,100 | 3–6 | 6 / 8 / 8 |
+| R5 test Host checkpoint/custody recovery | 0 | 530–950 | 2–5 | 6 / 8 / 8 |
 | R6 independent onboarding and release readiness | 0–100 | 150–350 | 1–3 | 3 / 8 / 7 |
 
 These initial estimates exclude generated code, dependency locks, documentation,

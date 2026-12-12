@@ -10,9 +10,22 @@ related:
   - ADR-0004
   - ADR-0005
   - ADR-0017
+  - ADR-0018
 ---
 
 # OD-002: Catalog Security and Offline Operational Parameters
+
+## Bounded candidate and custody continuation, 2026-12-12
+
+[ADR-0018](../decisions/0018-signed-bounded-catalog-candidates.md) selects the
+private signed schema-2 finite candidate window, exact capture binding and
+retained old-reader migration under the current owner assignment. The
+[reviewed R5 handoff](../architecture/plugin-delivery-plan.md#reviewed-r5-persistence-and-backup-handoff)
+uses an exclusive TEST Host writer, actual process interruption and backup
+recovery with independent high-water state. TUF cache advancement remains
+retained even when catalog admission fails. These selected library/test
+mechanics do not decide production custody, clock, quorum, RPO/RTO or service
+deployment; the decision remains open for those policies.
 
 ## Accepted bounded reader profile, 2026-12-11
 

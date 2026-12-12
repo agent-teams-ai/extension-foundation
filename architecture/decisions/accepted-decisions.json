@@ -86,6 +86,16 @@
       "id": "ADR-0017",
       "path": "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
       "immutableDigest": "sha256:a91b669f609fdacad7e34881a1dce6bff38818785f8cf338fb0da063a0495616"
+    },
+    {
+      "id": "ADR-0018",
+      "path": "docs/decisions/0018-signed-bounded-catalog-candidates.md",
+      "immutableDigest": "sha256:c3f7c14dd0854defe765f4ea3c906946beb4ef0ff351555643a58d4b2b4df633"
+    },
+    {
+      "id": "ADR-0019",
+      "path": "docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md",
+      "immutableDigest": "sha256:40465eb6217c6f7096a22edf9f8e70ee56719b83a60a5a298be38a2a8353f863"
     }
   ]
 }

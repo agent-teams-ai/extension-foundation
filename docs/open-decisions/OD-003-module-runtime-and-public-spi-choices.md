@@ -12,6 +12,7 @@ related:
   - ADR-0015
   - ADR-0016
   - ADR-0017
+  - ADR-0019
 ---
 
 # OD-003: Extension Host, Public SPI, And State Migration Choices
@@ -39,6 +40,19 @@ and stable-publication gates remain in force.
 independent author journey and refresh source-bound qualification. That work
 is complete; its narrower interpretation does not exclude the current remaining
 EF work. It admitted no public contract or product Host.
+
+## Bounded Wasm and private readiness continuation, 2026-12-12
+
+[ADR-0019](../decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md)
+selects a distinct verified Wasm capture in the existing Node artifact package,
+joined to the established finite Extism/Wasmtime TEST executor. Its exact sum ABI
+belongs to the consumer, not production EF. The
+[reviewed R4–R6 handoffs](../architecture/plugin-delivery-plan.md#reviewed-r4-resource-and-renewal-handoff)
+cover aggregate capacity, orderly active renewal, independent guide
+reproduction and exact private-candidate support/migration. These are delegated
+implementation choices within the current foundation assignment. They admit no
+production Host, public SPI, public support/deprecation window or product
+integration; the corresponding owner policies remain open.
 
 ## Accepted private catalog and planner route, 2026-12-11
 
