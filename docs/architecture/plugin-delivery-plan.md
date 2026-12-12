@@ -20,6 +20,94 @@ current execution entrypoint. Dated sections below retain their original
 decisions, estimates and evidence; an old remaining-work sentence is not a new
 assignment or a reason to repeat a completed campaign.
 
+### Accepted plan coverage
+
+**Coverage review, 2026-12-12:** the review inspected the delivered source
+[`9c1626e0`](https://github.com/agent-teams-ai/extension-foundation/commit/9c1626e052cfd05422c1200badb8038cedfd1837),
+the resulting main of PR #88. The review followed the complete A0–A6, E0–E6,
+C0–C6 and P1–P6 cards, their accepted ADRs, current package sources and retained
+qualification. No additional unimplemented EF mechanism was found within the
+accepted private profile. This is a scoped inventory, not a claim that every
+production profile or research proposal below is delivered.
+
+| Plan items | Delivered implementation and useful evidence | Remaining boundary |
+| --- | --- | --- |
+| A0 / E0 / C0: scope and owners | ADR-0016/0017 admit exactly five private ordinary libraries; the [current system map](live-extension-system-map.md) separates EF, GM, LMU and Host responsibilities | A new package, public contract or stronger profile needs its own applicable admission; the owner/source inventory must be refreshed when that work is assigned |
+| A1 / E1: authenticated package admission | [Evidence verifier](../../architecture/checks/admission-evidence/index.ts), closed source inventory, real producer/collector and [five-package evidence policy](../../architecture/package-evidence-policy.json); unavailable, changed or substituted evidence refuses | Every changed source/archive still needs genuine matching evidence; an earlier green run is not transferable to changed bytes |
+| A2 / E2 / C1–C2 and the EF part of C6b | [Core public contract](../../packages/core/README.md#exact-point-and-operation-contracts) admits exact point, operation and payload-revision tuples; installed consumers exercise all four declarations, two owner payloads, complete preflight and explicit optional omission | Typed payload meaning and execution stay with the point owner; these declarations are not a published universal SPI |
+| A3 / E3 and captured-content successor | [Node artifact adapter](../../packages/node-artifact/README.md) verifies the actual digest/signature/closure, evaluates captured bytes under current authority and exports detached content; signed installed consumers exercise useful effects and refusals | Trusted finite Node code only; Host receivers own effect authorization and the execution owner owns retirement |
+| A4 / private E6 / C6a | [Packed author and Host qualification](../../tests/qualification/artifact/author-host.ts), separate contract/implementation archives, independently compiled author, strict public declarations, import/dependency closure and source-bound admission | Separate test Hosts do not establish independent public-SPI implementations or production adoption |
+| A5: architecture and authoring route | [FMS profile](feature-module-standard-profile.md), package/source-boundary rejecting controls and the [current authoring route](../../packages/README.md#authoring-and-qualification-route) are maintained here | The original GM template follow-up belongs to GM; it is not an unimplemented EF mechanism |
+| A6 / E4–E5 / C4–C5: joined invocation and lifetime | EF supplies verified bytes, exact contribution facts and the artifact lock. The [retained C6a lifecycle evidence](#current-private-implementation-and-qualification-2026-12-09) records the signed four-operation PostgreSQL journey, held A while B serves, disable/remove and restart with original receipts | This is the qualified LMU/Host reference profile. EF does not own another installer, grant store, coordinator or state-migration engine; real product adoption and broader recovery remain at those owners |
+| C3 / planner part of P4 | [Ordinary artifact planner](../../packages/artifact-planner/README.md), exact WASM asset and [installed Node/Chromium harness](../../fixtures/pubgrub-wasm-spike/README.md); exact locks, incompatible graphs, permitted deltas and resource refusals | The fixture directory is the harness, not a second planner implementation. Product performance fit, new solving semantics and a broader version policy are not inferred |
+| P1–P2: catalog selection and trust | [Portable catalog](../../packages/catalog/README.md) and [Node catalog](../../packages/node-catalog/README.md); exact/namespace/default authority, no fallback, signed connected/offline reads, rotation, strict expiry and checkpoint retention across orderly restart | Catalog service, publisher operations and production cache/clock/key custody remain outside this assignment |
+| P3: registry transport | [Runtime qualification](../../.github/workflows/plugin-qualification.yml) exercises actual Distribution, GHCR and official Harbor, current-authority refusals and independently observed owned-resource cleanup | Only the named authentication/transport profiles are qualified; no registry service is implemented here |
+| P5–P6 / selected stronger E6 experiments | Installed planner and portable core/catalog consumers in Chromium, actual Linux Electron, native Linux Extism/Wasmtime and distinct Worker termination controls | No browser TUF/OCI installer, additional native OS support or production hostile-code containment claim |
+| F1–F4: follow-up correction and delivery | [PR #88 corrections](#qualified-correction-pr-88) and its resulting-main record below close URL parity, finite turn counting, installed portable browser behavior and author navigation | These completed corrections are not remaining LOC; a later changed archive has its own evidence requirement |
+
+The [plugin-specific backlog](#plugin-specific-delivery-backlog) is an
+obligation map: representative fixture, artifact, catalog and portable-use rows
+map to the delivered rows above; installation, lifetime, state, SPI and adoption
+rows retain their named owners and profile boundaries. It is not a second set
+of all-or-nothing implementation tasks. The older
+[qualification dossiers](../qualification/README.md) preserve their original
+research snapshots. Their L0–L5 recommendations, W11 product/publication gates,
+historical package-policy findings and old LOC envelopes do not reopen the
+accepted private-package work.
+
+The [PF research triage](#evidence-triage-and-conditional-implementation) is
+mapped the same way: PF-01/02 use the admitted contract/package boundaries;
+PF-03/06 use the exact planner and authored contribution witness; PF-04/05 use
+current receiver authority and the named LMU/Host custody evidence. PF-07–11
+reuse the selected author, UI, installed lifecycle, native and measured build
+witnesses within their explicit profiles. PF-12–15 remain conditional on a
+concrete extension point, unsupported valid graph or measured operating need.
+The measured data concern concrete archive footprint, build and planner/runtime
+behavior; no human authoring or time-to-first-plugin productivity benchmark is
+claimed. Broader UI/scale performance, a stable SPI, production containment and
+the 10,000–100,000-plugin capacity target retain their separate requirements.
+
+The remaining work outside this assignment is explicit:
+
+| Later outcome | Owner and existing route | Evidence needed when that work is selected |
+| --- | --- | --- |
+| Real installation, enablement, grants and human confirmation | Product Host; [C6b handoff](#remaining-c6b-execution-2026-12-10) | Actual current authority and confirmation, durable original receipts, useful product lifecycle and recovery; test booleans cannot substitute |
+| Stable/public SPI and publication | Point owner and EF; [OD-003 public decision register](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md#public-spi-decision-register-refreshed-2026-12-09) | Applicable accepted successor, independent conforming implementations, compatibility/migration/release policy and real product evidence; the five private archives are not an npm release |
+| Catalog service and operational trust | Catalog owner; [OD-002](../open-decisions/OD-002-catalog-security-and-offline-operational-parameters.md) | Canonical writer, publication and key/cache/clock custody with operational recovery; the selected strict expiry reader is already delivered |
+| Additional execution, state and scale profiles | Existing Host, custody, GM and LMU owners; [C5 profile card](#c5-execution-card-state-recovery-and-profile-limits) | The particular browser installer, OS/isolation, durable observation, migration or scale discriminator; no generic new runtime or framework is authorized by an estimate |
+
+The present reconciliation fixes current navigation and the Node catalog guide's
+offline-file claim that was too broad. It changes no implementation or accepted
+contract.
+Verified cache reuse is part of the existing TUF refresh route; strict expiry,
+returned-byte verification and no-network-fallback behavior remain intact.
+Because the package README belongs to its archive and closed source subject,
+this documentation correction received a fresh package campaign at
+[`9129e881`](https://github.com/agent-teams-ai/extension-foundation/commit/9129e881782e3a921b7b354f5e21aeb74b5f47b9).
+The [successful producer and collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48902706065)
+bind all five actual records to push attempt 1 and
+`sha256:f73efa0a719a735b236617a45d8dc23c15e8416dc60084aa5fccb03c7e6237c2`.
+Only the Node catalog archive changed; the other four archive digests and all
+conformance-source digests stayed identical. The metadata successor retains
+that tested source instead of relabeling proof as its own commit.
+
+The source campaign passed both Node catalog runs (14/14 on Node 24 and 26),
+the actual planner archive in Node and Chromium (63 cases and 104 WASM calls),
+the installed portable browser witness and both Rust boundary tests. The
+[runtime campaign](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48902706038)
+passed all eight jobs, and [independent GHCR cleanup](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48903199390)
+confirmed both attempt-owned packages absent. Source CI also found one new
+directory link without a README; it now points to the actual policy file and
+the complete local Foundation check passes. The source candidate's old admission
+coordinates correctly refused changed inputs; those initial full-gate failures
+are not counted as passes. [PR #89](https://github.com/agent-teams-ai/extension-foundation/pull/89)
+owns the final exact-head admission, review, delivery and resulting-main record.
+
+Production/test LOC for this reconciliation are both zero; historical
+implementation estimates are not remaining work. Review covers factual status,
+authority boundaries and the developer reading route; documentation checks and
+ordinary required CI retain their existing owners.
+
 ### Delivered baseline
 
 [PR #87](https://github.com/agent-teams-ai/extension-foundation/pull/87) was merged
@@ -45,6 +133,15 @@ These results qualify that source; they do not certify the changes below.
 
 ### Qualified correction, PR #88
 
+**Delivered:** PR #88 merged as
+[`9c1626e0`](https://github.com/agent-teams-ai/extension-foundation/commit/9c1626e052cfd05422c1200badb8038cedfd1837).
+Its [resulting-main verification](https://github.com/agent-teams-ai/extension-foundation/pull/88#issuecomment-7639117131)
+records 24 successful checks and one explicitly inapplicable standalone push
+admission skip, with no pending or unsuccessful checks. The real online
+admission ran inside the successful full topology gate. Package, Node/Chromium,
+Desktop/native/registry and cleanup evidence was inspected on that exact main.
+These are completed source-specific observations, not proof for later changes.
+
 The follow-up audit corrected two defects, added the missing installed portable
 browser witness and reconciled the current developer route. The executable
 checkpoint is
@@ -61,7 +158,7 @@ successor does not relabel the proof.
 | F1b: finite planner turn budget | The last permitted unsigned 32-bit turn is admitted; the next and subsequent attempts refuse. Ordinary finite counts are preserved. | Two native Rust boundary tests plus the installed Node 24/26 and Chromium WASM corpus |
 | F2: installed portable browser behavior | The retained core/catalog archives produce one visible useful contribution. Five preparation refusals and current receiver revocation add no effects; the full optional omission and actual removal of all nine listeners are asserted. | Real Chromium, empty-cache offline installation, exact archive/graph checks, strict installed declarations and inert public-root imports; no browser TUF or OCI installer claim |
 | F3: authoring and current navigation | Existing guides now give the clean package-build order, private archive installation and focused/native/browser/full gate routes. Accepted package choices, historical receipts and later owner work have separate current navigation. | Source-reviewed guides and complete Foundation checks; accepted ADR bytes remain unchanged |
-| F4: reviewed delivery | Five genuine package proofs bind the changed closed source. Consult the PR delivery record for the final exact-head checks, permitted owner merge, resulting-main verification and owned-resource cleanup. | [PR #88](https://github.com/agent-teams-ai/extension-foundation/pull/88); producer success alone does not replace those gates |
+| F4: reviewed delivery | Five genuine package proofs, final exact-head checks, the permitted owner merge, resulting-main verification and owned-resource cleanup completed. | PR #88's resulting-main record above; producer success alone does not replace those gates |
 
 The URL correction normalizes only the offline transport prefix with the same
 standard URL semantics as the official updater. It preserves logical authority,
@@ -120,9 +217,9 @@ a target. Later admission coordinates and this evidence update are excluded.
 | Workflow, dependency profile, development manifest and lock wiring | 24 | 7 |
 | Existing documentation and developer navigation | 449 | 105 |
 
-No accepted F1–F3 implementation item remains unimplemented at this checkpoint.
-Use the PR's actual delivery state for F4 rather than repeating the source
-campaign or treating a queued check as a pass. Future source changes require
+No accepted F1–F4 item remains open in PR #88. Preserve its exact source
+campaign and resulting-main evidence rather than repeating it as a new task
+or treating a queued successor check as a pass. Future source changes require
 new producer evidence. Rollback remains a reviewed source revert with regenerated
 evidence, not deletion of a user's catalog cache or reuse of another source's
 receipt.
@@ -597,9 +694,10 @@ architecture choice is needed to reuse the already shipped matcher.
 the current EF-only work. The product and public rows below remain explicitly
 outside that assignment; their accepted contracts are preserved.
 
-The owner requested completion of the remaining plan after the C6a closure.
-This selects C6b preparation and implementation as the current continuation;
-it does not turn the earlier private evidence into public or product evidence.
+The December 10 packet selected C6b preparation and implementation after C6a
+as its then-current continuation. The [current EF-only assignment](#current-plugin-work-and-evidence)
+excludes real-product and public-release implementation; the earlier private
+evidence does not become public or product evidence.
 Keep one plan and its actual owning increments. The dated C6a sections below
 retain their implementation rationale and source-bound results.
 
@@ -703,6 +801,12 @@ Merge a bounded increment after its applicable checks pass, then verify main;
 keep remaining product/public milestones explicit until their own exits pass.
 
 ## Contract-first execution programme, 2026-12-09
+
+**Historical execution programme:** use the current
+[accepted-plan coverage](#accepted-plan-coverage) for delivery status and the
+next owner. EF #84 and LMU #56 are merged; instructions below to deliver those
+changes describe the original checkpoint. Their contracts, exact receipts and
+limitations remain useful, but they are not outstanding PR assignments.
 
 **Owner:** one integration owner for Extension Foundation, Plugin System and the
 cross-owner seams. Work is coordinated as one programme; implementation may
@@ -1217,12 +1321,17 @@ explicit consumer migration.
 
 **Owner/seam:** neutral artifact planning belongs at the EF boundary; the Host
 supplies installation intent, its authority route, inventory and prior lock.
-GM still owns module composition. Begin with an isolated TEST adapter and the
+GM still owns module composition. This card originally began with an isolated
+TEST adapter and the
 [resolver discriminators](extension-operations-and-dependency-resolution.md#resolver-compatibility-spike-and-stop-rule);
-a new production package is not admitted by ADR-0016 or by this plan.
+ADR-0016 and this plan did not admit that additional package. The accepted
+ADR-0017 successor now owns its exact ordinary-library boundary.
 
-**Current implementation:** the private package is
-[`fixtures/pubgrub-wasm-spike`](../../fixtures/pubgrub-wasm-spike/README.md).
+**Current implementation:** ADR-0017 now admits the ordinary
+[`@extension-foundation/artifact-planner`](../../packages/artifact-planner/README.md)
+package. [`fixtures/pubgrub-wasm-spike`](../../fixtures/pubgrub-wasm-spike/README.md)
+is its maintained installed-consumer harness. The following December 9 receipt
+describes the earlier private TEST adapter before that package admission.
 The same-archive Node/Chromium qualification and complete EF gates passed at
 `c7add1a6`; the actual signed-catalog and continuous PostgreSQL joins passed at
 `9bc0ea48`. The sequence below is the reproducible acceptance contract for that
@@ -1608,6 +1717,12 @@ custody; a failed post-publication effect does not silently revert the selected
 head.
 
 ### C6a authoring and SDK delivery card
+
+**Delivered private route, 2026-12-12:** use the
+[current authoring guide](../../packages/README.md#authoring-and-qualification-route)
+and [accepted-plan coverage](#accepted-plan-coverage). This card retains the
+original private-profile acceptance; the later public/product C6b gates are
+not closed by that author journey.
 
 **Reuse:** the refreshed
 [Engineering Foundation Universal SDK source](https://github.com/agent-teams-ai/engineering-foundation/blob/dbe7710398c9daba7c6bac035039bb760a7f6b9e/docs/reference/universal-sdk.md)
@@ -2053,8 +2168,8 @@ their own admission, without silently changing foundational semantics.
 ## Current work and agent handoff, 2026-12-06
 
 This December 6 handoff retains the E0–E6 baseline and original evidence.
-The [December 9 programme](#contract-first-execution-programme-2026-12-09)
-now owns the next execution order; this section does not restart those phases.
+The [accepted-plan coverage](#accepted-plan-coverage) owns current delivery
+status and the next owner; this section does not restart those phases.
 The original source review inspected main `65233d072c7010938b1d641ff70b1341769d76fb`.
 The package implementation in #70, content transfer in #75, planning proposal
 in #76, independent author qualification in #79 and its hardening/owner-scope
@@ -3059,7 +3174,7 @@ their own scoped static foundation while the broader update work continues.
 ## Workstream A execution, 2026-11-26
 
 Historical execution record for #70; the current delivery route is the
-[phase handoff](#current-work-and-agent-handoff-2026-12-06). The original
+[accepted-plan coverage](#accepted-plan-coverage). The original
 remaining-acceptance entries below are not current merge assignments.
 
 The owner authorized implementation, repeated review/corrections and ordinary

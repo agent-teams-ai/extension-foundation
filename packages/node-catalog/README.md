@@ -54,11 +54,18 @@ directory containing ordinary TUF repository files under `metadata/` and
 the byte transport changes; the same updater verifies roots, timestamp,
 snapshot, targets and the selected catalog target.
 
-The directory must include every required intermediate root. File names,
-regular-file identity, sizes and root counts are bounded. Signed target files
-use their SHA-256 prefix and the `catalog.json` target name. An absent or changed
-file refuses. The import does not fall back to network or cached-only trust.
-Temporary captured transport files are removed after the updater consumes them.
+The directory must include every intermediate root needed by the refresh. File
+names, regular-file identity, sizes and root counts are bounded. Signed target
+files use their SHA-256 prefix and the `catalog.json` target name.
+
+Every import reads signed `timestamp.json` from the directory and applies the
+standard TUF refresh checks. The updater may reuse previously verified snapshot
+and targets metadata when still valid, and a cached target matching the selected
+signed descriptor. It need not read their unused copies in the import directory.
+Each file required from the directory must be present and verify. The reader
+rehashes and length-checks the returned target bytes, including cached bytes.
+An import never skips refresh or falls back to the network. Temporary captured
+transport files are removed after the updater consumes them.
 
 **Expiry remains strict online and offline.** TUF metadata uses the updater's
 actual wall clock; the upstream public API has no injected clock. Catalog

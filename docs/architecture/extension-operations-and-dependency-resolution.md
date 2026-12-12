@@ -16,6 +16,14 @@ claim universal isolation/live replacement. Implemented sources and executed
 evidence are separated below. It refines OD-003 and the
 [contract-first execution programme](plugin-delivery-plan.md#contract-first-execution-programme-2026-12-09).
 
+**Current implementation route, 2026-12-12:** the
+[accepted-plan coverage](plugin-delivery-plan.md#accepted-plan-coverage) maps this
+design's C0–C6 cards to the delivered private profile and later owner work.
+ADR-0017 now owns the ordinary artifact-planner and catalog packages; the
+December 9 fixture paths, counts and runtime receipts below retain their exact
+historical scope. They do not replace today's package guides or reopen a
+completed private implementation.
+
 ## 1. Design conclusion
 
 Support **Add, Observe, Decorate and Replace in the contract model from the
@@ -52,11 +60,10 @@ canonical state belong to the product Host.**
 ### Private C6a implementation status
 
 The selected private C6a evidence matrix is closed.
-[EF #84](https://github.com/agent-teams-ai/extension-foundation/pull/84) owns the
-final documentation/delivery increment;
-[LMU #56](https://github.com/agent-teams-ai/live-module-updates/pull/56) is merged
-and its resulting-main native/packed/admission checks passed. The delivery
-plan's [current checkpoint](plugin-delivery-plan.md#current-private-implementation-and-qualification-2026-12-09)
+[EF #84](https://github.com/agent-teams-ai/extension-foundation/pull/84) and
+[LMU #56](https://github.com/agent-teams-ai/live-module-updates/pull/56) are merged
+with their resulting-main checks passed. The delivery
+plan's [December 9 checkpoint](plugin-delivery-plan.md#current-private-implementation-and-qualification-2026-12-09)
 owns exact source, run, artifact and historical-failure identities.
 
 | Boundary | Qualified private implementation | Evidence limit |

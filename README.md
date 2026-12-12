@@ -41,7 +41,7 @@ and its scoped package-set successor
 
 | Package | Responsibility | Public usage and executable examples |
 | --- | --- | --- |
-| `@extension-foundation/core` | Owner-defined contribution contracts, exact revisions, explicit omissions and bounded inert metadata | [Core guide](packages/core/README.md), [two installed consumers](tests/packaged-core.test.ts) |
+| `@extension-foundation/core` | Owner-defined contribution contracts, exact revisions, explicit omissions and bounded inert metadata | [Core guide](packages/core/README.md), [installed consumers](tests/packaged-core.test.ts) |
 | `@extension-foundation/node-artifact` | Digest-pinned OCI retrieval, direct-key Cosign verification, captured bundle evaluation and a typed Host binding | [Node artifact guide](packages/node-artifact/README.md), [real native campaign](tests/qualification/artifact/packed.qualification.ts) |
 | `@extension-foundation/catalog` | Portable authority routing, closed catalog snapshots, rollback checks and release selection | [Catalog guide](packages/catalog/README.md), [installed catalog consumers](tests/qualification/catalog/packed.qualification.ts) |
 | `@extension-foundation/node-catalog` | Official TUF verification with strict connected and offline expiry | [Node catalog guide](packages/node-catalog/README.md), [signed trust campaign](tests/qualification/catalog-trust.test.ts) |
@@ -60,7 +60,7 @@ authorization or hostile-code containment. Public npm publication remains deferr
 
 Production Host admission, durable installation/grants, stable public SPI and
 hostile-code containment retain the existing owner gates. The
-[delivery plan](docs/architecture/plugin-delivery-plan.md#workstream-a-execution-2026-11-26)
+[accepted-plan coverage](docs/architecture/plugin-delivery-plan.md#accepted-plan-coverage)
 separates implemented package behavior from those later phases.
 
 For a new static application, start with the existing
