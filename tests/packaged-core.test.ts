@@ -91,6 +91,7 @@ test("one exact core archive supports independent strict installed consumers and
   const quota = await consumer(join(temporary, "quota"), archive, "quota-consumer.ts");
   const points = await consumer(join(temporary, "points"), archive, "point-consumer.ts");
   const revisions = await consumer(join(temporary, "revisions"), archive, "revision-consumer.ts");
+  const receivers = await consumer(join(temporary, "receivers"), archive, "receiver-consumer.ts");
   assert.deepEqual(heading, {
     rendered: ["Title: EARLY WORK"],
     omitted: [{ id: "future/panel", contract: "presentation/panel", revision: 1, reason: "unknown-contract" }],
@@ -113,11 +114,15 @@ test("one exact core archive supports independent strict installed consumers and
     incompatible: "unsupported-required-revision", unsupportedPoint: "unsupported-required-point-revision",
     preflightCallsOnRefusal: 0, noSelectedPrefix: true,
   });
+  assert.deepEqual(receivers, {
+    v1: [4, 2, 1], v2: [4, 2, 1], receivers: [true, true, true, true],
+    refusals: Array.from({ length: 6 }, () => "invalid-contribution-payload"), boundCalls: 4,
+  });
   const retainedDirectory = process.env["EF_QUALIFICATION_ARTIFACT_DIR"];
   if (retainedDirectory !== undefined) {
     assert.ok(isAbsolute(retainedDirectory), "Qualification artifact directory must be absolute");
     await mkdir(retainedDirectory, { recursive: true });
     await copyFile(archive, join(retainedDirectory, "extension-foundation-core-0.0.0.tgz"), constants.COPYFILE_EXCL);
   }
-  context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; four distinct installed consumers passed`);
+  context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; five distinct installed consumers passed`);
 });

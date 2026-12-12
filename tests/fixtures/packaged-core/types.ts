@@ -1,4 +1,4 @@
-import type { CompatibilityResult, OwnerContract, SelectedContribution } from "@extension-foundation/core";
+import type { CompatibilityResult, OperationContract, OwnerContract, SelectedContribution } from "@extension-foundation/core";
 
 interface Label { readonly text: string }
 interface Budget { readonly amount: number }
@@ -25,3 +25,13 @@ export const invalid: OwnerContract<Label> = {
   // @ts-expect-error owner predicates are synchronous and cannot return promises.
   validate: async (_value: unknown) => true,
 };
+
+const receiverPredicate = function(this: { expected: string }, value: unknown): value is Label {
+  return typeof value === "object" && value !== null && "text" in value && value.text === this.expected;
+};
+// @ts-expect-error A v1 owner must bind its required receiver before supplying the predicate.
+const receiverOwner: OwnerContract<Label>["validate"] = receiverPredicate;
+// @ts-expect-error The same receiver-free predicate contract applies to schema-2 operation bindings.
+const receiverOperation: OperationContract<Label>["validate"] = receiverPredicate;
+void receiverOwner;
+void receiverOperation;

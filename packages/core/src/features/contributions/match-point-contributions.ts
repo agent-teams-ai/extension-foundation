@@ -151,7 +151,8 @@ export function matchPointContributions<Payload>(
   for (const { entry, contract } of bound) {
     const payload: unknown = entry.payload;
     try {
-      const accepted = contract.validate(payload);
+      const { validate } = contract;
+      const accepted = validate(payload);
       if (accepted !== true) return refusal(accepted === false ? "invalid-contribution-payload" : "invalid-owner-validator");
       selected.push(Object.freeze({ ...entry, payload }));
     } catch { return refusal("invalid-owner-validator"); }

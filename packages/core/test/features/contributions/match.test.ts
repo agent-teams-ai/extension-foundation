@@ -103,6 +103,7 @@ test("snapshots detach and freeze nested payloads before validators execute", ()
     input.payload.labels.splice(0, 1, "mutated during validation");
     input.revision = 100;
     changed.revision = 99;
+    changed.validate = (_payload): _payload is WorkLimit => false;
     return title.validate(payload);
   } };
   const result = matchContributions([titleEntry(), input], [first, changed]);

@@ -84,7 +84,8 @@ export function matchContributions<Payload>(
     }
     const payload: unknown = entry.payload;
     try {
-      const accepted = owner.validate(payload);
+      const { validate } = owner;
+      const accepted = validate(payload);
       if (accepted !== true) return refusal(accepted === false ? "invalid-contribution-payload" : "invalid-owner-validator");
       selected.push(Object.freeze({ ...entry, payload }));
     } catch { return refusal("invalid-owner-validator"); }

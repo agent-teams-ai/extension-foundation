@@ -2,8 +2,8 @@ import { compare, satisfies, valid, validRange } from "semver";
 import { record, type Engine, type EngineDiagnostic, type EngineInput, type RankRequirement } from "./engine.ts";
 import type { Capability, LockEntry, OptionalBinding, PlannerInput, PlanResult, Release, Requirement } from "./model.ts";
 
-export const artifactPlannerPolicy = "extension.artifact-planning/v1";
-const policy = Object.freeze({ id: artifactPlannerPolicy, engine: "pubgrub/65355b4a1192c5a0fadb81f301e6dea713ae78d8", semver: "7.8.5", adapter: "extension-artifact-planner-v1" });
+export const artifactPlannerPolicy = "extension.artifact-planning/v2";
+const policy = Object.freeze({ id: artifactPlannerPolicy, engine: "pubgrub/65355b4a1192c5a0fadb81f301e6dea713ae78d8", semver: "7.8.5", adapter: "extension-artifact-planner-v2" });
 const lexical = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 const sorted = <T>(values: readonly T[]): T[] => [...values].sort((a, b) => lexical(JSON.stringify(a), JSON.stringify(b)));
 const requirements = (values: readonly Requirement[]): readonly Requirement[] => sorted(values.map(value => ({ id: value.id, range: value.range })));
@@ -224,16 +224,20 @@ function optionals(selected: ReadonlyMap<string, Release>, input: PlannerInput,
   const rows: OptionalBinding[] = [];
   for (const release of selected.values()) {
     for (const requirement of sorted(release.optional)) {
-      let capability: Capability | undefined = input.capabilities.find(value => value.id === requirement.id);
-      let provider: string | undefined = capability === undefined ? undefined : "Host";
-      if (capability === undefined) {
-        const binding = peers.get(requirement.id)?.at(0);
-        if (binding !== undefined) { capability = selected.get(binding)?.provides.find(value => value.id === requirement.id); provider = binding; }
+      let capability: Capability | undefined;
+      let provider: OptionalBinding["provider"];
+      if (peers.has(requirement.id)) {
+        const id = peers.get(requirement.id)?.at(0);
+        capability = id === undefined ? undefined : selected.get(id)?.provides.find(value => value.id === requirement.id);
+        if (capability !== undefined && id !== undefined) provider = Object.freeze({ kind: "plugin", id });
+      } else {
+        capability = input.capabilities.find(value => value.id === requirement.id);
+        if (capability !== undefined) provider = Object.freeze({ kind: "host" });
       }
       rows.push(Object.freeze({ owner: release.id, capability: requirement.id,
         status: capability === undefined ? "absent" : !matches(capability.version, requirement.range) ? "incompatible"
           : input.denied.includes(requirement.id) ? "denied" : "bound",
-        ...(capability === undefined || provider === undefined ? {} : { provider }) }));
+        ...(provider === undefined ? {} : { provider }) }));
     }
   }
   return Object.freeze(sorted(rows));

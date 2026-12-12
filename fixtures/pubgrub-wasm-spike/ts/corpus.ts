@@ -2,7 +2,7 @@ import type { ArtifactPlanner, PlannerInput, PlanResult, Release, Requirement } 
 import type { ObservedPlanner } from "./observed-planner.ts";
 
 // Deliberately handwritten wire fixture: expected outcomes never call the producer's encoder.
-const acceptedPolicy = "extension.artifact-planning/v1";
+const acceptedPolicy = "extension.artifact-planning/v2";
 function releaseManifest(release: Release): string {
   return JSON.stringify({ publisher: release.publisher, id: release.id, version: release.version, target: release.target,
     requires: release.requires, host: release.host, peers: release.peers, optional: release.optional,
@@ -28,6 +28,24 @@ const versions = (result: PlanResult): string => result.status === "planned" ? r
 function entry(value: Release) { return { publisher: value.publisher, id: value.id, version: value.version, target: value.target, digest: value.digest }; }
 export interface Scenario { readonly name: string; readonly input: PlannerInput; readonly expected: string;
   readonly check?: (result: PlanResult) => void; readonly withoutSolver?: true }
+
+const exactOptional = (expected: readonly unknown[]) => (result: PlanResult): void => {
+  demand(result.status === "planned", "optional-plan-required");
+  if (result.status !== "planned") return;
+  demand(JSON.stringify(result.optional) === JSON.stringify(expected), "exact-optional-outcome");
+  const canonical: unknown = JSON.parse(result.canonical);
+  demand(typeof canonical === "object" && canonical !== null && "optional" in canonical &&
+    JSON.stringify(canonical.optional) === JSON.stringify(expected), "canonical-optional-outcome");
+  for (const row of result.optional) {
+    demand(Object.isFrozen(row), "immutable-optional-outcome");
+    if (row.provider !== undefined) {
+      demand(Object.isFrozen(row.provider), "immutable-optional-provider");
+      let refused = false;
+      try { Object.defineProperty(row.provider, "kind", { value: "rewritten" }); } catch { refused = true; }
+      demand(refused, "optional-provider-mutation-refused");
+    }
+  }
+};
 
 export function scenarios(): readonly Scenario[] {
   const d1 = release("D", "1.0.0", 1); const d2 = release("D", "2.0.0", 2);
@@ -66,9 +84,25 @@ export function scenarios(): readonly Scenario[] {
   const oldPoint = release("A", "1.0.0", 36, { extensions: [{ point: "public/review", revision: 1, operation: "add" }] });
   const newPoint = release("B", "1.0.0", 37, { extensions: [{ point: "public/review", revision: 2, operation: "replace" }] });
   const mixedPoints = input([newPoint, oldPoint], [requirement("B"), requirement("A")], { points: pointRevisions });
+  const optionalPeer = release("P", "1.0.0", 40, { provides: [{ id: "optional/api", version: "1.0.0" }] });
+  const incompatibleOptionalPeer = release("P", "1.0.0", 41, { provides: [{ id: "optional/api", version: "2.0.0" }] });
+  const namedHost = release("Host", "1.0.0", 42, { provides: [{ id: "optional/api", version: "1.0.0" }] });
+  const optionalPeerQ = release("Q", "1.0.0", 43, { provides: [{ id: "optional/api", version: "1.0.0" }] });
+  const hostCapability = [{ id: "optional/api", version: "1.0.0" }];
+  const optionalRoute = { capabilities: hostCapability, peerBindings: { "optional/api": ["P"] } };
+  const optionalUpdate = input([noOptional, optionalPeer, optionalPeerQ], [requirement("A"), requirement("P"), requirement("Q")], {
+    capabilities: hostCapability, peerBindings: { "optional/api": ["Q"] },
+    prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [noOptional, optionalPeer, optionalPeerQ].map(entry),
+      peerBindings: { "optional/api": ["P"] } }, changes: { add: [], replace: [], remove: [] } });
   return [
-    { name: "unknown-input-policy-refuses", input: { ...diamond, policy: "extension.artifact-planning/v2" }, expected: "refused:unsupported-policy" },
-    { name: "unknown-prior-policy-refuses", input: { ...diamond, prior: { ...prior, policy: "unknown/v1" } }, expected: "refused:unsupported-policy" },
+    { name: "retired-input-policy-refuses", input: { ...diamond, policy: "extension.artifact-planning/v1" },
+      expected: "refused:unsupported-policy", withoutSolver: true },
+    { name: "retired-prior-policy-refuses", input: { ...diamond, prior: { ...prior, policy: "extension.artifact-planning/v1" } },
+      expected: "refused:unsupported-policy", withoutSolver: true },
+    { name: "unknown-input-policy-refuses", input: { ...diamond, policy: "extension.artifact-planning/v3" },
+      expected: "refused:unsupported-policy", withoutSolver: true },
+    { name: "unknown-prior-policy-refuses", input: { ...diamond, prior: { ...prior, policy: "extension.artifact-planning/v3" } },
+      expected: "refused:unsupported-policy", withoutSolver: true },
     { name: "direct-and-transitive", input: input([a1, d1, d2], [requirement("A", "1.0.0")]), expected: "A@1.0.0,D@1.0.0" },
     { name: "opaque-object-key-identity", input: input([release("__proto__", "1.0.0", 32)], [requirement("__proto__")]), expected: "__proto__@1.0.0" },
     { name: "greedy-failure-diamond", input: diamond, expected: "A@1.0.0,B@1.0.0,D@1.0.0" },
@@ -104,6 +138,59 @@ export function scenarios(): readonly Scenario[] {
     { name: "optional-present-incompatible", input: input([noOptional], [requirement("A")], {
       capabilities: [{ id: "optional/api", version: "2.0.0" }] }), expected: "A@1.0.0", check: result =>
       demand(result.status === "planned" && result.optional[0]?.status === "incompatible", "incompatible-is-not-absence") },
+    { name: "optional-explicit-peer-overlapping-host", input: input([noOptional, optionalPeer], [requirement("A"), requirement("P")], optionalRoute),
+      expected: "A@1.0.0,P@1.0.0", check: exactOptional([
+        { owner: "A", capability: "optional/api", status: "bound", provider: { kind: "plugin", id: "P" } },
+      ]) },
+    { name: "optional-explicit-peer-ignores-incompatible-host", input: input([noOptional, optionalPeer], [requirement("A"), requirement("P")], {
+      ...optionalRoute, capabilities: [{ id: "optional/api", version: "2.0.0" }] }), expected: "A@1.0.0,P@1.0.0", check: exactOptional([
+      { owner: "A", capability: "optional/api", status: "bound", provider: { kind: "plugin", id: "P" } },
+    ]) },
+    { name: "optional-incompatible-peer-never-falls-back-to-host", input: input([noOptional, incompatibleOptionalPeer],
+      [requirement("A"), requirement("P")], optionalRoute), expected: "A@1.0.0,P@1.0.0", check: exactOptional([
+      { owner: "A", capability: "optional/api", status: "incompatible", provider: { kind: "plugin", id: "P" } },
+    ]) },
+    { name: "optional-denied-peer-never-falls-back-to-host", input: input([noOptional, optionalPeer], [requirement("A"), requirement("P")], {
+      ...optionalRoute, denied: ["optional/api"] }), expected: "A@1.0.0,P@1.0.0", check: exactOptional([
+      { owner: "A", capability: "optional/api", status: "denied", provider: { kind: "plugin", id: "P" } },
+    ]) },
+    { name: "optional-unselected-peer-never-falls-back-or-installs", input: input([noOptional, optionalPeer], [requirement("A")], optionalRoute),
+      expected: "A@1.0.0", check: exactOptional([{ owner: "A", capability: "optional/api", status: "absent" }]) },
+    { name: "optional-missing-peer-never-falls-back-or-installs", input: input([noOptional], [requirement("A")], optionalRoute),
+      expected: "A@1.0.0", check: exactOptional([{ owner: "A", capability: "optional/api", status: "absent" }]) },
+    { name: "optional-selected-peer-without-capability-never-falls-back", input: input([noOptional, peer1],
+      [requirement("A"), requirement("P")], optionalRoute), expected: "A@1.0.0,P@1.0.0", check: exactOptional([
+      { owner: "A", capability: "optional/api", status: "absent" },
+    ]) },
+    { name: "optional-peer-in-required-closure-is-eligible", input: input([
+      release("A", "1.0.0", 44, { requires: [requirement("P")], optional: [requirement("optional/api", "^1")] }), optionalPeer],
+    [requirement("A")], optionalRoute), expected: "A@1.0.0,P@1.0.0", check: exactOptional([
+      { owner: "A", capability: "optional/api", status: "bound", provider: { kind: "plugin", id: "P" } },
+    ]) },
+    { name: "optional-without-peer-route-uses-only-host", input: input([noOptional, optionalPeer], [requirement("A"), requirement("P")], {
+      capabilities: hostCapability }), expected: "A@1.0.0,P@1.0.0", check: exactOptional([
+      { owner: "A", capability: "optional/api", status: "bound", provider: { kind: "host" } },
+    ]) },
+    { name: "optional-without-route-never-discovers-selected-plugin", input: input([noOptional, optionalPeer],
+      [requirement("A"), requirement("P")]), expected: "A@1.0.0,P@1.0.0", check: exactOptional([
+      { owner: "A", capability: "optional/api", status: "absent" },
+    ]) },
+    { name: "optional-plugin-named-Host-is-not-host-authority", input: input([noOptional, namedHost], [requirement("A"), requirement("Host")], {
+      capabilities: hostCapability, peerBindings: { "optional/api": ["Host"] } }), expected: "A@1.0.0,Host@1.0.0", check: exactOptional([
+      { owner: "A", capability: "optional/api", status: "bound", provider: { kind: "plugin", id: "Host" } },
+    ]) },
+    { name: "optional-rebinding-needs-allowed-delta", input: optionalUpdate, expected: "refused:change-set-exceeded" },
+    { name: "optional-authorized-rebinding-changes-provider", input: { ...optionalUpdate,
+      changes: { ...optionalUpdate.changes, rebind: ["optional/api"] } }, expected: "A@1.0.0,P@1.0.0,Q@1.0.0", check: result => {
+      exactOptional([{ owner: "A", capability: "optional/api", status: "bound", provider: { kind: "plugin", id: "Q" } }])(result);
+      demand(result.status === "planned" && JSON.stringify(result.delta) === '[{"id":"optional/api","action":"rebind"}]', "optional-exact-rebind-delta");
+    } },
+    { name: "optional-removing-peer-route-needs-allowed-delta", input: { ...optionalUpdate, peerBindings: {} }, expected: "refused:change-set-exceeded" },
+    { name: "optional-authorized-route-removal-selects-host", input: { ...optionalUpdate, peerBindings: {},
+      changes: { ...optionalUpdate.changes, rebind: ["optional/api"] } }, expected: "A@1.0.0,P@1.0.0,Q@1.0.0", check: result => {
+      exactOptional([{ owner: "A", capability: "optional/api", status: "bound", provider: { kind: "host" } }])(result);
+      demand(result.status === "planned" && JSON.stringify(result.delta) === '[{"id":"optional/api","action":"rebind"}]', "optional-exact-route-removal-delta");
+    } },
     { name: "bundle-only-is-not-functional-edge", input: input([initial, release("B", "1.0.0", 22, { requires: [requirement("A")] })], [],
       { bundles: [{ id: "chosen-set", roots: [requirement("A"), requirement("B")] }] }), expected: "A@1.0.0,B@1.0.0" },
     { name: "extension-point-without-private-import", input: input([release("A", "1.0.0", 23, {
@@ -204,10 +291,12 @@ export function runCorpus(engine: ObservedPlanner, plan: ArtifactPlanner["plan"]
     const result = plan(scenario.input);
     demand(versions(result) === scenario.expected, scenario.name + ": expected " + scenario.expected + ", got " + versions(result));
     scenario.check?.(result);
-    if (scenario.name.startsWith("unknown-")) demand(engine.calls() === before, "unknown-policy-must-not-call-engine");
     const permuted: PlannerInput = { ...scenario.input, plugins: [...scenario.input.plugins].reverse(), roots: [...scenario.input.roots].reverse(),
       points: [...scenario.input.points].reverse().map(point => ({ ...point, operations: [...point.operations].reverse() })),
-      releases: [...scenario.input.releases].reverse().map(value => ({ ...value, requires: [...value.requires].reverse(), peers: [...value.peers].reverse() })) };
+      capabilities: [...scenario.input.capabilities].reverse(),
+      peerBindings: Object.fromEntries(Object.entries(scenario.input.peerBindings).reverse()),
+      releases: [...scenario.input.releases].reverse().map(value => ({ ...value, requires: [...value.requires].reverse(),
+        peers: [...value.peers].reverse(), optional: [...value.optional].reverse(), provides: [...value.provides].reverse() })) };
     const repeated = plan(permuted);
     demand(result.status === repeated.status && (result.status === "planned" && repeated.status === "planned" ? result.canonical === repeated.canonical
       : result.status === "refused" && repeated.status === "refused" && result.reason === repeated.reason
@@ -223,7 +312,8 @@ export function runCorpus(engine: ObservedPlanner, plan: ArtifactPlanner["plan"]
     const original = planned.canonical;
     const decoded: unknown = JSON.parse(original);
     demand(typeof decoded === "object" && decoded !== null && "policy" in decoded && typeof decoded.policy === "object"
-      && decoded.policy !== null && "id" in decoded.policy && decoded.policy.id === acceptedPolicy, "canonical-lock-policy-identity");
+      && decoded.policy !== null && "id" in decoded.policy && decoded.policy.id === "extension.artifact-planning/v2"
+      && "adapter" in decoded.policy && decoded.policy.adapter === "extension-artifact-planner-v2", "canonical-lock-policy-identity");
     const laterCatalog = plan({ ...unchanged.input, snapshot: "catalog/changed", releases: [] });
     demand(planned.canonical === original && laterCatalog.status === "refused", "catalog-does-not-mutate-lock");
     const calls = engine.calls();
