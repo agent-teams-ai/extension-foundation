@@ -1,19 +1,23 @@
 import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { candidateFor, closeOwner, openAggregateOwner, start, useful, type AggregateContext } from "./aggregate-context.js";
-import { createNativeReviewBudget } from "./native-resource.js";
+import { createNativeReviewBudget, reviewResourcePath } from "./native-resource.js";
 
 export async function observeSharedNativeCapacity(context: AggregateContext) {
   const budget = createNativeReviewBudget(3);
-  const leftA = candidateFor(context.captured.initial, "capacity-left-A");
-  const leftB = candidateFor(context.captured.replacement, "capacity-left-B");
-  const rightA = candidateFor(context.captured.initial, "capacity-right-A");
-  const rightB = candidateFor(context.captured.replacement, "capacity-right-B");
+  const leftA = candidateFor(context.captured.initial, "capacity-A");
+  const leftB = candidateFor(context.captured.replacement, "capacity-B");
+  const rightA = candidateFor(context.captured.initial, "capacity-A", 40);
+  const rightB = candidateFor(context.captured.replacement, "capacity-B");
   const rightC = candidateFor(context.captured.replacement, "capacity-right-C");
   const rightD = candidateFor(context.captured.replacement, "capacity-right-D");
   const left = await openAggregateOwner(context, { domainId: "fixture/capacity-left", candidates: [leftA, leftB], budget });
   const right = await openAggregateOwner(context, { domainId: "fixture/capacity-right", candidates: [rightA, rightB, rightC, rightD], budget });
+  assert.equal(leftA.description.generationId, rightA.description.generationId);
+  assert.equal(left.environment.directory, right.environment.directory, "Both domains use the same physical parent");
+  assert.notEqual(left.environment.records[0]!.path, right.environment.records[0]!.path);
+  useful(await left.runtime.invoke({ title: "x".repeat(90) }), leftA.description.generationId, 80);
+  useful(await right.runtime.invoke({ title: "x".repeat(90) }), rightA.description.generationId, 40);
   const gate = left.barriers.arm(leftA.description.generationId);
   const held = left.runtime.invoke({ title: "x".repeat(90) });
   try {
@@ -28,7 +32,7 @@ export async function observeSharedNativeCapacity(context: AggregateContext) {
     assert.equal(right.environment.records.length, 1);
     assert.equal(context.witness.evaluations, before);
     assert.equal(budget.observed.refused, 1);
-    useful(await right.runtime.invoke({ title: "x".repeat(90) }), rightA.description.generationId, 80);
+    useful(await right.runtime.invoke({ title: "x".repeat(90) }), rightA.description.generationId, 40);
     gate.release();
     useful(await held, leftA.description.generationId, 80);
     await replacement.completion;
@@ -38,7 +42,7 @@ export async function observeSharedNativeCapacity(context: AggregateContext) {
     assert.equal(budget.observed.held, 2);
     // A real exclusive-open failure must return its already acquired permit.
     // This Host-owned blocker is not a generation FD or a fabricated IO result.
-    const blocker = join(context.directory, `${rightC.description.generationId}.txt`);
+    const blocker = reviewResourcePath(right.environment.directory, right.host.authority.read().domainId, rightC.description.generationId);
     await writeFile(blocker, "existing-host-control", { flag: "wx" });
     const failedOpen = start(right, rightC);
     const originalOpenFailure = await failedOpen.completion;
@@ -56,6 +60,8 @@ export async function observeSharedNativeCapacity(context: AggregateContext) {
     assert.equal(await failedOpen.completion, originalOpenFailure);
     assert.equal(failedOpen.inspect().preparation.status, "failed");
     await closeOwner(left);
+    useful(await right.runtime.invoke({ title: "x".repeat(90) }), rightD.description.generationId, 5);
+    assert.ok(right.environment.records.at(-1)!.file.fd >= 0, "Closing one domain preserves the other's actual native owner");
     await closeOwner(right);
     assert.deepEqual(budget.observed, { held: 0, peak: 3, opened: 4, closed: 4, refused: 1, openFailures: 1 });
     return { capacity: budget.capacity, domains: 2, ...budget.observed, retirementRestoredAdmission: true,

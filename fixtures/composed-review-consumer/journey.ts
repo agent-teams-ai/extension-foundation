@@ -41,9 +41,9 @@ async function removeOwnedArtifacts(input: JourneyInputs) {
 async function refuseIncompatible(input: JourneyInputs) {
   const { runtime, candidates, witness, environment } = input;
   const before = { evaluations: witness.evaluations, effects: witness.effects, files: environment.records.length };
-  for (const [id, revision] of [["document/review-rule", "1"], ["fixture/review-invocation", "2"]] as const) {
-    const wrong = runtime.startUpdate({ attemptId: `wrong-facade-${revision}`, candidate: {
-      ...candidates.initial.description, generationId: `wrong-facade-${revision}`, contract: { id, revision },
+  for (const [kind, id, revision] of [["id", "document/review-rule", "2"], ["revision", "fixture/review-invocation", "1"]] as const) {
+    const wrong = runtime.startUpdate({ attemptId: `wrong-facade-${kind}`, candidate: {
+      ...candidates.initial.description, generationId: `wrong-facade-${kind}`, contract: { id, revision },
     } });
     assert.equal(wrong.status, "started");
     if (wrong.status !== "started") throw new Error("wrong-review-facade-did-not-enter-planning");
@@ -62,6 +62,27 @@ async function refuseIncompatible(input: JourneyInputs) {
   assert.deepEqual({ evaluations: witness.evaluations, effects: witness.effects, files: environment.records.length }, before);
   returned(await runtime.invoke({ title: "123456789" }), "review-A", { finding: null, published: false });
   return result.planning.reason;
+}
+
+async function observeCommandSnapshot(input: JourneyInputs) {
+  const { runtime, host, barriers } = input;
+  host.setGrant(true);
+  try {
+    for (const mutation of ["immediate", "title", "publish"] as const) {
+      const gate = barriers.arm("review-A");
+      const command = { title: "x".repeat(90), publish: false };
+      const held = runtime.invoke(command);
+      try {
+        if (mutation === "immediate") { command.title = "abc"; command.publish = true; }
+        await gate.entered;
+        if (mutation === "title") command.title = "abc";
+        if (mutation === "publish") command.publish = true;
+        gate.release();
+        returned(await held, "review-A", { finding: "Title length 90 exceeds 80", published: false });
+        assert.deepEqual(host.writes, [], "Caller mutation cannot change an admitted read into a publish request");
+      } finally { gate.release(); await held; }
+    }
+  } finally { host.setGrant(false); }
 }
 
 async function replaceWhileHeld(input: JourneyInputs) {
@@ -130,6 +151,7 @@ async function disableDrainRemove(input: JourneyInputs) {
 
 export async function runReviewJourney(input: JourneyInputs) {
   returned(await input.runtime.invoke({ title: "123456789" }), "review-A", { finding: null, published: false });
+  await observeCommandSnapshot(input);
   const incompatible = await refuseIncompatible(input);
   const replacement = await replaceWhileHeld(input);
   const stopped = await disableDrainRemove(input);

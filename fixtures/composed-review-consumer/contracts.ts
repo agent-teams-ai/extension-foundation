@@ -17,6 +17,11 @@ export interface ComposedReviewInputs {
   readonly replacementSettings: ReviewSettings;
 }
 
+/**
+ * This flat DTO is caller-owned. The prepared ModuleEntry synchronously copies
+ * its scalar fields before the first suspension; later caller mutation cannot
+ * rewrite that admitted invocation. This is not generic LMU argument copying.
+ */
 export interface ReviewCommand {
   readonly title: string;
   readonly publish?: boolean;
@@ -30,7 +35,8 @@ export interface ReviewResult {
 export interface CapturedReviewCandidate {
   readonly description: CandidateDescription;
   readonly artifact: VerifiedNodeArtifact;
-  readonly contributions: unknown;
+  /** Captured canonical metadata; parsing a caller-owned copy cannot alter this closure. */
+  readonly encodedContributions: string;
   readonly configuredSettings: ReviewSettings | undefined;
 }
 
@@ -47,4 +53,4 @@ export interface ReviewCheckpoint {
 export const reviewDomain = "fixture/document-review";
 
 /** LMU invokes this application facade, not the GM ReviewPlugin or EF settings payload. */
-export const reviewInvocationContract = Object.freeze({ id: "fixture/review-invocation", revision: "1" } as const);
+export const reviewInvocationContract = Object.freeze({ id: "fixture/review-invocation", revision: "2" } as const);

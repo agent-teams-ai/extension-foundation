@@ -29,16 +29,36 @@ signed installed journey and final-main qualification remain valid evidence
 for that source. This follow-through does not reopen or relabel those results.
 
 The [integration evolution research](../research/plugin-author-contracts-and-independent-development.md#integration-evolution-follow-through-2026-12-12)
-owns the new comparisons, hypotheses and their eventual dispositions. Initial
-questions are deliberately falsifiable:
+owns the confirmed experiments, credible alternatives, pinned industry sources,
+independent version matrix and migration. [Draft PR #94](https://github.com/agent-teams-ai/extension-foundation/pull/94)
+contains the implementation and delivery evidence.
 
-| Question | Existing owner and narrow next evidence |
-| --- | --- |
-| Does one valid author behave consistently in each existing Host? | Review semantic owner and Host call sites: strictly compile an author with an explicit receiver requirement and compare the current invocation paths. Select and document one callable contract before changing it. |
-| Who owns an admitted input while its work is suspended? | The application facade, not the generic updater: hold a real invocation, change the caller's DTO and observe its selected values. Distinguish a documented borrowed value from an owned snapshot. |
-| Can captured configuration change under an unchanged identity? | Existing candidate capture: inspect the actual retained metadata and validated configuration; distinguish immutable source facts, explicit override and effective values. |
-| Are physical resources scoped as precisely as activation identity? | Existing native TEST owner: inspect distinct domains with repeated local generation IDs and use the actual native owner if a collision is possible. No new tenant service or resource framework. |
-| Which industry differences actually change our design? | Refresh exact OpenClaw/other primary sources, retain already-covered invariants and strongest counterevidence; do not adopt experimental APIs or a universal transport by analogy. |
+| Boundary | Confirmed old behavior and selected correction | Reviewable exit |
+| --- | --- | --- |
+| Callable semantics | A strict valid author passed the current 14 cases yet behaved differently under two Host receivers. Declare `this: void` for functions/callbacks and make the existing Host/oracle calls unbound | Plain functions, closures and bound methods pass; explicit receiver requirements and implicit receiver-sensitive behavior refuse. Keep 14 meaningful cases, strengthen callback observations |
+| Admitted input | Changing the caller's DTO changed an already held result and could convert a read into a publication request. Capture the two scalar fields synchronously at the existing ModuleEntry | Immediate and held mutations preserve the admitted title/read intent while actual receiver authority remains live |
+| Captured settings | A mutable parsed contribution changed repeated admission under the same digest/closure. Retain encoded contributions as an immutable string | Initial signed default 80 remains stable without a masking Host override; explicit configured replacement still selects limit 5 |
+| Physical resource identity | Different domains sharing a parent and local generation ID collided on actual exclusive open. Include the authoritative preparation domain and generation in the existing native key | Same generation, same parent, two domains and independent useful settings; closing one preserves the other, actual capacity/FD cleanup and borrowed sibling |
+| Industry applicability | OpenClaw separates API/support/data migration; VS Code distinguishes direct local API from remote communication; Fastify provides the counterexample of explicitly bound methods | Preserve independent versions, declared ownership/placement and unchanged consumer/provider compatibility evidence. No new general SDK, RPC or lifecycle owner |
+
+The selected successor separately changes executable ABI to
+`document/review-rule@2` / `document-review-v2`, GM Review to revision 2 and
+LMU facade `fixture/review-invocation` to revision `"2"`. The latter changes for
+input ownership, not by numerical derivation from another boundary. EF carrier,
+point/payload schemas and kit format stay unchanged. A genuinely signed ABI1
+control first verifies successfully, then refuses at the new binding before
+authorization or execution of that artifact. Historical archives remain fixed.
+
+Two independent technical source reviews found no remaining critical/major
+issues in the joined correction. Focused strict installed compilation and the
+actual current-source native/journey controls passed. These are not the new
+signed campaign, authenticated admission or final delivery; the remaining
+qualification/delivery exits are tracked in PR #94 and the research ledger.
+Documentation review also exposed a narrower missing proof: earlier updates
+changed configuration and executable together. One existing history transition
+now selects the same artifact with a new setting; its useful result and original
+receipt must survive the unchanged 16-step history and subsequent restart.
+This exercises the existing configuration model without adding a mechanism.
 
 One integration owner controls this plan, research, guides, shared profiles,
 inventories and delivery. Read-only reviewers investigate independent seams;
@@ -48,13 +68,15 @@ current LMU main is `b4441cd67d880b88e7acb9ca39287413305c9978`; its delivered
 private 0.3 contract is reference evidence, while this EF consumer retains its
 already qualified 0.2 archive until an explicit dependency upgrade is selected.
 
-Initial incremental estimate: no new production package or shared core
-mechanism; 40–120 changed integration/example lines, 100–240 qualification
-lines and 120–220 documentation lines if the suspected gaps reproduce.
-Estimate confidence is 5/10, expected reliability within the selected private
-profile 9/10, complexity 3/10; 1–3 focused engineer-days including review is a
-planning range, not a delivery promise. Revise the estimate from actual findings;
-do not add work to reach it.
+No new production package or shared core mechanism is introduced. The initial
+estimate was 40–120 changed integration/example lines, 100–240 qualification
+lines and 120–220 documentation lines, at confidence 5/10. The confirmed scope
+is approximately 335 changed TEST contract/Host/check lines across 21 existing
+source files, plus the existing guide/research/plan and required admission
+metadata. Estimate confidence is now 7/10; direction and expected reliability
+within the selected profile are 9/10, complexity 3/10. The 1–3 focused
+engineer-day planning range includes integration/review, not an extra mechanism
+or a promised completion time. Actual execution records supersede estimates.
 
 Acceptance: source-backed dispositions for each costly boundary, a consistent
 ordinary author contract, meaningful rejecting controls for any selected fix,

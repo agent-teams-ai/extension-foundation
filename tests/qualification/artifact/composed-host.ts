@@ -95,13 +95,13 @@ function expectedJourney(inputs: ComposedRequests) {
 function expectedActiveCheckpoint(inputs: ComposedRequests) {
   let head = { generationId: "repeat-0", revision: "review-head/0" };
   let current = { generationId: "repeat-0", closureId: inputs.initial.digest,
-    contract: { id: "fixture/review-invocation", revision: "1" }, profile: "cooperative-operation-v1" };
+    contract: { id: "fixture/review-invocation", revision: "2" }, profile: "cooperative-operation-v1" };
   const receipts = [];
   for (let index = 1; index <= 16; index++) {
     const previousHead = head;
     current = { generationId: `repeat-${index}`,
-      closureId: `${index % 2 === 0 ? inputs.initial.digest : inputs.replacement.digest}/review-limit/${index + 4}`,
-      contract: { id: "fixture/review-invocation", revision: "1" }, profile: "cooperative-operation-v1" };
+      closureId: `${index !== 2 && index % 2 === 0 ? inputs.initial.digest : inputs.replacement.digest}/review-limit/${index + 4}`,
+      contract: { id: "fixture/review-invocation", revision: "2" }, profile: "cooperative-operation-v1" };
     head = { generationId: current.generationId, revision: `review-head/${index}` };
     receipts.push({ status: "committed", request: { domainId: "fixture/repeated-review", attemptId: `replace-${index}`,
       basis: "review-enabled/1", expectedHead: previousHead, candidate: current }, previousHead, head });

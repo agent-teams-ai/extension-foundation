@@ -287,6 +287,15 @@ unchanged exception identity without retries. Quota has distinct declared-queue,
 capacity and free-slot behavior. A copied starter is a useful starting point;
 copying it is not evidence of an independently authored implementation.
 
+The three exported functions and the formatter/receiver callback types declare
+`this: void`: their caller supplies no meaningful receiver. Export an ordinary
+function or closure. If an implementation uses a class instance, export its
+explicitly bound method, for example `instance.review.bind(instance)`, with the
+declared `ReviewPlugin["review"]` type. Do not depend on a Host calling an
+export as a method of its module namespace. Bound methods retain their own
+receiver; the ordinary caller does not replace it. The semantic checks exercise
+both function calls and callback invocation rules.
+
 The semantic package deliberately exports no contribution carrier. The outer
 EF declaration profile imports the existing root `PointContribution` and owns
 inert point/payload settings. The optional GM descriptor and the selected LMU
@@ -302,6 +311,47 @@ Node/ESM development, not arbitrary hostile JavaScript, a production Host,
 crash recovery or a stable public support window. The retained LMU dependency
 is the exact archive and digest recorded in this kit's `kit.json`. A newer LMU
 change requires an explicit cohort update and affected qualification.
+
+### Integrate the selected Review Host profile
+
+An ordinary semantic author needs only the contract and author route above.
+An integrator selecting this existing private TEST Host also selects these
+independent bindings. The same ID string or revision number in two rows does
+not make their meanings interchangeable.
+
+| Boundary | Current supported choice | Owning contract |
+| --- | --- | --- |
+| EF contribution carrier | Schema 2 | Inert structural facts |
+| Review point / settings payload | `document/review@1` / `document/review-rule@1` | Supported Add operation and validated `{ limit }` |
+| Quota point / settings payload | `scheduler/admission@1` / `scheduler/quota@5` | Queue and capacity settings |
+| Executable artifact ABI | `document/review-rule@2`, loader `document-review-v2` | Selected receiver-free executable entry |
+| GM Review descriptor | `document/review-rule@2` | Exact provided callable contract |
+| LMU application facade | `fixture/review-invocation@2` | Flat command/result and admitted invocation lifetime |
+
+The new executable/GM revisions remove the ambiguous receiver behavior of the
+previous private profile. The new facade revision separately fixes input
+ownership. Obtain the matching exact kit/cohort; do not mix older private
+archives merely because their package version is also `0.0.0`. The signed old
+ABI is a refused control, not an automatically adapted implementation.
+
+The current application facade synchronously copies `title` and `publish` at
+its ModuleEntry, before the first suspension. Later edits to the caller's object
+cannot change that invocation. This is a flat Review DTO guarantee; LMU does
+not copy arbitrary argument graphs. Results are detached strings/booleans, and
+the synchronous formatter/receiver callback may not be retained for later work.
+
+Capture retains immutable encoded signed contribution data. Explicit Host
+configuration is separately validated and captured into the selected closure.
+Changing configuration uses the existing replacement path; mutating a parsed
+copy cannot rewrite the admitted signed defaults. The Host remains responsible
+for current authority at the actual receiver, including while older work drains.
+
+Generation IDs are local to their activation domain. The native TEST owner
+includes the actual preparation domain and generation in its physical key,
+retains the original FileHandle/close flight and preserves borrowed siblings.
+This domain scope does not imply hostile-code isolation or generic crash reuse.
+See the [integration decisions and migration](https://github.com/agent-teams-ai/extension-foundation/blob/main/docs/research/plugin-author-contracts-and-independent-development.md#integration-evolution-follow-through-2026-12-12)
+for the controlled failures, comparison and boundaries of the current evidence.
 
 ### Reproduce verified Wasm capture and native execution
 

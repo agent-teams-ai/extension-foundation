@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { open, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Exit, Semaphore } from "effect";
@@ -34,10 +35,21 @@ export interface ReviewEnvironment {
   readonly receive: (candidate: CapturedReviewCandidate["description"], finding: string) => boolean;
 }
 
+/** The preparation owner supplies its actual LMU domain, never a command field. */
+export interface ScopedReviewEnvironment extends ReviewEnvironment {
+  readonly domainId: string;
+}
+
+/** Domain-local generation identities must not collide in a shared native parent. */
+export function reviewResourcePath(directory: string, domainId: string, generationId: string): string {
+  const key = createHash("sha256").update(JSON.stringify([domainId, generationId])).digest("hex");
+  return join(directory, `${key}.txt`);
+}
+
 export const ioError = (cause: unknown): Error => cause instanceof Error ? cause : new Error(String(cause));
 
 /** Effect owns the actual FD; observations never substitute for its original close flight. */
-export function acquireReviewFile(candidate: CapturedReviewCandidate, environment: ReviewEnvironment) {
+export function acquireReviewFile(candidate: CapturedReviewCandidate, environment: ScopedReviewEnvironment) {
   const budget = environment.budget;
   return Effect.acquireRelease(Effect.gen(function* () {
     if (budget !== undefined) {
@@ -49,7 +61,7 @@ export function acquireReviewFile(candidate: CapturedReviewCandidate, environmen
       budget.observed.peak = Math.max(budget.observed.peak, budget.observed.held);
     }
     const opened = yield* Effect.exit(Effect.tryPromise({ try: async () => {
-      const path = join(environment.directory, `${candidate.description.generationId}.txt`);
+      const path = reviewResourcePath(environment.directory, environment.domainId, candidate.description.generationId);
       const file = await open(path, "wx+");
       const record = { generationId: candidate.description.generationId, path, file, closeAttempts: 0, releases: 0 };
       environment.records.push(record);

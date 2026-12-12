@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { candidateFor, closeOwner, openAggregateOwner, start, useful, withAggregateContext,
   type AggregateContext, type AggregateReviewInputs } from "./aggregate-context.js";
 import { persistActiveReviewCheckpoint } from "./active-renewal.js";
+import { reviewConfiguration } from "./candidate.js";
 import { createNativeReviewBudget } from "./native-resource.js";
 
 export async function observeFailedAttemptHistory(context: AggregateContext) {
@@ -68,7 +69,7 @@ export async function observeRepeatedReview(input: AggregateReviewInputs) {
   return withAggregateContext(input, async context => {
     const candidates = [candidateFor(context.captured.initial, "repeat-0")];
     for (let index = 1; index <= 16; index++) candidates.push(candidateFor(
-      index % 2 === 0 ? context.captured.initial : context.captured.replacement, `repeat-${index}`, index + 4));
+      index % 2 === 0 && index !== 2 ? context.captured.initial : context.captured.replacement, `repeat-${index}`, index + 4));
     const initial = candidates[0];
     assert.ok(initial);
     const budget = createNativeReviewBudget(2);
@@ -79,10 +80,22 @@ export async function observeRepeatedReview(input: AggregateReviewInputs) {
     for (let index = 1; index <= 16; index++) {
       const candidate = candidates[index];
       assert.ok(candidate);
+      if (index === 2) {
+        const prior = candidates[index - 1];
+        assert.ok(prior);
+        assert.deepEqual(owner.host.checkpoint().current, prior.description);
+        assert.equal(candidate.artifact, prior.artifact, "Configuration-only replacement retains the same captured artifact");
+        assert.equal(candidate.artifact.facts.digest, prior.artifact.facts.digest);
+        assert.notEqual(candidate.description.closureId, prior.description.closureId);
+        assert.deepEqual(reviewConfiguration(prior), { limit: 5 });
+        assert.deepEqual(reviewConfiguration(candidate), { limit: 6 });
+      }
       const originalReceipts = owner.host.checkpoint().receipts;
       assert.equal((await start(owner, candidate, `replace-${index}`).completion).publication.status, "committed");
       useful(await owner.runtime.invoke({ title: "x".repeat(90), publish: true }), candidate.description.generationId, index + 4, true);
-      assert.deepEqual(owner.host.checkpoint().receipts.slice(0, index - 1), originalReceipts);
+      const checkpoint = owner.host.checkpoint();
+      assert.deepEqual(checkpoint.receipts.slice(0, index - 1), originalReceipts);
+      if (index === 2) assert.deepEqual(checkpoint.receipts[1]?.request.candidate, candidate.description);
       assert.equal(owner.runtime.inspect().attempts.length, index);
       assert.equal(budget.observed.held, 1);
       const predecessor = owner.environment.records[index - 1];

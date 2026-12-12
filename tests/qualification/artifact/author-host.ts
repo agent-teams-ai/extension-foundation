@@ -6,6 +6,7 @@ import { env, execPath } from "node:process";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import standalone from "ajv/dist/standalone/index.js";
 import { parse } from "yaml";
+import { reviewArtifactBinding } from "../../fixtures/packaged-artifact/review-contributions.ts";
 import { adapterName, alternateAuthorName, authorName, compile, contractName, installContractOnly, pack, writeProject, type Pnpm } from "./author-project.ts";
 import { qualifyComposedReview } from "./composed-host.ts";
 import { createAuthoringKit } from "./authoring-kit.ts";
@@ -132,11 +133,11 @@ export async function qualifyIndependentAuthor(
   const baseSource = "export function review() { return null; }\nexport function publishFinding() { return false; }\n";
   const unrelatedSource = "globalThis.efReviewWitness.evaluations++;\nexport function review() { return \"unrelated control\"; }\n" +
     "export function admitQueue() { return { allowed: false, free: 0 }; }\nexport function publishFinding() { return false; }\n";
-  const annotations = { "dev.extension-foundation.contract": "document/review-rule",
-    "dev.extension-foundation.revision": "1", "dev.extension-foundation.loader": "document-review-v1" };
+  const annotations = { "dev.extension-foundation.contract": reviewArtifactBinding.contract,
+    "dev.extension-foundation.revision": String(reviewArtifactBinding.revision), "dev.extension-foundation.loader": reviewArtifactBinding.loader };
   async function publishMetadata(name: string, metadata: string, body = sourceText) {
     const artifact = await registry.publish(name, body, annotations, undefined, metadata);
-    return { ...artifact, expected: { ...artifact.expected, contract: "document/review-rule", revision: 1, loader: "document-review-v1" } };
+    return { ...artifact, expected: { ...artifact.expected, ...reviewArtifactBinding } };
   }
   function publish(name: string, id: string, requiredDigest: string | null, contributions: unknown, body = sourceText) {
     return publishMetadata(name, JSON.stringify({ pluginId: `publisher/fixture/${id}`, requiredDigest, contributions }), body);
@@ -146,6 +147,14 @@ export async function qualifyIndependentAuthor(
   assert.notEqual(base.digest, alternateBase.digest);
   const baseWithRule = await publish("review-base-with-rule", "a", null, contributions, baseSource);
   const extension = await publish("review-extension", "b", base.digest, contributions);
+  // A valid signed predecessor distinguishes an ABI refusal from invalid
+  // signature/identity controls. Capture succeeds; the new loader refuses it.
+  const previous = await registry.publish("review-previous-abi", sourceText, {
+    "dev.extension-foundation.contract": "document/review-rule",
+    "dev.extension-foundation.revision": "1", "dev.extension-foundation.loader": "document-review-v1",
+  }, undefined, JSON.stringify({ pluginId: "publisher/fixture/b", requiredDigest: base.digest, contributions }));
+  const previousAbi = { ...previous, expected: { ...previous.expected,
+    contract: "document/review-rule", revision: 1, loader: "document-review-v1" } };
   const replacement = await publish("review-replacement", "b", base.digest, contributions, replacementAuthor.sourceText);
   assert.notEqual(extension.digest, replacement.digest);
   const incompatibleContract = await publish("review-incompatible", "b", base.digest,
@@ -218,7 +227,7 @@ export async function qualifyIndependentAuthor(
     `export { validateCandidateEnvelope } from "${adapterName}/schema";\n`);
   await writeFile(join(host, "inputs.ts"), 'import type { ReviewInputs } from "./review-host.js";\nexport const inputs = ' +
     JSON.stringify({ tools: { oras: tools.oras, cosign: tools.cosign }, stagingRoot, base, alternateBase, baseWithRule,
-      extension, incompatibleContract, ambiguousMetadata, multipleRules, optionalRule, invalidSettings, operationContractMismatch,
+      extension, previousAbi, incompatibleContract, ambiguousMetadata, multipleRules, optionalRule, invalidSettings, operationContractMismatch,
       semanticRefusals, unknownOptional, reordered, unrelated }) + " satisfies ReviewInputs;\n");
   const hostFiles = await compile(compiler, host,
     ["review-host.ts", "consumer.ts", "review-contract.ts", "candidate-admission.ts", "candidate-schema-consumer.ts", "inputs.ts",
@@ -239,7 +248,7 @@ export async function qualifyIndependentAuthor(
   const result: unknown = JSON.parse(observed.stdout);
   assert.deepEqual(result, { finding: "Title length 9 exceeds 5", quota: { allowed: true, free: 5 }, omitted: [],
     optionalOmissions: [{ id: "optional/presentation", reason: "unknown-point" }], capabilityOmissions: ["document/format"],
-    writes: ["Title length 9 exceeds 5"], preflightRefusals: 20, receiverRefusals: 3, unrelatedUnchanged: true, tuplePredicateCalls: 0,
+    writes: ["Title length 9 exceeds 5"], preflightRefusals: 21, receiverRefusals: 3, unrelatedUnchanged: true, tuplePredicateCalls: 0,
     refusalEvaluations: 0, refusalEffects: 0, actualEvaluations: 6, actualEffects: 1,
     selected: { base: base.digest, extension: extension.digest } });
   const authorExecution = await runFile(execPath, ["--input-type=module", "-e",

@@ -9,7 +9,7 @@ export const quotaPayloadContract = Object.freeze({ id: "scheduler/quota", revis
 
 /** Exact executable ABI/loader choice, independent of contribution or GM revisions. */
 export const reviewArtifactBinding = Object.freeze({
-  contract: "document/review-rule", revision: 1, loader: "document-review-v1",
+  contract: "document/review-rule", revision: 2, loader: "document-review-v2",
 } as const);
 
 export type ReviewContribution = PointContribution<ReviewSettings> & {

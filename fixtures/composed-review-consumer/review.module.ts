@@ -5,7 +5,7 @@ import type { ReviewPlugin } from "../../tests/fixtures/packaged-artifact/review
 import { reviewArtifactBinding } from "../../tests/fixtures/packaged-artifact/review-contributions.js";
 import type { CapturedReviewCandidate } from "./contracts.js";
 import { reviewConfiguration } from "./candidate.js";
-import { acquireReviewFile, ioError, readMarker, type ReviewEnvironment } from "./native-resource.js";
+import { acquireReviewFile, ioError, readMarker, type ScopedReviewEnvironment } from "./native-resource.js";
 import { BorrowedFile, OwnedFile, Review, ReviewRoots, borrowedDeclaration, providerDeclaration,
   reviewDeclaration, type ReviewMap, type RunReview } from "./review.declaration.js";
 import { assertReviewWiring } from "./wiring.js";
@@ -16,9 +16,9 @@ const borrowedInput = input<ReviewMap>()(borrowedDeclaration);
 
 // Host compatibility policy for this admitted EF/artifact profile; Review is the sole GM descriptor.
 // A coordinated provider/caller descriptor bump is not an automatic profile migration.
-const supportedReviewCapability = Object.freeze({ id: "document/review-rule", revision: 1 } as const);
+const supportedReviewCapability = Object.freeze({ id: "document/review-rule", revision: 2 } as const);
 
-export async function prepareReviewGraph(candidate: CapturedReviewCandidate, environment: ReviewEnvironment,
+export async function prepareReviewGraph(candidate: CapturedReviewCandidate, environment: ScopedReviewEnvironment,
   capabilityProfile: Pick<AnyContract, "id" | "revision"> = Review) {
   if (capabilityProfile.id !== supportedReviewCapability.id || capabilityProfile.revision !== supportedReviewCapability.revision) {
     throw new Error("unsupported-review-capability-profile");
@@ -41,14 +41,16 @@ export async function prepareReviewGraph(candidate: CapturedReviewCandidate, env
     return { instance: evaluated.value, capabilities: { [Review.id]: evaluated.value, [OwnedFile.id]: native.file } };
   }));
   const review = implement<ReviewMap>()(reviewDeclaration, ({ plugin, file, borrowed }) => Effect.sync(() => {
+    const reviewTitle = plugin.review;
+    const publishFinding = plugin.publishFinding;
     const run: RunReview = command => Effect.gen(function* () {
       yield* readMarker(file, candidate.description.generationId);
       yield* Effect.tryPromise({ try: () => borrowed.stat(), catch: ioError });
       yield* Effect.promise(() => environment.beforeInvoke(candidate.description.generationId));
       yield* readMarker(file, candidate.description.generationId);
-      const finding = plugin.review(command.title, settings);
+      const finding = reviewTitle(command.title, settings);
       const published = command.publish === true && finding !== null &&
-        plugin.publishFinding(finding, value => environment.receive(candidate.description, value));
+        publishFinding(finding, value => environment.receive(candidate.description, value));
       return { finding, published };
     });
     return { instance: run, capabilities: {} };

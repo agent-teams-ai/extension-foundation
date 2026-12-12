@@ -2,14 +2,14 @@ import { ManagedRuntime } from "effect";
 import type { CleanupReport, PreparationCustody, PreparationPort, PreparedGeneration } from "live-module-updates";
 import { selectCandidate } from "./candidate.js";
 import type { CapturedReviewCandidate, ReviewCommand, ReviewResult } from "./contracts.js";
-import type { ReviewEnvironment } from "./native-resource.js";
+import type { ReviewEnvironment, ScopedReviewEnvironment } from "./native-resource.js";
 import { ReviewRoots } from "./review.declaration.js";
 import { prepareReviewGraph } from "./review.module.js";
 
 type Generation = PreparedGeneration<readonly [ReviewCommand], ReviewResult>;
 
 /** Foreign boundary only: LMU captures this inert native owner before calling prepare. */
-function openGeneration(candidate: CapturedReviewCandidate, environment: ReviewEnvironment): PreparationCustody<readonly [ReviewCommand], ReviewResult> {
+function openGeneration(candidate: CapturedReviewCandidate, environment: ScopedReviewEnvironment): PreparationCustody<readonly [ReviewCommand], ReviewResult> {
   let owner: ManagedRuntime.ManagedRuntime<ReviewRoots, unknown> | undefined;
   let preparation: Promise<Generation> | undefined;
   let originalClose: Promise<CleanupReport> | undefined;
@@ -24,8 +24,12 @@ function openGeneration(candidate: CapturedReviewCandidate, environment: ReviewE
       const roots = await native.runPromise(ReviewRoots);
       return { invoke: (context, command) => {
         if (context.generationId !== candidate.description.generationId) throw new Error("wrong-review-generation");
+        // Capture only this facade's known flat DTO, synchronously at entry.
+        // Do not freeze the caller's object or defer copying into an Effect.
+        const { title, publish } = command;
+        const captured: ReviewCommand = Object.freeze(publish === undefined ? { title } : { title, publish });
         // No observer timeout or AbortSignal may detach this actual resource-using work.
-        return native.runPromise(roots.review(command));
+        return native.runPromise(roots.review(captured));
       } };
     })();
     return preparation;
@@ -50,5 +54,6 @@ function openGeneration(candidate: CapturedReviewCandidate, environment: ReviewE
 }
 
 export function createReviewPreparation(candidates: readonly CapturedReviewCandidate[], environment: ReviewEnvironment): PreparationPort<readonly [ReviewCommand], ReviewResult> {
-  return { open: context => openGeneration(selectCandidate(candidates, context.request.candidate), environment) };
+  return { open: context => openGeneration(selectCandidate(candidates, context.request.candidate),
+    { ...environment, domainId: context.domainId }) };
 }
