@@ -50,15 +50,26 @@ control first verifies successfully, then refuses at the new binding before
 authorization or execution of that artifact. Historical archives remain fixed.
 
 Two independent technical source reviews found no remaining critical/major
-issues in the joined correction. Focused strict installed compilation and the
-actual current-source native/journey controls passed. These are not the new
-signed campaign, authenticated admission or final delivery; the remaining
-qualification/delivery exits are tracked in PR #94 and the research ledger.
+issues in the joined correction; the small configuration-only successor also
+passed independent review. The exact source
+`fca1ca98c335815883874b043fb17fff5807613e` passed hosted signed package
+qualification on both selected runtimes in run `49017677530`, including the
+ordinary relocated author. Its delivered kit is byte-identical to the local
+qualified archive, SHA-256
+`8f3f587f6da163dc08ce7f71688dced3e0097595dfc00568435df8d3a87f34b2`.
+The independent R4 consumer also passed with unchanged R3 author source and the
+producer checkout unavailable; a strictly typed receiver-dependent author was
+refused by the signed semantic oracle. R4's initial missing-store failure was
+resolved through ordinary consumer pnpm configuration, without changing the kit.
+Final authenticated admission, reviewed head, protected delivery and
+resulting-main checks are recorded in PR #94 and the research ledger.
 Documentation review also exposed a narrower missing proof: earlier updates
 changed configuration and executable together. One existing history transition
-now selects the same artifact with a new setting; its useful result and original
-receipt must survive the unchanged 16-step history and subsequent restart.
-This exercises the existing configuration model without adding a mechanism.
+now keeps the same artifact with a new setting; the signed campaign passed its
+useful result and original receipt through the unchanged 16-step history and
+subsequent restart. Restart restores final A with limit 20 and retains the
+intermediate configuration-only receipt. This exercises the existing model
+without adding a mechanism.
 
 One integration owner controls this plan, research, guides, shared profiles,
 inventories and delivery. Read-only reviewers investigate independent seams;
