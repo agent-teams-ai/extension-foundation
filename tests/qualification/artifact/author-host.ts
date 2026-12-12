@@ -48,6 +48,7 @@ export async function qualifyIndependentAuthor(
   retainedCore: string | undefined,
 ) {
   const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
+  const artifactTools = { oras: tools.oras, cosign: tools.cosign };
   const selectArchive = async (built: string) => {
     if (retainedCore === undefined) return built;
     const retained = join(dirname(retainedCore), basename(built));
@@ -195,7 +196,7 @@ export async function qualifyIndependentAuthor(
   await copyFile(join(fixtures, "consumer.ts"), join(host, "consumer.ts"));
   await copyFile(join(fixtures, "author-conformance-consumer.ts"), join(host, "author-conformance-consumer.ts"));
   await writeFile(join(host, "author-inputs.ts"), 'import type { observeAuthors } from "./author-conformance-consumer.js";\nexport const inputs = ' +
-    JSON.stringify({ tools, stagingRoot, initial: extension, replacement }) + " satisfies Parameters<typeof observeAuthors>[0];\n");
+    JSON.stringify({ tools: artifactTools, stagingRoot, initial: extension, replacement }) + " satisfies Parameters<typeof observeAuthors>[0];\n");
   await copyFile(join(fixtures, "candidate-schema-consumer.ts"), join(host, "candidate-schema-consumer.ts"));
   await copyFile(join(repository, "docs", "qualification", "candidate-extension-contribution-v2.vectors.json"),
     join(host, "candidate-vectors.json"));
@@ -243,7 +244,7 @@ export async function qualifyIndependentAuthor(
   assert.deepEqual(await readdir(stagingRoot), []);
   const composed = await qualifyComposedReview(repository, temporary, pnpm, artifactArchive, typesVersion,
     { contractArchive, adapterArchive, coreArchive, lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz") },
-    { tools, base, initial: extension, replacement, incompatible: incompatibleContract });
+    { tools: artifactTools, base, initial: extension, replacement, incompatible: incompatibleContract });
   const evidence = { contractArchive: sha256(await readFile(contractArchive)), adapterArchive: sha256(await readFile(adapterArchive)),
     authorArchive: sha256(await readFile(authorArchive)),
     alternateAuthorArchive: sha256(await readFile(replacementAuthor.archive)),
