@@ -154,7 +154,9 @@ export async function observeWorkCapacity(context: AggregateContext) {
     assert.deepEqual(await owner.runtime.invoke({ title: "x".repeat(90) }), { status: "refused", reason: "work-capacity" });
     assert.equal(owner.barriers.invoked.length, 4, "The refused fifth call never enters the native provider body");
     gates[0]!.release();
-    useful(await held[0]!, a.description.generationId, 80);
+    // Native reads can reorder entry: the first gate may belong to either original A call.
+    // Both original promises remain retained and are awaited below.
+    useful(await Promise.race(held.slice(0, 2)), a.description.generationId, 80);
     assert.equal(owner.runtime.inspect().generations.reduce((total, value) => total + value.pendingWork, 0), 3);
     useful(await owner.runtime.invoke({ title: "x".repeat(90) }), b.description.generationId, 5);
     for (const gate of gates) gate.release();

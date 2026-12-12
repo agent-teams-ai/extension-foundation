@@ -28,10 +28,12 @@ instrumentation, check and pack their own source, install the resulting exact
 artifact in the existing disposable Host, and exercise A-to-B replacement,
 refusal and cleanup without editing EF fixtures or cloning EF source.
 
-**Implementation and qualification:** complete for the selected private
-Review/Quota profile. The source-hidden independent journey, hosted source
-campaign and authenticated package admission below have passed. The exact final
-branch, protected delivery and resulting-main verification are recorded in
+**Implementation:** complete for the selected private Review/Quota profile.
+The source-hidden independent journey, hosted source campaign and authenticated
+package admission below passed. Final-head qualification exposed a concurrent
+TEST barrier-order defect; S11 records its controlled reproduction and minimal
+correction. Its superseding exact-source qualification/admission, protected
+delivery and resulting-main verification are recorded in
 [PR #93](https://github.com/agent-teams-ai/extension-foundation/pull/93).
 Public product-SPI admission and registry publication keep their separate exits.
 
