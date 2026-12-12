@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { createNodeArtifactVerifier, type VerifiedNodeArtifact } from "@extension-foundation/node-artifact";
+import type { CandidateDescription, CompatibilityPort } from "live-module-updates";
+import { fixtureEncodedByteLimit, qualifyCandidate, type FixturePoint } from "../../tests/fixtures/packaged-artifact/candidate-admission.js";
+import { quotaSettings, reviewSettings, type ReviewSettings } from "../../tests/fixtures/packaged-artifact/review-contract.js";
+import type { CapturedReviewCandidate, ComposedReviewInputs } from "./contracts.js";
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** Shared private carrier reader: captured inert bytes, no candidate evaluation. */
+export function readReviewMetadata(artifact: VerifiedNodeArtifact, identity: string) {
+  const bytes = artifact.readAsset("data/labels.json");
+  if (bytes.byteLength > fixtureEncodedByteLimit) throw new Error("encoded-byte-limit");
+  const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  const decoded: unknown = JSON.parse(source);
+  if (JSON.stringify(decoded) !== source) throw new Error("ambiguous-fixture-metadata");
+  assert.ok(record(decoded) && Object.keys(decoded).sort().join(",") === "contributions,pluginId,requiredDigest");
+  assert.equal(decoded.pluginId, identity);
+  assert.ok(decoded.requiredDigest === null || typeof decoded.requiredDigest === "string" &&
+    /^sha256:[a-f0-9]{64}$/u.test(decoded.requiredDigest));
+  return { requiredDigest: decoded.requiredDigest, contributions: decoded.contributions };
+}
+
+const points: readonly FixturePoint<unknown>[] = [
+  { id: "document/review", revision: 1,
+    contracts: [{ operation: "add", id: "document/review-rule", revision: 1, validate: reviewSettings }] },
+  { id: "scheduler/admission", revision: 1,
+    contracts: [{ operation: "add", id: "scheduler/quota", revision: 5, validate: quotaSettings }] },
+];
+
+export async function captureReviewCandidates(input: ComposedReviewInputs) {
+  assert.ok(reviewSettings(input.replacementSettings), "The Host configuration must satisfy its semantic contract");
+  const replacementSettings = Object.freeze({ limit: input.replacementSettings.limit });
+  const verifier = createNodeArtifactVerifier({ tools: input.tools, stagingRoot: input.stagingRoot });
+  const verify = ({ signatureBytes, ...request }: ComposedReviewInputs["base"]) =>
+    verifier.verify({ ...request, signatureBundle: Uint8Array.from(signatureBytes) });
+  const base = await verify(input.base);
+  const baseMetadata = readReviewMetadata(base, "publisher/fixture/a");
+  assert.equal(baseMetadata.requiredDigest, null);
+  assert.deepEqual(baseMetadata.contributions, []);
+  const candidates: CapturedReviewCandidate[] = [];
+  for (const [generationId, request, configuredSettings, revision] of [
+    ["review-A", input.initial, undefined, "1"], ["review-B", input.replacement, replacementSettings, "1"],
+    ["review-incompatible", input.incompatible, replacementSettings, "2"],
+  ] as const) {
+    const artifact = await verify(request);
+    const metadata = readReviewMetadata(artifact, "publisher/fixture/b");
+    assert.equal(metadata.requiredDigest, base.facts.digest);
+    // The artifact binds the signed default; an explicit Host override is part
+    // of this private closure identity and is captured before any suspension.
+    const closureId = configuredSettings === undefined ? artifact.facts.digest
+      : `${artifact.facts.digest}/review-limit/${configuredSettings.limit}`;
+    candidates.push(Object.freeze({ artifact, contributions: metadata.contributions, configuredSettings,
+      description: Object.freeze({ generationId,
+        closureId, contract: Object.freeze({ id: "document/review-rule", revision }),
+        profile: "cooperative-operation-v1" as const }) }));
+  }
+  const [initial, replacement, incompatible] = candidates;
+  assert.ok(initial && replacement && incompatible);
+  assert.notEqual(initial.artifact.facts.digest, replacement.artifact.facts.digest,
+    "A and B must be separately packed implementations, not a configuration-only replay");
+  return { initial, replacement, incompatible, candidates };
+}
+
+export function selectCandidate(candidates: readonly CapturedReviewCandidate[], requested: CandidateDescription) {
+  const selected = candidates.find(value => value.description.generationId === requested.generationId);
+  if (selected === undefined || selected.description.closureId !== requested.closureId ||
+    selected.description.contract.id !== requested.contract.id || selected.description.contract.revision !== requested.contract.revision ||
+    selected.description.profile !== requested.profile) throw new Error("unselected-review-candidate");
+  return selected;
+}
+
+function admitReviewCandidate(selected: CapturedReviewCandidate): { readonly ok: true; readonly settings: ReviewSettings }
+  | { readonly ok: false; readonly reason: string } {
+  const encoded = JSON.stringify(selected.contributions);
+  if (encoded === undefined) return { ok: false, reason: "invalid-candidate-envelope" };
+  const result = qualifyCandidate(encoded, points);
+  if (!result.ok) return { ok: false, reason: result.reason };
+  const rule = result.selected.find(value => value.id === "document/title-length");
+  const quota = result.selected.find(value => value.id === "account/review-budget");
+  if (result.selected.length !== 2 || rule === undefined || quota === undefined || !rule.required || !quota.required ||
+    rule.operation !== "add" || quota.operation !== "add" || rule.extensionPoint.id !== "document/review" ||
+    quota.extensionPoint.id !== "scheduler/admission" || !reviewSettings(rule.payload) || !quotaSettings(quota.payload)) {
+    return { ok: false, reason: "unsupported-review-rule-profile" };
+  }
+  return { ok: true, settings: selected.configuredSettings ?? rule.payload };
+}
+
+export function reviewConfiguration(candidate: CapturedReviewCandidate): ReviewSettings {
+  const admitted = admitReviewCandidate(candidate);
+  if (!admitted.ok) throw new Error(admitted.reason);
+  return admitted.settings;
+}
+
+export function reviewCompatibility(candidates: readonly CapturedReviewCandidate[]): CompatibilityPort {
+  return { check: ({ candidate }) => {
+    const result = admitReviewCandidate(selectCandidate(candidates, candidate));
+    return result.ok ? { status: "compatible" } : { status: "refused", reason: result.reason };
+  } };
+}

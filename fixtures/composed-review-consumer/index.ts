@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { createReviewAuthority } from "./authority.js";
+import { captureReviewCandidates, reviewCompatibility } from "./candidate.js";
+import { reviewDomain, type ComposedReviewInputs } from "./contracts.js";
+import { invocationBarriers } from "./controls.js";
+import { constructReviewRuntime, type ReviewRuntime } from "./initial-owner.js";
+import { runReviewJourney } from "./journey.js";
+import type { ReviewEnvironment } from "./native-resource.js";
+import { createReviewPreparation } from "./preparation.js";
+import { observePreparationControls } from "./preparation-controls.js";
+
+export type { ComposedReviewInputs } from "./contracts.js";
+
+/** Installed TEST consumer only; no production Host, crash recovery or hostile-code support is claimed. */
+export async function observeComposedReview(input: ComposedReviewInputs) {
+  const previousWitness = Object.getOwnPropertyDescriptor(globalThis, "efReviewWitness");
+  const witness = { evaluations: 0, effects: 0 };
+  Object.assign(globalThis, { efReviewWitness: witness });
+  const directory = await mkdtemp(join(input.stagingRoot, "composed-review-"));
+  const barriers = invocationBarriers();
+  let borrowed: Awaited<ReturnType<typeof open>> | undefined;
+  let runtime: ReviewRuntime | undefined;
+  try {
+    const candidates = await captureReviewCandidates(input);
+    assert.deepEqual(witness, { evaluations: 0, effects: 0 }, "Artifact capture and signed metadata preflight are inert");
+    const siblingPath = join(directory, "borrowed-sibling.txt");
+    await writeFile(siblingPath, "unrelated-sibling");
+    borrowed = await open(siblingPath, "r");
+    const host = createReviewAuthority(candidates.initial.description);
+    const environment: ReviewEnvironment = { directory, borrowed, records: [], beforeInvoke: barriers.beforeInvoke,
+      mayEvaluate: host.mayEvaluate, receive: host.receive };
+    const preparationControls = await observePreparationControls({ initial: candidates.initial, environment, witness,
+      context: { domainId: reviewDomain, request: { attemptId: "native-controls", candidate: candidates.initial.description },
+        baseline: host.authority.read() } });
+    const compatibility = reviewCompatibility(candidates.candidates);
+    const preparation = createReviewPreparation(candidates.candidates, environment);
+    const constructed = await constructReviewRuntime({ initial: candidates.initial.description, enabled: host.mayEvaluate,
+      authority: host.authority, compatibility, preparation });
+    assert.equal(constructed.status, "ready");
+    if (constructed.status !== "ready") throw new Error("enabled-review-host-refused-startup");
+    runtime = constructed.runtime;
+    assert.deepEqual(witness, { evaluations: 1, effects: 0 });
+    const journey = await runReviewJourney({ runtime, candidates, host, barriers, environment, witness, checkpointPath: input.checkpointPath });
+    assert.ok(borrowed.fd >= 0, "Borrowed input must outlive both generation Scope finalizers");
+    assert.equal(await borrowed.readFile("utf8"), "unrelated-sibling");
+    return { profile: "installed-gm-native-effect-lmu-review" as const, ...journey, preparationControls,
+      actualEvaluations: witness.evaluations, actualEffects: witness.effects, borrowedSiblingPreserved: true,
+      initialDigest: candidates.initial.artifact.facts.digest, replacementDigest: candidates.replacement.artifact.facts.digest };
+  } finally {
+    barriers.releaseAll();
+    try { await runtime?.close(); }
+    finally {
+      try { await borrowed?.close(); }
+      finally {
+        try { await rm(directory, { recursive: true, force: true }); }
+        finally {
+          if (previousWitness === undefined) Reflect.deleteProperty(globalThis, "efReviewWitness");
+          else Object.defineProperty(globalThis, "efReviewWitness", previousWitness);
+        }
+      }
+    }
+  }
+}

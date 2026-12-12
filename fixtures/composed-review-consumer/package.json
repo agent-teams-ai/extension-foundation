@@ -1,0 +1,16 @@
+{
+  "name": "@ef-qualification/composed-review-consumer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Source declaration for the independently installed TEST Host; not an EF production package.",
+  "devDependencies": {
+    "@extension-foundation/core": "workspace:*",
+    "@extension-foundation/node-artifact": "workspace:*",
+    "@get-modular/core": "0.8.0",
+    "@get-modular/assembly": "0.8.0",
+    "@get-modular/effect": "0.1.2",
+    "effect": "4.1.4",
+    "live-module-updates": "https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/2f02751878869634353806d83ce2420bac1ef6a0/tests/module/fixtures/lmu/67bea1f3b8a914e9fa10e649191bf61c4f86299a/live-module-updates-0.2.0.tgz"
+  }
+}

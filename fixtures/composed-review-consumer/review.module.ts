@@ -1,0 +1,45 @@
+import { effectFor, implement, input } from "@get-modular/effect";
+import { Effect } from "effect";
+import type { ReviewPlugin } from "../../tests/fixtures/packaged-artifact/review-contract.js";
+import type { CapturedReviewCandidate } from "./contracts.js";
+import { reviewConfiguration } from "./candidate.js";
+import { acquireReviewFile, ioError, readMarker, type ReviewEnvironment } from "./native-resource.js";
+import { BorrowedFile, OwnedFile, Review, ReviewRoots, borrowedDeclaration, providerDeclaration,
+  reviewDeclaration, type ReviewMap, type RunReview } from "./review.declaration.js";
+import { assertReviewWiring } from "./wiring.js";
+
+const isReviewPlugin = (value: unknown): value is ReviewPlugin => value !== null && typeof value === "object" &&
+  "review" in value && typeof value.review === "function" && "publishFinding" in value && typeof value.publishFinding === "function";
+const borrowedInput = input<ReviewMap>()(borrowedDeclaration);
+
+export async function prepareReviewGraph(candidate: CapturedReviewCandidate, environment: ReviewEnvironment) {
+  const settings = reviewConfiguration(candidate);
+  const provider = implement<ReviewMap>()(providerDeclaration, () => Effect.gen(function* () {
+    const native = yield* acquireReviewFile(candidate, environment);
+    yield* Effect.tryPromise({ try: () => native.file.writeFile(candidate.description.generationId), catch: ioError });
+    const evaluated = yield* Effect.tryPromise({ try: () => candidate.artifact.evaluate({
+      contract: "document/review-rule", revision: 1, loader: "document-review-v1",
+      authorize: facts => environment.mayEvaluate() && facts.digest === candidate.artifact.facts.digest,
+      validate: isReviewPlugin,
+    }), catch: ioError });
+    return { instance: evaluated.value, capabilities: { [Review.id]: evaluated.value, [OwnedFile.id]: native.file } };
+  }));
+  const review = implement<ReviewMap>()(reviewDeclaration, ({ plugin, file, borrowed }) => Effect.sync(() => {
+    const run: RunReview = command => Effect.gen(function* () {
+      yield* readMarker(file, candidate.description.generationId);
+      yield* Effect.tryPromise({ try: () => borrowed.stat(), catch: ioError });
+      yield* Effect.promise(() => environment.beforeInvoke(candidate.description.generationId));
+      yield* readMarker(file, candidate.description.generationId);
+      const finding = plugin.review(command.title, settings);
+      const published = command.publish === true && finding !== null &&
+        plugin.publishFinding(finding, value => environment.receive(candidate.description, value));
+      return { finding, published };
+    });
+    return { instance: run, capabilities: {} };
+  }));
+  const result = await effectFor<ReviewMap>().prepare({ profileId: "fixture/review", modules: [provider, review],
+    roots: { review }, inputs: { sibling: borrowedInput } });
+  if (result.status !== "prepared") throw new Error("review-composition-refused", { cause: result });
+  assertReviewWiring(result.composition.plan);
+  return result.prepared.layer(ReviewRoots, { inputs: { sibling: { [BorrowedFile.id]: environment.borrowed } } });
+}

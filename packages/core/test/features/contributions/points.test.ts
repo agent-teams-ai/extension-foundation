@@ -143,7 +143,6 @@ test("invalid owner configuration refuses before validators, including getters, 
   const malformed: readonly unknown[] = [
     null, {}, [null], [valid, valid], [{ ...valid, id: "bare" }], [{ ...valid, revision: 0 }],
     [{ ...valid, contracts: [] }], [{ ...valid, contracts: [counted, counted] }],
-    [{ ...valid, contracts: [counted, { ...counted, revision: 3 }] }],
     [{ ...valid, contracts: [{ ...counted, operation: "remove" }] }],
     [{ ...valid, contracts: [{ ...counted, id: "bare" }] }],
     [{ ...valid, contracts: [{ ...counted, revision: Number.MAX_SAFE_INTEGER + 1 }] }],

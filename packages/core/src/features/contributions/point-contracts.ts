@@ -18,14 +18,16 @@ export interface PointContribution<Payload = unknown> {
   readonly payload: Payload;
 }
 
-/** One exact payload-contract revision is admitted for this operation. */
+/** One explicitly supported exact payload-contract revision for this operation. */
 export interface OperationContract<Payload> extends OwnerContract<Payload> {
   readonly operation: ContributionOperation;
 }
 
 /**
- * Trusted owner configuration. Each binding admits only its own operation and
- * payload contract; separate operation/contract lists would admit their product.
+ * Trusted owner configuration. List each point id/revision once and each
+ * operation/contract id/revision once within it. Different exact revisions may
+ * coexist; none implies conversion or compatibility with another revision.
+ * Separate operation/contract lists would accidentally admit their product.
  */
 export interface OwnerExtensionPoint<Payload> extends ContractReference {
   readonly contracts: readonly OperationContract<Payload>[];

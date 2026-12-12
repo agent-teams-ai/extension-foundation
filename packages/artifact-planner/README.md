@@ -76,6 +76,12 @@ of those bytes, catalog routing and current permission remain with their owners.
 Compatibility, optional availability and requested permissions never grant
 execution authority or inherit grants along dependency edges.
 
+The Host may list several exact revisions of one extension point. Each
+`id`/`revision` pair is unique and its operations apply only to that revision;
+support at another revision is never inherited. A duplicate complete pair
+refuses with `ambiguous-provider`, and a revision that is not a positive safe
+integer refuses with `invalid-point-revision`, before the solver runs.
+
 The caller supplies byte, candidate, package, edge, depth, solver-turn and
 diagnostic budgets. Incomplete metadata, stale Host revisions, conflicting
 coordinates, unsupported ranges, incompatible peers, selected cycles,

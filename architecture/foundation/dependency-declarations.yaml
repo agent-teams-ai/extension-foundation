@@ -9,6 +9,10 @@ policies:
   reservedScopes:
     - "@agent-teams/"
   developmentOnlyPackages:
+    - "@get-modular/core"
+    - "@get-modular/assembly"
+    - "@get-modular/effect"
+    - effect
     - node-or-bun
     - "@dagrejs/graphlib"
     - "@deepseek-ai/cordis"

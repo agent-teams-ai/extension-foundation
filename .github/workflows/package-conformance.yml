@@ -87,9 +87,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for archive in extension-foundation-node-artifact-0.0.0.tgz extension-foundation-catalog-0.0.0.tgz extension-foundation-node-catalog-0.0.0.tgz extension-foundation-artifact-planner-0.0.0.tgz ef-qualification-document-review-contract-0.0.0.tgz ef-qualification-candidate-admission-0.0.0.tgz ef-qualification-document-review-author-0.0.0.tgz; do
+          for archive in extension-foundation-node-artifact-0.0.0.tgz extension-foundation-catalog-0.0.0.tgz extension-foundation-node-catalog-0.0.0.tgz extension-foundation-artifact-planner-0.0.0.tgz ef-qualification-document-review-contract-0.0.0.tgz ef-qualification-candidate-admission-0.0.0.tgz ef-qualification-document-review-author-0.0.0.tgz ef-qualification-document-review-alternate-author-0.0.0.tgz; do
             cmp "$EF_QUALIFICATION_ARTIFACT_DIR/$archive" "$RUNNER_TEMP/ef-qualified-packages-node24/$archive"
           done
+          cp "$RUNNER_TEMP/ef-qualified-packages-node24/composed-review-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/composed-review-journey-node24.json"
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/candidate-author-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/candidate-author-journey-node24.json"
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/catalog-qualification.json" "$EF_QUALIFICATION_ARTIFACT_DIR/catalog-qualification-node24.json"
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/artifact-planner-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/artifact-planner-journey-node24.json"

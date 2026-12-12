@@ -76,7 +76,11 @@ function captured(input: PlannerInput): readonly Release[] {
   demand(input.releases.length <= input.limits.candidates && input.plugins.length <= input.limits.packages, "budget-exhausted", "universe");
   demand(new Set(input.plugins).size === input.plugins.length && !input.plugins.includes("@root"), "duplicate-plugin-identity");
   demand(new Set(input.capabilities.map(value => value.id)).size === input.capabilities.length, "ambiguous-provider", "Host capability");
-  demand(new Set(input.points.map(value => value.id)).size === input.points.length, "ambiguous-provider", "extension point");
+  for (const point of sorted(input.points)) {
+    demand(Number.isSafeInteger(point.revision) && point.revision > 0, "invalid-point-revision", point.id);
+  }
+  demand(new Set(input.points.map(value => JSON.stringify([value.id, value.revision]))).size === input.points.length,
+    "ambiguous-provider", "extension point");
   for (const [capability, providers] of Object.entries(input.peerBindings).sort(([a], [b]) => lexical(a, b))) {
     demand(providers.length === 1, "ambiguous-provider", capability);
   }
@@ -125,8 +129,8 @@ function eligibility(release: Release, input: PlannerInput, explicit: ReadonlySe
     if (provider === undefined || !explicit.has(provider)) { return "missing-peer:" + requirement.id; }
   }
   for (const extension of release.extensions) {
-    const point = input.points.find(value => value.id === extension.point);
-    if (point?.revision !== extension.revision || !point.operations.includes(extension.operation)) { return "unsupported-extension:" + extension.point; }
+    const point = input.points.find(value => value.id === extension.point && value.revision === extension.revision);
+    if (point === undefined || !point.operations.includes(extension.operation)) { return "unsupported-extension:" + extension.point; }
   }
   const old = input.prior?.entries.find(value => value.id === release.id);
   if (old !== undefined && !input.changes.replace.includes(release.id)

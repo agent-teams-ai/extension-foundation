@@ -1,0 +1,13 @@
+{
+  "package": "live-module-updates",
+  "version": "0.2.0",
+  "profile": "private-finite-cooperative-test-consumer",
+  "sourceCommit": "67bea1f3b8a914e9fa10e649191bf61c4f86299a",
+  "retentionCommit": "2f02751878869634353806d83ce2420bac1ef6a0",
+  "sourceUrl": "https://raw.githubusercontent.com/agent-teams-ai/live-module-updates/2f02751878869634353806d83ce2420bac1ef6a0/tests/module/fixtures/lmu/67bea1f3b8a914e9fa10e649191bf61c4f86299a/live-module-updates-0.2.0.tgz",
+  "sha256": "2f1120f039a40f92aff15c9d1857b9772b054a509f17802a93d4bce82ae94e05",
+  "integrity": "sha512-9yXSaFDnoZkeqrwfh/LsrhDaRAhvTYBE04QpMuKgV2ne6TW88wW2M1VMP3jd4kw7/TjjMGh/nCBA1mE/sbvr4A==",
+  "observedOwnerMain": "0aad58c4b098cf96c084470a8d37acbb7f4b7caf",
+  "ownerUsage": "https://github.com/agent-teams-ai/live-module-updates/blob/0aad58c4b098cf96c084470a8d37acbb7f4b7caf/docs/tutorials/first-live-update.md",
+  "qualificationBoundary": "This is the exact retained private artifact, not an npm publication. The EF consumer separately qualifies its GM/Effect generation adapter; this record does not claim native Effect support in LMU or production Host adoption."
+}
