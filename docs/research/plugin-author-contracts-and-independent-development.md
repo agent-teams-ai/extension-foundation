@@ -8,6 +8,12 @@ summary: Source-backed choices, falsifying experiments, bounded authoring implem
 
 # Plugin Author Contracts and Independent Development
 
+<!-- cspell:words EEXIST SIGKILL -->
+
+Automated AI-assisted research — advisory analysis for critical owner review.
+Source observations and executed experiments retain their individual scope;
+this research does not itself accept an ADR or qualify a product profile.
+
 ## Scope, authority and evidence date
 
 Observation date: **2026-12-12**. The owner requested deeper investigation of
@@ -515,3 +521,172 @@ resulting-main verification.
 Public product-SPI readiness remains a different judgment, bounded by P1 and
 the actual P2–P7 owner/release evidence. No text-only planning improvement turns
 those remaining gates into successful execution.
+
+## Integration evolution follow-through, 2026-12-12
+
+The owner requested a further review of decisions that become expensive after
+many plugins and projects depend on them, with breaking changes permitted now.
+The [current integration increment](../architecture/plugin-delivery-plan.md#integration-contract-hardening-2026-12-12)
+owns its implementation and delivery. The completed PR #93 evidence above is
+the starting baseline, not a claim that all future plugin profiles are qualified.
+
+### Scope and exact sources
+
+| Source | Observed identity and role |
+| --- | --- |
+| EF | `37f2405b15c5eeae7a8d27f8868eceb7bc0765e0`; delivered independent author route and current TEST Host |
+| GM | `f83823ad0f3ef2ed5cebbb1f5dfb34711d9651ed`; existing neutral composition and exact descriptor rules |
+| LMU | `b4441cd67d880b88e7acb9ca39287413305c9978`; current private 0.3 delivery and authoring/ownership guidance, not an implicit replacement of EF's retained 0.2 archive |
+| Central | `74e90272262a35db1504333e5b1f24092a4d0157`; current owner directions and first-contract acceptance route |
+
+The relevant pre-adoption questions are callable semantics, admitted value
+ownership, exact artifact/configuration binding, activation/resource identity,
+dependency roles, lifecycle and placement. Keep the existing pure semantic
+package, explicit EF/GM/LMU mapping and separate Host authority. Do not add a
+universal context, event bus, SDK, migration engine or transparent RPC merely
+because a later profile might need one.
+
+### Confirmed gaps and discriminating observations
+
+Four focused experiments reproduced the hypotheses. The receiver experiment
+used the current strict TypeScript 7.0.2 compiler and the existing 14-case
+oracle. The installed input/resource experiments used the actual PR #93 R3 kit,
+SHA-256 `816d20656f63550eef5622493e2e1086c386c4351fa9988f8c207b3ef34f83cb`,
+its retained LMU 0.2 archive, actual GM/Effect composition and native FileHandles.
+They reused already admitted inputs; these experiments do not constitute new
+signature, package or registry qualification. The retained-metadata experiment
+invoked the installed Host's inert reader and admission on bounded synthetic
+asset bytes and a shallow-frozen capture-shaped record. It did not exercise
+verification or the signed capture pipeline; that join belongs to the maintained
+signed campaign.
+
+| Gap | Old observed behavior | Selected owner and correction | Maintained falsifier |
+| --- | --- | --- | --- |
+| F1: implicit receiver | An explicitly receiver-dependent author strictly compiled and passed all 14 semantic cases, but namespace calls and the standalone Host's extracted call produced different findings; the latter prefixed the finding with `undefined` | Semantic owner selects functions requiring no caller-supplied receiver. All three functions and both callback positions declare `this: void`; existing Host/oracle call sites invoke extracted functions normally | Explicit receiver requirements fail in all five typed positions; an inferred receiver-sensitive method and callbacks invoked with a substituted receiver fail the runtime oracle. Plain functions, closures and deliberately bound methods remain positive |
+| F2: admitted input alias | While an invocation was held, changing the original title from length 90 to 3 changed its eventual result; changing `publish: false` to `true` reached the already granted receiver | The existing Review application facade synchronously copies its two scalar input fields at ModuleEntry, before entering Effect or suspending. It freezes only that private copy | Immediate mutation after `invoke` returns and mutation at the actual held invocation both preserve the admitted title and read-only request. Current receiver authorization remains independently enforced |
+| F3: captured settings alias | In the controlled capture-shaped record, changing a nested parsed contribution from limit 80 to 1 changed repeated admission while its digest and closure fields stayed the same | The existing capture boundary retains encoded contributions as an immutable string; each existing admission produces its own settings snapshot | The initial candidate has no overriding Host settings. Mutating an independently parsed caller copy preserves its signed default 80; explicit replacement configuration still selects a separate closure and limit 5 |
+| F4: incomplete physical key | Two distinct domains with the same local generation ID and physical parent caused the second real exclusive open to fail with `EEXIST`. Distinct private parents hid the collision | The actual preparation context supplies the domain. The existing native owner uses a bounded hash of `JSON.stringify([domainId, generationId])` for its file name | Same generation, same parent, distinct domains: both real files open with independent useful settings. Closing one domain preserves useful work in the other; actual FD close, shared capacity, open-failure cleanup and borrowed sibling checks remain |
+
+F2 and F3 are private Host ownership defects; they are not evidence that artifact
+signature verification was bypassed. F4 concerns domain-local identity within
+this cooperative TEST owner. A scoped file name is not a sandbox, a new epoch
+protocol or proof of arbitrary same-domain generation reuse after a crash.
+
+### Alternatives, counterevidence and scope cost
+
+The alternatives below are concrete choices at the existing seams. They do not
+require another public package or core runtime. Estimated changed production
+lines **P=0**; the contracts, adapters and checks are all in the existing TEST
+profile. T includes those executable qualification fixtures. Documentation and
+final source-bound admission refresh are accounted for separately. U is
+confidence in direction, N expected reliability within this profile, and C
+complexity; these are judgments, not measured probabilities.
+
+| Decision | Credible alternatives and strongest counterargument | Selection and incremental estimate |
+| --- | --- | --- |
+| Callable receiver | Consistently supply the module namespace, or require no supplied receiver. Fastify demonstrates a legitimate framework-owned binding contract; `this` is not intrinsically wrong | Select receiver-free calls for a portable pure semantic package. Bound methods intentionally retain their own receiver. P=0, T=80–150 lines, 0.5–1 engineer-day; U=9, N=9, C=3 |
+| Invocation ownership | Borrow until settlement; flatten the facade into primitive arguments; or capture the existing flat DTO. Borrowing avoids a copy but silently constrains callers throughout a potentially long retained invocation | Select synchronous capture at the already present ModuleEntry. No generic cloning, proxy handling or recursive object support. P=0, T=40–75 lines, 0.25–0.5 day; U=9, N=9, C=2 |
+| Captured metadata | Recursively freeze parsed owner data; parse the immutable captured asset on each use; or retain its already validated encoded contributions | Select the immutable string. It removes the mutable alias without another recursive freeze implementation or repeated verifier access. P=0, T=25–50 lines, 0.25–0.5 day; U=9, N=9, C=2 |
+| Native resource identity | Give each domain a private directory, or include the actual domain in the physical key. Globally unique generation IDs would hide the missing scope and change unrelated callers | Select the unambiguous pair under the existing shared parent and capacity owner. Private per-domain directories remain legitimate for a different owner. P=0, T=40–70 lines, 0.25–0.5 day; U=9, N=9, C=2 |
+
+Two alternatives are sufficient where they express the real tradeoff; there is
+no invented third framework. The aggregate estimate remains 1–3 focused
+engineer-days including integration/review, with estimate confidence 7/10 after
+the experiments. Actual diff and execution evidence supersede these ranges.
+
+### Independent revision changes and migration
+
+The exact current profile is intentionally breaking. Existing immutable kits
+and their evidence keep their historical meaning; they are not relabeled.
+
+| Boundary | Current selection | Why it changes or stays |
+| --- | --- | --- |
+| EF carrier | Schema 2, unchanged | Structural contribution encoding is unchanged |
+| Review point and settings payload | `document/review@1`, `document/review-rule@1`, unchanged | Add semantics and `{ limit }` meaning are unchanged |
+| Quota point and settings payload | `scheduler/admission@1`, `scheduler/quota@5`, unchanged | Queues/capacity data has no changed meaning |
+| Executable artifact ABI | `document/review-rule@2`, loader `document-review-v2` | ABI1 admitted receiver-sensitive implementations. A GM-only revision change would silently reinterpret those old executable bytes |
+| GM Review capability | Same `document/review-rule` ID, revision 2 | The callable contract changes. Keep exact descriptor agreement and the existing CMS version policy |
+| LMU Review facade | `fixture/review-invocation@2` | Its separately owned promise now fixes the flat command at ModuleEntry; the coincident number does not derive from the GM or artifact revision |
+| Development kit format | `review-authoring-kit-v1`, unchanged | The archive/manifest format is unchanged; exact source, archive and manifest digests bind the new contents |
+| Private qualification package versions | `0.0.0`, unchanged | These are content-bound private TEST archives, not an unchanged public release. A real published successor follows its release and caret-range policy |
+
+Migration for a current example author is explicit: remove dependence on the
+caller supplying `this`, use a closure or bind a method when exporting it, and
+obtain the new exact contract/kit cohort. A Host selects the ABI2-to-GM2 mapping
+explicitly and the facade2 promise independently. It cannot infer either from
+the npm package version or the Review settings payload revision.
+
+The genuine signed predecessor control must first capture ABI1 successfully
+with its own matching identity. The ABI2 loader then refuses it with
+`artifact.binding` before calling authorization, evaluating code or delivering
+an effect. A bad signature or an intentionally wrong expected identity is a
+different refusal and cannot substitute for this control. Old/future GM
+descriptors and the old LMU facade also refuse at their respective real seams.
+
+### Refreshed industry evidence and applicability
+
+The earlier [OpenClaw audit](openclaw-plugin-and-reload-audit.md),
+[ecosystem comparison](plugin-ecosystem-scale-and-composition.md) and
+[reuse warnings](reuse-first-live-plugin-updates-2026-11-22.md#reuse-warnings-to-carry-into-the-review)
+already cover static manifests, authority ownership, explicit lifecycle and
+generation overlap. This refresh inspected primary sources on 2026-12-12; it
+did not install or execute these upstream applications. Exact inspected refs:
+OpenClaw `c166996c5bfecd214af6b7114aaa3c2ad53c3b9f` (source package version
+2026.12.10); VS Code release 1.150.0 `c1c08d4bc39acf595a956a93846b9cd257d466af`
+and docs `4a7b499a600f8cce47dc8703749005c84cf3d8f6`; Fastify 5.12.9
+`8c17506850d66cd2cd6180460921635be4ddf7e3` and fastify-plugin 6.0.1
+`881fb922ef8e39b0bc0578ba31fc0ff4d7a8a2d3`. These coordinates identify source
+observations, not a qualified combined dependency cohort.
+
+| Primary source | Observation and counterevidence | Consequence here |
+| --- | --- | --- |
+| [OpenClaw SDK status](https://github.com/openclaw/openclaw/blob/c166996c5bfecd214af6b7114aaa3c2ad53c3b9f/docs/plugins/sdk-overview.md#L25-L38) | Its plugin APIs remain experimental and authors are asked to pin/test the Host. A large ecosystem does not establish a stable author contract | Keep our exact private support claim; publish a wider compatibility promise only with unchanged authors/callers on every declared supported cohort |
+| [OpenClaw version fields](https://github.com/openclaw/openclaw/blob/c166996c5bfecd214af6b7114aaa3c2ad53c3b9f/docs/plugins/manifest/package-json.md#L47-L67) | Install-time Host/API compatibility fields have different roles from package versions and peers | Preserve independent identities and an explicit installed binding; a peer range is not proof that the selected runtime implements the semantic contract |
+| [OpenClaw compatibility](https://github.com/openclaw/openclaw/blob/c166996c5bfecd214af6b7114aaa3c2ad53c3b9f/docs/plugins/compatibility.md#L20-L123) | Runtime API deprecation and durable configuration/state migration are separate work, with explicit supported migration behavior | Retiring an API does not authorize removing a supported data reader. Any future stateful point must qualify old data, writer ownership and migration before changing its durable promise |
+| [VS Code remote extension APIs](https://github.com/microsoft/vscode-docs/blob/4a7b499a600f8cce47dc8703749005c84cf3d8f6/api/advanced-topics/remote-extensions.md#L144-L156) | Direct exported APIs do not span separate local/remote Extension Hosts; command communication requires its own transport-compatible interface | The current synchronous callbacks are local ports. A process/Worker/network boundary needs an explicit asynchronous wire contract and authority/lifetime join, not a transparent proxy over this API |
+| [Fastify types and binding](https://github.com/fastify/fastify/blob/8c17506850d66cd2cd6180460921635be4ddf7e3/docs/Reference/TypeScript.md#L645-L660) | Declaration merging can make types available without a loaded runtime plugin; the same guide explicitly types bound decorator methods | Retain actual runtime descriptor/binding checks. Receiver-free is a deliberate choice for this pure port, not a claim that every framework must ban bound methods |
+
+These comparisons reinforce the selected narrow fixes and existing owner
+boundaries. They do not justify adding a universal service bag, automatic
+dependency installation, event bus, RPC layer or another update coordinator.
+
+### Contract facts to settle before multiplying integrations
+
+Use the existing [caller/provider matrix](#caller-provider-and-receiver-roles),
+[first product contract card](#first-product-semantic-contract-candidate) and
+[release exits](#ordered-release-exits). This is a compact reading order for an
+actual new semantic port, not a new registration form for every internal helper.
+
+| Fact the integration must name | Current answer or owner | When additional implementation is justified |
+| --- | --- | --- |
+| Meaning and owner | Pure semantic package owns units, defaults, error/variant meaning, callbacks and callable receiver. EF payload, GM capability and LMU facade have separate identities | A concrete capability needs behavior that the current port cannot express; preserve its own version and unchanged caller/provider evidence |
+| Input/output/configuration ownership | Review captures scalar commands at ModuleEntry, admits immutable effective configuration, returns detached string/boolean data and permits no retained borrowed callback | A real nested DTO, mutable result, persistent cursor or borrowed resource needs a declared lifetime/owner and discriminating consumer case, not a blanket deep-clone promise |
+| Dependencies and authority | Required/optional declarations select exact admitted dependencies; capability availability does not grant access to a user/resource. Host/receiver owns current permission and effects | The actual Host needs durable installation/grants or additional effect authority; integrate their existing owners instead of adding those stores to EF or LMU |
+| Update and configuration activation | Existing GM preparation and LMU retained-generation operation. Prior evidence changed configuration together with implementation; this increment also selects a same-artifact/different-configuration transition inside the existing 16-step history and restart campaign | A stateful/streaming/detached-task profile must select the existing LMU lifetime/custody guarantees and supply the missing actual owner proof |
+| Placement and isolation | Current private profile is local cooperative JavaScript. Callback arguments are not wire values; native owner cleanup is not hostile-code termination | A real cross-process, browser Worker or UI integration needs its selected wire/renderer/isolation profile and joining evidence |
+| Distribution and compatibility | Exact private archives and source-hidden author kit now; first public identities/support/export/promotion decisions already have a separate packet | Promotion/publication of the first product SPI executes P1–P7, including actual product semantic evidence. Ordinary shared-library publication retains its applicable package/release gates and does not acquire the product P1 gate |
+
+No missing generic mechanism was demonstrated for configuration-only updates.
+Review found a narrower evidence gap: earlier history alternated executable
+artifacts while changing settings, so it did not isolate a configuration-only
+transition. The selected existing second transition now keeps the same verified
+artifact and changes limit 5 to 6, with a distinct closure, useful result and
+independently expected receipt retained through later orderly restart. Its actual
+campaign result belongs in the ledger below. Ordering across unrelated points,
+arbitrary nested data migration and universal asynchronous cancellation remain
+conditional on a real selected profile; speculative abstractions would increase
+the contract surface without reducing a demonstrated integration risk.
+
+### Integration review and delivery ledger
+
+| Round | Evidence and disposition |
+| --- | --- |
+| I0: current baseline and industry | Rechecked the merged PR #93 state, current GM/LMU/Central directions and the primary sources above; preserved the actual installed LMU cohort |
+| I1: adversarial ordinary-use probes | F1–F4 reproduced against the current source/installed kit; exact observations and narrower ownership conclusions are recorded above |
+| I2: independent design review | All four corrections were supported; review required a separate executable ABI successor and genuine signed old-ABI control, callback receiver checks, non-overridden settings, and same-generation/shared-parent native evidence |
+| I3: implementation qualification | Joined strict qualification typecheck passed. The actual local author-kit producer/relocated consumer passed on Node 26.12.1: strict editable project, signed bundle, 28 semantic cases, installed A-to-B replacement, independent-process restart and wrong-unit refusal. Two independent source reviews found no remaining critical/major findings in the 20-file code patch. Hosted source campaign and final authenticated admission remain separate exits |
+| I3a: evidence wording and config-only control | Documentation review narrowed the original synthetic metadata probe and kept product P1 separate from ordinary library publication. It also found that prior configuration changes were combined with executable replacement. The same-artifact limit 5-to-6 transition passed the joined local and hosted signed campaigns; fresh-process restart restores final A at limit 20 and preserves the intermediate transition's exact receipt |
+| I4: hosted source and genuine admission evidence | Source `fca1ca98c335815883874b043fb17fff5807613e` passed run `49017677530`, attempt 1, on both selected runtimes. Collector job `150774042065` binds package job `150771561000`, steps 23–27. The 357-file source inventory digest is `51ad608891010813d5a2b4b7bdff156e343bb3b6df7d8e63be0f98f92662fcb1`. Five actual proof references and the corresponding policy fingerprint replace the preceding source's metadata; independent read-only review confirmed no changed authority, scope, inventory or release requirements |
+| I5: independent source-hidden consumer | R4 used unchanged independently authored R3 sources against the actual new kit, with the producer checkout unavailable. Both original-project strict closures contained only 69 standard-library files, one installed contract declaration and two author files. The ordinary author passed signed semantics and installed A-to-B/retained-work/disable/remove/fresh-process restart; an inferred receiver-dependent method strictly compiled but failed the signed `ascii-over-limit` case with no success archive/receipt. Hosted artifact `16634414694` contains the byte-identical kit `8f3f587f6da163dc08ce7f71688dced3e0097595dfc00568435df8d3a87f34b2` |
+| I6: environment failures and limits | R4's initial fresh install ended by `SIGKILL`; its cause is not established. A subsequent early CLI failure was traced to an unavailable default pnpm store in the restricted namespace; official consumer configuration fixed both original offline install calls and the unchanged CLI. These were retained failures, not successful qualifications. The first local Docs gate passed structural/quality checks and 8/9 cases but one child terminated without a normal status. One diagnostic replay preserved the original checks and recorded a different child ending by `SIGKILL` after 7.159 seconds, before its 120-second timeout; a later local structural invocation also exited 137. Who sent the signals is unknown. The exact-source full hosted Docs gate passed. No timeout, assertion, kit bytes or source was weakened to obtain these results |
+| I7: final delivery | [PR #94](https://github.com/agent-teams-ai/extension-foundation/pull/94) records the final authenticated package-admission result, reviewed metadata head, applicable final-head checks, protected merge and resulting-main verification. Technical agent reviews do not constitute an independent human GitHub APPROVED |

@@ -22,7 +22,9 @@ export function readReviewMetadata(artifact: VerifiedNodeArtifact, identity: str
   assert.equal(decoded.pluginId, identity);
   assert.ok(decoded.requiredDigest === null || typeof decoded.requiredDigest === "string" &&
     /^sha256:[a-f0-9]{64}$/u.test(decoded.requiredDigest));
-  return { requiredDigest: decoded.requiredDigest, contributions: decoded.contributions };
+  const encodedContributions = JSON.stringify(decoded.contributions);
+  assert.ok(encodedContributions !== undefined);
+  return Object.freeze({ requiredDigest: decoded.requiredDigest, encodedContributions });
 }
 
 const points: readonly FixturePoint<unknown>[] = [
@@ -39,7 +41,7 @@ export async function captureReviewCandidates(input: ComposedReviewInputs) {
   const base = await verify(input.base);
   const baseMetadata = readReviewMetadata(base, "publisher/fixture/a");
   assert.equal(baseMetadata.requiredDigest, null);
-  assert.deepEqual(baseMetadata.contributions, []);
+  assert.equal(baseMetadata.encodedContributions, "[]");
   const candidates: CapturedReviewCandidate[] = [];
   for (const [generationId, request, configuredSettings] of [
     ["review-A", input.initial, undefined], ["review-B", input.replacement, replacementSettings],
@@ -52,7 +54,7 @@ export async function captureReviewCandidates(input: ComposedReviewInputs) {
     // of this private closure identity and is captured before any suspension.
     const closureId = configuredSettings === undefined ? artifact.facts.digest
       : `${artifact.facts.digest}/review-limit/${configuredSettings.limit}`;
-    candidates.push(Object.freeze({ artifact, contributions: metadata.contributions, configuredSettings,
+    candidates.push(Object.freeze({ artifact, encodedContributions: metadata.encodedContributions, configuredSettings,
       description: Object.freeze({ generationId,
         closureId, contract: reviewInvocationContract,
         profile: "cooperative-operation-v1" as const }) }));
@@ -74,9 +76,7 @@ export function selectCandidate(candidates: readonly CapturedReviewCandidate[], 
 
 function admitReviewCandidate(selected: CapturedReviewCandidate): { readonly ok: true; readonly settings: ReviewSettings }
   | { readonly ok: false; readonly reason: string } {
-  const encoded = JSON.stringify(selected.contributions);
-  if (encoded === undefined) return { ok: false, reason: "invalid-candidate-envelope" };
-  const result = qualifyCandidate(encoded, points);
+  const result = qualifyCandidate(selected.encodedContributions, points);
   if (!result.ok) return { ok: false, reason: result.reason };
   const rule = result.selected.find(value => value.id === "document/title-length");
   const quota = result.selected.find(value => value.id === "account/review-budget");

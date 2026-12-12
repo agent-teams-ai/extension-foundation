@@ -5,7 +5,7 @@ import { defineContract } from "@get-modular/assembly";
 import type { PreparationContext } from "live-module-updates";
 import type { ReviewPlugin } from "../../tests/fixtures/packaged-artifact/review-contract.js";
 import type { CapturedReviewCandidate } from "./contracts.js";
-import type { ReviewEnvironment } from "./native-resource.js";
+import type { ReviewEnvironment, ScopedReviewEnvironment } from "./native-resource.js";
 import { createReviewPreparation } from "./preparation.js";
 import { prepareReviewGraph } from "./review.module.js";
 
@@ -18,12 +18,14 @@ export async function observePreparationControls(input: {
   readonly initializerProbe: { evaluations: number; effects: number };
 }) {
   const directory = await mkdtemp(join(input.environment.directory, "preparation-controls-"));
-  const environment: ReviewEnvironment = { ...input.environment, directory, records: [], mayEvaluate: () => false };
+  const environment: ScopedReviewEnvironment = { ...input.environment, domainId: input.context.domainId,
+    directory, records: [], mayEvaluate: () => false };
   const preparation = createReviewPreparation([input.initial], environment);
   const before = { ...input.witness };
   const beforeInitializer = { ...input.initializerProbe };
   try {
-    for (const spec of [{ id: "document/unselected-review", revision: 1 }, { id: "document/review-rule", revision: 2 }]) {
+    for (const spec of [{ id: "document/unselected-review", revision: 2 },
+      { id: "document/review-rule", revision: 1 }, { id: "document/review-rule", revision: 3 }]) {
       const capability = defineContract<ReviewPlugin>()(spec);
       await assert.rejects(prepareReviewGraph(input.initial, environment, capability), /unsupported-review-capability-profile/u);
       assert.equal(environment.records.length, 0);

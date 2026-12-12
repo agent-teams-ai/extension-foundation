@@ -12,6 +12,91 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Current plugin work and evidence
 
+### Integration contract hardening, 2026-12-12
+
+**Current owner follow-through:** examine the remaining contract and integration
+choices that could force many future plugin authors or consuming projects to
+refactor. Compare current industry evidence, including OpenClaw, against the
+existing owners and executed examples. The owner permits deliberate breaking
+changes before adoption. Extend the existing author route and realistic TEST
+Hosts only for a demonstrated missing invariant; real-product integration,
+public release and a new generic SDK remain outside this increment.
+
+The preceding authoring increment is delivered in
+[PR #93](https://github.com/agent-teams-ai/extension-foundation/pull/93), main
+`37f2405b15c5eeae7a8d27f8868eceb7bc0765e0`. Its successful source-hidden author,
+signed installed journey and final-main qualification remain valid evidence
+for that source. This follow-through does not reopen or relabel those results.
+
+The [integration evolution research](../research/plugin-author-contracts-and-independent-development.md#integration-evolution-follow-through-2026-12-12)
+owns the confirmed experiments, credible alternatives, pinned industry sources,
+independent version matrix and migration. [Draft PR #94](https://github.com/agent-teams-ai/extension-foundation/pull/94)
+contains the implementation and delivery evidence.
+
+| Boundary | Confirmed old behavior and selected correction | Reviewable exit |
+| --- | --- | --- |
+| Callable semantics | A strict valid author passed the current 14 cases yet behaved differently under two Host receivers. Declare `this: void` for functions/callbacks and make the existing Host/oracle calls unbound | Plain functions, closures and bound methods pass; explicit receiver requirements and implicit receiver-sensitive behavior refuse. Keep 14 meaningful cases, strengthen callback observations |
+| Admitted input | Changing the caller's DTO changed an already held result and could convert a read into a publication request. Capture the two scalar fields synchronously at the existing ModuleEntry | Immediate and held mutations preserve the admitted title/read intent while actual receiver authority remains live |
+| Captured settings | A mutable parsed contribution changed repeated admission under the same digest/closure. Retain encoded contributions as an immutable string | Initial signed default 80 remains stable without a masking Host override; explicit configured replacement still selects limit 5 |
+| Physical resource identity | Different domains sharing a parent and local generation ID collided on actual exclusive open. Include the authoritative preparation domain and generation in the existing native key | Same generation, same parent, two domains and independent useful settings; closing one preserves the other, actual capacity/FD cleanup and borrowed sibling |
+| Industry applicability | OpenClaw separates API/support/data migration; VS Code distinguishes direct local API from remote communication; Fastify provides the counterexample of explicitly bound methods | Preserve independent versions, declared ownership/placement and unchanged consumer/provider compatibility evidence. No new general SDK, RPC or lifecycle owner |
+
+The selected successor separately changes executable ABI to
+`document/review-rule@2` / `document-review-v2`, GM Review to revision 2 and
+LMU facade `fixture/review-invocation` to revision `"2"`. The latter changes for
+input ownership, not by numerical derivation from another boundary. EF carrier,
+point/payload schemas and kit format stay unchanged. A genuinely signed ABI1
+control first verifies successfully, then refuses at the new binding before
+authorization or execution of that artifact. Historical archives remain fixed.
+
+Two independent technical source reviews found no remaining critical/major
+issues in the joined correction; the small configuration-only successor also
+passed independent review. The exact source
+`fca1ca98c335815883874b043fb17fff5807613e` passed hosted signed package
+qualification on both selected runtimes in run `49017677530`, including the
+ordinary relocated author. Its delivered kit is byte-identical to the local
+qualified archive, SHA-256
+`8f3f587f6da163dc08ce7f71688dced3e0097595dfc00568435df8d3a87f34b2`.
+The independent R4 consumer also passed with unchanged R3 author source and the
+producer checkout unavailable; a strictly typed receiver-dependent author was
+refused by the signed semantic oracle. R4's initial missing-store failure was
+resolved through ordinary consumer pnpm configuration, without changing the kit.
+Final authenticated admission, reviewed head, protected delivery and
+resulting-main checks are recorded in PR #94 and the research ledger.
+Documentation review also exposed a narrower missing proof: earlier updates
+changed configuration and executable together. One existing history transition
+now keeps the same artifact with a new setting; the signed campaign passed its
+useful result and original receipt through the unchanged 16-step history and
+subsequent restart. Restart restores final A with limit 20 and retains the
+intermediate configuration-only receipt. This exercises the existing model
+without adding a mechanism.
+
+One integration owner controls this plan, research, guides, shared profiles,
+inventories and delivery. Read-only reviewers investigate independent seams;
+implementation lanes receive disjoint paths after the evidence selects a fix.
+Get Modular remains the composition owner. LMU remains the update owner. The
+current LMU main is `b4441cd67d880b88e7acb9ca39287413305c9978`; its delivered
+private 0.3 contract is reference evidence, while this EF consumer retains its
+already qualified 0.2 archive until an explicit dependency upgrade is selected.
+
+No new production package or shared core mechanism is introduced. The initial
+estimate was 40–120 changed integration/example lines, 100–240 qualification
+lines and 120–220 documentation lines, at confidence 5/10. The confirmed scope
+is approximately 335 changed TEST contract/Host/check lines across 21 existing
+source files, plus the existing guide/research/plan and required admission
+metadata. Estimate confidence is now 7/10; direction and expected reliability
+within the selected profile are 9/10, complexity 3/10. The 1–3 focused
+engineer-day planning range includes integration/review, not an extra mechanism
+or a promised completion time. Actual execution records supersede estimates.
+
+Acceptance: source-backed dispositions for each costly boundary, a consistent
+ordinary author contract, meaningful rejecting controls for any selected fix,
+existing packed/installed qualification on the exact source, independent final
+review and protected delivery with resulting-main checks. Preserve historical
+archives and accepted ADRs. A stronger future state, stream, isolation, UI or
+publication profile keeps its own owner and qualification rather than becoming
+an implicit promise of this change.
+
 ### Author contract and independent development, 2026-12-12
 
 **Current owner assignment:** deepen and implement the pre-adoption author

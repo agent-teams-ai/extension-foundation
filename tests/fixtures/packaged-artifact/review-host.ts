@@ -14,6 +14,7 @@ export interface ReviewInputs {
   readonly alternateBase: SignedInput;
   readonly baseWithRule: SignedInput;
   readonly extension: SignedInput;
+  readonly previousAbi: SignedInput;
   readonly incompatibleContract: SignedInput;
   readonly ambiguousMetadata: SignedInput;
   readonly multipleRules: SignedInput;
@@ -120,7 +121,12 @@ export async function observeReview(input: ReviewInputs) {
     const format = formatAvailable ? (finding: string) => `[format] ${finding}` : undefined;
     const capabilityOmissions = formatAvailable ? [] : ["document/format"];
     const evaluated = await evaluate(candidate);
-    return { value: evaluated.value, review: evaluated.value[reviewBinding.export], admitQueue: evaluated.value[quotaBinding.export],
+    const review = evaluated.value[reviewBinding.export];
+    const admitQueue = evaluated.value[quotaBinding.export];
+    const publishFinding = evaluated.value.publishFinding;
+    return { review: (...args: Parameters<ReviewPlugin["review"]>) => review(...args),
+      admitQueue: (...args: Parameters<QuotaPlugin["admitQueue"]>) => admitQueue(...args),
+      publishFinding: (...args: Parameters<ReviewPlugin["publishFinding"]>) => publishFinding(...args),
       effective, quota: quota.payload, omitted: selected.omitted, format, capabilityOmissions,
       bindings: [reviewBinding, quotaBinding], digest: candidate.facts.digest };
   }
@@ -128,7 +134,8 @@ export async function observeReview(input: ReviewInputs) {
   const unrelated = await verify(input.unrelated);
   assert.equal(metadata(unrelated, "publisher/fixture/d").requiredDigest, null);
   const independent = await evaluate(unrelated);
-  const unrelatedBefore = independent.value.review("123456789", { limit: 5 });
+  const independentReview = independent.value.review;
+  const unrelatedBefore = independentReview("123456789", { limit: 5 });
   assert.equal(unrelatedBefore, "unrelated control");
   assert.deepEqual(witness, { evaluations: 1, effects: 0 }, "The actual module evaluation probe is live");
   assert.deepEqual(initializerProbe, { evaluations: 1, effects: 0 }, "The reference initializer probe is live");
@@ -142,10 +149,14 @@ export async function observeReview(input: ReviewInputs) {
     assert.deepEqual(initializerProbe, { evaluations: 1, effects: 0 }, "Refusal cannot run the reference initializer");
   };
   const refusal = (code: string) => (error: unknown) => error instanceof ArtifactError && error.code === code;
+  const previousAbi = await verify(input.previousAbi);
+  assert.deepEqual({ contract: previousAbi.facts.contract, revision: previousAbi.facts.revision, loader: previousAbi.facts.loader },
+    { contract: "document/review-rule", revision: 1, loader: "document-review-v1" });
+  await rejection(evaluate(previousAbi), refusal("artifact.binding"));
   await rejection(admit(input.base, { ...input.extension, signatureBytes: input.base.signatureBytes }, false), refusal("artifact.signature"));
   await rejection(admit(input.base, { ...input.extension, digest: `sha256:${"0".repeat(64)}` }, false), refusal("artifact.transport"));
   await rejection(admit(input.base, { ...input.extension,
-    expected: { ...input.extension.expected, revision: 2 } }, false), refusal("artifact.identity"));
+    expected: { ...input.extension.expected, revision: 1 } }, false), refusal("artifact.identity"));
   await rejection(admit(input.base, input.incompatibleContract, false), /unsupported-required-revision/u);
   await rejection(admit(input.base, input.ambiguousMetadata, false), /ambiguous-fixture-metadata/u);
   await rejection(admit(input.base, input.multipleRules, false), /unsupported-review-rule-profile/u);
@@ -213,17 +224,17 @@ export async function observeReview(input: ReviewInputs) {
     witness.effects++;
     return true;
   };
-  assert.equal(configured.value.publishFinding(finding, receive), false, "A's grant cannot authorize B");
+  assert.equal(configured.publishFinding(finding, receive), false, "A's grant cannot authorize B");
   assert.deepEqual(writes, []);
   effectiveGrants.add("publisher/fixture/b");
-  assert.equal(configured.value.publishFinding(finding, receive), true);
+  assert.equal(configured.publishFinding(finding, receive), true);
   effectiveGrants.delete("publisher/fixture/b");
-  assert.equal(configured.value.publishFinding(finding, receive), false);
+  assert.equal(configured.publishFinding(finding, receive), false);
   effectiveGrants.add("publisher/fixture/b");
   generation++;
-  assert.equal(configured.value.publishFinding(finding, receive), false);
+  assert.equal(configured.publishFinding(finding, receive), false);
   assert.deepEqual(writes, [finding]);
-  assert.equal(independent.value.review("123456789", { limit: 5 }), unrelatedBefore);
+  assert.equal(independentReview("123456789", { limit: 5 }), unrelatedBefore);
   assert.equal(evaluationRequests - initialEvaluations, 5);
   assert.deepEqual(witness, { evaluations: 6, effects: 1 });
   return { finding, quota: quotaResult, omitted: admitted.omitted, optionalOmissions: optional.omitted,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createReviewAuthority } from "./authority.js";
-import { captureReviewCandidates, reviewCompatibility } from "./candidate.js";
+import { captureReviewCandidates, reviewCompatibility, reviewConfiguration } from "./candidate.js";
 import { reviewDomain, type ComposedReviewInputs } from "./contracts.js";
 import { invocationBarriers } from "./controls.js";
 import { constructReviewRuntime, type ReviewRuntime } from "./initial-owner.js";
@@ -29,6 +29,17 @@ export async function observeComposedReview(input: ComposedReviewInputs) {
   let runtime: ReviewRuntime | undefined;
   try {
     const candidates = await captureReviewCandidates(input);
+    assert.equal(candidates.initial.configuredSettings, undefined, "A Host override must not hide metadata ownership failures");
+    const parsedCopy: unknown = JSON.parse(candidates.initial.encodedContributions);
+    assert.ok(Array.isArray(parsedCopy));
+    const callerRule = parsedCopy.find((value: unknown): value is { readonly id: string; readonly payload: { limit: number } } =>
+      value !== null && typeof value === "object" && "id" in value && value.id === "document/title-length" &&
+      "payload" in value && value.payload !== null && typeof value.payload === "object" &&
+      "limit" in value.payload && typeof value.payload.limit === "number");
+    assert.ok(callerRule);
+    callerRule.payload.limit = 1;
+    assert.deepEqual(reviewConfiguration(candidates.initial), { limit: 80 },
+      "Changing a parsed caller copy cannot rewrite the captured signed default under its unchanged closure");
     assert.deepEqual(witness, { evaluations: 0, effects: 0 }, "Artifact capture and signed metadata preflight are inert");
     assert.deepEqual(initializerProbe, { evaluations: 0, effects: 0 }, "Reference initializer probes stay inert during capture");
     const siblingPath = join(directory, "borrowed-sibling.txt");

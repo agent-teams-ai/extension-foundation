@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { contributions } from "../fixtures/packaged-artifact/review-declarations.ts";
-import { admitQueue, review } from "../fixtures/packaged-artifact/review-author.ts";
-import { quotaSettings, reviewSettings, type QuotaSettings, type ReviewSettings } from "../fixtures/packaged-artifact/review-contract.ts";
+import { admitQueue, publishFinding, review } from "../fixtures/packaged-artifact/review-author.ts";
+import { quotaSettings, reviewSettings, type QuotaPlugin, type QuotaSettings, type ReviewPlugin, type ReviewSettings } from "../fixtures/packaged-artifact/review-contract.ts";
+import { checkReviewContract, ReviewContractCaseError } from "../fixtures/packaged-artifact/review-conformance.ts";
 import { qualifyCandidate, type FixturePoint } from "./candidate-envelope-v2.ts";
 
 type Payload = ReviewSettings | QuotaSettings;
@@ -61,4 +62,58 @@ test("point operation admission precedes both semantic owners and optional absen
   assert.deepEqual(optional.omitted, [{ id: "future/panel", reason: "unknown-point" }]);
   assert.deepEqual(check([document, { ...future, required: true }, quota]),
     { ok: false, reason: "unknown-required-point" });
+});
+
+test("ordinary receiver-free calls retain bound-class and closure author ergonomics", () => {
+  class Author {
+    readonly prefix = "";
+    review(this: Author, title: string, settings: ReviewSettings, format?: Parameters<ReviewPlugin["review"]>[2]) {
+      return review(this.prefix + title, settings, format);
+    }
+  }
+  const author = new Author();
+  for (const implementation of [author.review.bind(author),
+    (title: string, settings: ReviewSettings, format?: Parameters<ReviewPlugin["review"]>[2]) => author.review(title, settings, format)]) {
+    assert.equal(checkReviewContract({ review: implementation, publishFinding, admitQueue }).cases.length, 14);
+  }
+  const callbacks = {
+    prefix: "[bound] ", accepted: true,
+    format(this: { prefix: string }, finding: string) { return this.prefix + finding; },
+    receive(this: { accepted: boolean }, _finding: string) { return this.accepted; },
+  };
+  assert.equal(review("123456", { limit: 5 }, callbacks.format.bind(callbacks)), "[bound] Title length 6 exceeds 5");
+  assert.equal(publishFinding("finding", callbacks.receive.bind(callbacks)), true);
+});
+
+test("the semantic oracle rejects receiver-dependent methods accepted by structural assignment", () => {
+  // Inferred object-method receivers are not represented by a TypeScript this parameter.
+  const dependentReview = { prefix: "", publishFinding, admitQueue,
+    review(title: string, settings: ReviewSettings, format?: Parameters<ReviewPlugin["review"]>[2]) {
+      return review(this.prefix + title, settings, format);
+    } };
+  const dependentPublish = { accepted: true, review, admitQueue,
+    publishFinding(finding: string, receive: Parameters<ReviewPlugin["publishFinding"]>[1]) {
+      return this.accepted && publishFinding(finding, receive);
+    } };
+  const dependentQuota = { enabled: true, review, publishFinding,
+    admitQueue(queue: string, occupied: number, settings: QuotaSettings) {
+      return { ...admitQueue(queue, occupied, settings), allowed: this.enabled && admitQueue(queue, occupied, settings).allowed };
+    } };
+  for (const [value, contractCase] of [[dependentReview, "empty-title"], [dependentPublish, "receiver-allow-once"],
+    [dependentQuota, "quota-allowed"]] as const) {
+    assert.throws(() => checkReviewContract(value), error => error instanceof ReviewContractCaseError && error.contractCase === contractCase);
+  }
+});
+
+test("the semantic oracle observes a supplied formatter or finding receiver context", () => {
+  const wrongFormatter: ReviewPlugin & QuotaPlugin = { publishFinding, admitQueue,
+    review: (title, settings, format) => review(title, settings, format === undefined ? undefined
+      : finding => Reflect.apply(format, { unpromised: true }, [finding]) as string),
+  };
+  const wrongReceiver: ReviewPlugin & QuotaPlugin = { review, admitQueue,
+    publishFinding: (finding, receive) => Reflect.apply(receive, { unpromised: true }, [finding]) as boolean,
+  };
+  for (const [value, contractCase] of [[wrongFormatter, "formatter-once-with-finding"], [wrongReceiver, "receiver-allow-once"]] as const) {
+    assert.throws(() => checkReviewContract(value), error => error instanceof ReviewContractCaseError && error.contractCase === contractCase);
+  }
 });

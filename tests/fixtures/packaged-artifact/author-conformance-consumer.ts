@@ -4,6 +4,7 @@ import { createNodeArtifactVerifier, type NodeArtifactTools } from "@extension-f
 import type { SignedInput } from "./consumer.js";
 import type { QuotaPlugin, ReviewPlugin } from "./review-contract.js";
 import { checkReviewContract } from "./review-conformance.js";
+import { reviewArtifactBinding } from "./review-contributions.js";
 
 const plugin = (value: unknown): value is ReviewPlugin & QuotaPlugin =>
   value !== null && typeof value === "object" && !Array.isArray(value) &&
@@ -39,8 +40,8 @@ async function observeSignedAuthors(input: Parameters<typeof observeAuthors>[0],
     for (const [name, signed] of [["initial", input.initial], ["replacement", input.replacement]] as const) {
       const { signatureBytes, ...request } = signed;
       assert.equal(request.expected.contract, "document/review-rule");
-      assert.equal(request.expected.revision, 1);
-      assert.equal(request.expected.loader, "document-review-v1");
+      assert.equal(request.expected.revision, 2);
+      assert.equal(request.expected.loader, "document-review-v2");
       const artifact = await verifier.verify({ ...request, signatureBundle: Uint8Array.from(signatureBytes) });
       assert.equal(artifact.facts.digest, request.digest);
       assert.equal(artifact.facts.publisherKeyDigest, request.trustedPublisher.keyDigest);
@@ -60,7 +61,7 @@ async function observeSignedAuthors(input: Parameters<typeof observeAuthors>[0],
     for (const { name, request, artifact, moduleDigest } of captured) {
       let authorityCalls = 0;
       const evaluated = await artifact.evaluate({
-        contract: "document/review-rule", revision: 1, loader: "document-review-v1",
+        ...reviewArtifactBinding,
         authorize: facts => {
           authorityCalls++;
           return facts.digest === request.digest && facts.publisher === request.trustedPublisher.id &&
