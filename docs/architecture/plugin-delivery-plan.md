@@ -12,6 +12,64 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Current plugin work and evidence
 
+### Owner callbacks and explicit optional providers, 2026-12-12
+
+**Current assignment:** review the implementation again before many independent
+modules and features adopt it; fix material integration defects, including
+deliberate breaking changes. The baseline is the completed
+[PR #94](https://github.com/agent-teams-ai/extension-foundation/pull/94), main
+`d18447e543f611a57671cc27c827b5fdc0917f5e`. Its six successful resulting-main
+workflows remain evidence for that source. The later closed-PR identity event
+is a retained refusal, not a failed main or permission to alter the guard.
+
+Three independent read-only reviews covered production composition, the
+existing GM/LMU Host and the external author route. The last two found no new
+material defect. Preserve their supported finite profiles and existing evidence;
+do not expand this delivery into a general Host, arbitrary-scale benchmark,
+public publication or product integration. The
+[callback and provider research](../research/plugin-author-contracts-and-independent-development.md#owner-callback-and-optional-provider-review-2026-12-12)
+records the reproduced callback failure, planner observations, alternatives,
+counterevidence and compatibility choices.
+
+| Owned boundary | Selected correction | Required observable result |
+| --- | --- | --- |
+| Core trusted predicates | Declare and invoke receiver-free validators in both existing matchers; retain captured callback references | A regular predicate observes no supplied receiver; closures and explicitly bound methods retain their settings; declared receiver dependence fails installed strict compilation |
+| Artifact planner optional routing | An explicit peer binding chooses the only optional route; Host inventory is used only without a peer binding | Selected peer wins over a same-name Host capability; missing or incompatible peer never silently falls back or installs another provider |
+| Optional result identity | Distinguish Host and plugin sources with a frozen tagged provider object | A plugin literally named `Host` stays distinct from the Host, and output mutation cannot contradict canonical bytes |
+| Policy compatibility | Advance planner policy and adapter to v2; preserve manifest, solver and capability contracts | Old input and prior-lock policies refuse before solving; callers explicitly replan and authorize any existing rebind delta |
+
+One integration owner edits this plan, research, package guides, shared policy
+assertions and admission records. The core lane owns its three production
+files, the existing type controls and installed receiver consumer. The planner
+lane owns its model/adapter and existing common installed Node/Chromium corpus.
+Reuse the real PubGrub WASM, SemVer 7.8.5, existing core archive installation,
+signed catalog-to-artifact journey and unchanged author/Host campaigns. GM and
+LMU mechanisms and dependency pins remain with their current owners.
+
+Execution order: publish this plan in one Draft PR; implement the two disjoint
+lanes; run focused strict and installed checks; review the complete diff and
+fix material findings; run the existing source-bound producer; adopt only its
+genuine five-package evidence; verify all applicable checks on the final head;
+merge through the existing owner route and verify resulting main. Queued,
+skipped, failed and completed checks retain their distinct meanings.
+
+Initial incremental estimate: 20–80 production lines, 150–300 test/fixture lines
+and 100–180 documentation lines, excluding generated artifacts, dependencies
+and refreshed evidence. Complexity 3/10, expected reliability for this finite
+profile 9/10, direction confidence 9/10 and estimate confidence 7/10; allow
+1–3 focused engineer-days including qualification/review, not a delivery promise.
+The highest-risk unknown is whether optional precedence hides a permitted route
+change; exact provider, canonical policy and allowed-rebind controls are the
+falsifiers. Delivery records replace estimates with observed results.
+
+Migration removes dependence on a supplied predicate receiver and explicitly
+replans v1 planner input/locks under v2. Do not rewrite retained v1 evidence or
+relabel a persisted lock. These changes do not alter contribution carrier,
+point/payload revisions, executable Review ABI or the LMU facade. Rollback uses
+the previous complete qualified private artifact cohort; mixing old planner
+policy with new results is not supported. Readiness remains limited to the
+named library and TEST profiles until their separate public/product gates pass.
+
 ### Integration contract hardening, 2026-12-12
 
 **Current owner follow-through:** examine the remaining contract and integration

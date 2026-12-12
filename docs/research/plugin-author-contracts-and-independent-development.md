@@ -690,3 +690,112 @@ the contract surface without reducing a demonstrated integration risk.
 | I5: independent source-hidden consumer | R4 used unchanged independently authored R3 sources against the actual new kit, with the producer checkout unavailable. Both original-project strict closures contained only 69 standard-library files, one installed contract declaration and two author files. The ordinary author passed signed semantics and installed A-to-B/retained-work/disable/remove/fresh-process restart; an inferred receiver-dependent method strictly compiled but failed the signed `ascii-over-limit` case with no success archive/receipt. Hosted artifact `16634414694` contains the byte-identical kit `8f3f587f6da163dc08ce7f71688dced3e0097595dfc00568435df8d3a87f34b2` |
 | I6: environment failures and limits | R4's initial fresh install ended by `SIGKILL`; its cause is not established. A subsequent early CLI failure was traced to an unavailable default pnpm store in the restricted namespace; official consumer configuration fixed both original offline install calls and the unchanged CLI. These were retained failures, not successful qualifications. The first local Docs gate passed structural/quality checks and 8/9 cases but one child terminated without a normal status. One diagnostic replay preserved the original checks and recorded a different child ending by `SIGKILL` after 7.159 seconds, before its 120-second timeout; a later local structural invocation also exited 137. Who sent the signals is unknown. The exact-source full hosted Docs gate passed. No timeout, assertion, kit bytes or source was weakened to obtain these results |
 | I7: final delivery | [PR #94](https://github.com/agent-teams-ai/extension-foundation/pull/94) records the final authenticated package-admission result, reviewed metadata head, applicable final-head checks, protected merge and resulting-main verification. Technical agent reviews do not constitute an independent human GitHub APPROVED |
+
+## Owner callback and optional provider review, 2026-12-12
+
+The owner requested another implementation review before widespread module and
+feature adoption, allowing breaking corrections. The
+[current bounded delivery](../architecture/plugin-delivery-plan.md#owner-callbacks-and-explicit-optional-providers-2026-12-12)
+owns this work. Baseline EF is
+`d18447e543f611a57671cc27c827b5fdc0917f5e`, the merged PR #94 tree. Three
+independent technical agents inspected production composition, resource/update
+ownership and the external author route. Their source reviews are not new E2E
+or human GitHub approval.
+
+### Observations and counterevidence
+
+The public [owner predicate contract](https://github.com/agent-teams-ai/extension-foundation/blob/d18447e543f611a57671cc27c827b5fdc0917f5e/packages/core/src/features/contributions/contracts.ts)
+does not specify a receiver. Both existing matchers capture declared fields
+and invoke the predicate as a method of that partial copy. An ordinary owner
+object with an additional `minimum` setting accepts `{ value: 8 }` directly,
+but both production matchers refuse the same payload because the copied
+receiver lacks the setting. The native Node 24.24.0 source probe reproduced
+`invalid-contribution-payload`; an explicitly bound method succeeded. Node
+type stripping is not strict compilation; the installed TypeScript control
+is an outstanding implementation exit at this planning checkpoint.
+
+The current [optional calculation](https://github.com/agent-teams-ai/extension-foundation/blob/d18447e543f611a57671cc27c827b5fdc0917f5e/packages/artifact-planner/src/features/artifact-planning/planner.ts)
+checks the Host before the explicit peer map. A same-name Host capability can
+therefore mask the caller's selected provider, including when the Host version
+is incompatible and the peer version is compatible. This is an implicit
+selection rule, not a proved violation of an accepted Host-first rule: ADR-0017
+does not prescribe that precedence. The existing operations design is advisory
+and must not be described as a superseding accepted ADR.
+
+The same result uses the string `Host` for a Host provider, while release
+identities permit a plugin literally named `Host`. Tagging the output removes
+that collision without reserving another otherwise valid plugin identity.
+The common installed corpus must demonstrate these observations with the real
+WASM before claiming completed planner qualification.
+
+Positive review evidence limits the change. The core already snapshots inert
+metadata, keeps explicit revisions and refuses malformed supported payloads.
+Catalog routing already chooses one authority and snapshots caller queries.
+The existing Host covers domain-scoped native resources, retained work, capacity,
+cleanup debt, same-artifact configuration and orderly restart. The author kit
+already supports independent multi-file development without producer source.
+No additional generic runtime, resolver or SDK defect was demonstrated.
+
+### Narrow decisions and alternatives
+
+P is incremental production/integration LOC and T is tests/fixtures, excluding
+docs, generated output and evidence refresh. U/N/C denote direction confidence,
+expected reliability for the selected profile and maintenance complexity out
+of ten. Estimates are judgments, not measured availability.
+
+| Decision and credible option | Benefit and counterargument | Estimate and disposition |
+| --- | --- | --- |
+| Receiver-free trusted predicate | Ordinary functions and closures have portable behavior; explicit binding remains available. Inferred object methods can still depend on `this` despite structural assignability | P=5–12, T=55–100, 0.25–0.75 day; U=9, N=9, C=2. Selected; test both runtime calls and declared receiver requirements |
+| Bind every predicate to the original owner | Preserves implicit methods, but retains mutable owner objects outside the captured contract and introduces hidden lifetime/state semantics | P=5–15, T=65–110, 0.5–1 day; U=5, N=7, C=4. Rejected for this pure predicate boundary |
+| Explicit peer map chooses the optional route | Reuses existing selection and rebind authority; same-name Host availability cannot silently change it. A missing selected peer remains absence | P=15–40, T=80–150, 0.5–1.5 days; U=9, N=9, C=3. Selected; no fallback and no installation |
+| Refuse any Host/selected-peer overlap | Conservative but rejects ordinary coexistence even when the caller explicitly selected one provider | P=10–25, T=65–110, 0.5–1 day; U=6, N=8, C=3. Rejected; explicit intent already resolves the source |
+| Add a separate optional input source selector | Could express future per-consumer routing, but duplicates the existing single capability-to-provider choice and adds conflict rules | P=70–140, T=130–230, 1–2.5 days; U=5, N=8, C=6. Deferred until a concrete per-consumer requirement |
+| Tag the existing provider output | Distinguishes Host from any valid plugin identity and gives consumers a direct branch; nested object must be frozen | P=8–20, T=20–45, 0.25–0.5 day; U=9, N=9, C=2. Selected as part of v2, not another input selector |
+| Reserve plugin identity `Host` | Keeps the old output shape but narrows otherwise opaque identities merely to preserve an internal sentinel | P=3–10, T=15–35, 0.25 day; U=5, N=8, C=2. Rejected; explicit result identity is clearer |
+
+The receiver decision has two meaningful alternatives; a third abstraction
+would add no useful choice. Estimates overlap and must not be summed as
+independent work. One production core owner and one planner owner remain.
+
+### Compatibility and falsifying cases
+
+Core predicates declare `this: void`; both APIs invoke an extracted function.
+Closures and deliberately bound class methods retain their own configuration.
+Explicit receiver requirements fail strict installed declarations, but the
+compiler is not claimed to detect every inferred receiver dependency. Carrier,
+point and payload revisions keep their meanings. The selected private artifact
+and migration note identify this owner-callback change.
+
+Planner policy becomes `extension.artifact-planning/v2`, with adapter
+`extension-artifact-planner-v2`. Manifest schema, SemVer and Rust solver stay
+unchanged. A result provider is a frozen `{ kind: "host" }` or
+`{ kind: "plugin", id }`; absent capabilities omit the provider. Callers must
+explicitly rebuild v2 input from current owner facts and review its result;
+changing the policy label on a retained v1 lock is not migration. Both old
+input and old prior-lock policies refuse before the solver.
+
+An explicit mapping uses only its selected plugin, including one already in
+the required artifact closure. It never installs an optional peer. Without a
+mapping, only Host inventory is inspected; unrelated selected providers are
+not discovered automatically. Compatible, incompatible, absent and denied
+remain distinct. A known incompatible route cannot fall back to a compatible
+Host. Availability still conveys no execution grant.
+
+Reuse the common installed Node/Chromium corpus for exact provider precedence,
+missing/unselected peer, missing capability, incompatible peer, denied route,
+plugin named `Host`, frozen provider output and P-to-Q/map-removal rebind
+authorization. Independently assert policy/adapter literals and pre-solver
+refusal of retired/future policies. Use the existing clean core consumer route
+for undefined receiver, closure/bound method and captured callback preservation.
+Then run the signed catalog/planner/artifact join and unchanged author/Host
+campaigns before adopting their source-bound package evidence.
+
+### Current review and execution ledger
+
+| Step | Evidence and status |
+| --- | --- |
+| C0: baseline | PR #94 merged tree and resulting-main workflows verified; closed-PR identity refusal remains separately recorded |
+| C1: independent source reviews | Three bounded reviews completed; one core callback failure reproduced, optional precedence/output ambiguity confirmed from source; no new Host or author-route defect |
+| C2: decision critique | Independent review supports receiver-free callbacks, explicit optional route and tagged output; requires nested freeze, no fallback, rebind controls and v2 policy refusal |
+| C3: implementation and installed qualification | Pending at the initial plan checkpoint; no new runtime or scale result claimed |
+| C4: final review and delivery | Pending exact-source evidence, authenticated admission, final-head checks, merge and resulting-main verification |
