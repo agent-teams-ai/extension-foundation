@@ -4,6 +4,8 @@
 
 `@extension-foundation/node-artifact` verifies an immutable OCI artifact and
 evaluates its captured JavaScript bundle through a Host-owned typed binding.
+A separate Wasm verifier returns one inert captured executable to an explicit
+consumer-owned native executor.
 It is a private `0.0.0` package; npm publication is deferred. Package admission
 and the initial profile belong to
 [ADR-0016](../../docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md).
@@ -168,6 +170,48 @@ repository gates remain required. [PR #75](https://github.com/agent-teams-ai/ext
 retains the original implementation and qualification record; current source
 and delivery status follow the plan above. A passing data-transfer witness
 does not establish native custody.
+
+## Verified Wasm capture and native consumer
+
+[ADR-0019](../../docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md)
+extends this existing package with `createWasmArtifactVerifier(options)`.
+Its options and request retain the same protected ORAS/Cosign inputs, publisher
+key pin, signature and immutable OCI identity. The signed target must be
+`wasm32/extism-v1`; Host scope and exact contract/revision/loader are matched.
+The transport/tool implementation remains Linux x64.
+
+The distinct OCI type is
+`application/vnd.extension-foundation.wasm-bundle.v1`. It contains exactly one
+`.wasm` entry, `application/wasm` media, at most 65,536 module bytes and the
+existing empty OCI config. Additional assets or an ESM artifact type refuse.
+The returned `VerifiedWasmArtifact` exposes frozen `facts` with
+`executableProfile: "wasm-module-v1"` and `copyModule()`. Each copy is detached
+from the captured module. The corresponding module descriptor in `facts.files`
+supplies its digest; this differs from the OCI manifest digest in `facts.digest`.
+There is no `evaluate` operation, native launch or implicit grant on this
+capability. Capture verifies the selected signed closure; the executor must
+validate the actual binary and supported ABI before construction.
+
+The mandatory private qualification consumer uses the existing finite
+`node-or-bun` command runner and the pinned
+[native Extism/Wasmtime fixture](../../fixtures/extism-native-profile/README.md).
+Its owner-defined `extism-u32-sum-v1` contract passes two unsigned 32-bit integers
+as eight little-endian bytes and receives an eight-byte unsigned 64-bit sum.
+That example ABI is TEST code, not a new EF operation. The native executor
+compares the supplied module digest against the exact decoded bytes, performs
+closed ABI preflight before construction, applies finite pool/fuel/deadline
+limits and exits after one call. Current authority is checked before launch and
+again at the actual Host effect receiver after compute.
+
+`pnpm qualification:wasm-packed:check` requires the installed native binary and
+fixed corpus through `EF_WASM_EXECUTOR` and `EF_WASM_CORPUS_DIR`, in addition to
+the existing native tools and retained package output directory. The package
+producer runs it on Node 26 and Node 24 over identical package/binary inputs
+before admitting the artifact proof. Useful typed output, incompatible binary,
+initializer refusal, resource exhaustion, current receiver refusal and observed
+process exit are distinct witnesses. The current delivery plan records which
+candidate has completed them; a signature or returned JSON alone establishes
+neither successful native execution nor physical termination.
 
 ## Artifact format
 

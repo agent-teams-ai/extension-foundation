@@ -115,11 +115,21 @@ own loopback OCI registry and disposable signing keys. Choose an owned native
 tools directory and a new empty absolute output directory for each run:
 
 ```sh
-pnpm exec node tests/qualification/artifact/install-native-tools.ts /absolute/native-tools
-EF_ARTIFACT_TOOLS_DIR=/absolute/native-tools \
-EF_QUALIFICATION_ARTIFACT_DIR=/absolute/ef-qualified \
+export EF_ARTIFACT_TOOLS_DIR=/absolute/native-tools
+export EF_QUALIFICATION_ARTIFACT_DIR=/absolute/ef-qualified
+mkdir -p "$EF_QUALIFICATION_ARTIFACT_DIR"
+pnpm exec node tests/qualification/artifact/install-native-tools.ts "$EF_ARTIFACT_TOOLS_DIR"
+pnpm qualification:catalog-packed:check
+pnpm exec node fixtures/pubgrub-wasm-spike/ts/qualify.ts --node-only
 pnpm qualification:artifact-packed:check
 ```
+
+The catalog and Node-only planner producers populate the exact archives consumed
+by the joined artifact campaign. The output directory must initially be empty;
+it is intentionally populated before the artifact command. Leave
+`EF_CATALOG_INPUT_ARCHIVE_DIR` and `EF_PLANNER_INPUT_ARCHIVE` unset for this new
+producer route. The Node-only prerequisite does not replace the workflow's
+required Chromium qualification.
 
 The [native installer](../tests/qualification/artifact/install-native-tools.ts)
 verifies the pinned ORAS, Cosign and Distribution releases. The

@@ -30,9 +30,11 @@ const within = (path: string, root: string): boolean => path === root || path.st
 
 /** Consumer-owned affected-input map, loaded only from the trusted base. */
 export function affectedProfiles(path: string): readonly Profile[] {
-  if (sharedFiles.has(path) || sharedRoots.some(root => within(path, root))) return profiles;
-  // README remains a native input: no unproved packaging/content exclusion.
+  // Native fixture inputs also belong to the mandatory package producer. In
+  // this separate Plugin matrix they retain their actual native execution owner;
+  // the complete fixture (including README) remains selected and source-bound.
   if (within(path, "fixtures/extism-native-profile")) return ["native"];
+  if (sharedFiles.has(path) || sharedRoots.some(root => within(path, root))) return profiles;
   if (within(path, "tests/fixtures/packaged-artifact/electron") ||
       path === "tests/qualification/artifact/electron-host.ts") return ["desktop"];
   if (registryDesktopFiles.has(path)) return ["registry", "desktop"];

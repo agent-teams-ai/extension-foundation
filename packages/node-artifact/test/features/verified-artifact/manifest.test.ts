@@ -124,3 +124,29 @@ test("the layer count and aggregate size are bounded independently", () => {
   refuses({ ...input, layers: [moduleLayer(), ...Array.from({ length: 16 }, (_, index) => asset(index, 1))] });
   refuses({ ...input, layers: [moduleLayer(), asset(1, 4 * 1024 * 1024), asset(2, 4 * 1024 * 1024)] });
 });
+
+test("Wasm capture is a distinct bounded single-module profile, never an ESM asset", () => {
+  const selected = { ...expected, target: "wasm32/extism-v1" };
+  const input = { ...manifest(), artifactType: "application/vnd.extension-foundation.wasm-bundle.v1",
+    annotations: { ...manifest().annotations, "dev.extension-foundation.target": selected.target,
+      "dev.extension-foundation.entry": "entry.wasm" },
+    layers: [{ mediaType: "application/wasm", digest, size: 65_536,
+      annotations: { "org.opencontainers.image.title": "entry.wasm" } }],
+  };
+  const inspect = (value: unknown) => inspectManifest(value, selected, "publisher/example", "wasm-module-v1");
+  const actual = inspect(input);
+  deepEqual(actual.files, [{ path: "entry.wasm", digest, size: 65_536, kind: "module" }]);
+  ok(Object.isFrozen(actual.files) && actual.files.every(Object.isFrozen));
+  for (const value of [
+    { ...input, artifactType: "application/vnd.extension-foundation.esm-bundle.v1" },
+    { ...input, layers: [...input.layers, { mediaType: "application/octet-stream", digest, size: 1,
+      annotations: { "org.opencontainers.image.title": "data.json" } }] },
+    { ...input, layers: input.layers.map(layer => ({ ...layer, size: 65_537 })) },
+    { ...input, layers: input.layers.map(layer => ({ ...layer, mediaType: "application/octet-stream" })) },
+    { ...input, annotations: { ...input.annotations, "dev.extension-foundation.entry": "entry.bin" } },
+  ]) throws(() => inspect(value), (error: unknown) => error instanceof ArtifactError && error.code === "artifact.manifest");
+  throws(() => inspectManifest(input, selected, "publisher/example"),
+    (error: unknown) => error instanceof ArtifactError && error.code === "artifact.manifest");
+  throws(() => inspect({ ...input, annotations: { ...input.annotations, "dev.extension-foundation.scope": "foreign/scope" } }),
+    (error: unknown) => error instanceof ArtifactError && error.code === "artifact.identity");
+});

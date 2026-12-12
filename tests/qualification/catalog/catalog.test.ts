@@ -39,7 +39,8 @@ async function fixture(t: TestContext, authorityId = "authority.primary") {
   };
   bootstrapCatalogCache(source, options.metadataDirectory, root);
   const catalog = (version: number, patch: Partial<CatalogSnapshot> = {}): CatalogSnapshot => ({
-    schemaVersion: 1, authorityId, version, createdAt: new Date(instant - 60_000).toISOString(), expiresAt: expires,
+    schemaVersion: 2, authorityId, version, createdAt: new Date(instant - 60_000).toISOString(), expiresAt: expires,
+    window: { id: "window.qualification", target: "node/fixture", complete: true, plugins: [query] },
     releases: [initialRelease], ...patch,
   });
   const publication = createPublication(catalog(1), keys);
@@ -175,7 +176,7 @@ test("selected-authority expiry, outage, absence and revocation never fall back 
     exact: [{ extensionId: query.extensionId, authorityId: primary.source.authorityId }], namespaces: [], defaultAuthorityId: other.source.authorityId });
   let handoffs = 0;
   const resolve = async () => {
-    const result = await resolveCatalogRelease(router, query, source => readCatalog(source.authorityId === primary.source.authorityId ? primary.options : other.options));
+    const result = await resolveCatalogRelease(router, { ...query, releaseVersion: "1.0.0" }, source => readCatalog(source.authorityId === primary.source.authorityId ? primary.options : other.options));
     handoffs += 1;
     return result;
   };
@@ -233,7 +234,7 @@ test("signed catalog identity, checkpoint, validity and closed schema remain sep
     { name: "foreign checkpoint", catalog: f.catalog(3), reason: "wrong-checkpoint", previous: { ...accepted.checkpoint, authorityId: "authority.other" } },
     { name: "caller clock after catalog expiry", catalog: f.catalog(3), reason: "catalog-not-current", now: () => new Date(Date.parse(f.expires) + 1) },
     { name: "invalid caller clock", catalog: f.catalog(3), reason: "invalid-clock", now: () => new Date(Number.NaN) },
-    { name: "unsupported schema", catalog: f.catalog(3), reason: "invalid-catalog", bytes: Buffer.from(canonicalize({ ...f.catalog(3), schemaVersion: 2 })) },
+    { name: "unsupported schema", catalog: f.catalog(3), reason: "invalid-catalog", bytes: Buffer.from(canonicalize({ ...f.catalog(3), schemaVersion: 3 })) },
     { name: "duplicate identity", catalog: f.catalog(3, { releases: [initialRelease, initialRelease] }), reason: "invalid-catalog" },
     { name: "publisher reference exceeds artifact bound", catalog: f.catalog(3, { releases: [{ ...initialRelease, publisherId: "p".repeat(193) }] }), reason: "invalid-catalog" },
     { name: "oversized target", catalog: f.catalog(3), reason: "catalog-too-large", bytes: Buffer.alloc(65_537, 32) },

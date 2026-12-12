@@ -471,8 +471,14 @@ dependencies = [
 name = "extension-foundation-extism-native-profile-qualification"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "extism",
+ "serde",
+ "serde_json",
+ "sha2",
+ "wasmparser 0.261.0",
  "wasmtime",
+ "wat",
 ]
 
 [[package]]

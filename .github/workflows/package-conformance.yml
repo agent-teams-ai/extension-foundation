@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 20
     env:
       CARGO_BUILD_JOBS: "2"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,6 +31,8 @@ jobs:
           printf 'CARGO_TARGET_DIR=%s/ef-planner-target\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'EF_ARTIFACT_TOOLS_DIR=%s/ef-artifact-tools\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'EF_QUALIFICATION_ARTIFACT_DIR=%s/ef-qualified-packages\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'EF_WASM_EXECUTOR=%s/ef-native-target/debug/ef-wasm-executor\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'EF_WASM_CORPUS_DIR=%s/ef-native-corpus\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .node-version
@@ -68,6 +71,16 @@ jobs:
         run: node tests/qualification/artifact/install-native-tools.ts
       - name: Qualify signed OCI artifact through installed public package
         run: pnpm qualification:artifact-packed:check
+      - name: Build the exact finite native executor and fixed corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.97.0 --profile minimal --no-self-update
+          test "$(rustc +1.97.0 --version | cut -d ' ' -f 2)" = 1.97.0
+          cargo +1.97.0 build --locked --bins --manifest-path fixtures/extism-native-profile/Cargo.toml --target-dir "$RUNNER_TEMP/ef-native-target"
+          "$RUNNER_TEMP/ef-native-target/debug/ef-wasm-corpus" build "$EF_WASM_CORPUS_DIR"
+      - name: Qualify signed captured Wasm through the finite native executor on Node 26
+        run: pnpm qualification:wasm-packed:check
       - name: Select the LMU consumer runtime
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -83,6 +96,7 @@ jobs:
           node fixtures/pubgrub-wasm-spike/ts/qualify.ts --node-only
           node --test packages/node-artifact/qualification/native-process.qualification.ts packages/node-artifact/qualification/staging.qualification.ts
           node tests/qualification/artifact/packed.qualification.ts
+          node tests/qualification/artifact/wasm.qualification.ts
       - name: Require identical tested artifacts across runtimes
         shell: bash
         run: |
@@ -94,6 +108,9 @@ jobs:
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/candidate-author-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/candidate-author-journey-node24.json"
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/catalog-qualification.json" "$EF_QUALIFICATION_ARTIFACT_DIR/catalog-qualification-node24.json"
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/artifact-planner-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/artifact-planner-journey-node24.json"
+          node --input-type=module -e 'import assert from "node:assert/strict"; import { readFileSync } from "node:fs"; const [a,b] = process.argv.slice(1).map(path => JSON.parse(readFileSync(path,"utf8"))); for (const key of ["archiveDigest","nativeExecutableDigest","corpusManifestDigest"]) assert.equal(a[key], b[key]); assert.deepEqual(a.native,b.native);' "$EF_QUALIFICATION_ARTIFACT_DIR/wasm-native-journey.json" "$RUNNER_TEMP/ef-qualified-packages-node24/wasm-native-journey.json"
+          cp "$RUNNER_TEMP/ef-qualified-packages-node24/wasm-native-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/wasm-native-journey-node24.json"
+          cp "$EF_WASM_CORPUS_DIR/corpus.json" "$EF_QUALIFICATION_ARTIFACT_DIR/wasm-corpus.json"
       # Separate reviewed steps prevent candidate/test stdout from impersonating proof output.
       - name: Core conformance proof
         if: github.event_name == 'push'

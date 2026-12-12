@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { arch, platform } from "node:process";
 import test from "node:test";
-import { ArtifactError, createNodeArtifactVerifier, type ArtifactRequest, type NodeArtifactOptions } from "../../../src/features/verified-artifact/index.ts";
+import { ArtifactError, createNodeArtifactVerifier, createWasmArtifactVerifier, type ArtifactRequest, type NodeArtifactOptions } from "../../../src/features/verified-artifact/index.ts";
 
 const options: NodeArtifactOptions = {
   tools: {
@@ -106,5 +106,25 @@ test("oversized signature material is refused before allocating a snapshot", asy
     expected: { target: "node/linux/x64", scope: "fixture/scope", contract: "fixture/contract", revision: 1, loader: "fixture-loader" },
   };
   await rejects(createNodeArtifactVerifier(options).verify(request),
+    (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
+});
+
+test("the Wasm factory preserves the Linux transport boundary and rejects a Node target before IO", async () => {
+  if (platform !== "linux" || arch !== "x64") {
+    throws(() => createWasmArtifactVerifier(options),
+      (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
+    return;
+  }
+  const verifier = createWasmArtifactVerifier(options);
+  ok(Object.isFrozen(verifier));
+  const request: ArtifactRequest = {
+    repository: "example.org/fixture", digest: `sha256:${"0".repeat(64)}`, transport: "https",
+    signatureBundle: Uint8Array.of(1),
+    trustedPublisher: { id: "fixture/publisher", publicKeyPem: "unused", keyDigest: `sha256:${"0".repeat(64)}` },
+    expected: { target: "node/linux/x64", scope: "fixture/scope", contract: "fixture/contract", revision: 1, loader: "fixture-loader" },
+  };
+  await rejects(verifier.verify(request),
+    (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
+  await rejects(createNodeArtifactVerifier(options).verify({ ...request, expected: { ...request.expected, target: "wasm32/extism-v1" } }),
     (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
 });

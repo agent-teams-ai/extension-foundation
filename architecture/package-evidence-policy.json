@@ -6,7 +6,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:5e7f81cc053cb2222ea887744331f94da754aff1a4edd36dfc1d152daaa8ef80",
+      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
       "jobName": "package-conformance",
       "stepName": "Core conformance proof",
       "allowedEvents": [
@@ -40,7 +40,8 @@
           "tests",
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
-          "fixtures/composed-review-consumer"
+          "fixtures/composed-review-consumer",
+          "fixtures/extism-native-profile"
         ],
         "files": [
           "LICENSE",
@@ -92,7 +93,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:5e7f81cc053cb2222ea887744331f94da754aff1a4edd36dfc1d152daaa8ef80",
+      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
       "jobName": "package-conformance",
       "stepName": "Artifact conformance proof",
       "allowedEvents": [
@@ -126,7 +127,8 @@
           "tests",
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
-          "fixtures/composed-review-consumer"
+          "fixtures/composed-review-consumer",
+          "fixtures/extism-native-profile"
         ],
         "files": [
           "LICENSE",
@@ -178,7 +180,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:5e7f81cc053cb2222ea887744331f94da754aff1a4edd36dfc1d152daaa8ef80",
+      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
       "jobName": "package-conformance",
       "stepName": "Catalog conformance proof",
       "allowedEvents": [
@@ -212,7 +214,8 @@
           "tests",
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
-          "fixtures/composed-review-consumer"
+          "fixtures/composed-review-consumer",
+          "fixtures/extism-native-profile"
         ],
         "files": [
           "LICENSE",
@@ -264,7 +267,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:5e7f81cc053cb2222ea887744331f94da754aff1a4edd36dfc1d152daaa8ef80",
+      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
       "jobName": "package-conformance",
       "stepName": "Node catalog conformance proof",
       "allowedEvents": [
@@ -298,7 +301,8 @@
           "tests",
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
-          "fixtures/composed-review-consumer"
+          "fixtures/composed-review-consumer",
+          "fixtures/extism-native-profile"
         ],
         "files": [
           "LICENSE",
@@ -350,7 +354,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:5e7f81cc053cb2222ea887744331f94da754aff1a4edd36dfc1d152daaa8ef80",
+      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
       "jobName": "package-conformance",
       "stepName": "Planner conformance proof",
       "allowedEvents": [
@@ -384,7 +388,8 @@
           "tests",
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
-          "fixtures/composed-review-consumer"
+          "fixtures/composed-review-consumer",
+          "fixtures/extism-native-profile"
         ],
         "files": [
           "LICENSE",

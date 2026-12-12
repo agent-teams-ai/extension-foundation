@@ -2,22 +2,23 @@
 //! No production runtime, supervisor, plugin SDK or public admission is supplied.
 #![forbid(unsafe_code)]
 
+pub mod corpus;
+pub mod execution;
+mod preflight;
+mod profile;
+pub mod protocol;
+
+#[cfg(test)]
+mod closed_tests;
+
 #[cfg(test)]
 mod tests {
-    use extism::{Error, Function, Manifest, Plugin, PluginBuilder, UserData, Val, ValType, Wasm};
+    use crate::profile::{GENEROUS_FUEL, bounded_builder};
+    use extism::{Error, Function, Plugin, UserData, Val, ValType};
     use std::io::ErrorKind;
     use std::net::{TcpListener, TcpStream};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
-    use std::time::Duration;
-    use wasmtime::{Config, PoolingAllocationConfig};
-
-    const PAGE: usize = 65_536;
-    // The official Extism kernel itself declares a 1 MiB initial memory.
-    // The same absolute pool capacity bounds that kernel, each guest memory and GC.
-    const MEMORY_BYTES: usize = 16 * PAGE;
-    const TABLE_ELEMENTS: usize = 16;
-    const GENEROUS_FUEL: u64 = 5_000_000;
     const SCARCE_FUEL: u64 = 10_000;
     const MAX_EVENTS: usize = 16;
 
@@ -78,45 +79,8 @@ mod tests {
         assert!(!wat.is_empty() && wat.len() <= 4_096);
         assert_eq!(extism::extism_version().trim_end_matches('\0'), "1.42.0");
 
-        let mut pool = PoolingAllocationConfig::default();
-        pool.total_core_instances(4)
-            .max_core_instance_size(64 * 1_024)
-            .total_memories(4)
-            .max_memories_per_module(1)
-            .max_memory_size(MEMORY_BYTES)
-            .total_tables(2)
-            .max_tables_per_module(1)
-            .table_elements(TABLE_ELEMENTS)
-            .total_gc_heaps(1);
-
-        let mut config = Config::new();
-        config
-            .allocation_strategy(pool)
-            .memory_reservation(MEMORY_BYTES as u64)
-            .memory_reservation_for_growth(0)
-            .memory_may_move(false)
-            .memory_guard_size(PAGE as u64)
-            .gc_heap_reservation(MEMORY_BYTES as u64)
-            .gc_heap_reservation_for_growth(0)
-            .gc_heap_may_move(false)
-            .gc_heap_guard_size(PAGE as u64)
-            .max_wasm_stack(64 * 1_024);
-
-        let mut manifest = Manifest::new([Wasm::data(wat.as_bytes().to_vec())])
-            .disallow_all_hosts()
-            .with_memory_max(32)
-            .with_timeout(Duration::from_secs(5));
-        manifest.allowed_paths = Some(Default::default());
-        manifest.memory.max_var_bytes = Some(0);
-        manifest.memory.max_http_response_bytes = Some(1_024);
-
-        PluginBuilder::new(manifest)
-            .with_wasi(false)
+        bounded_builder(wat.as_bytes().to_vec(), initialization_fuel, call_fuel)
             .with_functions([receiver.function()])
-            .with_fuel_limit(call_fuel)
-            .with_initialization_fuel_limit(initialization_fuel)
-            .with_wasmtime_config(config)
-            .with_cache_disabled()
             .build()
     }
 

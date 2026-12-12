@@ -10,11 +10,11 @@ const source: CatalogSourceDescriptor = {
   authorityId: "authority.primary", metadataUrl: "https://catalog.example/metadata",
   targetsUrl: "https://catalog.example/targets", bootstrapRootDigest: "sha256:" + "1".repeat(64),
 };
-const query = { extensionId: "extension.review", namespacePath: ["namespace.tools"] };
+const query = { extensionId: "extension.review", namespacePath: ["namespace.tools"], releaseVersion: "1.2.3" };
 const digest = "sha256:" + "2".repeat(64);
-// Independently written schema-1 bytes in canonical field order. No production
+// Independently written schema-2 bytes in canonical field order. No production
 // serialization helper prepares its own expected result.
-const encoded = '{"authorityId":"authority.primary","createdAt":"2026-12-01T00:00:00.000Z","expiresAt":"2026-12-31T00:00:00.000Z","releases":[{"digest":"sha256:' + "a".repeat(64) + '","extensionId":"extension.review","namespacePath":["namespace.tools"],"publisherId":"publisher/fixture","releaseVersion":"1.2.3","repository":"registry.example/plugins/review","status":"active"}],"schemaVersion":1,"version":2}';
+const encoded = '{"authorityId":"authority.primary","createdAt":"2026-12-01T00:00:00.000Z","expiresAt":"2026-12-31T00:00:00.000Z","releases":[{"digest":"sha256:' + "a".repeat(64) + '","extensionId":"extension.review","namespacePath":["namespace.tools"],"publisherId":"publisher/fixture","releaseVersion":"1.2.3","repository":"registry.example/plugins/review","status":"active"}],"schemaVersion":2,"version":2,"window":{"complete":true,"id":"window.review","plugins":[{"extensionId":"extension.review","namespacePath":["namespace.tools"]}],"target":"node/fixture"}}';
 const now = new Date("2026-12-11T00:00:00.000Z");
 const bytes = (value: string): Uint8Array => new TextEncoder().encode(value);
 const refusal = (reason: CatalogFailure) => (error: unknown): boolean =>
@@ -53,7 +53,7 @@ test("portable routing captures one authority before a useful immutable release 
 });
 
 test("the portable schema rejects ambiguous JSON, BOM and unknown fields before facts escape", () => {
-  for (const value of [encoded + "\n", encoded.replace('"schemaVersion":1', '"schemaVersion":1,"schemaVersion":1'),
+  for (const value of [encoded + "\n", encoded.replace('"schemaVersion":2', '"schemaVersion":2,"schemaVersion":2'),
     encoded.replace('"version":2', '"extra":false,"version":2'), "\uFEFF" + encoded,
     encoded.replace('"namespace.tools"', '"namespace.\\u0074ools"')]) {
     throws(() => parseCatalogSnapshot(bytes(value), source.authorityId, digest, undefined, now), refusal("invalid-catalog"));

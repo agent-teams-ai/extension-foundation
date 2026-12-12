@@ -26,8 +26,8 @@ export async function attachPortableHost(core: typeof Core, catalog: typeof Cata
   const fallback = { ...source, authorityId: "authority.other", metadataUrl: "https://other.example/metadata" };
   const router = catalog.createCatalogRouter({ sources: [source, fallback], namespaces: [],
     exact: [{ extensionId: "extension.heading", authorityId: source.authorityId }], defaultAuthorityId: fallback.authorityId });
-  const query = { extensionId: "extension.heading", namespacePath: ["namespace.tools"] };
-  const content = '{"authorityId":"authority.team","createdAt":"2026-12-01T00:00:00.000Z","expiresAt":"2026-12-31T00:00:00.000Z","releases":[{"digest":"sha256:' + "a".repeat(64) + '","extensionId":"extension.heading","namespacePath":["namespace.tools"],"publisherId":"publisher/fixture","releaseVersion":"1.0.0","repository":"registry.example/plugins/heading","status":"active"}],"schemaVersion":1,"version":1}';
+  const query = { extensionId: "extension.heading", namespacePath: ["namespace.tools"], releaseVersion: "1.0.0" };
+  const content = '{"authorityId":"authority.team","createdAt":"2026-12-01T00:00:00.000Z","expiresAt":"2026-12-31T00:00:00.000Z","releases":[{"digest":"sha256:' + "a".repeat(64) + '","extensionId":"extension.heading","namespacePath":["namespace.tools"],"publisherId":"publisher/fixture","releaseVersion":"1.0.0","repository":"registry.example/plugins/heading","status":"active"}],"schemaVersion":2,"version":1,"window":{"complete":true,"id":"window.browser","plugins":[{"extensionId":"extension.heading","namespacePath":["namespace.tools"]}],"target":"browser/chromium"}}';
   const element = (id: string): HTMLElement => {
     const value = document.getElementById(id);
     if (value === null) throw new Error("portable-host-element-missing:" + id);
@@ -58,7 +58,7 @@ export async function attachPortableHost(core: typeof Core, catalog: typeof Cata
   const prepare = async (mode: string): Promise<void> => {
     pending = undefined;
     try {
-      const chosen = await catalog.resolveCatalogRelease(router, query, async selected => {
+      const chosen = await catalog.resolveCatalogCandidates(router, { ...query, target: "browser/chromium" }, async selected => {
         observation.readerAuthorities.push(selected.authorityId);
         const body = mode === "wrong-authority" ? content.replace('"authority.team"', '"authority.other"') : content;
         const bytes = new TextEncoder().encode(body);
@@ -66,6 +66,7 @@ export async function attachPortableHost(core: typeof Core, catalog: typeof Cata
         return catalog.parseCatalogSnapshot(bytes, mode === "wrong-authority" ? fallback.authorityId : selected.authorityId,
           "sha256:" + hash, undefined, new Date(mode === "expired" ? "2026-12-31T00:00:00.000Z" : "2026-12-11T00:00:00.000Z"));
       });
+      const release = catalog.selectCatalogRelease(chosen.facts, query);
       const optional = { ...heading, id: "optional/presentation", required: false,
         extensionPoint: { id: "browser/unknown", revision: 1 } };
       const candidate = mode === "required" ? [{ ...heading, extensionPoint: optional.extensionPoint }] :
@@ -74,8 +75,8 @@ export async function attachPortableHost(core: typeof Core, catalog: typeof Cata
       const matched = core.matchPointContributions(candidate, [point]);
       if (!matched.ok) { status.textContent = matched.reason; return; }
       observation.omissions = matched.omitted;
-      pending = Object.freeze({ text: "Browser review " + chosen.release.releaseVersion + ": " + matched.selected[0]!.payload.text,
-        digest: chosen.release.digest });
+      pending = Object.freeze({ text: "Browser review " + release.releaseVersion + ": " + matched.selected[0]!.payload.text,
+        digest: release.digest });
       status.textContent = "prepared";
     } catch (cause) {
       if (!(cause instanceof catalog.CatalogRefusal)) throw cause;

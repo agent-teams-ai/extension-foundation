@@ -74,9 +74,10 @@ export async function preparePortableBrowserConsumer(root: string, retained: str
     assert.deepEqual((await readdir(join(directory, "node_modules/@extension-foundation"))).sort(), [...names].sort());
     await writeFile(join(directory, "contract.ts"), [
       'import { matchPointContributions, type OwnerExtensionPoint } from "@extension-foundation/core";',
-      'import { parseCatalogSnapshot, createCatalogRouter, resolveCatalogRelease, type CatalogRoutes } from "@extension-foundation/catalog";',
+      'import { assertCatalogCandidateCaptures, parseCatalogSnapshot, createCatalogRouter, resolveCatalogCandidates, resolveCatalogRelease, type CatalogRoutes } from "@extension-foundation/catalog";',
       'export const match = matchPointContributions; export const parse = parseCatalogSnapshot;',
       'export const route = (routes: CatalogRoutes) => createCatalogRouter(routes); export const lookup = resolveCatalogRelease;',
+      'export const candidates = resolveCatalogCandidates; export const compareCaptures = assertCatalogCandidateCaptures;',
       'export type Point = OwnerExtensionPoint<{ readonly text: string }>;',
       '// @ts-expect-error Implementation paths remain private.',
       'import { isIdentity } from "@extension-foundation/catalog/dist/features/catalog-resolution/contracts.js";',

@@ -12,7 +12,7 @@ export const qualificationSourceInputs: SourceInputSelection = {
     "packages/node-artifact/qualification", "packages/catalog/src", "packages/catalog/test",
     "packages/node-catalog/src", "packages/node-catalog/test", "packages/artifact-planner/src",
     "packages/artifact-planner/test", "packages/artifact-planner/solver", "packages/artifact-planner/tooling", "tests",
-    "fixtures/qualification-toy-package", "fixtures/pubgrub-wasm-spike/ts", "fixtures/composed-review-consumer"],
+    "fixtures/qualification-toy-package", "fixtures/pubgrub-wasm-spike/ts", "fixtures/composed-review-consumer", "fixtures/extism-native-profile"],
   files: ["LICENSE", ".node-version", ".npmrc", qualificationWorkflow, "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
     ".github/workflows/ci.yml", ".github/workflows/plugin-qualification.yml",
     "tsconfig.json", "tsconfig.node-adapter.json", "tsconfig.qualification.json", "tsconfig.tooling.json", "architecture/package-catalog.json",
@@ -46,7 +46,7 @@ export const qualificationPackages = [
     packageId: "extension.node-artifact", packageRoot: "packages/node-artifact", consumerId: "qualification.signed-artifact-host",
     implementationId: "extension.node-artifact.verified-artifact", conformanceVersion: "0.1.0",
     artifactName: "extension-foundation-node-artifact-0.0.0.tgz", stepName: "Artifact conformance proof",
-    conformanceInputs: { roots: ["packages/node-artifact/qualification", "tests/qualification/artifact", "tests/qualification/catalog", "tests/fixtures/packaged-artifact", "fixtures/composed-review-consumer"], files: [] },
+    conformanceInputs: { roots: ["packages/node-artifact/qualification", "tests/qualification/artifact", "tests/qualification/catalog", "tests/fixtures/packaged-artifact", "fixtures/composed-review-consumer", "fixtures/extism-native-profile"], files: ["packages/README.md"] },
   },
   {
     packageId: "extension.catalog", packageRoot: "packages/catalog", consumerId: "qualification.portable-catalog",

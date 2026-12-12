@@ -306,6 +306,9 @@ boundaries:
       - tests/qualification/artifact/author-project.ts
       - tests/qualification/artifact/composed-host.ts
       - tests/qualification/artifact/content-transfer.ts
+      - tests/qualification/artifact/wasm-execution.ts
+      - tests/qualification/artifact/wasm.qualification.ts
+      - tests/fixtures/packaged-artifact/wasm-consumer.ts
       - tests/fixtures/packaged-artifact/candidate-admission.ts
       - tests/fixtures/packaged-artifact/candidate-envelope-v2-contract.ts
       - tests/fixtures/packaged-artifact/candidate-schema-consumer.ts
@@ -701,6 +704,7 @@ boundaries:
       packages: []
       builtins:
         - node:assert/strict
+        - node:crypto
         - node:test
       runtimeReferences: []
   - id: package.extension.node-catalog
