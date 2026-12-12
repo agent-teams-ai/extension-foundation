@@ -71,6 +71,10 @@ jobs:
         run: node tests/qualification/artifact/install-native-tools.ts
       - name: Qualify signed OCI artifact through installed public package
         run: pnpm qualification:artifact-packed:check
+      - name: Qualify independent author from the same generated development kit on Node 26
+        env:
+          EF_AUTHORING_KIT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/review-authoring-kit.tgz
+        run: pnpm qualification:authoring-kit:check
       - name: Build the exact finite native executor and fixed corpus
         shell: bash
         run: |

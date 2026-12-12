@@ -1241,9 +1241,13 @@ not an independently published external SDK or a stable public plugin SPI.
 
 ### Three distinct surfaces
 
-1. **Author contract:** typed capability inputs, outputs, domain errors,
-   compatibility revision and effect semantics. It contains no GM, EF, Host,
-   React, Electron, Node, provider SDK or internal product-domain types.
+1. **Semantic author contract:** typed capability inputs, outputs, domain
+   errors, compatibility revision and effect semantics. Its pure implementation
+   profile contains no GM, EF, Host, React, Electron, Node, provider SDK or
+   internal product-domain types. The separate EF declaration profile consumes
+   the canonical core carrier. An optional narrow GM descriptor profile may
+   import `defineContract` and these owner types; that does not admit Host,
+   Effect or resource handles into the semantic root.
 2. **Stable Host facade:** the consumer-facing operation handle retained by
    callers. It resolves the current admitted generation through the actual
    Host authority and delegates to the selected implementation.
@@ -1257,6 +1261,18 @@ authorization at the receiver that owns the protected effect. The plugin gets
 only narrow, typed capability ports it was admitted to use. No ambient
 service lookup, direct database connection, raw secret or generic command
 dispatcher is exposed.
+
+In the selected Review profile, the GM capability descriptor and LMU facade
+describe different shapes and own different identities/revisions. The Host explicitly relates them to
+the admitted EF/artifact profile; matching a provider and caller inside GM is
+not sufficient if both silently moved outside that profile. Check the actual
+selected descriptor at the start of graph preparation, before native resource
+acquisition and evaluation. The separate incompatible LMU facade refuses before
+preparation begins. Do not derive the facade's
+revision from GM or the payload schema merely because fixture numbers match.
+The [current authoring research](../research/plugin-author-contracts-and-independent-development.md)
+records the strict dependency and mapping falsifiers and the standalone kit
+route. These profiles preserve the existing public admission and owner gates.
 
 The new signed fixture binds this route to actual verified exports and the
 installed private planner before evaluation. Its initial Decorate point admits

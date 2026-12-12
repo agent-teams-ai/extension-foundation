@@ -1,6 +1,3 @@
-import type { CandidateEnvelope } from "./candidate-envelope-v2-contract.js";
-export type { CandidateEnvelope, CandidateOperation } from "./candidate-envelope-v2-contract.js";
-
 /** Two TEST owners' semantic contracts; neither is an EF public SPI. */
 export interface ReviewSettings {
   readonly limit: number;
@@ -28,17 +25,6 @@ export interface QuotaPlugin {
   readonly admitQueue: (queue: string, occupied: number, settings: QuotaSettings) =>
     { readonly allowed: boolean; readonly free: number };
 }
-export type ReviewContribution = CandidateEnvelope<ReviewSettings> & {
-  readonly extensionPoint: { readonly id: "document/review"; readonly revision: 1 };
-  readonly contract: { readonly id: "document/review-rule"; readonly revision: 1 };
-  readonly operation: "add";
-};
-export type QuotaContribution = CandidateEnvelope<QuotaSettings> & {
-  readonly extensionPoint: { readonly id: "scheduler/admission"; readonly revision: 1 };
-  readonly contract: { readonly id: "scheduler/quota"; readonly revision: 5 };
-  readonly operation: "add";
-};
-
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
 import { parse, stringify } from "yaml";
+import { authoringHostName, authoringKitProfile, authoringLocalPeers, authoringRegistryPeers } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
 
 const object = (value: unknown): Record<string, unknown> => {
   assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
@@ -32,6 +33,7 @@ export async function installCatalogConsumer(
   repository: string, directory: string, archives: Readonly<Record<string, string>>,
   pnpm: (args: readonly string[], cwd: string) => Promise<void>, withTufTests: boolean,
   cacheDirectory = join(directory, "cold-metadata"),
+  developmentProfile?: typeof authoringKitProfile,
 ): Promise<void> {
   const approved = object(parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")));
   const approvedPackages = object(approved.packages);
@@ -50,6 +52,10 @@ export async function installCatalogConsumer(
       assert.ok(archives[name], "The composed Host supplies its exact archive: " + name);
     }
     tools.push("@get-modular/core", "@get-modular/assembly", "@get-modular/effect", "effect", "@types/node");
+  }
+  if (developmentProfile === authoringKitProfile) {
+    assert.ok(lmuArchive && archives[authoringHostName], "The authoring kit needs its exact retained LMU and generated TEST Host archives");
+    tools.push("typescript", "esbuild", "node-or-bun");
   }
   if (archives["@extension-foundation/node-catalog"]) {
     tools.push("tuf-js");
@@ -98,7 +104,17 @@ export async function installCatalogConsumer(
     overrides[name] = version;
   }
   if (overrides["supports-color"]) roots["supports-color"] = overrides["supports-color"];
-  const local = Object.fromEntries(Object.entries(archives).map(([name, path]) => [name, "file:" + path]));
+  const local: Record<string, string> = {};
+  for (const [name, path] of Object.entries(archives)) {
+    if (developmentProfile === authoringKitProfile) {
+      const root = await realpath(directory);
+      const canonical = await realpath(path);
+      assert.ok(canonical.startsWith(join(root, "archives") + sep), "Authoring kit archives must remain inside its own archive directory");
+      const member = relative(directory, path).split(sep).join("/");
+      assert.match(member, /^archives\/[a-z0-9.-]+\.tgz$/u, "The kit has a closed relocatable archive layout");
+      local[name] = "file:" + member;
+    } else local[name] = "file:" + path;
+  }
   await writeFile(join(directory, "package.json"), JSON.stringify({ name: "independent-catalog-consumer", private: true,
     type: "module", dependencies: local, devDependencies: roots }, null, 2));
   // The admitted packages are deliberately private 0.0.0 artifacts. Bind their
@@ -164,6 +180,21 @@ export async function installCatalogConsumer(
         assert.ok(selected, "The outer Host supplies the exact peer archive: " + peer);
         return [peer, selected.slice(peer.length + 1)];
       }));
+      assert.deepEqual(snapshots[resolved], { dependencies });
+    } else if (name === authoringHostName && developmentProfile === authoringKitProfile) {
+      const peers = { ...authoringLocalPeers,
+        ...Object.fromEntries(authoringRegistryPeers.map(peer => [peer, roots[peer]])) };
+      assert.equal(object(packages[key]).version, "0.0.0");
+      assert.deepEqual(object(packages[key]).peerDependencies, peers, "The generated TEST Host keeps its exact outer development cohort");
+      const dependencies: Record<string, string> = {};
+      for (const peer of Object.keys(peers)) {
+        const localKey = archiveKeys.get(peer);
+        if (localKey !== undefined) {
+          const contexts = Object.keys(snapshots).filter(snapshot => snapshot === localKey || snapshot.startsWith(localKey + "("));
+          assert.equal(contexts.length, 1);
+          dependencies[peer] = contexts[0]!.slice(peer.length + 1);
+        } else dependencies[peer] = String(object(rootTools[peer]).version);
+      }
       assert.deepEqual(snapshots[resolved], { dependencies });
     } else assert.fail("Unadmitted local archive: " + name);
   }

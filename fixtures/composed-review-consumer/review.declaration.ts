@@ -2,11 +2,11 @@ import type { FileHandle } from "node:fs/promises";
 import { declareModule, defineContract, type CapabilitiesOf } from "@get-modular/assembly";
 import { required } from "@get-modular/core";
 import { Context, type Effect } from "effect";
-import type { ReviewPlugin } from "../../tests/fixtures/packaged-artifact/review-contract.js";
 import type { ReviewCommand, ReviewResult } from "./contracts.js";
+import { Review } from "./review.contract.js";
+export { Review } from "./review.contract.js";
 
-// These are TEST composition descriptors, not additions to the semantic contract package.
-export const Review = defineContract<ReviewPlugin>()({ id: "document/review-rule", revision: 1 });
+// Resource descriptors belong to this TEST Host, not the portable semantic contract.
 export const OwnedFile = defineContract<FileHandle>()({ id: "fixture/review-resource", revision: 1 });
 export const BorrowedFile = defineContract<FileHandle>()({ id: "fixture/borrowed-resource", revision: 1 });
 export interface ReviewMap extends CapabilitiesOf<typeof Review>, CapabilitiesOf<typeof OwnedFile>, CapabilitiesOf<typeof BorrowedFile> {}

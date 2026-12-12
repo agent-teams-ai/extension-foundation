@@ -14,38 +14,12 @@ import { qualifyAuthenticatedRegistry } from "./authenticated-registry.ts";
 import { qualifyCatalogArtifact } from "./catalog-artifact.ts";
 import { qualifyElectronHost } from "./electron-host.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
+import { installedNativeFailureDiagnostic } from "./native-failure-report.ts";
 import { publicationSource as source } from "./publication-source.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-
-/** Only this fixture's bounded stdout record may reach the outer test reporter. */
-function installedNativeFailureDiagnostic(error: unknown): string | undefined {
-  if (!(error instanceof Error) || !("stdout" in error) || typeof error.stdout !== "string"
-    || error.stdout.length > 1_024 || Buffer.byteLength(error.stdout) > 1_024) return undefined;
-  let value: unknown;
-  try { value = JSON.parse(error.stdout); } catch { return undefined; }
-  if (!object(value) || Object.keys(value).sort().join(",") !== "facts,origin,phase,tag"
-    || value.tag !== "ef-installed-native-failure/v1" || !object(value.facts)
-    || (value.origin !== "direct" && value.origin !== "assertion-actual")
-    || (value.phase !== "artifact.tool" && value.phase !== "artifact.transport" && value.phase !== "artifact.signature")) return undefined;
-  if (Object.keys(value.facts).sort().join(",") !== "deadlineExceeded,exitCode,outputLimitExceeded,signal,spawnCode,stdinFailed,terminationSignalSent") return undefined;
-  const { exitCode, signal, spawnCode, deadlineExceeded, outputLimitExceeded, stdinFailed, terminationSignalSent } = value.facts;
-  if (exitCode !== null && (typeof exitCode !== "number" || !Number.isInteger(exitCode) || exitCode < 0 || exitCode > 255)) return undefined;
-  if (signal !== null && (typeof signal !== "string" || ![
-    "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGIOT", "SIGBUS", "SIGFPE", "SIGKILL", "SIGUSR1",
-    "SIGSEGV", "SIGUSR2", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGSTKFLT", "SIGCHLD", "SIGCONT", "SIGSTOP", "SIGTSTP",
-    "SIGTTIN", "SIGTTOU", "SIGURG", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGIO", "SIGPOLL", "SIGPWR",
-    "SIGSYS", "SIGUNUSED", "unknown",
-  ].includes(signal))) return undefined;
-  if (spawnCode !== null && (typeof spawnCode !== "string" || ![
-    "ENOENT", "EACCES", "EPERM", "EAGAIN", "ENOMEM", "EMFILE", "ENFILE", "E2BIG", "ENOEXEC", "unknown",
-  ].includes(spawnCode))) return undefined;
-  if ([deadlineExceeded, outputLimitExceeded, stdinFailed, terminationSignalSent].some(flag => typeof flag !== "boolean")) return undefined;
-  return JSON.stringify({ tag: "ef-installed-native-failure/v1", origin: value.origin, phase: value.phase,
-    facts: { exitCode, signal, spawnCode, deadlineExceeded, outputLimitExceeded, stdinFailed, terminationSignalSent } });
-}
 
 
 async function pnpm(args: readonly string[], cwd: string): Promise<void> {

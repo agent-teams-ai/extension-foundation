@@ -51,7 +51,7 @@ credentials or implement another plugin manager to exercise these libraries.
 | Define a typed contribution and exact operation binding | [Core guide](core/README.md), [independent installed consumers](../tests/packaged-core.test.ts) | Useful owner-defined behavior, complete preflight, required rejection and explicit optional omission |
 | Route and read signed catalog facts | [Catalog guide](catalog/README.md), [Node catalog guide](node-catalog/README.md), [cold catalog campaign](../tests/qualification/catalog/packed.qualification.ts) | Explicit authority, strict online/offline TUF and checkpoint behavior from installed packages |
 | Select exact artifact dependencies | [Planner guide](artifact-planner/README.md), [installed Node/Chromium harness](../fixtures/pubgrub-wasm-spike/README.md) | One archive and WASM asset, explicit finite inputs, independent semantic outcomes and Worker closure |
-| Author, sign, install and invoke a useful test plugin | [Independent author journey](../tests/qualification/artifact/author-host.ts), [public artifact guide](node-artifact/README.md) | Separate author/contract/admission archives, actual signature/digest verification, useful review/quota effects and receiver refusals |
+| Author, sign, install and invoke a useful test plugin | [Standalone author kit](#build-a-contract-only-review-author), [maintained producer](../tests/qualification/artifact/author-host.ts), [artifact guide](node-artifact/README.md) | Own source outside EF, pure semantic contract, strict check/pack, actual signature/digest verification and the installed GM/LMU journey |
 | Update an installed plugin through GM, Effect and LMU | [Composed installed Host](../tests/qualification/artifact/composed-host.ts), [review journey](../fixtures/composed-review-consumer/journey.ts) | Actual A-to-B operation, held A work, incompatible B refusal, sibling preservation, disable/remove and orderly reconstruction in a fresh process |
 | Join catalog, planning and verified execution | [Joined installed consumer](../tests/fixtures/packaged-artifact/catalog-joined-consumer.ts), [artifact campaign](../tests/qualification/artifact/packed.qualification.ts) | Public package boundaries join through a disposable Host; catalog facts do not grant an effect |
 | Capture a signed Wasm module and execute one bounded operation | [Wasm capture guide](node-artifact/README.md#verified-wasm-capture-and-native-consumer), [installed native campaign](../tests/qualification/artifact/wasm.qualification.ts) | Exact captured bytes reach the selected native ABI; useful output, current receiver authority and actual process exit are checked separately |
@@ -187,113 +187,121 @@ identifies that exact private dependency and its support limits.
 
 ### Build a contract-only review author
 
-Use the contract archive from the campaign above, or the matching retained
-workflow artifact identified by the current delivery record. In a separate
-empty directory outside this workspace, create this `package.json`, replacing
-the archive path with its actual absolute location:
+Use the generated **review-authoring-kit-v1** development profile. The
+`review-authoring-kit.tgz` artifact contains the pure semantic contract, the
+exact private EF/GM/LMU cohort, a compiled version of the existing disposable
+Host, frozen development tools and a plain starter. No EF checkout or TEST
+global is required. It is a private development artifact for Review/Quota;
+it does not publish a new production package or stable product SPI.
 
-```json
-{
-  "name": "@ef-qualification/document-review-alternate-author",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "files": ["output"],
-  "exports": {
-    ".": {
-      "types": "./output/index.d.ts",
-      "import": "./output/index.js"
-    }
-  },
-  "dependencies": {
-    "@ef-qualification/document-review-contract": "file:/absolute/ef-qualified/ef-qualification-document-review-contract-0.0.0.tgz"
-  }
-}
+Obtain the kit from the matching successful `qualified-extension-packages`
+workflow artifact and retain its source/digest evidence. Use Linux x64, Node
+26.12.1 and pnpm 11.20.0. Unpack into a new owned directory, install the frozen
+development dependencies and the checksum-pinned native tools:
+
+```sh
+mkdir /absolute/review-kit
+tar -xzf /absolute/downloads/review-authoring-kit.tgz -C /absolute/review-kit
+cd /absolute/review-kit
+pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+node install-native-tools.mjs "$PWD/native-tools"
+cp -R starter /absolute/my-review-project
+pnpm --dir /absolute/my-review-project add --save-dev --offline --ignore-scripts --ignore-pnpmfile \
+  /absolute/review-kit/archives/ef-qualification-document-review-contract-0.0.0.tgz
+node review-author.mjs --help
 ```
 
-Create `review-contract.ts` as a type-only bridge to the installed package:
+The copied starter is an ordinary private ESM project with its own strict
+`tsconfig.json`. Its only semantic dependency is the actual local contract
+archive, so the original project also resolves types in an editor. The kit
+compiler and Host dependencies stay outside its lockfile. Edit `src/index.ts`
+and ordinary local TypeScript helpers. The starter uses type-only imports from
+`@ef-qualification/document-review-contract` and implements these ports:
 
 ```ts
-export type {
-  QuotaContribution, QuotaPlugin, ReviewContribution, ReviewPlugin,
+import type {
+  QuotaPlugin, ReviewPlugin,
 } from "@ef-qualification/document-review-contract";
+
+export const review: ReviewPlugin["review"] = (title, settings, format) => {
+  if (title.length <= settings.limit) return null;
+  const finding = `Title length ${title.length} exceeds ${settings.limit}`;
+  return format === undefined ? finding : format(finding);
+};
+
+export const publishFinding: ReviewPlugin["publishFinding"] =
+  (finding, receive) => receive(finding);
+
+export const admitQueue: QuotaPlugin["admitQueue"] =
+  (queue, occupied, settings) => ({
+    allowed: settings.queues.includes(queue) && occupied < settings.capacity,
+    free: settings.capacity - occupied,
+  });
 ```
 
-For a reproducible starting point, copy the existing independently authored
-implementation and inert declaration fixture into this project:
+Check the original editable project, then run the complete author journey
+with a new output directory:
 
 ```sh
-cp /absolute/ef-checkout/tests/fixtures/packaged-artifact/review-alternate-author.ts index.ts
-cp /absolute/ef-checkout/tests/fixtures/packaged-artifact/review-declarations.ts review-declarations.ts
+node /absolute/review-kit/node_modules/typescript/bin/tsc \
+  --project /absolute/my-review-project/tsconfig.json
+node review-author.mjs \
+  --source /absolute/my-review-project/src \
+  --output /absolute/my-review-result \
+  --tools /absolute/review-kit/native-tools
 ```
 
-A new author implements `review: ReviewPlugin["review"]`,
-`publishFinding: ReviewPlugin["publishFinding"]` and
-`admitQueue: QuotaPlugin["admitQueue"]` from the installed semantic contract.
-It specifies UTF-16 title length, `null`, single callback invocation, unchanged
-exceptions and quota behavior. The declaration fixture supplies the exact
-point, operation, payload revisions and settings for this campaign. These are
-two private TEST owners' contracts. Copying the example reproduces their
-behavior; it does not establish a newly independent implementation.
+Relative paths resolve from the current working directory. Point `--source`
+at the source directory containing `index.ts`, such as your project's `src/`,
+rather than at its dependency directory. This profile captures at most 32
+implementation `.ts` files, 512 KiB of source, 256 directory entries and eight
+directory levels. Those limits belong to the development kit, not all EF
+plugins. Non-TypeScript ordinary files do not become executable inputs;
+project package/build scripts are not read or executed. Ambient declarations,
+symlink aliases, outside source/declaration dependencies and external runtime
+imports are refused by this profile. Broader dependency support needs its own
+explicit profile, not a hidden install step.
 
-Create `tsconfig.json` with the same strict portable compiler settings as the
-[author project builder](../tests/qualification/artifact/author-project.ts):
+The command performs strict TypeScript compilation against the installed
+semantic declarations with no EF, GM or Node ambient types. It then bundles
+only captured local emitted modules, packs the exact executable, and signs
+and captures it through the disposable loopback registry. The installed Host
+runs the owner's 11 Review and three Quota semantic cases on those verified
+bytes, followed by the existing GM/Effect/LMU lifecycle. That journey covers useful invocation, rejected
+incompatible replacement, retained A work while B serves, disable/remove and
+the selected orderly restart/cleanup behavior. The existing Host owns its
+resource/effect observations; authors do not implement `efReviewWitness`.
 
-```json
-{
-  "compilerOptions": {
-    "target": "ES2024",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "lib": ["ES2024"],
-    "types": [],
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "skipLibCheck": false,
-    "noEmitOnError": true,
-    "declaration": true,
-    "outDir": "output"
-  },
-  "files": ["index.ts", "review-contract.ts", "review-declarations.ts"]
-}
-```
+Success produces `ef-qualification-external-review-author-0.0.0.tgz` and
+`authoring-evidence.json`. Keep both with the kit/source identity when reviewing
+an implementation. After acquiring its new output directory, a failed run exits nonzero and
+produces `authoring-failure.json`; it does not establish successful
+qualification. Invalid command usage or an unavailable output directory fails
+before that report can be written.
+Do not reuse another implementation's receipts or call a previous successful
+output evidence for changed source.
 
-Install the local contract archive and compile with the checkout's qualified
-TypeScript 7.0.2 tool. The compiler is development tooling; provider source and
-Node ambient types do not enter the author project:
+The Review contract specifies UTF-16 code-unit length, `null` when within the
+limit, one optional formatter call only for a finding, one receiver call and
+unchanged exception identity without retries. Quota has distinct declared-queue,
+capacity and free-slot behavior. A copied starter is a useful starting point;
+copying it is not evidence of an independently authored implementation.
 
-```sh
-pnpm install --lockfile-only --offline --ignore-scripts --ignore-pnpmfile
-pnpm install --frozen-lockfile --offline --ignore-scripts --ignore-pnpmfile
-node /absolute/ef-checkout/node_modules/typescript/bin/tsc --project tsconfig.json --pretty false
-```
-
-This emits JavaScript and declarations under `output`. The signed campaign
-owns serialization of the inert declaration asset, final archive packing and
-the exact peer dependency used by its installed Host. It does not accept an
-arbitrary author archive or source path through a public API.
-
-To qualify your changed implementation, use a disposable checkout and copy
-this project's `index.ts` to
-`tests/fixtures/packaged-artifact/review-alternate-author.ts`, retaining its
-type-only `./review-contract.js` import. Preserve the fixture's TEST witness:
-one `evaluations` increment at actual module evaluation and one `effects`
-increment only after a receiver returns `true`. Run the signed campaign above
-with a fresh output directory. Leave `EF_QUALIFICATION_INPUT_ARCHIVE` unset for
-this new producer run; retained-input mode checks equality with the earlier
-producer bytes. The existing harness rebuilds the author from that source,
-checks the contract-only dependency closure, and exercises signed invocation
-and the actual update. An altered author needs its own result; an earlier
-author's receipts do not qualify it.
+The semantic package deliberately exports no contribution carrier. The outer
+EF declaration profile imports the existing root `PointContribution` and owns
+inert point/payload settings. The optional GM descriptor and the selected LMU
+command/result facade are separate profiles; their revisions are not aliases
+for each other. See the [contract and release research](https://github.com/agent-teams-ai/extension-foundation/blob/main/docs/research/plugin-author-contracts-and-independent-development.md)
+for the role/change matrix and public release exits.
 
 Package version, carrier schema, point/payload revisions, artifact digest and
 runtime generation remain distinct. Follow the
-[exact revision transition](core/README.md#adding-an-explicitly-supported-revision)
-when an owner changes a contract. The
-[current programme](../docs/architecture/plugin-delivery-plan.md#remaining-execution-programme-2026-12-12)
-owns release readiness and additional profiles; these private archives provide
-no public version range, support window or production Host commitment.
+[exact revision transition](https://github.com/agent-teams-ai/extension-foundation/blob/main/packages/core/README.md#adding-an-explicitly-supported-revision)
+when an owner changes a contract. The kit supports trusted cooperative
+Node/ESM development, not arbitrary hostile JavaScript, a production Host,
+crash recovery or a stable public support window. The retained LMU dependency
+is the exact archive and digest recorded in this kit's `kit.json`. A newer LMU
+change requires an explicit cohort update and affected qualification.
 
 ### Reproduce verified Wasm capture and native execution
 

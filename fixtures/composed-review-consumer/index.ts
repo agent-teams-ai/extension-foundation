@@ -21,7 +21,8 @@ export { observeActiveReviewRestart } from "./active-renewal.js";
 export async function observeComposedReview(input: ComposedReviewInputs) {
   const previousWitness = Object.getOwnPropertyDescriptor(globalThis, "efReviewWitness");
   const witness = { evaluations: 0, effects: 0 };
-  Object.assign(globalThis, { efReviewWitness: witness });
+  const initializerProbe = { evaluations: 0, effects: 0 };
+  Object.assign(globalThis, { efReviewWitness: initializerProbe });
   const directory = await mkdtemp(join(input.stagingRoot, "composed-review-"));
   const barriers = invocationBarriers();
   let borrowed: Awaited<ReturnType<typeof open>> | undefined;
@@ -29,13 +30,18 @@ export async function observeComposedReview(input: ComposedReviewInputs) {
   try {
     const candidates = await captureReviewCandidates(input);
     assert.deepEqual(witness, { evaluations: 0, effects: 0 }, "Artifact capture and signed metadata preflight are inert");
+    assert.deepEqual(initializerProbe, { evaluations: 0, effects: 0 }, "Reference initializer probes stay inert during capture");
     const siblingPath = join(directory, "borrowed-sibling.txt");
     await writeFile(siblingPath, "unrelated-sibling");
     borrowed = await open(siblingPath, "r");
     const host = createReviewAuthority(candidates.initial.description);
     const environment: ReviewEnvironment = { directory, borrowed, records: [], beforeInvoke: barriers.beforeInvoke,
-      mayEvaluate: host.mayEvaluate, receive: host.receive };
-    const preparationControls = await observePreparationControls({ initial: candidates.initial, environment, witness,
+      observations: witness, mayEvaluate: host.mayEvaluate, receive: (candidate, finding) => {
+        const accepted = host.receive(candidate, finding);
+        if (accepted) witness.effects++;
+        return accepted;
+      } };
+    const preparationControls = await observePreparationControls({ initial: candidates.initial, environment, witness, initializerProbe,
       context: { domainId: reviewDomain, request: { attemptId: "native-controls", candidate: candidates.initial.description },
         baseline: host.authority.read() } });
     const compatibility = reviewCompatibility(candidates.candidates);

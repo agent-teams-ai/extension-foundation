@@ -1,0 +1,517 @@
+---
+id: research.plugin-authoring-contracts-2026-12-12
+type: research
+status: active
+owner: architecture
+summary: Source-backed choices, falsifying experiments, bounded authoring implementation and release-readiness evidence before plugin adoption.
+---
+
+# Plugin Author Contracts and Independent Development
+
+## Scope, authority and evidence date
+
+Observation date: **2026-12-12**. The owner requested deeper investigation of
+weakly specified plugin boundaries, immediate publication of a Draft PR,
+parallel implementation, end-to-end qualification and repeated independent
+review. Breaking changes are explicitly allowed before adoption. The existing
+exclusion of real-product integration remains effective.
+
+The [current delivery assignment](../architecture/plugin-delivery-plan.md#author-contract-and-independent-development-2026-12-12)
+owns execution. This research explains choices and falsifying experiments;
+it does not amend accepted ADRs, publish a stable product SPI or grant a new
+production package. Implementation is in
+[EF PR #93](https://github.com/agent-teams-ai/extension-foundation/pull/93).
+The [previous design](../architecture/extension-operations-and-dependency-resolution.md)
+and [OD-003](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md)
+remain the broader owner map. Historical qualification records retain their
+original source, runtime and evidence scope.
+
+### Exact baseline
+
+| Component | Reviewed source or installed cohort | Meaning |
+| --- | --- | --- |
+| Extension Foundation | `fc814fd2e22fb083850db8c5206738c497acda87` | Starting main for this change; not the eventual candidate evidence source |
+| Get Modular | main `f83823ad0f3ef2ed5cebbb1f5dfb34711d9651ed`; installed core/assembly `0.8.0`, Effect adapter `0.1.2` | Descriptor and composition owner; Effect `4.1.4` remains an outer implementation dependency |
+| Live Module Updates | reviewed main `a9ec4a45584c2c491d29ae40a3f2a74ed057745d`; retained consumer archive `0.2.0`, SHA-256 `2f1120f039a40f92aff15c9d1857b9772b054a509f17802a93d4bce82ae94e05` | Reviewed main and actual installed archive are different coordinates; only the latter identifies this consumer's runtime dependency |
+| Shared rules | Central `74e90272262a35db1504333e5b1f24092a4d0157` | Reuse and owner boundaries, not an extra plugin runtime |
+| Development qualification | Node `26.12.1`, pnpm `11.20.0`, TypeScript `7.0.2`, Foundation `4.0.3` | Frozen install and tooling qualification passed before these experiments |
+
+[LMU #69](https://github.com/agent-teams-ai/live-module-updates/pull/69)
+is a parallel assignment for its own role-aware API, emitted-JavaScript
+compatibility and bounded-history work. A reviewed moving head, helper or
+plan is not a passed dependency upgrade. Preserve the retained EF archive;
+a later adoption must explicitly change the cohort and repeat affected
+qualification. Runtime/Custody Keeper work is not resumed by this PR.
+
+## Findings that change the implementation
+
+1. **A semantic implementation should not depend on the delivery framework.**
+   Current examples mix owner semantics and copies of the contribution carrier.
+   Replacing every copy with an EF type in the same public declaration file
+   would leak EF into otherwise independent author projects. Split the files
+   and profiles before adding helpers.
+2. **A typed author can be correct without test instrumentation.** The existing
+   fixtures increment `globalThis.efReviewWitness`. Requiring that global in
+   the ordinary author oracle rejects valid implementations. Keep instrumentation
+   where a particular fixture needs it; observe evaluation and effect dispatch
+   at the existing Host-owned seams for the independent route.
+3. **Separate source directories are insufficient evidence of independence.**
+   An author who must clone EF and replace an internal fixture still depends on
+   the repository layout and compiler. The deliverable must contain its own
+   development tools and reuse a compiled version of the existing disposable
+   Host, with no producer source available during the consumer run.
+4. **Single-file artifact format need not mean single-file development.**
+   A strict TypeScript check followed by the existing esbuild can close a local
+   module graph into the already supported self-contained ESM artifact.
+   There is no demonstrated need for another build system.
+5. **One shared revision for unrelated boundaries would freeze accidental
+   coupling.** Review's GM port and LMU command/result facade have different
+   shapes even when old fixtures happen to use the same string and revision.
+   Give each semantic surface one owner, then map them explicitly.
+6. **A missing released baseline is not compatibility success.** Foundation's
+   stock check returns `invalid-input` when the selected released API evidence
+   does not exist. `errors: 0` does not override that outcome. Prepare the real
+   release lifecycle instead of fabricating history or copying its checker.
+
+These are concrete pre-adoption corrections. They do not require a new
+container, universal plugin context, language-neutral IDL or transport layer.
+
+## Alternatives and selection
+
+### Contract packaging
+
+| Alternative | Benefit | Failure or cost | Selection |
+| --- | --- | --- | --- |
+| One contract root containing semantic types, EF carrier and GM/Host descriptors | Few files initially | All authors acquire unrelated declarations; runtime/lifetime types can leak into public closure; revisions become coupled | Reject for the ordinary implementation profile |
+| Pure semantic owner contract; separate EF declaration profile; optional narrow GM descriptor | Each dependency has an explicit purpose; existing owners remain canonical; contract-only implementation is independently compilable | A few explicit outer adapters and distinct revision names | Selected |
+| New universal author SDK, transport schema and generated wrappers | Uniform entrypoint for many hypothetical runtimes | Introduces runtime, release and compatibility owners before a concrete second requirement; duplicates existing mechanisms | Defer; a real unsupported consumer must justify it |
+
+The pure contract owns callable types, settings and semantic validators. The EF
+profile uses the installed root `PointContribution`, `OwnerExtensionPoint` and
+operation vocabulary. It must not maintain a second copy of the schema-2 wire
+carrier. The narrow GM profile may use `defineContract` and the owner's types;
+that permission does not admit Host handles, Effect scopes, FileHandle, React,
+Electron, business repositories or a provider SDK into the semantic root.
+
+### Independent author delivery
+
+| Alternative | What it proves | What it leaves open | Selection |
+| --- | --- | --- | --- |
+| Add a source-path flag to the current repository campaign | The harness can read an external file | Still needs the EF checkout, private fixture imports and producer toolchain | Useful internal seam only |
+| Generate a private owner-specific development kit from the existing campaign | Author can install frozen tools, check and pack source, run the installed Host and inspect exact receipts | Limited to the selected owner family, runtime and cooperative trust profile | Selected first route |
+| Publish a generic author CLI or sixth production package | A convenient future distribution channel | Requires package identity, public export/bin admission, compatibility/support owner and independent release proof | Not selected by this assignment |
+
+The selected kit is an output artifact, not a new production package. It contains
+contract and cohort archives, compiled TEST Host code, a frozen development
+lock and an ordinary editable starter project. The original project installs
+only the semantic contract archive and must pass strict checking before capture;
+working types only inside a tool-created temporary directory would leave the
+author's editor and own build broken. Source assembly delegates existing author, verifier,
+composition and LMU functions. The consumer uses the same packaged mechanism;
+it does not receive a second Host implementation. Relative archive references
+must resolve inside the relocated kit; loosening the ordinary package installer
+for arbitrary relative paths would be an unrelated regression.
+
+### Multi-file development
+
+| Alternative | Practical consequence | Decision |
+| --- | --- | --- |
+| Require one source file forever | Simplest packaging; routine factoring becomes awkward before the first useful plugin grows | Reject as the primary author experience |
+| Snapshot a bounded local TypeScript graph, check it, then bundle emitted JavaScript | Ordinary local helpers work; final artifact stays within the existing capture profile | Selected development profile |
+| Run arbitrary project installs, build scripts and dependency plugins | Supports every build ecosystem but expands input, process and dependency ownership substantially | Outside this first route |
+
+The initial developer profile admits at most 32 local TypeScript source files
+and 512 KiB of source, with `index.ts` as entry. These are limits of this kit,
+not the EF contribution model or a global maximum plugin size. The installed
+semantic contract is a type-only author dependency. Local runtime imports are
+closed by bundling; inputs outside the captured source, external runtime imports
+and custom build/install scripts are not admitted. A later broader profile
+must identify its concrete dependency need and qualification cost rather than
+silently relaxing the existing one.
+
+### Compatibility enforcement
+
+Use the current exact-tuple matcher, strict installed declaration checks,
+unchanged independently authored sources and semantic cases now. Preserve
+real current archive bytes and support coordinates for the next cohort change.
+This can detect a new candidate breaking an existing private implementation;
+it does not manufacture an earlier public release.
+
+For public API baseline enforcement, reuse Foundation's supported capability
+and release-owned promotion route. Do not import its private extractor or
+introduce another API-diff implementation. The real initial release needs
+its package/version choice, change classification, reviewed baseline promotion
+and protected evidence. See the release packet below.
+
+## Primary-source comparison and applicability
+
+The following are source observations, not executed competitor benchmarks.
+They support a narrow design inference; they do not establish EF performance,
+isolation, hot-update guarantees or universal compatibility.
+
+| Primary source, read 2026-12-12 | Relevant observation | Applied inference and limit |
+| --- | --- | --- |
+| [VS Code extension testing](https://code.visualstudio.com/api/working-with-extensions/testing-extension) | Development test packages launch a real Extension Host, accept the extension's own directory and support a selected Host version | Give authors a runnable Host and explicit input path. Pin our cohort; do not copy a moving default or infer browser support from a desktop test |
+| [Backstage frontend plugins](https://backstage.io/docs/frontend-system/building-plugins/index/) | A plugin's development entry can launch a minimal app with that plugin and explicit dependencies | A useful isolated development host is separate from product integration. Do not import its frontend framework or hot-reload semantics |
+| [Backstage backend plugins and modules](https://backstage.io/docs/backend-system/building-plugins-and-modules/index/) | Typed extension-point references and plugin-owned implementations make customization explicit | Keep owner semantics separate from composition machinery. Its services, database and lifecycle policies are not our plugin contract |
+| [esbuild TypeScript support](https://esbuild.github.io/content-types/#typescript) | Bundling removes types but does not check them or generate declaration files | Run the actual TypeScript compiler first; generate declarations with their existing owner. A successful bundle alone cannot qualify an author |
+| [esbuild build metadata](https://esbuild.github.io/api/#metafile) | The build exposes input/output and import facts | Check the bounded emitted closure and remaining imports. A metafile is not proof that arbitrary JavaScript is isolated |
+
+The old Backstage create-a-plugin page labels itself legacy and points to the
+current frontend/backend guides above. The recommendation uses those current
+guides, not the old page as evidence of the current framework contract.
+
+## Exact contract obligations
+
+### Independent identities
+
+| Field or boundary | Owner and interpretation | Change action |
+| --- | --- | --- |
+| npm package version | Package release owner; distribution and install compatibility | Apply package SemVer and the actual package's pre-1.0 policy; never treat a version bump as payload conversion |
+| EF carrier schema | EF; structural shape of inert contribution facts | Reader/writer migration qualified separately from owner payload changes |
+| Extension point identity/revision | Capability owner; supported operations and binding semantics | Exact supported tuples; unsupported required point refuses |
+| Payload contract identity/revision | Payload owner; validated data meaning, units and defaults | Exact selected relation; no automatic range negotiation or coercion |
+| GM capability descriptor/revision | GM contract owner; provided callable/value shape | Keep the capability ID permanent; increase revision for every value-type change, including additive changes, and publish outside the preceding contract package's caret range |
+| LMU invocation facade identity/revision | Facade owner; command/result shape and invocation lifetime | The selected Review facade differs from its GM port; qualify the explicit relation. An incompatible facade refuses before preparation |
+| Configuration and persistent state schema | Actual owner of that data | Admit a transition only when the selected point owns such data; a stateless author has no mandatory state migration |
+| Artifact digest and generation | Artifact verification and actual Host/LMU owners respectively | Digest selects immutable executable closure; generation selects admitted lifetime. Neither is a contract revision |
+
+EF's safe-integer revision range, GM's positive 32-bit revision range and LMU's
+string revision representation are not globally interchangeable. Restrict and
+validate a particular mapping if it intentionally relates values. Do not narrow
+all EF revisions or derive a facade identity from a different port merely to
+simplify an example.
+
+### Caller, provider and receiver roles
+
+A published type is used in different directions. Review all affected roles:
+the implementation accepts inputs and returns outputs; a caller sends inputs
+and consumes outputs; a callback receiver may have both obligations.
+
+| Proposed change | Compatibility question | Required response |
+| --- | --- | --- |
+| Required input field or narrower input union | Can an unchanged caller still invoke it? | Breaking for that role; explicit new revision/profile |
+| New optional input | Is absence preserved, and does a present value create an obligation an old implementation cannot satisfy? | Optional syntax alone is insufficient; test unchanged providers with both absence and the new value |
+| New output variant or error discriminant | Does an old exhaustive caller or receiver still handle every result? | Treat a closed union expansion as a breaking possibility, with role-specific evidence |
+| Optional output field | Are old consumers unaffected and are new consumers valid when the field is absent? | Do not silently strengthen the semantic guarantee |
+| Broader provider input or narrower output | Are structural and semantic promises both preserved? | Type assignability is useful evidence, not a substitute for behavior or GM's exact revision policy |
+| Changed units/defaults/ordering/retry policy | Can identical source types now mean different behavior? | Semantic breaking change even if the declaration diff is empty |
+| Internal implementation or diagnostics only | Do public results, error identity, authority and lifetime remain the same? | Keep ordinary implementation freedom; do not require a new schema for every refactor |
+
+The existing [CMS contract rule](https://github.com/agent-teams-ai/get-modular/blob/f83823ad0f3ef2ed5cebbb1f5dfb34711d9651ed/docs/architecture/common-assembly.md#module-packages-and-contracts)
+applies independently of these role questions: every GM value-type change,
+including an additive one, increases its revision while preserving the capability
+ID and the meaning of published revisions. The selected generation requires
+the provider and each consumer to use the same revision. The accompanying
+contract package version must fall outside the previous caret range: a new
+minor for `0.x`, a new major from `1.0`. Passing source assignability or an
+optional-input case does not waive that existing revision rule.
+
+For this Review/Quota family, length is measured in **UTF-16 code units**.
+The formatter is called once only when a finding exists. Receiver allow/deny
+is observed once; exceptions retain identity and are not retried. Quota rules
+have their own allowed/full/unknown cases. These small semantic obligations
+must be maintained by the point owner, not inferred from TypeScript alone.
+
+The selected profile permits bounded synchronous callbacks. They are not
+serialized wire values or universal streaming ports. Persistent streams,
+detached tasks, cancellation over transport and stateful upgrade each need a
+concrete owner/profile; adding empty generic abstractions now would not prove
+those behaviors.
+
+### Inert preparation, authority and lifecycle
+
+- Configure is inert preparation, not a fifth contribution operation. The
+  existing vocabulary is Add/Observe/Decorate/Replace; each point declares its
+  admitted subset. No universal ordering across unrelated points is inferred.
+- Required unknown tuples refuse. Optional unsupported points may be omitted
+  observably. Malformed known payloads and unsupported known operations do not
+  become valid by setting `required: false`.
+- Metadata validation and artifact capture do not execute the plugin. Evaluation
+  and effect delivery have their own current-authority checks at actual seams.
+- GM prepares composition. LMU owns the complete update operation. The Host owns
+  canonical installation/state and actual authorization/effect primitives.
+- A retained invocation may finish on A after B becomes current. Retention does
+  not grant revoked authority; the actual receiver still decides current rights.
+- Disable closes new admission according to the selected Host. Removal waits
+  for the applicable retirement/disposition contract. Do not replace the real
+  resource owner with a test counter or call cooperative scopes physical stop.
+- Receipts/idempotency belong to actual state/effect owners when the profile
+  needs them. Pure stateless functions do not implement an extra ledger.
+
+## Experiments and falsifiers
+
+These initial experiments reduce design uncertainty. The final installed
+campaign remains the acceptance owner; a source spike is not signed/native
+end-to-end evidence. Temporary dependency trees and mutable scratch archives
+are not checked into the repository as released artifacts.
+
+| Experiment | Method and result | Limit and maintained successor |
+| --- | --- | --- |
+| S1: ordinary semantic author | Remove TEST witness calls from an existing plain author; same 11 Review and 3 Quota cases pass. A type-correct code-point counter fails the UTF-16 case | Node `24.24.0` source execution only. The shared semantic oracle and external kit must repeat it against actual installed bytes |
+| S2: declaration dependency closure | Node `26.12.1`, TypeScript `7.0.2`, strict options, `skipLibCheck: false`; pure emitted semantic declarations compile in an isolated package layout. A provider with narrower accepted input refuses. EF declarations consume emitted installed-layout core types. Injecting an EF export into the pure root without EF fails with TS2307 | No npm pack/install/publication proof from this experiment. Existing cold author and declaration profiles are the maintained archive acceptance |
+| S3: normal local factoring | Actual packed/installed semantic contract plus `index.ts` and a local helper; strict TS `7.0.2` compile, esbuild `0.28.2`, two emitted local inputs, zero remaining runtime imports, all 14 semantic cases pass | Proves local helper feasibility, not arbitrary dependencies, signing or native lifecycle |
+| S4: stock Foundation API check | Exact Foundation `4.0.3` with unchanged private core `0.0.0`; missing `architecture/public-api/core.json` gives exit 2, `invalid-input`, `PUBLIC_API_EVIDENCE_UNAVAILABLE` | `summary.errors: 0` is not PASS. No baseline was generated or promoted; use the real release-owned bootstrap later |
+| S5: source-hidden consumer capability | Reviewer successfully launched exact Node inside a Linux mount namespace with the EF producer checkout hidden and independent source available | Establishes the test environment only. Run the complete generated kit there before claiming independence |
+| S6: implemented source-to-archive path | Two independent reviewers exercised the actual builder. A valid local helper exposed TypeScript 7 platform-library resolution and esbuild's unsupported Unicode filter flag; both were corrected narrowly. The strict two-file build, exact packed executable/declaration bytes and 14 semantic cases then passed. External runtime imports and an invalid typed export refused; a top-level throw sentinel was packed without execution | Exact Node `26.12.1`, TypeScript `7.0.2`, pnpm `11.20.0`, esbuild `0.28.2`. This proves the implemented check/bundle/pack path, not yet the relocated signed kit or native lifecycle |
+| S7: first complete kit | Local maintained producer/consumer passed in 97.5 seconds. An independent reviewer then repeated frozen cold install, native setup, original-project typecheck, signed invocation/replacement and a distinct fresh Host process with the EF checkout physically hidden. An unchanged independent two-file author passed; changing only its helper to count code points passed typechecking and failed semantic conformance | R1 kit SHA-256 `fcd0948c6811505cdfaf8fbc778a90e703f509b4783d644e842db9743a21357b`. This successful local packet precedes final report-identity, diagnostic and static-bootstrap corrections; it is not final-head or public release evidence |
+| S8: reviewed R2 kit | Maintained producer/consumer passed in 94.7 seconds after the static installed Host bootstrap, six-file manifest binding and actionable refusals were fixed. Independent first use hid the entire producer workspace, installed into a cold store, checked the original two-file project, exercised the same signed bytes and restored in a distinct process. The type-correct wrong-unit helper refused with `semantic-case-failed` / `utf16-over-limit`, without a success receipt | Source snapshot `3ee97983b8f39f746ea0a5ad19c2c87d114cd883`; kit SHA-256 `701a9a1ac5d97126d31f3fb164d79da050d19fd42f16e54e0e78f36330cd2ac4`. Source and independent usage reviewers approved this technical lane. Hosted final-source checks and package admission are separate delivery gates |
+| S9: hosted source and delivered kit | Push package campaign `49004110422`, attempt 1, passed on `8090397ac6a74ab8a673aae4f49913a99eb98d23`, including the new author-kit step, native executor and retained Node 24 consumers. The downloaded actual kit contains the corrected standalone guide. Comparing every regular-file byte with S8 found exactly one difference: `README.md`; all other 21 files are identical | Actual kit SHA-256 `c15adf836f1ea3fcef10fb35b42216b37f745fe2e69c1e3da069464989b7c4d5`; artifact `16629791425`. The genuine collector emitted all five source-bound proofs. Their adoption and the final PR/resulting-main gates remain separate from this source qualification |
+| S10: actual initial API bootstrap | A new isolated typed-root toy on stock Foundation `4.0.3` / TypeScript `7.0.2` first refused ordinary checking without a baseline. At its actual initial `0.0.0` version with a genuine minor Changeset, `public-api-promote-release` created one native typed baseline; ordinary checking then passed without changing it. Patch-only classification and a missing baseline after versioning to `0.1.0` both refused without creating a baseline | Five actual CLI outcomes; no EF source/config/baseline change, fabricated released history or authenticated publication workflow. The supported v1 mechanism resolves the finite typed-root bootstrap choice; wildcard or asset bootstrap is not qualified by this experiment |
+| S11: reversed native-call arrival | The aggregate work-capacity fixture released its first entered gate but awaited its first invoked call. Actual native reads can reorder those calls. A controlled reversed arrival through the actual `invocationBarriers` reproduced child exit 13 with the first call pending and second returned. Waiting for either original A call completed, preserved three other held calls and eventually returned all four originals | Actual Node `26.12.1` child outcomes: old wait exit 13, corrected wait exit 0. The initial observed CI failure was the retained Node `24.22.3` aggregate child in run `49006469317`, job `150735221627`; its redacted log does not identify the exact inner await. The corrected source subsequently passed both selected runtimes in run `49007981385`, attempt 1, package job `150740001961` |
+| S12: exact post-fix R3 delivery | Maintained local producer and CLI consumer passed. Independent first use again hid the complete producer workspace, used an empty store and the unchanged two-file author, checked the original project and actual lifecycle/restart; the type-correct wrong-unit author refused. The downloaded hosted artifact's entire kit is byte-identical to that independent R3 | Source `e6de1d5727c1585e09694c6bdeefc90722acd4e6`; kit SHA-256 `816d20656f63550eef5622493e2e1086c386c4351fa9988f8c207b3ef34f83cb`; artifact `16630589485`. Each original project saw 69 native TS library files, one installed semantic declaration and its two own files. The first external attempt exhausted scratch space; it remains a failed environment attempt, not PASS. The unchanged campaign passed after removing only reproducible old reviewer caches |
+
+S2 used `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`,
+`noEmitOnError` and `skipLibCheck: false`. Its reviewed semantic source SHA-256
+was `e85e2477ee8507d0d93bcdffe23367542a686b091c078f6f47f40e336c71da5d`;
+separate declaration profile was
+`27b08cec8dcee6d761ddd801170eb9c3bb55444860b8c5d85cf9c1868d094513`.
+S3's installed contract archive was
+`59f8d615c1ef7e14aa2faa1998b1354cc34a490da89af3dc18ee3628a43b6dc9`
+and executable bundle was
+`1a326743d5f2fa33b8386dd250ce42a11052c2c303d8c33d78e3060dc03d2917`.
+These identify experiments, not the final candidate. The maintained command
+and final campaign receipts below must identify their own source and bytes.
+
+S6's reviewed builder source SHA-256 was
+`f4e784e6ab69e622c58112bc0099977fc9e75d3ba50f238321155018cc2cfb16`.
+The separate reviewer's unchanged valid two-file provider produced executable
+`78d273577987587ea07b69871071d0872fccbab64a98be42a0613a604d2a4ba3`;
+changing only its helper to count code points produced
+`4db3473cef4da29797c48a96843f38e99e9b77773c5819eb0a6725b9c717e07b`
+and the `utf16-over-limit` case refused it. These local results do not claim
+publication or replace the final source-bound campaign.
+
+S8's installed independent author archive was
+`d7ebc58d0bbe0a77b13630c4d60095b717da305955aa8fd36cac3e104e2f74ea`.
+Its executable matched S6 unchanged; the original project's compiler closure
+contained 69 selected native TypeScript standard declarations, one installed
+semantic declaration and two author files, with no unexpected input. Host PID
+371 and restart PID 720 observed the same checkpoint and receipt bytes;
+disabled restart made no preparation, evaluation or effect calls. The success
+receipt's `kitManifest` matched actual `kit.json` SHA-256
+`7e71bd71f12068c218822b47c4f96cbf6a083cf5210bc67432a1f4e0a2c9c08a`.
+The final documentation correction replaces two checkout-relative links in
+the embedded guide and names the LMU archive through `kit.json`; it changes
+the guide bytes, not the reviewed runtime. Hosted qualification must still
+produce and test its own exact successor archive.
+
+S10 used newly written package `@ef-qualification/bootstrap-review-point`;
+its source SHA-256 was
+`527b78f3c8e4843cf0c58534f2d595fa3ec5bbb32feeb972338695d4caeb3fd6`
+and created initial baseline SHA-256 was
+`31ded5cc3abc4d4d83b63b4e5070d675ded9eaeba5e3b63e238d6b6ecd51b81e`.
+The normal pre-promotion check returned `PUBLIC_API_EVIDENCE_UNAVAILABLE`;
+the two negative promotion controls returned
+`PUBLIC_API_BASELINE_BOOTSTRAP_CHANGESET_INSUFFICIENT` and
+`PUBLIC_API_BASELINE_BOOTSTRAP_NOT_INITIAL`. All refused with exit 2.
+The genuine initial promotion and subsequent normal check both exited 0.
+
+## Implementation sequence and reviewable acceptance
+
+| Stage | Concrete work | Exit and falsifier |
+| --- | --- | --- |
+| A1: semantic boundary | Move EF carrier typing out of the pure Review/Quota root; consume canonical core types; give GM descriptor and LMU facade their own owners | Strict semantic-only author install; installed declaration profile; wrong tuple/descriptor/facade refusal; no production export growth |
+| A2: ordinary oracle | Share owner semantic cases between existing authors and external input; remove ordinary-author dependence on TEST globals | Plain independent implementation passes; wrong-unit mutant fails; actual Host observations remain effective |
+| A3: source and build | Capture admitted local files, typecheck against installed declarations, bundle emitted files and pack exact output | Local helper passes; escaped/external runtime inputs refuse; compiler diagnostics remain usable; no user script execution |
+| A4: kit producer | Package contract/cohort/compiled existing Host, exact tools/lock, editable starter project and entry commands | Relocation preserves archive bindings; the original author's project resolves installed semantic types and passes strict checking; its closure has no Host/tooling dependencies; no checkout path is embedded as a required dependency |
+| A5: external journey | Unpack kit, install frozen tools and check/pack author source with producer source hidden | Signed capture and useful invocation, incompatible B refusal, retained A across accepted B, selected disable/remove/restart/cleanup evidence; report identifies exact inputs |
+| A6: automation | Wire the existing qualification campaign and artifact retention; update governed source inputs and applicable authentic admissions | Current-source jobs pass; no required check or inventory exclusion is weakened; unrelated profiles retain their real applicability |
+| A7: documentation | Update author route, operations profiles, OD-003, current plan and this research; prepare release packet | A new author follows commands without internal-file substitution; existing historical receipts remain distinguishable |
+| A8: final review | Independent boundary review, independent source-hidden usage and implementation/evidence review | Fix material findings, rerun affected cases, finish required final-head checks; queued/skipped or previous-source results do not count |
+
+The root integration owner controls root manifests, workflow/source profiles,
+documentation, evidence delivery and commits. Contract and authoring lanes
+modify disjoint implementation paths. A read-only reviewer supplies an
+independent author and a wrong implementation rather than importing the
+producer fixture as the second author. Reviewers are not auto-assigned on GitHub.
+
+### Scope and cost discipline
+
+The selected changes introduce no new EF/GM/LMU core mechanism. The initial
+allowance is 200–500 development/helper lines, 500–1,000 qualification lines
+and 350–650 documentation lines, including moves and reuse. Local multi-file
+support adds an estimated 70–110 development lines and three or four focused
+controls within that work. These are estimates, not a schedule or measured
+remaining LOC. Initial estimate confidence is 5/10, expected reliability 9/10
+and complexity 5/10; revise from the actual diff rather than silently widening
+the kit. Do not sum this allowance with already completed R1–R6 or LMU #69.
+
+Measured against the starting main at implementation snapshot `3ee97983`:
+35 qualification/fixture files added 1,149 lines and removed 209; four integration
+files added 29 and removed one; six documentation files added 599 and removed
+92. No production package source changed. These counts include extracted and
+moved helpers, the independent kit and maintained negative controls; they are
+not a claim that all changed lines implement new runtime behavior. The measured
+scope fits the combined development and qualification allowance above.
+
+No database, catalog service, general project generator, custom bundler,
+universal plugin SDK, renderer, generic transport or public release is needed
+to prove this route. A test-only Linux mount namespace verifies source
+independence; it is not a new runtime dependency or JavaScript sandbox claim.
+
+## First stable product-SPI release packet
+
+The author kit closes a development gap. The selected stable product-point/SPI
+route has the following ordered release exits. The packet can be prepared now;
+its gates must retain truthful status. This does not require C6b product
+integration for every ordinary EF library publication: each library retains
+its own applicable package/publication successor and release owner. This
+research does not decide a new blanket publication prerequisite for those
+libraries.
+
+### Concrete pre-adoption identity and compatibility decisions
+
+P2/P3 must not leave already chosen package identities or compatibility rules
+as unspecified future work. The first table records existing admitted facts;
+the following release choices are the recommended policy selected for the next
+applicable owner packet. They do not amend accepted ADRs, change the current
+private `0.0.0` manifests, assert registry ownership or perform a publication.
+
+#### Existing EF ordinary-library boundaries
+
+| Admitted package | Supported entrypoints in the current packet | Existing runtime dependency boundary |
+| --- | --- | --- |
+| `@extension-foundation/core` | `.`: compiled ESM and declarations | None; owner-defined contribution facts remain portable |
+| `@extension-foundation/node-artifact` | `.`: compiled ESM and declarations | Existing module lexer; artifact capture and loading stay in this Node adapter |
+| `@extension-foundation/catalog` | `.`: compiled ESM and declarations | None; catalog facts remain portable |
+| `@extension-foundation/node-catalog` | `.`: compiled ESM and declarations | The portable catalog and official `tuf-js` |
+| `@extension-foundation/artifact-planner` | `.`, plus exactly `./solver.wasm` | Existing SemVer dependency and owned WASM asset/build closure |
+
+[ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md),
+[ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md)
+and the actual manifests already select these names and boundaries. Curated
+root symbols are the baseline candidate; `src/*`, `dist/*`, fixture/Host paths,
+the development CLI and a CommonJS `require` entry are not supported imports.
+There is no need for a sixth universal contracts or author SDK package.
+
+Before publication, inspect the actual archive for resolved registry dependency
+coordinates, legal notices and permitted exports. A source manifest's
+`workspace:` or `catalog:` placeholder is not a publishable dependency proof.
+Foundation's existing baseline mechanism owns the exported-symbol comparison;
+this packet adds no second extractor. The semantic author contract stays free
+of EF, GM, LMU and Host implementation dependencies. Separate EF declaration
+and GM descriptor profiles retain their explicit purpose and dependencies.
+
+#### Selected recommendation for the first public release policy
+
+| Decision | Concrete recommended policy | Required evidence or limit |
+| --- | --- | --- |
+| Initial ordinary-library version | Start each selected library at `0.1.0`; support its named `0.1.x` family | No automatic release of all five packages, shared umbrella version or stable `1.0` claim from private qualification |
+| Patch changes | Preserve source and behavioral contracts throughout the supported minor family | An implementation fix must preserve published revision meaning, units, defaults, ordering, error identity and lifetime promises |
+| New or changed public surface | Use at least a new minor in `0.x`; a breaking change after `1.0` requires a major | GM additionally requires a new revision and a package version outside the preceding caret range for every value-type change, including additive changes |
+| Support window | Begin with one explicitly named minor family and its exact qualified cohorts | No implicit N-1, cross-revision negotiation, calendar LTS or promise of every runtime patch; expanding support is an explicit qualification decision |
+| Retirement and migration | Publish deprecation/migration instructions before removal in a permitted breaking release; preserve the unchanged caller/provider witnesses | Projects retain their selected immutable cohort until an explicit upgrade; changing a version does not convert payload or state |
+| Cohort qualification | Record package versions/digests, point/payload revisions, GM descriptor, LMU facade, runtime/target and compiler where applicable as distinct fields | A SemVer support line does not authorize a different GM revision or an untested Host/LMU combination |
+| Configuration and state | Declare owner, schema/revision and transition only for data the actual point owns; use explicit `none` for a stateless provider | Durable Host receipts, grants and native resource ownership are not implicitly plugin state |
+| Per-point policy | Name the supported operations and exact tuples, cardinality/order/conflict behavior, failure outcomes, units and callback/cancellation obligations | Unspecified operation or conversion is not a default. Reuse the role/change matrix above for both unchanged callers and providers |
+
+The current private evidence has precise scope: the author kit uses Linux x64,
+Node `26.12.1`, pnpm `11.20.0`, TypeScript `7.0.2` and esbuild `0.28.2`;
+the native artifact campaign also checks the same retained archives on Node
+`24.22.3`. Browser qualification belongs to the planner's selected Chromium
+profile. These observations do not imply a full-stack browser profile, every
+Node 24/26 patch or every TypeScript 7 release. The future published support
+table must name and qualify its own selected cohort.
+
+Keep the independent metadata planes exact: contribution carrier schema 2,
+point revision, payload revision and catalog schema 2 are different contracts.
+The planner's current closed `readReleaseManifest` shape does not have a
+`schemaVersion` field; its interpreter belongs to policy
+`extension.artifact-planning/v1`. Do not invent a common schema number or silently
+extend that decoder. A changed shape needs the owning decoder/policy successor
+and its migration evidence. Required unsupported tuples refuse; explicit
+optional omissions remain observable; malformed known payloads or unsupported
+known operations do not become valid through `required: false`.
+
+#### First product semantic contract candidate
+
+The existing selected product point has concrete semantics. Its owner is
+Orchestrator / Agent Context. Accepted
+[ADR-0121](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/2526abd0080782a2ff9627cfbf0624ee7396af76/docs/decisions/0121-first-server-manifest-summary-profile.md)
+and the [current owner port](https://github.com/agent-teams-ai/agent-teams-orchestrator/blob/2bbe160938b59530513cd345744c0741cd14476d/packages/contexts/agent-context/src/features/sandbox-manifest/application/ports/manifest-summary.ts)
+provide this candidate for the next owner packet:
+
+| Field | Existing candidate to preserve |
+| --- | --- |
+| Semantic exports | `ManifestSummaryInput`, `ManifestSummaryRequest`, `ManifestSummaryFormatter`, `manifestSummaryLimits` |
+| Reduced input | Read-only `name`, `workspace`, `agentProfileVersion`, `runPolicySnapshot`, optional `roleKey`, `createdAt`; preserve supplied values |
+| Callable port | Read-only function property `summarize(input, request): Promise<string>`; request contains only the original `AbortSignal` |
+| Size and output | 4,096 UTF-8 bytes for the reduced input and 2,048 for literal plain-text output; no truncation, repair or interpretation as active content |
+| Lifetime | Cooperative original cancellation; no implied process termination, automatic retry, wire serialization or authority grant |
+| Package identity preparation | Keep leaf `manifest-summary-contract`; its owner must confirm the actual controlled npm scope before external authors receive permanent imports |
+
+Orchestrator #174's current `@orchestrator-c6b/manifest-summary-contract` is a
+private `0.0.0` qualification identity, not an approved public coordinate. The
+`manifest/summary` example in EF's guide is also not the actual product point
+identity. The owner must select that permanent point ID and its exact
+operation/payload and GM/LMU relation; EF must not infer them from a package
+name or give the product contract a universal EF owner. The asynchronous
+Manifest Summary port and synchronous Review/Quota callbacks are distinct
+profiles, including their UTF-8 byte and UTF-16 code-unit semantics.
+
+These identity decisions can be prepared before product integration. Actual
+current `context.read`, authenticated Target, action-bound human confirmation,
+publisher/registry rights, protected receipts and fencing/recovery remain
+their owners' execution evidence. Numerical confirmation freshness or clock
+allowances are not invented here. The admitted real product slice and its two
+independent implementations remain necessary for stable product-point promotion.
+
+### Ordered release exits
+
+For the first finite typed contract root, select the existing Foundation v1
+initial-release route verified by S10. Prepare the genuine initial minor-or-major
+Changeset and extraction inputs while the actual package is still `0.0.0`.
+The reviewed release-owned workflow performs initial promotion before consuming
+that Changeset and advancing the version, then follows the normal version/release
+promotion flow. Starting at `0.1.0` with an absent baseline is too late for this
+bootstrap. Required PR CI must protect release-owned baseline mutation; normal
+feature checks remain read-only. The installed Foundation `4.0.3` README
+reserves `public-api-promote-release` for the Changesets version workflow.
+Do not copy the toy baseline or infer a qualified publication pipeline from
+this local mechanism test. Other export/asset profiles retain their actual
+supported route; v2 requires its separate trusted-history/authority qualification.
+
+| Exit | Concrete packet | Owner and stop condition |
+| --- | --- | --- |
+| P1: actual semantic point | Existing selected C6b manifest-summary point, its accepted six-field semantics and two independently authored implementations of that point | Actual point owner. Review/Quota fixtures cannot substitute; keep real-product integration outside this PR |
+| P2: release identity | Apply the concrete ordinary-library names/exports and proposed `0.1.0` policy above; bind actual published dependency closure/cohort and the product owner's controlled namespace/point identity | Package/architecture owner. Existing five EF packages remain private `0.0.0`; do not turn the kit into a sixth production package or publish a fixture namespace |
+| P3: compatibility support | Apply the selected single-family recommendation, role/change matrix, exact revision rules, per-point error/config/state obligations and migration-before-removal policy | Semantic and package owners. Admit the actual published support table; do not infer another runtime, N-1 support or a calendar promise from private checks |
+| P4: actual API baseline | Execute the S10-supported v1 initial typed-root bootstrap in the protected release-owned flow, with a genuine minor-or-higher Changeset before leaving `0.0.0`, then normal version/promotion | Release owner. Actual baseline and mutation authority still need evidence; other profiles and v2 retain their separate qualified route |
+| P5: immutable publication | Build once, qualify exact archive bytes, use the existing approved publication identity/provenance route and retain digest | Publisher. A rebuilt tarball or successful dry-run is not publication of the qualified bytes |
+| P6: registry consumer | Download the actual registry artifact into a clean consumer, verify bytes/exports/peers and run unchanged provider/caller plus selected Host cases | Consumer qualification owner. Source imports, workspace links and a local pack do not establish registry usability |
+| P7: discoverability | Release-linked install/check/pack/run/update instructions, support limits, migration example and concrete troubleshooting | Author documentation owner. An independent agent walkthrough is useful evidence, not a measured human usability study |
+
+The accepted public-point and custody floor in ADR-0008/0011 remains applicable.
+User permission to improve or break pre-adoption code does not itself make a
+fixture into a real product extension point. The first actual product slice
+must be separately admitted when that scope is opened. GM's stable 1.0 product
+adoption gate is also its owner's exit, not an implied consequence of this kit.
+
+## Review and execution ledger
+
+| Round | Review focus | Result and next evidence |
+| --- | --- | --- |
+| R0: existing state and alternatives | Canonical carrier, pure closure, source-path independence, distinct identities and release evidence | Selected split contract plus generated private kit; rejected dependency leak and another generic SDK |
+| R1: falsifying experiments | Plain author, strict declaration closure, local helper bundling and missing baseline | S1–S4 discriminate the alternatives; remaining installed/lifecycle acceptance is explicit |
+| R2: implementation and external use | Actual changed source, owner joins, source-hidden independent author and semantic mutant | Independent review fixed the missing EF/artifact-to-GM support relation, narrowed documentation to the actual Review profile and distinguished GM graph preparation from LMU pre-preparation refusal. It separated the stable product-SPI packet from ordinary library publication. Original-project type resolution and a real fresh-process restart were added to the external acceptance. These changes passed the complete S8 external campaign |
+| R3: final technical review | Exact runtime/toolchain, static installed Host root, source closure, report provenance, actionable failures and independent first use | S8 passed; two independent technical reviews approved with zero remaining material findings in their scopes. Actual missing-source/index, external runtime import and modified-launcher controls refuse. Embedded guide navigation was corrected without changing runtime semantics |
+| R4: final delivery | Governed inputs, exact bytes, required checks, unresolved review findings and resulting delivery state | S9's genuine source campaign passed; collector job `150730571977` binds package job `150727515257`, proof steps 23–27, on run `49004110422` / attempt 1. Source inventory has 357 files and SHA-256 `5763b39075f893200abc075802a3b80032f73f0ad7c1bc37f7ae6c05b20caa6b`. Six admission/policy metadata records adopt those exact proofs. Authenticated package-admission job `150734158379` passed on metadata candidate `d89369121a15892ca8a0644d8fe1ea65ce7b35a5`; the final protected-merge and resulting-main record belongs to PR #93 |
+| R5: pre-adoption decision completeness | Separate decided package identities from proposed release/support policy and unavailable actual product evidence | Two additional read-only reviews requested concrete P2/P3 values and approved the resulting card. S10 resolved the stock typed-root bootstrap mechanism and its ordering through actual positive/negative CLI outcomes. The packet preserves the concrete owner product port without claiming its fixture namespace is public |
+| R6: final-head concurrent qualification | Investigate the actual aggregate child failure rather than repeat the same run until green | Two reviewers independently identified and approved the S11 correction. Four pending calls, fifth-call refusal, restoration of exactly one slot and eventual checking of every original promise remain the oracle. S12 and the hosted source campaign passed. Collector `150742584716` binds run `49007981385` / attempt 1 / package job `150740001961`, proof steps 23–27, to source `e6de1d5727c1585e09694c6bdeefc90722acd4e6`. The 357-file source digest is `6d637bb739309770969c97ada2525495064d09ee3e8f16e91f0377057a535144`; the six current admission/policy files adopt those actual proofs. PR #93 records their final authenticated admission and delivery |
+
+At the starting audit, the overall architectural direction was assessed at
+**9/10** and plan detail at **8/10**; the first public-release packet was **7/10**
+because it mixed fixture readiness, author independence and future publication.
+These are engineering judgments, not test statistics. The choices and exit
+conditions above make the work reviewable. After S8–S10 and the additional
+contract/release reviews, the plan's correctness and selected-increment detail
+are each assessed at **9/10**. This includes concrete P2/P3 recommendations and
+a supported P4 mechanism, not completion of public release gates. The independent
+author route and exact superseding hosted source have passed;
+[PR #93](https://github.com/agent-teams-ai/extension-foundation/pull/93) records
+the final reviewed head, authenticated admission, applicable checks, merge and
+resulting-main verification.
+Public product-SPI readiness remains a different judgment, bounded by P1 and
+the actual P2–P7 owner/release evidence. No text-only planning improvement turns
+those remaining gates into successful execution.

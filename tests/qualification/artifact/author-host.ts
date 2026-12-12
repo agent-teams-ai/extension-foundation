@@ -8,6 +8,7 @@ import standalone from "ajv/dist/standalone/index.js";
 import { parse } from "yaml";
 import { adapterName, alternateAuthorName, authorName, compile, contractName, installContractOnly, pack, writeProject, type Pnpm } from "./author-project.ts";
 import { qualifyComposedReview } from "./composed-host.ts";
+import { createAuthoringKit } from "./authoring-kit.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, runNativeFile, sha256 } from "./native-tools.ts";
 import type { createRegistryFixture } from "./registry-fixture.ts";
@@ -30,7 +31,7 @@ async function writeStandaloneSchema(repository: string, directory: string, sche
   await writeFile(join(directory, "output", "AJV-LICENSE"), license);
   await writeFile(join(directory, "output", "schema.js"),
     'import validate from "./schema.cjs";\nexport const validateCandidateEnvelope = validate;\n');
-  await writeFile(join(directory, "output", "schema.d.ts"), `import type { CandidateEnvelope } from "${contractName}";\n` +
+  await writeFile(join(directory, "output", "schema.d.ts"), 'import type { PointContribution as CandidateEnvelope } from "@extension-foundation/core";\n' +
     'export declare const validateCandidateEnvelope: ((value: unknown) => value is CandidateEnvelope) & {\n' +
     '  readonly errors: readonly { readonly keyword: string }[] | null;\n};\n');
   const lock = parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")) as {
@@ -56,37 +57,53 @@ export async function qualifyIndependentAuthor(
     return retained;
   };
   const fixtures = join(repository, "tests", "fixtures", "packaged-artifact");
+  let coreArchive = retainedCore;
+  if (coreArchive === undefined) {
+    const destination = join(temporary, "review-core-archives");
+    await mkdir(destination);
+    await pnpm(["--dir", "packages/core", "pack", "--pack-destination", destination], repository);
+    coreArchive = join(destination, "extension-foundation-core-0.0.0.tgz");
+  }
   const contract = join(temporary, "review-contract");
   await writeProject(contract, contractName);
   await copyFile(join(fixtures, "review-contract.ts"), join(contract, "index.ts"));
-  await copyFile(join(repository, "tests", "qualification", "candidate-envelope-v2-contract.ts"),
-    join(contract, "candidate-envelope-v2-contract.ts"));
-  await compile(compiler, contract, ["index.ts", "candidate-envelope-v2-contract.ts"], false);
+  await compile(compiler, contract, ["index.ts"], false);
   const schema = await readFile(join(repository, "docs", "qualification", "candidate-extension-contribution-v2.schema.json"));
-  await writeFile(join(contract, "output", "candidate-envelope.schema.json"), schema);
   const contractArchive = await selectArchive(await pack(pnpm, contract, join(temporary, "contract-archives")));
   const contractEntries = (await runFile("tar", ["-tzf", contractArchive], { timeout: 30_000 })).stdout;
   assert.ok(contractEntries.includes("package/output/index.d.ts"));
   assert.ok(!contractEntries.includes("review-author") && !contractEntries.includes("review-host"));
 
   const contractAdapter = `export * from "${contractName}";\n`;
+  // The declaration profile consumes EF's carrier separately. Neither semantic
+  // author project installs EF or the development metadata adapter.
+  const declarationsProject = join(temporary, "review-declarations");
+  await writeProject(declarationsProject, "@ef-qualification/review-declarations", {
+    [contractName]: `file:${contractArchive}`, "@extension-foundation/core": `file:${coreArchive}`,
+  });
+  await writeFile(join(declarationsProject, "review-contract.ts"), contractAdapter);
+  for (const file of ["review-declarations.ts", "review-contributions.ts", "review-contract-types.ts"]) {
+    await copyFile(join(fixtures, file), join(declarationsProject, file));
+  }
+  await pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], declarationsProject);
+  await pnpm(["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], declarationsProject);
+  await compile(compiler, declarationsProject, ["review-declarations.ts", "review-contributions.ts", "review-contract.ts"], false);
+  await compile(compiler, declarationsProject, ["review-contract-types.ts"], false, true);
+  const declarations = await runFile(execPath, ["--input-type=module", "-e",
+    'import { contributions } from "./output/review-declarations.js"; console.log(JSON.stringify(contributions));'],
+  { cwd: declarationsProject, timeout: 30_000 });
+  const declarationBytes = Buffer.from(declarations.stdout.trim());
   async function buildAuthor(fixture: string, name: string) {
     const author = join(temporary, fixture);
     await writeProject(author, name, { [contractName]: `file:${contractArchive}` });
     await copyFile(join(fixtures, fixture + ".ts"), join(author, "index.ts"));
     await writeFile(join(author, "review-contract.ts"), contractAdapter);
-    await copyFile(join(fixtures, "review-declarations.ts"), join(author, "review-declarations.ts"));
     await installContractOnly(pnpm, author);
-    const authorFiles = await compile(compiler, author, ["index.ts", "review-contract.ts", "review-declarations.ts"], false);
+    const authorFiles = await compile(compiler, author, ["index.ts", "review-contract.ts"], false);
     assert.ok(authorFiles.some(file => file.includes("document-review-contract") && file.endsWith("index.d.ts")));
     assert.ok(authorFiles.every(file => !file.includes(`${sep}packages${sep}core${sep}src${sep}`) &&
       !file.includes(`${sep}packages${sep}node-artifact${sep}src${sep}`)));
-    await copyFile(join(fixtures, "review-contract-types.ts"), join(author, "review-contract-types.ts"));
-    await compile(compiler, author, ["review-contract-types.ts"], false, true);
-    const declarations = await runFile(execPath, ["--input-type=module", "-e",
-      'import { contributions } from "./output/review-declarations.js"; console.log(JSON.stringify(contributions));'],
-    { cwd: author, timeout: 30_000 });
-    await writeFile(join(author, "output", "contributions.json"), declarations.stdout.trim());
+    await writeFile(join(author, "output", "contributions.json"), declarationBytes);
     // Each author compiles against only the public contract archive. Its emitted
     // implementation has type-only imports and an exact portable peer requirement.
     await writeProject(author, name, {}, { [contractName]: "0.0.0" });
@@ -96,15 +113,15 @@ export async function qualifyIndependentAuthor(
     const sourceText = source.toString("utf8");
     assert.deepEqual(Buffer.from(sourceText), source);
     assert.ok(!sourceText.includes(contractName), "The executable must not import its compile-time contract");
-    const declarationBytes = (await runNativeFile("tar", ["-xOzf", archive, "package/output/contributions.json"],
+    const packedDeclarations = (await runNativeFile("tar", ["-xOzf", archive, "package/output/contributions.json"],
       { encoding: "buffer", timeout: 30_000 })).stdout;
-    assert.deepEqual(declarationBytes, Buffer.from(declarations.stdout.trim()));
+    assert.deepEqual(packedDeclarations, declarationBytes);
     await rm(author, { recursive: true });
-    return { archive, source, sourceText, declarationBytes };
+    return { archive, source, sourceText, declarationBytes: packedDeclarations };
   }
   const original = await buildAuthor("review-author", authorName);
   const replacementAuthor = await buildAuthor("review-alternate-author", alternateAuthorName);
-  const { archive: authorArchive, source, sourceText, declarationBytes } = original;
+  const { archive: authorArchive, source, sourceText } = original;
   assert.notDeepEqual(replacementAuthor.source, source, "The two independently written entries must retain distinct emitted bytes");
   assert.deepEqual(replacementAuthor.declarationBytes, declarationBytes, "Both authors implement the same exact public declaration contract");
   const contributions: unknown = JSON.parse(declarationBytes.toString("utf8"));
@@ -166,13 +183,6 @@ export async function qualifyIndependentAuthor(
   assert.deepEqual(await readFile(await registry.moduleBlob(replacement)), replacementAuthor.source,
     "The replacement executable must be the second author archive entry");
 
-  let coreArchive = retainedCore;
-  if (coreArchive === undefined) {
-    const destination = join(temporary, "review-core-archives");
-    await mkdir(destination);
-    await pnpm(["--dir", "packages/core", "pack", "--pack-destination", destination], repository);
-    coreArchive = join(destination, "extension-foundation-core-0.0.0.tgz");
-  }
   const host = join(temporary, "review-host");
   const stagingRoot = join(temporary, "review-staging");
   await mkdir(host);
@@ -185,9 +195,10 @@ export async function qualifyIndependentAuthor(
   await writeProject(adapter, adapterName, {}, { [contractName]: "0.0.0", "@extension-foundation/core": "0.0.0" });
   await copyFile(join(repository, "tests", "qualification", "candidate-envelope-v2.ts"), join(adapter, "index.ts"));
   await writeFile(join(adapter, "candidate-envelope-v2-contract.ts"),
-    `export type { CandidateEnvelope, CandidateOperation } from "${contractName}";\n`);
+    'export type { PointContribution as CandidateEnvelope, ContributionOperation as CandidateOperation } from "@extension-foundation/core";\n');
   await compile(compiler, adapter, ["index.ts", "candidate-envelope-v2-contract.ts"], true);
   const schemaProvenance = await writeStandaloneSchema(repository, adapter, schema);
+  await writeFile(join(adapter, "output", "candidate-envelope.schema.json"), schema);
   const adapterArchive = await selectArchive(await pack(pnpm, adapter, join(temporary, "adapter-archives")));
   await rm(adapter, { recursive: true });
   await installConsumer(repository, host, artifactArchive, typesVersion, join(temporary, "review-adapter-metadata-cache"), pnpm,
@@ -195,6 +206,8 @@ export async function qualifyIndependentAuthor(
   await copyFile(join(fixtures, "review-host.ts"), join(host, "review-host.ts"));
   await copyFile(join(fixtures, "consumer.ts"), join(host, "consumer.ts"));
   await copyFile(join(fixtures, "author-conformance-consumer.ts"), join(host, "author-conformance-consumer.ts"));
+  await copyFile(join(fixtures, "review-conformance.ts"), join(host, "review-conformance.ts"));
+  await copyFile(join(fixtures, "review-contributions.ts"), join(host, "review-contributions.ts"));
   await writeFile(join(host, "author-inputs.ts"), 'import type { observeAuthors } from "./author-conformance-consumer.js";\nexport const inputs = ' +
     JSON.stringify({ tools: artifactTools, stagingRoot, initial: extension, replacement }) + " satisfies Parameters<typeof observeAuthors>[0];\n");
   await copyFile(join(fixtures, "candidate-schema-consumer.ts"), join(host, "candidate-schema-consumer.ts"));
@@ -209,7 +222,7 @@ export async function qualifyIndependentAuthor(
       semanticRefusals, unknownOptional, reordered, unrelated }) + " satisfies ReviewInputs;\n");
   const hostFiles = await compile(compiler, host,
     ["review-host.ts", "consumer.ts", "review-contract.ts", "candidate-admission.ts", "candidate-schema-consumer.ts", "inputs.ts",
-      "author-conformance-consumer.ts", "author-inputs.ts"], true);
+      "author-conformance-consumer.ts", "review-conformance.ts", "review-contributions.ts", "author-inputs.ts"], true);
   assert.ok(hostFiles.some(file => file.includes("document-review-contract") && file.endsWith("index.d.ts")));
   assert.ok(hostFiles.some(file => file.includes("candidate-admission") && file.endsWith("index.d.ts")));
   for (const name of ["core", "node-artifact"]) {
@@ -245,18 +258,27 @@ export async function qualifyIndependentAuthor(
   const composed = await qualifyComposedReview(repository, temporary, pnpm, artifactArchive, typesVersion,
     { contractArchive, adapterArchive, coreArchive, lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz") },
     { tools: artifactTools, base, initial: extension, replacement, incompatible: incompatibleContract });
+  const authoringKit = retainedCore === undefined ? await createAuthoringKit({ repository, temporary, pnpm,
+    contractArchive, adapterArchive, coreArchive, artifactArchive, referenceAuthorArchive: authorArchive, declarations: declarationBytes,
+    composedHost: join(temporary, "composed-review-host"), lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz") }) : undefined;
   const evidence = { contractArchive: sha256(await readFile(contractArchive)), adapterArchive: sha256(await readFile(adapterArchive)),
     authorArchive: sha256(await readFile(authorArchive)),
     alternateAuthorArchive: sha256(await readFile(replacementAuthor.archive)),
     alternateExecutable: sha256(replacementAuthor.source), authorConformance, composed,
     coreArchive: sha256(await readFile(coreArchive)), artifactArchive: sha256(await readFile(artifactArchive)),
     executable: sha256(source), declarations: sha256(declarationBytes),
-    consumerLock: sha256(await readFile(join(host, "pnpm-lock.yaml"))), schemaProvenance, schemaResult, result };
+    consumerLock: sha256(await readFile(join(host, "pnpm-lock.yaml"))), schemaProvenance, schemaResult, result,
+    ...(authoringKit === undefined ? {} : { authoringKit: { digest: authoringKit.digest, hostArchive: authoringKit.hostArchive,
+      manifest: authoringKit.manifest, lock: authoringKit.lock, toolchain: authoringKit.toolchain } }) };
   if (env.EF_QUALIFICATION_ARTIFACT_DIR !== undefined) {
     assert.ok(isAbsolute(env.EF_QUALIFICATION_ARTIFACT_DIR));
     await mkdir(env.EF_QUALIFICATION_ARTIFACT_DIR, { recursive: true });
     for (const path of [contractArchive, adapterArchive, authorArchive, replacementAuthor.archive]) {
       await copyFile(path, join(env.EF_QUALIFICATION_ARTIFACT_DIR, basename(path)), constants.COPYFILE_EXCL);
+    }
+    if (authoringKit !== undefined) {
+      await copyFile(authoringKit.archive, join(env.EF_QUALIFICATION_ARTIFACT_DIR, basename(authoringKit.archive)), constants.COPYFILE_EXCL);
+      await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "authoring-kit-producer.json"), JSON.stringify(evidence.authoringKit, null, 2), { flag: "wx" });
     }
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "composed-review-journey.json"), JSON.stringify(composed, null, 2), { flag: "wx" });
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "candidate-author-journey.json"), JSON.stringify(evidence, null, 2), { flag: "wx" });

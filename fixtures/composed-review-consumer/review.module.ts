@@ -1,6 +1,8 @@
 import { effectFor, implement, input } from "@get-modular/effect";
+import type { AnyContract } from "@get-modular/assembly";
 import { Effect } from "effect";
 import type { ReviewPlugin } from "../../tests/fixtures/packaged-artifact/review-contract.js";
+import { reviewArtifactBinding } from "../../tests/fixtures/packaged-artifact/review-contributions.js";
 import type { CapturedReviewCandidate } from "./contracts.js";
 import { reviewConfiguration } from "./candidate.js";
 import { acquireReviewFile, ioError, readMarker, type ReviewEnvironment } from "./native-resource.js";
@@ -12,7 +14,15 @@ const isReviewPlugin = (value: unknown): value is ReviewPlugin => value !== null
   "review" in value && typeof value.review === "function" && "publishFinding" in value && typeof value.publishFinding === "function";
 const borrowedInput = input<ReviewMap>()(borrowedDeclaration);
 
-export async function prepareReviewGraph(candidate: CapturedReviewCandidate, environment: ReviewEnvironment) {
+// Host compatibility policy for this admitted EF/artifact profile; Review is the sole GM descriptor.
+// A coordinated provider/caller descriptor bump is not an automatic profile migration.
+const supportedReviewCapability = Object.freeze({ id: "document/review-rule", revision: 1 } as const);
+
+export async function prepareReviewGraph(candidate: CapturedReviewCandidate, environment: ReviewEnvironment,
+  capabilityProfile: Pick<AnyContract, "id" | "revision"> = Review) {
+  if (capabilityProfile.id !== supportedReviewCapability.id || capabilityProfile.revision !== supportedReviewCapability.revision) {
+    throw new Error("unsupported-review-capability-profile");
+  }
   const settings = reviewConfiguration(candidate);
   const provider = implement<ReviewMap>()(providerDeclaration, () => Effect.gen(function* () {
     const native = yield* acquireReviewFile(candidate, environment);
@@ -20,9 +30,13 @@ export async function prepareReviewGraph(candidate: CapturedReviewCandidate, env
     const afterAcquire = environment.afterAcquire;
     if (afterAcquire !== undefined) yield* Effect.promise(() => afterAcquire(native));
     const evaluated = yield* Effect.tryPromise({ try: () => candidate.artifact.evaluate({
-      contract: "document/review-rule", revision: 1, loader: "document-review-v1",
+      ...reviewArtifactBinding,
       authorize: facts => environment.mayEvaluate() && facts.digest === candidate.artifact.facts.digest,
-      validate: isReviewPlugin,
+      validate: (value): value is ReviewPlugin => {
+        // The actual evaluated namespace reached this Host-owned boundary.
+        environment.observations.evaluations++;
+        return isReviewPlugin(value);
+      },
     }), catch: ioError });
     return { instance: evaluated.value, capabilities: { [Review.id]: evaluated.value, [OwnedFile.id]: native.file } };
   }));

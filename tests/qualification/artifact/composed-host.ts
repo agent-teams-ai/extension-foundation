@@ -7,6 +7,7 @@ import { adapterName, compile, contractName, type Pnpm } from "./author-project.
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, sha256 } from "./native-tools.ts";
 import type { SignedFixture } from "./registry-fixture.ts";
+import { expectedReviewCheckpoint } from "./review-checkpoint-oracle.ts";
 
 interface ComposedArchives {
   readonly contractArchive: string;
@@ -42,6 +43,10 @@ async function copyConsumerSources(repository: string, host: string, inputs: Com
   assert.ok(files.includes("index.ts") && files.includes("preparation.ts") && files.includes("journey.ts"));
   for (const name of files) await copyFile(join(repository, relative, name), join(composed, name));
   await copyFile(join(fixture, "consumer.ts"), join(bridges, "consumer.ts"));
+  await copyFile(join(fixture, "review-contributions.ts"), join(bridges, "review-contributions.ts"));
+  for (const name of ["author-conformance-consumer.ts", "review-conformance.ts", "authoring-kit-profile.ts"]) {
+    await copyFile(join(fixture, name), join(bridges, name));
+  }
   await writeFile(join(bridges, "review-contract.ts"), `export * from "${contractName}";\n`);
   await writeFile(join(bridges, "candidate-admission.ts"), `export * from "${adapterName}";\n` +
     `export { validateCandidateEnvelope } from "${adapterName}/schema";\n`);
@@ -50,7 +55,7 @@ async function copyConsumerSources(repository: string, host: string, inputs: Com
     " satisfies ComposedReviewInputs;\n");
   await writeFile(join(host, "restart-inputs.ts"),
     'import type { observeDisabledReviewRestart } from "./fixtures/composed-review-consumer/orderly-restart.js";\n' +
-    "export const inputs = " + JSON.stringify({ checkpointPath, stagingRoot, expected: expectedCheckpoint(inputs) }) +
+    "export const inputs = " + JSON.stringify({ checkpointPath, stagingRoot, expected: expectedReviewCheckpoint(inputs.replacement.digest) }) +
     " satisfies Parameters<typeof observeDisabledReviewRestart>[0];\n");
   const aggregate = { ...inputs, stagingRoot, checkpointPath, activeCheckpointPath, userDataPath, replacementSettings: { limit: 5 } };
   await writeFile(join(host, "aggregate-inputs.ts"),
@@ -85,28 +90,18 @@ function expectedJourney(inputs: ComposedRequests) {
   };
 }
 
-/** Exact known TEST authority history, independent of the runtime's serializer or output. */
-function expectedCheckpoint(inputs: ComposedRequests) {
-  const previousHead = { generationId: "review-A", revision: "review-head/0" };
-  const head = { generationId: "review-B", revision: "review-head/1" };
-  const current = { generationId: "review-B", closureId: `${inputs.replacement.digest}/review-limit/5`,
-    contract: { id: "document/review-rule", revision: "1" }, profile: "cooperative-operation-v1" };
-  return { schemaVersion: 1, domainId: "fixture/document-review", enabled: false, head, current,
-    receipts: [{ status: "committed", request: { domainId: "fixture/document-review", attemptId: "review-A-to-B",
-      basis: "review-enabled/1", expectedHead: previousHead, candidate: current }, previousHead, head }] };
-}
 
 /** Independent finite Host oracle: exactly sixteen known publication requests. */
 function expectedActiveCheckpoint(inputs: ComposedRequests) {
   let head = { generationId: "repeat-0", revision: "review-head/0" };
   let current = { generationId: "repeat-0", closureId: inputs.initial.digest,
-    contract: { id: "document/review-rule", revision: "1" }, profile: "cooperative-operation-v1" };
+    contract: { id: "fixture/review-invocation", revision: "1" }, profile: "cooperative-operation-v1" };
   const receipts = [];
   for (let index = 1; index <= 16; index++) {
     const previousHead = head;
     current = { generationId: `repeat-${index}`,
       closureId: `${index % 2 === 0 ? inputs.initial.digest : inputs.replacement.digest}/review-limit/${index + 4}`,
-      contract: { id: "document/review-rule", revision: "1" }, profile: "cooperative-operation-v1" };
+      contract: { id: "fixture/review-invocation", revision: "1" }, profile: "cooperative-operation-v1" };
     head = { generationId: current.generationId, revision: `review-head/${index}` };
     receipts.push({ status: "committed", request: { domainId: "fixture/repeated-review", attemptId: `replace-${index}`,
       basis: "review-enabled/1", expectedHead: previousHead, candidate: current }, previousHead, head });
@@ -173,7 +168,7 @@ export async function qualifyComposedReview(repository: string, temporary: strin
   }
   assert.deepEqual(await readdir(stagingRoot), [], "The first Host drains and removes every native generation before exiting");
   const checkpointBytes = await readFile(checkpointPath);
-  assert.deepEqual(JSON.parse(checkpointBytes.toString("utf8")), { ...expectedCheckpoint(inputs), removed: true });
+  assert.deepEqual(JSON.parse(checkpointBytes.toString("utf8")), { ...expectedReviewCheckpoint(inputs.replacement.digest), removed: true });
   // runFile resolves only after the first actual process has exited; this is a
   // fresh process using the same installed Host bootstrap and persisted state.
   const restarted = await runFile(execPath, ["--input-type=module", "-e",

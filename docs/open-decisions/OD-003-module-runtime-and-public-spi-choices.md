@@ -41,6 +41,28 @@ independent author journey and refresh source-bound qualification. That work
 is complete; its narrower interpretation does not exclude the current remaining
 EF work. It admitted no public contract or product Host.
 
+## Author contract and independent development, 2026-12-12
+
+The owner explicitly authorized pre-adoption breaking corrections, deeper
+research, parallel implementation and independent end-to-end review in
+[EF #93](https://github.com/agent-teams-ai/extension-foundation/pull/93).
+The [current plan](../architecture/plugin-delivery-plan.md#author-contract-and-independent-development-2026-12-12)
+selects a pure semantic owner contract, separate EF declaration and narrow GM
+descriptor profiles, a distinct LMU invocation facade, and a generated private
+development kit using the existing disposable Host. An ordinary author supplies
+their own local TypeScript project and does not implement TEST globals or edit
+EF fixtures. This is a delegated private implementation choice within the
+existing owners; accepted ADRs and production exports are unchanged.
+
+The [research and release packet](../research/plugin-author-contracts-and-independent-development.md)
+records alternatives, executed falsifiers, caller/provider obligations and
+exact release exits. The retained LMU archive remains selected while LMU #69
+works on its own foundation. No generic SDK, sixth production package,
+real-product integration or public publication is selected here. Public-point
+qualification, the actual baseline promotion and registry-consumer proof stay
+with their named owners; private kit success cannot satisfy those exits by
+renaming a TEST fixture.
+
 ## Bounded Wasm and private readiness continuation, 2026-12-12
 
 [ADR-0019](../decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md)

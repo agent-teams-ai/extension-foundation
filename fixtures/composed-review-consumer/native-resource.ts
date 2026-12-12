@@ -24,6 +24,8 @@ export interface ReviewEnvironment {
   readonly directory: string;
   readonly borrowed: FileHandle;
   readonly records: NativeReviewRecord[];
+  /** Host observations, independent of optional instrumentation inside reference authors. */
+  readonly observations: { evaluations: number; effects: number };
   readonly budget?: NativeReviewBudget;
   readonly afterAcquire?: (record: NativeReviewRecord) => Promise<void>;
   readonly beforeNativeClose?: (record: NativeReviewRecord) => Promise<void>;
