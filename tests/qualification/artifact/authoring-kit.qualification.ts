@@ -109,6 +109,13 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
   const evidenceBytes = await readFile(join(output, "authoring-evidence.json"));
   const evidence: unknown = JSON.parse(evidenceBytes.toString("utf8"));
   assert.ok(object(evidence) && evidence.status === "passed" && object(evidence.installed) && object(evidence.restart));
+  assert.ok(object(evidence.project) && object(evidence.project.journey) && object(evidence.project.journey.observed));
+  assert.equal(evidence.project.profile, "project-review-integration-v1");
+  assert.deepEqual(evidence.project.lmu, kitFacts.project.lmu);
+  assert.equal(evidence.project.lock, kitFacts.project.lock);
+  assert.deepEqual(evidence.project.sources, kitFacts.project.sources);
+  assert.equal(evidence.project.journey.observed.lateSelectionAfterStart, true);
+  assert.equal(evidence.project.journey.observed.sameDomainGenerationDifferentInstallations, true);
   assert.equal(evidence.kitManifest, sha256(await readFile(join(kit, "kit.json"))));
   assert.notEqual(evidence.installed.processId, evidence.restart.processId);
   assert.equal(evidence.installed.checkpoint, evidence.restart.checkpoint);
@@ -140,7 +147,7 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
     for (const name of await readdir(output)) await copyFile(join(output, name), join(env.EF_QUALIFICATION_ARTIFACT_DIR, name), constants.COPYFILE_EXCL);
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "authoring-kit-consumer.json"), JSON.stringify({
       profile: authoringKitProfile, kit: archiveDigest, editableProject: { onlySemanticDependency: contractName, strictTypecheck: true },
-      evidence: sha256(evidenceBytes), knownBadControl: refusal,
+      evidence: sha256(evidenceBytes), projectIntegration: evidence.project, knownBadControl: refusal,
       inputRefusals: ["source-missing", "source-entry-missing", "runtime-import", "kit-files-mismatch"],
     }, null, 2), { flag: "wx" });
   }

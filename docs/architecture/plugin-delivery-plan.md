@@ -20,7 +20,7 @@ bounded implementation plan, execute independent lanes in parallel, qualify
 the actual installed integration and repeat review until material findings are
 closed. Another agent owns supported EF publication, release policy and npm
 delivery. This increment does not change that ownership or implement Orchestrator
-#174, a catalog service, a product grant/confirmation service or a new UI.
+PR #174, a catalog service, a product grant/confirmation service or a new UI.
 
 **Starting source:** merged [PR #95](https://github.com/agent-teams-ai/extension-foundation/pull/95),
 main `53cd5f334578bbccd189a8418365b97284fd567e`. The five private library profiles,
@@ -182,7 +182,22 @@ publication race: a pre-preparation revision check did not protect the later
 head/receipt commit. The selected owner operation and paused-preparation falsifier
 above close that plan gap. Review also separated initial scalar capture from
 post-verification plan binding and required independent 0.2/0.4 install roots.
-The revised contract review, implementation, installed proof and delivery remain
+All three lanes approved the revised plan before implementation. M1 then passed
+its actual installed core/type checks; M2/M3 and the external harness passed
+strict TypeScript 7 checks against the selected public declarations. Independent
+implementation review corrected installation filename collisions and loss of a
+synchronously throwing initial close. The existing resource key now includes
+captured installation identity for the new project only; initial cleanup stores
+its original promise before calling the foreign owner. Both corrections have
+focused independent controls and are included in the signed installed campaign.
+
+Integration review also replaced a bootstrap-only candidate array with a
+captured synchronous project-owned resolver: a project can select a new release
+or configuration after startup without adding another registry. The real
+late-selection case is part of the joined harness. Source-delivery review moved
+the selected packet comparison before installation and removed an accidental
+`yaml` import from the generated CLI by separating producer and packet-consumer
+helpers. Installed signed proof, final complete-diff review and delivery remain
 pending until their actual results are recorded.
 
 ### Owner callbacks and explicit optional providers, 2026-12-12

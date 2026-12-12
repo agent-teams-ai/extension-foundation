@@ -1,0 +1,407 @@
+import assert from "node:assert/strict";
+import { open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { artifactPlannerPolicy, createArtifactPlanner } from "@extension-foundation/artifact-planner";
+import { createNodeArtifactVerifier, type ArtifactRequest, type NodeArtifactTools, type NodeArtifactVerifier } from "@extension-foundation/node-artifact";
+import type { CandidateDescription, InvocationOutcome, UpdateHandle } from "live-module-updates";
+import { captureProjectBasis, createNativeReviewBudget, createProjectReviewHost, createProjectReviewOwner,
+  createProjectReviewPorts, invocationBarriers, selectProjectReview, type NativeReviewRecord, type ProjectArtifactBinding,
+  type ProjectConfiguration, type ProjectInstallation, type ProjectPlanningInput, type ProjectReviewEnvironment,
+  type ProjectReviewRuntime, type ProjectSelection } from "./project-entry.js";
+
+export interface ProjectSignedInput extends Omit<ArtifactRequest, "signatureBundle"> {
+  readonly signatureBytes: readonly number[];
+}
+export interface ProjectReviewInputs {
+  readonly tools: NodeArtifactTools;
+  readonly stagingRoot: string;
+  /** A fresh caller-owned native parent; borrowed data is deliberately kept after Host removal. */
+  readonly directory: string;
+  readonly base: ProjectSignedInput;
+  readonly initial: ProjectSignedInput;
+  readonly replacement: ProjectSignedInput;
+  readonly bindings: readonly ProjectArtifactBinding[];
+}
+interface ReviewResult { readonly finding: string | null; readonly published: boolean }
+
+function returned(outcome: InvocationOutcome<ReviewResult>, generationId: string, finding: string | null, published = false) {
+  assert.equal(outcome.status, "returned");
+  if (outcome.status !== "returned") throw new Error("project-invocation-did-not-return", { cause: outcome });
+  assert.equal(outcome.generationId, generationId);
+  assert.deepEqual(outcome.value, { finding, published });
+  return outcome.value;
+}
+
+function start(runtime: ProjectReviewRuntime, attemptId: string, candidate: CandidateDescription): UpdateHandle {
+  const result = runtime.startUpdate({ attemptId, candidate });
+  assert.equal(result.status, "started");
+  return result.handle;
+}
+
+async function closedFiles(records: readonly NativeReviewRecord[]) {
+  for (const record of records) {
+    assert.equal(record.file.fd, -1);
+    assert.equal(record.releases, 1);
+    assert.equal(record.closeAttempts, 1);
+    await assert.rejects(record.file.stat(), { code: "EBADF" });
+  }
+}
+
+async function entered(gate: Promise<void>, operation: Promise<unknown>, reason: string) {
+  await Promise.race([gate, operation.then(() => { throw new Error(reason); })]);
+}
+
+/** Assertions stay outside editable project source; all mechanisms use its ordinary installed imports. */
+export async function observeProjectReview(input: ProjectReviewInputs) {
+  assert.deepEqual(await readdir(input.directory), [], "The qualification owns a fresh native parent");
+  const planner = await createArtifactPlanner(Uint8Array.from(await readFile(fileURLToPath(
+    import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")))));
+  const verifier = createNodeArtifactVerifier({ tools: input.tools, stagingRoot: input.stagingRoot });
+  const inventory = [input.base, input.initial, input.replacement];
+  const bindingFor = (digest: string) => {
+    const binding = input.bindings.find(value => value.digest === digest);
+    assert.ok(binding, "Every signed candidate needs its independently supplied exact coordinate");
+    return binding;
+  };
+  const initialBinding = bindingFor(input.initial.digest);
+  const replacementBinding = bindingFor(input.replacement.digest);
+  assert.equal(initialBinding.id, replacementBinding.id);
+  assert.notEqual(input.initial.digest, input.replacement.digest);
+  const installation = { domainId: "project/review-main", installationId: "project/installation-main",
+    scope: input.initial.expected.scope, target: input.initial.expected.target };
+  const configuration = { desiredRevision: "project/desired-1", configurationRevision: "project/config-1", review: { limit: 80 } };
+  const originalBasis = captureProjectBasis(installation, configuration);
+  const requests = () => inventory.map(({ signatureBytes, ...request }) => ({ ...request,
+    expected: { ...request.expected }, trustedPublisher: { ...request.trustedPublisher }, signatureBundle: Uint8Array.from(signatureBytes) }));
+  const planningFor = (binding: ProjectArtifactBinding, prior?: ProjectSelection): ProjectPlanningInput => ({
+    snapshot: "project/signed-snapshot-1", window: "project/signed-window-1", complete: true,
+    plugins: [...new Set(input.bindings.map(value => value.id))], roots: [{ id: binding.id, range: `=${binding.version}` }],
+    bundles: [], capabilities: [], peerBindings: {}, denied: [],
+    points: [{ id: "document/review", revision: 1, operations: ["add"] },
+      { id: "scheduler/admission", revision: 1, operations: ["add"] }],
+    changes: { add: prior === undefined ? [...new Set(input.bindings.map(value => value.id))] : [],
+      remove: [], replace: prior === undefined ? [] : [binding.id] },
+    ...(prior === undefined ? {} : { prior: { policy: artifactPlannerPolicy, scope: prior.installation.scope,
+      target: prior.installation.target, entries: prior.plan.entries } }),
+    limits: { bytes: 65_536, candidates: 8, packages: 8, edges: 16, depth: 8, turns: 512, diagnostics: 16 },
+  });
+  const select = (binding: ProjectArtifactBinding, settings: ProjectConfiguration, generationId: string,
+    place: ProjectInstallation = originalBasis.installation, prior?: ProjectSelection) => {
+    const basis = captureProjectBasis(place, settings);
+    return selectProjectReview({ installation: place, configuration: settings, generationId, artifacts: requests(),
+      bindings: input.bindings, planning: planningFor(binding, prior), planner, verifier, currentBasis: () => basis.basisId });
+  };
+
+  // Pause the real verifier after the project has captured its caller-owned inputs.
+  const captureEntered = Promise.withResolvers<void>();
+  const captureProceed = Promise.withResolvers<void>();
+  const mutableRequests = requests();
+  const mutableBindings = input.bindings.map(value => ({ ...value }));
+  const mutablePlanning = { ...planningFor(initialBinding), roots: [{ id: initialBinding.id, range: `=${initialBinding.version}` }] };
+  let captures = 0;
+  let mutateReturnedPlan: (() => void) | undefined;
+  const selecting = selectProjectReview({ installation, configuration, generationId: "project-A", artifacts: mutableRequests,
+    bindings: mutableBindings, planning: mutablePlanning, currentBasis: () => originalBasis.basisId,
+    planner: { plan: request => {
+      const result = planner.plan(request);
+      if (result.status !== "planned") return result;
+      const mutable = { ...result, entries: result.entries.map(value => ({ ...value })), delta: result.delta.map(value => ({ ...value })) };
+      mutateReturnedPlan = () => {
+        mutable.entries[0]!.digest = `sha256:${"f".repeat(64)}`;
+        mutable.delta[0]!.id = "changed-after-selection";
+        mutable.canonical = "changed-after-selection";
+      };
+      return mutable;
+    } },
+    verifier: { verify: async request => {
+      if (++captures === 1) { captureEntered.resolve(); await captureProceed.promise; }
+      return verifier.verify(request);
+    } } });
+  let initial: ProjectSelection;
+  try {
+    await entered(captureEntered.promise, selecting, "selection-completed-before-capture-barrier");
+    installation.domainId = "mutated/domain";
+    configuration.review.limit = 1;
+    configuration.desiredRevision = "mutated/revision";
+    mutableRequests[0]!.signatureBundle.fill(0);
+    mutableRequests[0]!.expected.scope = "mutated/scope";
+    mutableBindings[0]!.digest = `sha256:${"0".repeat(64)}`;
+    mutablePlanning.roots[0]!.range = "=999.0.0";
+    captureProceed.resolve();
+    initial = await selecting;
+  } finally { captureProceed.resolve(); }
+  assert.equal(captures, 3, "The complete eligible inventory is captured, including an unselected version");
+  assert.equal(initial.basisId, originalBasis.basisId);
+  assert.equal(initial.configuration.review?.limit, 80);
+  assert.equal(initial.candidate.artifact.facts.digest, input.initial.digest);
+  assert.deepEqual(initial.plan.entries.map(value => value.digest).sort(), [input.base.digest, input.initial.digest].sort());
+  const retainedPlan = structuredClone(initial.plan);
+  const retainedClosure = initial.candidate.description.closureId;
+  assert.ok(mutateReturnedPlan);
+  mutateReturnedPlan();
+  assert.deepEqual(initial.plan, retainedPlan);
+  assert.equal(initial.candidate.description.closureId, retainedClosure);
+  for (const value of [initial.plan, initial.plan.entries, ...initial.plan.entries, initial.plan.delta, ...initial.plan.delta])
+    assert.ok(Object.isFrozen(value));
+
+  const settings = (revision: number, limit: number): ProjectConfiguration => ({ desiredRevision: `project/desired-${revision}`,
+    configurationRevision: `project/config-${revision}`, review: { limit } });
+  const replacement = await select(replacementBinding, settings(2, 5), "project-B", undefined, initial);
+  const changedPlan = await select(initialBinding, replacement.configuration, "project-B", undefined, initial);
+  assert.notEqual(changedPlan.candidate.description.closureId, replacement.candidate.description.closureId);
+  const sibling = await select(initialBinding, originalBasis.configuration, "project-A",
+    { ...originalBasis.installation, installationId: "project/installation-sibling" });
+  assert.notEqual(sibling.candidate.description.closureId, initial.candidate.description.closureId);
+  const failedInitial = await select(initialBinding, originalBasis.configuration, "project-initial-failure");
+  const unsupported = input.bindings.map(value => ({ ...value, role: "artifact-only" as const }));
+  let unsupportedEvaluations = 0;
+  const inertVerifier: NodeArtifactVerifier = { verify: async request => {
+    const artifact = await verifier.verify(request);
+    return { ...artifact, evaluate: binding => { unsupportedEvaluations++; return artifact.evaluate(binding); } };
+  } };
+  await assert.rejects(selectProjectReview({ installation: originalBasis.installation, configuration: originalBasis.configuration,
+    generationId: "project-unsupported", artifacts: requests(), bindings: unsupported, planning: planningFor(initialBinding),
+    planner, verifier: inertVerifier, currentBasis: () => originalBasis.basisId }), /unsupported-project-selection/u);
+  assert.equal(unsupportedEvaluations, 0);
+
+  const borrowedPath = join(input.directory, "borrowed-project.txt");
+  await writeFile(borrowedPath, "project-data-survives-generation-removal", { flag: "wx" });
+  const borrowed = await open(borrowedPath, "r");
+  const barriers = invocationBarriers();
+  const budget = createNativeReviewBudget(3);
+  const records: NativeReviewRecord[] = [];
+  const observations = { evaluations: 0, effects: 0 };
+  const environment: ProjectReviewEnvironment = { directory: input.directory, borrowed, records, observations,
+    budget, beforeInvoke: barriers.beforeInvoke };
+  const siblingRecords: NativeReviewRecord[] = [];
+  const failedRecords: NativeReviewRecord[] = [];
+  const controllers: ReturnType<typeof createProjectReviewHost>[] = [];
+  const pending: Promise<unknown>[] = [];
+  const preparedEntered = Promise.withResolvers<void>();
+  const preparedProceed = Promise.withResolvers<void>();
+  try {
+    const synchronousOwner = createProjectReviewOwner(initial);
+    const synchronousPorts = createProjectReviewPorts(() => initial, synchronousOwner, environment);
+    const preparationError = new Error("project-port-preparation-failure");
+    const closeError = new Error("project-port-synchronous-close-failure");
+    let synchronousCloseCalls = 0;
+    const synchronousHost = createProjectReviewHost({ initial, authority: synchronousOwner.authority,
+      compatibility: synchronousPorts.compatibility, preparation: { open: () => ({
+        prepare: () => { throw preparationError; },
+        close: () => {
+          if (++synchronousCloseCalls === 1) throw closeError;
+          return Promise.resolve({ complete: true, settled: true, debts: [] });
+        },
+      }) } });
+    controllers.push(synchronousHost);
+    await assert.rejects(synchronousHost.start(), error => error === preparationError);
+    const synchronousCleanup = synchronousHost.initialCleanup();
+    assert.ok(synchronousCleanup);
+    await assert.rejects(synchronousCleanup, error => error === closeError);
+    for (let repeat = 0; repeat < 2; repeat++) {
+      assert.equal(synchronousHost.close(), synchronousCleanup);
+      assert.equal(synchronousHost.initialCleanup(), synchronousCleanup);
+      await assert.rejects(synchronousHost.close(), error => error === closeError);
+    }
+    assert.equal(synchronousCloseCalls, 1);
+
+    const owner = createProjectReviewOwner(initial);
+    const selected = new Map([initial, replacement].map(value => [value.candidate.description.generationId, value]));
+    const ports = createProjectReviewPorts(description => selected.get(description.generationId), owner, environment);
+    const preparation: typeof ports.preparation = { open: context => {
+      const custody = ports.preparation.open(context);
+      return { prepare: async () => {
+        const generation = await custody.prepare();
+        if (context.request.candidate.generationId === "project-D") {
+          preparedEntered.resolve();
+          await preparedProceed.promise;
+        }
+        return generation;
+      }, close: custody.close.bind(custody) };
+    } };
+    const host = createProjectReviewHost({ initial, authority: owner.authority, ...ports, preparation });
+    controllers.push(host);
+    const runtime = await host.start();
+    const siblingOwner = createProjectReviewOwner(sibling);
+    const siblingEnvironment = { ...environment, records: siblingRecords, observations: { evaluations: 0, effects: 0 },
+      beforeInvoke: async () => {} };
+    const siblingPorts = createProjectReviewPorts(() => sibling, siblingOwner, siblingEnvironment);
+    const siblingHost = createProjectReviewHost({ initial: sibling, authority: siblingOwner.authority, ...siblingPorts });
+    controllers.push(siblingHost);
+    const siblingRuntime = await siblingHost.start();
+    assert.equal(records.length, 1);
+    assert.equal(siblingRecords.length, 1);
+    assert.notEqual(records[0]!.path, siblingRecords[0]!.path);
+    returned(await runtime.invoke({ title: "123456789" }), "project-A", null);
+    returned(await siblingRuntime.invoke({ title: "123456789" }), "project-A", null);
+
+    owner.setDesired(replacement);
+    const beforeRefusal = { ...observations, files: records.length };
+    assert.deepEqual(ports.compatibility.check({ candidate: changedPlan.candidate.description, current: owner.authority.read() }),
+      { status: "refused", reason: "unselected-project-candidate" });
+    // LMU retains attempted generation IDs, including planning refusals; use a separate unknown request.
+    const incompatible = start(runtime, "project-incompatible", { ...changedPlan.candidate.description, generationId: "project-incompatible" });
+    const incompatibleResult = await incompatible.completion;
+    assert.deepEqual(incompatibleResult.planning, { status: "refused", reason: "unselected-project-candidate" });
+    assert.equal(incompatibleResult.preparation.status, "not-started");
+    assert.equal((await incompatible.firstPublication).status, "not-requested");
+    assert.deepEqual({ ...observations, files: records.length }, beforeRefusal);
+
+    owner.setGrant(true);
+    const heldA = barriers.arm("project-A");
+    const a = runtime.invoke({ title: "x".repeat(90), publish: true });
+    pending.push(a);
+    await entered(heldA.entered, a, "initial-work-completed-before-barrier");
+    const update = start(runtime, "project-A-to-B", replacement.candidate.description);
+    pending.push(update.completion);
+    assert.equal((await update.firstPublication).status, "committed");
+    assert.ok(update.inspect().holds.includes("work"));
+    assert.ok(records[0]!.file.fd >= 0);
+    const finding = "Title length 9 exceeds 5";
+    returned(await runtime.invoke({ title: "123456789", publish: true }), "project-B", finding, true);
+    returned(await siblingRuntime.invoke({ title: "123456789" }), "project-A", null);
+    heldA.release();
+    returned(await a, "project-A", "Title length 90 exceeds 80");
+    assert.equal((await update.completion).publication.status, "committed");
+    await closedFiles([records[0]!]);
+    assert.deepEqual(owner.findings(), [finding]);
+
+    const revoked = barriers.arm("project-B");
+    const admittedBeforeRevocation = runtime.invoke({ title: "123456789", publish: true });
+    pending.push(admittedBeforeRevocation);
+    await entered(revoked.entered, admittedBeforeRevocation, "revoked-work-completed-before-barrier");
+    owner.setGrant(false);
+    revoked.release();
+    returned(await admittedBeforeRevocation, "project-B", finding);
+    assert.deepEqual(owner.findings(), [finding]);
+
+    // The running Host resolves an ordinary newly selected candidate, not a startup-only inventory.
+    const configured = await select(replacementBinding, settings(3, 6), "project-C", undefined, replacement);
+    assert.equal(configured.candidate.artifact.facts.digest, replacement.candidate.artifact.facts.digest);
+    assert.notEqual(configured.candidate.description.closureId, replacement.candidate.description.closureId);
+    selected.set(configured.candidate.description.generationId, configured);
+    owner.setDesired(configured);
+    const configUpdate = start(runtime, "project-config-only", configured.candidate.description);
+    pending.push(configUpdate.completion);
+    assert.equal((await configUpdate.firstPublication).status, "committed");
+    await configUpdate.completion;
+    returned(await runtime.invoke({ title: "123456" }), "project-C", null);
+    returned(await runtime.invoke({ title: "1234567" }), "project-C", "Title length 7 exceeds 6");
+
+    const stale = await select(replacementBinding, settings(4, 4), "project-D", undefined, configured);
+    selected.set(stale.candidate.description.generationId, stale);
+    owner.setDesired(stale);
+    const originalHead = owner.authority.read().head;
+    const outdated = start(runtime, "project-stale-preparation", stale.candidate.description);
+    pending.push(outdated.completion);
+    await entered(preparedEntered.promise, outdated.completion, "update-completed-before-prepared-barrier");
+    assert.equal(outdated.inspect().preparation.status, "pending");
+    assert.ok(records.find(value => value.generationId === "project-D")!.file.fd >= 0);
+    owner.setDesired(captureProjectBasis(originalBasis.installation, settings(5, 3)));
+    assert.deepEqual(owner.authority.read().head, originalHead);
+    preparedProceed.resolve();
+    const publication = await outdated.firstPublication;
+    assert.equal(publication.status, "rejected");
+    if (publication.status !== "rejected") throw new Error("stale-project-publication-was-not-rejected");
+    assert.equal(publication.receipt.reason, "stale-project-basis");
+    assert.deepEqual(owner.authority.read().head, originalHead);
+    const originalCompletion = await outdated.completion;
+    assert.equal(originalCompletion.publication.status, "rejected");
+    assert.equal(await outdated.firstPublication, publication);
+    assert.deepEqual(await owner.authority.lookup(publication.receipt.request), { status: "known", receipt: publication.receipt });
+    await closedFiles([records.find(value => value.generationId === "project-D")!]);
+    returned(await runtime.invoke({ title: "1234567" }), "project-C", "Title length 7 exceeds 6");
+
+    owner.setGrant(true);
+    const draining = barriers.arm("project-C");
+    const admittedBeforeDisable = runtime.invoke({ title: "1234567", publish: true });
+    pending.push(admittedBeforeDisable);
+    await entered(draining.entered, admittedBeforeDisable, "disabled-work-completed-before-barrier");
+    owner.setEnabled(false);
+    const closing = host.close();
+    const refused = await runtime.invoke({ title: "1234567" });
+    assert.equal(refused.status, "refused");
+    if (refused.status !== "refused") throw new Error("disabled-project-ran-new-work");
+    assert.equal(refused.reason, "boundary-closed");
+    assert.equal(runtime.inspect().ownershipReleased, false);
+    assert.ok(records.find(value => value.generationId === "project-C")!.file.fd >= 0);
+    draining.release();
+    returned(await admittedBeforeDisable, "project-C", "Title length 7 exceeds 6");
+    assert.equal((await closing).complete, true);
+    assert.equal(runtime.inspect().ownershipReleased, true);
+    await closedFiles(records);
+    assert.ok(siblingRecords[0]!.file.fd >= 0);
+    returned(await siblingRuntime.invoke({ title: "123456789" }), "project-A", null);
+    assert.equal((await siblingHost.close()).complete, true);
+    await closedFiles(siblingRecords);
+    for (const record of [...records, ...siblingRecords]) {
+      await rm(record.path);
+      await assert.rejects(stat(record.path), { code: "ENOENT" });
+    }
+    assert.equal(await readFile(borrowedPath, "utf8"), "project-data-survives-generation-removal");
+    await borrowed.stat();
+    assert.equal(budget.observed.held, 0);
+    assert.equal(observations.evaluations, 4);
+    assert.equal(siblingEnvironment.observations.evaluations, 1);
+
+    const failedOwner = createProjectReviewOwner(failedInitial);
+    const failedBudget = createNativeReviewBudget(1);
+    const failedObservations = { evaluations: 0, effects: 0 };
+    const failedEnvironment: ProjectReviewEnvironment = { ...environment, records: failedRecords, observations: failedObservations,
+      budget: failedBudget, afterAcquire: async () => { throw new Error("project-initial-acquire-failure"); },
+      beforeNativeClose: async () => { throw new Error("project-initial-close-refusal"); } };
+    const failedPorts = createProjectReviewPorts(() => failedInitial, failedOwner, failedEnvironment);
+    const failedHost = createProjectReviewHost({ initial: failedInitial, authority: failedOwner.authority, ...failedPorts });
+    controllers.push(failedHost);
+    await assert.rejects(failedHost.start(), /project-initial-acquire-failure/u);
+    const originalCleanup = failedHost.initialCleanup();
+    assert.ok(originalCleanup);
+    const debt = await originalCleanup;
+    assert.equal(debt.complete, false);
+    assert.equal(debt.settled, true);
+    assert.equal(debt.debts.length, 1);
+    assert.equal(failedHost.close(), originalCleanup);
+    assert.equal(failedHost.initialCleanup(), originalCleanup);
+    assert.equal(failedRecords.length, 1);
+    const retained = failedRecords[0]!;
+    assert.ok(retained.file.fd >= 0);
+    assert.equal(retained.closeAttempts, 1);
+    assert.equal(retained.releases, 0);
+    await retained.file.stat();
+    assert.equal(failedBudget.observed.held, 1);
+    assert.deepEqual(failedObservations, { evaluations: 0, effects: 0 });
+    // Emergency test hygiene does not retry the failed owner or rewrite its incomplete report.
+    await retained.file.close();
+    await assert.rejects(retained.file.stat(), { code: "EBADF" });
+    assert.equal(await failedHost.close(), debt);
+    assert.equal(failedBudget.observed.held, 1);
+    assert.equal(retained.releases, 0);
+    await rm(retained.path);
+    assert.equal(await readFile(borrowedPath, "utf8"), "project-data-survives-generation-removal");
+    assert.deepEqual(owner.findings(), [finding]);
+    return { profile: "project-review-integration-v1", completeCandidateCaptures: captures,
+      selectedInitialDigests: initial.plan.entries.map(value => value.digest).sort(),
+      selectedReplacementDigest: replacement.candidate.artifact.facts.digest,
+      callerSnapshotPreserved: true, plannerSnapshotPreserved: true, unsupportedEvaluations,
+      alteredPlanRefused: incompatibleResult.planning.status,
+      lateSelectionAfterStart: true,
+      retainedA: "Title length 90 exceeds 80", activeB: finding, configurationOnly: "Title length 7 exceeds 6",
+      stalePublication: publication.receipt.reason, receiverRevocationPreserved: true, sameDomainGenerationDifferentInstallations: true,
+      disabledReason: refused.reason, normalRemovedFiles: records.length + siblingRecords.length,
+      evaluations: observations.evaluations, acceptedFindings: owner.findings(), borrowedDataPreserved: true,
+      synchronousCloseFailure: { originalCloseCalls: synchronousCloseCalls, originalRejectionRetained: true },
+      initialFailure: { originalCleanup: "incomplete", retainedDescriptor: true, closeAttempts: retained.closeAttempts,
+        retainedPermitAfterEmergencyClose: failedBudget.observed.held, emergencyPhysicalCloseOnly: true } };
+  } finally {
+    barriers.releaseAll();
+    preparedProceed.resolve();
+    await Promise.allSettled(pending);
+    for (const controller of controllers) await controller.close().catch(() => undefined);
+    // Any remaining descriptor is test teardown only; incomplete owner reports above remain unchanged.
+    for (const record of [...records, ...siblingRecords, ...failedRecords]) {
+      if (record.file.fd >= 0) await record.file.close();
+    }
+    await borrowed.close();
+  }
+}

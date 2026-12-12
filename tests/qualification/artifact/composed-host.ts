@@ -39,12 +39,13 @@ async function copyConsumerSources(repository: string, host: string, inputs: Com
   const bridges = join(host, "tests", "fixtures", "packaged-artifact");
   await mkdir(composed, { recursive: true });
   await mkdir(bridges, { recursive: true });
-  const files = (await readdir(join(repository, relative))).filter(name => name.endsWith(".ts")).sort();
+  // The retained 0.2 cohort stays separate from the editable 0.4 project source packet.
+  const files = (await readdir(join(repository, relative))).filter(name => name.endsWith(".ts") && !name.startsWith("project-")).sort();
   assert.ok(files.includes("index.ts") && files.includes("preparation.ts") && files.includes("journey.ts"));
   for (const name of files) await copyFile(join(repository, relative, name), join(composed, name));
   await copyFile(join(fixture, "consumer.ts"), join(bridges, "consumer.ts"));
   await copyFile(join(fixture, "review-contributions.ts"), join(bridges, "review-contributions.ts"));
-  for (const name of ["author-conformance-consumer.ts", "review-conformance.ts", "authoring-kit-profile.ts"]) {
+  for (const name of ["author-conformance-consumer.ts", "review-conformance.ts", "authoring-kit-profile.ts", "project-kit-profile.ts"]) {
     await copyFile(join(fixture, name), join(bridges, name));
   }
   await writeFile(join(bridges, "review-contract.ts"), `export * from "${contractName}";\n`);
