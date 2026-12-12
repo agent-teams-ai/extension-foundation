@@ -54,10 +54,10 @@ export async function createProjectKit(input: {
   await copyFile(join(repository, "fixtures/composed-review-consumer/README.md"), join(directory, "README.md"));
   await copyFile(join(repository, "LICENSE"), join(directory, "LICENSE"));
   await mkdir(join(directory, "qualification"));
-  await copyFile(join(repository, "tests/fixtures/packaged-artifact/project-consumer.ts"), join(directory, "qualification/project-consumer.ts"));
-  const facade = await readFile(join(repository, "tests/fixtures/packaged-artifact/project-entry.ts"), "utf8");
+  await copyFile(join(repository, "fixtures/composed-review-consumer/qualification/project-consumer.ts"), join(directory, "qualification/project-consumer.ts"));
+  const facade = await readFile(join(repository, "fixtures/composed-review-consumer/qualification/project-entry.ts"), "utf8");
   await writeFile(join(directory, "qualification/project-entry.ts"),
-    facade.replaceAll('"../../../fixtures/composed-review-consumer/', '"../src/'));
+    facade.replaceAll('"../', '"../src/'));
   await copyFile(join(repository, "fixtures/composed-review-consumer/controls.ts"), join(directory, "qualification/project-controls.ts"));
   await writeFile(join(directory, "qualification/tsconfig.json"), JSON.stringify({ extends: "../tsconfig.json",
     compilerOptions: { rootDir: "..", outDir: "../qualification-output" }, include: [],
