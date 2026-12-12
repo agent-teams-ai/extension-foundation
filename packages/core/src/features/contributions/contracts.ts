@@ -1,8 +1,8 @@
-/** The extension-point owner supplies this trusted synchronous predicate. */
+/** The owner supplies a trusted synchronous predicate, called without a receiver. */
 export interface OwnerContract<Payload> {
   readonly id: string;
   readonly revision: number;
-  readonly validate: (payload: unknown) => payload is Payload;
+  readonly validate: (this: void, payload: unknown) => payload is Payload;
 }
 
 /** The payload is the detached, recursively frozen value the owner validated. */

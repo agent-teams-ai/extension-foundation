@@ -240,7 +240,7 @@ export async function qualifyCatalogArtifact(
       assert.equal(result.status, "used");
       assert.equal(result.authorityId, source.authorityId);
       assert.equal(result.catalogDigest, sha256(publication.catalogBytes));
-      assert.equal(result.plannerPolicy, "extension.artifact-planning/v1");
+      assert.equal(result.plannerPolicy, "extension.artifact-planning/v2");
       assert.deepEqual(result.projection, { snapshot: sha256(publication.catalogBytes), window: selected.window.id,
         target: selected.window.target, complete: selected.window.complete,
         plugins: selected.window.plugins.map(query => query.extensionId), scope });

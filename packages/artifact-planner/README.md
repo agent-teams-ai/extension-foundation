@@ -61,12 +61,59 @@ changes. A prior lock also carries its exact policy identity. Unknown input or
 prior policy refuses with `unsupported-policy` before invoking the solver;
 there is no guessed schema migration.
 
-The supported policy is `extension.artifact-planning/v1`. It binds one version
+The supported policy is `extension.artifact-planning/v2`. It binds one version
 per plugin identity/target/scope, the exact locked PubGrub revision, SemVer 7.8.5
 and the adapter semantics into the canonical result. A successful result has
 frozen exact publisher/id/version/target/digest entries, explicit optional
 outcomes and the allowed delta. Reading those locked digests later does not
 perform another resolve. Catalog changes cannot mutate an existing lock.
+
+### Optional capability routing
+
+An explicit `peerBindings` entry selects the sole source for that optional
+capability. The provider must already occur in the selected artifact closure;
+optionality never installs it. If no explicit binding exists, the planner
+inspects only the Host capability inventory. Unrelated selected providers are
+not discovered automatically.
+
+| Selected route | Optional result |
+| --- | --- |
+| Explicit selected peer with a compatible capability | `bound`, with that plugin provider |
+| Explicit selected peer with an incompatible capability | `incompatible`, with that plugin; no Host fallback |
+| Explicit peer is not selected or does not provide the capability | `absent`, without a provider; no Host fallback or automatic installation |
+| No peer binding and a matching Host capability | Host route, with its own `bound`, `incompatible` or `denied` result |
+| No peer binding and no matching Host capability | `absent`, even if an unrelated selected plugin provides it |
+
+A compatible present route appears as `denied` when its capability is in the
+Host-supplied denied set. Availability and this diagnostic still grant no
+execution authority; the actual receiver checks current permissions.
+
+`OptionalBinding.provider`, when present, is a frozen tagged value:
+`{ kind: "host" }` or `{ kind: "plugin", id: "publisher/plugin" }`.
+This distinguishes a plugin literally named `Host` from the Host itself.
+The result rows and nested provider values are immutable, and the canonical
+result records the same selected route.
+
+Changing or removing a peer mapping against a prior lock uses the existing
+`changes.rebind` allowance. A compatible Host does not bypass that check.
+Required peer dependencies retain their separate explicit-root rule; an
+optional route may refer to an already selected transitive dependency.
+
+### Moving from the previous private policy
+
+Policy v1 preferred any matching Host inventory entry before inspecting the
+explicit peer map and represented both source kinds with one string. Policy
+v2 deliberately changes that behavior and the provider output above. Its
+canonical adapter is `extension-artifact-planner-v2`. The Rust solver ABI,
+release manifest, SemVer pin and capability versions are unchanged.
+
+Both a v1 input and a v1 prior lock refuse with `unsupported-policy` before
+solving. Build a new v2 input from current owner facts, explicitly review the
+selected routes and permitted changes, and admit the new exact result. Do not
+relabel retained v1 locks or infer a migration from the package version.
+Historical private archives retain their original policy and evidence.
+
+### Captured manifests and execution boundaries
 
 `readReleaseManifest(encoded, digest)` decodes closed, bounded inert JSON and
 receives the verified artifact digest separately. Extra keys, malformed fields

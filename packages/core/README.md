@@ -49,6 +49,19 @@ The owner defines the contract identity, exact revision and synchronous payload
 predicate. The predicate is trusted Host code; it never comes from artifact
 metadata.
 
+`OwnerContract.validate` declares `this: void`. Both matching APIs invoke the
+captured predicate as an ordinary function, with no caller-supplied receiver.
+Use a plain function or a closure. For an instance method, bind it explicitly
+when constructing the owner contract, for example
+`validate: rule.validate.bind(rule)`. Do not depend on the library supplying
+the original owner object as `this`.
+
+The library captures the callback reference, not arbitrary state held by a
+closure or bound instance. Capture immutable settings in your own predicate
+when those settings must remain fixed. The strict type checks reject an
+explicit incompatible receiver requirement; inferred object methods may still
+typecheck, so the documented calling convention also matters at runtime.
+
 ```ts
 import { matchContributions, type OwnerContract } from "@extension-foundation/core";
 
@@ -280,6 +293,14 @@ schemas, use their union and narrow it explicitly before use. An arbitrary
 string contract identity does not itself narrow a TypeScript union. The
 [type fixtures](../../tests/fixtures/packaged-core/types.ts) demonstrate these
 compile-time boundaries.
+
+The current private artifact deliberately replaces the earlier unspecified
+validator receiver with this receiver-free contract. Existing functions and
+closures continue to work; migrate receiver-dependent methods with explicit
+binding or a closure before selecting this artifact. This changes the owner
+callback API, not the serialized carrier, point or payload revision. Obtain the
+complete qualified artifact instead of treating all private `0.0.0` archives
+as interchangeable.
 
 ### Runtime semantics belong to the point owner
 

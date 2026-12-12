@@ -35,6 +35,7 @@ export interface PlannerInput {
   readonly roots: readonly Requirement[];
   readonly bundles: readonly { readonly id: string; readonly roots: readonly Requirement[] }[];
   readonly capabilities: readonly Capability[];
+  /** Explicit peer routes also select optional providers; an unavailable route never falls back to Host. */
   readonly peerBindings: Readonly<Record<string, readonly string[]>>;
   /** Distinct exact id/revision tuples may coexist; operations belong only to their listed tuple. */
   readonly points: readonly { readonly id: string; readonly revision: number; readonly operations: readonly string[] }[];
@@ -44,7 +45,8 @@ export interface PlannerInput {
   readonly limits: { readonly bytes: number; readonly candidates: number; readonly packages: number; readonly edges: number;
     readonly depth: number; readonly turns: number; readonly diagnostics: number };
 }
-export interface OptionalBinding { readonly owner: string; readonly capability: string; readonly provider?: string;
+export interface OptionalBinding { readonly owner: string; readonly capability: string;
+  readonly provider?: { readonly kind: "host" } | { readonly kind: "plugin"; readonly id: string };
   readonly status: "bound" | "absent" | "incompatible" | "denied" }
 export type PlanResult =
   | { readonly status: "planned"; readonly canonical: string; readonly entries: readonly LockEntry[];

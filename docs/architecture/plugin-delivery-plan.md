@@ -30,6 +30,8 @@ public publication or product integration. The
 [callback and provider research](../research/plugin-author-contracts-and-independent-development.md#owner-callback-and-optional-provider-review-2026-12-12)
 records the reproduced callback failure, planner observations, alternatives,
 counterevidence and compatibility choices.
+[PR #95](https://github.com/agent-teams-ai/extension-foundation/pull/95)
+contains this increment and its current execution evidence.
 
 | Owned boundary | Selected correction | Required observable result |
 | --- | --- | --- |
@@ -88,7 +90,7 @@ for that source. This follow-through does not reopen or relabel those results.
 
 The [integration evolution research](../research/plugin-author-contracts-and-independent-development.md#integration-evolution-follow-through-2026-12-12)
 owns the confirmed experiments, credible alternatives, pinned industry sources,
-independent version matrix and migration. [Draft PR #94](https://github.com/agent-teams-ai/extension-foundation/pull/94)
+independent version matrix and migration. [PR #94](https://github.com/agent-teams-ai/extension-foundation/pull/94)
 contains the implementation and delivery evidence.
 
 | Boundary | Confirmed old behavior and selected correction | Reviewable exit |
