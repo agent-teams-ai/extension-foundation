@@ -39,7 +39,7 @@ outcome, not a requirement to create another package or framework.
 
 | Order and outcome | Owner, reuse and allowed change | Exit evidence and current state |
 | --- | --- | --- |
-| R1: contracts and composition | EF contribution matching and owner-authored contract examples; outer test Host consumes actual GM assembly, its Effect adapter and LMU. Start in `packages/core`, existing packed consumers and their qualification route. Keep production EF independent of GM, Effect and LMU. | **In progress.** Exact explicitly listed revisions coexist without inferred conversion; two independently authored implementations of one contract; contract-only installation; supported N/N+1 and incompatible update; actual LMU A-to-B operation with admitted A retained, sibling work, disable/remove and restart/reconciliation. Source-bound package evidence and resulting-main checks are required. |
+| R1: contracts and composition | EF contribution matching and owner-authored contract examples; outer test Host consumes actual GM assembly, its Effect adapter and LMU. Start in `packages/core`, existing packed consumers and their qualification route. Keep production EF independent of GM, Effect and LMU. | **In progress.** Explicit exact point/payload revisions N and N+1 coexist without inferred conversion in both core and planner; two independently authored implementations of one contract; contract-only installation and incompatible update; actual LMU A-to-B operation with admitted A retained, sibling work, disable/remove and orderly checkpoint reconstruction in a fresh Host process. Source-bound package evidence and resulting-main checks are required. |
 | R2: authoritative candidates and dependency planning | Existing catalog/TUF and PubGrub packages; one signed bounded candidate universe bound to its snapshot. Resolve the schema/profile delta in OD-002 and its scoped successor before changing accepted semantics. | **Pending R1.** A signed catalog supplies multiple candidate versions; a dependency diamond requires a lower version; incomplete or inconsistent data refuses distinctly before execution. One installed version per plugin remains distinct from multiple available candidates. |
 | R3: supported artifact/executor seam | Existing artifact verification and qualified execution owner; reuse native Extism/Wasmtime where its finite profile fits. Record exact byte/ABI/target binding and required admission successor in OD-003. | **Pending R1 and profile decision.** A real verified artifact reaches the selected executor with useful typed output, incompatible/denied cases, bounded resource exhaustion and observed termination. No guest execution is inferred from an inert data asset or Host-side planner WASM. |
 | R4: aggregate resource and recovery profile | Consumer-owned test Host, native resource owner, GM/Effect scopes and LMU operation; no second updater, generic supervisor or canonical store in EF. | **Pending R1; R3 only for stronger execution claims.** Bounded concurrent preparation/execution, repeated replacement, retained old work, observable retirement, exhaustion and fresh-process reconciliation preserve owner data and authority. Record measured capacity for the selected workload only. |
@@ -62,7 +62,34 @@ useful A invocation held across selection of B, incompatible B refusal without
 damaging A, unrelated useful work, exact-generation retirement, disabling fresh
 admission, removal after drain and applicable restart recovery. A Promise
 settlement or cooperative close report alone is not physical cleanup evidence.
-Do not copy an LMU test algorithm into another production coordinator.
+Do not copy an LMU test algorithm into another production coordinator. The
+first consumer uses the exact retained private LMU 0.2.0 archive and ordinary
+`createUpdateRuntime` ports, with one consumer-owned Effect generation scope.
+This is a new consumer qualification; LMU's native Effect integration remains
+proposed. Its orderly disabled-checkpoint reconstruction in a fresh process is not crash durability,
+the PostgreSQL authority profile or a substitute for R4 recovery evidence.
+
+The first process drains both generations and removes their owned files before
+writing its disabled checkpoint and exiting. A separate process uses the same
+Host bootstrap, restores the original head and publication receipt, and refuses
+before compatibility, preparation or provider evaluation. An independent outer
+oracle supplies the exact expected history; the reader does not manufacture it
+from the saved bytes. Generation A uses the author's signed default settings;
+B uses an explicit Host setting captured in its closure identity. This tests
+code replacement together with a declared configuration change, without claiming
+that different contract implementations should have different semantics.
+
+On 2026-12-12 a separate author task produced the alternate implementation from
+only the public review contract and candidate-envelope contract, without access
+to the original implementation or conformance tests. Their source SHA-256 inputs
+were `187bbc86331b1e6c8cfa8ea24636d7369aa42929c68e71be4352d0071c2b6e04`
+and `d1a906299ea27e8fe45cfdd6a8a89a91258c7e89d9bae88ff904be9548a18808`.
+The alternate source was
+`d49b46af947bd93a23113e0e39d6a10616ca5584236f63f183d19d5014f631b8`.
+That observed authoring process establishes its independent origin; different
+archive hashes alone do not. The existing installed harness independently
+checks both actual signed implementations against the same fourteen semantic
+cases. Public SPI admission remains separate from these private TEST contracts.
 
 The first focused checks are the core feature tests/typecheck, the installed
 contract/author consumer and the actual composed lifecycle campaign. Final

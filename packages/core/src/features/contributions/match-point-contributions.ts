@@ -16,6 +16,7 @@ const validOperation = (value: unknown): value is ContributionOperation =>
   value === "add" || value === "observe" || value === "decorate" || value === "replace";
 const refusal = (reason: PointCompatibilityFailure): PointCompatibilityResult<never> =>
   Object.freeze({ ok: false, reason });
+type PointRevisions<Payload> = ReadonlyMap<string, ReadonlyMap<number, OwnerExtensionPoint<Payload>>>;
 
 /** Read trusted configuration without invoking an accessor or inherited getter. */
 function ownValue(value: unknown, name: string): unknown {
@@ -25,19 +26,19 @@ function ownValue(value: unknown, name: string): unknown {
   return property.value;
 }
 
-function capturePoints<Payload>(points: readonly OwnerExtensionPoint<Payload>[]): ReadonlyMap<string, OwnerExtensionPoint<Payload>> {
+function capturePoints<Payload>(points: readonly OwnerExtensionPoint<Payload>[]): PointRevisions<Payload> {
   if (!Array.isArray(points) || points.length > contributionLimits.ownerContracts) {
     throw new Error("invalid point count");
   }
   const count = points.length;
   let remaining = contributionLimits.ownerContracts;
-  const captured = new Map<string, OwnerExtensionPoint<Payload>>();
+  const captured = new Map<string, Map<number, OwnerExtensionPoint<Payload>>>();
   for (let index = 0; index < count; index += 1) {
     const point = ownValue(points, String(index));
     const id = ownValue(point, "id");
     const revision = ownValue(point, "revision");
     const bindings = ownValue(point, "contracts");
-    if (!validId(id, true) || !validRevision(revision) || captured.has(id) ||
+    if (!validId(id, true) || !validRevision(revision) || captured.get(id)?.has(revision) ||
         !Array.isArray(bindings) || bindings.length === 0 || bindings.length > remaining) {
       throw new Error("invalid owner point");
     }
@@ -53,14 +54,16 @@ function capturePoints<Payload>(points: readonly OwnerExtensionPoint<Payload>[])
       const validate = ownValue(binding, "validate");
       if (!validOperation(operation) || !validId(contractId, true) || !validRevision(contractRevision) ||
           typeof validate !== "function") throw new Error("invalid operation contract");
-      const key = operation + ":" + contractId;
+      const key = operation + ":" + contractId + ":" + contractRevision;
       if (identities.has(key)) throw new Error("duplicate operation contract");
       identities.add(key);
       // Trusted validators still have their actual boolean result checked below.
       contracts.push(Object.freeze({ operation, id: contractId, revision: contractRevision,
         validate: validate as OperationContract<Payload>["validate"] }));
     }
-    captured.set(id, Object.freeze({ id, revision, contracts: Object.freeze(contracts) }));
+    const revisions = captured.get(id) ?? new Map<number, OwnerExtensionPoint<Payload>>();
+    revisions.set(revision, Object.freeze({ id, revision, contracts: Object.freeze(contracts) }));
+    captured.set(id, revisions);
   }
   return captured;
 }
@@ -109,7 +112,7 @@ export function matchPointContributions<Payload>(
   input: unknown,
   points: readonly OwnerExtensionPoint<Payload>[],
 ): PointCompatibilityResult<Payload> {
-  let owners: ReadonlyMap<string, OwnerExtensionPoint<Payload>>;
+  let owners: PointRevisions<Payload>;
   try { owners = capturePoints(points); }
   catch { return refusal("invalid-owner-points"); }
   let entries: readonly PointContribution<MetadataValue>[];
@@ -122,21 +125,23 @@ export function matchPointContributions<Payload>(
   const bound: { readonly entry: PointContribution<MetadataValue>; readonly contract: OperationContract<Payload> }[] = [];
   const omitted: OmittedPointContribution[] = [];
   for (const entry of entries) {
-    const point = owners.get(entry.extensionPoint.id);
-    if (!point || point.revision !== entry.extensionPoint.revision) {
-      if (entry.required) return refusal(point ? "unsupported-required-point-revision" : "unknown-required-point");
-      omitted.push(omit(entry, point ? "unsupported-point-revision" : "unknown-point"));
+    const revisions = owners.get(entry.extensionPoint.id);
+    const point = revisions?.get(entry.extensionPoint.revision);
+    if (!point) {
+      if (entry.required) return refusal(revisions ? "unsupported-required-point-revision" : "unknown-required-point");
+      omitted.push(omit(entry, revisions ? "unsupported-point-revision" : "unknown-point"));
       continue;
     }
     const contracts = point.contracts.filter(binding => binding.operation === entry.operation);
     if (contracts.length === 0) return refusal("unsupported-point-operation");
-    const contract = contracts.find(binding => binding.id === entry.contract.id);
-    if (!contract && point.contracts.some(binding => binding.id === entry.contract.id)) {
+    const knownContract = contracts.some(binding => binding.id === entry.contract.id);
+    if (!knownContract && point.contracts.some(binding => binding.id === entry.contract.id)) {
       return refusal("unsupported-operation-contract");
     }
-    if (!contract || contract.revision !== entry.contract.revision) {
-      if (entry.required) return refusal(contract ? "unsupported-required-revision" : "unknown-required-contract");
-      omitted.push(omit(entry, contract ? "unsupported-revision" : "unknown-contract"));
+    const contract = contracts.find(binding => binding.id === entry.contract.id && binding.revision === entry.contract.revision);
+    if (!contract) {
+      if (entry.required) return refusal(knownContract ? "unsupported-required-revision" : "unknown-required-contract");
+      omitted.push(omit(entry, knownContract ? "unsupported-revision" : "unknown-contract"));
       continue;
     }
     bound.push({ entry, contract });

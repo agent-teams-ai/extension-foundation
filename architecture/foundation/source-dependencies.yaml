@@ -10,12 +10,14 @@ packageRoots:
   - packages/catalog
   - packages/node-catalog
   - packages/artifact-planner
+  - fixtures/composed-review-consumer
 rootPackage: true
 governedRoots:
   - architecture/checks
   - architecture/tooling
   - fixtures/qualification-toy-package
   - tests
+  - fixtures/composed-review-consumer
   - fixtures/pubgrub-wasm-spike/ts
   - packages/core/src
   - packages/core/test
@@ -301,8 +303,25 @@ boundaries:
       - tests/qualification/artifact/install-consumer.ts
       - tests/qualification/artifact/packed.qualification.ts
       - tests/qualification/artifact/author-host.ts
+      - tests/qualification/artifact/author-project.ts
+      - tests/qualification/artifact/composed-host.ts
       - tests/qualification/artifact/content-transfer.ts
-      - tests/fixtures/packaged-artifact
+      - tests/fixtures/packaged-artifact/candidate-admission.ts
+      - tests/fixtures/packaged-artifact/candidate-envelope-v2-contract.ts
+      - tests/fixtures/packaged-artifact/candidate-schema-consumer.ts
+      - tests/fixtures/packaged-artifact/catalog-joined-consumer.ts
+      - tests/fixtures/packaged-artifact/consumer.ts
+      - tests/fixtures/packaged-artifact/content-copy.ts
+      - tests/fixtures/packaged-artifact/electron
+      - tests/fixtures/packaged-artifact/https-consumer.ts
+      - tests/fixtures/packaged-artifact/remote-consumer.ts
+      - tests/fixtures/packaged-artifact/review-author.ts
+      - tests/fixtures/packaged-artifact/review-alternate-author.ts
+      - tests/fixtures/packaged-artifact/author-conformance-consumer.ts
+      - tests/fixtures/packaged-artifact/review-contract.ts
+      - tests/fixtures/packaged-artifact/review-contract-types.ts
+      - tests/fixtures/packaged-artifact/review-declarations.ts
+      - tests/fixtures/packaged-artifact/review-host.ts
       - tests/admission-evidence-repository.test.ts
       - tests/source-boundary-fixture.ts
       - tests/fixtures/packaged-catalog
@@ -337,6 +356,9 @@ boundaries:
       - tests/packaged-feature-boundaries.test.ts
       - tests/admission-evidence-repository.test.ts
       - tests/source-boundary-fixture.ts
+      - tests/fixtures/packaged-artifact/candidate-admission.ts
+      - tests/fixtures/packaged-artifact/consumer.ts
+      - tests/fixtures/packaged-artifact/review-contract.ts
     allow:
       boundaries:
         - repository.plugin-qualification
@@ -395,6 +417,30 @@ boundaries:
         - node:worker_threads
         - node:process
         - node:module
+      runtimeReferences: []
+  - id: repository.composed-review-consumer
+    dependencyMode: development
+    roots:
+      - fixtures/composed-review-consumer
+    entrypoints:
+      - fixtures/composed-review-consumer/index.ts
+    allow:
+      boundaries:
+        - repository.tests
+        - package.extension.core
+        - package.extension.node-artifact
+      packages:
+        - "@extension-foundation/core"
+        - "@extension-foundation/node-artifact"
+        - "@get-modular/core"
+        - "@get-modular/assembly"
+        - "@get-modular/effect"
+        - effect
+        - live-module-updates
+      builtins:
+        - node:assert/strict
+        - node:fs/promises
+        - node:path
       runtimeReferences: []
   - id: repository.artifact-content-recipient
     dependencyMode: development

@@ -27,7 +27,7 @@ function demand(condition: boolean, name: string): void { if (!condition) { thro
 const versions = (result: PlanResult): string => result.status === "planned" ? result.entries.map(value => value.id + "@" + value.version).join(",") : "refused:" + result.reason;
 function entry(value: Release) { return { publisher: value.publisher, id: value.id, version: value.version, target: value.target, digest: value.digest }; }
 export interface Scenario { readonly name: string; readonly input: PlannerInput; readonly expected: string;
-  readonly check?: (result: PlanResult) => void }
+  readonly check?: (result: PlanResult) => void; readonly withoutSolver?: true }
 
 export function scenarios(): readonly Scenario[] {
   const d1 = release("D", "1.0.0", 1); const d2 = release("D", "2.0.0", 2);
@@ -59,6 +59,13 @@ export function scenarios(): readonly Scenario[] {
     release("Z", "1.0.0", 34, { requires: [requirement("B")] })], [requirement("Z")]);
   const reversePeer = input([peer1, release("Z", "1.0.0", 35, { peers: [requirement("peer/api", "^1")] })],
     [requirement("Z"), requirement("P")], { peerBindings: { "peer/api": ["P"] } });
+  const pointRevisions = [
+    { id: "public/review", revision: 2, operations: ["replace"] },
+    { id: "public/review", revision: 1, operations: ["add"] },
+  ];
+  const oldPoint = release("A", "1.0.0", 36, { extensions: [{ point: "public/review", revision: 1, operation: "add" }] });
+  const newPoint = release("B", "1.0.0", 37, { extensions: [{ point: "public/review", revision: 2, operation: "replace" }] });
+  const mixedPoints = input([newPoint, oldPoint], [requirement("B"), requirement("A")], { points: pointRevisions });
   return [
     { name: "unknown-input-policy-refuses", input: { ...diamond, policy: "extension.artifact-planning/v2" }, expected: "refused:unsupported-policy" },
     { name: "unknown-prior-policy-refuses", input: { ...diamond, prior: { ...prior, policy: "unknown/v1" } }, expected: "refused:unsupported-policy" },
@@ -105,6 +112,21 @@ export function scenarios(): readonly Scenario[] {
     { name: "unsupported-point-operation", input: input([release("A", "1.0.0", 24, {
       extensions: [{ point: "public/review", revision: 1, operation: "replace" }] })], [requirement("A")], {
       points: [{ id: "public/review", revision: 1, operations: ["add"] }] }), expected: "refused:unsatisfiable" },
+    { name: "explicit-point-revisions-coexist", input: mixedPoints, expected: "A@1.0.0,B@1.0.0" },
+    { name: "point-revision-cannot-borrow-operation", input: input([release("A", "1.0.0", 38, {
+      extensions: [{ point: "public/review", revision: 1, operation: "replace" }] })], [requirement("A")], {
+      points: pointRevisions }), expected: "refused:unsatisfiable", check: result => demand(result.status === "refused" &&
+        result.details.some(value => value === "A@1.0.0:unsupported-extension:public/review"), "exact-point-operation-only") },
+    { name: "unsupported-point-revision", input: input([release("A", "1.0.0", 39, {
+      extensions: [{ point: "public/review", revision: 3, operation: "add" }] })], [requirement("A")], {
+      points: pointRevisions }), expected: "refused:unsatisfiable" },
+    { name: "duplicate-point-revision-refuses", input: { ...mixedPoints, points: [...pointRevisions,
+      { id: "public/review", revision: 1, operations: ["replace"] }] }, expected: "refused:ambiguous-provider", withoutSolver: true },
+    { name: "zero-point-revision-refuses", input: { ...mixedPoints,
+      points: [{ id: "public/review", revision: 0, operations: ["add"] }] }, expected: "refused:invalid-point-revision", withoutSolver: true },
+    { name: "unsafe-point-revision-refuses", input: { ...mixedPoints,
+      points: [{ id: "public/review", revision: 9_007_199_254_740_992, operations: ["add"] }] },
+      expected: "refused:invalid-point-revision", withoutSolver: true },
     { name: "selected-cycle", input: input([cyclicA, cyclicB], [requirement("A")]), expected: "refused:unsupported-selected-cycle" },
     { name: "preferred-cycle-is-not-global-unsat", input: input([acyclicA, cyclicA, cyclicB], [requirement("A")]), expected: "refused:unsupported-selected-cycle" },
     { name: "lower-acyclic-version-remains-separate-choice", input: input([acyclicA, cyclicA, cyclicB], [requirement("A", "1.0.0")]), expected: "A@1.0.0" },
@@ -184,11 +206,13 @@ export function runCorpus(engine: ObservedPlanner, plan: ArtifactPlanner["plan"]
     scenario.check?.(result);
     if (scenario.name.startsWith("unknown-")) demand(engine.calls() === before, "unknown-policy-must-not-call-engine");
     const permuted: PlannerInput = { ...scenario.input, plugins: [...scenario.input.plugins].reverse(), roots: [...scenario.input.roots].reverse(),
+      points: [...scenario.input.points].reverse().map(point => ({ ...point, operations: [...point.operations].reverse() })),
       releases: [...scenario.input.releases].reverse().map(value => ({ ...value, requires: [...value.requires].reverse(), peers: [...value.peers].reverse() })) };
     const repeated = plan(permuted);
     demand(result.status === repeated.status && (result.status === "planned" && repeated.status === "planned" ? result.canonical === repeated.canonical
       : result.status === "refused" && repeated.status === "refused" && result.reason === repeated.reason
         && JSON.stringify(result.details) === JSON.stringify(repeated.details)), scenario.name + ": deterministic lock/refusal");
+    if (scenario.withoutSolver === true) demand(engine.calls() === before, scenario.name + ": refusal before native solver");
     rows.push({ name: scenario.name, outcome: versions(result), engineCalls: engine.calls() - before, turns: result.turns });
   }
   const unchanged = scenarios().find(value => value.name === "direct-and-transitive");

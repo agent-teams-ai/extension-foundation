@@ -20,10 +20,13 @@ export async function installConsumer(
   pnpm: (args: readonly string[], cwd: string) => Promise<void>,
   extraArchives: Readonly<Record<string, string>> = {},
 ): Promise<void> {
-  if (extraArchives["@extension-foundation/catalog"] !== undefined || extraArchives["@extension-foundation/node-catalog"] !== undefined) {
+  const withCatalog = extraArchives["@extension-foundation/catalog"] !== undefined || extraArchives["@extension-foundation/node-catalog"] !== undefined;
+  if (withCatalog) {
     assert.ok(extraArchives["@extension-foundation/catalog"] && extraArchives["@extension-foundation/node-catalog"], "The joined consumer supplies both catalog archives");
+  }
+  if (withCatalog || extraArchives["live-module-updates"] !== undefined) {
     await installCatalogConsumer(repository, directory,
-      { ...extraArchives, "@extension-foundation/node-artifact": archive }, pnpm, false);
+      { ...extraArchives, "@extension-foundation/node-artifact": archive }, pnpm, false, cacheDirectory);
     return;
   }
   const approved = fields(parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")));

@@ -94,13 +94,37 @@ rejection before consumer effects and closed package exports.
 
 ## Compatibility and failure semantics
 
+### Identities and revision policy
+
+The owner assigns stable logical identities and states the meaning of each exact
+revision. Identifiers start with a lowercase ASCII letter, followed by lowercase
+letters or digits; further nonempty letter/digit segments may be separated by
+`.`, `_`, `/` or `-`. Point and contract identifiers require at least one such
+separator. Contribution identifiers may have one segment. All identifiers are
+limited to 128 UTF-16 units and are compared exactly, without normalization.
+This grammar establishes neither publisher ownership nor authority to execute.
+
+A revision is a positive safe integer. The carrier's `schemaVersion: 2`, the
+point revision and the payload-contract revision are separate values. A package
+version describes a library release; an artifact digest identifies bytes;
+installation and generation identities belong to their respective owners.
+Changing any one of these values does not negotiate the others.
+
+The v1 `matchContributions` API retains one owner definition per contract id.
+Listing its id twice, even at different revisions, is `invalid-owner-contracts`.
+Use the schema-2 API below when an owner supports several explicit revisions.
+There is no implicit v1-to-v2 carrier conversion or semantic-version range.
+
 ### Exact point and operation contracts
 
 Use `matchPointContributions` when a contribution names an extension point and
 one of `add`, `observe`, `decorate` or `replace`. An owner lists explicit
-operation/contract pairs at an exact point revision. It does not separately
-list operations and contracts: that would accidentally admit every combination.
-The existing `matchContributions` carrier and behavior remain supported.
+operation/contract id/revision bindings at each exact point id/revision. It does
+not separately list operations and contracts: that would accidentally admit
+every combination. Distinct exact revisions of the same point or payload
+contract may coexist. Each point id/revision appears once, and each complete
+operation/contract id/revision binding appears once within that point revision.
+Support at one point revision or operation does not carry over to another.
 
 ```ts
 import {
@@ -148,9 +172,9 @@ authorize replacing the current provider.
 | Unknown required point / unsupported required point revision | Whole candidate refuses with `unknown-required-point` / `unsupported-required-point-revision` |
 | Unknown optional point / unsupported optional point revision | Explicit `unknown-point` / `unsupported-point-revision` omission |
 | Known point revision does not support the operation | `unsupported-point-operation`, including optional declarations |
-| Payload contract is known under a different operation | `unsupported-operation-contract`, including optional declarations |
+| Within the selected point revision, payload contract is known only under another operation | `unsupported-operation-contract`, including optional declarations |
 | Unknown payload contract / unsupported payload revision | The required rejection or optional omission in the table below |
-| Invalid owner table, accessor or duplicate point/binding identity | `invalid-owner-points` |
+| Invalid owner table, accessor or duplicate complete point/binding identity | `invalid-owner-points` |
 
 The complete carrier shape and all tuples are checked before the first payload
 predicate. A malformed or incompatible later entry therefore cannot trigger an
@@ -162,11 +186,67 @@ payload or a known operation/contract mismatch.
 The point carrier has exactly `schemaVersion`, `id`, `extensionPoint`,
 `contract`, `operation`, `required` and `payload`; each reference has exactly
 `id` and `revision`. The shared snapshot budgets below apply once to the whole
-carrier. At most 64 points and 64 total operation/contract bindings are allowed.
-There is no implicit compatibility range or automatic conversion from v1.
+carrier. At most 64 explicit point-revision records and 64 total
+operation/contract/revision bindings across all those records are allowed.
 The [installed point consumer](../../tests/fixtures/packaged-core/point-consumer.ts)
 compiles all four operations against the packed public root and checks
 whole-candidate refusal before owner predicates.
+
+### Adding an explicitly supported revision
+
+Continue the summary example above. Before the change, the Host accepts only
+point revision 1 with payload revision 1:
+
+```ts
+const before: readonly OwnerExtensionPoint<SummaryOptions>[] = [summary];
+```
+
+The new payload adds a required item limit. Give it its own exact validator and
+explicitly list every supported combination in the new Host configuration:
+
+```ts
+import type { OperationContract } from "@extension-foundation/core";
+
+interface SummaryOptionsV2 {
+  readonly style: "compact";
+  readonly maxItems: number;
+}
+
+const limitedSummary: OperationContract<SummaryOptionsV2> = {
+  operation: "replace",
+  id: "manifest/summary-options",
+  revision: 2,
+  validate(value): value is SummaryOptionsV2 {
+    return typeof value === "object" && value !== null &&
+      Object.keys(value).sort().join(",") === "maxItems,style" &&
+      "style" in value && value.style === "compact" &&
+      "maxItems" in value && typeof value.maxItems === "number" &&
+      Number.isSafeInteger(value.maxItems) && value.maxItems > 0 &&
+      value.maxItems <= 64;
+  },
+};
+
+type SummaryPayload = SummaryOptions | SummaryOptionsV2;
+const after: readonly OwnerExtensionPoint<SummaryPayload>[] = [
+  { ...summary, contracts: [...summary.contracts, limitedSummary] },
+  { ...summary, revision: 2, contracts: [limitedSummary] },
+];
+```
+
+Point revision 1 now accepts both payload revisions; point revision 2 accepts
+only payload revision 2. Old payloads remain unchanged and use their original
+validator. Adding revision 2 does not supply `maxItems` to revision 1 or make a
+revision-1 payload valid as revision 2. The owner separately implements and
+qualifies behavior for each accepted shape. In this example, removing payload
+revision 1 while keeping revision 2 makes required revision-1 declarations
+refuse and optional ones appear in `omitted`.
+
+The [installed revision consumer](../../tests/fixtures/packaged-core/revision-consumer.ts)
+executes old and new payload shapes before and after an owner configuration
+change. It also checks an unlisted required point or payload revision later in a
+batch: no earlier predicate runs and no selected prefix escapes. Distinct consumers
+qualify the library's metadata contract; independent implementations of a
+runtime contract require their own shared conformance cases.
 
 ### Common payload contract outcomes
 
@@ -181,12 +261,12 @@ whole-candidate refusal before owner predicates.
 | Throwing or non-boolean owner predicate | Whole candidate refuses with `invalid-owner-validator` |
 | Malformed envelope or non-inert metadata | Whole candidate refuses with `invalid-contribution-carrier` |
 | Duplicate contribution identity | Whole candidate refuses with `duplicate-contribution-identity` |
-| Invalid or duplicate owner definition | Whole candidate refuses with `invalid-owner-contracts` |
+| Invalid owner definition or duplicate contract id in the v1 owner table | Whole candidate refuses with `invalid-owner-contracts` |
 
-No semantic-version range or cross-revision compatibility is inferred. A
-revision is a positive safe integer. A future compatibility relation requires
-owner-authored behavior and its own evidence; updating the npm package version
-does not negotiate contribution revisions.
+No cross-revision compatibility is inferred. A future compatibility relation
+requires owner-authored behavior and its own evidence. Treat the exported
+failure reasons as typed metadata outcomes for the selected package artifact;
+they are separate from invocation failures and are not instructions to retry.
 
 A successful result contains `selected` and `omitted`. A failure contains only
 `ok: false` and `reason`. The owner table is captured before validation, and the
@@ -201,13 +281,40 @@ string contract identity does not itself narrow a TypeScript union. The
 [type fixtures](../../tests/fixtures/packaged-core/types.ts) demonstrate these
 compile-time boundaries.
 
+### Runtime semantics belong to the point owner
+
+The operation tag selects a metadata binding. The point's separate runtime
+contract must define its useful behavior, typed result and domain failures.
+The [operation design](../../docs/architecture/extension-operations-and-dependency-resolution.md#2-the-four-operations)
+assigns the relevant obligations:
+
+| Operation | Owner-defined execution policy |
+| --- | --- |
+| `add` | Contribution cardinality, explicit order, conflicts and invocation |
+| `observe` | Read-only bounded delivery; an observer cannot veto, retry or change the foreground result |
+| `decorate` | An explicit same-generation chain, its `next` continuation and permitted transformations or short circuits |
+| `replace` | One explicitly selected provider, current authority and the LMU generation switch; no implicit fallback after failure |
+
+Configuration supplies inert preparation data. Disable and remove are lifecycle
+actions. None adds a fifth contribution operation. Retained and new generations
+access canonical state through its actual owner; accepting metadata does not
+migrate state or establish compatibility for old in-flight work.
+
+Keep the [invocation and cancellation outcomes](../../docs/architecture/extension-operations-and-dependency-resolution.md#errors-and-cancellation)
+with their owners: LMU reports invocation return, failure or refusal; a
+capability reports its business effect; the native owner reports cleanup and
+physical termination. Requesting cancellation, closing fresh admission and
+settling an invocation are separate facts. The core supplies no cancellation
+or execution policy.
+
 ## Inert metadata and limits
 
 Pass decoded current-realm JSON-like data: plain objects, arrays, null, booleans,
 finite numbers and strings. Null-prototype records are also accepted. Functions,
 accessors, class instances, sparse arrays, symbol or hidden properties, cycles
-and non-finite numbers refuse. Envelope fields are exactly `id`, `contract`,
-`revision`, `required` and `payload`.
+and non-finite numbers refuse. The v1 envelope fields are exactly `id`,
+`contract`, `revision`, `required` and `payload`; the schema-2 fields are listed
+above.
 
 The Host must bound decoding before calling the library and must not pass
 candidate-created JavaScript objects. Proxy reflection traps can execute code;
@@ -221,7 +328,7 @@ metadata are not invoked. Only the separately supplied trusted predicates run.
 | Visited values across the complete carrier | 2,048 |
 | Nesting depth, including the carrier | 16 |
 | Combined text in values and property names, in UTF-16 units | 65,536 |
-| Contribution or contract identity, in UTF-16 units | 128 |
+| Contribution, point or contract identity, in UTF-16 units | 128 |
 
 These fixed values are exported as frozen `contributionLimits`. The exported
 `CompatibilityFailure`, `CompatibilityResult`, `OwnerContract`,
@@ -235,6 +342,15 @@ the Host still verifies its artifact and executable profile, chooses its known
 loader/export contract, checks current authority, and owns effects and resource
 lifetime. Optional omission is visible data for the caller; it is never a grant
 or an implicit fallback after an authority failure.
+
+For the independent author-to-update route, follow
+[R1 in the current execution programme](../../docs/architecture/plugin-delivery-plan.md#remaining-execution-programme-2026-12-12)
+and its [composed review consumer](../../fixtures/composed-review-consumer/index.ts).
+That TEST Host joins separately authored review implementations with actual Get
+Modular assembly, native Effect scopes and the LMU update operation through
+installed public contracts. The plan owns its current qualification status;
+source availability alone is not a passed lifecycle or public-SPI gate. These
+composition dependencies remain outside the core package.
 
 See the [Feature Module Standard profile](../../docs/architecture/feature-module-standard-profile.md)
 for the package's source boundaries and [agent navigation](../../AGENTS.md) for

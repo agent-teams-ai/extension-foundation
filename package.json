@@ -70,6 +70,10 @@
     "qualification:catalog-packed:check": "node tests/qualification/catalog/packed.qualification.ts"
   },
   "devDependencies": {
+    "@get-modular/core": "catalog:",
+    "@get-modular/assembly": "catalog:",
+    "@get-modular/effect": "catalog:",
+    "effect": "catalog:",
     "@agent-teams/docs-protocol": "0.7.1",
     "@agent-teams/docs-protocol-agent-teams": "0.8.0",
     "@agent-teams/engineering-foundation": "4.0.3",

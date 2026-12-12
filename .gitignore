@@ -68,6 +68,8 @@ web_modules/
 
 # Output of 'npm pack'
 *.tgz
+# Immutable private LMU consumer artifact; provenance and digest are verified.
+!tests/fixtures/packaged-artifact/vendor/live-module-updates-0.2.0.tgz
 
 # Yarn Integrity file
 .yarn-integrity

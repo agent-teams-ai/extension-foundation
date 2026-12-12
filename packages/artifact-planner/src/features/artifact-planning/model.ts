@@ -36,6 +36,7 @@ export interface PlannerInput {
   readonly bundles: readonly { readonly id: string; readonly roots: readonly Requirement[] }[];
   readonly capabilities: readonly Capability[];
   readonly peerBindings: Readonly<Record<string, readonly string[]>>;
+  /** Distinct exact id/revision tuples may coexist; operations belong only to their listed tuple. */
   readonly points: readonly { readonly id: string; readonly revision: number; readonly operations: readonly string[] }[];
   readonly denied: readonly string[];
   readonly prior?: PriorLock;

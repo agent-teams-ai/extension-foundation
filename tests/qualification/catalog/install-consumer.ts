@@ -13,10 +13,25 @@ const snapshotContent = (value: unknown): Record<string, unknown> => {
   return content; // Dependency edges are exact; direct TEST tools need not be optional.
 };
 
+async function assertRetainedLmu(repository: string, archive: string): Promise<string> {
+  const provenance = object(JSON.parse(await readFile(join(repository,
+    "tests/fixtures/packaged-artifact/vendor/lmu-provenance.json"), "utf8")));
+  assert.equal(provenance.package, "live-module-updates");
+  assert.equal(provenance.version, "0.2.0");
+  const bytes = await readFile(archive);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), provenance.sha256,
+    "The LMU archive must be the retained owner-approved artifact");
+  const integrity = "sha512-" + createHash("sha512").update(bytes).digest("base64");
+  assert.equal(integrity, provenance.integrity,
+    "The LMU archive must match its retained installation integrity");
+  return integrity;
+}
+
 /** Cold metadata resolution followed by exact reviewed bytes and dependency edges. */
 export async function installCatalogConsumer(
   repository: string, directory: string, archives: Readonly<Record<string, string>>,
   pnpm: (args: readonly string[], cwd: string) => Promise<void>, withTufTests: boolean,
+  cacheDirectory = join(directory, "cold-metadata"),
 ): Promise<void> {
   const approved = object(parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")));
   const approvedPackages = object(approved.packages);
@@ -27,12 +42,21 @@ export async function installCatalogConsumer(
   const roots: Record<string, string> = {};
   const pending: string[] = [];
   const tools = withTufTests ? ["@tufjs/canonical-json", "@tufjs/models", "node-or-bun", "@types/node"] : [];
+  const lmuArchive = archives["live-module-updates"];
+  const retainedLmuIntegrity = lmuArchive === undefined ? undefined : await assertRetainedLmu(repository, lmuArchive);
+  if (lmuArchive !== undefined) {
+    for (const name of ["@ef-qualification/document-review-contract", "@extension-foundation/core",
+      "@extension-foundation/node-artifact"]) {
+      assert.ok(archives[name], "The composed Host supplies its exact archive: " + name);
+    }
+    tools.push("@get-modular/core", "@get-modular/assembly", "@get-modular/effect", "effect", "@types/node");
+  }
   if (archives["@extension-foundation/node-catalog"]) {
     tools.push("tuf-js");
     if (!tools.includes("@types/node")) tools.push("@types/node");
   }
   if (tools.length) {
-    for (const name of tools) {
+    for (const name of new Set(tools)) {
       const version = object(rootTools[name]).version;
       assert.equal(typeof version, "string");
       roots[name] = (version as string).split("(")[0]!;
@@ -80,7 +104,7 @@ export async function installCatalogConsumer(
   // The admitted packages are deliberately private 0.0.0 artifacts. Bind their
   // dependency to the same supplied archive instead of contacting npm for it.
   await writeFile(join(directory, "pnpm-workspace.yaml"), stringify({ packages: [], overrides: { ...overrides, ...local } }));
-  const cache = join(directory, "cold-metadata");
+  const cache = cacheDirectory;
   await mkdir(cache);
   assert.deepEqual(await readdir(cache), []);
   const common = ["--cache-dir", cache, "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"];
@@ -108,7 +132,9 @@ export async function installCatalogConsumer(
     assert.equal(matches.length, 1);
     const resolved = matches[0]!;
     localSnapshotKeys.push(resolved);
-    if (name === "@extension-foundation/catalog") assert.deepEqual(snapshots[resolved], {});
+    if (["@extension-foundation/catalog", "@extension-foundation/core", "@ef-qualification/document-review-contract"].includes(name)) {
+      assert.deepEqual(snapshots[resolved], {});
+    }
     else if (name === "@extension-foundation/node-catalog") {
       const dependency = object(object(snapshots[resolved]).dependencies);
       assert.deepEqual(Object.keys(dependency).sort(), ["@extension-foundation/catalog", "tuf-js"]);
@@ -122,6 +148,23 @@ export async function installCatalogConsumer(
       const semver = [...selected].find(item => item.startsWith("semver@"));
       assert.ok(semver);
       assert.deepEqual(snapshots[resolved], { dependencies: { semver: semver.slice("semver@".length) } });
+    } else if (name === "live-module-updates") {
+      assert.equal(object(object(packages[key]).resolution).integrity, retainedLmuIntegrity,
+        "The resolved LMU archive must retain the preflight-approved bytes");
+      assert.equal(object(packages[key]).version, "0.2.0");
+      assert.deepEqual(object(packages[key]).peerDependencies, { "@get-modular/resources": "^0.2.2" });
+      assert.deepEqual(object(packages[key]).peerDependenciesMeta, { "@get-modular/resources": { optional: true } });
+      assert.deepEqual(snapshots[resolved], {}, "The selected LMU root has no runtime dependency or Resources peer");
+    } else if (name === "@ef-qualification/candidate-admission") {
+      const peers = ["@ef-qualification/document-review-contract", "@extension-foundation/core"];
+      assert.deepEqual(object(packages[key]).peerDependencies, Object.fromEntries(peers.map(peer => [peer, "0.0.0"])));
+      assert.notEqual(resolved, key, "The TEST adapter retains its exact installed peer context");
+      const dependencies = Object.fromEntries(peers.map(peer => {
+        const selected = archiveKeys.get(peer);
+        assert.ok(selected, "The outer Host supplies the exact peer archive: " + peer);
+        return [peer, selected.slice(peer.length + 1)];
+      }));
+      assert.deepEqual(snapshots[resolved], { dependencies });
     } else assert.fail("Unadmitted local archive: " + name);
   }
   assert.deepEqual(Object.keys(snapshots).sort(), [...selected, ...localSnapshotKeys].sort(), "The entire installed graph is closed");
