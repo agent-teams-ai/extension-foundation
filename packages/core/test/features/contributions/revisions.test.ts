@@ -55,8 +55,8 @@ test("explicit point and payload revisions coexist and select only their exact v
 test("duplicate complete point or operation-contract identities refuse before any payload validator", () => {
   const calls: string[] = [];
   const points = owners(calls);
-  const first = points[0]!;
-  const next = first.contracts[0]!;
+  const first = points.at(0)!;
+  const next = first.contracts.at(0)!;
   for (const invalid of [
     [...points, { ...first, contracts: [next] }],
     [{ ...first, contracts: [...first.contracts, { ...next, validate: (_value: unknown): _value is Title => true }] }],
@@ -111,16 +111,16 @@ test("explicit support does not convert payloads or hide an invalid optional kno
 test("point revisions and operations cannot borrow another tuple's supported contract revision", () => {
   const calls: string[] = [];
   const points = owners(calls);
-  const first = points[0]!;
-  const next = first.contracts[0]!;
-  const legacy = first.contracts[1]!;
+  const first = points.at(0)!;
+  const next = first.contracts.at(0)!;
+  const legacy = first.contracts.at(1)!;
   const split = { ...first, contracts: [legacy, { ...next, operation: "observe" as const }] };
   deepEqual(matchPointContributions([entry("prefix"), entry("wrong-operation-revision", 1, 2)], [split]),
     { ok: false, reason: "unsupported-required-revision" });
   const optional = matchPointContributions([{ ...entry("optional", 1, 2), required: false }], [split]);
   ok(optional.ok);
   deepEqual(optional.selected, []);
-  equal(optional.omitted[0]?.reason, "unsupported-revision");
+  equal(optional.omitted.at(0)?.reason, "unsupported-revision");
   const differentContract = { ...split, contracts: [legacy,
     { ...next, id: "document/observation", operation: "observe" as const }] };
   deepEqual(matchPointContributions([{ ...entry("crossed"), contract: { id: "document/observation", revision: 2 },
@@ -134,8 +134,8 @@ test("point revisions and operations cannot borrow another tuple's supported con
 
 test("all listed revisions consume the original aggregate owner and binding budgets", () => {
   const calls: string[] = [];
-  const first = owners(calls)[0]!;
-  const legacy = first.contracts[1]!;
+  const first = owners(calls).at(0)!;
+  const legacy = first.contracts.at(1)!;
   const points = Array.from({ length: 64 }, (_, index) => ({ ...first, revision: index + 1, contracts: [legacy] }));
   equal(matchPointContributions([entry("last-point", 64)], points).ok, true);
   deepEqual(matchPointContributions([entry("last-point", 64)], [...points, { ...first, revision: 65, contracts: [legacy] }]),

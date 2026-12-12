@@ -17,7 +17,7 @@ function input(): PlannerInput {
     policy: artifactPlannerPolicy, snapshot: "test/mixed-point-revisions", window: "explicit-listed-releases", complete: true,
     plugins: ["review/old", "review/new"],
     releases: [readReleaseManifest(oldManifest, oldDigest), readReleaseManifest(newManifest, newDigest)],
-    manifests: { [oldDigest]: oldManifest, [newDigest]: newManifest }, scope: "test/host", target: "node",
+    manifests: Object.fromEntries([[oldDigest, oldManifest], [newDigest, newManifest]]), scope: "test/host", target: "node",
     expectedRevision: "host/1", hostRevision: "host/1",
     roots: [{ id: "review/old", range: "1.0.0" }, { id: "review/new", range: "1.0.0" }],
     bundles: [], capabilities: [], peerBindings: {}, points, denied: [],
