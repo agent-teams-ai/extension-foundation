@@ -41,6 +41,24 @@ independent author journey and refresh source-bound qualification. That work
 is complete; its narrower interpretation does not exclude the current remaining
 EF work. It admitted no public contract or product Host.
 
+## Project integration foundation, 2026-12-13
+
+The owner assigns practical foundation use by projects before their concrete
+features, with detailed scope/review and end-to-end implementation. Another
+agent owns supported EF release/publication. The
+[current project integration plan](../architecture/plugin-delivery-plan.md#project-integration-foundation-2026-12-13)
+selects two demonstrated ordinary-library type corrections and an editable
+project composition through the existing EF/GM/LMU mechanisms. An actual exact
+artifact plan and captured project configuration must drive the useful graph;
+the consumer must not delegate its Host to a hidden TEST implementation.
+
+This is the authorized private foundation continuation within the existing
+package and ownership boundaries. It creates no sixth production package,
+generic SDK/runtime, catalog service or product authority store. Product-specific
+semantics, actual Target/grant/confirmation integration and stable/public SPI
+admission remain at their owners. Preserve accepted ADRs and source-bound
+historical evidence; the dated entries below retain their original scope.
+
 ## Author contract and independent development, 2026-12-12
 
 The owner explicitly authorized pre-adoption breaking corrections, deeper
