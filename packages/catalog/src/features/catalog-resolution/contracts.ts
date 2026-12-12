@@ -5,6 +5,14 @@ export interface CatalogQuery {
   readonly namespacePath: readonly string[];
 }
 
+export interface CatalogReleaseQuery extends CatalogQuery {
+  readonly releaseVersion: string;
+}
+
+export interface CatalogCandidateQuery extends CatalogQuery {
+  readonly target: string;
+}
+
 export interface CatalogSourceDescriptor {
   readonly authorityId: string;
   readonly metadataUrl: string;
@@ -27,13 +35,21 @@ export interface CatalogRelease extends CatalogQuery {
   readonly status: "active" | "deprecated" | "yanked" | "quarantined" | "revoked";
 }
 
+export interface CatalogWindow {
+  readonly id: string;
+  readonly target: string;
+  readonly complete: boolean;
+  readonly plugins: readonly CatalogQuery[];
+}
+
 export interface CatalogSnapshot {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: 2;
   readonly authorityId: string;
   readonly version: number;
   readonly createdAt: string;
   readonly expiresAt: string;
   readonly releases: readonly CatalogRelease[];
+  readonly window: CatalogWindow;
 }
 
 // A caller-owned accepted checkpoint, separate from TUF's metadata cache.
@@ -49,6 +65,37 @@ export interface CatalogFacts {
   readonly checkpoint: CatalogCheckpoint;
 }
 
+export interface CatalogCandidateExclusion {
+  readonly release: CatalogRelease;
+  readonly reason: "release-yanked" | "release-quarantined" | "release-revoked";
+}
+
+export interface CatalogCandidates {
+  readonly source: CatalogSourceDescriptor;
+  readonly facts: CatalogFacts;
+  readonly window: CatalogWindow;
+  readonly eligible: readonly CatalogRelease[];
+  readonly excluded: readonly CatalogCandidateExclusion[];
+}
+
+/** Structural identity comparison only; these data fields do not prove artifact trust. */
+export interface CatalogCandidateCapture {
+  readonly artifact: {
+    readonly publisher: string;
+    readonly repository: string;
+    readonly digest: string;
+    readonly target: string;
+    readonly scope: string;
+  };
+  readonly release: {
+    readonly publisher: string;
+    readonly id: string;
+    readonly version: string;
+    readonly digest: string;
+    readonly target: string;
+  };
+}
+
 export type CatalogFailure =
   | "invalid-route" | "ambiguous-authority" | "unassigned-authority"
   | "invalid-source" | "wrong-bootstrap-root" | "wrong-cache-authority"
@@ -57,7 +104,8 @@ export type CatalogFailure =
   | "invalid-catalog" | "wrong-authority" | "invalid-clock" | "catalog-not-current"
   | "catalog-rollback" | "catalog-equivocation" | "wrong-checkpoint"
   | "release-not-found" | "wrong-namespace" | "release-yanked"
-  | "release-quarantined" | "release-revoked" | "invalid-bundle";
+  | "release-quarantined" | "release-revoked" | "invalid-bundle"
+  | "wrong-target" | "input-incomplete" | "artifact-metadata-mismatch";
 
 export class CatalogRefusal extends Error {
   readonly reason: CatalogFailure;
@@ -76,6 +124,8 @@ export const isIdentity = (value: unknown): value is string =>
 // Source: packages/node-artifact/src/features/verified-artifact/manifest.ts.
 export const isPublisherReference = (value: unknown): value is string =>
   typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,191}$/.test(value);
+export const isReleaseVersion = (value: unknown): value is string =>
+  typeof value === "string" && /^[0-9A-Za-z.+-]{1,64}$/.test(value);
 export const isDigest = (value: unknown): value is string =>
   typeof value === "string" && /^sha256:[0-9a-f]{64}$/.test(value);
 export const isNamespacePath = (value: unknown): value is readonly string[] =>

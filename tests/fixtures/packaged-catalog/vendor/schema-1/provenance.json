@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "profile": "r1-schema-1-catalog-migration",
+  "repository": "agent-teams-ai/extension-foundation",
+  "sourceRevision": "c5b19ed37bcbe7eacafa34e56173f799e55ecf94",
+  "sourceInputsSha256": "sha256:2c21acfe188d468f1365ab6e7d321684ec6f663b6fd02023da03b2cab7308a68",
+  "producerRunId": 48916691445,
+  "producerRunAttempt": 1,
+  "archives": [
+    {
+      "packageName": "@extension-foundation/catalog",
+      "filename": "extension-foundation-catalog-0.0.0.tgz",
+      "sha256": "sha256:f25d4fde13529c9a4c2ea891b301a7b8817c04f958e9eb138fc5e6bc41456243",
+      "evidenceReference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/150445322027/steps/22/logs#sha256=59a59d643d9d8da8303c82bacfbba54a319f4dff8c7bd547e21c3e8b72362dae"
+    },
+    {
+      "packageName": "@extension-foundation/node-catalog",
+      "filename": "extension-foundation-node-catalog-0.0.0.tgz",
+      "sha256": "sha256:299e1cc38a0fab11a7474359c71bc2a7362c091e8fd95f031794b13c95f456a1",
+      "evidenceReference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/150445322027/steps/23/logs#sha256=b960563151839bb0620af7da6a457562f2c8996756583f40a9b5193fb050affe"
+    }
+  ]
+}

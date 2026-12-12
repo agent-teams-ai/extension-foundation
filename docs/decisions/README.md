@@ -23,6 +23,8 @@ summary: Canonical index of proposed, accepted, and superseded Extension Foundat
 - [ADR-0016: Provisional contribution and verified artifact packages](0016-provisional-contribution-and-verified-artifact-packages.md)
 
 - [ADR-0017: Private catalog and artifact planner packages](0017-private-catalog-and-artifact-planner-packages.md)
+- [ADR-0018: Signed bounded catalog candidates](0018-signed-bounded-catalog-candidates.md)
+- [ADR-0019: Verified Wasm artifacts and finite native qualification](0019-verified-wasm-artifacts-and-finite-native-qualification.md)
 
 ## Superseded decisions
 

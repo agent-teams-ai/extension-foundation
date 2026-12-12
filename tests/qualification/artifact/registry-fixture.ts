@@ -66,7 +66,7 @@ export async function createRegistryFixture(directory: string, tools: Tools, tra
       await delay(50);
     }
     assert.ok(ready, `Registry readiness deadline exceeded: ${output}`);
-    const { publish } = await createArtifactPublisher(directory, tools, {
+    const { publish, publishWasm } = await createArtifactPublisher(directory, tools, {
       repository, transport, registryConfig, ...(https === undefined ? {} : { caFile: https.caFile }),
     });
     const blobPath = (digest: string): string => {
@@ -82,6 +82,6 @@ export async function createRegistryFixture(directory: string, tools: Tools, tra
       return blobPath(first.digest);
     };
     assert.ok(registry.pid, "A live native registry process must have an identity");
-    return { publish, blobPath, moduleBlob, close, tools: releases, processId: registry.pid, https };
+    return { publish, publishWasm, blobPath, moduleBlob, close, tools: releases, processId: registry.pid, https };
   } catch (error) { await close(); throw error; }
 }

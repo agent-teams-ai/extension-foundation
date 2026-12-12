@@ -1,9 +1,14 @@
 # Native Extism profile qualification
 
+<!-- cspell:words serde nocapture mktemp -->
+
 This is a standalone TEST/research fixture. It supplies no production runtime,
-plugin SDK, supervisor or package admission. The selected Linux x64 profile
-passed all nine hosted tests on 2026-12-11 with the exact source and committed
-lockfile recorded below. The result applies to this bounded TEST profile.
+plugin SDK, supervisor or package admission. The original Linux x64 sandbox
+profile passed all nine hosted tests on 2026-12-11 with the exact source and
+committed lockfile recorded below. That retained result does not qualify later
+source changes. The added closed binary consumer follows
+[ADR-0019](../../docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md);
+its implementation requires fresh locked native and installed-artifact evidence.
 The owning runtime choice remains in
 [OD-003](../../docs/open-decisions/OD-003-module-runtime-and-public-spi-choices.md).
 
@@ -12,8 +17,11 @@ The owning runtime choice remains in
 | Input | Selection |
 | --- | --- |
 | Rust toolchain | 1.97.0, matching Wasmtime's declared minimum |
-| Extism Rust SDK | 1.42.0, exact dev dependency; default features disabled |
-| Wasmtime | 50.0.4, exact dev dependency; official pooling allocator |
+| Extism Rust SDK | 1.42.0, exact private-fixture dependency; default features disabled |
+| Wasmtime | 50.0.4, exact private-fixture dependency; official pooling allocator |
+| Wasm validation | wasmparser 0.261.0 |
+| Fixed corpus compilation | wat 1.264.0 |
+| Wire and digest helpers | base64 0.22.1, sha2 0.10.9, serde 1.0.230, serde_json 1.0.157 |
 | Extism crate checksum | 2b9835d92ebbd29a1314b1281aec48bfaec1b8a8ffac6cb0398ff3a7421c8e3a |
 | Wasmtime crate checksum | 3734a35a03318ab6d39220039e5cc754de6322241efa34247ce23034298e41e7 |
 
@@ -25,6 +33,8 @@ The Extism source release is commit
 Cargo generated the committed transitive lockfile on the isolated hosted runner.
 Qualification runs the exact committed source with that lockfile; successful
 dependency resolution alone is not execution evidence.
+All dependencies remain inside this standalone `publish = false` fixture.
+The native binaries do not add an Extism dependency to production EF packages.
 
 ## Selected resource and authority profile
 
@@ -71,7 +81,8 @@ useful call; there is no Promise-only timeout or custom supervisor.
 
 ## Executable evidence
 
-The suite contains nine mandatory tests, with no ignored or conditional tests:
+The original suite retains nine mandatory tests, with no ignored or conditional
+tests:
 
 1. Useful arithmetic reaches the real receiver; current revocation refuses the
    next effect without changing received state.
@@ -97,7 +108,130 @@ The suite contains nine mandatory tests, with no ignored or conditional tests:
 All specimens are small and finite. There are no exploits, unbounded loops,
 memory-pressure attacks, real product adapters or GM/LMU changes.
 
-## Recorded hosted result
+## Closed binary consumer, 2026-12-12
+
+The additional `extism-u32-sum-v1` TEST profile uses the same resource helper
+without the original receiver or any other custom Host function. It accepts
+one already captured binary module and performs one invocation. Its consuming
+Host owns signature verification, selected loader/target, current grants and
+the protected receiver after computation.
+
+```text
+ef-wasm-executor run <sha256:digest> <base64-module> <base64-input>
+```
+
+All three arguments have bounded validated forms. The module is at most 65,536
+bytes and its encoded argument at most 87,384 ASCII bytes. Base64 is canonical
+padded standard encoding. Transport input is at most 1,024 bytes; this operation
+requires exactly eight bytes: two unsigned 32-bit little-endian values. The
+actual module digest must equal the supplied expected digest before validation
+or construction. Those same decoded bytes reach `Wasm::data`; the executor
+reopens no module path and fetches no URL. The module digest is separate from
+the containing OCI artifact digest.
+
+The only guest export is a defined `sum_u32_v1: () -> i32`. It returns zero for
+success and supplies exactly eight output bytes containing the unsigned
+64-bit little-endian sum. Accepted values range from zero through 8,589,934,590.
+The independent useful vectors include `7 + 3`, `0 + 0`, the carry across
+32 bits, and two maximum unsigned inputs.
+
+| Required kernel import, once each | Wasm signature |
+| --- | --- |
+| `extism:host/env.input_length` | `() -> i64` |
+| `extism:host/env.input_load_u64` | `(i64) -> i64` |
+| `extism:host/env.alloc` | `(i64) -> i64` |
+| `extism:host/env.store_u64` | `(i64, i64) -> ()` |
+| `extism:host/env.output_set` | `(i64, i64) -> ()` |
+
+Preflight runs the mature validator with MVP features and floats disabled,
+then checks the closed profile through its parser API. It bounds function types
+at 16, defined functions at 32 and locals at 64 per function, using only i32/i64
+types. It admits at most one inert name section of at most 4,096 bytes. Guest
+memory, tables, globals, elements, data, tags and other imports/exports refuse.
+Start sections and known initializer exports refuse before `PluginBuilder`.
+The initializer controls would trap if construction were incorrectly reached.
+
+The existing pool, stack and five-second deadline remain. Initialization and
+ordinary calls each receive 5,000,000 fuel. The corpus fuel specimen contains a
+finite 2,000,000-iteration loop; its native positive control uses more fuel,
+while the selected ordinary budget must stop the same workload. Debug,
+profiling, core/memory dumps, cache, WASI, paths, variables and network hosts
+are disabled explicitly. The CLI tests set ambient debug variables and check
+the real directory remains empty after a native refusal and a useful call.
+
+### Result protocol and observed termination
+
+Stdout contains exactly one JSON line of at most 2,048 bytes. The outer runner
+uses a combined stdout/stderr capture limit of 4,096 bytes. A successful reply
+has this shape, with the exact input module digest:
+
+```json
+{
+  "schemaVersion": 1,
+  "profile": "extism-u32-sum-v1",
+  "status": "returned",
+  "moduleDigest": "sha256:...",
+  "result": { "sum": 10 }
+}
+```
+
+A handled refusal exits zero and contains no result or module digest:
+
+```json
+{
+  "schemaVersion": 1,
+  "profile": "extism-u32-sum-v1",
+  "status": "refused",
+  "phase": "preflight",
+  "reason": "unsupported-abi"
+}
+```
+
+The finite phases are input, preflight, build, call and output. Reasons
+distinguish invalid invocation/input, size, digest mismatch, malformed Wasm,
+unsupported ABI, forbidden initialization, construction, fuel, execution and
+output-contract refusals. Infrastructure failure exits nonzero with a fixed
+short diagnostic. Raw argv, module/input bytes and upstream error chains are
+never printed. Ordinary `Plugin::call` checks nonzero status; a borrowed output
+slice is checked before copying and the plugin is dropped before serialization.
+
+Actual process exit and capture settlement belong to the existing native
+process runner. The JSON protocol makes no termination claim. A later useful
+child after fuel exhaustion is a separate physical observation. The consuming
+Host checks authority before launch and again at its protected receiver after
+computation, including revocation while native work was outstanding.
+
+### Fixed binary corpus and qualification
+
+```text
+ef-wasm-corpus build <empty-output-directory>
+```
+
+The command compiles only checked-in WAT through the pinned tool and writes
+`corpus.json` plus 15 binary files. It refuses to overwrite a nonempty output
+directory. The manifest records name, file, actual digest and byte length;
+consumer expected outcomes remain independently handwritten.
+
+| Specimens | Expected boundary |
+| --- | --- |
+| `sum` | Useful input-dependent typed result |
+| `fuel` | Actual call fuel exhaustion |
+| `wrong-export`, `wrong-signature`, `forbidden-import`, `memory` | Unsupported ABI before construction |
+| `start`, `initialize`, `ctors`, `hs-init`, `entry-start` | Forbidden initialization before construction |
+| `float`, `malformed` | Mature validator refusal |
+| `nonzero-status` | Native call refusal |
+| `wrong-output` | Output contract refusal |
+
+The malformed specimen is a truncated actual compiler output, with its own
+digest. There is no handwritten binary encoder or arbitrary WAT execution API.
+Eight added library tests exercise exact byte/ABI/encoding boundaries, positive
+limits and refusals, and real native fuel/output behavior. Two process tests
+exercise the actual executables, debug controls and corpus preservation. The
+original nine sandbox tests remain separate and mandatory. Native tests are
+necessary but do not replace the signed, independently installed npm archive
+campaign owned by package conformance.
+
+## Recorded original hosted result
 
 The [native qualification job](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48838900237/job/150173581158)
 completed successfully on 2026-12-11. It compiled the locked dependencies and
@@ -122,13 +256,20 @@ table and GC bounds. It does not expand the resource or adoption claims above.
 From this directory, use the pinned toolchain and committed lockfile:
 
 ```sh
+export CARGO_TARGET_DIR="$(mktemp -d /tmp/ef-native-target.XXXXXX)"
 cargo test --locked -- --nocapture --test-threads=1
+cargo build --locked --bins
+"$CARGO_TARGET_DIR/debug/ef-wasm-corpus" build "$CARGO_TARGET_DIR/corpus"
 ```
 
 When invoking from the repository root, select `cargo +1.97.0` explicitly and
 pass `--manifest-path fixtures/extism-native-profile/Cargo.toml`.
+CI supplies its own absolute runner-owned `CARGO_TARGET_DIR`. Keep all generated
+native binaries, target caches and compiled corpus outside this fixture source
+directory: the package proof binds the entire native source root, without
+excluding build outputs from that boundary.
 Regenerate Cargo.lock only during explicit dependency maintenance, preserving
-the reviewed exact dependency pins. Requalify the resulting source and lock with
+the reviewed exact dependency pins. Qualify the resulting source and lock with
 `--locked`. Record the compiler version, complete dependency tree,
 source revision, selected OS/architecture and all nine actual test results.
 Unexpected compilation errors or resource behavior are qualification failures;

@@ -6,7 +6,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:5e7f81cc053cb2222ea887744331f94da754aff1a4edd36dfc1d152daaa8ef80",
+      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
       "jobName": "package-conformance",
       "stepName": "Core conformance proof",
       "allowedEvents": [
@@ -15,7 +15,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.headline-and-quota",
       "implementationId": "extension.core.contributions",
-      "conformanceSha256": "sha256:338abe4a9aeaa544783dc64cc7bb6effddae6f6b8f3665236f100ad380471a8a",
+      "conformanceSha256": "sha256:6cde50502d24318bf5b80477a8e552ac417e103a1e6b166f2db71ad30c7e5bb0",
       "artifactName": "extension-foundation-core-0.0.0.tgz",
       "artifactSha256": "sha256:5bd05130fad2ab99afcf5a9f5aabc5144b13f6f27449933155049ac0686d7d2d",
       "sourceInputs": {
@@ -40,7 +40,8 @@
           "tests",
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
-          "fixtures/composed-review-consumer"
+          "fixtures/composed-review-consumer",
+          "fixtures/extism-native-profile"
         ],
         "files": [
           "LICENSE",
@@ -64,6 +65,9 @@
           "architecture/decisions/accepted-decisions.json",
           "docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md",
           "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
+          "docs/decisions/0018-signed-bounded-catalog-candidates.md",
+          "docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md",
+          "packages/README.md",
           "packages/core/package.json",
           "packages/core/tsconfig.json",
           "packages/core/README.md",
@@ -89,7 +93,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:5e7f81cc053cb2222ea887744331f94da754aff1a4edd36dfc1d152daaa8ef80",
+      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
       "jobName": "package-conformance",
       "stepName": "Artifact conformance proof",
       "allowedEvents": [
@@ -98,9 +102,9 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.signed-artifact-host",
       "implementationId": "extension.node-artifact.verified-artifact",
-      "conformanceSha256": "sha256:9264df2c78e1e6bbccc19852d2626471f1e3d6a7fb1a9b462fe19f0c44780c2b",
+      "conformanceSha256": "sha256:7da2fcbcdd52025029624792a1ccac868dadc4e4d87598eb638e574e1f9f15b3",
       "artifactName": "extension-foundation-node-artifact-0.0.0.tgz",
-      "artifactSha256": "sha256:c97a4caf3790d35658ba3e176841be4f4caa13f1204f768293536d5f510d766c",
+      "artifactSha256": "sha256:b578a04f5c1462942e255a814242d2e164754e59d9afabfa1841869a86528b71",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
@@ -123,7 +127,8 @@
           "tests",
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
-          "fixtures/composed-review-consumer"
+          "fixtures/composed-review-consumer",
+          "fixtures/extism-native-profile"
         ],
         "files": [
           "LICENSE",
@@ -147,6 +152,9 @@
           "architecture/decisions/accepted-decisions.json",
           "docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md",
           "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
+          "docs/decisions/0018-signed-bounded-catalog-candidates.md",
+          "docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md",
+          "packages/README.md",
           "packages/core/package.json",
           "packages/core/tsconfig.json",
           "packages/core/README.md",
@@ -172,7 +180,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:5e7f81cc053cb2222ea887744331f94da754aff1a4edd36dfc1d152daaa8ef80",
+      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
       "jobName": "package-conformance",
       "stepName": "Catalog conformance proof",
       "allowedEvents": [
@@ -181,9 +189,9 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.portable-catalog",
       "implementationId": "extension.catalog.catalog-resolution",
-      "conformanceSha256": "sha256:71c95b848f60633ca8f8027259d2d226fec5a28188effda8756b92e7cfe16ab2",
+      "conformanceSha256": "sha256:8cf4cef961a00a1f4d78cf6d48dc9e69a8f9a4f64eb1b487e9fa21e5982b27da",
       "artifactName": "extension-foundation-catalog-0.0.0.tgz",
-      "artifactSha256": "sha256:f25d4fde13529c9a4c2ea891b301a7b8817c04f958e9eb138fc5e6bc41456243",
+      "artifactSha256": "sha256:1e8a7c555f9b8a6c10a1faab25f5043da79d6306bfd0719edd25027b8d0b4d5a",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
@@ -206,7 +214,8 @@
           "tests",
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
-          "fixtures/composed-review-consumer"
+          "fixtures/composed-review-consumer",
+          "fixtures/extism-native-profile"
         ],
         "files": [
           "LICENSE",
@@ -230,6 +239,9 @@
           "architecture/decisions/accepted-decisions.json",
           "docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md",
           "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
+          "docs/decisions/0018-signed-bounded-catalog-candidates.md",
+          "docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md",
+          "packages/README.md",
           "packages/core/package.json",
           "packages/core/tsconfig.json",
           "packages/core/README.md",
@@ -255,7 +267,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:5e7f81cc053cb2222ea887744331f94da754aff1a4edd36dfc1d152daaa8ef80",
+      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
       "jobName": "package-conformance",
       "stepName": "Node catalog conformance proof",
       "allowedEvents": [
@@ -264,7 +276,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.strict-tuf-catalog",
       "implementationId": "extension.node-catalog.verified-catalog",
-      "conformanceSha256": "sha256:070f7421aca65c064eb4f20898f13ad0950d76b108bd2c623f09dfbf9350f8dd",
+      "conformanceSha256": "sha256:2a87739e6b75e6f338d767344c65570ac6521dfab85a6b5b8952b57e38ed2956",
       "artifactName": "extension-foundation-node-catalog-0.0.0.tgz",
       "artifactSha256": "sha256:299e1cc38a0fab11a7474359c71bc2a7362c091e8fd95f031794b13c95f456a1",
       "sourceInputs": {
@@ -289,7 +301,8 @@
           "tests",
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
-          "fixtures/composed-review-consumer"
+          "fixtures/composed-review-consumer",
+          "fixtures/extism-native-profile"
         ],
         "files": [
           "LICENSE",
@@ -313,6 +326,9 @@
           "architecture/decisions/accepted-decisions.json",
           "docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md",
           "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
+          "docs/decisions/0018-signed-bounded-catalog-candidates.md",
+          "docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md",
+          "packages/README.md",
           "packages/core/package.json",
           "packages/core/tsconfig.json",
           "packages/core/README.md",
@@ -338,7 +354,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:5e7f81cc053cb2222ea887744331f94da754aff1a4edd36dfc1d152daaa8ef80",
+      "workflowSha256": "sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962",
       "jobName": "package-conformance",
       "stepName": "Planner conformance proof",
       "allowedEvents": [
@@ -347,7 +363,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.node-chromium-artifact-planner",
       "implementationId": "extension.artifact-planner.artifact-planning",
-      "conformanceSha256": "sha256:99d314f23bac60734978078606816954a3998f9a9e9a116a96af88760a0cfc1d",
+      "conformanceSha256": "sha256:e248e2c9dc1659e0fa3eee31b534b1559bbd49282c9696d44e7c45df2d7ea536",
       "artifactName": "extension-foundation-artifact-planner-0.0.0.tgz",
       "artifactSha256": "sha256:3160ef35a08345040b5be35a1103d67dc0ae785c2a095b5588feaee3c2050668",
       "sourceInputs": {
@@ -372,7 +388,8 @@
           "tests",
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
-          "fixtures/composed-review-consumer"
+          "fixtures/composed-review-consumer",
+          "fixtures/extism-native-profile"
         ],
         "files": [
           "LICENSE",
@@ -396,6 +413,9 @@
           "architecture/decisions/accepted-decisions.json",
           "docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md",
           "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
+          "docs/decisions/0018-signed-bounded-catalog-candidates.md",
+          "docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md",
+          "packages/README.md",
           "packages/core/package.json",
           "packages/core/tsconfig.json",
           "packages/core/README.md",

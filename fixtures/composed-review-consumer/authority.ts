@@ -12,7 +12,14 @@ function sameRequest(left: PublicationRequest, right: PublicationRequest): boole
 }
 
 /** One finite TEST Host's canonical state; LMU remains the only update coordinator. */
-export function createReviewAuthority(initial: CandidateDescription, restored?: ReviewCheckpoint) {
+export function createReviewAuthority(initial: CandidateDescription, restored?: ReviewCheckpoint,
+  options: { readonly domainId?: string; readonly receiptCapacity?: number } = {}) {
+  const domainId = options.domainId ?? restored?.domainId ?? reviewDomain;
+  const receiptCapacity = options.receiptCapacity ?? 8;
+  if (!Number.isSafeInteger(receiptCapacity) || receiptCapacity < 1 || receiptCapacity > 64 ||
+    restored !== undefined && (restored.domainId !== domainId || restored.receipts.length > receiptCapacity)) {
+    throw new Error("invalid-review-authority-profile");
+  }
   const captureCandidate = (value: CandidateDescription) => Object.freeze({ ...value, contract: Object.freeze({ ...value.contract }) });
   const captureRequest = (value: PublicationRequest) => Object.freeze({ ...value,
     expectedHead: Object.freeze({ ...value.expectedHead }), candidate: captureCandidate(value.candidate) });
@@ -30,14 +37,14 @@ export function createReviewAuthority(initial: CandidateDescription, restored?: 
   const writes: string[] = [];
   const basis = () => enabled ? "review-enabled/1" : "review-disabled/2";
   const authority: UpdateAuthority = {
-    read: () => ({ domainId: reviewDomain, head: { ...head }, basis: basis() }),
+    read: () => ({ domainId, head: { ...head }, basis: basis() }),
     publish: (input): PublicationResult => {
       const request = captureRequest(input);
       const previous = receipts.get(request.attemptId);
       if (previous !== undefined) return sameRequest(previous.request, request)
         ? previous : { status: "refused", request, reason: "attempt-payload-mismatch" };
-      if (receipts.size >= 8) return { status: "refused", request, reason: "receipt-capacity" };
-      const reason = !enabled ? "disabled" : request.domainId !== reviewDomain ? "wrong-domain"
+      if (receipts.size >= receiptCapacity) return { status: "refused", request, reason: "receipt-capacity" };
+      const reason = !enabled ? "disabled" : request.domainId !== domainId ? "wrong-domain"
         : request.expectedHead.generationId !== head.generationId || request.expectedHead.revision !== head.revision ? "stale-head"
           : request.basis !== basis() ? "stale-basis" : generations.has(request.candidate.generationId) ? "generation-reused" : undefined;
       const previousHead = head;
@@ -69,7 +76,7 @@ export function createReviewAuthority(initial: CandidateDescription, restored?: 
       writes.push(finding);
       return true;
     },
-    checkpoint: (): ReviewCheckpoint => ({ schemaVersion: 1, domainId: reviewDomain, enabled, head: { ...head }, current,
+    checkpoint: (): ReviewCheckpoint => ({ schemaVersion: 1, domainId, enabled, head: { ...head }, current,
       receipts: [...receipts.values()] }),
   };
 }

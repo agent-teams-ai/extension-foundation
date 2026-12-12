@@ -3,10 +3,10 @@ import { isAbsolute } from "node:path";
 import { arch, platform } from "node:process";
 import { init, parse } from "es-module-lexer";
 import {
-  ArtifactError, type ArtifactRequest,
-  type NodeArtifactOptions, type NodeArtifactVerifier, type VerifiedArtifactFacts, type VerifiedNodeArtifact,
+  ArtifactError, type ArtifactIdentityFacts, type ArtifactRequest,
+  type NodeArtifactOptions, type NodeArtifactVerifier, type VerifiedArtifactFacts, type WasmArtifactVerifier,
 } from "./contracts.ts";
-import { decodeManifest, inspectManifest, isDigest, limits, validIdentifier } from "./manifest.ts";
+import { decodeManifest, inspectManifest, isDigest, limits, validIdentifier, type ExecutableProfile } from "./manifest.ts";
 import { command, inspectExecutable, sha256 } from "./native.ts";
 import { assertStagingEntries, captureStaged, stageFile, withStaging } from "./staging.ts";
 import { createVerifiedArtifact } from "./evaluate.ts";
@@ -15,7 +15,7 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function snapshotRequest(input: ArtifactRequest): ArtifactRequest {
+function snapshotRequest(input: ArtifactRequest, profile: ExecutableProfile): ArtifactRequest {
   if (!isObjectRecord(input) || !isObjectRecord(input.trustedPublisher) || !isObjectRecord(input.expected)
       || !(input.signatureBundle instanceof Uint8Array)) {
     throw new ArtifactError("artifact.input", "An object artifact request and byte signature bundle are required");
@@ -47,7 +47,7 @@ function snapshotRequest(input: ArtifactRequest): ArtifactRequest {
   const expected = request.expected;
   if (![expected.target, expected.scope, expected.contract, expected.loader, request.trustedPublisher.id].every(validIdentifier)
       || !Number.isSafeInteger(expected.revision) || expected.revision < 1
-      || expected.target !== `node/${platform}/${arch}`
+      || expected.target !== (profile === "wasm-module-v1" ? "wasm32/extism-v1" : `node/${platform}/${arch}`)
       || !isDigest(request.trustedPublisher.keyDigest)
       || typeof request.trustedPublisher.publicKeyPem !== "string" || request.trustedPublisher.publicKeyPem.length > 32 * 1024
       || request.signatureBundle.length === 0 || request.signatureBundle.length > limits.bundle) {
@@ -79,7 +79,15 @@ function executableSource(bytes: Uint8Array): string {
   return source;
 }
 
-export function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArtifactVerifier {
+interface CapturedClosure {
+  readonly facts: ArtifactIdentityFacts;
+  readonly source: string | undefined;
+  readonly assets: ReadonlyMap<string, Uint8Array>;
+  readonly moduleBytes: Uint8Array;
+}
+
+/** Two fixed internal profiles reuse the same trust and owned staging operation. */
+function createCapture(input: NodeArtifactOptions, profile: ExecutableProfile) {
   if (!isObjectRecord(input) || !isObjectRecord(input.tools)
       || !isObjectRecord(input.tools.oras) || !isObjectRecord(input.tools.cosign)
       || typeof input.tools.oras.path !== "string" || typeof input.tools.oras.digest !== "string"
@@ -98,8 +106,8 @@ export function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArti
   if (!Number.isInteger(options.commandTimeoutMs) || options.commandTimeoutMs < 1 || options.commandTimeoutMs > 60_000) {
     throw new ArtifactError("artifact.input", "Native command timeout must be between 1 and 60000 milliseconds");
   }
-  return Object.freeze({ verify: async (inputRequest: ArtifactRequest): Promise<VerifiedNodeArtifact> => {
-    const request = snapshotRequest(inputRequest);
+  return async (inputRequest: ArtifactRequest): Promise<CapturedClosure> => {
+    const request = snapshotRequest(inputRequest, profile);
     let key: Buffer;
     try { key = createPublicKey(request.trustedPublisher.publicKeyPem).export({ format: "der", type: "spki" }); }
     catch { throw new ArtifactError("artifact.signature", "Publisher key is not a supported public key"); }
@@ -107,7 +115,7 @@ export function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArti
     const preparation = await Promise.allSettled([
       inspectExecutable(options.tools.oras, "oras", options.commandTimeoutMs),
       inspectExecutable(options.tools.cosign, "cosign", options.commandTimeoutMs),
-      init(),
+      ...(profile === "self-contained-esm-v1" ? [init()] : []),
     ]);
     // A failed parallel preparation still awaits every owned native process.
     for (const result of preparation) if (result.status === "rejected") throw result.reason;
@@ -132,7 +140,7 @@ export function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArti
       let manifestSource: string;
       try { manifestSource = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(manifestBytes); }
       catch { throw new ArtifactError("artifact.manifest", "Manifest is not valid UTF-8"); }
-      const manifest = inspectManifest(decodeManifest(manifestSource), request.expected, request.trustedPublisher.id);
+      const manifest = inspectManifest(decodeManifest(manifestSource), request.expected, request.trustedPublisher.id, profile);
       const fetchBlob = async (digest: string, size: number): Promise<Buffer> => {
         const bytes = await command(options.tools.oras.path,
           ["blob", "fetch", ...args, "--output", "-", `${request.repository}@${digest}`],
@@ -152,21 +160,42 @@ export function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArti
         const captured = await captureStaged(path, bytes);
         if (file.kind === "module") {
           moduleBytes = captured;
-          source = executableSource(captured);
+          if (profile === "self-contained-esm-v1") source = executableSource(captured);
         } else assets.set(file.path, captured);
       }
-      if (source === undefined || moduleBytes === undefined) throw new ArtifactError("artifact.manifest", "Executable entry is absent");
+      if (moduleBytes === undefined) throw new ArtifactError("artifact.manifest", "Executable entry is absent");
       await assertStagingEntries(directory, stagingFiles);
-      const facts: VerifiedArtifactFacts = Object.freeze({
+      const facts: ArtifactIdentityFacts = Object.freeze({
         repository: request.repository, digest: request.digest,
         publisher: request.trustedPublisher.id, publisherKeyDigest: request.trustedPublisher.keyDigest,
         ...request.expected, entry: manifest.entry, files: manifest.files,
-        signatureProfile: "cosign-direct-key", executableProfile: "self-contained-esm-v1",
+        signatureProfile: "cosign-direct-key",
       });
-      return createVerifiedArtifact(facts, source, assets, moduleBytes);
+      return { facts, source, assets, moduleBytes };
     }).catch((error: unknown) => {
       if (error instanceof ArtifactError) throw error;
       throw new ArtifactError("artifact.staging", "Artifact staging did not complete successfully");
+    });
+  };
+}
+
+export function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArtifactVerifier {
+  const capture = createCapture(input, "self-contained-esm-v1");
+  return Object.freeze({ verify: async (request: ArtifactRequest) => {
+    const captured = await capture(request);
+    if (captured.source === undefined) throw new ArtifactError("artifact.closure", "ESM capture has no inspected source");
+    const facts: VerifiedArtifactFacts = Object.freeze({ ...captured.facts, executableProfile: "self-contained-esm-v1" });
+    return createVerifiedArtifact(facts, captured.source, captured.assets, captured.moduleBytes);
+  } });
+}
+
+export function createWasmArtifactVerifier(input: NodeArtifactOptions): WasmArtifactVerifier {
+  const capture = createCapture(input, "wasm-module-v1");
+  return Object.freeze({ verify: async (request: ArtifactRequest) => {
+    const captured = await capture(request);
+    return Object.freeze({
+      facts: Object.freeze({ ...captured.facts, executableProfile: "wasm-module-v1" as const }),
+      copyModule: () => Uint8Array.from(captured.moduleBytes),
     });
   } });
 }

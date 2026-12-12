@@ -67,7 +67,8 @@
     "qualification:registry:check": "node tests/qualification/artifact/registry.qualification.ts",
     "architecture:plugin-selection:test": "node --test tests/plugin-qualification-selection.test.ts",
     "qualification:commands:test": "node --test tests/qualification/artifact/native-tools.test.ts",
-    "qualification:catalog-packed:check": "node tests/qualification/catalog/packed.qualification.ts"
+    "qualification:catalog-packed:check": "node tests/qualification/catalog/packed.qualification.ts",
+    "qualification:wasm-packed:check": "node tests/qualification/artifact/wasm.qualification.ts"
   },
   "devDependencies": {
     "@get-modular/core": "catalog:",

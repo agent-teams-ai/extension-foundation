@@ -50,7 +50,8 @@ export interface ArtifactFile {
   readonly kind: "module" | "asset";
 }
 
-export interface VerifiedArtifactFacts {
+/** Captured publisher/closure facts are distinct from current execution authority. */
+export interface ArtifactIdentityFacts {
   readonly repository: string;
   readonly digest: Sha256;
   readonly publisher: string;
@@ -63,7 +64,14 @@ export interface VerifiedArtifactFacts {
   readonly entry: string;
   readonly files: readonly ArtifactFile[];
   readonly signatureProfile: "cosign-direct-key";
+}
+
+export interface VerifiedArtifactFacts extends ArtifactIdentityFacts {
   readonly executableProfile: "self-contained-esm-v1";
+}
+
+export interface VerifiedWasmArtifactFacts extends ArtifactIdentityFacts {
+  readonly executableProfile: "wasm-module-v1";
 }
 
 /** The consumer owns the known export contract and current admission decision. */
@@ -107,6 +115,17 @@ export interface VerifiedNodeArtifact {
 
 export interface NodeArtifactVerifier {
   readonly verify: (request: ArtifactRequest) => Promise<VerifiedNodeArtifact>;
+}
+
+/** One captured module, without an evaluator or a native execution grant. */
+export interface VerifiedWasmArtifact {
+  readonly facts: VerifiedWasmArtifactFacts;
+  /** Detached bytes; the consuming executor owns ABI validation and execution. */
+  readonly copyModule: () => Uint8Array;
+}
+
+export interface WasmArtifactVerifier {
+  readonly verify: (request: ArtifactRequest) => Promise<VerifiedWasmArtifact>;
 }
 
 export type ArtifactErrorCode =

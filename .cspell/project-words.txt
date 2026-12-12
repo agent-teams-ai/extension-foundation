@@ -174,3 +174,7 @@ unadopted
 unittests
 tufjs
 scaffolder
+multiversion
+bijectively
+rebootstrap
+requalified

@@ -33,18 +33,19 @@ assigned work or qualify a stable public SPI, production Host or public release.
 One integration owner controls this plan, package/public entries, dependency
 locks, source profiles, workflows, admission records and PR delivery. Parallel
 writers own disjoint implementation or qualification paths; exact shared inputs
-are integrated before a dependent writer consumes them. The current first
-branch is `feat/plugin-contracts-composition-20261212`. Each row is a coherent
+are integrated before a dependent writer consumes them. The first
+branch delivered R1 through `feat/plugin-contracts-composition-20261212`; the
+remaining branch is `feat/plugin-readiness-20261212`. Each row is a coherent
 outcome, not a requirement to create another package or framework.
 
 | Order and outcome | Owner, reuse and allowed change | Exit evidence and current state |
 | --- | --- | --- |
-| R1: contracts and composition | EF contribution matching and owner-authored contract examples; outer test Host consumes actual GM assembly, its Effect adapter and LMU. Start in `packages/core`, existing packed consumers and their qualification route. Keep production EF independent of GM, Effect and LMU. | **Qualified; delivery in progress.** Explicit exact point/payload revisions N and N+1 coexist without inferred conversion in both core and planner; two independently authored implementations of one contract; contract-only installation and incompatible update; actual LMU A-to-B operation with admitted A retained, sibling work, disable/remove and orderly checkpoint reconstruction in a fresh Host process. Source-bound package evidence passed; final admission, reviewed merge and resulting-main checks remain. |
-| R2: authoritative candidates and dependency planning | Existing catalog/TUF and PubGrub packages; one signed bounded candidate universe bound to its snapshot. Resolve the schema/profile delta in OD-002 and its scoped successor before changing accepted semantics. | **Pending R1.** A signed catalog supplies multiple candidate versions; a dependency diamond requires a lower version; incomplete or inconsistent data refuses distinctly before execution. One installed version per plugin remains distinct from multiple available candidates. |
-| R3: supported artifact/executor seam | Existing artifact verification and qualified execution owner; reuse native Extism/Wasmtime where its finite profile fits. Record exact byte/ABI/target binding and required admission successor in OD-003. | **Pending R1 and profile decision.** A real verified artifact reaches the selected executor with useful typed output, incompatible/denied cases, bounded resource exhaustion and observed termination. No guest execution is inferred from an inert data asset or Host-side planner WASM. |
-| R4: aggregate resource and recovery profile | Consumer-owned test Host, native resource owner, GM/Effect scopes and LMU operation; no second updater, generic supervisor or canonical store in EF. | **Pending R1; R3 only for stronger execution claims.** Bounded concurrent preparation/execution, repeated replacement, retained old work, observable retirement, exhaustion and fresh-process reconciliation preserve owner data and authority. Record measured capacity for the selected workload only. |
-| R5: catalog trust custody and recovery readiness | Official TUF reader plus the smallest test Host persistence adapter; OD-002 owns clock, checkpoint, bootstrap and publication policy. | **Pending R2.** Serialized updates, interrupted persistence, checkpoint/cache agreement and backup recovery are exercised with disposable trust material. Production key custody and a publication service remain separate owner deployments. |
-| R6: author experience and release readiness | Existing package guides, independent packed authors, current plan and supported-profile documentation. Reuse Foundation checks and current package-admission mechanism. | **Pending the affected rows.** An author following the guide can build, install, invoke and update; incompatible input has actionable typed outcomes; package/version/support/migration policy and exact qualified artifacts are explicit. Actual public publication retains its accepted gate and is never inferred from private archives. |
+| R1: contracts and composition | EF contribution matching and owner-authored contract examples; outer test Host consumes actual GM assembly, its Effect adapter and LMU. Start in `packages/core`, existing packed consumers and their qualification route. Keep production EF independent of GM, Effect and LMU. | **Complete on main `3a50844e`.** Explicit exact point/payload revisions N and N+1 coexist without inferred conversion in both core and planner; two independently authored implementations of one contract; contract-only installation and incompatible update; actual LMU A-to-B operation with admitted A retained, sibling work, disable/remove and orderly checkpoint reconstruction in a fresh Host process. Source-bound admission and independent review passed; PR #90 merged with an identical reviewed tree, and every resulting-main workflow completed successfully. |
+| R2: authoritative candidates and dependency planning | Existing catalog/TUF and PubGrub packages; one signed bounded candidate universe bound to its snapshot. ADR-0018 owns the scoped schema/profile extension of OD-002. | **Combined source qualified at `6ea50c4d`.** Signed candidates drive the actual lower-version dependency diamond; complete captured-artifact matching precedes planning. Actual retained schema-1 readers and five migration processes preserve bootstrap/checkpoint and refuse incompatible representations. |
+| R3: supported artifact/executor seam | Existing artifact verification and finite Extism/Wasmtime execution owner; ADR-0019 owns the exact byte/ABI/target binding. | **Combined source qualified at `6ea50c4d`.** Nineteen native tests passed. Installed Node 26 and 24 consumers each captured 15 signed modules, checked 13 capture refusals and ran 25 native commands, including useful output, current receiver denial, exhaustion and observed exit. |
+| R4: aggregate resource and recovery profile | Consumer-owned test Host, native resource owner, GM/Effect scopes and LMU operation; no second updater, generic supervisor or canonical store in EF. | **Combined Node 26/24 qualification and independent source review passed at `6ea50c4d`.** Shared capacity, actual open failure, retained cleanup debt, finite history, 16 replacements and active fresh-process renewal preserve owner data, original receipts and authority. |
+| R5: catalog trust custody and recovery readiness | Official TUF reader plus the finite test Host persistence adapter; OD-002 retains production clock, checkpoint, bootstrap and publication policy. | **Combined qualification and independent source review passed at `6ea50c4d`.** Thirty-five distinct child processes exercise serialization, five physical interruption boundaries, sealed recovery, current backup restore and 16 custody refusals. The reviewed restore operation ID defect is covered by an installed regression. |
+| R6: author experience and release readiness | Existing package guides, independent packed authors, current plan and supported-profile documentation. Reuse Foundation checks and current package-admission mechanism. | **Guide, cold contract-only author and independent signed walkthrough passed.** The guide declares exact private formats, migration, finite support boundaries and actionable refusal handling. A separate executor completed the maintained sign/install/invoke/update route against the same `6ea50c4d` source inventory; the two earlier local failures remain recorded below. |
 
 R1 reuses the existing schema-2 carrier and exact revision semantics. A Host
 may explicitly list more than one exact point/payload revision; this is not a
@@ -104,18 +105,111 @@ The R1 [producer run 48916691445](https://github.com/agent-teams-ai/extension-fo
 passed on source `c5b19ed37bcbe7eacafa34e56173f799e55ecf94`, including the
 independently installed Node 26/24 consumers, actual Chromium planner and
 identical artifact checks across the two Node runtimes. Its completed collector
-supplied all five current package-admission records. The closed source input
+supplied all five then-current package-admission records. The closed source input
 digest is `sha256:2c21acfe188d468f1365ab6e7d321684ec6f663b6fd02023da03b2cab7308a68`.
 The source review found no remaining blocking R1 issue. Admission metadata and
 this evidence note do not change the qualified executable input closure; the
-final PR and resulting-main gates still apply.
+final PR gates passed at `2f57da3684bd14a34b26b7ddebab5e28f92c70a9`.
+[PR #90](https://github.com/agent-teams-ai/extension-foundation/pull/90) merged
+as `3a50844eda4bb8be93650f5a296095754381d21b` with the identical reviewed tree.
+Resulting-main [CI](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48919109017),
+[Documentation Protocol](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48919109252),
+[Package conformance](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48919109067)
+and [Plugin qualification](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48919109022)
+all completed successfully. No queued or skipped profile substitutes for this
+R1 delivery record. R2–R6 delivery is recorded in
+[PR #91](https://github.com/agent-teams-ai/extension-foundation/pull/91).
+
+### R2–R6 source checkpoint, 2026-12-12
+
+The R2/R3 source `b364014c244d075640dd29c223b0d133654a058f` completed
+[package production and collection](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48922963764)
+and [all selected plugin profiles](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48922963777).
+The native job ran 17 library tests and two real CLI tests, with no ignored tests.
+Both installed Node runtimes produced the same native observations from the
+same retained archive, native executable and fixed corpus. The source inventory
+was `sha256:7b7efdf17cef487a341b32a89d5e1c4a9fb9b4a10b443cebc1cb062643aa0fca`.
+Those completed records qualify that source only. The combined source below
+adds R4/R5 and the final guide, with a new completed producer and five admissions.
+
+The final local R4 campaign completed the existing signed installed route in
+175.565 seconds. Five separate processes covered the original R1 journey,
+disabled reconstruction, aggregate limits, 16 replacements and active renewal.
+The actual exclusive-open failure returned its semaphore permit without
+evaluation; the separate failed-close case retained its original readable FD,
+occupied permit and incomplete cleanup. The healthy repeated process physically
+closed 17 generation files before its enabled checkpoint reached a new process.
+The new process preserved all 16 original receipts, required a new grant for a
+protected effect and advanced to 17 receipts through an ordinary LMU update.
+
+The final local R5 campaign used 35 distinct child processes: five deliberately
+exited, 16 refused custody, ten completed operations, two initialized and two
+created backups. Existing 14 TUF checks and five actual schema-migration
+processes also passed. Fresh restore and sealed recovery requested the official
+TUF timestamp; an unsealed interruption retained the actual advanced timestamp
+version 9. Independent review found and closed a restore path with a reused ID that
+could return a historical receipt before verification. Its regression refuses
+before copying or network access, while ordinary refresh receipt replay remains
+idempotent. This qualifies process interruption, with no power-loss claim.
+
+Independent technical reviews found no remaining blocking R3, R4 or R5 source
+issue. The separate cold author installed only the contract archive, observed a
+real wrong-signature `TS2322` with no emitted output, corrected the signature and
+compiled against installed declarations without provider sources or Node
+ambient declarations.
+
+The combined source `6ea50c4d7bcd035c6a4ff5879e4a30c4bc9ad061` completed
+[package production and collection](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48925281462)
+and both [push](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48925281465)
+and [PR plugin qualification](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48925285868).
+The producer qualified installed Node 26 and 24, actual Chromium planning,
+signed native execution, aggregate lifecycle and catalog custody. Plugin jobs
+also passed actual native, Desktop, Harbor and GHCR profiles with physical
+process exit, empty staging and fixture-package cleanup observations. All five
+admissions now reference the completed producer job `150474163713`, proof steps
+22 through 26, rather than the earlier R1 or R2/R3 receipts.
+
+The closed inventory contains 343 source files and has digest
+`sha256:2aac81b69d227ec493e3698b227cb0fc22f2e7b9497a1e6f3e5158f546d3f0b5`.
+Its workflow digest is
+`sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962`.
+All five conformance fingerprints were independently recomputed against the
+completed collector records. Updating admission coordinates and this evidence
+note does not change the qualified executable inventory. Online authentication
+of those records remains an actual final-head CI gate.
+
+The separate R6 executor followed the guide's normal catalog and Node planner
+producers, then completed the unchanged installed signed-author/update campaign
+in 184.720 seconds. This was a new execution, not the earlier R4 report. Its
+corrected cold author's source matches the independently authored implementation
+used by the installed route, and its emitted bytes match the signed replacement.
+The new report passed 28 author semantics, 20 preflight refusals with no
+evaluation or effect, incompatible revision refusal and an actual committed
+GM/Effect/LMU A-to-B update with two evaluations, one effect and two owned files
+removed. Five distinct process observations include disabled reconstruction,
+aggregate limits, 16 replacements and active renewal from 16 to 17 receipts.
+The first normal artifact attempt failed in the
+negative `tampered-target` child; a diagnostic repeat failed earlier in
+`wrong-scope` with an unexpected native-command refusal. Both failures remain
+recorded with their original logs. A final observation-only native-process
+trace and built-in test reporter completed the original assertions without
+changing package source, trust flags, timeouts or expected outcomes. The cause
+of the two earlier failures is unproven; reclaimed temporary disk space is not
+a demonstrated diagnosis. Native Wasm execution is supported by the completed
+Node 26/24 CI evidence, not claimed from this local author walkthrough.
+
+Independent final review, final-head checks, normal owner-authorized merge and
+verification of the actual resulting main are the delivery gates. Their final
+commit and run coordinates are maintained in
+[PR #91](https://github.com/agent-teams-ai/extension-foundation/pull/91); source
+qualification alone does not assert that those delivery operations passed.
 
 ### R2 implementation handoff
 
-The next private profile keeps the five existing package owners. A scoped
-successor to ADR-0017 must record the catalog schema change in OD-002 before
-implementation; it must not supersede unrelated package ownership or alter
-accepted decision bytes. Use one current schema rather than a permanent dual
+The next private profile keeps the five existing package owners.
+[ADR-0018](../decisions/0018-signed-bounded-catalog-candidates.md) records the
+scoped catalog schema change, also linked from OD-002. It does not supersede
+unrelated package ownership or alter earlier accepted decision bytes. Use one current schema rather than a permanent dual
 reader. The application schema and TUF metadata versions remain distinct.
 
 The signed schema-2 snapshot adds a finite candidate window with an identity,
@@ -140,6 +234,8 @@ retains active/deprecated rows, reports moderation exclusions, and preserves
 coverage when every version of a plugin is excluded. Catalog state does not
 become a Host permission or a grant.
 
+The resolver retains authority, authenticated snapshot digest and signed window
+ID/target/completeness/coverage. Those exact facts become planner inputs.
 The installed Host captures the exact eligible signed artifacts and their
 inert release manifests before planning. Compare the full set of immutable
 catalog descriptors with captured publisher, repository, digest, target,
@@ -162,19 +258,192 @@ existing signature/target-tamper and installed public-entry checks. Omit A2 in
 the absent-capture control: even an ultimately unselected candidate must not
 silently disappear from the signed complete universe.
 
-Private migration replaces the writer/reader cohort together and advances the
-catalog/TUF versions. Preserve trusted bootstrap, metadata and checkpoint
+Private migration uses the actual retained R1 catalog and Node catalog archives
+as a cold old-reader oracle, preserves their real checkpoint/cache and replaces
+the private writer/reader cohort together. Advance the distinct catalog/TUF
+versions: unchanged catalog version with new schema bytes refuses equivocation,
+and the next signed catalog version succeeds. Preserve trusted bootstrap, metadata and checkpoint
 history; deleting them to admit schema 2 would discard rollback protection.
 The old reader rejects schema 2 and the new reader rejects schema 1. This is a
 documented private cohort transition, not a stable public compatibility promise.
+
+### Reviewed R3 execution handoff
+
+[ADR-0019](../decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md)
+selects the explicit verified-Wasm capture and the separate finite native TEST
+consumer. Root owns `packages/node-artifact`, the installed signed campaign,
+workflow, source profiles and admission records. A separate writer owns only
+`fixtures/extism-native-profile`: its locked crates, mature Wasm preflight,
+executor, fixed corpus and retained native witnesses. The native interface and
+signed target are fixed before either writer implements the join.
+
+Reuse the existing finite `runFile` and registry publisher. Sign compiled corpus
+modules; the Host passes captured bytes and their module digest, with a current
+authority check before launch and a protected receiver check after compute.
+Require native useful vectors 7+3=10, 0+0=0, 4294967295+1=4294967296 and
+4294967295+4294967295=8589934590. A digest substitution, incompatible ABI,
+initializer, nonzero status, wrong output and finite fuel exhaustion each has an
+independent expected refusal. A healthy next native child must work after the
+exhausted one has physically exited. Do not replace these with a TS model or a
+Host-computed sum.
+
+Build native tools once in the package producer; the dedicated mandatory
+installed Wasm campaign exercises the same archive/binary on Node 26 and 24
+before the artifact proof. The native fixture, corpus, Cargo lock/toolchain and
+new consumer enter both the full source subject and artifact conformance inputs.
+The existing ESM, Electron, registry and nine native witnesses remain required.
+Measure cold workflow time before changing a justified job budget; no optional
+skip, reused old evidence or source exclusion qualifies the new path.
+
+### Reviewed R4 resource and renewal handoff
+
+Extend only the existing composed TEST Host and its actual GM/Effect/LMU ports.
+Use two independent Host authority/LMU domains sharing one native permit budget.
+The existing Effect semaphore admits a permit before a native file is opened;
+release it on open failure or after observed physical close. A close failure
+retains both the live file and permit. An unconditional `finally` release would
+falsely reclaim live capacity. Borrowed sibling resources remain outside owned
+capacity and survive another generation's retirement.
+
+The following witnesses distinguish aggregate limits from per-attempt limits:
+
+- At capacity three, two initial generations plus B preparation while A is held
+  fill the owner budget. A second domain's update refuses before opening or
+  evaluating. Actual A retirement frees one slot and a subsequent valid attempt
+  succeeds. Record the measured peak and open/close identities.
+- Hold a real preparation after native open and prove the candidate limit refuses
+  another preparation. With retained-predecessor capacity two, hold A and B while
+  C is current; D refuses before prepare until actual retirement frees capacity.
+- Hold four actual invocations across old/current generations. The fifth refuses
+  before its body; ending one invocation returns exactly one admission slot.
+- Perform sixteen replacements using two actual signed artifacts and distinct
+  generation/config identities. Every selected generation produces a useful
+  result, every owned file closes once, original receipts stay unchanged and a
+  borrowed sibling remains useful. This is sixteen replacements, not sixteen
+  independently published versions or an unbounded leak guarantee.
+- Exhaust finite retained attempt history and authority receipt capacity in
+  separate cases. LMU `maxAttempts` bounds retained history, including failures;
+  never delete records or reset a live runtime to turn it into a concurrency cap.
+- Force cleanup failure before `FileHandle.close`; prove the same descriptor
+  remains readable and its permit occupied. Original cleanup remains incomplete,
+  admission cannot overbook, and active renewal refuses. The current Effect
+  bridge has no qualified retry that can truthfully re-close an already closed
+  scope. Emergency fixture teardown closes the same resource for test hygiene;
+  it does not rewrite the failed result or count as recovery evidence.
+
+For active quiescent renewal, seal admission, drain all work and physically close
+all owned resources, preserving owner data and the selected enabled authority
+head. Write the active checkpoint outside removed resource directories, then
+observe the first process exit. A fresh process restores the same head and
+publication receipts through the same Host bootstrap, defaults grants to false,
+acquires a new resource for the selected generation and applies the protected
+effect only under a fresh explicit grant. Replaying the original operation returns its
+original receipt without publication. A new incarnation's attempt history is
+permitted only after the prior process/resources are finished; authority receipt
+history is preserved.
+
+This profile qualifies orderly active renewal and fail-closed cleanup debt.
+Arbitrary crashes with surviving native owners use LMU's separately qualified
+PostgreSQL/cohort recovery profile, not a duplicate in-memory EF coordinator.
+Per-memory and aggregate selected-workload capacity are not an overall hard RSS
+limit. Keep disabled R1 restart and its handwritten history oracle intact.
+
+### Reviewed R5 persistence and backup handoff
+
+Use the actual official TUF reader with a minimal TEST Host persistence adapter
+under the existing catalog qualification route. One exclusive writer owns the
+cache/checkpoint; acquire an exclusive lock and read the latest Host record only
+afterward. The record binds authority/bootstrap, accepted checkpoint, completed
+cache inventory and operation stage. A temporary write, file sync and atomic
+rename qualify process interruption at the tested boundary, not arbitrary power
+loss. No new storage package, queue, KMS or service is required.
+
+TUF persists metadata during refresh. Its cache may legitimately advance even
+when the catalog is refused; the existing interrupted-publication test requires
+that high-water retention. Do not roll the cache back on every error or move all
+TUF writes into a clone committed only after successful catalog admission.
+Checkpoint/cache agreement is a bound relationship, not equality of every
+metadata version. Every trust check still uses `readCatalog`/`readCatalogBundle`
+and the standard verifier, not handwritten signature checks.
+
+Drive real child exit at physical persistence boundaries:
+
+- Before cache modification, preserve the prior checkpoint and permit a normal
+  read after the driver has observed the original child exit.
+- After complete verified read and sealed candidate/cache inventory, but before
+  accepted-checkpoint publication, a fresh process validates the exact sealed
+  inventory and completes/reverifies without downgrade.
+- After atomic publication but before reply, retry returns the same accepted
+  checkpoint and does not create a second logical publication.
+- During an unsealed upstream refresh, partial or corrupt cache refuses with
+  recovery required. Partial first bootstrap, lost custody and unknown high-water
+  state cannot auto-bootstrap or silently fall back.
+- Concurrent writer gets a busy refusal; a later fresh operation succeeds after
+  the owner exits. Stale-lock recovery requires the outer driver's observation
+  of that exact child's exit and lock identity, not age or a guessed PID.
+
+Backup a quiescent successful cache, targets and Host record with an exact
+inventory. Keep an independent protected high-water record outside the backup.
+Restore into a new protected directory, retain that high-water state and verify
+through the official reader. A valid current backup resumes; an older backup
+against newer high-water, foreign authority/bootstrap, missing or modified file,
+or absent independent high-water refuses. Correct subsequent signed publication
+can proceed only from proven recovered state. OD-002 remains open for production
+key custody, unknown crash durability, clock, quorum, RPO/RTO and deployment.
+
+### Reviewed R6 author and private release handoff
+
+`packages/README.md` remains the single author route: contract-only project,
+strict compilation, inert declarations, existing signed packaging/installation,
+useful invocation and actual composed update. Document concrete actions for exact
+revision, malformed payload, artifact identity and current-authority refusals;
+optional omission is not execution failure. Add no SDK, generator, generic CLI
+or parallel Host mechanism merely to demonstrate the route.
+
+A separate executor follows the guide cold using the existing independent author
+source and exact contract archive. Observe a real compiler diagnostic from one
+wrong signature, fix it, sign/install/invoke, reject an incompatible update with
+zero evaluation/effects, and complete A-to-B/cleanup. Retain the actual commands,
+source/archive/lock identities, observations and corrections prompted by the
+walkthrough. This is reproducibility evidence, not a human productivity study.
+Finish the readiness record only after the affected R2–R5 campaigns also pass.
+
+Private packages remain `0.0.0`: exact archive bytes and source-bound evidence
+identify the qualified candidate. Contract revision, package version, executable
+digest, installation and runtime generation are separate. The composed cohort
+uses the exact GM/Effect versions and retained LMU provenance. Each breaking
+change has a concrete migration and relevant old-reader/contract proof; no
+implicit conversion, stable support window or automatic downgrade is inferred.
+Support claims name only completed profiles and exact inputs. Public support/
+deprecation windows remain OD-003 owner policy; public publication and product
+adoption retain their existing separate gate.
+
+### Plan review and execution controls
+
+Three review passes preceded the remaining implementation: ownership/scope and
+accepted-history consistency; independent catalog and native contract review;
+and resource/persistence fault-boundary review against the actual reused APIs.
+The refinements require full unselected-candidate capture, signed planner
+provenance, real old-reader migration, pre-builder initializer refusal,
+cleanup-held capacity, legitimate TUF high-water advancement and independent
+backup high-water. No new project integration or shared mechanism owner results.
+
+The next branch is `feat/plugin-readiness-20261212`. Push coherent commits and
+keep one draft PR for the remaining programme. R2 catalog and R3 native lanes can
+run in parallel after R1 resulting-main checks pass. The signed diamond consumes
+the agreed catalog API; R4 and R5 reuse their finished prerequisites. Run focused
+strict/unit checks while implementing, then installed end-to-end campaigns,
+independent exact-head review, fresh completed provider evidence, admission and
+all existing PR gates. Merge through the existing owner route and verify main.
+A queued/running check is pending work, not a passed gate or a reason to stop.
 
 | Planning envelope, handwritten incremental LOC | Production/integration | Tests/fixtures | Focused engineer-days | Complexity / reliability / confidence |
 | --- | ---: | ---: | ---: | --- |
 | R1 exact revisions and installed GM/Effect/LMU contract composition | 80–250 | 650–1,300 | 3–6 | 5 / 8 / 8 |
 | R2 signed candidate universe and joined planner | 250–550 | 500–1,000 | 3–6 | 6 / 8 / 7 |
 | R3 one admitted finite executor profile | 250–650 | 600–1,200 | 4–8 | 7 / 8 / 6 |
-| R4 selected aggregate and restart profile | 100–350 | 400–800 | 3–6 | 6 / 8 / 6 |
-| R5 test Host checkpoint/custody recovery | 150–350 | 350–700 | 2–5 | 6 / 8 / 7 |
+| R4 selected aggregate and restart profile | 0 | 600–1,100 | 3–6 | 6 / 8 / 8 |
+| R5 test Host checkpoint/custody recovery | 0 | 530–950 | 2–5 | 6 / 8 / 8 |
 | R6 independent onboarding and release readiness | 0–100 | 150–350 | 1–3 | 3 / 8 / 7 |
 
 These initial estimates exclude generated code, dependency locks, documentation,

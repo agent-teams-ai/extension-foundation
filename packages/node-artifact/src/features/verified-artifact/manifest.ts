@@ -1,8 +1,10 @@
 import { ArtifactError, type ArtifactFile, type ArtifactRequest, type Sha256 } from "./contracts.ts";
 
 export const artifactType = "application/vnd.extension-foundation.esm-bundle.v1";
+export const wasmArtifactType = "application/vnd.extension-foundation.wasm-bundle.v1";
 export const annotationPrefix = "dev.extension-foundation.";
-export const limits = Object.freeze({ manifest: 256 * 1024, bundle: 256 * 1024, file: 4 * 1024 * 1024, total: 8 * 1024 * 1024, files: 16 });
+export const limits = Object.freeze({ manifest: 256 * 1024, bundle: 256 * 1024, file: 4 * 1024 * 1024, total: 8 * 1024 * 1024, files: 16, wasm: 65_536 });
+export type ExecutableProfile = "self-contained-esm-v1" | "wasm-module-v1";
 
 export interface Descriptor {
   readonly digest: Sha256;
@@ -57,10 +59,14 @@ function descriptor(value: unknown, emptyConfig = false): Descriptor {
 }
 
 /** All metadata is checked before a layer can be evaluated. */
-export function inspectManifest(value: unknown, expected: ArtifactRequest["expected"], publisher: string): ArtifactManifest {
+export function inspectManifest(
+  value: unknown, expected: ArtifactRequest["expected"], publisher: string,
+  profile: ExecutableProfile = "self-contained-esm-v1",
+): ArtifactManifest {
+  const wasm = profile === "wasm-module-v1";
   if (!isRecord(value) || value.schemaVersion !== 2 || value.mediaType !== "application/vnd.oci.image.manifest.v1+json"
-      || value.artifactType !== artifactType || !isRecord(value.annotations) || !Array.isArray(value.layers)
-      || value.layers.length < 1 || value.layers.length > limits.files || value.subject !== undefined) {
+      || value.artifactType !== (wasm ? wasmArtifactType : artifactType) || !isRecord(value.annotations) || !Array.isArray(value.layers)
+      || value.layers.length < 1 || value.layers.length > (wasm ? 1 : limits.files) || value.subject !== undefined) {
     throw new ArtifactError("artifact.manifest", "Unsupported OCI manifest/profile");
   }
   const annotations = new Map(Object.entries(value.annotations));
@@ -70,7 +76,7 @@ export function inspectManifest(value: unknown, expected: ArtifactRequest["expec
     }
   }
   const entry = annotations.get(annotationPrefix + "entry");
-  if (!isArtifactPath(entry) || !/\.(?:mjs|js)$/.test(entry)) throw new ArtifactError("artifact.manifest", "Invalid executable entry path");
+  if (!isArtifactPath(entry) || !(wasm ? /\.wasm$/ : /\.(?:mjs|js)$/).test(entry)) throw new ArtifactError("artifact.manifest", "Invalid executable entry path");
   // ORAS emits OCI's embedded `{}` bytes for its empty configuration. No other
   // embedded content or alternate URL can bypass the separately fetched digest.
   const config = descriptor(value.config, true);
@@ -93,7 +99,9 @@ export function inspectManifest(value: unknown, expected: ArtifactRequest["expec
     const kind = path === entry ? "module" : "asset";
     if (kind === "module") {
       modules++;
-      if (item.mediaType !== "text/javascript") throw new ArtifactError("artifact.manifest", "Entry is not a JavaScript layer");
+      if (item.mediaType !== (wasm ? "application/wasm" : "text/javascript") || (wasm && item.size > limits.wasm)) {
+        throw new ArtifactError("artifact.manifest", "Entry differs from the selected executable media or byte profile");
+      }
     } else if (item.mediaType !== "application/octet-stream" || /\.(?:[cm]?js|wasm|node)$/i.test(path)) {
       throw new ArtifactError("artifact.manifest", "Only inert data assets accompany the self-contained module");
     }

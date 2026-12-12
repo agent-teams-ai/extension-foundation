@@ -6,6 +6,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { runFile, sha256 } from "../artifact/native-tools.ts";
 import { installCatalogConsumer } from "./install-consumer.ts";
+import { qualifyCatalogMigration } from "./migration.ts";
+import { qualifyCatalogCustody } from "./custody-qualification.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
@@ -41,8 +43,8 @@ async function compile(directory: string, files: readonly string[], nodeTypes: b
 
 async function roots(directory: string, packages: readonly string[]): Promise<void> {
   const expected = {
-    "@extension-foundation/catalog": ["CatalogRefusal", "assertCatalogSource", "catalogByteLimit", "catalogTarget",
-      "createCatalogRouter", "parseCatalogSnapshot", "resolveCatalogRelease", "selectCatalogRelease"],
+    "@extension-foundation/catalog": ["CatalogRefusal", "assertCatalogCandidateCaptures", "assertCatalogSource", "catalogByteLimit", "catalogTarget",
+      "createCatalogRouter", "parseCatalogSnapshot", "resolveCatalogCandidates", "resolveCatalogRelease", "selectCatalogRelease"],
     "@extension-foundation/node-catalog": ["bootstrapCatalogCache", "readCatalog", "readCatalogBundle"],
   };
   const code = `
@@ -96,15 +98,15 @@ test("one exact catalog pair supports portable and strict TUF consumers on the s
   const observation = await runFile(process.execPath, ["--input-type=module", "-e",
     'import { observe } from "./output/consumer.js"; console.log(JSON.stringify(await observe()));'], { cwd: portable, timeout: 30_000 });
   assert.deepEqual(JSON.parse(observation.stdout), { authority: "authority.team", artifact: "registry.example/plugins/review@sha256:" + "a".repeat(64),
-    calls: 1, expired: "catalog-not-current", frozen: true });
+    calls: 1, expired: "catalog-not-current", frozen: true, window: "window.portable", eligible: 1 });
 
   const node = join(temporary, "node");
   await mkdir(node);
   await installCatalogConsumer(repository, node, installed, pnpm, true);
-  for (const name of ["catalog.test.ts", "repository-fixture.ts", "consumer.ts"]) {
+  for (const name of ["catalog.test.ts", "repository-fixture.ts", "consumer.ts", "migration-consumer.ts", "custody-host.ts", "custody-consumer.ts"]) {
     await copyFile(join(repository, "tests/qualification/catalog", name), join(node, name));
   }
-  await compile(node, ["catalog.test.ts", "repository-fixture.ts", "consumer.ts"], true);
+  await compile(node, ["catalog.test.ts", "repository-fixture.ts", "consumer.ts", "migration-consumer.ts", "custody-host.ts", "custody-consumer.ts"], true);
   await roots(node, Object.keys(installed));
   const campaign = await runFile(process.execPath, ["--test", "--test-concurrency=1", "--test-reporter=tap", "output/catalog.test.js"], { cwd: node, timeout: 120_000 });
   assert.match(campaign.stdout, /# fail 0\r?\n/u);
@@ -113,6 +115,10 @@ test("one exact catalog pair supports portable and strict TUF consumers on the s
   assert.match(campaign.stdout, /# skipped 0\r?\n/u);
   assert.match(campaign.stdout, /# cancelled 0\r?\n/u);
   context.diagnostic(campaign.stdout);
+  const migration = await qualifyCatalogMigration(repository, temporary, node, pnpm, compile);
+  context.diagnostic("Actual retained schema-1 to schema-2 migration: " + JSON.stringify(migration));
+  const custody = await qualifyCatalogCustody(temporary, node);
+  context.diagnostic("Actual TEST Host custody and recovery: " + JSON.stringify(custody));
 
   const retained = process.env.EF_QUALIFICATION_ARTIFACT_DIR;
   if (retained !== undefined) {
@@ -122,7 +128,7 @@ test("one exact catalog pair supports portable and strict TUF consumers on the s
     await writeFile(join(retained, "catalog-qualification.json"), JSON.stringify({
       schemaVersion: 1, runtime: process.version, portableConsumer: "PASS", tufTests: 14, tufPass: 14, tufFail: 0, tufSkip: 0,
       archives: await Promise.all(names.map(async name => ({ name: archiveName(name), sha256: sha256(await readFile(installed["@extension-foundation/" + name]!)) }))),
-      publicRoots: "independent archive installation", types: "strict installed declarations", sourceFallback: false,
+      publicRoots: "independent archive installation", types: "strict installed declarations", sourceFallback: false, migration, custody,
     }, null, 2) + "\n", { flag: "wx" });
   }
   for (const name of names) context.diagnostic(name + " archive " + sha256(await readFile(installed["@extension-foundation/" + name]!)) + "; Node " + process.version + "; cold installed consumer PASS");

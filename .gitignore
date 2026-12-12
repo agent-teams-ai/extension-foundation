@@ -70,6 +70,9 @@ web_modules/
 *.tgz
 # Immutable private LMU consumer artifact; provenance and digest are verified.
 !tests/fixtures/packaged-artifact/vendor/live-module-updates-0.2.0.tgz
+# Qualified schema-1 readers retained only for the actual catalog migration.
+!tests/fixtures/packaged-catalog/vendor/schema-1/extension-foundation-catalog-0.0.0.tgz
+!tests/fixtures/packaged-catalog/vendor/schema-1/extension-foundation-node-catalog-0.0.0.tgz
 
 # Yarn Integrity file
 .yarn-integrity
