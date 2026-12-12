@@ -15,9 +15,9 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.headline-and-quota",
       "implementationId": "extension.core.contributions",
-      "conformanceSha256": "sha256:a446eb849f1fb4d58e3d967b134961a02a9f70a11aaffffb3ea2cb515fb0323a",
+      "conformanceSha256": "sha256:1395ec0f4b61b4abbdcba4ae3f54a78a917aa626fd365f420625646d26d58a42",
       "artifactName": "extension-foundation-core-0.0.0.tgz",
-      "artifactSha256": "sha256:056af8f5c1fb85b99802fe8e9e2d1c663001e70cdd24e1d423a48ba3eccc7665",
+      "artifactSha256": "sha256:ad682d9b96cab2690ea988d59396f10bcfde41cdeb30352a8d9a46a668ade87c",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
@@ -102,9 +102,9 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.signed-artifact-host",
       "implementationId": "extension.node-artifact.verified-artifact",
-      "conformanceSha256": "sha256:ba89aea562c66772d487c4641fd3b9b921b5f346a5c472d07386ee413e2f81b3",
+      "conformanceSha256": "sha256:932089e7dd09d5e040fb279d124ed3b1c953c17c1b8b0d566777134be55d7980",
       "artifactName": "extension-foundation-node-artifact-0.0.0.tgz",
-      "artifactSha256": "sha256:25607419e2d65cc23b2c825999446a4385b86199eb90559e8c4c84eceec5d5a1",
+      "artifactSha256": "sha256:3de069fa70c01ff701ef79ab85719e0722b9394b0f233303c4f8fe4ef77e49e3",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
@@ -189,7 +189,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.portable-catalog",
       "implementationId": "extension.catalog.catalog-resolution",
-      "conformanceSha256": "sha256:ab5c0840c3a557f8108cec8ad17c4921ab3cbed8de370c69055514a926eebae5",
+      "conformanceSha256": "sha256:9305852c539609f136455b3bcff1556555400a539c47422ab164956579281204",
       "artifactName": "extension-foundation-catalog-0.0.0.tgz",
       "artifactSha256": "sha256:1e8a7c555f9b8a6c10a1faab25f5043da79d6306bfd0719edd25027b8d0b4d5a",
       "sourceInputs": {
@@ -276,7 +276,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.strict-tuf-catalog",
       "implementationId": "extension.node-catalog.verified-catalog",
-      "conformanceSha256": "sha256:5c1466f9b0f5045e781b9d75d89156e41946530737edb412d110a0ff2a8ab859",
+      "conformanceSha256": "sha256:45d02c45cb8d6d14f18329dce719560482e144ffdfcc57fd7bd0932164e2c7c5",
       "artifactName": "extension-foundation-node-catalog-0.0.0.tgz",
       "artifactSha256": "sha256:299e1cc38a0fab11a7474359c71bc2a7362c091e8fd95f031794b13c95f456a1",
       "sourceInputs": {

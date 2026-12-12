@@ -197,8 +197,51 @@ or configuration after startup without adding another registry. The real
 late-selection case is part of the joined harness. Source-delivery review moved
 the selected packet comparison before installation and removed an accidental
 `yaml` import from the generated CLI by separating producer and packet-consumer
-helpers. Installed signed proof, final complete-diff review and delivery remain
-pending until their actual results are recorded.
+helpers. The installed signed proof and complete source review are recorded
+below; final admission and delivery remain separate gates.
+
+The first joined signed campaign exposed a real initial-cleanup defect: after
+failed readiness, Effect had already attempted the file finalizer and retained
+its failure in the failed child scope. A later successful runtime disposal hid
+that original failure from the previous bridge. The correction creates the
+actual native custody before acquisition, captures the original file close and
+permit owner, and retains the full original finalizer result. The same custody
+reports that debt without duplicating it as a disposal failure; an independent
+disposal failure remains separate. Raw graph callers retain their previous
+failure behavior. The real signed installed project then passed its full
+selection/update/configuration/isolation campaign, including the unchanged
+failed-initial-close assertion. That focused rerun reused its installed cohort;
+complete cold source-delivery and hosted proof remained separate at that
+checkpoint.
+
+The mandatory changed-work gate also found omitted source classifications and
+then an actual root/fixture dependency cycle. The three qualification/facade
+sources now belong to the existing composed-consumer fixture; producer/profile
+helpers remain in the repository test boundary. Only the fixture's actual
+planner public-root dependency is added. The cold packet's qualification bytes
+remain identical, and the complete Foundation policy reports zero diagnostics.
+Independent review approved this directional correction without a new package,
+root LMU dependency, cycle allowance or source exclusion.
+
+**Qualified source:** `a21e3f86148818f05498fd813e59c5f24f1e4b37` passed
+[push run `49040243337`](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49040243337),
+attempt 1. Package job `150844661292` and collector `150847168522` both
+completed successfully. All five genuine proof records bind the unchanged
+workflow identity and the independently recomputed 379-file source digest
+`61481437572fe85882a2d6518f9b1aa3ab94e11d3def686cef1ba3ec3583e23b`.
+The complete campaign passed independently installed core consumers, actual
+Node/Chromium planning, signed artifact and GM/LMU execution, the relocated
+author/source kit and finite native Wasm. The retained Node 24 campaign used
+the same selected artifact bytes; the actual cross-runtime comparison passed.
+Ordinary hosted Docs authoring separately passed 9/9 tests. Independent review
+of the complete source diff found no remaining material issue.
+
+The final follow-through changes only the five admission references, policy
+fingerprints and excluded delivery/research records. It must preserve that
+source digest, pass authenticated final-head admission and required checks,
+complete the already authorized merge, and verify resulting main. A technical
+agent review is not an independent human GitHub APPROVED. The existing owner
+route applies only with its actual identity, permission and check conditions.
 
 ### Owner callbacks and explicit optional providers, 2026-12-12
 
