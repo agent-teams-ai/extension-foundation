@@ -4,6 +4,7 @@ import { readdir, writeFile } from "node:fs/promises";
 import {
   ArtifactError, ArtifactNativeCommandError, createNodeArtifactVerifier,
   type ArtifactBinding, type ArtifactErrorCode, type ArtifactNativeCommandFacts, type ArtifactRequest, type NodeArtifactTools, type Sha256,
+  type VerifiedArtifactFacts,
 } from "@extension-foundation/node-artifact";
 
 export interface SignedInput extends Omit<ArtifactRequest, "signatureBundle"> {
@@ -32,6 +33,18 @@ const record = (value: unknown): value is Record<string, unknown> =>
 const publication = (value: unknown): value is Publication => record(value) && typeof value.publish === "function";
 const request = ({ signatureBytes, ...input }: SignedInput): ArtifactRequest =>
   ({ ...input, signatureBundle: Uint8Array.from(signatureBytes) });
+
+export function checkBindingReceivers(): void {
+  const authorize = function(this: { scope: string }, facts: VerifiedArtifactFacts) { return facts.scope === this.scope; };
+  const validate = function(this: { exportName: string }, value: unknown): value is Publication {
+    return record(value) && typeof value[this.exportName] === "function";
+  };
+  // @ts-expect-error admission callbacks must bind any explicit required receiver.
+  const invalidAuthorize: ArtifactBinding<Publication>["authorize"] = authorize;
+  // @ts-expect-error export predicates have the same receiver-free calling convention.
+  const invalidValidate: ArtifactBinding<Publication>["validate"] = validate;
+  void [invalidAuthorize, invalidValidate];
+}
 
 /** A separately compiled ordinary Host, importing only the installed public API. */
 export async function observe(input: FixtureInputs) {
@@ -100,10 +113,18 @@ export async function observe(input: FixtureInputs) {
   assert.equal(Buffer.from(verified.readAsset("data/labels.json")).toString("utf8"), '{"prefix":"Published"}');
   assert.throws(() => verified.readAsset("../entry.mjs"), (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
   let authorityCalls = 0;
+  const allowedScope = "example/publishing";
   const binding: ArtifactBinding<Publication> = {
     contract: "document/export", revision: 3, loader: "document-export-v3",
-    authorize: facts => { authorityCalls++; return facts.scope === "example/publishing"; },
-    validate: publication,
+    authorize: function(this: void, facts) {
+      assert.equal(this, undefined);
+      authorityCalls++;
+      return facts.scope === allowedScope;
+    },
+    validate: function(this: void, value): value is Publication {
+      assert.equal(this, undefined);
+      return publication(value);
+    },
   };
   await assert.rejects(verified.evaluate({ ...binding, loader: "other-loader" }),
     (error: unknown) => error instanceof ArtifactError && error.code === "artifact.binding");
@@ -121,7 +142,14 @@ export async function observe(input: FixtureInputs) {
     (error: unknown) => error instanceof ArtifactError && error.code === "artifact.exports");
   assert.deepEqual(witness, { evaluations: 1, effects: 0 }, "Export validation occurs after trusted code evaluation, before Host use");
   const first = await verified.evaluate(binding);
-  const second = await verified.evaluate(binding);
+  class PublicationOwner {
+    readonly exportName = "publish";
+    constructor(readonly scope: string) {}
+    authorize(facts: VerifiedArtifactFacts) { authorityCalls++; return facts.scope === this.scope; }
+    validate(value: unknown): value is Publication { return record(value) && typeof value[this.exportName] === "function"; }
+  }
+  const owner = new PublicationOwner(allowedScope);
+  const second = await verified.evaluate({ ...binding, authorize: owner.authorize.bind(owner), validate: owner.validate.bind(owner) });
   assert.notEqual(first.evaluationId, second.evaluationId, "Separate attempts must not reuse Node's module namespace cache");
   assert.notEqual(first.value, second.value);
   const result = [first.value.publish("Early Work"), second.value.publish("Second Edition")];
