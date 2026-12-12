@@ -8,9 +8,9 @@
       "consumer_id": "qualification.node-chromium-artifact-planner",
       "consumer_repository": "agent-teams-ai/extension-foundation",
       "evidence_kind": "independent-conformance",
-      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/150474163713/steps/26/logs#sha256=fd689cbb8b9510c111cb91ce46e9f2b4c5c8d2ec584f47b918cd62dce9e7a3c1",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/150639570393/steps/26/logs#sha256=57444fe6e4ce8605135d93b740d98739fe5f843c0851d575210c972df6aa40ed",
       "implementation_id": "extension.artifact-planner.artifact-planning",
-      "source_revision": "6ea50c4d7bcd035c6a4ff5879e4a30c4bc9ad061"
+      "source_revision": "6fa373578378d2e00cfd9c760754f2e69a958473"
     }
   ],
   "extraction_decision": "ADR-0017",

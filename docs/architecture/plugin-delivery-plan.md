@@ -24,28 +24,33 @@ parts before implementing them. Preserve SOLID, Clean Architecture, feature
 ownership and one implementation per shared mechanism.
 
 This section is the current execution entrypoint. The prior private baseline at
-`e678ae76e7e3207c8641340930cbb75d3fcd36c3` and the dated coverage below remain
-completed evidence for their narrower claims. They do not close this newly
-assigned work or qualify a stable public SPI, production Host or public release.
+`e678ae76e7e3207c8641340930cbb75d3fcd36c3` and the dated coverage below retain
+their narrower claims. R1–R6 functional qualification and protected delivery
+subsequently completed on main `9aeaf93c`; the source and delivery coordinates
+below remain distinct. The current bounded correction addresses native-command
+failure diagnostics and actual close settlement. The two historical R6 failure
+causes remain unproven. None of these private records admits a stable public SPI,
+production Host or public release.
 
 ### Remaining execution programme, 2026-12-12
 
 One integration owner controls this plan, package/public entries, dependency
 locks, source profiles, workflows, admission records and PR delivery. Parallel
 writers own disjoint implementation or qualification paths; exact shared inputs
-are integrated before a dependent writer consumes them. The first
-branch delivered R1 through `feat/plugin-contracts-composition-20261212`; the
-remaining branch is `feat/plugin-readiness-20261212`. Each row is a coherent
-outcome, not a requirement to create another package or framework.
+are integrated before a dependent writer consumes them. R1 delivered through
+`feat/plugin-contracts-composition-20261212` and PR #90; R2–R6 delivered through
+`feat/plugin-readiness-20261212` and PR #91. The heading above is retained for
+existing incoming links. Each row records a coherent completed functional
+outcome; the current diagnostic correction is identified separately below.
 
 | Order and outcome | Owner, reuse and allowed change | Exit evidence and current state |
 | --- | --- | --- |
 | R1: contracts and composition | EF contribution matching and owner-authored contract examples; outer test Host consumes actual GM assembly, its Effect adapter and LMU. Start in `packages/core`, existing packed consumers and their qualification route. Keep production EF independent of GM, Effect and LMU. | **Complete on main `3a50844e`.** Explicit exact point/payload revisions N and N+1 coexist without inferred conversion in both core and planner; two independently authored implementations of one contract; contract-only installation and incompatible update; actual LMU A-to-B operation with admitted A retained, sibling work, disable/remove and orderly checkpoint reconstruction in a fresh Host process. Source-bound admission and independent review passed; PR #90 merged with an identical reviewed tree, and every resulting-main workflow completed successfully. |
-| R2: authoritative candidates and dependency planning | Existing catalog/TUF and PubGrub packages; one signed bounded candidate universe bound to its snapshot. ADR-0018 owns the scoped schema/profile extension of OD-002. | **Combined source qualified at `6ea50c4d`.** Signed candidates drive the actual lower-version dependency diamond; complete captured-artifact matching precedes planning. Actual retained schema-1 readers and five migration processes preserve bootstrap/checkpoint and refuse incompatible representations. |
-| R3: supported artifact/executor seam | Existing artifact verification and finite Extism/Wasmtime execution owner; ADR-0019 owns the exact byte/ABI/target binding. | **Combined source qualified at `6ea50c4d`.** Nineteen native tests passed. Installed Node 26 and 24 consumers each captured 15 signed modules, checked 13 capture refusals and ran 25 native commands, including useful output, current receiver denial, exhaustion and observed exit. |
-| R4: aggregate resource and recovery profile | Consumer-owned test Host, native resource owner, GM/Effect scopes and LMU operation; no second updater, generic supervisor or canonical store in EF. | **Combined Node 26/24 qualification and independent source review passed at `6ea50c4d`.** Shared capacity, actual open failure, retained cleanup debt, finite history, 16 replacements and active fresh-process renewal preserve owner data, original receipts and authority. |
-| R5: catalog trust custody and recovery readiness | Official TUF reader plus the finite test Host persistence adapter; OD-002 retains production clock, checkpoint, bootstrap and publication policy. | **Combined qualification and independent source review passed at `6ea50c4d`.** Thirty-five distinct child processes exercise serialization, five physical interruption boundaries, sealed recovery, current backup restore and 16 custody refusals. The reviewed restore operation ID defect is covered by an installed regression. |
-| R6: author experience and release readiness | Existing package guides, independent packed authors, current plan and supported-profile documentation. Reuse Foundation checks and current package-admission mechanism. | **Guide, cold contract-only author and independent signed walkthrough passed.** The guide declares exact private formats, migration, finite support boundaries and actionable refusal handling. A separate executor completed the maintained sign/install/invoke/update route against the same `6ea50c4d` source inventory; the two earlier local failures remain recorded below. |
+| R2: authoritative candidates and dependency planning | Existing catalog/TUF and PubGrub packages; one signed bounded candidate universe bound to its snapshot. ADR-0018 owns the scoped schema/profile extension of OD-002. | **Complete on main `9aeaf93c`; source qualified at `6ea50c4d`.** Signed candidates drive the actual lower-version dependency diamond; complete captured-artifact matching precedes planning. Actual retained schema-1 readers and five migration processes preserve bootstrap/checkpoint and refuse incompatible representations. |
+| R3: supported artifact/executor seam | Existing artifact verification and finite Extism/Wasmtime execution owner; ADR-0019 owns the exact byte/ABI/target binding. | **Complete on main `9aeaf93c`; source qualified at `6ea50c4d`.** Nineteen native tests passed. Installed Node 26 and 24 consumers each captured 15 signed modules, checked 13 capture refusals and ran 25 native commands, including useful output, current receiver denial, exhaustion and observed exit. |
+| R4: aggregate resource and recovery profile | Consumer-owned test Host, native resource owner, GM/Effect scopes and LMU operation; no second updater, generic supervisor or canonical store in EF. | **Complete on main `9aeaf93c`; combined Node 26/24 qualification and independent source review passed at `6ea50c4d`.** Shared capacity, actual open failure, retained cleanup debt, finite history, 16 replacements and active fresh-process renewal preserve owner data, original receipts and authority. |
+| R5: catalog trust custody and recovery readiness | Official TUF reader plus the finite test Host persistence adapter; OD-002 retains production clock, checkpoint, bootstrap and publication policy. | **Complete on main `9aeaf93c`; combined qualification and independent source review passed at `6ea50c4d`.** Thirty-five distinct child processes exercise serialization, five physical interruption boundaries, sealed recovery, current backup restore and 16 custody refusals. The reviewed restore operation ID defect is covered by an installed regression. |
+| R6: author experience and release readiness | Existing package guides, independent packed authors, current plan and supported-profile documentation. Reuse Foundation checks and current package-admission mechanism. | **Functional route delivered on main `9aeaf93c`; guide, cold contract-only author and independent signed walkthrough passed.** The guide declares exact private formats, migration, finite support boundaries and actionable refusal handling. A separate executor completed the maintained sign/install/invoke/update route against the same `6ea50c4d` source inventory; the two earlier local failures remain recorded below. |
 
 R1 reuses the existing schema-2 carrier and exact revision semantics. A Host
 may explicitly list more than one exact point/payload revision; this is not a
@@ -198,11 +203,101 @@ of the two earlier failures is unproven; reclaimed temporary disk space is not
 a demonstrated diagnosis. Native Wasm execution is supported by the completed
 Node 26/24 CI evidence, not claimed from this local author walkthrough.
 
-Independent final review, final-head checks, normal owner-authorized merge and
-verification of the actual resulting main are the delivery gates. Their final
-commit and run coordinates are maintained in
-[PR #91](https://github.com/agent-teams-ai/extension-foundation/pull/91); source
-qualification alone does not assert that those delivery operations passed.
+Independent final review and applicable final-head checks completed at
+`ee8e64981a1a585ec9c8dbf8dd188deeeaf5550b`.
+[PR #91](https://github.com/agent-teams-ai/extension-foundation/pull/91) merged as
+`9aeaf93c0fbf3be46a401a2b07de9b2f0dd752ac`, with the identical reviewed tree
+`5e5f7ce63cf6f0cdfe52e6f82d016d339f9ffce7`. All applicable resulting-main
+workflows completed successfully:
+[CI](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48928185985),
+[Package conformance](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48928185981),
+[Plugin qualification](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48928185997),
+[Documentation Protocol](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48928186429)
+and [CodeQL](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48928185605).
+The standalone admission job was skipped by its push-event condition; genuine
+five-package admission passed on the reviewed PR and in main's full topology.
+These completed delivery coordinates do not change the `6ea50c4d` executable
+source qualification or diagnose the two historical local failures.
+
+### Current readiness and bounded follow-up, 2026-12-12
+
+The owner requested a further end-to-end check of the remaining plugin plans.
+The review includes A0–A6, E0–E6, C0–C6, P1–P6 and OD-001/002/003, rather than
+only the R1–R6 table. OD-001's ownership/topology choice is resolved; its planned
+catalog service is a distinct owner implementation. The following status is
+current at `9aeaf93c`; dated evidence below keeps its original scope.
+
+| Area | Delivered or decided | Work that actually remains |
+| --- | --- | --- |
+| Private foundation R1–R6 | Five admitted private libraries; actual contract/GM/Effect/LMU consumers, authoritative finite planning, signed native execution, aggregate/custody recovery and independent author route; reviewed merge and resulting-main gates passed | Preserve each profile's bounds and qualify changed executable inputs again. The historical local R6 failures still have unproven causes |
+| Native command failure and settlement | PR #92 implements finite safe failure facts, actual child close settlement and bounded installed-campaign reporting; source `6fa37357` passed the existing Node 26/24 qualification | Final-head admission and delivery coordinates are maintained in PR #92; the historical R6 causes remain unproven |
+| Scale and author productivity | Bounded planner and cold installed author route are qualified | The larger catalog/graph measurements and human time-to-first-plugin/glue measurements below remain unqualified. Establish their profile and measured budgets; do not infer them from a passing walkthrough |
+| Catalog service and production trust | OD-001 topology and ADR-0017/0018 strict readers are selected; R5 qualifies finite TEST custody/recovery | Catalog owner still needs canonical writer/publication, production keys/quorum, cache/checkpoint/clock policy and operational backup/RPO/RTO under OD-002 |
+| Public SPI and product Host | Private package admission and owner-defined reference contracts are delivered | OD-003/C6b still require applicable public admission, compatibility/support/migration policy, production authority/state integration and real product evidence |
+| Additional target, UI and state profiles | Portable browser consumers, Linux Desktop/native and retained LMU PostgreSQL recovery have named evidence | Full browser installation, other native OS targets, production containment, additional UI continuity, migrations and fleet/stream guarantees need their actual selected owner profile and qualification |
+
+The correction is recorded in [PR #92](https://github.com/agent-teams-ai/extension-foundation/pull/92)
+on `fix/native-artifact-failure-diagnostics-20261212`. Keep
+this correction inside the existing Node native-process binary-custody exception;
+no generic runner, subprocess framework, production Host, public SPI or new
+package is selected. Preserve the existing artifact refusal codes and fixed
+messages. Add bounded immutable native failure facts without raw command output,
+arguments or upstream error chains. Distinguish a successful signal request
+from observed termination, and settle the asynchronous capture on actual child
+close; synchronous launch setup failures have no child to await. Preserve the
+existing timeout budget and termination policy.
+
+Use focused actual-child cases in the existing native-process tests and the
+maintained installed signed-artifact campaign. Their purpose is to qualify
+failure facts and completion/cleanup at the real boundary, followed by refreshed
+source-bound admission, exact-head review, existing gates and resulting-main
+verification. This correction can establish those contracts; it does not by
+itself establish the causes of the two historical R6 failures. A successful
+retry is not a causal diagnosis, and the historical uncertainty must remain
+visible unless direct evidence resolves it.
+
+The initial incremental estimate is 60–120 production/integration LOC and
+100–180 test/fixture LOC, excluding documentation, generated output and renewed
+evidence. Complexity / reliability target / confidence is 3 / 9 / 8 within this
+finite profile. These are engineering planning estimates, not measured reliability
+or code quotas. Reuse the existing campaign rather than adding another readiness
+framework or roadmap.
+
+**Qualified correction source:** `6fa373578378d2e00cfd9c760754f2e69a958473`.
+The completed [package producer](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48976655964/job/150639570393)
+and [evidence collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48976655964/job/150642306458)
+both passed. The 343-file source inventory digest is
+`sha256:32c48b3a1a8ceac06d985a75be16b689c7ae82da7648a486b0b5c0846da46e34`;
+the unchanged workflow digest is
+`sha256:48e86cac0b279ce529cc7042c54d730822ac7bd00853e6c649ff510531429962`.
+These identities were independently recomputed from the exact Git blobs.
+
+Node 26.12.1 and 24.22.3 each passed all seven actual-child diagnostic/custody
+controls and the installed signed-artifact route. Each runtime's outer report
+retained the controlled `artifact.signature` refusal with native exit code 1
+and `origin: "assertion-actual"`; the original child failure remained a failure.
+The ordinary successful route, strict installed declarations, composed author
+journey and signed Wasm route passed, and the producer required identical tested
+archives across the runtimes. The Node artifact archive digest is
+`sha256:25607419e2d65cc23b2c825999446a4385b86199eb90559e8c4c84eceec5d5a1`.
+All five admission references are renewed from the collector's genuine proof
+steps 22–26; policy scope and required checks are unchanged.
+
+Independent production, reporting and documentation reviews accepted the
+correction. The reporting review's additional finding was fixed: a direct
+signature failure during good verification cannot stand in for the intended
+assertion-origin regression. This source qualification does not diagnose the
+two earlier R6 failures. Final-head checks, authorized merge and resulting-main
+verification remain separate delivery evidence, recorded in PR #92.
+
+For the remaining scale work, ADR-0018 still bounds the current signed universe
+to 128 coverage rows, 128 release rows and 65,536 bytes. The later 10k/100k catalog
+and 10/100/1,000 installed-graph tiers are candidate qualifications, not current
+capacity. Measure the admitted profile first; a larger profile needs its explicit
+input, ownership and evidence boundaries. The R6 execution time is not human
+author productivity. The production and additional-profile rows remain planned
+work with concrete owners; completion of this private correction does not close
+them.
 
 ### R2 implementation handoff
 
@@ -428,14 +523,14 @@ provenance, real old-reader migration, pre-builder initializer refusal,
 cleanup-held capacity, legitimate TUF high-water advancement and independent
 backup high-water. No new project integration or shared mechanism owner results.
 
-The next branch is `feat/plugin-readiness-20261212`. Push coherent commits and
-keep one draft PR for the remaining programme. R2 catalog and R3 native lanes can
-run in parallel after R1 resulting-main checks pass. The signed diamond consumes
-the agreed catalog API; R4 and R5 reuse their finished prerequisites. Run focused
-strict/unit checks while implementing, then installed end-to-end campaigns,
-independent exact-head review, fresh completed provider evidence, admission and
-all existing PR gates. Merge through the existing owner route and verify main.
-A queued/running check is pending work, not a passed gate or a reason to stop.
+The recorded `feat/plugin-readiness-20261212` programme completed through
+PR #91. Its R2/R3 parallelization and R4/R5 dependency sequence are historical
+execution guidance. The subsequent native correction and PR #92 are recorded above.
+Keep one coherent reviewed change; run focused strict/unit checks, then the
+applicable installed end-to-end campaign, independent exact-head review, fresh
+completed provider evidence, admission and all existing PR gates. Merge through
+the existing owner route and verify main. A queued/running check is pending work,
+not a passed gate or a reason to stop.
 
 | Planning envelope, handwritten incremental LOC | Production/integration | Tests/fixtures | Focused engineer-days | Complexity / reliability / confidence |
 | --- | ---: | ---: | ---: | --- |
@@ -508,8 +603,9 @@ claimed. Broader UI/scale performance, a stable SPI, production containment and
 the 10,000–100,000-plugin capacity target retain their separate requirements.
 
 The prior private-stage handoff below remains historical scope evidence. The
-R1–R6 programme above now owns the newly assigned non-product preparation;
-actual product adoption, catalog service and public admission remain separate:
+R1–R6 programme and current readiness record above describe the completed
+functional preparation and its bounded diagnostic follow-up; actual product
+adoption, catalog service and public admission remain separate:
 
 | Later outcome | Owner and existing route | Evidence needed when that work is selected |
 | --- | --- | --- |
@@ -839,8 +935,9 @@ hostile-code containment or a supported resolver release.
 ### Remaining coherent increments
 
 This is the original PR #87 breakdown. Its package and protected-delivery
-gates completed on the recorded resulting main; the active follow-up is F1–F4
-in the current work section. Profile limitations remain effective.
+gates completed on the recorded resulting main; the subsequent F1–F4 correction
+also completed through PR #88. Use the current readiness record above for the
+active follow-up. Profile limitations remain effective.
 
 One integration owner controls this plan, OD-002/OD-003, root dependencies,
 workflows, package admission and final delivery. Parallel writers own only

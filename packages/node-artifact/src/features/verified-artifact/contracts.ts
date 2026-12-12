@@ -143,6 +143,44 @@ export class ArtifactError extends Error {
   }
 }
 
+/** Bounded observations, without command text, paths, environment or captured output. */
+export interface ArtifactNativeCommandFacts {
+  /** Actual process exit status, never a negative spawn errno. */
+  readonly exitCode: number | null;
+  /** Actual observed Linux signal name; unrecognized names become unknown. */
+  readonly signal:
+    | "SIGHUP" | "SIGINT" | "SIGQUIT" | "SIGILL" | "SIGTRAP" | "SIGABRT" | "SIGIOT" | "SIGBUS" | "SIGFPE"
+    | "SIGKILL" | "SIGUSR1" | "SIGSEGV" | "SIGUSR2" | "SIGPIPE" | "SIGALRM" | "SIGTERM" | "SIGSTKFLT"
+    | "SIGCHLD" | "SIGCONT" | "SIGSTOP" | "SIGTSTP" | "SIGTTIN" | "SIGTTOU" | "SIGURG" | "SIGXCPU"
+    | "SIGXFSZ" | "SIGVTALRM" | "SIGPROF" | "SIGWINCH" | "SIGIO" | "SIGPOLL" | "SIGPWR" | "SIGSYS" | "SIGUNUSED"
+    | "unknown" | null;
+  /** Allowlisted launch failure; null once a child has actually spawned. */
+  readonly spawnCode: "ENOENT" | "EACCES" | "EPERM" | "EAGAIN" | "ENOMEM" | "EMFILE" | "ENFILE" | "E2BIG" | "ENOEXEC" | "unknown" | null;
+  /** The owner's deadline fired before command capture settled; not a cause-of-death claim. */
+  readonly deadlineExceeded: boolean;
+  /** The native runtime explicitly reported its output capture limit. */
+  readonly outputLimitExceeded: boolean;
+  /** An error was observed while delivering the captured input. */
+  readonly stdinFailed: boolean;
+  /** A termination signal was successfully sent; actual exit is observed separately. */
+  readonly terminationSignalSent: boolean;
+}
+
+/** Existing artifact phase codes remain intact; native diagnostics never carry a raw cause. */
+export class ArtifactNativeCommandError extends ArtifactError {
+  readonly facts: ArtifactNativeCommandFacts;
+
+  constructor(code: "artifact.tool" | "artifact.transport" | "artifact.signature", facts: ArtifactNativeCommandFacts) {
+    super(code, "Native artifact command did not complete successfully");
+    this.name = "ArtifactNativeCommandError";
+    this.facts = Object.freeze({
+      exitCode: facts.exitCode, signal: facts.signal, spawnCode: facts.spawnCode,
+      deadlineExceeded: facts.deadlineExceeded, outputLimitExceeded: facts.outputLimitExceeded,
+      stdinFailed: facts.stdinFailed, terminationSignalSent: facts.terminationSignalSent,
+    });
+  }
+}
+
 /** Failed cleanup leaves an explicit caller-owned recovery location. */
 export class ArtifactCleanupError extends ArtifactError {
   readonly stagingDirectory: string;
