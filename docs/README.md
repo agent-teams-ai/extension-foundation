@@ -72,6 +72,8 @@ Read by responsibility:
 
 ## Plugin system research
 
+- [Plugin Author Contracts and Independent Development](research/plugin-author-contracts-and-independent-development.md)
+
 These source-backed references preserve evidence and design recommendations.
 Use the task routes above for current delivery, then follow the dated source
 cohort relevant to a decision. Historical observations and archived packets are

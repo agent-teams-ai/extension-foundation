@@ -53,7 +53,7 @@ refusal and cleanup without editing EF fixtures or cloning EF source.
 | Canonical owner identities | One source per semantic identity, not one ID/revision for all layers. GM capability and LMU invocation facade have different shapes. | Wrong EF tuple, GM descriptor or LMU facade revision refuses at its actual seam before evaluation/effect. |
 | Ordinary author versus TEST witness | Existing signed authors carry `efReviewWitness`; an external author must not implement that global. Separate owner semantic cases from fixture-only observations. | A plain author passes the same 11 Review plus 3 Quota semantics; a type-correct wrong-unit author fails. Host-owned observations witness actual evaluation/effects. |
 | External entry | Prefer a generated owner-specific private development kit and ordinary project scripts, delegating existing functions. A repository-only source flag does not close the checkout gap. | Copy the kit outside source, remove access to producer files, compile/check/pack/install the author's own input and run the existing lifecycle. |
-| New tooling surface | No sixth production package, generic SDK, production subpath or CLI is selected. Existing root exports and package admission remain effective. | The real package policy continues rejecting unadmitted production exports. The kit is a private development/qualification artifact. |
+| New tooling surface | No sixth production package, generic SDK, production subpath or CLI is selected. Existing root exports and package admission remain effective. | The real package policy continues rejecting production exports without admission. The kit is a private development/qualification artifact. |
 | Compatibility | Apply caller/provider/Host role rules and preserve CMS exact revision rules. Optional input does not automatically mean compatible. | Meaningful unchanged consumer/implementer assertions and source-bound archive checks; reuse existing Foundation capability where applicable. |
 | Release claim | Prepare exact package/profile/export/support and promotion mapping; do not infer stable publication from a private archive. | Qualified bytes, reproducible kit, clear support limits and applicable package evidence; actual product-point and public publication gates remain distinct. |
 
@@ -115,6 +115,15 @@ Initial research observations are source-backed; the plain-author semantic
 spike is not yet signed/native end-to-end evidence. Detailed research,
 implementation results and review dispositions are appended through the
 repository Docs Protocol and linked from this current entrypoint.
+
+The [author contract research and release packet](../research/plugin-author-contracts-and-independent-development.md)
+records the selected alternatives, strict dependency-leak falsifier,
+multi-file author experiment, stock Foundation baseline refusal, role/change
+matrix, implementation acceptance and public-release exits. The standalone
+route uses a bounded local TypeScript graph and the existing esbuild after
+strict compilation; a self-contained artifact does not require a single-file
+author project. An independent reviewer exercises the kit with producer source
+hidden. These design experiments are not final candidate qualification.
 
 
 **Owner assignment extended 2026-12-12:** finish the remaining non-product plugin
