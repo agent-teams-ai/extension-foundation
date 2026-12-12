@@ -177,6 +177,8 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   assert.ok(object(observed) && typeof observed.resolved === "string");
   assert.deepEqual(observed.result, [{ title: "Early Work", slug: "early-work" }, { title: "Second Edition", slug: "second-edition" }]);
   assert.deepEqual(observed.failures, failures.map(({ name, code }) => ({ name, code })));
+  assert.ok(Array.isArray(observed.nativeSignatureFailures));
+  assert.deepEqual(observed.nativeSignatureFailures.map(value => object(value) ? value.name : null), ["tampered-signature"]);
   assert.equal(observed.admissionRefusalEvaluations, 0);
   assert.equal(observed.admissionRefusalEffects, 0);
   assert.equal(observed.exportRefusalEvaluations, 1);

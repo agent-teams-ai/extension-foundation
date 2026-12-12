@@ -8,15 +8,16 @@ Agent Runtime, Frontend, and future products. Every product retains its own
 domain language, feature-owned extension points, authority, state, and host.
 
 Start with the [Plugin Delivery Plan](docs/architecture/plugin-delivery-plan.md)
-for the plugin-specific contracts, owners and qualification still needed.
+for plugin-specific contracts, delivered private profiles and remaining qualification.
 The [current plugin work and evidence](docs/architecture/plugin-delivery-plan.md#current-plugin-work-and-evidence)
 uses independently installed test consumers; real product integration and module
 implementation are separate work streams. The
 [current system map](docs/architecture/live-extension-system-map.md) connects
 modules, plugins and live replacement to their decisions and evidence.
 The separate [Live Module Updates foundation plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md)
-coordinates the shared application foundation and proposed update operation;
-its proposed design was published in [PR #1](https://github.com/agent-teams-ai/live-module-updates/pull/1).
+coordinates the shared application foundation and the owning update operation;
+its maintained [status guide](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/status.md)
+separates qualified profiles from additional proposed guarantees.
 
 ## Product vision: live application evolution
 
@@ -42,10 +43,16 @@ and its scoped package-set successor
 | Package | Responsibility | Public usage and executable examples |
 | --- | --- | --- |
 | `@extension-foundation/core` | Owner-defined contribution contracts, exact revisions, explicit omissions and bounded inert metadata | [Core guide](packages/core/README.md), [installed consumers](tests/packaged-core.test.ts) |
-| `@extension-foundation/node-artifact` | Digest-pinned OCI retrieval, direct-key Cosign verification, captured bundle evaluation and a typed Host binding | [Node artifact guide](packages/node-artifact/README.md), [real native campaign](tests/qualification/artifact/packed.qualification.ts) |
-| `@extension-foundation/catalog` | Portable authority routing, closed catalog snapshots, rollback checks and release selection | [Catalog guide](packages/catalog/README.md), [installed catalog consumers](tests/qualification/catalog/packed.qualification.ts) |
+| `@extension-foundation/node-artifact` | Digest-pinned OCI retrieval, direct-key Cosign verification, captured ESM evaluation, distinct captured Wasm bytes and typed Host bindings | [Node artifact guide](packages/node-artifact/README.md), [real native campaign](tests/qualification/artifact/packed.qualification.ts) |
+| `@extension-foundation/catalog` | Portable authority routing, closed candidate windows, rollback checks and exact release/capture matching | [Catalog guide](packages/catalog/README.md), [installed catalog consumers](tests/qualification/catalog/packed.qualification.ts) |
 | `@extension-foundation/node-catalog` | Official TUF verification with strict connected and offline expiry | [Node catalog guide](packages/node-catalog/README.md), [signed trust campaign](tests/qualification/catalog-trust.test.ts) |
 | `@extension-foundation/artifact-planner` | Bounded artifact dependency planning through an explicit caller-owned WASM instance | [Planner guide](packages/artifact-planner/README.md), [installed Node and Chromium consumers](fixtures/pubgrub-wasm-spike/ts/qualify.ts) |
+
+[ADR-0018](docs/decisions/0018-signed-bounded-catalog-candidates.md) extends the
+catalog profile with one signed finite candidate universe and actual retained
+old-reader migration. [ADR-0019](docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md)
+adds a distinct Wasm capture capability qualified through the existing finite
+Linux Extism/Wasmtime TEST executor; capture itself grants no execution authority.
 
 These remain provisional private libraries. The
 [package admission records](architecture/package-admissions) and completed
@@ -58,10 +65,20 @@ catalog-to-planner-to-artifact operation in disposable consumers. Ordinary-libra
 admission does not admit a public plugin SPI or production Host, or prove product
 authorization or hostile-code containment. Public npm publication remains deferred.
 
-Production Host admission, durable installation/grants, stable public SPI and
-hostile-code containment retain the existing owner gates. The
+The R1–R6 functional qualification and protected delivery completed through
+[PR #91](https://github.com/agent-teams-ai/extension-foundation/pull/91) on main
+[`9aeaf93c`](https://github.com/agent-teams-ai/extension-foundation/commit/9aeaf93c0fbf3be46a401a2b07de9b2f0dd752ac).
+The [current readiness and follow-up](docs/architecture/plugin-delivery-plan.md#current-readiness-and-bounded-follow-up-2026-12-12)
+records the completed main checks, the two historical R6 failures whose causes
+remain unproven, and the current native-command diagnostics/settlement correction.
+Passing reruns do not diagnose those earlier failures.
+
+Production Host admission, durable product installation/grants, stable public
+SPI, catalog operations and stronger containment profiles retain their owner
+gates. Scale and human authoring measurements remain qualification work for their
+stated profiles. The current readiness record and
 [accepted-plan coverage](docs/architecture/plugin-delivery-plan.md#accepted-plan-coverage)
-separates implemented package behavior from those later phases.
+separate these remaining plans from delivered private package behavior.
 
 For a new static application, start with the existing
 [Get Modular consumer quickstart](https://github.com/agent-teams-ai/get-modular/blob/main/docs/guides/consumer-quickstart.md)

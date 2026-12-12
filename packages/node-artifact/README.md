@@ -248,10 +248,27 @@ source, so a later filesystem or registry substitution does not change it.
 
 `ArtifactError.code` distinguishes invalid input, unavailable or changed tools,
 transport, signature, manifest, identity, closure, staging, binding, authority
-and export failures. Native command failures expose no raw tool stderr or
-credential-bearing output. Command deadlines are bounded to 1–60,000 ms, with a
-30,000 ms default. Failed input delivery, timeout and output overflow terminate
-the native process and await its close before staging can be released.
+and export failures. `ArtifactNativeCommandError` preserves the existing
+`artifact.tool`, `artifact.transport` or `artifact.signature` phase code and
+fixed message. Its frozen `facts` contain only the observed nonnegative exit
+status, Linux signal number, allowlisted launch-error code, and independent
+deadline, output-limit, input-delivery and termination-signal flags. A launch
+failure has no process exit status. A sent signal is not proof of termination;
+the command settles only after the actual child `close` event.
+
+These observations do not infer a root cause: more than one flag may be true,
+and a deadline firing does not prove that it caused the exit. Public native
+errors carry no executable path, arguments, environment, captured output or
+raw native error cause. Command deadlines are bounded to 1–60,000 ms, with a
+30,000 ms default. Failed input delivery, timeout and output overflow request
+SIGKILL and await actual close before staging can be released.
+
+This existing binary command owner is a specialized exception to the ordinary
+`node-or-bun` runner: Cosign receives captured manifest bytes through stdin,
+and OCI blobs must retain exact binary output. The selected `node-or-bun`
+contract supplies no stdin and returns decoded text. Ordinary finite text
+commands continue to use that shared runner; this package adds no general
+process framework.
 
 Native ESM parsing failures and exceptions thrown by trusted module code during
 evaluation propagate unchanged. They are not necessarily `ArtifactError`

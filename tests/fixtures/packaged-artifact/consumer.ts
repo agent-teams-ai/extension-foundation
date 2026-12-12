@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readdir, writeFile } from "node:fs/promises";
 import {
-  ArtifactError, createNodeArtifactVerifier,
-  type ArtifactBinding, type ArtifactErrorCode, type ArtifactRequest, type NodeArtifactTools, type Sha256,
+  ArtifactError, ArtifactNativeCommandError, createNodeArtifactVerifier,
+  type ArtifactBinding, type ArtifactErrorCode, type ArtifactNativeCommandFacts, type ArtifactRequest, type NodeArtifactTools, type Sha256,
 } from "@extension-foundation/node-artifact";
 
 export interface SignedInput extends Omit<ArtifactRequest, "signatureBundle"> {
@@ -50,6 +50,7 @@ export async function observe(input: FixtureInputs) {
   assert.equal(snapshot.facts.scope, "example/publishing");
   assert.equal(snapshot.facts.publisher, good.trustedPublisher.id);
   const failures: { name: string; code: string }[] = [];
+  const nativeSignatureFailures: { name: string; facts: ArtifactNativeCommandFacts }[] = [];
   for (const item of input.failures) {
     if (item.tamper !== undefined) {
       // Establish acceptance before this one controlled byte substitution.
@@ -58,6 +59,20 @@ export async function observe(input: FixtureInputs) {
     }
     await assert.rejects(verifier.verify(request(item.request)), (error: unknown) => {
       if (!(error instanceof ArtifactError) || error.code !== item.code) return false;
+      if (item.name === "tampered-signature") {
+        assert.ok(error instanceof ArtifactNativeCommandError, "The installed public API preserves actual native failure facts");
+        const exitCode = error.facts.exitCode;
+        assert.ok(typeof exitCode === "number" && Number.isInteger(exitCode) && exitCode > 0 && exitCode <= 255);
+        assert.deepEqual(error.facts, { exitCode, signal: null, spawnCode: null, deadlineExceeded: false,
+          outputLimitExceeded: false, stdinFailed: false, terminationSignalSent: false });
+        assert.ok(Object.isFrozen(error.facts));
+        assert.deepEqual(Object.getOwnPropertyNames(error).sort(), ["code", "facts", "message", "name", "stack"]);
+        const exposed = JSON.stringify(Object.getOwnPropertyDescriptors(error));
+        for (const value of [input.tools.oras.path, input.tools.cosign.path, input.stagingRoot, item.request.repository]) {
+          assert.ok(!exposed.includes(value), "Native diagnostics disclose no tool, staging or repository path");
+        }
+        nativeSignatureFailures.push({ name: item.name, facts: error.facts });
+      }
       failures.push({ name: item.name, code: error.code });
       return true;
     }, item.name);
@@ -111,7 +126,7 @@ export async function observe(input: FixtureInputs) {
   const result = [first.value.publish("Early Work"), second.value.publish("Second Edition")];
   assert.deepEqual(result, [{ title: "Early Work", slug: "early-work" }, { title: "Second Edition", slug: "second-edition" }]);
   assert.deepEqual(witness, { evaluations: 3, effects: 2 });
-  return { result, failures, admissionRefusalEvaluations: 0, admissionRefusalEffects: 0,
+  return { result, failures, nativeSignatureFailures, admissionRefusalEvaluations: 0, admissionRefusalEffects: 0,
     exportRefusalEvaluations: 1, totalEvaluations: witness.evaluations, totalEffects: witness.effects,
     distinctAttemptIdentities: first.evaluationId !== second.evaluationId,
     capturedBytesSurvivedSubstitution: true, authorityCalls,

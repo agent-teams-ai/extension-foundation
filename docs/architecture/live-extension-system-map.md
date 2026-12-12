@@ -39,6 +39,28 @@ needs its stated qualification or decision; **executed evidence** proves only
 the recorded fixture and runtime profile. Source review is neither execution
 nor adoption. Do not convert a recommendation into a default through this map.
 
+## Current private foundation qualification, 2026-12-12
+
+R1–R6 functional qualification and protected delivery completed through
+[PR #90](https://github.com/agent-teams-ai/extension-foundation/pull/90) and
+[PR #91](https://github.com/agent-teams-ai/extension-foundation/pull/91), resulting
+in main [`9aeaf93c`](https://github.com/agent-teams-ai/extension-foundation/commit/9aeaf93c0fbf3be46a401a2b07de9b2f0dd752ac).
+The [delivery record and current follow-up](plugin-delivery-plan.md#current-readiness-and-bounded-follow-up-2026-12-12)
+links the completed resulting-main workflows and distinguishes functional evidence
+from the two historical R6 failures whose causes remain unproven. The current
+correction targets finite native-command failure facts and settlement on actual
+child close; its execution and refreshed admission must be recorded separately.
+
+The five private libraries now cover explicit revision coexistence, independently
+authored contract consumers, signed bounded candidate planning, distinct signed
+Wasm capture and the selected native executor. Actual GM assembly, consumer-owned
+Effect scopes and LMU's public update operation qualify the composed lifecycle;
+aggregate resource and catalog custody evidence retain their finite recovery
+limits. This does not qualify LMU's proposed native Effect integration.
+Production Host/public SPI, catalog operations and additional scale, target and
+state profiles remain in their existing owner plans. The dated baseline below
+retains its original narrower evidence.
+
 ## Delivered private package baseline, 2026-12-11
 
 [PR #87](https://github.com/agent-teams-ai/extension-foundation/pull/87) merged as
@@ -235,8 +257,8 @@ register describes integration seams to evaluate, not promised adapter packages.
 | OpenComponents | Versioned UI component registry and rendering/client lifecycle | Researched ready-stack alternative; no adopted adapter contract | A UI/delivery adapter for that consumer cohort, not a substitute for every backend plugin profile |
 | SystemJS | Module loading and binding mechanics | Two bounded Node tests; no whole-library qualification | Optional loader integration where rebinding is actually required |
 | Wasm Component Model, jco, Wasmtime | Language-neutral component contracts, tooling and execution | Retained component-model TS/Rust through jco/generated JS; its native component binding remains unselected | Reuse component tooling behind a qualified execution boundary; the separate Extism profile below does not qualify this ABI |
-| Extism | Ready Wasm plugin runtime/SDK family with its own host/guest contract | [Linux x64 native TEST profile](../../fixtures/extism-native-profile/README.md): Extism 1.42.0 / Wasmtime 50.0.4, nine resource/effect cases qualified by PR #87 | Preserve this bounded native evidence and the distinct experimental JS Worker profile; no production sandbox or Component Model ABI is admitted |
-| Native Effect | Native requirements, concurrency and resource lifetime | Owner-confirmed optional profile; the new app's Effect choice is separate | Preserve native errors, interruption and scopes; no Promise wrapper claiming equivalent semantics |
+| Extism | Ready Wasm plugin runtime/SDK family with its own host/guest contract | [Linux x64 native TEST profile](../../fixtures/extism-native-profile/README.md): Extism 1.42.0 / Wasmtime 50.0.4; R3 qualified 19 native tests and signed captured modules through the existing executor on installed Node 26/24 consumers | Preserve the exact ABI, byte binding, resource/effect and observed-exit evidence, plus the distinct experimental JS Worker profile; no production sandbox or Component Model ABI is admitted |
+| Native Effect | Native requirements, concurrency and resource lifetime | R1 qualifies actual GM assembly/Effect integration with consumer-owned generation scopes and LMU's public operation; LMU-native Effect integration remains proposed | Preserve native errors, interruption and scopes; this composed consumer does not select the new app's Effect choice or qualify an unimplemented integration |
 | Temporal or another already admitted durable engine | Durable scheduling/recovery for a product-authorized update | Optional rollout mechanism in the recorded deployment scope | Reuse its durable execution when needed; keep ordinary plugin invocation separate |
 
 MF/Piral/Native Federation/OpenComponents therefore intersect the plugin design
