@@ -12,7 +12,10 @@ code_anchors:
 # Documentation
 
 **Start by task:** [Current plugin work and evidence](architecture/plugin-delivery-plan.md#current-plugin-work-and-evidence)
-owns the EF completion ledger and remaining contracts. Use the
+owns the EF completion ledger and remaining contracts. Its
+[accepted-plan coverage](architecture/plugin-delivery-plan.md#accepted-plan-coverage)
+maps the A/E/C/P phases to current implementations, qualification and the actual
+owner of later work. Use the
 [authoring and qualification route](../packages/README.md#authoring-and-qualification-route)
 for package selection and disposable consumer commands. The
 [Live Extension System Map](architecture/live-extension-system-map.md) routes
@@ -22,11 +25,13 @@ and [usage and ownership guide](https://github.com/agent-teams-ai/live-module-up
 own its separate operation work and actual supported profiles. Current navigation
 does not replace the exact source pins in historical evidence.
 
-**Delivered baseline:** [PR #87](https://github.com/agent-teams-ai/extension-foundation/pull/87)
-merged the five private packages under ADR-0016 and ADR-0017. Its
-[resulting-main verification](https://github.com/agent-teams-ai/extension-foundation/pull/87#issuecomment-7636062391)
+**Delivered private profile:** [PR #87](https://github.com/agent-teams-ai/extension-foundation/pull/87)
+merged the five private packages under ADR-0016 and ADR-0017;
+[PR #88](https://github.com/agent-teams-ai/extension-foundation/pull/88) delivered
+the catalog URL and solver-limit corrections plus installed portable browser
+qualification. Its [resulting-main verification](https://github.com/agent-teams-ai/extension-foundation/pull/88#issuecomment-7639117131)
 records actual package, runtime and cleanup checks. The current plan owns later
-changes and their evidence; this baseline is not public publication or product
+changes and their evidence; this profile is not public publication or product
 Host adoption. The [November 27 checkpoint](architecture/live-extension-system-map.md#qualified-implementation-checkpoint-2026-11-27)
 preserves the original package pair and combined EF-to-LMU receipt as history.
 
