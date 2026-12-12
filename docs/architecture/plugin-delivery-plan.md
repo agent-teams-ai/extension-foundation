@@ -39,7 +39,7 @@ outcome, not a requirement to create another package or framework.
 
 | Order and outcome | Owner, reuse and allowed change | Exit evidence and current state |
 | --- | --- | --- |
-| R1: contracts and composition | EF contribution matching and owner-authored contract examples; outer test Host consumes actual GM assembly, its Effect adapter and LMU. Start in `packages/core`, existing packed consumers and their qualification route. Keep production EF independent of GM, Effect and LMU. | **In progress.** Explicit exact point/payload revisions N and N+1 coexist without inferred conversion in both core and planner; two independently authored implementations of one contract; contract-only installation and incompatible update; actual LMU A-to-B operation with admitted A retained, sibling work, disable/remove and orderly checkpoint reconstruction in a fresh Host process. Source-bound package evidence and resulting-main checks are required. |
+| R1: contracts and composition | EF contribution matching and owner-authored contract examples; outer test Host consumes actual GM assembly, its Effect adapter and LMU. Start in `packages/core`, existing packed consumers and their qualification route. Keep production EF independent of GM, Effect and LMU. | **Qualified; delivery in progress.** Explicit exact point/payload revisions N and N+1 coexist without inferred conversion in both core and planner; two independently authored implementations of one contract; contract-only installation and incompatible update; actual LMU A-to-B operation with admitted A retained, sibling work, disable/remove and orderly checkpoint reconstruction in a fresh Host process. Source-bound package evidence passed; final admission, reviewed merge and resulting-main checks remain. |
 | R2: authoritative candidates and dependency planning | Existing catalog/TUF and PubGrub packages; one signed bounded candidate universe bound to its snapshot. Resolve the schema/profile delta in OD-002 and its scoped successor before changing accepted semantics. | **Pending R1.** A signed catalog supplies multiple candidate versions; a dependency diamond requires a lower version; incomplete or inconsistent data refuses distinctly before execution. One installed version per plugin remains distinct from multiple available candidates. |
 | R3: supported artifact/executor seam | Existing artifact verification and qualified execution owner; reuse native Extism/Wasmtime where its finite profile fits. Record exact byte/ABI/target binding and required admission successor in OD-003. | **Pending R1 and profile decision.** A real verified artifact reaches the selected executor with useful typed output, incompatible/denied cases, bounded resource exhaustion and observed termination. No guest execution is inferred from an inert data asset or Host-side planner WASM. |
 | R4: aggregate resource and recovery profile | Consumer-owned test Host, native resource owner, GM/Effect scopes and LMU operation; no second updater, generic supervisor or canonical store in EF. | **Pending R1; R3 only for stronger execution claims.** Bounded concurrent preparation/execution, repeated replacement, retained old work, observable retirement, exhaustion and fresh-process reconciliation preserve owner data and authority. Record measured capacity for the selected workload only. |
@@ -99,6 +99,74 @@ reviews the exact head, merges through the existing owner route and verifies
 the resulting main. A pending job, omitted suite, old receipt or proposed
 decision is not a passed exit criterion. Keep completed evidence bound to its
 actual source and selected profile.
+
+The R1 [producer run 48916691445](https://github.com/agent-teams-ai/extension-foundation/actions/runs/48916691445)
+passed on source `c5b19ed37bcbe7eacafa34e56173f799e55ecf94`, including the
+independently installed Node 26/24 consumers, actual Chromium planner and
+identical artifact checks across the two Node runtimes. Its completed collector
+supplied all five current package-admission records. The closed source input
+digest is `sha256:2c21acfe188d468f1365ab6e7d321684ec6f663b6fd02023da03b2cab7308a68`.
+The source review found no remaining blocking R1 issue. Admission metadata and
+this evidence note do not change the qualified executable input closure; the
+final PR and resulting-main gates still apply.
+
+### R2 implementation handoff
+
+The next private profile keeps the five existing package owners. A scoped
+successor to ADR-0017 must record the catalog schema change in OD-002 before
+implementation; it must not supersede unrelated package ownership or alter
+accepted decision bytes. Use one current schema rather than a permanent dual
+reader. The application schema and TUF metadata versions remain distinct.
+
+The signed schema-2 snapshot adds a finite candidate window with an identity,
+one execution target, explicit completeness and covered plugin/namespace
+queries. Covered plugins may have zero release candidates. Preserve the
+65,536-byte catalog limit; bound both covered identities and release rows at
+128. Covered plugin identities are unique, with one namespace per identity.
+Multiple versions of one plugin are allowed; duplicate complete release
+identities or a release outside its declared namespace refuse. The catalog
+does not acquire a SemVer dependency: version solving stays with the existing
+planner. Completeness describes this declared finite window, not every version
+ever published by an authority.
+
+Choose the authority once from the root query and read it once. Check every
+covered query against that same routing policy, including empty candidate
+sets. Separately require the exact root query's identity and namespace in the
+window, and compare its target with the Host's requested target. An entry
+assigned to another authority refuses without reading a second
+source or falling back. Exact single-release lookup requires the requested
+version; it never silently chooses the first or newest row. Candidate selection
+retains active/deprecated rows, reports moderation exclusions, and preserves
+coverage when every version of a plugin is excluded. Catalog state does not
+become a Host permission or a grant.
+
+The installed Host captures the exact eligible signed artifacts and their
+inert release manifests before planning. Compare the full set of immutable
+catalog descriptors with captured publisher, repository, digest, target,
+plugin and version facts. Missing, extra, duplicated or mismatched captures
+cannot become a complete planner input. Reuse the existing planner outcomes:
+missing coverage is incomplete input; a demanded root/dependency with a covered
+empty set or a complete incompatible dependency graph is unsatisfiable. An
+unrelated covered empty set does not make an otherwise valid plan fail.
+An artifact acquisition or
+trust failure is never swallowed to continue with a smaller universe.
+
+Extend the existing signed catalog/artifact consumer with five actual releases:
+A2 requires D2, A1 requires D1, B1 requires D1, and both D versions are available.
+Roots A and B must select A1/B1/D1 through the actual WASM solver. Only those
+three captured modules execute; the other two remain inert. The useful result,
+selected identities and effect ledger have handwritten expectations. Reuse
+these same artifacts for incomplete coverage, conflicting roots, moderation,
+wrong namespace/authority/target, absent capture and budget controls. Keep the
+existing signature/target-tamper and installed public-entry checks. Omit A2 in
+the absent-capture control: even an ultimately unselected candidate must not
+silently disappear from the signed complete universe.
+
+Private migration replaces the writer/reader cohort together and advances the
+catalog/TUF versions. Preserve trusted bootstrap, metadata and checkpoint
+history; deleting them to admit schema 2 would discard rollback protection.
+The old reader rejects schema 2 and the new reader rejects schema 1. This is a
+documented private cohort transition, not a stable public compatibility promise.
 
 | Planning envelope, handwritten incremental LOC | Production/integration | Tests/fixtures | Focused engineer-days | Complexity / reliability / confidence |
 | --- | ---: | ---: | ---: | --- |
