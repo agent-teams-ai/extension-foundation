@@ -8,6 +8,10 @@ summary: Source-backed choices, falsifying experiments, bounded authoring implem
 
 # Plugin Author Contracts and Independent Development
 
+Automated AI-assisted research — advisory analysis for critical owner review.
+Source observations and executed experiments retain their individual scope;
+this research does not itself accept an ADR or qualify a product profile.
+
 ## Scope, authority and evidence date
 
 Observation date: **2026-12-12**. The owner requested deeper investigation of
@@ -515,3 +519,48 @@ resulting-main verification.
 Public product-SPI readiness remains a different judgment, bounded by P1 and
 the actual P2–P7 owner/release evidence. No text-only planning improvement turns
 those remaining gates into successful execution.
+
+## Integration evolution follow-through, 2026-12-12
+
+The owner requested a further review of decisions that become expensive after
+many plugins and projects depend on them, with breaking changes permitted now.
+The [current integration increment](../architecture/plugin-delivery-plan.md#integration-contract-hardening-2026-12-12)
+owns its implementation and delivery. The completed PR #93 evidence above is
+the starting baseline, not a claim that all future plugin profiles are qualified.
+
+### Scope and exact sources
+
+| Source | Observed identity and role |
+| --- | --- |
+| EF | `37f2405b15c5eeae7a8d27f8868eceb7bc0765e0`; delivered independent author route and current TEST Host |
+| GM | `f83823ad0f3ef2ed5cebbb1f5dfb34711d9651ed`; existing neutral composition and exact descriptor rules |
+| LMU | `b4441cd67d880b88e7acb9ca39287413305c9978`; current private 0.3 delivery and authoring/ownership guidance, not an implicit replacement of EF's retained 0.2 archive |
+| Central | `74e90272262a35db1504333e5b1f24092a4d0157`; current owner directions and first-contract acceptance route |
+
+The relevant pre-adoption questions are callable semantics, admitted value
+ownership, exact artifact/configuration binding, activation/resource identity,
+dependency roles, lifecycle and placement. Keep the existing pure semantic
+package, explicit EF/GM/LMU mapping and separate Host authority. Do not add a
+universal context, event bus, SDK, migration engine or transparent RPC merely
+because a later profile might need one.
+
+### Evidence questions before implementation
+
+Current source inspection suggests possible differences in how existing Hosts
+bind the receiver of Review callables and when a suspended facade reads its
+caller-owned object. These are hypotheses until strict compilation and actual
+behavior discriminate them. Also inspect whether retained parsed metadata can
+change effective settings beneath a captured identity, and whether local
+generation names are sufficient physical resource keys across domains.
+
+Each selected correction must name the old and new behavior, its actual owner,
+affected current consumers and revisions, the smallest useful negative control
+and the original evidence. If an invariant already has qualified evidence,
+retain that mechanism and improve navigation only where needed.
+
+The existing [OpenClaw audit](openclaw-plugin-and-reload-audit.md),
+[ecosystem comparison](plugin-ecosystem-scale-and-composition.md) and
+[reuse warnings](reuse-first-live-plugin-updates-2026-11-22.md#reuse-warnings-to-carry-into-the-review)
+already cover many lifecycle and packaging hazards. The new industry review
+must identify changed claims or concrete missing acceptance, preserve historical
+findings and distinguish inspected upstream code from locally executed evidence.

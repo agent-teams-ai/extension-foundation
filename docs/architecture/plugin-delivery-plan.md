@@ -12,6 +12,58 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Current plugin work and evidence
 
+### Integration contract hardening, 2026-12-12
+
+**Current owner follow-through:** examine the remaining contract and integration
+choices that could force many future plugin authors or consuming projects to
+refactor. Compare current industry evidence, including OpenClaw, against the
+existing owners and executed examples. The owner permits deliberate breaking
+changes before adoption. Extend the existing author route and realistic TEST
+Hosts only for a demonstrated missing invariant; real-product integration,
+public release and a new generic SDK remain outside this increment.
+
+The preceding authoring increment is delivered in
+[PR #93](https://github.com/agent-teams-ai/extension-foundation/pull/93), main
+`37f2405b15c5eeae7a8d27f8868eceb7bc0765e0`. Its successful source-hidden author,
+signed installed journey and final-main qualification remain valid evidence
+for that source. This follow-through does not reopen or relabel those results.
+
+The [integration evolution research](../research/plugin-author-contracts-and-independent-development.md#integration-evolution-follow-through-2026-12-12)
+owns the new comparisons, hypotheses and their eventual dispositions. Initial
+questions are deliberately falsifiable:
+
+| Question | Existing owner and narrow next evidence |
+| --- | --- |
+| Does one valid author behave consistently in each existing Host? | Review semantic owner and Host call sites: strictly compile an author with an explicit receiver requirement and compare the current invocation paths. Select and document one callable contract before changing it. |
+| Who owns an admitted input while its work is suspended? | The application facade, not the generic updater: hold a real invocation, change the caller's DTO and observe its selected values. Distinguish a documented borrowed value from an owned snapshot. |
+| Can captured configuration change under an unchanged identity? | Existing candidate capture: inspect the actual retained metadata and validated configuration; distinguish immutable source facts, explicit override and effective values. |
+| Are physical resources scoped as precisely as activation identity? | Existing native TEST owner: inspect distinct domains with repeated local generation IDs and use the actual native owner if a collision is possible. No new tenant service or resource framework. |
+| Which industry differences actually change our design? | Refresh exact OpenClaw/other primary sources, retain already-covered invariants and strongest counterevidence; do not adopt experimental APIs or a universal transport by analogy. |
+
+One integration owner controls this plan, research, guides, shared profiles,
+inventories and delivery. Read-only reviewers investigate independent seams;
+implementation lanes receive disjoint paths after the evidence selects a fix.
+Get Modular remains the composition owner. LMU remains the update owner. The
+current LMU main is `b4441cd67d880b88e7acb9ca39287413305c9978`; its delivered
+private 0.3 contract is reference evidence, while this EF consumer retains its
+already qualified 0.2 archive until an explicit dependency upgrade is selected.
+
+Initial incremental estimate: no new production package or shared core
+mechanism; 40–120 changed integration/example lines, 100–240 qualification
+lines and 120–220 documentation lines if the suspected gaps reproduce.
+Estimate confidence is 5/10, expected reliability within the selected private
+profile 9/10, complexity 3/10; 1–3 focused engineer-days including review is a
+planning range, not a delivery promise. Revise the estimate from actual findings;
+do not add work to reach it.
+
+Acceptance: source-backed dispositions for each costly boundary, a consistent
+ordinary author contract, meaningful rejecting controls for any selected fix,
+existing packed/installed qualification on the exact source, independent final
+review and protected delivery with resulting-main checks. Preserve historical
+archives and accepted ADRs. A stronger future state, stream, isolation, UI or
+publication profile keeps its own owner and qualification rather than becoming
+an implicit promise of this change.
+
 ### Author contract and independent development, 2026-12-12
 
 **Current owner assignment:** deepen and implement the pre-adoption author
