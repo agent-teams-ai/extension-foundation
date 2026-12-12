@@ -34,7 +34,7 @@ export interface CapturedReviewCandidate {
   readonly configuredSettings: ReviewSettings | undefined;
 }
 
-/** Private orderly-disabled Host record; no crash-atomic or active recovery contract. */
+/** Private bounded orderly Host record; it is not a crash-atomic recovery contract. */
 export interface ReviewCheckpoint {
   readonly schemaVersion: 1;
   readonly domainId: string;

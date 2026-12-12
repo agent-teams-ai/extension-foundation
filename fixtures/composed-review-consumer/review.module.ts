@@ -17,6 +17,8 @@ export async function prepareReviewGraph(candidate: CapturedReviewCandidate, env
   const provider = implement<ReviewMap>()(providerDeclaration, () => Effect.gen(function* () {
     const native = yield* acquireReviewFile(candidate, environment);
     yield* Effect.tryPromise({ try: () => native.file.writeFile(candidate.description.generationId), catch: ioError });
+    const afterAcquire = environment.afterAcquire;
+    if (afterAcquire !== undefined) yield* Effect.promise(() => afterAcquire(native));
     const evaluated = yield* Effect.tryPromise({ try: () => candidate.artifact.evaluate({
       contract: "document/review-rule", revision: 1, loader: "document-review-v1",
       authorize: facts => environment.mayEvaluate() && facts.digest === candidate.artifact.facts.digest,

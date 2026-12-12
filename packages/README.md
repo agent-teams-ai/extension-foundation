@@ -1,6 +1,6 @@
 # Packages
 
-<!-- cspell:words pubgrub pnpmfile -->
+<!-- cspell:words pubgrub pnpmfile rustup rustc nocapture -->
 
 ## Implemented provisional libraries
 
@@ -54,6 +54,7 @@ credentials or implement another plugin manager to exercise these libraries.
 | Author, sign, install and invoke a useful test plugin | [Independent author journey](../tests/qualification/artifact/author-host.ts), [public artifact guide](node-artifact/README.md) | Separate author/contract/admission archives, actual signature/digest verification, useful review/quota effects and receiver refusals |
 | Update an installed plugin through GM, Effect and LMU | [Composed installed Host](../tests/qualification/artifact/composed-host.ts), [review journey](../fixtures/composed-review-consumer/journey.ts) | Actual A-to-B operation, held A work, incompatible B refusal, sibling preservation, disable/remove and orderly reconstruction in a fresh process |
 | Join catalog, planning and verified execution | [Joined installed consumer](../tests/fixtures/packaged-artifact/catalog-joined-consumer.ts), [artifact campaign](../tests/qualification/artifact/packed.qualification.ts) | Public package boundaries join through a disposable Host; catalog facts do not grant an effect |
+| Capture a signed Wasm module and execute one bounded operation | [Wasm capture guide](node-artifact/README.md#verified-wasm-capture-and-native-consumer), [installed native campaign](../tests/qualification/artifact/wasm.qualification.ts) | Exact captured bytes reach the selected native ABI; useful output, current receiver authority and actual process exit are checked separately |
 
 The author journey removes its producer directories before the consumer runs.
 Copy a small contract/example as the starting point for an experiment; do not
@@ -106,6 +107,26 @@ does not bypass package integrity. Use only the public roots and the planner's
 documented asset export, never `packages/*/src` or a private `dist` import.
 The repository's automated installer additionally checks the complete locked
 dependency graph and archive integrity before execution.
+
+### Private versions and supported formats
+
+All five packages remain private `0.0.0` archives. Use the exact archive digest
+and its current source-bound evidence to identify a qualified candidate. The
+following version fields describe different boundaries:
+
+| Boundary | Current format and limit | Compatibility action |
+| --- | --- | --- |
+| TEST contribution carrier | `schemaVersion: 2`; exact owner-defined point and payload revisions | Follow the [explicit revision transition](core/README.md#adding-an-explicitly-supported-revision); a package version does not convert a payload |
+| Signed catalog | Schema 2; at most 65,536 bytes, 128 release rows and 128 covered identities; candidate resolution requires a complete signed window | Follow the [private schema migration](catalog/README.md#private-schema-migration); preserve bootstrap, cache and checkpoint when replacing the writer/reader cohort |
+| Captured JavaScript | `self-contained-esm-v1`, Linux x64 adapter with target `node/linux/x64` and an exact Host binding | Use the existing [ESM artifact limits](node-artifact/README.md#artifact-format); current authority remains a separate decision |
+| Captured Wasm | `wasm-module-v1`, signed target `wasm32/extism-v1`; one `application/wasm` module of at most 65,536 bytes | Use the separate capture factory and an explicitly selected executor; capture does not grant native execution |
+
+The current catalog reader rejects schema 1, and the retained former reader
+rejects schema 2. Same-version catalog content changes still refuse as
+equivocation. Installation identity, OCI digest, module digest and runtime
+generation also remain distinct. These private profiles provide no public
+support or deprecation window; the current delivery record names the completed
+platform and toolchain evidence.
 
 ### Reproduce the signed author and update journey
 
@@ -274,6 +295,116 @@ when an owner changes a contract. The
 owns release readiness and additional profiles; these private archives provide
 no public version range, support window or production Host commitment.
 
+### Reproduce verified Wasm capture and native execution
+
+Continue from a successful signed author/update producer above, retaining its
+`EF_ARTIFACT_TOOLS_DIR` and populated `EF_QUALIFICATION_ARTIFACT_DIR`. Leave
+`EF_QUALIFICATION_INPUT_ARCHIVE` unset for this producer route. The Wasm command
+installs the existing `extension-foundation-node-artifact-0.0.0.tgz`; it does not
+build or pack that archive. Select new owned absolute directories outside the
+checkout for native build outputs and the fixed corpus:
+
+```sh
+export EF_NATIVE_TARGET=/absolute/ef-native-target
+export EF_WASM_EXECUTOR="$EF_NATIVE_TARGET/debug/ef-wasm-executor"
+export EF_WASM_CORPUS_DIR=/absolute/ef-wasm-corpus
+export CARGO_BUILD_JOBS=2
+export CARGO_PROFILE_DEV_DEBUG=0
+export CARGO_PROFILE_TEST_DEBUG=0
+rustup toolchain install 1.97.0 --profile minimal --no-self-update
+test "$(rustc +1.97.0 --version | cut -d ' ' -f 2)" = 1.97.0
+cargo +1.97.0 test --locked --manifest-path fixtures/extism-native-profile/Cargo.toml --target-dir "$EF_NATIVE_TARGET" -- --nocapture --test-threads=1
+cargo +1.97.0 build --locked --bins --manifest-path fixtures/extism-native-profile/Cargo.toml --target-dir "$EF_NATIVE_TARGET"
+"$EF_NATIVE_TARGET/debug/ef-wasm-corpus" build "$EF_WASM_CORPUS_DIR"
+pnpm qualification:wasm-packed:check
+```
+
+The corpus directory must be absent or empty. Generated files remain outside the
+native source root because package evidence binds that whole root. The
+[native fixture guide](../fixtures/extism-native-profile/README.md#closed-binary-consumer-2026-12-12)
+owns the complete ABI, resource configuration, protocol and fixed specimens.
+The selected Linux x64 TEST executor pins Extism 1.42.0, Wasmtime 50.0.4 and
+Rust 1.97.0. Its `extism-u32-sum-v1` operation accepts two unsigned 32-bit values
+in eight little-endian bytes and returns an eight-byte unsigned sum, at most
+8,589,934,590. The module digest is checked against the decoded captured bytes
+before ABI validation and native construction. The selected pool, stack, fuel
+and five-second deadline apply; this is no general plugin ABI or total RSS cap.
+
+The native test command retains the original nine tests and adds ten binary/CLI
+tests. The installed campaign separately signs and captures 15 corpus modules,
+checks useful arithmetic and refusals, closes its registry before execution,
+and checks current authority at the actual effect receiver. Its
+`wasm-native-journey.json` records the archive, native executable and corpus
+manifest digests. The mandatory
+[package workflow](../.github/workflows/package-conformance.yml) runs this
+campaign on Node 26.12.1 and Node 24.22.3 with identical archive/binary/corpus
+inputs before the artifact proof. A local run qualifies only its recorded
+inputs; use the current delivery record for completed hosted evidence.
+
+### Exercise aggregate capacity and orderly active renewal
+
+The signed author/update campaign also runs the maintained
+[aggregate consumer](../fixtures/composed-review-consumer/aggregate.ts),
+[repeated updates](../fixtures/composed-review-consumer/aggregate-history.ts)
+and [active renewal](../fixtures/composed-review-consumer/active-renewal.ts).
+Use the same fresh-output producer route above. These cases extend the existing
+GM/Effect/LMU Host, and their observations appear in
+`composed-review-journey.json` alongside the original disabled restart.
+
+| Selected workload | Observable boundary |
+| --- | --- |
+| Two independent Host domains, three shared native permits | The real Effect semaphore admits before opening a file; actual retirement restores capacity, and a real exclusive-open failure returns its unused permit |
+| One candidate, two retained predecessors, four active invocations | Each LMU limit refuses further admission at its owning boundary while admitted work remains valid |
+| Two retained failed attempts; separately, two publication receipts | Exhaustion preserves original handles and receipts; retained history is not a concurrency counter |
+| Sixteen replacements using two signed implementations | Seventeen generation/configuration instances perform useful work; all seventeen owned files close, while the borrowed sibling and owner data survive |
+
+The cleanup-debt case fails before closing a real file descriptor. The same
+descriptor stays readable and its permit remains occupied; admission and active
+checkpoint publication cannot treat that resource as retired. Emergency fixture
+teardown physically closes it for test hygiene while preserving the original
+incomplete cleanup result.
+
+The successful renewal case first seals admission, drains work and observes all
+owned files closed. It persists the enabled selection and sixteen publication
+receipts outside removed resource directories. After that process has exited,
+a new process restores the same selection, acquires a fresh file and starts
+without the former grant. A new explicit grant permits the protected effect;
+replaying an old request returns its original receipt without publication. A
+new update appends receipt seventeen. This is orderly renewal with preserved
+authority history. Arbitrary crashes with surviving native owners and a total
+process-memory limit retain their separate owning profiles.
+
+### Exercise catalog persistence and backup recovery
+
+`pnpm qualification:catalog-packed:check` also drives the installed
+[custody consumer](../tests/qualification/catalog/custody-qualification.ts).
+The existing official TUF reader still owns trust verification. This small TEST
+Host serializes one writer, reads the latest accepted record only after acquiring
+its exclusive lock, and binds that record to the completed cache inventory.
+Its independent protected control directory holds the high-water record, pending
+operation and lock; those files are outside the backup.
+
+The campaign observes actual child exits before cache modification, after a
+verified candidate is sealed, after publication but before reply, during initial
+bootstrap and during an unfinished upstream refresh. Recovery either verifies
+the sealed inventory and resumes the original operation or refuses unknown
+state. A catalog refusal can still advance TUF metadata; recovery preserves
+that high-water state. Replaying an already published operation returns its
+original receipt without a second publication.
+
+A fresh restore requires a new operation ID, a current quiescent backup and
+the independent protected high-water record. It restores into a new protected
+directory and performs an actual official trust refresh. Older backups, changed
+or missing files, foreign authority/bootstrap and missing custody refuse.
+Stale-lock reclamation belongs to the driver that observed the exact original
+child exit and matching lock identity; elapsed time alone is insufficient.
+
+`catalog-qualification.json` retains these observations with the archive pair,
+strict TUF and schema-migration results. File sync and atomic rename here cover
+the exercised process-interruption boundaries. Power loss, deployment recovery
+objectives, production key custody and clock policy remain with
+[OD-002](../docs/open-decisions/OD-002-catalog-security-and-offline-operational-parameters.md).
+
 ### Focused checks and actual mechanisms
 
 After the repository build, these focused commands require no product keys or
@@ -323,6 +454,11 @@ Use the typed outcome from its owning layer to choose the next action:
 | `artifact.closure` | Check the closed blob digests and the supported self-contained ESM format; runtime contract imports are not supported in this profile. |
 | `artifact.denied`, receiver `false`, or `boundary-closed` | Respect the current authority or closed admission at that layer. The responsible Host decides whether a later operation is authorized; no automatic retry grants access. |
 | `ArtifactCleanupError` | Preserve the owned cleanup location and original verification error for Host recovery. Cleanup debt is not completed retirement. |
+| Native `module-digest-mismatch`, `unsupported-abi`, or `initialization-forbidden` | Supply the captured module descriptor's digest and unchanged bytes; correct the producer to the closed ABI in the native fixture guide before qualifying new bytes. |
+| Native `input-contract`, `output-contract`, or `fuel-exhausted` | Check the exact eight-byte operation and finite workload. Preserve the refusal; a resource-profile change requires its own native and installed qualification. |
+| `attempt-capacity` or `receipt-capacity` | Preserve the retained history. Orderly active renewal can start a new process's attempt history only after old ownership closes; it retains publication receipts and does not replenish receipt capacity. |
+| `retained-native-ownership` | Keep cleanup debt and occupied permits visible. Do not publish an active checkpoint until the original owner proves physical closure. |
+| Custody `writer-busy`, `recovery-required`, `backup-stale`, `wrong-custody`, or `inventory-mismatch` | Preserve the original cache and protected control state. Follow the maintained custody route; use a new operation ID for a fresh restore, and never clear trust state or reclaim a lock based only on age. |
 
 The [core outcomes](core/README.md#common-payload-contract-outcomes) and
 [artifact failure semantics](node-artifact/README.md#failure-and-resource-semantics)

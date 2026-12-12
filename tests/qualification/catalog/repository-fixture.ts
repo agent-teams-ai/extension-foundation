@@ -1,5 +1,5 @@
 import { createHash, generateKeyPairSync, sign, type KeyObject } from "node:crypto";
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import { canonicalize } from "@tufjs/canonical-json";
 import { Key, Metadata, MetaFile, Root, Signature, Snapshot, TargetFile, Targets, Timestamp } from "@tufjs/models";
 import { catalogTarget, type CatalogSnapshot, type CatalogSourceDescriptor } from "@extension-foundation/catalog";
@@ -96,15 +96,23 @@ export class CatalogRepositoryFixture {
   private readonly server: Server;
   private baseUrl = "";
   private unavailable = false;
+  private readonly paused = new Set<string>();
+  private readonly waiting = new Map<string, ServerResponse[]>();
 
   constructor() {
     this.server = createServer((request, response) => {
       const path = request.url ?? "";
       this.requests.push(path);
-      const bytes = this.unavailable ? undefined : this.files.get(path);
-      response.writeHead(this.unavailable ? 503 : bytes ? 200 : 404, { "content-type": "application/json" });
-      response.end(bytes);
+      if (this.paused.has(path)) this.waiting.set(path, [...(this.waiting.get(path) ?? []), response]);
+      else this.reply(path, response);
     });
+  }
+
+  private reply(path: string, response: ServerResponse): void {
+    if (response.destroyed) return;
+    const bytes = this.unavailable ? undefined : this.files.get(path);
+    response.writeHead(this.unavailable ? 503 : bytes ? 200 : 404, { "content-type": "application/json" });
+    response.end(bytes);
   }
 
   async start(): Promise<void> {
@@ -125,6 +133,13 @@ export class CatalogRepositoryFixture {
     for (const [path, bytes] of publication.files) this.files.set(path, Buffer.from(bytes));
   }
   setUnavailable(value: boolean): void { this.unavailable = value; }
+  /** TEST fault boundary: hold one real response while the official reader persists prior metadata. */
+  pause(path: string): void { this.paused.add(path); }
+  resume(path: string): void {
+    this.paused.delete(path);
+    for (const response of this.waiting.get(path) ?? []) this.reply(path, response);
+    this.waiting.delete(path);
+  }
   async close(): Promise<void> {
     this.server.closeAllConnections();
     await new Promise<void>((resolve, reject) => this.server.close(error => error ? reject(error) : resolve()));

@@ -12,6 +12,10 @@ import { createReviewPreparation } from "./preparation.js";
 import { observePreparationControls } from "./preparation-controls.js";
 
 export type { ComposedReviewInputs } from "./contracts.js";
+export type { AggregateReviewInputs } from "./aggregate-context.js";
+export { observeAggregateReview } from "./aggregate.js";
+export { observeRepeatedReview } from "./aggregate-history.js";
+export { observeActiveReviewRestart } from "./active-renewal.js";
 
 /** Installed TEST consumer only; no production Host, crash recovery or hostile-code support is claimed. */
 export async function observeComposedReview(input: ComposedReviewInputs) {

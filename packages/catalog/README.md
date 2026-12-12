@@ -52,7 +52,7 @@ contains `extensionId`, `namespacePath`, `publisherId`, `releaseVersion`,
 `repository`, immutable SHA-256 `digest` and `status`. The representation uses
 canonical key order and the admitted ASCII field grammars. Duplicate JSON keys,
 unknown fields, alternate escaping, a byte-order mark and extra whitespace
-refuse. This is the selected catalog schema, not a general JSON canonicalizer.
+refuse. These canonical encoding rules apply only to the selected catalog schema.
 
 The signed window has an immutable `id`, one artifact `target`, a boolean
 `complete` assertion and `plugins`: covered queries with exact `extensionId`

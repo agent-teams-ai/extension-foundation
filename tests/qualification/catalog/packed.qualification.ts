@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { runFile, sha256 } from "../artifact/native-tools.ts";
 import { installCatalogConsumer } from "./install-consumer.ts";
 import { qualifyCatalogMigration } from "./migration.ts";
+import { qualifyCatalogCustody } from "./custody-qualification.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
@@ -102,10 +103,10 @@ test("one exact catalog pair supports portable and strict TUF consumers on the s
   const node = join(temporary, "node");
   await mkdir(node);
   await installCatalogConsumer(repository, node, installed, pnpm, true);
-  for (const name of ["catalog.test.ts", "repository-fixture.ts", "consumer.ts", "migration-consumer.ts"]) {
+  for (const name of ["catalog.test.ts", "repository-fixture.ts", "consumer.ts", "migration-consumer.ts", "custody-host.ts", "custody-consumer.ts"]) {
     await copyFile(join(repository, "tests/qualification/catalog", name), join(node, name));
   }
-  await compile(node, ["catalog.test.ts", "repository-fixture.ts", "consumer.ts", "migration-consumer.ts"], true);
+  await compile(node, ["catalog.test.ts", "repository-fixture.ts", "consumer.ts", "migration-consumer.ts", "custody-host.ts", "custody-consumer.ts"], true);
   await roots(node, Object.keys(installed));
   const campaign = await runFile(process.execPath, ["--test", "--test-concurrency=1", "--test-reporter=tap", "output/catalog.test.js"], { cwd: node, timeout: 120_000 });
   assert.match(campaign.stdout, /# fail 0\r?\n/u);
@@ -116,6 +117,8 @@ test("one exact catalog pair supports portable and strict TUF consumers on the s
   context.diagnostic(campaign.stdout);
   const migration = await qualifyCatalogMigration(repository, temporary, node, pnpm, compile);
   context.diagnostic("Actual retained schema-1 to schema-2 migration: " + JSON.stringify(migration));
+  const custody = await qualifyCatalogCustody(temporary, node);
+  context.diagnostic("Actual TEST Host custody and recovery: " + JSON.stringify(custody));
 
   const retained = process.env.EF_QUALIFICATION_ARTIFACT_DIR;
   if (retained !== undefined) {
@@ -125,7 +128,7 @@ test("one exact catalog pair supports portable and strict TUF consumers on the s
     await writeFile(join(retained, "catalog-qualification.json"), JSON.stringify({
       schemaVersion: 1, runtime: process.version, portableConsumer: "PASS", tufTests: 14, tufPass: 14, tufFail: 0, tufSkip: 0,
       archives: await Promise.all(names.map(async name => ({ name: archiveName(name), sha256: sha256(await readFile(installed["@extension-foundation/" + name]!)) }))),
-      publicRoots: "independent archive installation", types: "strict installed declarations", sourceFallback: false, migration,
+      publicRoots: "independent archive installation", types: "strict installed declarations", sourceFallback: false, migration, custody,
     }, null, 2) + "\n", { flag: "wx" });
   }
   for (const name of names) context.diagnostic(name + " archive " + sha256(await readFile(installed["@extension-foundation/" + name]!)) + "; Node " + process.version + "; cold installed consumer PASS");
