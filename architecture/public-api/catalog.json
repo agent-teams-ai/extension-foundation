@@ -1,0 +1,503 @@
+{
+  "schemaVersion": 1,
+  "packageName": "@extension-foundation/catalog",
+  "packageVersion": "0.1.0",
+  "extractorVersion": "typescript-native/7.0.2",
+  "entrypoints": [
+    {
+      "exportPath": ".",
+      "items": [
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidateCapture#artifact:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCandidateCapture:interface",
+          "parentKind": "Interface",
+          "signature": "readonly artifact: {\n    readonly publisher: string;\n    readonly repository: string;\n    readonly digest: string;\n    readonly target: string;\n    readonly scope: string;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidateCapture#release:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCandidateCapture:interface",
+          "parentKind": "Interface",
+          "signature": "readonly release: {\n    readonly publisher: string;\n    readonly id: string;\n    readonly version: string;\n    readonly digest: string;\n    readonly target: string;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidateCapture:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogCandidateCapture"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidateExclusion#reason:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCandidateExclusion:interface",
+          "parentKind": "Interface",
+          "signature": "readonly reason: \"release-yanked\" | \"release-quarantined\" | \"release-revoked\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidateExclusion#release:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCandidateExclusion:interface",
+          "parentKind": "Interface",
+          "signature": "readonly release: CatalogRelease;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidateExclusion:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogCandidateExclusion"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidateQuery#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCandidateQuery:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidateQuery:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogCandidateQuery extends CatalogQuery"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidates#eligible:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCandidates:interface",
+          "parentKind": "Interface",
+          "signature": "readonly eligible: readonly CatalogRelease[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidates#excluded:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCandidates:interface",
+          "parentKind": "Interface",
+          "signature": "readonly excluded: readonly CatalogCandidateExclusion[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidates#facts:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCandidates:interface",
+          "parentKind": "Interface",
+          "signature": "readonly facts: CatalogFacts;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidates#source:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCandidates:interface",
+          "parentKind": "Interface",
+          "signature": "readonly source: CatalogSourceDescriptor;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidates#window:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCandidates:interface",
+          "parentKind": "Interface",
+          "signature": "readonly window: CatalogWindow;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCandidates:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogCandidates"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCheckpoint#authorityId:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCheckpoint:interface",
+          "parentKind": "Interface",
+          "signature": "readonly authorityId: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCheckpoint#contentDigest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCheckpoint:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contentDigest: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCheckpoint#version:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogCheckpoint:interface",
+          "parentKind": "Interface",
+          "signature": "readonly version: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogCheckpoint:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogCheckpoint"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogFacts#checkpoint:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly checkpoint: CatalogCheckpoint;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogFacts#snapshot:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly snapshot: CatalogSnapshot;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogFacts:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogFacts"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogFailure:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export type CatalogFailure = \"invalid-route\" | \"ambiguous-authority\" | \"unassigned-authority\" | \"invalid-source\" | \"wrong-bootstrap-root\" | \"wrong-cache-authority\" | \"cache-already-initialized\" | \"trust-verification-failed\" | \"catalog-target-missing\" | \"catalog-too-large\" | \"invalid-catalog\" | \"wrong-authority\" | \"invalid-clock\" | \"catalog-not-current\" | \"catalog-rollback\" | \"catalog-equivocation\" | \"wrong-checkpoint\" | \"release-not-found\" | \"wrong-namespace\" | \"release-yanked\" | \"release-quarantined\" | \"release-revoked\" | \"invalid-bundle\" | \"wrong-target\" | \"input-incomplete\" | \"artifact-metadata-mismatch\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogQuery#extensionId:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogQuery:interface",
+          "parentKind": "Interface",
+          "signature": "readonly extensionId: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogQuery#namespacePath:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogQuery:interface",
+          "parentKind": "Interface",
+          "signature": "readonly namespacePath: readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogQuery:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogQuery"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRefusal#reason:member",
+          "kind": "Property",
+          "parentReference": "@extension-foundation/catalog!CatalogRefusal:class",
+          "parentKind": "Class",
+          "signature": "readonly reason: CatalogFailure;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRefusal:class",
+          "kind": "Class",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare class CatalogRefusal extends Error"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRefusal:constructor(1)",
+          "kind": "Constructor",
+          "parentReference": "@extension-foundation/catalog!CatalogRefusal:class",
+          "parentKind": "Class",
+          "signature": "constructor(reason: CatalogFailure, cause?: unknown);"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRelease#digest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogRelease:interface",
+          "parentKind": "Interface",
+          "signature": "readonly digest: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRelease#publisherId:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogRelease:interface",
+          "parentKind": "Interface",
+          "signature": "readonly publisherId: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRelease#releaseVersion:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogRelease:interface",
+          "parentKind": "Interface",
+          "signature": "readonly releaseVersion: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRelease#repository:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogRelease:interface",
+          "parentKind": "Interface",
+          "signature": "readonly repository: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRelease#status:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogRelease:interface",
+          "parentKind": "Interface",
+          "signature": "readonly status: \"active\" | \"deprecated\" | \"yanked\" | \"quarantined\" | \"revoked\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRelease:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogRelease extends CatalogQuery"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogReleaseQuery#releaseVersion:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogReleaseQuery:interface",
+          "parentKind": "Interface",
+          "signature": "readonly releaseVersion: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogReleaseQuery:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogReleaseQuery extends CatalogQuery"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRouter#select:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/catalog!CatalogRouter:interface",
+          "parentKind": "Interface",
+          "signature": "select(query: CatalogQuery): CatalogSourceDescriptor;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRouter:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogRouter"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRoutes#defaultAuthorityId:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogRoutes:interface",
+          "parentKind": "Interface",
+          "signature": "readonly defaultAuthorityId?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRoutes#exact:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogRoutes:interface",
+          "parentKind": "Interface",
+          "signature": "readonly exact: readonly {\n    readonly extensionId: string;\n    readonly authorityId: string;\n}[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRoutes#namespaces:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogRoutes:interface",
+          "parentKind": "Interface",
+          "signature": "readonly namespaces: readonly {\n    readonly namespacePath: readonly string[];\n    readonly authorityId: string;\n}[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRoutes#sources:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogRoutes:interface",
+          "parentKind": "Interface",
+          "signature": "readonly sources: readonly CatalogSourceDescriptor[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogRoutes:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogRoutes"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSnapshot#authorityId:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSnapshot:interface",
+          "parentKind": "Interface",
+          "signature": "readonly authorityId: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSnapshot#createdAt:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSnapshot:interface",
+          "parentKind": "Interface",
+          "signature": "readonly createdAt: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSnapshot#expiresAt:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSnapshot:interface",
+          "parentKind": "Interface",
+          "signature": "readonly expiresAt: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSnapshot#releases:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSnapshot:interface",
+          "parentKind": "Interface",
+          "signature": "readonly releases: readonly CatalogRelease[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSnapshot#schemaVersion:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSnapshot:interface",
+          "parentKind": "Interface",
+          "signature": "readonly schemaVersion: 2;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSnapshot#version:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSnapshot:interface",
+          "parentKind": "Interface",
+          "signature": "readonly version: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSnapshot#window:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSnapshot:interface",
+          "parentKind": "Interface",
+          "signature": "readonly window: CatalogWindow;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSnapshot:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogSnapshot"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSourceDescriptor#authorityId:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSourceDescriptor:interface",
+          "parentKind": "Interface",
+          "signature": "readonly authorityId: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSourceDescriptor#bootstrapRootDigest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSourceDescriptor:interface",
+          "parentKind": "Interface",
+          "signature": "readonly bootstrapRootDigest: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSourceDescriptor#metadataUrl:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSourceDescriptor:interface",
+          "parentKind": "Interface",
+          "signature": "readonly metadataUrl: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSourceDescriptor#targetsUrl:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogSourceDescriptor:interface",
+          "parentKind": "Interface",
+          "signature": "readonly targetsUrl: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogSourceDescriptor:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogSourceDescriptor"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogWindow#complete:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogWindow:interface",
+          "parentKind": "Interface",
+          "signature": "readonly complete: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogWindow#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogWindow:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogWindow#plugins:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogWindow:interface",
+          "parentKind": "Interface",
+          "signature": "readonly plugins: readonly CatalogQuery[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogWindow#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/catalog!CatalogWindow:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!CatalogWindow:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogWindow"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!assertCatalogCandidateCaptures:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function assertCatalogCandidateCaptures(candidates: CatalogCandidates, captures: readonly CatalogCandidateCapture[], expectedScope: string): void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!assertCatalogSource:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function assertCatalogSource(source: CatalogSourceDescriptor): void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!catalogByteLimit:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const catalogByteLimit = 65536;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!catalogTarget:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const catalogTarget = \"catalog.json\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!createCatalogRouter:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function createCatalogRouter(routes: CatalogRoutes): CatalogRouter;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!parseCatalogSnapshot:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function parseCatalogSnapshot(bytes: Uint8Array, authorityId: string, contentDigest: string, previous: CatalogCheckpoint | undefined, now: Date): CatalogFacts;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!resolveCatalogCandidates:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function resolveCatalogCandidates(router: CatalogRouter, query: CatalogCandidateQuery, reader: (source: CatalogSourceDescriptor) => Promise<CatalogFacts>): Promise<CatalogCandidates>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!resolveCatalogRelease:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function resolveCatalogRelease(router: CatalogRouter, query: CatalogReleaseQuery, reader: (source: CatalogSourceDescriptor) => Promise<CatalogFacts>): Promise<Readonly<{\n    source: CatalogSourceDescriptor;\n    facts: CatalogFacts;\n    release: import(\"./contracts.ts\").CatalogRelease;\n}>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/catalog!selectCatalogRelease:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function selectCatalogRelease(facts: CatalogFacts, query: CatalogReleaseQuery): CatalogRelease;"
+        }
+      ]
+    }
+  ]
+}

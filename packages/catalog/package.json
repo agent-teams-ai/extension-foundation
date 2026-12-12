@@ -1,7 +1,13 @@
 {
   "name": "@extension-foundation/catalog",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Portable extension catalog authority routing, closed candidate windows, rollback checks and exact release matching.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agent-teams-ai/extension-foundation.git",
+    "directory": "packages/catalog"
+  },
   "type": "module",
   "scripts": {
     "build": "tsc --project tsconfig.json --pretty false",
@@ -16,12 +22,20 @@
     "ownerDocument": "ADR-0017"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
+  },
+  "engines": {
+    "node": ">=24.22.3 <25 || >=26.12.1 <27"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

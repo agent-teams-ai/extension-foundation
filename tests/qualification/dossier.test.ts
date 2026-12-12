@@ -1396,7 +1396,7 @@ test("OSS comparison distinguishes immutable evidence from orientation research"
   }
 });
 
-test("fixture qualification cannot admit unowned or public packages", async () => {
+test("fixture qualification cannot admit unowned packages or a stable release line", async () => {
   const packageCatalog = JSON.parse(
     await readFile(resolve(repositoryRoot, "architecture/package-catalog.json"), "utf8"),
   ) as {
@@ -1435,7 +1435,9 @@ test("fixture qualification cannot admit unowned or public packages", async () =
     const manifest: unknown = JSON.parse(
       await readFile(resolve(repositoryRoot, entry.path, "package.json"), "utf8"),
     );
-    assert.ok(typeof manifest === "object" && manifest !== null && "private" in manifest);
-    assert.equal(manifest.private, true, `${entry.id} must remain private`);
+    // ADR-0020 releases exactly these ordinary libraries on 0.x; the publication gate for
+    // stable contracts and SDK packages stays open in the ledger.
+    assert.ok(typeof manifest === "object" && manifest !== null && "version" in manifest);
+    assert.match(String(manifest.version), /^0\.\d+\.\d+$/u, `${entry.id} must stay on the 0.x line`);
   }
 });

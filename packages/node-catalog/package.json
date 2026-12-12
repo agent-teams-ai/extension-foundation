@@ -1,7 +1,13 @@
 {
   "name": "@extension-foundation/node-catalog",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "Strict TUF-verified extension catalog reads for Node with connected and offline metadata expiry.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agent-teams-ai/extension-foundation.git",
+    "directory": "packages/node-catalog"
+  },
   "type": "module",
   "scripts": {
     "build": "tsc --project tsconfig.json --pretty false",
@@ -16,7 +22,8 @@
     "ownerDocument": "ADR-0017"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "exports": {
     ".": {
@@ -31,5 +38,12 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/retry": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.22.3 <25 || >=26.12.1 <27"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { assertQualificationPackageInputs, decodeRepositoryAdmissionPolicy, readRepositoryAdmissionPolicy } from "../architecture/checks/admission-evidence/repository-verifier.ts";
-import { qualificationPackages, qualificationSourceInputs } from "../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualificationPackages, qualificationSourceInputs, qualifiedArchiveName } from "../architecture/checks/admission-evidence/qualification-profile.ts";
 
 function fixturePolicy() {
   const common = {
@@ -18,15 +18,15 @@ function fixturePolicy() {
     schemaVersion: 1,
     packages: [
       { ...common, packageId: "extension.core", consumerId: "qualification.headline-and-quota",
-        implementationId: "extension.core.contributions", artifactName: "extension-foundation-core-0.0.0.tgz", stepName: "Core conformance proof" },
+        implementationId: "extension.core.contributions", artifactName: qualifiedArchiveName("packages/core"), stepName: "Core conformance proof" },
       { ...common, packageId: "extension.node-artifact", consumerId: "qualification.signed-artifact-host",
-        implementationId: "extension.node-artifact.verified-artifact", artifactName: "extension-foundation-node-artifact-0.0.0.tgz", stepName: "Artifact conformance proof" },
+        implementationId: "extension.node-artifact.verified-artifact", artifactName: qualifiedArchiveName("packages/node-artifact"), stepName: "Artifact conformance proof" },
       { ...common, packageId: "extension.catalog", consumerId: "qualification.portable-catalog",
-        implementationId: "extension.catalog.catalog-resolution", artifactName: "extension-foundation-catalog-0.0.0.tgz", stepName: "Catalog conformance proof" },
+        implementationId: "extension.catalog.catalog-resolution", artifactName: qualifiedArchiveName("packages/catalog"), stepName: "Catalog conformance proof" },
       { ...common, packageId: "extension.node-catalog", consumerId: "qualification.strict-tuf-catalog",
-        implementationId: "extension.node-catalog.verified-catalog", artifactName: "extension-foundation-node-catalog-0.0.0.tgz", stepName: "Node catalog conformance proof" },
+        implementationId: "extension.node-catalog.verified-catalog", artifactName: qualifiedArchiveName("packages/node-catalog"), stepName: "Node catalog conformance proof" },
       { ...common, packageId: "extension.artifact-planner", consumerId: "qualification.node-chromium-artifact-planner",
-        implementationId: "extension.artifact-planner.artifact-planning", artifactName: "extension-foundation-artifact-planner-0.0.0.tgz", stepName: "Planner conformance proof" },
+        implementationId: "extension.artifact-planner.artifact-planning", artifactName: qualifiedArchiveName("packages/artifact-planner"), stepName: "Planner conformance proof" },
     ],
   };
 }
@@ -111,7 +111,7 @@ test("package input envelope closes implicit archives over reviewed files and ex
     await mkdir(join(directory, "qualification"));
     await assert.rejects(() => assertQualificationPackageInputs(root), /outside the reviewed package input envelope/u);
     await rm(join(directory, "qualification"), { recursive: true });
-    for (const name of ["LICENSE", "CHANGELOG.md", ".npmignore"]) {
+    for (const name of ["NOTICE", "HISTORY.md", ".npmignore"]) {
       const path = join(directory, name);
       await writeFile(path, "new implicit package input");
       await assert.rejects(() => assertQualificationPackageInputs(root), /outside the reviewed package input envelope/u, name);

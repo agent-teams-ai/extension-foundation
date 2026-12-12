@@ -17,7 +17,7 @@
   "neutrality_claim": "Node-only ordinary library for digest-bound artifact verification, captured-source evaluation and disposal under caller-owned trust and loading policy. Product permissions, grants, runtime lifecycle, migration and live update orchestration remain outside this package.",
   "owner_repository": "agent-teams-ai/extension-foundation",
   "package_id": "extension.node-artifact",
-  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0016, with an independent replacement or release lifecycle. Public npm publication is deferred and must reverify immutable package evidence through the applicable publication gate.",
+  "release_policy": "Pre-1.0 0.x ordinary library under ADR-0016, with an independent replacement or release lifecycle. Public npm releases under ADR-0020 publish exactly the admitted archive after reverifying this immutable package evidence; a breaking change ships as a minor release with a migration guide.",
   "semantic_classification": "ordinary-library",
   "semantic_extraction_decision": "not-applicable"
 }

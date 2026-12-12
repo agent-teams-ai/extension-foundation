@@ -1,0 +1,482 @@
+{
+  "schemaVersion": 1,
+  "packageName": "@extension-foundation/artifact-planner",
+  "packageVersion": "0.1.0",
+  "extractorVersion": "typescript-native/7.0.2",
+  "entrypoints": [
+    {
+      "exportPath": ".",
+      "items": [
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!ArtifactPlanner#plan:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!ArtifactPlanner:interface",
+          "parentKind": "Interface",
+          "signature": "readonly plan: (input: PlannerInput) => PlanResult;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!ArtifactPlanner:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ArtifactPlanner"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Capability#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Capability:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Capability#version:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Capability:interface",
+          "parentKind": "Interface",
+          "signature": "readonly version: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Capability:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Capability"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Extension#operation:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Extension:interface",
+          "parentKind": "Interface",
+          "signature": "readonly operation: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Extension#point:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Extension:interface",
+          "parentKind": "Interface",
+          "signature": "readonly point: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Extension#revision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Extension:interface",
+          "parentKind": "Interface",
+          "signature": "readonly revision: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Extension:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Extension"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!LockEntry#digest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!LockEntry:interface",
+          "parentKind": "Interface",
+          "signature": "readonly digest: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!LockEntry#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!LockEntry:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!LockEntry#publisher:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!LockEntry:interface",
+          "parentKind": "Interface",
+          "signature": "readonly publisher: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!LockEntry#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!LockEntry:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!LockEntry#version:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!LockEntry:interface",
+          "parentKind": "Interface",
+          "signature": "readonly version: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!LockEntry:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface LockEntry"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!OptionalBinding#capability:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!OptionalBinding:interface",
+          "parentKind": "Interface",
+          "signature": "readonly capability: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!OptionalBinding#owner:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!OptionalBinding:interface",
+          "parentKind": "Interface",
+          "signature": "readonly owner: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!OptionalBinding#provider:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!OptionalBinding:interface",
+          "parentKind": "Interface",
+          "signature": "readonly provider?: {\n    readonly kind: \"host\";\n} | {\n    readonly kind: \"plugin\";\n    readonly id: string;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!OptionalBinding#status:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!OptionalBinding:interface",
+          "parentKind": "Interface",
+          "signature": "readonly status: \"bound\" | \"absent\" | \"incompatible\" | \"denied\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!OptionalBinding:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface OptionalBinding"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlanResult:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PlanResult = {\n    readonly status: \"planned\";\n    readonly canonical: string;\n    readonly entries: readonly LockEntry[];\n    readonly optional: readonly OptionalBinding[];\n    readonly delta: readonly {\n        readonly id: string;\n        readonly action: \"add\" | \"remove\" | \"replace\" | \"rebind\";\n    }[];\n    readonly turns: number;\n} | {\n    readonly status: \"refused\";\n    readonly reason: string;\n    readonly details: readonly string[];\n    readonly turns: number;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#bundles:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly bundles: readonly {\n    readonly id: string;\n    readonly roots: readonly Requirement[];\n}[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#capabilities:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly capabilities: readonly Capability[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#changes:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly changes: {\n    readonly add: readonly string[];\n    readonly remove: readonly string[];\n    readonly replace: readonly string[];\n    readonly rebind?: readonly string[];\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#complete:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly complete: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#denied:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly denied: readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#expectedRevision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly expectedRevision: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#hostRevision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly hostRevision: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#limits:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly limits: {\n    readonly bytes: number;\n    readonly candidates: number;\n    readonly packages: number;\n    readonly edges: number;\n    readonly depth: number;\n    readonly turns: number;\n    readonly diagnostics: number;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#manifests:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly manifests: Readonly<Record<string, string>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#peerBindings:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly peerBindings: Readonly<Record<string, readonly string[]>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#plugins:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly plugins: readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#points:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly points: readonly {\n    readonly id: string;\n    readonly revision: number;\n    readonly operations: readonly string[];\n}[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#policy:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly policy: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#prior:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly prior?: PriorLock;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#releases:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly releases: readonly Release[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#roots:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly roots: readonly Requirement[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#scope:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly scope: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#snapshot:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly snapshot: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput#window:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly window: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PlannerInput:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface PlannerInput"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PriorLock#entries:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PriorLock:interface",
+          "parentKind": "Interface",
+          "signature": "readonly entries: readonly LockEntry[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PriorLock#peerBindings:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PriorLock:interface",
+          "parentKind": "Interface",
+          "signature": "readonly peerBindings?: Readonly<Record<string, readonly string[]>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PriorLock#policy:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PriorLock:interface",
+          "parentKind": "Interface",
+          "signature": "readonly policy: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PriorLock#scope:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PriorLock:interface",
+          "parentKind": "Interface",
+          "signature": "readonly scope: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PriorLock#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!PriorLock:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!PriorLock:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface PriorLock"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#digest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly digest: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#extensions:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly extensions: readonly Extension[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#host:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly host: readonly Requirement[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#optional:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly optional: readonly Requirement[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#peers:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly peers: readonly Requirement[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#permissions:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly permissions: readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#provides:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly provides: readonly Capability[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#publisher:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly publisher: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#requires:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly requires: readonly Requirement[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release#version:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Release:interface",
+          "parentKind": "Interface",
+          "signature": "readonly version: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Release:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Release"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Requirement#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Requirement:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Requirement#range:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/artifact-planner!Requirement:interface",
+          "parentKind": "Interface",
+          "signature": "readonly range: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!Requirement:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Requirement"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!artifactPlannerPolicy:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const artifactPlannerPolicy = \"extension.artifact-planning/v2\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!createArtifactPlanner:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function createArtifactPlanner(bytes: Uint8Array<ArrayBuffer>): Promise<ArtifactPlanner>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!readReleaseManifest:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function readReleaseManifest(encoded: string, digest: string): Release;"
+        }
+      ]
+    }
+  ]
+}

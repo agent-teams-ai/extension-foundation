@@ -1,0 +1,57 @@
+schemaVersion: 1
+changesetDirectory: .changeset
+acceptedDecisionBaselinePath: architecture/decisions/accepted-decisions.json
+governanceConfigPath: architecture/foundation/governance-architecture-decisions.yaml
+packages:
+  - packageName: "@extension-foundation/core"
+    packageRoot: packages/core
+    manifestPath: packages/core/package.json
+    entrypoints:
+      - exportPath: "."
+        declarationEntryPoint: packages/core/dist/index.d.ts
+    nonTypeExports: []
+    tsconfigPath: packages/core/tsconfig.json
+    releasedBaselinePath: architecture/public-api/core.json
+    approvedBreakingChanges: []
+  - packageName: "@extension-foundation/node-artifact"
+    packageRoot: packages/node-artifact
+    manifestPath: packages/node-artifact/package.json
+    entrypoints:
+      - exportPath: "."
+        declarationEntryPoint: packages/node-artifact/dist/index.d.ts
+    nonTypeExports: []
+    tsconfigPath: packages/node-artifact/tsconfig.json
+    releasedBaselinePath: architecture/public-api/node-artifact.json
+    approvedBreakingChanges: []
+  - packageName: "@extension-foundation/catalog"
+    packageRoot: packages/catalog
+    manifestPath: packages/catalog/package.json
+    entrypoints:
+      - exportPath: "."
+        declarationEntryPoint: packages/catalog/dist/index.d.ts
+    nonTypeExports: []
+    tsconfigPath: packages/catalog/tsconfig.json
+    releasedBaselinePath: architecture/public-api/catalog.json
+    approvedBreakingChanges: []
+  - packageName: "@extension-foundation/node-catalog"
+    packageRoot: packages/node-catalog
+    manifestPath: packages/node-catalog/package.json
+    entrypoints:
+      - exportPath: "."
+        declarationEntryPoint: packages/node-catalog/dist/index.d.ts
+    nonTypeExports: []
+    tsconfigPath: packages/node-catalog/tsconfig.json
+    releasedBaselinePath: architecture/public-api/node-catalog.json
+    approvedBreakingChanges: []
+  - packageName: "@extension-foundation/artifact-planner"
+    packageRoot: packages/artifact-planner
+    manifestPath: packages/artifact-planner/package.json
+    entrypoints:
+      - exportPath: "."
+        declarationEntryPoint: packages/artifact-planner/dist/index.d.ts
+    nonTypeExports:
+      - exportPath: "./solver.wasm"
+        kind: runtime
+    tsconfigPath: packages/artifact-planner/tsconfig.json
+    releasedBaselinePath: architecture/public-api/artifact-planner.json
+    approvedBreakingChanges: []

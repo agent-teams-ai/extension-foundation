@@ -9,6 +9,7 @@ import { CatalogRepositoryFixture, createFixtureKeys, createFixtureRoot, createP
 import type { createRegistryFixture, SignedFixture } from "./registry-fixture.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, selectedTools, sha256 } from "./native-tools.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 
 type Registry = Awaited<ReturnType<typeof createRegistryFixture>>;
 interface PublishedModule { readonly id: string; readonly version: string; readonly artifact: SignedFixture }
@@ -62,7 +63,7 @@ export async function qualifyCatalogArtifact(
   const retained = env.EF_CATALOG_INPUT_ARCHIVE_DIR ?? env.EF_QUALIFICATION_ARTIFACT_DIR;
   const extraArchives: Record<string, string> = {};
   for (const name of ["catalog", "node-catalog", "artifact-planner"]) {
-    const archiveName = "extension-foundation-" + name + "-0.0.0.tgz";
+    const archiveName = qualifiedArchiveName(`packages/${name}`);
     if (retained === undefined) await pnpm(["--dir", "packages/" + name, "pack", "--pack-destination", archives], repository);
     else {
       assert.ok(isAbsolute(retained));

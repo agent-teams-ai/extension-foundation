@@ -1,7 +1,12 @@
 # Verified Node catalog reader
 
-`@extension-foundation/node-catalog` is the private `0.0.0` Node adapter admitted
-by [ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md).
+`@extension-foundation/node-catalog` is the provisional `0.x` Node adapter admitted
+by [ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md)
+and published to npm under
+[ADR-0020](../../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md).
+Install it with the same `catalog` version:
+`npm install --save-exact @extension-foundation/catalog@0.1.0 @extension-foundation/node-catalog@0.1.0`
+(see the [package releases guide](../../docs/architecture/package-releases.md)).
 It uses the official `tuf-js` 6.0.3 updater for signed metadata and target
 verification, then delegates payload and checkpoint validation to
 `@extension-foundation/catalog`. It owns no catalog service, publisher key store,
@@ -95,16 +100,17 @@ captured inert release metadata for planning and enforces current authority at
 evaluation and each protected effect. Catalog signatures never grant runtime
 permissions or replace artifact publisher trust.
 
-## Private archives and qualification
+## Local archives and qualification
 
-Build with the pinned repository tooling and pack both private packages. A cold
-consumer supplies the exact `catalog` archive for the Node adapter's private
-`0.0.0` dependency; the qualification uses an explicit package-manager override
+Released versions install from npm by name. To test unreleased source, build
+with the pinned repository tooling and pack both packages. A cold consumer
+supplies the exact `catalog` archive for the Node adapter's exact `catalog`
+dependency; the qualification uses an explicit package-manager override
 to that same archive and verifies its integrity and the complete reviewed
 registry dependency graph. It never substitutes repository source for an
 installed package.
 
-The [private archive installation recipe](../README.md#install-private-archives-in-a-disposable-consumer)
+The [local archive installation recipe](../README.md#install-local-archives-in-a-disposable-consumer)
 provides a complete disposable consumer manifest and pnpm override for this
 pair. Keep that explicit override when reproducing outside the workspace.
 

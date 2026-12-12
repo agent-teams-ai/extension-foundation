@@ -57,6 +57,7 @@ Read by responsibility:
 | Use the implemented cooperative operation and coordinate the shared work | [LMU usage contract](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/architecture/cooperative-operation-usage.md) and [foundation plan](https://github.com/agent-teams-ai/live-module-updates/blob/main/docs/plans/foundation-delivery-plan.md) |
 | Current module/plugin/live-update direction and implementation owners | [Live Extension System Map](architecture/live-extension-system-map.md) |
 | November 23 operation design and its original evidence | [Live Module Update Operation](architecture/live-module-update-operation.md), retained design snapshot |
+| Install, update or release the five npm packages; verified compatible versions | [Package releases](architecture/package-releases.md) and [ADR-0020](decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md) |
 | Product boundary and topology | [Architecture overview](architecture/overview.md) |
 | Feature ownership, standard identity and scoped checks | [Feature Module Standard Profile](architecture/feature-module-standard-profile.md) |
 | Extension terminology and ownership | [Extension model](architecture/extension-model.md) |

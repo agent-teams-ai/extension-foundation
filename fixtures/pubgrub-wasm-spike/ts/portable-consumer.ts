@@ -8,6 +8,13 @@ import { createNodeProcessAdapter } from "node-or-bun/node";
 
 const names = ["core", "catalog"] as const;
 const digest = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+const versionOf = async (repository: string, name: typeof names[number]): Promise<string> => {
+  const manifest = JSON.parse(await readFile(join(repository, "packages", name, "package.json"), "utf8")) as { version?: unknown };
+  assert.equal(typeof manifest.version, "string");
+  return manifest.version as string;
+};
+const archiveName = async (repository: string, name: typeof names[number]): Promise<string> =>
+  "extension-foundation-" + name + "-" + await versionOf(repository, name) + ".tgz";
 
 export interface PortableBrowserConsumer {
   readonly directory: string;
@@ -30,7 +37,7 @@ export async function preparePortableBrowserConsumer(root: string, retained: str
         cwd: join(repository, "packages", name), timeoutMs: 120_000, strictUtf8: true });
       assert.equal(packed.exitCode, 0, "portable-browser-package-pack-failed:" + name);
       assert.equal(packed.signal, null);
-      const filename = "extension-foundation-" + name + "-0.0.0.tgz";
+      const filename = await archiveName(repository, name);
       const path = join(archiveDirectory, filename);
       const bytes = await readFile(path);
       archives.push({ name: filename, sha256: digest(bytes) });
@@ -60,9 +67,9 @@ export async function preparePortableBrowserConsumer(root: string, retained: str
     for (const name of names) {
       const entry = lock.packages["node_modules/@extension-foundation/" + name];
       assert.ok(entry);
-      assert.equal(entry.version, "0.0.0");
+      assert.equal(entry.version, await versionOf(repository, name));
       assert.equal(entry.integrity, "sha512-" + createHash("sha512").update(await readFile(join(archiveDirectory,
-        "extension-foundation-" + name + "-0.0.0.tgz"))).digest("base64"));
+        await archiveName(repository, name)))).digest("base64"));
       for (const edge of ["dependencies", "optionalDependencies", "peerDependencies"]) {
         assert.equal((entry as Record<string, unknown>)[edge], undefined, "Portable archive must have no implementation dependency");
       }

@@ -44,6 +44,12 @@ const ALLOWED_PACKAGE_ENVELOPE_FILES = new Set([
   "package.json",
   "tsconfig.json",
 ]);
+// ADR-0020: every cataloged package is an ordinary public npm library. Breaking
+// changes stay on 0.x as minor releases; a 1.0 line needs its own decision.
+const PUBLISHED_VERSION = /^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+const PUBLISHED_REPOSITORY_URL = "git+https://github.com/agent-teams-ai/extension-foundation.git";
+const PUBLISHED_ENGINES = Object.freeze({ node: ">=24.22.3 <25 || >=26.12.1 <27" });
+const PUBLISHED_CONFIG = Object.freeze({ access: "public", provenance: true });
 const ROOT_TSCONFIG_PRESET = "stack-toolchain/presets/typescript/node.json";
 const TYPESCRIPT_ROOT = dirname(fileURLToPath(import.meta.resolve("typescript/package.json")));
 const TSC_PATH = join(TYPESCRIPT_ROOT, "bin", "tsc");
@@ -269,6 +275,34 @@ function effectivePackageOutputsAreGoverned(configPath, config, packageRoot) {
       join(packageRoot, ".cache/tsconfig.tsbuildinfo"),
     )
   );
+}
+
+/** Registry identity that the release workflow and npm readback rely on. */
+export function publishedManifestErrors(packagePath, manifest) {
+  const errors = [];
+  if (typeof manifest.version !== "string" || !PUBLISHED_VERSION.test(manifest.version)) {
+    errors.push(`${packagePath}: package version must be a stable 0.x release`);
+  }
+  if (Object.hasOwn(manifest, "private")) {
+    errors.push(`${packagePath}: published package must not declare private`);
+  }
+  if (manifest.license !== "Apache-2.0") {
+    errors.push(`${packagePath}: package license must be Apache-2.0`);
+  }
+  if (typeof manifest.description !== "string" || manifest.description.trim().length === 0) {
+    errors.push(`${packagePath}: package needs a description`);
+  }
+  if (!isDeepStrictEqual(manifest.repository,
+    { type: "git", url: PUBLISHED_REPOSITORY_URL, directory: packagePath })) {
+    errors.push(`${packagePath}: package repository must name this repository and package directory`);
+  }
+  if (!isDeepStrictEqual(manifest.engines, PUBLISHED_ENGINES)) {
+    errors.push(`${packagePath}: package engines must equal the qualified Node runtimes`);
+  }
+  if (!isDeepStrictEqual(manifest.publishConfig, PUBLISHED_CONFIG)) {
+    errors.push(`${packagePath}: package publishConfig must select public access with provenance`);
+  }
+  return errors;
 }
 
 function packageEnvelopeError(entry, repositoryFilePath) {
@@ -856,12 +890,7 @@ export async function validatePackageTopology({
     if (manifest.name !== entry.package_name) {
       errors.push(`${packagePath}: package name differs from catalog`);
     }
-    if (manifest.version !== "0.0.0") {
-      errors.push(`${packagePath}: initial private package version must remain 0.0.0`);
-    }
-    if (manifest.private !== true) {
-      errors.push(`${packagePath}: package must remain private until public SPI evidence exists`);
-    }
+    errors.push(...publishedManifestErrors(packagePath, manifest));
     if (manifest.type !== "module") {
       errors.push(`${packagePath}: package must use ESM`);
     }
@@ -885,8 +914,8 @@ export async function validatePackageTopology({
         `${packagePath}: package exports differ from the reviewed Foundation materialization plan`,
       );
     }
-    if (!exactStringArray(manifest.files, ["dist"])) {
-      errors.push(`${packagePath}: package files must contain only dist`);
+    if (!exactStringArray(manifest.files, ["dist", "CHANGELOG.md"])) {
+      errors.push(`${packagePath}: package files must contain only dist and CHANGELOG.md`);
     }
     if (!(isOwnedArtifactPlanner(entry) ? hasOwnedPlannerExports(entry, manifest) : hasCanonicalPackageRootExports(manifest))) {
       errors.push(`${packagePath}: package exports must be explicit and target only dist/`);

@@ -74,6 +74,15 @@ jobs:
         working-directory: fixtures/pubgrub-wasm-spike
         shell: bash
         run: node ts/qualify.ts
+      - name: Change release-owned files only with a package version
+        if: github.event_name != 'push'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node architecture/checks/release-owned-files.ts "$BASE_SHA"
       - run: pnpm check
         env:
           GITHUB_TOKEN: ${{ github.token }}

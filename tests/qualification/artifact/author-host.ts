@@ -13,6 +13,7 @@ import { createAuthoringKit } from "./authoring-kit.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, runNativeFile, sha256 } from "./native-tools.ts";
 import type { createRegistryFixture } from "./registry-fixture.ts";
+import { qualifiedArchiveName, qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 
 type Registry = Awaited<ReturnType<typeof createRegistryFixture>>;
 
@@ -63,7 +64,7 @@ export async function qualifyIndependentAuthor(
     const destination = join(temporary, "review-core-archives");
     await mkdir(destination);
     await pnpm(["--dir", "packages/core", "pack", "--pack-destination", destination], repository);
-    coreArchive = join(destination, "extension-foundation-core-0.0.0.tgz");
+    coreArchive = join(destination, qualifiedArchiveName("packages/core"));
   }
   const contract = join(temporary, "review-contract");
   await writeProject(contract, contractName);
@@ -201,7 +202,7 @@ export async function qualifyIndependentAuthor(
   // Compile the TEST adapter against installed peer archives, then remove its
   // producer before the independent Host compiles and uses the packed adapter.
   const adapter = join(host, "adapter-producer");
-  await writeProject(adapter, adapterName, {}, { [contractName]: "0.0.0", "@extension-foundation/core": "0.0.0" });
+  await writeProject(adapter, adapterName, {}, { [contractName]: "0.0.0", "@extension-foundation/core": qualifiedPackageVersion("packages/core") });
   await copyFile(join(repository, "tests", "qualification", "candidate-envelope-v2.ts"), join(adapter, "index.ts"));
   await writeFile(join(adapter, "candidate-envelope-v2-contract.ts"),
     'export type { PointContribution as CandidateEnvelope, ContributionOperation as CandidateOperation } from "@extension-foundation/core";\n');

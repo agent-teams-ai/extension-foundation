@@ -49,6 +49,7 @@ boundaries:
       - architecture/checks/package-layers.ts
       - architecture/checks/source-safety.d.mts
       - architecture/checks/toolchain-qualification.ts
+      - architecture/checks/release-owned-files.ts
     entrypoints:
       - architecture/checks/evidence-custody.mjs
       - architecture/checks/feature-module-standard-profile.ts
@@ -58,6 +59,7 @@ boundaries:
       - architecture/checks/scaffold.mjs
       - architecture/checks/source-safety.mjs
       - architecture/checks/package-layers.ts
+      - architecture/checks/release-owned-files.ts
     allow:
       boundaries:
         - repository.package-policy
@@ -294,6 +296,7 @@ boundaries:
       - tests/scaffold-preparation.test.ts
       - tests/package-layers.test.ts
       - tests/source-safety-inert-metadata.test.ts
+      - tests/release-owned-files.test.ts
       - tests/packaged-core.test.ts
       - tests/packaged-feature-boundaries.test.ts
       - tests/fixtures/packaged-core
@@ -367,6 +370,7 @@ boundaries:
       - tests/scaffold-preparation.test.ts
       - tests/package-layers.test.ts
       - tests/source-safety-inert-metadata.test.ts
+      - tests/release-owned-files.test.ts
       - tests/packaged-core.test.ts
       - tests/packaged-feature-boundaries.test.ts
       - tests/admission-evidence-repository.test.ts
@@ -481,6 +485,54 @@ boundaries:
         - node:util
       runtimeReferences:
         - dynamic
+  - id: repository.npm-release
+    dependencyMode: development
+    roots:
+      - architecture/tooling/npm-release/prepare.ts
+      - architecture/tooling/npm-release/verify-registry.ts
+    entrypoints:
+      - architecture/tooling/npm-release/prepare.ts
+      - architecture/tooling/npm-release/verify-registry.ts
+    allow:
+      boundaries:
+        - repository.admission-evidence
+      builtins:
+        - node:assert/strict
+        - node:child_process
+        - node:crypto
+        - node:fs/promises
+        - node:os
+        - node:path
+        - node:process
+        - node:url
+      packages: []
+      runtimeReferences: []
+  - id: repository.npm-registry-consumer
+    dependencyMode: development
+    roots:
+      - architecture/tooling/npm-release/registry-consumer.ts
+    entrypoints:
+      - architecture/tooling/npm-release/registry-consumer.ts
+    allow:
+      boundaries:
+        - package.extension.core
+        - package.extension.node-artifact
+        - package.extension.catalog
+        - package.extension.node-catalog
+        - package.extension.artifact-planner
+      builtins:
+        - node:assert/strict
+        - node:crypto
+        - node:fs/promises
+        - node:os
+        - node:path
+      packages:
+        - "@extension-foundation/core"
+        - "@extension-foundation/node-artifact"
+        - "@extension-foundation/catalog"
+        - "@extension-foundation/node-catalog"
+        - "@extension-foundation/artifact-planner"
+      runtimeReferences: []
   - id: repository.admission-evidence
     dependencyMode: development
     roots:

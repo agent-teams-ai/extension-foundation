@@ -8,6 +8,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { qualifiedArchiveName } from "../architecture/checks/admission-evidence/qualification-profile.ts";
 
 const runFile = promisify(execFile);
 const repository = fileURLToPath(new URL("../", import.meta.url));
@@ -122,7 +123,7 @@ test("one exact core archive supports independent strict installed consumers and
   if (retainedDirectory !== undefined) {
     assert.ok(isAbsolute(retainedDirectory), "Qualification artifact directory must be absolute");
     await mkdir(retainedDirectory, { recursive: true });
-    await copyFile(archive, join(retainedDirectory, "extension-foundation-core-0.0.0.tgz"), constants.COPYFILE_EXCL);
+    await copyFile(archive, join(retainedDirectory, qualifiedArchiveName("packages/core")), constants.COPYFILE_EXCL);
   }
   context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; five distinct installed consumers passed`);
 });

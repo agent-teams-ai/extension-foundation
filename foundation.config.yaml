@@ -6,6 +6,8 @@ capabilities:
     configPath: architecture/foundation/source-dependencies.yaml
   documentation.local-references:
     configPath: architecture/foundation/documentation-local-references.yaml
+  package.public-api-compatibility:
+    configPath: architecture/foundation/public-api-compatibility.yaml
   governance.architecture-decisions:
     configPath: architecture/foundation/governance-architecture-decisions.yaml
   repository.agent-workflow:

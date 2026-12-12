@@ -12,6 +12,17 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 ## Current plugin work and evidence
 
+### Public npm releases of the ordinary libraries, 2026-12-13
+
+[ADR-0020](../decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
+replaces the publication-deferral clauses of ADR-0016 and ADR-0017 for the five
+ordinary libraries only. They are released to npm as `0.x` from exactly the
+admitted archives; the [package releases guide](package-releases.md) owns
+install, update, migration, the verified compatible set and the release runbook.
+Earlier dated sections that call these packages private or unpublished keep
+their original scope. The public plugin SPI, stable contracts, production Host,
+product authorization and containment rows below are unchanged.
+
 ### Owner callbacks and explicit optional providers, 2026-12-12
 
 **Current assignment:** review the implementation again before many independent
@@ -922,7 +933,7 @@ adoption, catalog service and public admission remain separate:
 | Later outcome | Owner and existing route | Evidence needed when that work is selected |
 | --- | --- | --- |
 | Real installation, enablement, grants and human confirmation | Product Host; [C6b handoff](#remaining-c6b-execution-2026-12-10) | Actual current authority and confirmation, durable original receipts, useful product lifecycle and recovery; test booleans cannot substitute |
-| Stable/public SPI and publication | Point owner and EF; [OD-003 public decision register](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md#public-spi-decision-register-refreshed-2026-12-09) | Applicable accepted successor, independent conforming implementations, compatibility/migration/release policy and real product evidence; the five private archives are not an npm release |
+| Stable/public SPI and publication | Point owner and EF; [OD-003 public decision register](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md#public-spi-decision-register-refreshed-2026-12-09) | Applicable accepted successor, independent conforming implementations, compatibility/migration/release policy and real product evidence; the `0.x` npm releases of the five ordinary libraries under ADR-0020 are not this publication |
 | Catalog service and operational trust | Catalog owner; [OD-002](../open-decisions/OD-002-catalog-security-and-offline-operational-parameters.md) | Canonical writer, publication and key/cache/clock custody with operational recovery; the selected strict expiry reader is already delivered |
 | Additional execution, state and scale profiles | Existing Host, custody, GM and LMU owners; [C5 profile card](#c5-execution-card-state-recovery-and-profile-limits) | The particular browser installer, OS/isolation, durable observation, migration or scale discriminator; no generic new runtime or framework is authorized by an estimate |
 

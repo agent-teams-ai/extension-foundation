@@ -1,0 +1,643 @@
+{
+  "schemaVersion": 1,
+  "packageName": "@extension-foundation/node-artifact",
+  "packageVersion": "0.1.0",
+  "extractorVersion": "typescript-native/7.0.2",
+  "entrypoints": [
+    {
+      "exportPath": ".",
+      "items": [
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactBinding#authorize:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactBinding:interface",
+          "parentKind": "Interface",
+          "signature": "readonly authorize: (facts: VerifiedArtifactFacts) => boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactBinding#contract:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactBinding:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contract: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactBinding#loader:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactBinding:interface",
+          "parentKind": "Interface",
+          "signature": "readonly loader: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactBinding#revision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactBinding:interface",
+          "parentKind": "Interface",
+          "signature": "readonly revision: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactBinding#validate:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactBinding:interface",
+          "parentKind": "Interface",
+          "signature": "readonly validate: (exports: unknown) => exports is Value;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactBinding:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ArtifactBinding<Value>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactCleanupError#stagingDirectory:member",
+          "kind": "Property",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactCleanupError:class",
+          "parentKind": "Class",
+          "signature": "readonly stagingDirectory: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactCleanupError#verificationError:member",
+          "kind": "Property",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactCleanupError:class",
+          "parentKind": "Class",
+          "signature": "readonly verificationError: unknown;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactCleanupError:class",
+          "kind": "Class",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare class ArtifactCleanupError extends ArtifactError"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactCleanupError:constructor(1)",
+          "kind": "Constructor",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactCleanupError:class",
+          "parentKind": "Class",
+          "signature": "constructor(directory: string, cleanupError: unknown, verificationError: unknown);"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactContentFile#bytes:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactContentFile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly bytes: Uint8Array;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactContentFile#path:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactContentFile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly path: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactContentFile:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ArtifactContentFile"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactError#code:member",
+          "kind": "Property",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactError:class",
+          "parentKind": "Class",
+          "signature": "readonly code: ArtifactErrorCode;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactError:class",
+          "kind": "Class",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare class ArtifactError extends Error"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactError:constructor(1)",
+          "kind": "Constructor",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactError:class",
+          "parentKind": "Class",
+          "signature": "constructor(code: ArtifactErrorCode, message: string, options?: ErrorOptions);"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactErrorCode:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ArtifactErrorCode = \"artifact.input\" | \"artifact.tool\" | \"artifact.transport\" | \"artifact.signature\" | \"artifact.manifest\" | \"artifact.identity\" | \"artifact.closure\" | \"artifact.staging\" | \"artifact.cleanup\" | \"artifact.binding\" | \"artifact.denied\" | \"artifact.exports\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactFile#digest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactFile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly digest: Sha256;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactFile#kind:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactFile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly kind: \"module\" | \"asset\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactFile#path:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactFile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly path: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactFile#size:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactFile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly size: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactFile:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ArtifactFile"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#contract:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contract: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#digest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly digest: Sha256;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#entry:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly entry: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#files:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly files: readonly ArtifactFile[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#loader:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly loader: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#publisher:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly publisher: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#publisherKeyDigest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly publisherKeyDigest: Sha256;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#repository:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly repository: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#revision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly revision: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#scope:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly scope: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#signatureProfile:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly signatureProfile: \"cosign-direct-key\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactIdentityFacts:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ArtifactIdentityFacts"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandError#facts:member",
+          "kind": "Property",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactNativeCommandError:class",
+          "parentKind": "Class",
+          "signature": "readonly facts: ArtifactNativeCommandFacts;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandError:class",
+          "kind": "Class",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare class ArtifactNativeCommandError extends ArtifactError"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandError:constructor(1)",
+          "kind": "Constructor",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactNativeCommandError:class",
+          "parentKind": "Class",
+          "signature": "constructor(code: \"artifact.tool\" | \"artifact.transport\" | \"artifact.signature\", facts: ArtifactNativeCommandFacts);"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts#deadlineExceeded:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly deadlineExceeded: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts#exitCode:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly exitCode: number | null;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts#outputLimitExceeded:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly outputLimitExceeded: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts#signal:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly signal: \"SIGHUP\" | \"SIGINT\" | \"SIGQUIT\" | \"SIGILL\" | \"SIGTRAP\" | \"SIGABRT\" | \"SIGIOT\" | \"SIGBUS\" | \"SIGFPE\" | \"SIGKILL\" | \"SIGUSR1\" | \"SIGSEGV\" | \"SIGUSR2\" | \"SIGPIPE\" | \"SIGALRM\" | \"SIGTERM\" | \"SIGSTKFLT\" | \"SIGCHLD\" | \"SIGCONT\" | \"SIGSTOP\" | \"SIGTSTP\" | \"SIGTTIN\" | \"SIGTTOU\" | \"SIGURG\" | \"SIGXCPU\" | \"SIGXFSZ\" | \"SIGVTALRM\" | \"SIGPROF\" | \"SIGWINCH\" | \"SIGIO\" | \"SIGPOLL\" | \"SIGPWR\" | \"SIGSYS\" | \"SIGUNUSED\" | \"unknown\" | null;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts#spawnCode:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly spawnCode: \"ENOENT\" | \"EACCES\" | \"EPERM\" | \"EAGAIN\" | \"ENOMEM\" | \"EMFILE\" | \"ENFILE\" | \"E2BIG\" | \"ENOEXEC\" | \"unknown\" | null;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts#stdinFailed:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly stdinFailed: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts#terminationSignalSent:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly terminationSignalSent: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactNativeCommandFacts:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ArtifactNativeCommandFacts"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactRequest#digest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly digest: Sha256;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactRequest#expected:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly expected: {\n    readonly target: string;\n    readonly scope: string;\n    readonly contract: string;\n    readonly revision: number;\n    readonly loader: string;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactRequest#registryConfig:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly registryConfig?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactRequest#repository:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly repository: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactRequest#signatureBundle:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly signatureBundle: Uint8Array;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactRequest#transport:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly transport: \"https\" | \"loopback-http\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactRequest#trustedPublisher:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!ArtifactRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly trustedPublisher: {\n    readonly id: string;\n    readonly publicKeyPem: string;\n    readonly keyDigest: Sha256;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!ArtifactRequest:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ArtifactRequest"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!CapturedArtifactContent#facts:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!CapturedArtifactContent:interface",
+          "parentKind": "Interface",
+          "signature": "readonly facts: VerifiedArtifactFacts;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!CapturedArtifactContent#files:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!CapturedArtifactContent:interface",
+          "parentKind": "Interface",
+          "signature": "readonly files: readonly ArtifactContentFile[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!CapturedArtifactContent:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CapturedArtifactContent"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!EvaluatedArtifact#evaluationId:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!EvaluatedArtifact:interface",
+          "parentKind": "Interface",
+          "signature": "readonly evaluationId: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!EvaluatedArtifact#facts:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!EvaluatedArtifact:interface",
+          "parentKind": "Interface",
+          "signature": "readonly facts: VerifiedArtifactFacts;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!EvaluatedArtifact#value:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!EvaluatedArtifact:interface",
+          "parentKind": "Interface",
+          "signature": "readonly value: Value;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!EvaluatedArtifact:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface EvaluatedArtifact<Value>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NativeExecutable#digest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!NativeExecutable:interface",
+          "parentKind": "Interface",
+          "signature": "readonly digest: Sha256;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NativeExecutable#path:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!NativeExecutable:interface",
+          "parentKind": "Interface",
+          "signature": "readonly path: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NativeExecutable:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface NativeExecutable"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NodeArtifactOptions#commandTimeoutMs:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!NodeArtifactOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly commandTimeoutMs?: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NodeArtifactOptions#stagingRoot:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!NodeArtifactOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly stagingRoot: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NodeArtifactOptions#tools:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!NodeArtifactOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly tools: NodeArtifactTools;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NodeArtifactOptions:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface NodeArtifactOptions"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NodeArtifactTools#cosign:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!NodeArtifactTools:interface",
+          "parentKind": "Interface",
+          "signature": "readonly cosign: NativeExecutable;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NodeArtifactTools#oras:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!NodeArtifactTools:interface",
+          "parentKind": "Interface",
+          "signature": "readonly oras: NativeExecutable;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NodeArtifactTools:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface NodeArtifactTools"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NodeArtifactVerifier#verify:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!NodeArtifactVerifier:interface",
+          "parentKind": "Interface",
+          "signature": "readonly verify: (request: ArtifactRequest) => Promise<VerifiedNodeArtifact>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!NodeArtifactVerifier:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface NodeArtifactVerifier"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!Sha256:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Sha256 = `sha256:${string}`;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedArtifactFacts#executableProfile:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!VerifiedArtifactFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly executableProfile: \"self-contained-esm-v1\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedArtifactFacts:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface VerifiedArtifactFacts extends ArtifactIdentityFacts"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedNodeArtifact#copyContent:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!VerifiedNodeArtifact:interface",
+          "parentKind": "Interface",
+          "signature": "readonly copyContent: () => CapturedArtifactContent;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedNodeArtifact#evaluate:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!VerifiedNodeArtifact:interface",
+          "parentKind": "Interface",
+          "signature": "readonly evaluate: <Value>(binding: ArtifactBinding<Value>) => Promise<EvaluatedArtifact<Value>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedNodeArtifact#facts:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!VerifiedNodeArtifact:interface",
+          "parentKind": "Interface",
+          "signature": "readonly facts: VerifiedArtifactFacts;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedNodeArtifact#readAsset:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!VerifiedNodeArtifact:interface",
+          "parentKind": "Interface",
+          "signature": "readonly readAsset: (path: string) => Uint8Array;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedNodeArtifact:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface VerifiedNodeArtifact"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedWasmArtifact#copyModule:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!VerifiedWasmArtifact:interface",
+          "parentKind": "Interface",
+          "signature": "readonly copyModule: () => Uint8Array;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedWasmArtifact#facts:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!VerifiedWasmArtifact:interface",
+          "parentKind": "Interface",
+          "signature": "readonly facts: VerifiedWasmArtifactFacts;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedWasmArtifact:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface VerifiedWasmArtifact"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedWasmArtifactFacts#executableProfile:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!VerifiedWasmArtifactFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly executableProfile: \"wasm-module-v1\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedWasmArtifactFacts:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface VerifiedWasmArtifactFacts extends ArtifactIdentityFacts"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!WasmArtifactVerifier#verify:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!WasmArtifactVerifier:interface",
+          "parentKind": "Interface",
+          "signature": "readonly verify: (request: ArtifactRequest) => Promise<VerifiedWasmArtifact>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!WasmArtifactVerifier:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface WasmArtifactVerifier"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!createNodeArtifactVerifier:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArtifactVerifier;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!createWasmArtifactVerifier:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function createWasmArtifactVerifier(input: NodeArtifactOptions): WasmArtifactVerifier;"
+        }
+      ]
+    }
+  ]
+}

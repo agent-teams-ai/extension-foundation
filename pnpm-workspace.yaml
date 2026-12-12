@@ -15,6 +15,7 @@ allowBuilds:
 catalogMode: strict
 
 catalog:
+  "@changesets/cli": 3.2.0
   "@get-modular/core": 0.8.0
   "@get-modular/assembly": 0.8.0
   "@get-modular/effect": 0.1.2

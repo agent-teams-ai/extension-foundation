@@ -6,7 +6,10 @@
 evaluates its captured JavaScript bundle through a Host-owned typed binding.
 A separate Wasm verifier returns one inert captured executable to an explicit
 consumer-owned native executor.
-It is a private `0.0.0` package; npm publication is deferred. Package admission
+It is a provisional `0.x` package on npm
+(`npm install --save-exact @extension-foundation/node-artifact@0.1.0`) under
+[ADR-0020](../../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md);
+see the [package releases guide](../../docs/architecture/package-releases.md) for updates and the verified compatible set. Package admission
 and the initial profile belong to
 [ADR-0016](../../docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md).
 The [delivery plan](../../docs/architecture/plugin-delivery-plan.md) owns the
@@ -66,9 +69,9 @@ with equivalent filesystem authority.
 ## Public root and typed binding
 
 Import only the package root. Internal verifier, staging, native-process and
-evaluation modules are absent from the package export map. Build and pack the
-private package using `pnpm --dir packages/node-artifact pack`, then install that
-actual archive in the consumer.
+evaluation modules are absent from the package export map. Install a released
+version from npm, or pack unreleased source with
+`pnpm --dir packages/node-artifact pack` and install that actual archive.
 
 The example contract below belongs to its hypothetical document Host. It is not
 a global extension contract supplied by EF:
@@ -311,7 +314,7 @@ their producer sources are removed. The
 [joined consumer](../../tests/fixtures/packaged-artifact/catalog-joined-consumer.ts)
 uses catalog, planner and artifact public roots before useful Host effects.
 Start with the [authoring route](../README.md#authoring-and-qualification-route)
-for prerequisite order and private archive installation.
+for prerequisite order and local archive installation.
 
 Rejecting cases include wrong target, scope, publisher and ABI; altered signature,
 key pin, manifest and executable bytes; forbidden module imports; incompatible

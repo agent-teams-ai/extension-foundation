@@ -1,0 +1,153 @@
+name: npm release
+
+# Publishes the admitted package archives of a main commit (ADR-0020). Every
+# registry write goes through the organization's reviewed npm publisher; this
+# caller only selects the exact qualified bytes and verifies installed consumers.
+on:
+  workflow_run:
+    workflows: [Package conformance]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-release-main
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'agent-teams-ai/extension-foundation' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_sha == github.sha))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ready: ${{ steps.prepare.outputs.ready }}
+      registered: ${{ steps.prepare.outputs.registered }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.20.0
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - name: Reverify the immutable package admissions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node architecture/checks/admission-evidence/verify-repository.ts > /dev/null
+      - name: Download the qualified archives of this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_id="$TRIGGER_RUN_ID"
+          if [[ -z "$run_id" ]]; then
+            run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow package-conformance.yml --branch main \
+              --event push --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          fi
+          [[ "$run_id" =~ ^[1-9][0-9]*$ ]] || { echo "::error::no successful Package conformance push run for $GITHUB_SHA"; exit 1; }
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name qualified-extension-packages --dir "$RUNNER_TEMP/qualified"
+      - id: prepare
+        name: Select the admitted bytes and read the registry state
+        run: |
+          mkdir "$RUNNER_TEMP/npm-release"
+          node architecture/tooling/npm-release/prepare.ts "$RUNNER_TEMP/qualified" "$RUNNER_TEMP/npm-release"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/npm-release
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: prepare
+    # A manual run reconciles an owner bootstrap: it verifies and promotes
+    # versions that already exist, and uploads only absent ones.
+    if: >-
+      needs.prepare.outputs.ready == 'true' ||
+      (github.event_name == 'workflow_dispatch' && needs.prepare.outputs.registered == 'true')
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+    uses: agent-teams-ai/.github/.github/workflows/npm-publish.yml@ff94f77116923d7842a37a8004a5f4e31d65201e
+    with:
+      phase: publish
+      artifact-name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}
+      environment: npm
+
+  verify:
+    needs: [prepare, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.20.0
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/original
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}-registry
+          path: ${{ runner.temp }}/registry
+      - name: Require the complete registry receipt for the prepared bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmp "$RUNNER_TEMP/original/release.json" "$RUNNER_TEMP/registry/release.json"
+          jq -e --slurpfile manifest "$RUNNER_TEMP/original/release.json" \
+            '.complete == true and .packages == $manifest[0].packages' "$RUNNER_TEMP/registry/receipt.json" > /dev/null
+          while IFS=$'\t' read -r file; do
+            cmp "$RUNNER_TEMP/original/$file" "$RUNNER_TEMP/registry/$file"
+          done < <(jq -r '.packages[].file' "$RUNNER_TEMP/original/release.json")
+      - name: Install the released versions from npm into a clean project
+        run: |
+          mkdir "$RUNNER_TEMP/consumer-evidence"
+          node architecture/tooling/npm-release/verify-registry.ts "$RUNNER_TEMP/original/release.json" "$RUNNER_TEMP/consumer-evidence/registry-install.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}-consumers
+          path: ${{ runner.temp }}/consumer-evidence
+          if-no-files-found: ignore
+          retention-days: 30
+
+  promote:
+    needs: [prepare, verify]
+    permissions:
+      contents: read
+      actions: write
+      id-token: write
+    uses: agent-teams-ai/.github/.github/workflows/npm-publish.yml@ff94f77116923d7842a37a8004a5f4e31d65201e
+    with:
+      phase: promote
+      artifact-name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}
+      environment: npm

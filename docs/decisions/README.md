@@ -25,6 +25,7 @@ summary: Canonical index of proposed, accepted, and superseded Extension Foundat
 - [ADR-0017: Private catalog and artifact planner packages](0017-private-catalog-and-artifact-planner-packages.md)
 - [ADR-0018: Signed bounded catalog candidates](0018-signed-bounded-catalog-candidates.md)
 - [ADR-0019: Verified Wasm artifacts and finite native qualification](0019-verified-wasm-artifacts-and-finite-native-qualification.md)
+- [ADR-0020: Public npm releases of the five ordinary libraries](0020-public-npm-releases-of-the-five-ordinary-libraries.md)
 
 ## Superseded decisions
 

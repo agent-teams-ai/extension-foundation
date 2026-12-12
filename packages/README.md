@@ -15,8 +15,11 @@
 [ADR-0016](../docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
 owns the original core and node-artifact pair.
 [ADR-0017](../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md)
-adds only the two catalog packages and artifact planner. All five are private
-`0.0.0` ordinary libraries with reviewed official Foundation scaffold plans.
+adds only the two catalog packages and artifact planner. All five are `0.x`
+ordinary libraries with reviewed official Foundation scaffold plans, released to
+npm under [ADR-0020](../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md).
+Install, update, migration and the verified compatible set are in the
+[package releases guide](../docs/architecture/package-releases.md).
 The planner retains its ordinary plan plus the exact accepted build and WASM
 asset delta; it does not introduce a new generic scaffold recipe.
 
@@ -36,8 +39,9 @@ before treating a package as admitted. The
 [original pair's qualification report](../docs/research/packaged-foundation-qualification-2026-11-26.md)
 retains its historical evidence. Each package requires its own current
 authenticated admission evidence. The workflow retains the actual tested
-archives and exercises their public contracts in disposable consumers; no npm
-publication, real product integration or catalog service rollout is implied.
+archives and exercises their public contracts in disposable consumers. npm
+releases publish exactly those archives; real product integration and catalog
+service rollout are not implied.
 
 ## Authoring and qualification route
 
@@ -61,10 +65,10 @@ Copy a small contract/example as the starting point for an experiment; do not
 import qualification helpers into a production package. Product semantics,
 grants, canonical state and complete update operations keep their actual owners.
 
-### Install private archives in a disposable consumer
+### Install local archives in a disposable consumer
 
-These private `0.0.0` packages are not published npm installation coordinates.
-Pack the built packages from this repository into an existing absolute directory:
+Released versions install from npm by name. To try unreleased source changes,
+pack the built packages from this repository into an existing absolute directory:
 
 ```sh
 mkdir -p /absolute/ef-archives
@@ -75,7 +79,7 @@ pnpm --dir packages/node-catalog pack --pack-destination /absolute/ef-archives
 
 In a separate empty directory, create an ESM `package.json` with `private: true`.
 For the catalog pair, use the exact archives both as direct dependencies and as
-the Node adapter's private catalog dependency:
+the Node adapter's catalog dependency:
 
 ```json
 {
@@ -84,8 +88,8 @@ the Node adapter's private catalog dependency:
   "private": true,
   "type": "module",
   "dependencies": {
-    "@extension-foundation/catalog": "file:/absolute/ef-archives/extension-foundation-catalog-0.0.0.tgz",
-    "@extension-foundation/node-catalog": "file:/absolute/ef-archives/extension-foundation-node-catalog-0.0.0.tgz"
+    "@extension-foundation/catalog": "file:/absolute/ef-archives/extension-foundation-catalog-0.1.0.tgz",
+    "@extension-foundation/node-catalog": "file:/absolute/ef-archives/extension-foundation-node-catalog-0.1.0.tgz"
   }
 }
 ```
@@ -96,23 +100,23 @@ For this pnpm consumer, add the explicit override in `pnpm-workspace.yaml`:
 packages:
   - .
 overrides:
-  "@extension-foundation/catalog": "file:/absolute/ef-archives/extension-foundation-catalog-0.0.0.tgz"
+  "@extension-foundation/catalog": "file:/absolute/ef-archives/extension-foundation-catalog-0.1.0.tgz"
 ```
 
 Run `pnpm install` once to create that disposable consumer's lock, then
 `pnpm install --frozen-lockfile` for repeat installation. The published TUF
 dependencies still require ordinary registry access on a cold cache. The
-override prevents looking up the private catalog version in a registry; it
+override keeps the local catalog archive instead of the registry version; it
 does not bypass package integrity. Use only the public roots and the planner's
 documented asset export, never `packages/*/src` or a private `dist` import.
 The repository's automated installer additionally checks the complete locked
 dependency graph and archive integrity before execution.
 
-### Private versions and supported formats
+### Package versions and supported formats
 
-All five packages remain private `0.0.0` archives. Use the exact archive digest
-and its current source-bound evidence to identify a qualified candidate. The
-following version fields describe different boundaries:
+The five packages are `0.x` npm releases of the admitted archives. A package
+version names the code; the following version fields describe different data
+boundaries:
 
 | Boundary | Current format and limit | Compatibility action |
 | --- | --- | --- |

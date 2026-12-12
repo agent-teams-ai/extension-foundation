@@ -1,9 +1,24 @@
+import { readFileSync } from "node:fs";
 import type { SourceInputSelection } from "./contracts.ts";
 
 export const qualificationWorkflow = ".github/workflows/package-conformance.yml";
 export const qualificationJob = "package-conformance";
 export const qualificationRepository = "agent-teams-ai/extension-foundation";
 export const qualificationRepositoryId = 1333298097;
+
+/** Qualified archives and consumer peers follow each package's own reviewed manifest version. */
+export function qualifiedPackageVersion(packageRoot: `packages/${string}`): string {
+  const manifest: unknown = JSON.parse(readFileSync(new URL(`../../../${packageRoot}/package.json`, import.meta.url), "utf8"));
+  const version = typeof manifest === "object" && manifest !== null && "version" in manifest ? manifest.version : undefined;
+  if (typeof version !== "string" || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u.test(version)) {
+    throw new Error(`${packageRoot}/package.json must declare one exact release version`);
+  }
+  return version;
+}
+
+export function qualifiedArchiveName(packageRoot: `packages/${string}`): string {
+  return `extension-foundation-${packageRoot.slice("packages/".length)}-${qualifiedPackageVersion(packageRoot)}.tgz`;
+}
 
 /** Closed source roots include newly added files; generated outputs are separate artifacts. */
 export const qualificationSourceInputs: SourceInputSelection = {
@@ -25,10 +40,15 @@ export const qualificationSourceInputs: SourceInputSelection = {
     "docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md",
     "packages/README.md",
     "packages/core/package.json", "packages/core/tsconfig.json", "packages/core/README.md",
+    "packages/core/LICENSE", "packages/core/CHANGELOG.md",
     "packages/node-artifact/package.json", "packages/node-artifact/tsconfig.json", "packages/node-artifact/README.md",
+    "packages/node-artifact/LICENSE", "packages/node-artifact/CHANGELOG.md",
     "packages/catalog/package.json", "packages/catalog/tsconfig.json", "packages/catalog/README.md",
+    "packages/catalog/LICENSE", "packages/catalog/CHANGELOG.md",
     "packages/node-catalog/package.json", "packages/node-catalog/tsconfig.json", "packages/node-catalog/README.md",
+    "packages/node-catalog/LICENSE", "packages/node-catalog/CHANGELOG.md",
     "packages/artifact-planner/package.json", "packages/artifact-planner/tsconfig.json", "packages/artifact-planner/README.md",
+    "packages/artifact-planner/LICENSE", "packages/artifact-planner/CHANGELOG.md",
     "fixtures/pubgrub-wasm-spike/package.json", "fixtures/pubgrub-wasm-spike/tsconfig.json"],
 };
 
@@ -36,7 +56,7 @@ export const qualificationPackages = [
   {
     packageId: "extension.core", packageRoot: "packages/core", consumerId: "qualification.headline-and-quota",
     implementationId: "extension.core.contributions", conformanceVersion: "0.1.0",
-    artifactName: "extension-foundation-core-0.0.0.tgz", stepName: "Core conformance proof",
+    stepName: "Core conformance proof",
     conformanceInputs: { roots: ["tests/fixtures/packaged-core"], files: ["tests/packaged-core.test.ts",
       "fixtures/pubgrub-wasm-spike/ts/portable-browser.ts", "fixtures/pubgrub-wasm-spike/ts/portable-consumer.ts",
       "fixtures/pubgrub-wasm-spike/ts/browser.ts", "fixtures/pubgrub-wasm-spike/ts/qualify.ts",
@@ -45,13 +65,13 @@ export const qualificationPackages = [
   {
     packageId: "extension.node-artifact", packageRoot: "packages/node-artifact", consumerId: "qualification.signed-artifact-host",
     implementationId: "extension.node-artifact.verified-artifact", conformanceVersion: "0.1.0",
-    artifactName: "extension-foundation-node-artifact-0.0.0.tgz", stepName: "Artifact conformance proof",
+    stepName: "Artifact conformance proof",
     conformanceInputs: { roots: ["packages/node-artifact/qualification", "tests/qualification/artifact", "tests/qualification/catalog", "tests/fixtures/packaged-artifact", "fixtures/composed-review-consumer", "fixtures/extism-native-profile"], files: ["packages/README.md"] },
   },
   {
     packageId: "extension.catalog", packageRoot: "packages/catalog", consumerId: "qualification.portable-catalog",
     implementationId: "extension.catalog.catalog-resolution", conformanceVersion: "0.1.0",
-    artifactName: "extension-foundation-catalog-0.0.0.tgz", stepName: "Catalog conformance proof",
+    stepName: "Catalog conformance proof",
     conformanceInputs: { roots: ["tests/fixtures/packaged-catalog", "tests/qualification/catalog"], files: ["tests/qualification/artifact/native-tools.ts",
       "tests/fixtures/packaged-artifact/authoring-kit-profile.ts",
       "fixtures/pubgrub-wasm-spike/ts/portable-browser.ts", "fixtures/pubgrub-wasm-spike/ts/portable-consumer.ts",
@@ -61,14 +81,14 @@ export const qualificationPackages = [
   {
     packageId: "extension.node-catalog", packageRoot: "packages/node-catalog", consumerId: "qualification.strict-tuf-catalog",
     implementationId: "extension.node-catalog.verified-catalog", conformanceVersion: "0.1.0",
-    artifactName: "extension-foundation-node-catalog-0.0.0.tgz", stepName: "Node catalog conformance proof",
+    stepName: "Node catalog conformance proof",
     conformanceInputs: { roots: ["tests/fixtures/packaged-catalog", "tests/qualification/catalog"], files: ["tests/qualification/artifact/native-tools.ts",
       "tests/fixtures/packaged-artifact/authoring-kit-profile.ts"] },
   },
   {
     packageId: "extension.artifact-planner", packageRoot: "packages/artifact-planner", consumerId: "qualification.node-chromium-artifact-planner",
     implementationId: "extension.artifact-planner.artifact-planning", conformanceVersion: "0.1.0",
-    artifactName: "extension-foundation-artifact-planner-0.0.0.tgz", stepName: "Planner conformance proof",
+    stepName: "Planner conformance proof",
     conformanceInputs: { roots: ["fixtures/pubgrub-wasm-spike/ts", "packages/artifact-planner/test"],
       files: ["fixtures/pubgrub-wasm-spike/package.json", "fixtures/pubgrub-wasm-spike/tsconfig.json",
         "pnpm-lock.yaml", "pnpm-workspace.yaml"] },

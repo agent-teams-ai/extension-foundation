@@ -9,6 +9,7 @@ policies:
   reservedScopes:
     - "@agent-teams/"
   developmentOnlyPackages:
+    - "@changesets/cli"
     - "@get-modular/core"
     - "@get-modular/assembly"
     - "@get-modular/effect"

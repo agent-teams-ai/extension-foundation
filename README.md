@@ -35,10 +35,14 @@ The current implementation/adoption status remains explicit below.
 
 ## Status
 
-Five private `0.0.0` package implementations are materialized under
+Five `0.1.0` libraries are owned by
 [ADR-0016](docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
 and its scoped package-set successor
-[ADR-0017](docs/decisions/0017-private-catalog-and-artifact-planner-packages.md):
+[ADR-0017](docs/decisions/0017-private-catalog-and-artifact-planner-packages.md).
+[ADR-0020](docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
+releases them to public npm as `0.x` ordinary libraries. Install, update,
+migration, the verified compatible set and the release runbook live in
+[Package releases](docs/architecture/package-releases.md):
 
 | Package | Responsibility | Public usage and executable examples |
 | --- | --- | --- |
@@ -54,7 +58,8 @@ old-reader migration. [ADR-0019](docs/decisions/0019-verified-wasm-artifacts-and
 adds a distinct Wasm capture capability qualified through the existing finite
 Linux Extism/Wasmtime TEST executor; capture itself grants no execution authority.
 
-These remain provisional private libraries. The
+These are provisional `0.x` libraries: a minor release may break the API and
+ships a migration guide. The
 [package admission records](architecture/package-admissions) and completed
 source-bound provider checks establish each candidate's admission. The
 [2026-12-04 qualification successor](docs/research/packaged-foundation-qualification-2026-11-26.md#2026-12-04-successor-package-qualification--exact-refreshed-source)
@@ -63,7 +68,8 @@ evidence; it cannot qualify the three additional identities. Their installed
 campaigns cover strict catalog trust, the planner's actual WASM and a joined
 catalog-to-planner-to-artifact operation in disposable consumers. Ordinary-library
 admission does not admit a public plugin SPI or production Host, or prove product
-authorization or hostile-code containment. Public npm publication remains deferred.
+authorization or hostile-code containment. Public npm publication of exactly the
+admitted archives follows ADR-0020; it changes none of these limits.
 
 The R1–R6 functional qualification and protected delivery completed through
 [PR #91](https://github.com/agent-teams-ai/extension-foundation/pull/91) on main

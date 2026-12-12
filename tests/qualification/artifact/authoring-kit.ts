@@ -6,7 +6,8 @@ import { build } from "esbuild";
 import { installCatalogConsumer } from "../catalog/install-consumer.ts";
 import { adapterName, contractName, pack, writeProject, type Pnpm } from "./author-project.ts";
 import { runFile, sha256 } from "./native-tools.ts";
-import { authoringHostFile, authoringHostName, authoringKitFile, authoringKitFiles, authoringKitProfile, authoringLocalPeers, authoringRegistryPeers,
+import { qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { authoringHostFile, authoringHostName, authoringKitFile, authoringKitFiles, authoringFixturePeers, authoringFoundationPeers, authoringKitProfile, authoringRegistryPeers,
   type AuthoringKitArchive, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
 
 /** Capture compiled owner fixtures once; no producer checkout is shipped or used. */
@@ -19,7 +20,8 @@ export async function createAuthoringKit(input: {
   const { repository, temporary, pnpm } = input;
   const kit = join(temporary, "review-authoring-kit");
   const producer = join(temporary, "review-authoring-host-producer");
-  const peers: Record<string, string> = { ...authoringLocalPeers };
+  const peers: Record<string, string> = { ...authoringFixturePeers };
+  for (const name of authoringFoundationPeers) peers[name] = qualifiedPackageVersion(`packages/${name.slice("@extension-foundation/".length)}`);
   const versionOf = async (name: string) => {
     const value = JSON.parse(await readFile(join(repository, "node_modules", name, "package.json"), "utf8")) as { version: string };
     assert.match(value.version, /^\d+\.\d+\.\d+$/u);

@@ -1,13 +1,17 @@
-# Private artifact planner
+# Artifact planner
 
 `@extension-foundation/artifact-planner` turns a finite authenticated release
-snapshot into an exact artifact lock or an explicit refusal. It is an ordinary
-private `0.0.0` library under
-[ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md).
+snapshot into an exact artifact lock or an explicit refusal. It is a provisional
+`0.x` ordinary library under
+[ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md),
+published to npm under
+[ADR-0020](../../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
+(`npm install --save-exact @extension-foundation/artifact-planner@0.1.0`; see the
+[package releases guide](../../docs/architecture/package-releases.md)).
 It reuses the qualified PubGrub/WASM candidate; it introduces no second solver,
 registry, installer, grant store, GM composition graph or LMU update operation.
-Public npm publication, a stable plugin SPI and real product integration remain
-outside this package's admitted scope. Actual source-bound qualification and
+A stable plugin SPI and real product integration remain outside this package's
+admitted scope. Actual source-bound qualification and
 protected delivery status belong to the
 [plugin delivery plan](../../docs/architecture/plugin-delivery-plan.md).
 

@@ -4,6 +4,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { installCatalogConsumer } from "../catalog/install-consumer.ts";
+import { qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 
 function fields(value: unknown): ReadonlyMap<string, unknown> {
   assert.ok(value !== null && typeof value === "object" && !Array.isArray(value));
@@ -66,7 +67,8 @@ export async function installConsumer(
   for (const [name, key] of localKeys) {
     if (name === "@ef-qualification/candidate-admission") {
       const peers = ["@ef-qualification/document-review-contract", "@extension-foundation/core"];
-      assert.deepEqual(fields(packages.get(key)).get("peerDependencies"), Object.fromEntries(peers.map(peer => [peer, "0.0.0"])));
+      assert.deepEqual(fields(packages.get(key)).get("peerDependencies"), {
+        "@ef-qualification/document-review-contract": "0.0.0", "@extension-foundation/core": qualifiedPackageVersion("packages/core") });
       const dependencies = Object.fromEntries(peers.map(peer => {
         const selected = localKeys.get(peer);
         assert.ok(selected, `The outer Host must supply the exact peer archive: ${peer}`);

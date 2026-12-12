@@ -17,7 +17,7 @@
   "neutrality_claim": "Ordinary library for consumer-owned contribution contracts. Contract identity, payload meaning and trusted payload validators remain with the consuming extension-point owner. The package has no product, Get Modular, Live Module Updates, Node adapter, credential or Host policy dependency.",
   "owner_repository": "agent-teams-ai/extension-foundation",
   "package_id": "extension.core",
-  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0016, with an independent replacement or release lifecycle. Public npm publication is deferred and must reverify immutable package evidence through the applicable publication gate.",
+  "release_policy": "Pre-1.0 0.x ordinary library under ADR-0016, with an independent replacement or release lifecycle. Public npm releases under ADR-0020 publish exactly the admitted archive after reverifying this immutable package evidence; a breaking change ships as a minor release with a migration guide.",
   "semantic_classification": "ordinary-library",
   "semantic_extraction_decision": "not-applicable"
 }

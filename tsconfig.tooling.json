@@ -16,6 +16,7 @@
   "include": [
     "architecture/checks/**/*.ts",
     "architecture/checks/**/*.mts",
+    "architecture/tooling/npm-release/*.ts",
     "tests/*.ts",
     "packages/*/test/**/*.ts",
     "packages/node-artifact/qualification/**/*.ts",

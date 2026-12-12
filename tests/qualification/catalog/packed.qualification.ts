@@ -8,11 +8,12 @@ import { runFile, sha256 } from "../artifact/native-tools.ts";
 import { installCatalogConsumer } from "./install-consumer.ts";
 import { qualifyCatalogMigration } from "./migration.ts";
 import { qualifyCatalogCustody } from "./custody-qualification.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
 const names = ["catalog", "node-catalog"] as const;
-const archiveName = (name: typeof names[number]): string => "extension-foundation-" + name + "-0.0.0.tgz";
+const archiveName = (name: typeof names[number]): string => qualifiedArchiveName(`packages/${name}`);
 const object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 async function pnpm(args: readonly string[], cwd: string): Promise<void> {

@@ -1,0 +1,199 @@
+---
+id: architecture.package-releases
+type: architecture
+status: accepted
+owner: architecture
+summary: How the five Extension Foundation libraries are versioned, released to npm, installed, updated and migrated, with the verified compatible set.
+related:
+  - ADR-0020
+code_anchors:
+  - enforcement: required
+    pattern: .github/workflows/npm-release.yml
+  - enforcement: required
+    pattern: architecture/foundation/public-api-compatibility.yaml
+---
+
+# Package releases
+
+## Purpose
+
+[ADR-0020](../decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
+publishes five ordinary libraries to public npm. This page is the permanent
+guide for using and releasing them: install, update, migrate, the verified
+compatible set and the maintainer runbook.
+
+| Package | Use it for | Guide |
+| --- | --- | --- |
+| `@extension-foundation/core` | Owner-defined contribution contracts and matching | [core](../../packages/core/README.md) |
+| `@extension-foundation/node-artifact` | Digest-pinned OCI retrieval, Cosign verification, captured ESM and Wasm | [node-artifact](../../packages/node-artifact/README.md) |
+| `@extension-foundation/catalog` | Portable catalog routing, candidate windows and release selection | [catalog](../../packages/catalog/README.md) |
+| `@extension-foundation/node-catalog` | Strict TUF catalog reads for Node | [node-catalog](../../packages/node-catalog/README.md) |
+| `@extension-foundation/artifact-planner` | Exact dependency plans through the bundled WebAssembly solver | [artifact-planner](../../packages/artifact-planner/README.md) |
+
+## Boundaries
+
+These are ordinary libraries on `0.x`. They are not a public plugin SPI, a
+production extension Host, product authorization or containment. The Host keeps
+admission, effect authority, state, process lifetime and recovery. Stable
+contracts and `1.0` need a later decision.
+
+## Install
+
+The packages are ESM-only with explicit exports. Install exact versions:
+
+```sh
+npm install --save-exact @extension-foundation/core@0.1.0
+pnpm add --save-exact @extension-foundation/catalog@0.1.0 @extension-foundation/node-catalog@0.1.0
+```
+
+`node-catalog` depends on the same `catalog` version, so install them together.
+The planner ships its solver as a package export; read it explicitly:
+
+```ts
+import { readFile } from "node:fs/promises";
+import { createArtifactPlanner } from "@extension-foundation/artifact-planner";
+
+const solver = Uint8Array.from(await readFile(new URL(import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm"))));
+const planner = await createArtifactPlanner(solver);
+```
+
+Pin exact versions: on `0.x` a minor release may break the API.
+
+## Verified compatible set
+
+Only the rows below were exercised together. Anything else is not verified,
+even inside the declared engine range.
+
+| Component | Verified version | How |
+| --- | --- | --- |
+| Extension Foundation packages | `0.1.0` (all five) | Package conformance installed archives; registry install check after publication |
+| Node.js | `26.12.1` | All five packages, every packed qualification |
+| Node.js | `24.22.3` | Catalog, node-catalog, planner (Node only), node-artifact native, staging, packed and Wasm journeys, core inside the author journey |
+| Node.js, other versions in `>=24.22.3 <25 \|\| >=26.12.1 <27` | not verified | Declared engine range only |
+| Chromium | `158.0.8127.88` | Planner and the portable core and catalog browser consumer |
+| Other browsers | not verified | |
+| TypeScript (consumer type checking) | `7.0.2` | NodeNext in qualification; NodeNext and Bundler in the registry check |
+| TypeScript 5.x and 6.x | not verified | |
+| Operating system for `node-artifact` verifiers | Linux x64 | The verifier refuses other platforms |
+| Operating system for the other four packages | Linux x64 for installed archives | Package tests from source also pass on macOS 15 and Windows 2025 with Node `26.12.1`; installed archives there are not verified |
+| ORAS / Cosign for `node-artifact` | `1.4.0` / `3.1.6` | Exact executable digests; other versions are refused |
+| `semver` (planner dependency) | `7.8.5` | Exact runtime dependency |
+| `tuf-js` (node-catalog dependency) | `6.0.3` | Exact runtime dependency |
+| `es-module-lexer` (node-artifact dependency) | `3.0.5` | Exact runtime dependency |
+| `@get-modular/core`, `@get-modular/assembly` | `0.8.0` | Composed review TEST Host; EF packages do not depend on them |
+| `@get-modular/effect`, `effect` | `0.1.2`, `4.1.4` | Same TEST Host; `effect` `4.2.x` not verified |
+| `live-module-updates` | `0.2.0` retained archive (`sha256:2f1120f0...`) | Same TEST Host; this version is not on npm |
+| `live-module-updates` `0.3.x`, `0.4.x` from npm | not verified | |
+
+Last refreshed for `0.1.0` on 2026-12-13. Update this table in every release
+that changes a qualified version.
+
+## Update
+
+1. Read the package `CHANGELOG.md` for every version between yours and the
+   target. A minor version on `0.x` may contain breaking changes; each one has
+   a migration section.
+2. Update all five packages that you use to the versions released together.
+3. Run your type check and tests; the changelog names any refusal codes that
+   changed.
+
+## Migrate between versions
+
+There is nothing to migrate to `0.1.0`: no earlier version was published.
+Builds that consumed workflow-artifact `0.0.0` archives switch to the npm
+package names with the same API, plus the `ArtifactIdentityFacts` type that
+`node-artifact` now exports.
+
+Every later breaking change describes its migration in its changeset, so it
+lands in `CHANGELOG.md`. Use this template:
+
+```md
+**Breaking:** <what changed, one sentence>.
+
+Why it is better: <the problem the old form caused>.
+
+Migrate:
+
+1. <exact old call or type> becomes <exact new call or type>.
+2. <data, cache or checkpoint step, or "No stored data changes.">
+
+Refusal codes: <added, removed or renamed codes, or "unchanged">.
+```
+
+## Structure
+
+| Concern | Owner |
+| --- | --- |
+| Intended version bumps | `.changeset/*.md`, Changesets `3.2.0` |
+| Versions, changelogs, released API baselines | `pnpm release:version` only |
+| API compatibility | Foundation `package.public-api-compatibility`, [config](../../architecture/foundation/public-api-compatibility.yaml), baselines in `architecture/public-api/` |
+| Baseline and changelog edits outside a release | Refused by [release-owned-files.ts](../../architecture/checks/release-owned-files.ts) in pull-request CI |
+| Package identity (`0.x`, license, repository, engines, publishConfig) | [Topology check](../../architecture/checks/package-topology.mjs) |
+| Qualified archive bytes | Package conformance push run and [evidence policy](../../architecture/package-evidence-policy.json) |
+| Selection of the admitted bytes | [prepare.ts](../../architecture/tooling/npm-release/prepare.ts) |
+| Registry writes, readback and `latest` | The organization's reviewed `npm-publish.yml`, called by [npm-release.yml](../../.github/workflows/npm-release.yml) |
+| Clean install from npm and consumer run | [verify-registry.ts](../../architecture/tooling/npm-release/verify-registry.ts) with [registry-consumer.ts](../../architecture/tooling/npm-release/registry-consumer.ts) |
+
+## Operational implications
+
+### Release a new version
+
+1. Each change that should ship adds a changeset: `pnpm changeset`. A breaking
+   change is a `minor` bump and its text follows the migration template.
+2. A release branch runs `pnpm release:version`. It builds the packages,
+   applies the changesets, writes the changelogs and promotes the API
+   baselines. Run `pnpm foundation:check` afterwards.
+3. Push that branch. The push run of `Package conformance` qualifies the new
+   archives and its `collect-evidence` job prints one
+   `EF_COLLECTED_CONFORMANCE_V1` line per package.
+4. In a second commit, update `architecture/package-evidence-policy.json`
+   (workflow, conformance and source-input digests, archive name and SHA-256)
+   and each `architecture/package-admissions/*.json` evidence reference and
+   source revision from those lines. Open the pull request; `package-admission`
+   verifies the evidence online.
+5. After review and merge, the main push of `Package conformance` triggers
+   `npm release`. It publishes absent versions under a candidate tag, verifies
+   the registry bytes and a clean install, then promotes `latest`.
+
+### First version of a new package
+
+npm needs a package to exist before a Trusted Publisher can be configured.
+
+1. The owner creates the `extension-foundation` npm organization once.
+2. Run `npm release` manually on `main`. Its prepare job uploads the
+   `npm-release-<run>-<attempt>` artifact and stops at the bootstrap message.
+3. Download it and check the bytes: `jq -r '.packages[] | "\(.sha256)  \(.file)"' release.json | shasum -a 256 -c -`.
+4. The owner publishes each new package once from that archive, with an
+   interactive npm login, for example
+   `npm publish ./extension-foundation-catalog-0.1.0.tgz --access public --tag bootstrap --provenance=false --ignore-scripts`.
+   Publish `catalog` before `node-catalog`.
+5. For every package, configure the Trusted Publisher in its npm package settings:
+   organization `agent-teams-ai`, repository `extension-foundation`, workflow
+   `npm-release.yml`, environment `npm`, with publish and dist-tag permissions.
+6. Run `npm release` manually again. It reconciles the existing versions,
+   verifies the registry bytes and the clean install, and promotes `latest`.
+
+npm expires a new Trusted Publisher configuration that has no successful
+publication within two days. If the next release comes later, recreate the
+configuration just before it.
+
+### Failure behavior
+
+- An archive whose bytes differ from the evidence policy, or a version already
+  on npm with other bytes, stops the release before any registry write.
+- A failed upload is not retried automatically; the publisher records an upload
+  intent and refuses to replay it. Reconcile by running the workflow again on
+  the same `main` commit.
+- A consumer failure after upload leaves the version under its candidate tag,
+  without `latest`. Fix forward with a new patch version; npm versions are
+  immutable.
+
+## Related decisions
+
+- [ADR-0020](../decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
+  selects public npm releases and this mechanism.
+- [ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
+  and [ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md)
+  own the packages and their admission evidence.
+- [OD-003](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md)
+  keeps the public plugin SPI and production Host choices open.

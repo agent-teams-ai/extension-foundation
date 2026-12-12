@@ -16,6 +16,7 @@ import { qualifyElectronHost } from "./electron-host.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
 import { installedNativeFailureDiagnostic } from "./native-failure-report.ts";
 import { publicationSource as source } from "./publication-source.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
@@ -65,7 +66,7 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
     assert.ok(object(manifest) && typeof manifest.packageManager === "string");
     const active = await runFile("pnpm", ["--version"], { cwd: temporary, timeout: 30_000 });
     assert.equal(`pnpm@${active.stdout.trim()}`, manifest.packageManager);
-    await copyFile(inputArchive, join(archives, "extension-foundation-node-artifact-0.0.0.tgz"), constants.COPYFILE_EXCL);
+    await copyFile(inputArchive, join(archives, qualifiedArchiveName("packages/node-artifact")), constants.COPYFILE_EXCL);
   }
   const names = (await readdir(archives)).filter(name => name.endsWith(".tgz"));
   assert.equal(names.length, 1);
@@ -235,7 +236,7 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
     const desktop = await qualifyElectronHost(repository, temporary, directory, registry, tools, source);
     context.diagnostic(`Electron installed artifact consumer ${JSON.stringify(desktop)}`);
   }
-  const retainedCore = inputArchive === undefined ? undefined : join(dirname(inputArchive), "extension-foundation-core-0.0.0.tgz");
+  const retainedCore = inputArchive === undefined ? undefined : join(dirname(inputArchive), qualifiedArchiveName("packages/core"));
   const authorJourney = await qualifyIndependentAuthor(repository, temporary, registry, pnpm, archive, types.version, tools, retainedCore);
   context.diagnostic(`independent Configure + Add TEST author journey ${JSON.stringify(authorJourney)}`);
   await registry.close();
@@ -243,7 +244,7 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   if (env.EF_QUALIFICATION_ARTIFACT_DIR !== undefined) {
     assert.ok(isAbsolute(env.EF_QUALIFICATION_ARTIFACT_DIR));
     await mkdir(env.EF_QUALIFICATION_ARTIFACT_DIR, { recursive: true });
-    await copyFile(archive, join(env.EF_QUALIFICATION_ARTIFACT_DIR, "extension-foundation-node-artifact-0.0.0.tgz"), constants.COPYFILE_EXCL);
+    await copyFile(archive, join(env.EF_QUALIFICATION_ARTIFACT_DIR, qualifiedArchiveName("packages/node-artifact")), constants.COPYFILE_EXCL);
   }
   context.diagnostic(`captured-content transfer ${JSON.stringify(transfer)}`);
   context.diagnostic(`node-artifact archive ${archiveDigest}; TypeScript ${metadata.version}; ORAS ${releases.oras.version}; Cosign ${releases.cosign.version}; Distribution ${releases.registry.version}; ${failures.length} genuine signed/transport rejection cases passed`);

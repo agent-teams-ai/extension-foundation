@@ -11,6 +11,7 @@ import { artifactEnvironment } from "./artifact-publication.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
 import { publicationSource } from "./publication-source.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -62,7 +63,7 @@ test("real registry roundtrip through a cold-installed public artifact package",
     await pnpm(["--dir", "packages/node-artifact", "pack", "--pack-destination", archives], repository);
   } else {
     assert.ok(isAbsolute(env.EF_QUALIFICATION_INPUT_ARCHIVE));
-    await copyFile(env.EF_QUALIFICATION_INPUT_ARCHIVE, join(archives, "extension-foundation-node-artifact-0.0.0.tgz"), constants.COPYFILE_EXCL);
+    await copyFile(env.EF_QUALIFICATION_INPUT_ARCHIVE, join(archives, qualifiedArchiveName("packages/node-artifact")), constants.COPYFILE_EXCL);
   }
   const names = (await readdir(archives)).filter(name => name.endsWith(".tgz"));
   assert.equal(names.length, 1);
