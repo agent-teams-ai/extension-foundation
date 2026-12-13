@@ -127,7 +127,7 @@ export async function runProjectReview(directory: string, requests: ProjectReque
       .catch((error: unknown) => {
         // Report only the known harness location; captured output, paths and candidate diagnostics stay private.
         const location = error instanceof Error && "stderr" in error && typeof error.stderr === "string"
-          ? /at observeProjectReview \([^\r\n]*\/qualification\/project-consumer\.js:(\d{1,5}):\d+\)/u.exec(error.stderr) : null;
+          ? /(?:^|\n)[ \t]*at (?:async )?(?:observeProjectReview|observeSharedDependencyUpdate|observeMultiLifecycle|selectMultiProjectCandidates) \([^\r\n]*\/qualification\/project-consumer\.js:(\d{1,5}):\d+\)\r?$/mu.exec(error.stderr) : null;
         if (location !== null) throw new Error("project-review-consumer-failed-at-line-" + location[1], { cause: error });
         throw error;
       });

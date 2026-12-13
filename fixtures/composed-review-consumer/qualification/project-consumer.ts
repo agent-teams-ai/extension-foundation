@@ -216,7 +216,17 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
   const quotaOwner = createProjectAuthority(previous.quota);
   const reviews = new Map([[previous.review.candidate.description.generationId, previous.review]]);
   const quotas = new Map([[previous.quota.candidate.description.generationId, previous.quota]]);
-  const reviewPorts = createProjectReviewPorts(description => reviews.get(description.generationId), reviewOwner,
+  // Observe the actual owner receiver, not an optional counter inside plugin code.
+  // A stale invocation can finish successfully while its effect is denied.
+  let receiverCalls = 0;
+  const reviewReceiver = { isCurrent: reviewOwner.isCurrent,
+    receive: (candidate: CandidateDescription, finding: string) => {
+      receiverCalls++;
+      const accepted = reviewOwner.receive(candidate, finding);
+      if (accepted) reviewObservations.effects++;
+      return accepted;
+    } };
+  const reviewPorts = createProjectReviewPorts(description => reviews.get(description.generationId), reviewReceiver,
     { ...environment, budget, records: reviewRecords, observations: reviewObservations, beforeInvoke: barriers.beforeInvoke });
   const quotaPorts = createProjectQuotaPorts(description => quotas.get(description.generationId), quotaOwner,
     { ...environment, budget, records: quotaRecords, observations: quotaObservations, beforeInvoke: barriers.beforeInvoke });
@@ -245,7 +255,9 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
     assert.deepEqual(reviewOwner.authority.read(), oldReviewHead);
     assert.deepEqual(quotaOwner.authority.read(), oldQuotaHead);
     assert.equal(reviewRecords.length, 1); assert.equal(quotaRecords.length, 1);
-    assert.equal(reviewObservations.evaluations, 1); assert.equal(quotaObservations.evaluations, 1);
+    assert.deepEqual(reviewObservations, { evaluations: 1, effects: 0 });
+    assert.deepEqual(quotaObservations, { evaluations: 1, effects: 0 });
+    assert.equal(receiverCalls, 0);
     assert.equal(selected.review.plan, selected.plan);
     assert.equal(selected.quota.plan, selected.plan);
     assert.deepEqual(selected.plan.entries.map(value => value.digest).sort(), [next.base.digest, next.review.digest, next.quota.digest].sort());
@@ -281,6 +293,7 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
     // serve retained qualified closures during a sequential transition.
     assert.deepEqual(quotaOwner.authority.read(), oldQuotaHead);
     returned(await review.invoke({ title: "1234567", publish: true }), "shared-review-C", "Title length 7 exceeds 6", true);
+    assert.equal(receiverCalls, 1); assert.equal(reviewObservations.effects, 1);
     assert.deepEqual(await quota.invoke({ queue: "review", occupied: 7 }), oldQuotaResult);
 
     quotaOwner.setDesired(selected.quota);
@@ -313,6 +326,7 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
     await closedFiles([reviewRecords[0]!, quotaRecords[0]!]);
     assert.equal(budget.observed.held, 2);
     assert.deepEqual(reviewOwner.findings(), ["Title length 7 exceeds 6"]);
+    assert.equal(receiverCalls, 2);
     assert.deepEqual(reviewObservations, { evaluations: 2, effects: 1 });
     assert.deepEqual(quotaObservations, { evaluations: 2, effects: 0 });
     assert.equal((await reviewHost.close()).complete, true);
@@ -326,7 +340,8 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
       refusals: ["incompatible-version-ranges", "signed-wrong-base-digest"], captures,
       receipts: { review: reviewPublication.receipt, quota: quotaPublication.receipt },
       bothClosuresChanged: true, independentPublication: true, retainedReview: true, retainedQuota: true,
-      staleEffectDenied: true, inertBaseNotEvaluated: true, evaluations: evaluated, peakOwned: 4, released: 4 };
+      staleEffectDenied: true, receiverCalls, acceptedEffects: reviewObservations.effects,
+      inertBaseNotEvaluated: true, evaluations: evaluated, peakOwned: 4, released: 4 };
   } finally {
     barriers.releaseAll();
     await Promise.allSettled(pending);
