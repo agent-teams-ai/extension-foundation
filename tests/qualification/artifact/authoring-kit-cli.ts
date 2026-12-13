@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { arch, argv, execPath, platform } from "node:process";
 import { fileURLToPath } from "node:url";
 import { authorName, contractName } from "./author-project.ts";
-import { buildExternalAuthor } from "./external-author-source.ts";
+import { buildExternalAuthor, npmAuthorProfile } from "./external-author-source.ts";
 import { AuthoringRefusal, authoringAction, type AuthoringRefusalReason } from "./authoring-refusal.ts";
 import { createRegistryFixture } from "./registry-fixture.ts";
 import { runFile, runNativeFile, selectedTools, sha256 } from "./native-tools.ts";
@@ -16,23 +16,27 @@ import { reviewCaseNames } from "../../fixtures/packaged-artifact/review-conform
 import { authoringHostName, authoringKitFiles, authoringKitProfile, authoringLocalPeers, type AuthoringKitArchive, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const usage = "node review-author.mjs --source <project/src> --output <new-result-directory> --tools <native-tools-directory>";
+const usage = "node review-author.mjs --source <project/src> --output <new-result-directory> --tools <native-tools-directory> [--dependency-profile strip-ansi-v1]";
 
 function options() {
   const args = argv.slice(2);
   if (args.length === 1 && args[0] === "--help") {
     console.log(usage + "\nStrict installed-contract check, local TypeScript bundle, pack, signed install, live replacement and orderly restart.\n" +
-      "Use a source folder with index.ts and local .ts helpers (32 files / 512 KiB). User package/build scripts and third-party runtime imports are not used.");
+      "Use a source folder with index.ts and local .ts helpers (32 files / 512 KiB). User package/build scripts are not used. Select the explicit strip-ansi-v1 dependency profile for its reviewed npm closure.");
     return undefined;
   }
-  if (args.length !== 6) throw new AuthoringRefusal("usage");
+  if (args.length !== 6 && args.length !== 8) throw new AuthoringRefusal("usage");
   const values = new Map<string, string>();
   for (let i = 0; i < args.length; i += 2) {
     const key = args[i]!;
-    if (!["--source", "--output", "--tools"].includes(key) || values.has(key)) throw new AuthoringRefusal("usage");
-    values.set(key, resolve(args[i + 1]!));
+    if (!["--source", "--output", "--tools", "--dependency-profile"].includes(key) || values.has(key)) throw new AuthoringRefusal("usage");
+    values.set(key, key === "--dependency-profile" ? args[i + 1]! : resolve(args[i + 1]!));
   }
-  return { source: values.get("--source")!, output: values.get("--output")!, tools: values.get("--tools")! };
+  const profile = values.get("--dependency-profile");
+  if (!values.has("--source") || !values.has("--output") || !values.has("--tools") ||
+      profile !== undefined && profile !== npmAuthorProfile) throw new AuthoringRefusal("usage");
+  return { source: values.get("--source")!, output: values.get("--output")!, tools: values.get("--tools")!,
+    ...(profile === undefined ? {} : { dependencyProfile: npmAuthorProfile }) };
 }
 
 async function readHostResult(path: string) {
@@ -110,7 +114,8 @@ async function main() {
     };
     phase = "compile-and-pack";
     const author = await buildExternalAuthor({ source, project: join(work, "author"), destination: join(work, "author-archives"),
-      compiler, contractArchive: archives.get(contractName)!, declarations, pnpm });
+      compiler, contractArchive: archives.get(contractName)!, declarations, pnpm,
+      ...(request.dependencyProfile === undefined ? {} : { dependencyProfile: request.dependencyProfile }) });
     const initialSource = (await runNativeFile("tar", ["-xOzf", archives.get(authorName)!, "package/output/index.js"],
       { encoding: "buffer", timeout: 30_000, maxBuffer: 4 * 1024 * 1024 })).stdout;
     assert.notDeepEqual(initialSource, author.source, "The selected replacement profile needs distinct executable bytes");
@@ -189,7 +194,8 @@ async function main() {
     const evidence = { status: "passed", profile: authoringKitProfile, kitManifest: sha256(kitBytes), toolchain: { ...kit.toolchain, node: process.version },
       source: author.capture, compilerConfiguration: author.compilerConfiguration, compilerInputs: author.compilerInputs,
       project: { profile: project.facts.profile, lmu: project.facts.lmu, lock: project.facts.lock, sources: project.facts.sources, journey: projectJourney },
-      bundleInputs: author.bundleInputs, declarations: kit.declarations, archive: author.archiveDigest,
+      bundleInputs: author.bundleInputs, ...(author.dependencies === undefined ? {} : { dependencies: author.dependencies }),
+      declarations: kit.declarations, archive: author.archiveDigest,
       executable: author.executable, signedArtifact: replacement.digest, installed, restart };
     phase = "cleanup";
     await registry.close();

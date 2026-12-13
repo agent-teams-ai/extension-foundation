@@ -1,22 +1,25 @@
 import { createUpdateRuntime, type CleanupReport, type CloseSnapshot, type CompatibilityPort, type PreparationPort,
   type UpdateAuthority, type UpdateLimits, type UpdateRuntime } from "live-module-updates";
 import { captureProjectCandidate } from "./project-authority.js";
-import type { ProjectSelection } from "./project-contracts.js";
+import type { ProjectAuthoritySelection, ProjectQuotaInvocation, ProjectQuotaResult, ProjectQuotaSelection, ProjectSelection } from "./project-contracts.js";
 import type { ReviewInvocation, ReviewInvocationResult } from "./review-custody.js";
 
 export type ProjectReviewRuntime = UpdateRuntime<readonly [ReviewInvocation], ReviewInvocationResult>;
+export type ProjectQuotaRuntime = UpdateRuntime<readonly [ProjectQuotaInvocation], ProjectQuotaResult>;
 
 /**
  * Project startup owns the initial custody before its first await. Successful
  * construction transfers it to LMU; failure leaves the original close reachable.
  */
-export function createProjectReviewHost(input: {
-  readonly initial: ProjectSelection;
+interface ProjectHostInput<Args extends readonly unknown[], Result> {
+  readonly initial: ProjectAuthoritySelection;
   readonly authority: UpdateAuthority;
   readonly compatibility: CompatibilityPort;
-  readonly preparation: PreparationPort<readonly [ReviewInvocation], ReviewInvocationResult>;
+  readonly preparation: PreparationPort<Args, Result>;
   readonly limits?: UpdateLimits;
-}) {
+}
+
+function createProjectHost<Args extends readonly unknown[], Result>(input: ProjectHostInput<Args, Result>, initialAttemptId: string) {
   const initial = captureProjectCandidate(input.initial.candidate.description);
   const domainId = input.initial.installation.domainId;
   const authority: UpdateAuthority = Object.freeze({ read: input.authority.read.bind(input.authority),
@@ -24,8 +27,8 @@ export function createProjectReviewHost(input: {
   const compatibility: CompatibilityPort = Object.freeze({ check: input.compatibility.check.bind(input.compatibility) });
   const preparation = Object.freeze({ open: input.preparation.open.bind(input.preparation) });
   const limits = Object.freeze({ ...(input.limits ?? { maxAttempts: 16, maxCandidates: 1, maxRetainedPredecessors: 1, maxActiveWork: 4 }) });
-  let runtime: ProjectReviewRuntime | undefined;
-  let starting: Promise<ProjectReviewRuntime> | undefined;
+  let runtime: UpdateRuntime<Args, Result> | undefined;
+  let starting: Promise<UpdateRuntime<Args, Result>> | undefined;
   let releaseInitial: (() => Promise<CleanupReport>) | undefined;
   let originalCleanup: Promise<CleanupReport> | undefined;
   let stopped = false;
@@ -35,7 +38,7 @@ export function createProjectReviewHost(input: {
     originalCleanup ??= Promise.resolve().then(releaseInitial);
     return originalCleanup;
   };
-  const bootstrap = async (): Promise<ProjectReviewRuntime> => {
+  const bootstrap = async (): Promise<UpdateRuntime<Args, Result>> => {
     let transferred = false;
     try {
       const observed = authority.read();
@@ -49,14 +52,14 @@ export function createProjectReviewHost(input: {
         if (result.status !== "compatible") throw new Error("initial-project-incompatible", { cause: result });
       };
       requireCompatible();
-      const custody = preparation.open({ domainId, request: { attemptId: "initial-project-review", candidate: initial }, baseline });
+      const custody = preparation.open({ domainId, request: { attemptId: initialAttemptId, candidate: initial }, baseline });
       const prepare = custody.prepare.bind(custody);
       releaseInitial = custody.close.bind(custody);
       // Retain the original owner before executing any acquisition or awaiting readiness.
       if (stopped) throw new Error("project-bootstrap-closed");
       const prepared = await prepare();
       requireCompatible();
-      const created = createUpdateRuntime<readonly [ReviewInvocation], ReviewInvocationResult>({ domainId, authority, compatibility, preparation,
+      const created = createUpdateRuntime<Args, Result>({ domainId, authority, compatibility, preparation,
         initial: { candidate: initial, invoke: prepared.invoke.bind(prepared), release: releaseInitial }, limits });
       runtime = created;
       transferred = true;
@@ -69,10 +72,10 @@ export function createProjectReviewHost(input: {
     }
   };
   return Object.freeze({
-    start: (): Promise<ProjectReviewRuntime> => {
+    start: (): Promise<UpdateRuntime<Args, Result>> => {
       if (starting !== undefined) return starting;
       if (stopped) return Promise.reject(new Error("project-host-closed"));
-      const pending = Promise.withResolvers<ProjectReviewRuntime>();
+      const pending = Promise.withResolvers<UpdateRuntime<Args, Result>>();
       starting = pending.promise;
       void bootstrap().then(pending.resolve, pending.reject);
       return starting;
@@ -86,4 +89,16 @@ export function createProjectReviewHost(input: {
     /** Startup failure cleanup only. After transfer, LMU owns and reports the initial generation's cleanup. */
     initialCleanup: (): Promise<CleanupReport> | undefined => originalCleanup,
   });
+}
+
+/** Two literal facades share startup ownership, not their semantic operations or heads. */
+export function createProjectReviewHost(input: ProjectHostInput<readonly [ReviewInvocation], ReviewInvocationResult> & {
+  readonly initial: ProjectSelection;
+}) {
+  return createProjectHost(input, "initial-project-review");
+}
+export function createProjectQuotaHost(input: ProjectHostInput<readonly [ProjectQuotaInvocation], ProjectQuotaResult> & {
+  readonly initial: ProjectQuotaSelection;
+}) {
+  return createProjectHost(input, "initial-project-quota");
 }

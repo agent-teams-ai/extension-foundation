@@ -1,6 +1,6 @@
 import { matchPointContributions, type OwnerExtensionPoint } from "@extension-foundation/core";
 import type { VerifiedNodeArtifact } from "@extension-foundation/node-artifact";
-import type { ProjectReviewCandidate } from "./project-contracts.js";
+import type { ProjectQuotaCandidate, ProjectReviewCandidate } from "./project-contracts.js";
 import { quotaSettings, reviewSettings, type QuotaSettings, type ReviewSettings } from "./project-review-contract.js";
 
 const reviewPoint = {
@@ -17,6 +17,8 @@ const points = [reviewPoint, quotaPoint] as const;
 export const projectReviewExtensions = Object.freeze(points.flatMap(point => point.contracts.map(contract => Object.freeze({
   point: point.id, revision: point.revision, operation: contract.operation,
 }))));
+export const projectReviewOnlyExtensions = Object.freeze(projectReviewExtensions.filter(value => value.point === reviewPoint.id));
+export const projectQuotaExtensions = Object.freeze(projectReviewExtensions.filter(value => value.point === quotaPoint.id));
 
 /** One bounded owner carrier. Only EF performs contribution compatibility and payload admission. */
 export function readProjectReviewMetadata(artifact: VerifiedNodeArtifact, pluginId: string) {
@@ -38,18 +40,32 @@ export function readProjectReviewMetadata(artifact: VerifiedNodeArtifact, plugin
 
 export function projectReviewConfiguration(candidate: ProjectReviewCandidate): ReviewSettings {
   const contributions: unknown = JSON.parse(candidate.encodedContributions);
-  const admitted = matchPointContributions(contributions, points);
+  const reviewOnly = candidate.contributionProfile === "review-only";
+  const admitted = matchPointContributions(contributions, reviewOnly ? [reviewPoint] : points);
   if (!admitted.ok) throw new Error("project-contribution-refused:" + admitted.reason);
   const rule = admitted.selected.find(value => value.id === "document/title-length");
   const quota = admitted.selected.find(value => value.id === "account/review-budget");
-  if (admitted.selected.length !== 2 || rule === undefined || quota === undefined ||
-      !rule.required || !quota.required || rule.operation !== "add" || quota.operation !== "add" ||
-      rule.extensionPoint.id !== "document/review" || quota.extensionPoint.id !== "scheduler/admission" ||
-      !reviewSettings(rule.payload) || !quotaSettings(quota.payload)) {
+  if (admitted.selected.length !== (reviewOnly ? 1 : 2) || rule === undefined ||
+      !rule.required || rule.operation !== "add" || rule.extensionPoint.id !== "document/review" ||
+      !reviewSettings(rule.payload) ||
+      (reviewOnly ? !Array.isArray(contributions) || contributions.length !== 1 : quota === undefined ||
+        !quota.required || quota.operation !== "add" || quota.extensionPoint.id !== "scheduler/admission" || !quotaSettings(quota.payload))) {
     throw new Error("unsupported-project-review-profile");
   }
   if (candidate.configuredSettings !== undefined && !reviewSettings(candidate.configuredSettings)) {
     throw new Error("invalid-project-review-configuration");
   }
   return candidate.configuredSettings ?? rule.payload;
+}
+
+/** The quota domain owns its own semantic declaration, not a Review capability or effect grant. */
+export function projectQuotaConfiguration(candidate: ProjectQuotaCandidate): QuotaSettings {
+  const contributions: unknown = JSON.parse(candidate.encodedContributions);
+  const admitted = matchPointContributions(contributions, [quotaPoint]);
+  if (!admitted.ok) throw new Error("project-contribution-refused:" + admitted.reason);
+  const quota = admitted.selected[0];
+  if (!Array.isArray(contributions) || contributions.length !== 1 || admitted.selected.length !== 1 ||
+      quota === undefined || quota.id !== "account/review-budget" || !quota.required || quota.operation !== "add" ||
+      quota.extensionPoint.id !== quotaPoint.id || !quotaSettings(quota.payload)) throw new Error("unsupported-project-quota-profile");
+  return quota.payload;
 }

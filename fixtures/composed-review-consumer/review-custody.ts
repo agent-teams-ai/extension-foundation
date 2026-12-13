@@ -6,12 +6,13 @@ import { createNativeReviewCustody, type NativeReviewCustody } from "./native-re
 export interface ReviewInvocation { readonly title: string; readonly publish?: boolean }
 export interface ReviewInvocationResult { readonly finding: string | null; readonly published: boolean }
 type ReviewService = { readonly review: (command: ReviewInvocation) => Effect.Effect<ReviewInvocationResult, Error> };
-type Generation = PreparedGeneration<readonly [ReviewInvocation], ReviewInvocationResult>;
-
-/** The existing Review-to-Effect custody bridge; LMU remains the complete update owner. */
-export function openReviewCustody<R>(description: CandidateDescription, roots: Context.Service<R, ReviewService>,
-  assemble: (nativeCustody: NativeReviewCustody) => Promise<Layer.Layer<R, unknown, never>>
-): PreparationCustody<readonly [ReviewInvocation], ReviewInvocationResult> {
+/** Shared by the two literal owner graphs; LMU remains the complete update owner. */
+export function openProjectEffectCustody<R, S, Command, Result>(description: CandidateDescription, roots: Context.Service<R, S>,
+  assemble: (nativeCustody: NativeReviewCustody) => Promise<Layer.Layer<R, unknown, never>>,
+  capture: (this: void, command: Command) => Command,
+  run: (this: void, service: S, command: Command) => Effect.Effect<Result, Error>,
+): PreparationCustody<readonly [Command], Result> {
+  type Generation = PreparedGeneration<readonly [Command], Result>;
   const generationId = description.generationId;
   const nativeCustody = createNativeReviewCustody(true);
   let owner: ManagedRuntime.ManagedRuntime<R, unknown> | undefined;
@@ -28,10 +29,8 @@ export function openReviewCustody<R>(description: CandidateDescription, roots: C
       const service = await native.runPromise(roots);
       return { invoke: (context, command) => {
         if (context.generationId !== generationId) throw new Error("wrong-review-generation");
-        // Capture only this facade's known flat DTO before the first suspension.
-        const { title, publish } = command;
-        const captured: ReviewInvocation = Object.freeze(publish === undefined ? { title } : { title, publish });
-        return native.runPromise(service.review(captured));
+        // Each semantic owner captures its own known flat DTO before suspension.
+        return native.runPromise(run(service, capture(command)));
       } };
     })();
     return preparation;
@@ -52,4 +51,14 @@ export function openReviewCustody<R>(description: CandidateDescription, roots: C
     return originalClose;
   };
   return { prepare, close };
+}
+
+/** Preserve the Review facade and its exact argument ownership. */
+export function openReviewCustody<R>(description: CandidateDescription, roots: Context.Service<R, ReviewService>,
+  assemble: (nativeCustody: NativeReviewCustody) => Promise<Layer.Layer<R, unknown, never>>,
+): PreparationCustody<readonly [ReviewInvocation], ReviewInvocationResult> {
+  return openProjectEffectCustody(description, roots, assemble, (command: ReviewInvocation) => {
+    const { title, publish } = command;
+    return Object.freeze(publish === undefined ? { title } : { title, publish });
+  }, (service, command) => service.review(command));
 }
