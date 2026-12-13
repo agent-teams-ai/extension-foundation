@@ -224,7 +224,21 @@ export async function selectMultiProjectCandidates(input: ProjectReviewInputs,
   assert.deepEqual(multiB.plan.entries.map(entry => entry.digest).sort(),
     [input.base.digest, input.multi.replacement.digest, input.multi.quota.digest].sort());
   assert.deepEqual(multiB.plan.delta, [{ id: multiReplacement.id, action: "replace" }]);
-  return { multiA, multiB, measuredA, measuredB };
+  // Re-plan the exact earlier signed artifact against B's lock; never resurrect A's generation identity.
+  const selectRollback = async () => {
+    const rollback = (await observeSelection(multiRequest(multiInitial, {
+      desiredRevision: "project/rollback-3", configurationRevision: "project/rollback-config-3", review: { limit: 80 },
+    }, "multi-rollback-A", multiB.review))).selected;
+    assert.deepEqual(rollback.plan.entries, multiA.plan.entries);
+    assert.deepEqual(rollback.plan.delta, [{ id: multiInitial.id, action: "replace" }]);
+    assert.equal(rollback.review.candidate.artifact.facts.digest, multiA.review.candidate.artifact.facts.digest);
+    assert.notEqual(rollback.review.candidate.description.generationId, multiA.review.candidate.description.generationId);
+    assert.notEqual(rollback.review.candidate.description.closureId, multiA.review.candidate.description.closureId);
+    assert.equal(rollback.quota.candidate.description.closureId, multiB.quota.candidate.description.closureId);
+    assert.equal(rollback.quota.candidate.description.generationId, multiB.quota.candidate.description.generationId);
+    return rollback.review;
+  };
+  return { multiA, multiB, measuredA, measuredB, selectRollback };
 }
 
 /** Assertions stay outside editable project source; all mechanisms use its ordinary installed imports. */
