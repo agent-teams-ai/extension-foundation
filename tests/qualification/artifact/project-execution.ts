@@ -116,7 +116,12 @@ export async function runProjectReview(directory: string, requests: ProjectReque
     assert.ok(evidence !== null && typeof evidence === "object" && "pid" in evidence && "observed" in evidence);
     assert.ok(typeof evidence.pid === "number" && Number.isSafeInteger(evidence.pid) && evidence.pid > 0);
     assert.deepEqual(await readdir(stagingRoot), [], "The actual project drains every captured native artifact staging directory");
-    return { ...evidence, compilerInputs: files.filter(file => !file.includes(sep + "node_modules" + sep)).map(file => file.slice(directory.length + 1)) };
+    const editableSources = files.filter(file => file.startsWith(join(directory, "src") + sep) && file.endsWith(".ts"));
+    const editableNonblankLines = (await Promise.all(editableSources.map(file => readFile(file, "utf8"))))
+      .reduce((total, source) => total + source.split(/\r?\n/u).filter(line => line.trim().length > 0).length, 0);
+    return { ...evidence, compilerInputs: files.filter(file => !file.includes(sep + "node_modules" + sep)).map(file => file.slice(directory.length + 1)),
+      developerEvidence: { editableFiles: editableSources.length, editableNonblankLines, strictInstalledDeclarations: true,
+        generatedSourcePacket: true, humanTimeToFirstPluginMeasured: false } };
   } finally { await rm(inputPath); }
 }
 

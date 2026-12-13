@@ -707,6 +707,19 @@ observations. For large catalogues, measure metadata independently of signed
 window eligibility. Compare full recomputation before any caching or index
 optimization. No unsupported scale claim or arbitrary performance gate.
 
+The additional installed planner measurement selects 10, 50 and 100 explicit
+synthetic roots with one shared required artifact, exact prior lock, and a
+single authorized replacement. It checks deterministic input permutation,
+unchanged sibling digests, conflicting shared version refusal, and the
+65,536-byte/128-candidate envelope without relaxing it to obtain a passing
+large row. Five samples per scenario record the actual WASM call count,
+turns, elapsed times, median, p95 and memory. The 100-root row may exceed the
+encoded input budget; if so the required result is a byte-budget refusal
+before WASM, not a larger advertised supported window. These are metadata
+and planner measurements, not counts of independently executing signed
+plugins. The existing native two-domain, LMU graph and 10/100/1,000 candidate
+measurements retain their separate meanings.
+
 **Exit:** reproducible report with machine/profile and measured limits; correct
 behavior or typed bounded refusal, no silent partial result. Optimize only a
 measured bottleneck in its existing owner, with before/after comparable
@@ -730,6 +743,12 @@ owner-local helper; keep the ordinary pure author path free of infrastructure.
 A new production package requires its actual admission and a concrete repeated
 mechanism, not this estimate. Check guide with source-hidden cold consumer;
 a real human usability study remains a separate measured claim.
+
+The cold source packet also records its actual editable file count and
+nonblank source lines from the strict compiler input list. It does not infer
+human development time from build duration. Keep the installed author,
+ordinary project and optional durable project reports separate and use the
+existing guides for explicit steps and diagnostic outcomes.
 
 **Exit:** second independently wired consumer, no private imports or duplicated
 authority, usable documented errors and exact passing cold route.
