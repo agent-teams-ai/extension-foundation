@@ -404,6 +404,63 @@ archives and accepted ADRs. A stronger future state, stream, isolation, UI or
 publication profile keeps its own owner and qualification rather than becoming
 an implicit promise of this change.
 
+### Observed pre-adoption qualification, 2026-12-13
+
+The first delivery, [PR #99](https://github.com/agent-teams-ai/extension-foundation/pull/99),
+is merged at `4e094b3437f9c585a8447b9b43cb8974374570f9`. The second delivery,
+[PR #100](https://github.com/agent-teams-ai/extension-foundation/pull/100), has a successful
+[source qualification](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49118905481)
+on `5594b6e95d535665d2d2d4fefbdbed660887e987`, before final integration
+checks and merge. The retained
+[artifact archive](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49118905481/artifacts/16677714484)
+has SHA-256 `a7694df6f11c75f13ccb74bf55c548e0d8a7c1bfa547289a0521a9964a66efc4`.
+All five package archive digests match the previous admitted cohort. The
+collector produced five receipts over the same source-input digest
+`0c3eb6ccd4fd6f5f28d4e662b4c20af3286156be4c5d97acb53725fd4ec7d0ec`.
+The standalone admission job on the producer push is intentionally skipped;
+the final PR and main CI must verify the refreshed admissions.
+
+| Lane | Observed installed evidence and limit |
+| --- | --- |
+| P0.1 composition | One exact signed plan, two independent executable domains, shared inert dependency; held Review A survives replacement by B, Quota is unaffected, removal and native cleanup observed. |
+| P0.2 compatibility | Retained historical 900-byte author executable and old declarations are used without source recompilation; the exact bytes are signed again by the disposable fixture publisher, not claimed to carry their original OCI signature. |
+| P0.3 authoring | External author compiles, bundles and executes the opt-in locked pure-JS dependency profile, with exact integrity, license evidence and rejection controls. No general dependency admission or sandbox guarantee. |
+| P1.4 reconstruction | Actual PostgreSQL 19.0 and process locking, using the existing LMU PostgreSQL owner and exact unpatched MikroORM peer closure. Six distinct processes per Node runtime; original committed and rejected receipts survive restart, stale basis and missing exact candidate are refused, disabled reconstruction evaluates nothing, six owned resources released once, borrowed data retained. |
+| P1.5 scale | Real installed WASM planner, five repetitions per scenario, deterministic shared requirements and exact replacement delta. 10 and 50 roots pass; the 100-root input exceeds the existing byte limit and refuses before WASM. |
+| P1.6 integration | Editable source packet: 11 TypeScript files and 1,011 nonblank lines; independent strict compilation and diagnostics on the exact installed cohort. Human time to first plugin was not measured. |
+
+The durable report and its Node 24 repeat retain the same frozen dependency
+lock. Node 26.12.1 and Node 24.22.3 each execute all six process phases.
+The missing-candidate and disabled phases have zero evaluations and zero
+owned releases; the other phases show the actual acquisitions and releases.
+The PostgreSQL fixture is separate from the ordinary project packet and is
+not a new product store or production database requirement.
+
+Initial and single-root replacement median planning times (milliseconds,
+five samples, shared Linux runner) were:
+
+| Runtime | 10 roots initial / replacement | 50 roots initial / replacement |
+| --- | ---: | ---: |
+| Node 26.12.1 | 0.332 / 0.344 | 1.493 / 1.294 |
+| Node 24.22.3 | 0.346 / 0.353 | 1.671 / 1.379 |
+| Chromium 158 | 0.375 / 0.350 | 1.415 / 2.025 |
+
+The 100-root initial request is 67,252 bytes; replacement is 82,111 bytes.
+Both exceed 65,536 bytes and return the budget refusal with zero WASM calls.
+The observed 50-root initial / replacement inputs are 35,002 / 42,561 bytes.
+These are synthetic metadata planning measurements, not 50 simultaneously
+executing plugins or a production throughput promise. The real two-domain
+signed journey, not the synthetic measurement, supplies lifecycle evidence.
+
+Review corrections include preserving original receipts before a failed attach
+closes its session, keeping native installation failures visible, and cold
+resolving the disposable PostgreSQL peer context with exact integrity and edge
+checks. No runtime policy, dependency gate or required check was weakened.
+Production adoption, public SPI/release, hostile-code containment, arbitrary
+crash guarantees and additional execution profiles remain at their own gates.
+The release branch [PR #97](https://github.com/agent-teams-ai/extension-foundation/pull/97)
+is independently owned and not modified here.
+
 ### Multi-plugin pre-adoption programme, 2026-12-13
 
 **Owner assignment:** complete the next project-facing foundation increment in
