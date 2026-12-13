@@ -36,6 +36,8 @@ export interface ProjectRequests {
   readonly compatibility: typeof historicalReview & { readonly currentAuthoredReference: string };
   readonly multi: { readonly initial: SignedFixture; readonly replacement: SignedFixture; readonly quota: SignedFixture;
     readonly bindings: readonly ProjectBinding[] };
+  readonly sharedUpdate: { readonly base: SignedFixture; readonly review: SignedFixture; readonly quota: SignedFixture;
+    readonly mismatchedReview: SignedFixture; readonly bindings: readonly ProjectBinding[] };
 }
 
 /** Actual signed release manifests join the existing author bytes to the actual planner. */
@@ -45,7 +47,7 @@ export async function publishProjectReview(registry: Awaited<ReturnType<typeof c
   const target = "node/linux/x64";
   const abi = { contract: "document/review-rule", revision: 2, loader: "document-review-v2" };
   const publish = async (name: string, id: string, version: string, body: string, requiredDigest: string | null, values: unknown,
-    profile: "paired" | "review-only" | "quota" = "paired") => {
+    profile: "paired" | "review-only" | "quota" = "paired", requiredVersion = "1.0.0") => {
     const provider = requiredDigest !== null;
     const selectedAbi = profile === "quota" ? { contract: "scheduler/quota", revision: 1, loader: "scheduler-quota-v1" } : abi;
     const annotations = Object.fromEntries(Object.entries(selectedAbi).map(([key, value]) => ["dev.extension-foundation." + key, String(value)]));
@@ -53,7 +55,7 @@ export async function publishProjectReview(registry: Awaited<ReturnType<typeof c
       { point: "scheduler/admission", revision: 1, operation: "add" }];
     const selectedExtensions = profile === "review-only" ? extensions.slice(0, 1) : profile === "quota" ? extensions.slice(1) : extensions;
     const manifest = JSON.stringify({ publisher, id, version, target,
-      requires: provider ? [{ id: publisher + "/a", range: "1.0.0" }] : [], host: [], peers: [], optional: [], provides: [],
+      requires: provider ? [{ id: publisher + "/a", range: requiredVersion }] : [], host: [], peers: [], optional: [], provides: [],
       extensions: provider ? selectedExtensions : [], permissions: [] });
     const signed = await registry.publish(name, body, annotations, undefined,
       JSON.stringify({ pluginId: id, requiredDigest, contributions: values }), manifest);
@@ -85,8 +87,26 @@ export async function publishProjectReview(registry: Awaited<ReturnType<typeof c
     { publisher, id: publisher + "/b", version: "2.0.0", target, digest: multiReplacement.digest, role: "review" },
     { publisher, id: publisher + "/c", version: "1.0.0", target, digest: quota.digest, role: "quota" },
   ];
+  // Separate campaign: the new common inert dependency requires new signed provider releases.
+  // The deliberately mismatched provider is genuinely signed, but its metadata still binds the old digest.
+  const nextBase = await publish("project-shared-base-next", publisher + "/a", "2.0.0",
+    "export const metadataOnly = true;\nexport const dependencyRevision = 2;\n", null, []);
+  const nextReview = await publish("project-shared-review-next", publisher + "/b", "3.0.0",
+    replacementSource, nextBase.digest, [declared[0]], "review-only", "2.0.0");
+  const nextQuota = await publish("project-shared-quota-next", publisher + "/c", "2.0.0",
+    replacementSource, nextBase.digest, [declared[1]], "quota", "2.0.0");
+  const mismatchedReview = await publish("project-shared-review-mismatched", publisher + "/b", "3.1.0",
+    replacementSource, base.digest, [declared[0]], "review-only", "2.0.0");
+  const sharedBindings: readonly ProjectBinding[] = [
+    { publisher, id: publisher + "/a", version: "2.0.0", target, digest: nextBase.digest, role: "artifact-only" },
+    { publisher, id: publisher + "/b", version: "3.0.0", target, digest: nextReview.digest, role: "review" },
+    { publisher, id: publisher + "/c", version: "2.0.0", target, digest: nextQuota.digest, role: "quota" },
+    { publisher, id: publisher + "/b", version: "3.1.0", target, digest: mismatchedReview.digest, role: "review" },
+  ];
   return { base, initial, replacement, bindings,
-    compatibility: { ...historicalReview, currentAuthoredReference: sha256(Buffer.from(initialSource)) }, multi: { initial: multiInitial, replacement: multiReplacement, quota, bindings: multiBindings } };
+    compatibility: { ...historicalReview, currentAuthoredReference: sha256(Buffer.from(initialSource)) },
+    multi: { initial: multiInitial, replacement: multiReplacement, quota, bindings: multiBindings },
+    sharedUpdate: { base: nextBase, review: nextReview, quota: nextQuota, mismatchedReview, bindings: sharedBindings } };
 }
 
 /** Original signed registry stays alive while an independent Node process runs editable project sources. */
