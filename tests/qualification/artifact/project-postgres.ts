@@ -164,7 +164,7 @@ export async function qualifyDurableProject(input: {
     assert.deepEqual(sibling.history, quota.history);
     assert.deepEqual(sibling.result, quota.result);
     assert.deepEqual(restarted.result, seed.result);
-    assert.deepEqual(missing.result, { missingCommittedCandidateRefused: true });
+    assert.deepEqual(missing.result, { missingCommittedCandidateRefused: true, requested: seed.candidate, reason: "unselected-project-candidate" });
     assert.deepEqual(disabled.result, { disabled: true });
     assert.equal(seed.released, 3); assert.equal(restarted.released, 1);
     assert.equal(missing.evaluations, 0); assert.equal(disabled.evaluations, 0);

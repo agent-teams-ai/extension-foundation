@@ -77,10 +77,14 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
       const b = multiB.review;
       const c: ProjectSelection = Object.freeze({ ...b, candidate: Object.freeze({ ...b.candidate,
         description: Object.freeze({ ...b.candidate.description, generationId: "multi-C" }) }) });
-      const selected = new Map((phase === "missing" ? [a] : [a, b, c]).map(value => [value.candidate.description.generationId, value]));
+      const selected = new Map((phase === "missing" ? [a, c] : [a, b, c]).map(value => [value.candidate.description.generationId, value]));
+      const missingRequests: CandidateDescription[] = [];
       let granted = false;
       const findings: string[] = [];
-      const ports = createProjectReviewPorts(description => selected.get(description.generationId), {
+      const ports = createProjectReviewPorts(description => {
+        if (phase === "missing") missingRequests.push(structuredClone(description));
+        return selected.get(description.generationId);
+      }, {
         isCurrent, receive: (candidate, finding) => {
           const state = owner.inspect();
           if (!granted || !state.enabled || !state.serving || !sameProjectCandidate(candidate, state.candidate)) return false;
@@ -92,11 +96,20 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
         // The failed attach seals the session; observe the originals before closing admission.
         committed = await owner.original("durable-B");
         rejected = await owner.original("durable-stale-C");
-        await assert.rejects(owner.attach({ ...ports, limits }), /reconstruction or attachment failed/u);
+        const checks: ReturnType<typeof ports.compatibility.check>[] = [];
+        const compatibility = { check: (input: Parameters<typeof ports.compatibility.check>[0]) => {
+          const checked = ports.compatibility.check(input);
+          checks.push(checked);
+          return checked;
+        } };
+        assert.deepEqual(owner.inspect().candidate, b.candidate.description);
+        await assert.rejects(owner.attach({ ...ports, compatibility, limits }), /reconstruction or attachment failed/u);
+        assert.deepEqual(missingRequests, [b.candidate.description]);
+        assert.deepEqual(checks, [{ status: "refused", reason: "unselected-project-candidate" }]);
         assert.equal(records.length, 0);
         assert.equal(observations.evaluations, 0);
         assert.deepEqual(owner.inspect().head, originalHead);
-        result = { missingCommittedCandidateRefused: true };
+        result = { missingCommittedCandidateRefused: true, requested: missingRequests[0], reason: "unselected-project-candidate" };
       } else {
         const attached = await owner.attach({ ...ports, limits });
         if (phase === "verify-disabled") {
