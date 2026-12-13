@@ -146,6 +146,15 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
   assert.ok(Array.isArray(dependencyEvidence.dependencies.inputs) &&
     dependencyEvidence.dependencies.inputs.length >= 2);
   assert.notEqual(dependencyEvidence.executable, evidence.executable);
+  assert.ok(object(dependencyEvidence.project) && object(dependencyEvidence.project.journey) && object(dependencyEvidence.project.journey.observed));
+  assert.ok(object(dependencyEvidence.project.journey.observed.multiSelection));
+  assert.equal(dependencyEvidence.project.journey.observed.multiSelection.independentClosurePreserved, true);
+  assert.ok(object(dependencyEvidence.project.journey.observed.compatibility));
+  assert.equal(dependencyEvidence.project.journey.observed.compatibility.oldBytesUsed, true);
+  const dependencyArchives = (await readdir(dependencyOutput)).filter(name => name.endsWith(".tgz"));
+  assert.equal(dependencyArchives.length, 1);
+  const dependencyArchive = join(dependencyOutput, dependencyArchives[0]!);
+  assert.equal(sha256(await readFile(dependencyArchive)), dependencyEvidence.archive);
   assert.ok(object(dependencyEvidence.installed) && object(dependencyEvidence.installed.conformance));
   assert.equal(dependencyEvidence.installed.conformance.totalCases, 28);
   assert.ok(object(dependencyEvidence.restart));
@@ -173,6 +182,8 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
     assert.ok(isAbsolute(env.EF_QUALIFICATION_ARTIFACT_DIR));
     await mkdir(env.EF_QUALIFICATION_ARTIFACT_DIR, { recursive: true });
     for (const name of await readdir(output)) await copyFile(join(output, name), join(env.EF_QUALIFICATION_ARTIFACT_DIR, name), constants.COPYFILE_EXCL);
+    await copyFile(dependencyArchive, join(env.EF_QUALIFICATION_ARTIFACT_DIR, "dependency-" + dependencyArchives[0]!), constants.COPYFILE_EXCL);
+    await copyFile(join(dependencyOutput, "authoring-evidence.json"), join(env.EF_QUALIFICATION_ARTIFACT_DIR, "dependency-authoring-evidence.json"), constants.COPYFILE_EXCL);
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "authoring-kit-consumer.json"), JSON.stringify({
       profile: authoringKitProfile, kit: archiveDigest, editableProject: { onlySemanticDependency: contractName, strictTypecheck: true },
       evidence: sha256(evidenceBytes), projectIntegration: evidence.project, knownBadControl: refusal,

@@ -323,7 +323,14 @@ example of npm-backed authoring, not a promise to accept every npm package.
 
 In the copied starter, an author can import `stripAnsi` from `strip-ansi` and
 check that a queue identity is plain text before testing its membership.
-Run the same CLI with the additional profile option. The kit resolves a fresh
+Run the same CLI with the additional profile option:
+
+```sh
+node review-author.mjs --source /path/to/author/src --output /path/to/new-result \
+  --tools /path/to/native-tools --dependency-profile strip-ansi-v1
+```
+
+Keep the returned archive and evidence together. The kit resolves a fresh
 lock without running package scripts or user hooks, checks the complete
 dependency closure and archive integrity against the pinned profile, then
 installs with the verified frozen lock. It checks actual public TypeScript

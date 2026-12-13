@@ -79,6 +79,44 @@ roles and ABI/composition/facade identities. Generation identity remains
 separate. A changed configuration, installation or plan cannot reuse the prior
 selection identity merely because the executable digest stayed the same.
 
+## Compose independent domains in one project
+
+The single-provider selection above is retained for existing consumers.
+`selectProjectReviewAndQuota(request)` adds the explicit two-domain reference:
+one Review provider, one Quota provider and one shared inert base. The signed
+inventory may include an alternative Review release. Both domain requests must
+share the installation, scope and target, have distinct domain identities and
+supply their own current-basis callback. Quota does not inherit Review settings.
+
+The returned `plan` is the full installation plan. Both domain selections retain
+that same plan, but their `selectedArtifacts` project only the exact closure for
+that domain. The closure ID includes the local configuration basis and the
+selected executable and base artifact identities. A Review-only replacement
+therefore changes the Review closure without changing the Quota closure.
+A change to the shared dependency is a change to both affected closures; this
+reference does not provide a transaction spanning independent domains.
+
+Wire the two selections with the ordinary owner-specific entrypoints:
+
+| Responsibility | Review | Quota |
+| --- | --- | --- |
+| Reference authority | `createProjectReviewOwner` | `createProjectAuthority` |
+| Preparation and compatibility | `createProjectReviewPorts` | `createProjectQuotaPorts` |
+| Runtime bootstrap | `createProjectReviewHost` | `createProjectQuotaHost` |
+| Invoke | `{ title, publish? }` | `{ queue, occupied }` |
+
+Both use the shared local authority, custody and bootstrap mechanics; the
+semantic contracts and LMU domain heads stay independent. A project may start
+Quota after Review is serving. Update Review with its new selected descriptor
+and current basis; do not replace the unaffected Quota runtime. Removing Quota
+closes that runtime and drains admitted work without closing the other domain.
+The Quota capability returns an admission result, not a reservation or global
+scheduler transaction.
+
+This is an explicit finite reference, not an automatic graph partition or a
+general runtime manager. Both selected points use Add; EF contribution Replace
+and LMU generation replacement are different operations.
+
 ## Wire the project-owned ports
 
 After obtaining the actual initial selection, create the reference owner and
@@ -159,6 +197,21 @@ Manual qualification teardown of a retained file is not application recovery.
 The reference owner's receipt capacity is a lifetime bound for this process;
 it provides no persistent restart, purge or automatic turnover. Products own
 their business state and supported operation policy.
+
+## Diagnose refused or incomplete operations
+
+| Observation | Meaning and next step |
+| --- | --- |
+| `invalid-project-multi-domain` | Check that the two domain identities differ and their installation, scope and target agree. |
+| `project-plan-refused:...` | Resolve the planner's typed refusal against the complete signed inventory; never silently drop a failed candidate. |
+| `unselected-project-candidate` | Resolve the exact selected descriptor before preparing the generation. A matching ID alone is insufficient. |
+| `stale-project-selection-basis` or `stale-project-basis` | Capture the current desired configuration and start a new explicit attempt. Do not reuse the rejected original receipt as a commit. |
+| `boundary-closed` | No new invocation was admitted; observe already admitted work through its original owner. |
+| Incomplete cleanup | Retain the original cleanup report and physical resource ownership until the actual owner settles it. |
+
+A signature confirms captured bytes, not authorization to invoke a business
+effect. Inspect publication and cleanup separately, and keep raw subprocess
+output, credentials and application data out of reports.
 
 ## Optional PostgreSQL composition
 

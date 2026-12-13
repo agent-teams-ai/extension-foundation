@@ -502,8 +502,9 @@ of the same implementation as independent contract ownership.
    operation contract applies, reuse its actual order and rejecting cases.
 2. Compose the useful capabilities with explicit owner-owned descriptors and
    GM slots. Keep pure author contracts separate. Test independent owner
-   payloads, deterministic multi-provider order, an explicit replacement
-   binding and a conflicting duplicate. Do not give every author access to
+   payloads and explicit role-to-contract binding. The selected example has
+   one provider per point; ordered multi-provider and contribution Replace
+   semantics remain separate C6a qualification, not claimed by this profile. Do not give every author access to
    one giant union, global container or implicit provider choice.
 3. Assign the dependent graph to a coherent replacement domain and independent
    work to another domain. Use one owner per head/receipt/resource boundary.
@@ -528,6 +529,11 @@ owner of common generation preparation and test orchestration; do not broaden
 the current literal Review profile silently. Compare declared dependency
 impact with the actual GM plan. Use existing LMU closure/domain evidence for
 generic mechanics rather than requiring EF to implement those mechanics.
+
+The first reference selects two distinct domains with one executable provider
+per domain, a shared inert artifact requirement, and each owner's actual GM
+closure. It does not infer functional edges from the inert dependency. The
+runtime update is not the EF contribution operation Replace.
 
 **Exit:** cold installed signed-plan-to-GM-to-LMU execution, useful outputs
 from two distinct owner contracts, an independently stated dependent/independent
@@ -627,7 +633,7 @@ CLI profile supplies the reviewed closure; no new package-manager abstraction,
 user script execution or arbitrary manifest import. Ordinary pnpm resolves
 metadata, a bounded check verifies exact packages, integrity and dependency
 edges, and pnpm performs the frozen installation. Esbuild must report both
-approved packages and no unadmitted runtime import; the compiler may read
+approved packages and no unauthorized runtime import; the compiler may read
 their declarations but not other Host or authoring internals. The bundled
 module retains actual MIT notices. Keep the existing local-only path and
 its rejecting controls unchanged. A future dependency profile requires a
@@ -671,9 +677,12 @@ release rows, 128 coverage rows and 65,536 bytes. Do not enlarge those limits
 merely to make a benchmark pass, or represent 1,000 metadata records as 1,000
 verified executable artifacts.
 
-Measure a finite actual signed selection within current bounds; cold and warm
-verification/planning, plan diagnostics, selected-only activation and
-cleanup. Separately measure deterministic synthetic GM graphs and independent
+Measure a finite actual signed selection within current bounds; initial and
+replacement selection, plan diagnostics, selected-only activation and cleanup.
+The first installed fixture records actual elapsed time, candidate capture
+counts, selected closure sizes and resource release counts; these single
+observations are not percentile benchmarks. Reuse the existing synthetic
+planner qualification at 10/100/1,000 candidates rather than duplicating it. Separately measure deterministic synthetic GM graphs and independent
 domains at 10/100/1,000 entries where the existing owner supports them.
 Record actual graph shape, seed, machine, runtime, repeated samples, median,
 p95, peak memory and affected closure counts. Use independent expected
@@ -737,7 +746,11 @@ negative controls, then run the existing strict installed-package, source
 dependency, docs, security, native and browser gates applicable to the claimed
 profile. Renew admission only from actual matching successful producer evidence.
 Merge through the existing authorized route on the reviewed head with required
-checks unchanged, and verify resulting main. Draft, unexecuted experiments,
+checks unchanged, and verify resulting main. Prefer a reviewed, green P0
+increment before the durable integration wave: the latter needs its own
+PostgreSQL peer and native runner qualification. Do not claim the whole
+programme complete from the first merge. Browser artifact verification and
+larger active graph measurements are explicitly separate evidence. Draft, unexecuted experiments,
 queued/skipped checks and source existence are not completion evidence.
 
 **Initial plan review (source inspection, not independent executable evidence):**

@@ -200,22 +200,47 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
   const quotaBinding = multiBinding(input.multi.quota.digest);
   const quotaInstallation = { ...originalBasis.installation, domainId: "project/quota-main" };
   const quotaConfiguration = { desiredRevision: "quota/desired-1", configurationRevision: "quota/config-1" };
-  const selectMulti = (binding: ProjectArtifactBinding, config: ProjectConfiguration, generationId: string, prior?: ProjectSelection) => {
+  const multiRequest = (binding: ProjectArtifactBinding, config: ProjectConfiguration, generationId: string, prior?: ProjectSelection): Parameters<typeof selectProjectReviewAndQuota>[0] => {
     const reviewBasis = captureProjectBasis(originalBasis.installation, config);
     const quotaBasis = captureProjectBasis(quotaInstallation, quotaConfiguration);
     const planning = planningFor(binding, prior);
-    return selectProjectReviewAndQuota({ review: { installation: reviewBasis.installation, configuration: reviewBasis.configuration,
+    return { review: { installation: reviewBasis.installation, configuration: reviewBasis.configuration,
       generationId, currentBasis: () => reviewBasis.basisId }, quota: { installation: quotaBasis.installation, configuration: quotaBasis.configuration,
       generationId: "quota-A", currentBasis: () => quotaBasis.basisId },
       artifacts: multiInventory.map(({ signatureBytes, ...request }) => ({ ...request, signatureBundle: Uint8Array.from(signatureBytes) })),
       bindings: input.multi.bindings, planning: { ...planning, plugins: [...new Set(input.multi.bindings.map(value => value.id))],
         roots: [...planning.roots, { id: quotaBinding.id, range: "=1.0.0" }],
         changes: prior === undefined ? { ...planning.changes, add: [...new Set(input.multi.bindings.map(value => value.id))] } : planning.changes },
-      planner, verifier });
+      planner, verifier };
   };
-  const multiA = await selectMulti(multiInitial, originalBasis.configuration, "multi-A");
-  const multiB = await selectMulti(multiReplacement, { desiredRevision: "project/multi-2", configurationRevision: "project/multi-config-2",
-    review: { limit: 5 } }, "multi-B", multiA.review);
+  const initialMultiRequest = multiRequest(multiInitial, originalBasis.configuration, "multi-A");
+  let rejectedCaptures = 0;
+  const refusalVerifier = { verify: async (request: ArtifactRequest) => {
+    rejectedCaptures++;
+    return verifier.verify(request);
+  } };
+  await assert.rejects(selectProjectReviewAndQuota({ ...initialMultiRequest, verifier: refusalVerifier,
+    quota: { ...initialMultiRequest.quota, installation: initialMultiRequest.review.installation } }), /invalid-project-multi-domain/u);
+  await assert.rejects(selectProjectReviewAndQuota({ ...initialMultiRequest, verifier: refusalVerifier,
+    quota: { ...initialMultiRequest.quota, currentBasis: () => "outdated" } }), /stale-project-selection-basis/u);
+  assert.equal(rejectedCaptures, 0, "Invalid owner identities and outdated selection refuse before artifact capture");
+  const observeSelection = async (request: Parameters<typeof selectProjectReviewAndQuota>[0]) => {
+    let captures = 0;
+    const started = performance.now();
+    const selected = await selectProjectReviewAndQuota({ ...request, verifier: { verify: async input => {
+      captures++;
+      return verifier.verify(input);
+    } } });
+    assert.equal(captures, multiInventory.length);
+    return { selected, measurement: { elapsedMs: performance.now() - started, captures,
+      selectedArtifacts: selected.plan.entries.length, plannerTurns: selected.plan.turns,
+      reviewClosureSize: selected.review.selectedArtifacts.length, quotaClosureSize: selected.quota.selectedArtifacts.length } };
+  };
+  const measuredA = await observeSelection(initialMultiRequest);
+  const multiA = measuredA.selected;
+  const measuredB = await observeSelection(multiRequest(multiReplacement, { desiredRevision: "project/multi-2", configurationRevision: "project/multi-config-2",
+    review: { limit: 5 } }, "multi-B", multiA.review));
+  const multiB = measuredB.selected;
   assert.deepEqual(multiA.plan.entries.map(entry => entry.digest).sort(),
     [input.base.digest, input.multi.initial.digest, input.multi.quota.digest].sort());
   assert.deepEqual(multiB.plan.entries.map(entry => entry.digest).sort(),
@@ -523,7 +548,9 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
     await rm(retained.path);
     assert.equal(await readFile(borrowedPath, "utf8"), "project-data-survives-generation-removal");
     assert.deepEqual(owner.findings(), [finding]);
+    const lifecycleStarted = performance.now();
     const multiLifecycle = await observeMultiLifecycle(multiA, multiB, environment);
+    const lifecycleElapsedMs = performance.now() - lifecycleStarted;
     return { profile: "project-review-integration-v1", completeCandidateCaptures: captures,
       selectedInitialDigests: initial.plan.entries.map(value => value.digest).sort(),
       selectedReplacementDigest: replacement.candidate.artifact.facts.digest,
@@ -531,7 +558,12 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
       compatibility: { baseline: input.compatibility, oldBytesUsed: true,
         newSignedDigest: initial.candidate.artifact.facts.digest, newMultiSignedDigest: multiA.review.candidate.artifact.facts.digest },
       multiSelection: { initial: multiA.plan.entries, replacement: multiB.plan.entries, delta: multiB.plan.delta,
-        independentClosurePreserved: true, sharedArtifact: input.base.digest, lifecycle: multiLifecycle },
+        independentClosurePreserved: true, sharedArtifact: input.base.digest, lifecycle: multiLifecycle,
+        refusedBeforeCapture: ["duplicate-domain", "outdated-basis"],
+        measurements: { profile: "finite-two-domain-qualification", runtime: process.version,
+          platform: process.platform, arch: process.arch, initial: measuredA.measurement, replacement: measuredB.measurement,
+          lifecycleElapsedMs, processRssBytes: process.memoryUsage().rss,
+          processMaxRssKiB: process.resourceUsage().maxRSS } },
       alteredPlanRefused: incompatibleResult.planning.status,
       lateSelectionAfterStart: true,
       retainedA: "Title length 90 exceeds 80", activeB: finding, configurationOnly: "Title length 7 exceeds 6",
