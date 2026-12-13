@@ -452,6 +452,13 @@ These are synthetic metadata planning measurements, not 50 simultaneously
 executing plugins or a production throughput promise. The real two-domain
 signed journey, not the synthetic measurement, supplies lifecycle evidence.
 
+A coordination review also identified an unnecessary increase in the existing
+workflow and test time limits. The source run completed in 10 minutes 33 seconds;
+its packed artifact checks took about 139 and 130 seconds. Restore the original
+20-minute job and 300-second test limits and require a new full source-bound
+qualification. The earlier receipts document the observed run, not the changed
+workflow or test source.
+
 Review corrections include preserving original receipts before a failed attach
 closes its session, keeping native installation failures visible, and cold
 resolving the disposable PostgreSQL peer context with exact integrity and edge
