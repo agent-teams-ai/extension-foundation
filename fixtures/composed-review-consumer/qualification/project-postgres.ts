@@ -59,6 +59,7 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
   const borrowed = await open(join(input.root, "borrowed.txt"), "r");
   const records: NativeReviewRecord[] = [];
   const observations = { evaluations: 0, effects: 0 };
+  let receiverCalls = 0;
   const budget = createNativeReviewBudget(3);
   const barriers = invocationBarriers();
   const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
@@ -92,6 +93,7 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
         assert.deepEqual(records.map(value => value.generationId), ["multi-B", interruptedGeneration]);
         assert.equal(observations.evaluations, 1);
         assert.equal(observations.effects, 0);
+        assert.equal(receiverCalls, 0);
         assert.equal(budget.observed.held, 2);
         const owned = records.map(value => {
           assert.ok(value.file.fd >= 0);
@@ -105,7 +107,7 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
         await writeFile(join(input.root, "interrupted-rollback.json"), JSON.stringify({
           pid: process.pid, scratch: basename(scratch), owned, original,
           head: state.head, candidate: state.candidate, ownerEpoch: state.ownerEpoch, history: state.history,
-          evaluations: observations.evaluations, effects: observations.effects,
+          evaluations: observations.evaluations, effects: observations.effects, receiverCalls,
         }), { flag: "wx", mode: 0o600 });
         process.kill(process.pid, "SIGKILL");
         // A timeout or a normal exit is not the expected crash.
@@ -132,9 +134,11 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
         return selected.get(description.generationId);
       }, {
         isCurrent, receive: (candidate, finding) => {
+          receiverCalls++;
           const state = owner.inspect();
           if (!granted || !state.enabled || !state.serving || !sameProjectCandidate(candidate, state.candidate)) return false;
           findings.push(finding);
+          observations.effects++;
           return true;
         },
       }, environment);
@@ -200,6 +204,7 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
             assert.deepEqual(records.map(value => value.generationId), ["multi-B"]);
             assert.equal(observations.evaluations, 1);
             assert.equal(observations.effects, 0);
+            assert.equal(receiverCalls, 0);
             assert.deepEqual(findings, []);
           }
           const expected = phase === "verify-rollback" ? rollback : b;
@@ -247,6 +252,9 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
               granted = false;
             }
           }
+          // Positive controls: the receiver witness observes admitted and denied explicit calls.
+          assert.equal(receiverCalls, phase === "restart" ? 4 : 2);
+          assert.equal(observations.effects, phase === "restart" ? 2 : 1);
           if (phase === "verify-rollback") assert.equal(await owner.setEnabled(false), "applied");
         }
       }
@@ -288,7 +296,7 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
     assert.equal(await borrowed.readFile("utf8"), "borrowed project data");
     return { domain, phase, pid: process.pid, result, head: state.head, candidate: state.candidate,
       history: state.history, ownerEpoch: state.ownerEpoch, enabled: state.enabled, committed, rejected, rolledBack, rollbackResult, interrupted,
-      released: records.length, evaluations: observations.evaluations };
+      released: records.length, evaluations: observations.evaluations, effects: observations.effects, receiverCalls };
   } finally {
     barriers.releaseAll();
     // Failure remains a failed process; complete native cleanup is not inferred from process exit.

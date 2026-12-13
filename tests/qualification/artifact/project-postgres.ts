@@ -179,9 +179,9 @@ export async function qualifyDurableProject(input: {
       names.push(name); generations.push(generationId);
     }
     assert.deepEqual(generations, ["multi-B", "multi-interrupted-A"]);
-    assert.deepEqual(await readdir(crashScratch), names.sort());
+    assert.deepEqual((await readdir(crashScratch)).sort(), names.sort());
     assert.deepEqual(crash.head, seed.head); assert.deepEqual(crash.candidate, seed.candidate);
-    assert.equal(crash.evaluations, 1); assert.equal(crash.effects, 0);
+    assert.equal(crash.evaluations, 1); assert.equal(crash.effects, 0); assert.equal(crash.receiverCalls, 0);
     assert.equal(object(crash.history).attempts, 3);
     const reserved = object(crash.original);
     assert.equal(reserved.status, "known"); assert.equal(reserved.disposition, "reserved");
@@ -232,6 +232,8 @@ export async function qualifyDurableProject(input: {
     assert.equal(seed.released, 3); assert.equal(restarted.released, 2);
     assert.equal(verified.released, 1);
     assert.equal(missing.evaluations, 0); assert.equal(disabled.evaluations, 0);
+    assert.equal(missing.receiverCalls, 0); assert.equal(disabled.receiverCalls, 0);
+    assert.equal(restarted.receiverCalls, 4); assert.equal(restarted.effects, 2);
     assert.equal(await readFile(borrowed, "utf8"), "borrowed project data");
     assert.equal(await readFile(path, "utf8"), bytes, "The immutable fixture configuration was not rewritten during restart");
     assert.deepEqual(await readdir(stagingRoot), []);
@@ -239,7 +241,7 @@ export async function qualifyDurableProject(input: {
       fixture: "sha256:" + createHash("sha256").update(bytes).digest("hex"), rows,
       crash: { pid, signal: "SIGKILL", before: reserved, after: restarted.interrupted, originalHead: crash.head,
         priorEpoch: crash.ownerEpoch, recoveredEpoch: restarted.ownerEpoch, processExited: true,
-        observedOwnedMarkers: generations, candidateNotEvaluated: true, fixtureMarkersRemoved: true },
+        observedOwnedMarkers: generations, candidateNotEvaluated: true, receiverCalls: crash.receiverCalls, fixtureMarkersRemoved: true },
       borrowedPreserved: true, stagingEmpty: true };
   });
 }
