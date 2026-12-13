@@ -69,7 +69,40 @@ jobs:
           node fixtures/pubgrub-wasm-spike/ts/qualify.ts
       - name: Install exact verified native tools
         run: node tests/qualification/artifact/install-native-tools.ts
+      - name: Install the exact stable native PostgreSQL qualification tools
+        shell: bash
+        env:
+          LMU_POSTGRES_PACKAGE_VERSION: 19.0-2.pgdg24.04+1
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ef-postgres-evidence"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$RUNNER_TEMP/lmu-postgresql.asc"
+          gpg --batch --with-colons --show-keys "$RUNNER_TEMP/lmu-postgresql.asc" > "$RUNNER_TEMP/ef-postgres-evidence"/postgresql-signing-key.txt
+          test "$(awk -F: '$1 == "pub" { count++ } END { print count }' "$RUNNER_TEMP/ef-postgres-evidence"/postgresql-signing-key.txt)" = 1
+          test "$(awk -F: '$1 == "fpr" { print $10; exit }' "$RUNNER_TEMP/ef-postgres-evidence"/postgresql-signing-key.txt)" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+          sudo install -D -m 0644 "$RUNNER_TEMP/lmu-postgresql.asc" /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          sudo rm -f /etc/apt/sources.list.d/pgdg.list
+          printf '%s\n' 'Types: deb' 'URIs: https://apt.postgresql.org/pub/repos/apt' 'Suites: noble-pgdg' 'Architectures: amd64' 'Components: main' 'Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc' | sudo tee /etc/apt/sources.list.d/pgdg.sources
+          sudo install -d /etc/postgresql-common
+          printf '%s\n' 'create_main_cluster = false' | sudo tee /etc/postgresql-common/createcluster.conf
+          sudo apt-get update
+          # postgresql-common updates createcluster.conf through ucf.
+          sudo env DEBIAN_FRONTEND=noninteractive UCF_FORCE_CONFFOLD=1 apt-get -o Dpkg::Options::=--force-confold install --yes --no-install-recommends "postgresql-19=$LMU_POSTGRES_PACKAGE_VERSION" "postgresql-client-19=$LMU_POSTGRES_PACKAGE_VERSION" "libpq5=$LMU_POSTGRES_PACKAGE_VERSION" 2>&1 | tee "$RUNNER_TEMP/ef-postgres-evidence"/postgresql-install.log
+          test "$(cat /etc/postgresql-common/createcluster.conf)" = 'create_main_cluster = false'
+          pg_lsclusters --no-header | tee "$RUNNER_TEMP/ef-postgres-evidence"/postgresql-system-clusters.txt
+          awk '$1 == "19" && $2 == "main" { found = 1 } END { exit found }' "$RUNNER_TEMP/ef-postgres-evidence"/postgresql-system-clusters.txt
+          for package in postgresql-19 postgresql-client-19 libpq5; do
+            test "$(dpkg-query -W -f='${Version}' "$package")" = "$LMU_POSTGRES_PACKAGE_VERSION"
+          done
+          dpkg-query -W -f='${Package}\t${Version}\n' postgresql-19 postgresql-client-19 libpq5 postgresql-common | tee "$RUNNER_TEMP/ef-postgres-evidence"/postgresql-packages.txt
+          /usr/lib/postgresql/19/bin/postgres --version | tee "$RUNNER_TEMP/ef-postgres-evidence"/postgres-version.txt
+          /usr/lib/postgresql/19/bin/psql --version | tee "$RUNNER_TEMP/ef-postgres-evidence"/psql-version.txt
+          /usr/lib/postgresql/19/bin/initdb --version
+          /usr/lib/postgresql/19/bin/pg_ctl --version
+          flock --version | tee "$RUNNER_TEMP/ef-postgres-evidence"/flock-version.txt
       - name: Qualify signed OCI artifact through installed public package
+        env:
+          EF_PROJECT_POSTGRES_BIN: /usr/lib/postgresql/19/bin
         run: pnpm qualification:artifact-packed:check
       - name: Qualify independent author from the same generated development kit on Node 26
         env:
@@ -91,6 +124,7 @@ jobs:
           node-version: 24.22.3
       - name: Qualify the same artifact on the LMU consumer runtime
         env:
+          EF_PROJECT_POSTGRES_BIN: /usr/lib/postgresql/19/bin
           EF_QUALIFICATION_ARTIFACT_DIR: ${{ runner.temp }}/ef-qualified-packages-node24
           EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/extension-foundation-node-artifact-0.0.0.tgz
           EF_CATALOG_INPUT_ARCHIVE_DIR: ${{ runner.temp }}/ef-qualified-packages
@@ -109,6 +143,7 @@ jobs:
             cmp "$EF_QUALIFICATION_ARTIFACT_DIR/$archive" "$RUNNER_TEMP/ef-qualified-packages-node24/$archive"
           done
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/composed-review-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/composed-review-journey-node24.json"
+          cp "$RUNNER_TEMP/ef-qualified-packages-node24/project-review-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/project-review-journey-node24.json"
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/candidate-author-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/candidate-author-journey-node24.json"
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/catalog-qualification.json" "$EF_QUALIFICATION_ARTIFACT_DIR/catalog-qualification-node24.json"
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/artifact-planner-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/artifact-planner-journey-node24.json"

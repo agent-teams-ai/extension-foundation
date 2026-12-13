@@ -147,29 +147,8 @@ async function observeMultiLifecycle(first: { readonly review: ProjectSelection;
   }
 }
 
-/** Assertions stay outside editable project source; all mechanisms use its ordinary installed imports. */
-export async function observeProjectReview(input: ProjectReviewInputs) {
-  assert.deepEqual(await readdir(input.directory), [], "The qualification owns a fresh native parent");
-  const planner = await createArtifactPlanner(Uint8Array.from(await readFile(fileURLToPath(
-    import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")))));
-  const verifier = createNodeArtifactVerifier({ tools: input.tools, stagingRoot: input.stagingRoot });
-  const inventory = [input.base, input.initial, input.replacement];
-  const bindingFor = (digest: string) => {
-    const binding = input.bindings.find(value => value.digest === digest);
-    assert.ok(binding, "Every signed candidate needs its independently supplied exact coordinate");
-    return binding;
-  };
-  const initialBinding = bindingFor(input.initial.digest);
-  const replacementBinding = bindingFor(input.replacement.digest);
-  assert.equal(initialBinding.id, replacementBinding.id);
-  assert.notEqual(input.initial.digest, input.replacement.digest);
-  const installation = { domainId: "project/review-main", installationId: "project/installation-main",
-    scope: input.initial.expected.scope, target: input.initial.expected.target };
-  const configuration = { desiredRevision: "project/desired-1", configurationRevision: "project/config-1", review: { limit: 80 } };
-  const originalBasis = captureProjectBasis(installation, configuration);
-  const requests = () => inventory.map(({ signatureBytes, ...request }) => ({ ...request,
-    expected: { ...request.expected }, trustedPublisher: { ...request.trustedPublisher }, signatureBundle: Uint8Array.from(signatureBytes) }));
-  const planningFor = (binding: ProjectArtifactBinding, prior?: ProjectSelection): ProjectPlanningInput => ({
+function planningFor(input: ProjectReviewInputs, binding: ProjectArtifactBinding, prior?: ProjectSelection): ProjectPlanningInput {
+  return {
     snapshot: "project/signed-snapshot-1", window: "project/signed-window-1", complete: true,
     plugins: [...new Set(input.bindings.map(value => value.id))], roots: [{ id: binding.id, range: `=${binding.version}` }],
     bundles: [], capabilities: [], peerBindings: {}, denied: [],
@@ -180,14 +159,13 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
     ...(prior === undefined ? {} : { prior: { policy: artifactPlannerPolicy, scope: prior.installation.scope,
       target: prior.installation.target, entries: prior.plan.entries } }),
     limits: { bytes: 65_536, candidates: 8, packages: 8, edges: 16, depth: 8, turns: 512, diagnostics: 16 },
-  });
-  const select = (binding: ProjectArtifactBinding, settings: ProjectConfiguration, generationId: string,
-    place: ProjectInstallation = originalBasis.installation, prior?: ProjectSelection) => {
-    const basis = captureProjectBasis(place, settings);
-    return selectProjectReview({ installation: place, configuration: settings, generationId, artifacts: requests(),
-      bindings: input.bindings, planning: planningFor(binding, prior), planner, verifier, currentBasis: () => basis.basisId });
   };
+}
 
+/** Reuse the same complete signed inputs and literal owner selection in fresh processes. */
+export async function selectMultiProjectCandidates(input: ProjectReviewInputs,
+  originalBasis: ReturnType<typeof captureProjectBasis>,
+  planner: Awaited<ReturnType<typeof createArtifactPlanner>>, verifier: NodeArtifactVerifier) {
   // Independent explicit roots share one signed dependency but not their generation identity.
   const multiInventory = [input.base, input.multi.initial, input.multi.replacement, input.multi.quota];
   const multiBinding = (digest: string) => {
@@ -203,7 +181,7 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
   const multiRequest = (binding: ProjectArtifactBinding, config: ProjectConfiguration, generationId: string, prior?: ProjectSelection): Parameters<typeof selectProjectReviewAndQuota>[0] => {
     const reviewBasis = captureProjectBasis(originalBasis.installation, config);
     const quotaBasis = captureProjectBasis(quotaInstallation, quotaConfiguration);
-    const planning = planningFor(binding, prior);
+    const planning = planningFor(input, binding, prior);
     return { review: { installation: reviewBasis.installation, configuration: reviewBasis.configuration,
       generationId, currentBasis: () => reviewBasis.basisId }, quota: { installation: quotaBasis.installation, configuration: quotaBasis.configuration,
       generationId: "quota-A", currentBasis: () => quotaBasis.basisId },
@@ -246,6 +224,39 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
   assert.deepEqual(multiB.plan.entries.map(entry => entry.digest).sort(),
     [input.base.digest, input.multi.replacement.digest, input.multi.quota.digest].sort());
   assert.deepEqual(multiB.plan.delta, [{ id: multiReplacement.id, action: "replace" }]);
+  return { multiA, multiB, measuredA, measuredB };
+}
+
+/** Assertions stay outside editable project source; all mechanisms use its ordinary installed imports. */
+export async function observeProjectReview(input: ProjectReviewInputs) {
+  assert.deepEqual(await readdir(input.directory), [], "The qualification owns a fresh native parent");
+  const planner = await createArtifactPlanner(Uint8Array.from(await readFile(fileURLToPath(
+    import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")))));
+  const verifier = createNodeArtifactVerifier({ tools: input.tools, stagingRoot: input.stagingRoot });
+  const inventory = [input.base, input.initial, input.replacement];
+  const bindingFor = (digest: string) => {
+    const binding = input.bindings.find(value => value.digest === digest);
+    assert.ok(binding, "Every signed candidate needs its independently supplied exact coordinate");
+    return binding;
+  };
+  const initialBinding = bindingFor(input.initial.digest);
+  const replacementBinding = bindingFor(input.replacement.digest);
+  assert.equal(initialBinding.id, replacementBinding.id);
+  assert.notEqual(input.initial.digest, input.replacement.digest);
+  const installation = { domainId: "project/review-main", installationId: "project/installation-main",
+    scope: input.initial.expected.scope, target: input.initial.expected.target };
+  const configuration = { desiredRevision: "project/desired-1", configurationRevision: "project/config-1", review: { limit: 80 } };
+  const originalBasis = captureProjectBasis(installation, configuration);
+  const requests = () => inventory.map(({ signatureBytes, ...request }) => ({ ...request,
+    expected: { ...request.expected }, trustedPublisher: { ...request.trustedPublisher }, signatureBundle: Uint8Array.from(signatureBytes) }));
+  const select = (binding: ProjectArtifactBinding, settings: ProjectConfiguration, generationId: string,
+    place: ProjectInstallation = originalBasis.installation, prior?: ProjectSelection) => {
+    const basis = captureProjectBasis(place, settings);
+    return selectProjectReview({ installation: place, configuration: settings, generationId, artifacts: requests(),
+      bindings: input.bindings, planning: planningFor(input, binding, prior), planner, verifier, currentBasis: () => basis.basisId });
+  };
+
+  const { multiA, multiB, measuredA, measuredB } = await selectMultiProjectCandidates(input, originalBasis, planner, verifier);
   const retainedModule = (value: ProjectSelection) => value.candidate.artifact.facts.files.find(file =>
     file.path === value.candidate.artifact.facts.entry && file.kind === "module")?.digest;
   assert.equal(input.compatibility.executable, "sha256:3646459cf41b2c44e7bf81904ca8e71e3181eb7d586d37101a698c2a987885a9");
@@ -263,7 +274,7 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
   const captureProceed = Promise.withResolvers<void>();
   const mutableRequests = requests();
   const mutableBindings = input.bindings.map(value => ({ ...value }));
-  const mutablePlanning = { ...planningFor(initialBinding), roots: [{ id: initialBinding.id, range: `=${initialBinding.version}` }] };
+  const mutablePlanning = { ...planningFor(input, initialBinding), roots: [{ id: initialBinding.id, range: `=${initialBinding.version}` }] };
   let captures = 0;
   let mutateReturnedPlan: (() => void) | undefined;
   const selecting = selectProjectReview({ installation, configuration, generationId: "project-A", artifacts: mutableRequests,
@@ -329,7 +340,7 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
     return { ...artifact, evaluate: binding => { unsupportedEvaluations++; return artifact.evaluate(binding); } };
   } };
   await assert.rejects(selectProjectReview({ installation: originalBasis.installation, configuration: originalBasis.configuration,
-    generationId: "project-unsupported", artifacts: requests(), bindings: unsupported, planning: planningFor(initialBinding),
+    generationId: "project-unsupported", artifacts: requests(), bindings: unsupported, planning: planningFor(input, initialBinding),
     planner, verifier: inertVerifier, currentBasis: () => originalBasis.basisId }), /unsupported-project-selection/u);
   assert.equal(unsupportedEvaluations, 0);
 

@@ -342,3 +342,87 @@ export function conflictInput(pigeons: number, holes: number): PlannerInput {
   const request = input(releases, names.map(name => requirement(name)));
   return { ...request, limits: { ...request.limits, turns: 1_000_000, diagnostics: 2_048 } };
 }
+
+/** Multiple explicit roots, one shared requirement, exact unchanged coordinates.
+ * Synthetic manifest facts, not signed-catalog or native plugin scale evidence.
+ */
+export function measureMultiRoot(engine: ObservedPlanner, plan: ArtifactPlanner["plan"]) {
+  const rows = [];
+  for (const count of [10, 50, 100] as const) {
+    const shared = release("Shared", "1.0.0", 20_001);
+    const incompatible = release("Shared", "2.0.0", 20_002);
+    const roots = Array.from({ length: count }, (_, index) =>
+      release("Root" + String(index).padStart(3, "0"), "1.0.0", 21_000 + index,
+        { requires: [requirement("Shared", "^1")] }));
+    const original = roots[0]!;
+    const replacement = release(original.id, "2.0.0", 20_003, { requires: [requirement("Shared", "^1")] });
+    const conflicting = release(original.id, "3.0.0", 20_004, { requires: [requirement("Shared", "^2")] });
+    const inventory = [...roots, shared, incompatible, replacement, conflicting];
+    const initial = input(inventory, roots.map(value => requirement(value.id, "=1.0.0")), {
+      limits: { bytes: 65_536, candidates: 128, packages: 128, edges: 512, depth: 8, turns: 20_000, diagnostics: 256 },
+    });
+    const priorEntries = [...roots, shared].map(entry);
+    const prior = { policy: acceptedPolicy, target: initial.target, scope: initial.scope, entries: priorEntries };
+    const changes = { add: [], replace: [original.id], remove: [] };
+    const updated = { ...initial, prior, changes, roots: roots.map(value =>
+      requirement(value.id, value.id === original.id ? "=2.0.0" : "=1.0.0")) };
+    const conflict = { ...updated, roots: roots.map(value =>
+      requirement(value.id, value.id === original.id ? "=3.0.0" : "=1.0.0")) };
+    const before = engine.calls();
+    const samples: object[] = [];
+    const expectedEntries = (values: readonly Release[]) =>
+      values.map(entry).sort((a, b) => a.id.localeCompare(b.id));
+    for (const [name, request, expected] of [
+      ["initial", initial, expectedEntries([...roots, shared])],
+      ["replace-one", updated, expectedEntries([replacement, ...roots.slice(1), shared])],
+      ["incompatible-shared-version", conflict, undefined],
+    ] as const) {
+      const bytes = new TextEncoder().encode(JSON.stringify(request)).byteLength;
+      const durations: number[] = [];
+      const turns: number[] = [];
+      const beforeCase = engine.calls();
+      let canonical: string | undefined;
+      let outcome = "";
+      for (let repetition = 0; repetition < 5; repetition += 1) {
+        const permuted = repetition % 2 === 0 ? request : {
+          ...request, roots: [...request.roots].reverse(), plugins: [...request.plugins].reverse(),
+          releases: [...request.releases].reverse(),
+        };
+        const start = performance.now();
+        const result = plan(permuted);
+        durations.push(performance.now() - start);
+        turns.push(result.turns);
+        if (bytes > request.limits.bytes) {
+          demand(result.status === "refused" && result.reason === "budget-exhausted" &&
+            result.details.includes("bytes"), "multi-root-byte-budget");
+          outcome = "refused:budget-exhausted";
+          continue;
+        }
+        if (expected === undefined) {
+          demand(result.status === "refused" && result.reason === "unsatisfiable", "multi-root-conflicting-shared-version");
+          outcome = "refused:unsatisfiable";
+          continue;
+        }
+        if (result.status !== "planned") throw new Error("multi-root-plan-refused:" + result.reason);
+        demand(JSON.stringify([...result.entries].sort((a, b) => a.id.localeCompare(b.id))) === JSON.stringify(expected),
+          "multi-root-exact-entries");
+        if (name === "replace-one") {
+          demand(result.delta.length === 1 && result.delta[0]?.id === original.id &&
+            result.delta[0]?.action === "replace", "multi-root-single-authorized-replacement");
+        }
+        if (canonical === undefined) canonical = result.canonical;
+        else demand(canonical === result.canonical, "multi-root-permutation-changed-lock");
+        outcome = "planned";
+      }
+      if (bytes > request.limits.bytes) demand(engine.calls() === beforeCase, "multi-root-budget-must-precede-wasm");
+      else demand(engine.calls() > beforeCase, "multi-root-must-use-actual-wasm");
+      if (count === 10 || count === 50) demand(bytes <= request.limits.bytes, "multi-root-expected-bounded-fixture");
+      const ordered = [...durations].sort((a, b) => a - b);
+      samples.push({ name, bytes, outcome, repetitions: durations.length, durationsMs: durations, medianMs: ordered[2],
+        p95Ms: ordered[4], turns, engineCalls: engine.calls() - beforeCase, wasmMemoryBytes: engine.memoryBytes() });
+    }
+    rows.push({ roots: count, candidates: inventory.length, sharedRequirements: count, samples,
+      engineCalls: engine.calls() - before });
+  }
+  return { profile: "synthetic-multi-root-selection-v1", byteLimit: 65_536, candidateLimit: 128, rows };
+}

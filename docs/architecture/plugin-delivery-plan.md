@@ -404,6 +404,70 @@ archives and accepted ADRs. A stronger future state, stream, isolation, UI or
 publication profile keeps its own owner and qualification rather than becoming
 an implicit promise of this change.
 
+### Observed pre-adoption qualification, 2026-12-13
+
+The first delivery, [PR #99](https://github.com/agent-teams-ai/extension-foundation/pull/99),
+is merged at `4e094b3437f9c585a8447b9b43cb8974374570f9`. The second delivery,
+[PR #100](https://github.com/agent-teams-ai/extension-foundation/pull/100), has a successful
+[source qualification](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49118905481)
+on `5594b6e95d535665d2d2d4fefbdbed660887e987`, before final integration
+checks and merge. The retained
+[artifact archive](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49118905481/artifacts/16677714484)
+has SHA-256 `a7694df6f11c75f13ccb74bf55c548e0d8a7c1bfa547289a0521a9964a66efc4`.
+All five package archive digests match the previous admitted cohort. The
+collector produced five receipts over the same source-input digest
+`0c3eb6ccd4fd6f5f28d4e662b4c20af3286156be4c5d97acb53725fd4ec7d0ec`.
+The standalone admission job on the producer push is intentionally skipped;
+the final PR and main CI must verify the refreshed admissions.
+
+| Lane | Observed installed evidence and limit |
+| --- | --- |
+| P0.1 composition | One exact signed plan, two independent executable domains, shared inert dependency; held Review A survives replacement by B, Quota is unaffected, removal and native cleanup observed. |
+| P0.2 compatibility | Retained historical 900-byte author executable and old declarations are used without source recompilation; the exact bytes are signed again by the disposable fixture publisher, not claimed to carry their original OCI signature. |
+| P0.3 authoring | External author compiles, bundles and executes the opt-in locked pure-JS dependency profile, with exact integrity, license evidence and rejection controls. No general dependency admission or sandbox guarantee. |
+| P1.4 reconstruction | Actual PostgreSQL 19.0 and process locking, using the existing LMU PostgreSQL owner and exact unpatched MikroORM peer closure. Six distinct processes per Node runtime; original committed and rejected receipts survive restart, stale basis and missing exact candidate are refused, disabled reconstruction evaluates nothing, six owned resources released once, borrowed data retained. |
+| P1.5 scale | Real installed WASM planner, five repetitions per scenario, deterministic shared requirements and exact replacement delta. 10 and 50 roots pass; the 100-root input exceeds the existing byte limit and refuses before WASM. |
+| P1.6 integration | Editable source packet: 11 TypeScript files and 1,011 nonblank lines; independent strict compilation and diagnostics on the exact installed cohort. Human time to first plugin was not measured. |
+
+The durable report and its Node 24 repeat retain the same frozen dependency
+lock. Node 26.12.1 and Node 24.22.3 each execute all six process phases.
+The missing-candidate and disabled phases have zero evaluations and zero
+owned releases; the other phases show the actual acquisitions and releases.
+The PostgreSQL fixture is separate from the ordinary project packet and is
+not a new product store or production database requirement.
+
+Initial and single-root replacement median planning times (milliseconds,
+five samples, shared Linux runner) were:
+
+| Runtime | 10 roots initial / replacement | 50 roots initial / replacement |
+| --- | ---: | ---: |
+| Node 26.12.1 | 0.332 / 0.344 | 1.493 / 1.294 |
+| Node 24.22.3 | 0.346 / 0.353 | 1.671 / 1.379 |
+| Chromium 158 | 0.375 / 0.350 | 1.415 / 2.025 |
+
+The 100-root initial request is 67,252 bytes; replacement is 82,111 bytes.
+Both exceed 65,536 bytes and return the budget refusal with zero WASM calls.
+The observed 50-root initial / replacement inputs are 35,002 / 42,561 bytes.
+These are synthetic metadata planning measurements, not 50 simultaneously
+executing plugins or a production throughput promise. The real two-domain
+signed journey, not the synthetic measurement, supplies lifecycle evidence.
+
+A coordination review also identified an unnecessary increase in the existing
+workflow and test time limits. The source run completed in 10 minutes 33 seconds;
+its packed artifact checks took about 139 and 130 seconds. Restore the original
+20-minute job and 300-second test limits and require a new full source-bound
+qualification. The earlier receipts document the observed run, not the changed
+workflow or test source.
+
+Review corrections include preserving original receipts before a failed attach
+closes its session, keeping native installation failures visible, and cold
+resolving the disposable PostgreSQL peer context with exact integrity and edge
+checks. No runtime policy, dependency gate or required check was weakened.
+Production adoption, public SPI/release, hostile-code containment, arbitrary
+crash guarantees and additional execution profiles remain at their own gates.
+The release branch [PR #97](https://github.com/agent-teams-ai/extension-foundation/pull/97)
+is independently owned and not modified here.
+
 ### Multi-plugin pre-adoption programme, 2026-12-13
 
 **Owner assignment:** complete the next project-facing foundation increment in
@@ -664,6 +728,22 @@ unless that actual verification/executor profile is selected and exercised.
 No new IndexedDB/PostgreSQL abstraction, full browser OCI implementation or
 cross-device synchronization in this increment.
 
+**First durable increment (stacked on P0):** use the same selected signed
+inventory and literal Review/Quota descriptors through the public LMU
+`./postgres` export. The ordinary project packet remains free of SQL peers.
+A disposable external copy admits the exact unpatched 7.2.13 MikroORM peer
+closure from the LMU owner lock and its actual registry integrity; the fixture
+starts a private socket-only PostgreSQL 19.0 cluster using the existing owner
+tool cohort. A finite immutable fixture inventory is not a production desired
+state store. Each process reconstructs from the same verified facts and the
+database's committed descriptor. Original creation, commit and rejection
+receipts are checked across process exit; the separate Quota domain keeps its
+head. The scenario explicitly refuses missing current candidate data, preserves
+borrowed data, and tests disabled reconstruction without evaluation. No
+arbitrary crash recovery or multi-machine failover is claimed. Broader crash
+and lost-acknowledgement mechanisms remain the LMU owner's qualified profile;
+only an actual joined result is new EF evidence.
+
 **Exit:** exact installed durable profile with genuinely observed recovery
 and current effects. Record selected target and actual store's remaining
 limitations; defer unqualified browser execution explicitly.
@@ -691,6 +771,19 @@ observations. For large catalogues, measure metadata independently of signed
 window eligibility. Compare full recomputation before any caching or index
 optimization. No unsupported scale claim or arbitrary performance gate.
 
+The additional installed planner measurement selects 10, 50 and 100 explicit
+synthetic roots with one shared required artifact, exact prior lock, and a
+single authorized replacement. It checks deterministic input permutation,
+unchanged sibling digests, conflicting shared version refusal, and the
+65,536-byte/128-candidate envelope without relaxing it to obtain a passing
+large row. Five samples per scenario record the actual WASM call count,
+turns, elapsed times, median, p95 and memory. The 100-root row may exceed the
+encoded input budget; if so the required result is a byte-budget refusal
+before WASM, not a larger advertised supported window. These are metadata
+and planner measurements, not counts of independently executing signed
+plugins. The existing native two-domain, LMU graph and 10/100/1,000 candidate
+measurements retain their separate meanings.
+
 **Exit:** reproducible report with machine/profile and measured limits; correct
 behavior or typed bounded refusal, no silent partial result. Optimize only a
 measured bottleneck in its existing owner, with before/after comparable
@@ -714,6 +807,12 @@ owner-local helper; keep the ordinary pure author path free of infrastructure.
 A new production package requires its actual admission and a concrete repeated
 mechanism, not this estimate. Check guide with source-hidden cold consumer;
 a real human usability study remains a separate measured claim.
+
+The cold source packet also records its actual editable file count and
+nonblank source lines from the strict compiler input list. It does not infer
+human development time from build duration. Keep the installed author,
+ordinary project and optional durable project reports separate and use the
+existing guides for explicit steps and diagnostic outcomes.
 
 **Exit:** second independently wired consumer, no private imports or duplicated
 authority, usable documented errors and exact passing cold route.

@@ -1,0 +1,196 @@
+import assert from "node:assert/strict";
+import { fstatSync, readdirSync, statSync } from "node:fs";
+import { mkdtemp, open, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createArtifactPlanner } from "@extension-foundation/artifact-planner";
+import { createNodeArtifactVerifier } from "@extension-foundation/node-artifact";
+import { openPostgresAuthorityStore } from "live-module-updates/postgres";
+import type { CandidateDescription, UpdateHandle, UpdateRuntime } from "live-module-updates";
+import { captureProjectBasis, createProjectQuotaPorts, createProjectReviewPorts, sameProjectCandidate,
+  createNativeReviewBudget, type NativeReviewRecord, type ProjectReviewEnvironment, type ProjectSelection } from "./project-entry.js";
+import { selectMultiProjectCandidates, type ProjectReviewInputs } from "./project-consumer.js";
+
+interface DurableInput {
+  readonly fixture: ProjectReviewInputs;
+  readonly socket: string;
+  readonly root: string;
+}
+type Phase = "seed" | "missing" | "restart" | "verify-disabled";
+const limits = { maxAttempts: 8, maxCandidates: 1, maxRetainedPredecessors: 1, maxActiveWork: 4 };
+const history = { maxAttempts: 8, maxBytes: 128 * 1024 };
+
+function lockDescriptor(path: string): number {
+  const identity = statSync(path, { bigint: true });
+  const matches = readdirSync("/proc/self/fd").map(Number).filter(fd => {
+    try { const candidate = fstatSync(fd, { bigint: true }); return candidate.dev === identity.dev && candidate.ino === identity.ino; }
+    catch (cause) {
+      if (cause instanceof Error && "code" in cause && cause.code === "EBADF") return false;
+      throw cause;
+    }
+  });
+  assert.equal(matches.length, 1, "The exec'd owner must retain the exact native lock descriptor");
+  return matches[0]!;
+}
+
+function start<A extends readonly unknown[], R>(runtime: UpdateRuntime<A, R>, attemptId: string, candidate: CandidateDescription): UpdateHandle {
+  const result = runtime.startUpdate({ attemptId, candidate });
+  assert.equal(result.status, "started");
+  return result.handle;
+}
+
+async function observe(input: DurableInput, domain: "review" | "quota", phase: Phase) {
+  const fixture = input.fixture;
+  const planner = await createArtifactPlanner(Uint8Array.from(await readFile(fileURLToPath(
+    import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")))));
+  const verifier = createNodeArtifactVerifier({ tools: fixture.tools, stagingRoot: fixture.stagingRoot });
+  const basis = captureProjectBasis({ domainId: "project/review-main", installationId: "project/installation-main",
+    scope: fixture.initial.expected.scope, target: fixture.initial.expected.target },
+  { desiredRevision: "project/desired-1", configurationRevision: "project/config-1", review: { limit: 80 } });
+  const { multiA, multiB } = await selectMultiProjectCandidates(fixture, basis, planner, verifier);
+  const first = domain === "review" ? multiA.review : multiA.quota;
+  const path = join(input.root, domain + ".lock");
+  const scratch = await mkdtemp(join(input.root, "generation-"));
+  const borrowed = await open(join(input.root, "borrowed.txt"), "r");
+  const records: NativeReviewRecord[] = [];
+  const observations = { evaluations: 0, effects: 0 };
+  const budget = createNativeReviewBudget(3);
+  const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
+  let session: Awaited<ReturnType<typeof store.open>> | undefined;
+  try {
+    session = await store.open({ domainId: first.installation.domainId, incarnation: "ef-project-v1",
+      initial: first.candidate.description, history, lock: { path, fd: lockDescriptor(path) } });
+    const owner = session;
+    const originalHead = owner.inspect().head;
+    let desired = domain === "review" && phase !== "seed" ? multiB.review.basisId : first.basisId;
+    const isCurrent = (id: string) => owner.inspect().enabled && desired === id;
+    const environment: ProjectReviewEnvironment = { directory: scratch, borrowed, records, observations, budget,
+      beforeInvoke: async () => {},
+      afterAcquire: async record => {
+        if (record.generationId === "multi-C") assert.equal(await owner.invalidateBasis(), "applied");
+      } };
+    let result: unknown;
+    let committed: Awaited<ReturnType<typeof owner.original>> | undefined;
+    let rejected: Awaited<ReturnType<typeof owner.original>> | undefined;
+    if (domain === "review") {
+      const a = multiA.review;
+      const b = multiB.review;
+      const c: ProjectSelection = Object.freeze({ ...b, candidate: Object.freeze({ ...b.candidate,
+        description: Object.freeze({ ...b.candidate.description, generationId: "multi-C" }) }) });
+      const selected = new Map((phase === "missing" ? [a, c] : [a, b, c]).map(value => [value.candidate.description.generationId, value]));
+      const missingRequests: CandidateDescription[] = [];
+      let granted = false;
+      const findings: string[] = [];
+      const ports = createProjectReviewPorts(description => {
+        if (phase === "missing") missingRequests.push(structuredClone(description));
+        return selected.get(description.generationId);
+      }, {
+        isCurrent, receive: (candidate, finding) => {
+          const state = owner.inspect();
+          if (!granted || !state.enabled || !state.serving || !sameProjectCandidate(candidate, state.candidate)) return false;
+          findings.push(finding);
+          return true;
+        },
+      }, environment);
+      if (phase === "missing") {
+        // The failed attach seals the session; observe the originals before closing admission.
+        committed = await owner.original("durable-B");
+        rejected = await owner.original("durable-stale-C");
+        const checks: ReturnType<typeof ports.compatibility.check>[] = [];
+        const compatibility = { check: (input: Parameters<typeof ports.compatibility.check>[0]) => {
+          const checked = ports.compatibility.check(input);
+          checks.push(checked);
+          return checked;
+        } };
+        assert.deepEqual(owner.inspect().candidate, b.candidate.description);
+        await assert.rejects(owner.attach({ ...ports, compatibility, limits }), /reconstruction or attachment failed/u);
+        assert.deepEqual(missingRequests, [b.candidate.description]);
+        assert.deepEqual(checks, [{ status: "refused", reason: "unselected-project-candidate" }]);
+        assert.equal(records.length, 0);
+        assert.equal(observations.evaluations, 0);
+        assert.deepEqual(owner.inspect().head, originalHead);
+        result = { missingCommittedCandidateRefused: true, requested: missingRequests[0], reason: "unselected-project-candidate" };
+      } else {
+        const attached = await owner.attach({ ...ports, limits });
+        if (phase === "verify-disabled") {
+          assert.deepEqual(attached, { status: "disabled" });
+          assert.equal(records.length, 0);
+          assert.equal(observations.evaluations, 0);
+          result = { disabled: true };
+        } else {
+          assert.equal(attached.status, "attached");
+          if (attached.status !== "attached") throw new Error("durable-review-not-attached");
+          const runtime = attached.runtime;
+          if (phase === "seed") {
+            assert.deepEqual(await runtime.invoke({ title: "123456789" }), { status: "returned", generationId: "multi-A",
+              value: { finding: null, published: false } });
+            assert.equal(await owner.invalidateBasis(), "applied");
+            desired = b.basisId;
+            const update = start(runtime, "durable-B", b.candidate.description);
+            assert.equal((await update.firstPublication).status, "committed");
+            assert.equal((await update.completion).publication.status, "committed");
+            const stale = start(runtime, "durable-stale-C", c.candidate.description);
+            assert.equal((await stale.firstPublication).status, "rejected");
+            assert.equal((await stale.completion).publication.status, "rejected");
+          }
+          assert.deepEqual(owner.inspect().candidate, b.candidate.description);
+          granted = true;
+          result = await runtime.invoke({ title: "123456789", publish: true });
+          assert.deepEqual(result, { status: "returned", generationId: "multi-B", value: { finding: "Title length 9 exceeds 5", published: true } });
+          granted = false;
+          assert.deepEqual(await runtime.invoke({ title: "123456789", publish: true }),
+            { status: "returned", generationId: "multi-B", value: { finding: "Title length 9 exceeds 5", published: false } });
+          assert.deepEqual(findings, ["Title length 9 exceeds 5"]);
+          if (phase === "restart") assert.equal(await owner.setEnabled(false), "applied");
+        }
+      }
+      committed ??= await owner.original("durable-B");
+      rejected ??= await owner.original("durable-stale-C");
+      assert.ok(committed.status === "known" && committed.receipt?.status === "committed");
+      assert.ok(rejected.status === "known" && rejected.receipt?.status === "rejected");
+    } else {
+      assert.ok(phase === "seed" || phase === "restart");
+      const quota = multiA.quota;
+      const ports = createProjectQuotaPorts(() => quota, { isCurrent }, environment);
+      const attached = await owner.attach({ ...ports, limits });
+      if (attached.status !== "attached") throw new Error("durable-quota-not-attached");
+      result = await attached.runtime.invoke({ queue: "review", occupied: 7 });
+      assert.deepEqual(result, { status: "returned", generationId: "quota-A", value: { allowed: true, free: 1 } });
+      assert.deepEqual(owner.inspect().head, originalHead);
+      assert.equal(owner.inspect().history.attempts, 0);
+    }
+    const state = owner.inspect();
+    assert.equal((await owner.close()).complete, true);
+    session = undefined;
+    for (const record of records) {
+      assert.equal(record.file.fd, -1);
+      assert.equal(record.releases, 1);
+      assert.equal(record.closeAttempts, 1);
+      await assert.rejects(record.file.stat(), { code: "EBADF" });
+    }
+    assert.equal(budget.observed.held, 0);
+    assert.equal(await borrowed.readFile("utf8"), "borrowed project data");
+    return { domain, phase, pid: process.pid, result, head: state.head, candidate: state.candidate,
+      history: state.history, enabled: state.enabled, committed, rejected, released: records.length, evaluations: observations.evaluations };
+  } finally {
+    // Failure remains a failed process; complete native cleanup is not inferred from process exit.
+    try {
+      if (session !== undefined) assert.equal((await session.close()).complete, true);
+      await store.close();
+    } finally { await borrowed.close(); }
+    await rm(scratch, { recursive: true });
+  }
+}
+
+const input = JSON.parse(await readFile(process.argv[2]!, "utf8")) as DurableInput;
+const command = process.argv[3];
+if (command === "install") {
+  const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
+  try { await store.install(); } finally { await store.close(); }
+  console.log(JSON.stringify({ installed: true, pid: process.pid }));
+} else {
+  const phase = process.argv[4];
+  assert.ok(command === "review" || command === "quota");
+  assert.ok(phase === "seed" || phase === "missing" || phase === "restart" || phase === "verify-disabled");
+  console.log(JSON.stringify(await observe(input, command, phase)));
+}
