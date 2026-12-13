@@ -235,9 +235,9 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
     assert.deepEqual(await quota.invoke({ queue: "review", occupied: 7 }), oldQuotaResult);
     // Actual solver must refuse mutually exclusive base ranges; a valid signature alone
     // also cannot authorize a provider whose metadata binds a different base digest.
-    await assert.rejects(select(next.review.digest, input.multi.quota.digest), /^Error: project-plan-refused:/u);
+    await assert.rejects(select(next.review.digest, input.multi.quota.digest), { message: "project-plan-refused:unsatisfiable" });
     assert.equal(captures, inventory.length);
-    await assert.rejects(select(next.mismatchedReview.digest, next.quota.digest), /project-dependency-binding-mismatch/u);
+    await assert.rejects(select(next.mismatchedReview.digest, next.quota.digest), { message: "project-dependency-binding-mismatch" });
     assert.equal(captures, 2 * inventory.length);
     const selected = await select(next.review.digest, next.quota.digest);
     assert.equal(captures, 3 * inventory.length);
@@ -271,7 +271,11 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
     reviewOwner.setDesired(selected.review);
     const reviewUpdate = start(review, "shared-dependency-review", selected.review.candidate.description);
     pending.push(reviewUpdate.completion);
-    assert.equal((await reviewUpdate.firstPublication).status, "committed");
+    const reviewPublication = await reviewUpdate.firstPublication;
+    assert.ok(reviewPublication.status === "committed");
+    assert.deepEqual(reviewPublication.receipt.previousHead, oldReviewHead.head);
+    assert.deepEqual(reviewPublication.receipt.request.candidate, selected.review.candidate.description);
+    assert.deepEqual(reviewPublication.receipt.head, reviewOwner.authority.read().head);
     assert.ok(reviewUpdate.inspect().holds.includes("work"));
     // Mixed *desired lock* is forbidden, but independent live heads may temporarily
     // serve retained qualified closures during a sequential transition.
@@ -283,7 +287,12 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
     const quotaUpdate = quota.startUpdate({ attemptId: "shared-dependency-quota", candidate: selected.quota.candidate.description });
     assert.ok(quotaUpdate.status === "started");
     pending.push(quotaUpdate.handle.completion);
-    assert.equal((await quotaUpdate.handle.firstPublication).status, "committed");
+    const quotaPublication = await quotaUpdate.handle.firstPublication;
+    assert.ok(quotaPublication.status === "committed");
+    assert.deepEqual(quotaPublication.receipt.previousHead, oldQuotaHead.head);
+    assert.deepEqual(quotaPublication.receipt.request.candidate, selected.quota.candidate.description);
+    assert.deepEqual(quotaPublication.receipt.head, quotaOwner.authority.read().head);
+    assert.notEqual(reviewPublication.receipt.request.domainId, quotaPublication.receipt.request.domainId);
     assert.ok(quotaUpdate.handle.inspect().holds.includes("work"));
     assert.deepEqual(await quota.invoke({ queue: "review", occupied: 7 }), newQuotaResult);
     returned(await review.invoke({ title: "1234567" }), "shared-review-C", "Title length 7 exceeds 6");
@@ -298,8 +307,9 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
     quotaGate.release();
     returned(await retainedReview, "multi-B", "Title length 9 exceeds 5");
     assert.deepEqual(await retainedQuota, oldQuotaResult);
-    assert.equal((await reviewUpdate.completion).publication.status, "committed");
-    assert.equal((await quotaUpdate.handle.completion).publication.status, "committed");
+    assert.deepEqual((await reviewUpdate.completion).publication, reviewPublication);
+    assert.deepEqual((await quotaUpdate.handle.completion).publication, quotaPublication);
+    assert.deepEqual(previous.review.plan, retainedPlan);
     await closedFiles([reviewRecords[0]!, quotaRecords[0]!]);
     assert.equal(budget.observed.held, 2);
     assert.deepEqual(reviewOwner.findings(), ["Title length 7 exceeds 6"]);
@@ -314,6 +324,7 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
     for (const record of [...reviewRecords, ...quotaRecords]) await rm(record.path);
     return { previous: retainedPlan.entries, next: selected.plan.entries, delta: selected.plan.delta,
       refusals: ["incompatible-version-ranges", "signed-wrong-base-digest"], captures,
+      receipts: { review: reviewPublication.receipt, quota: quotaPublication.receipt },
       bothClosuresChanged: true, independentPublication: true, retainedReview: true, retainedQuota: true,
       staleEffectDenied: true, inertBaseNotEvaluated: true, evaluations: evaluated, peakOwned: 4, released: 4 };
   } finally {
