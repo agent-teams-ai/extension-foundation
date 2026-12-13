@@ -20,12 +20,24 @@ ADR-0016 and ADR-0017 admitted five private `0.0.0` ordinary libraries through
 installed-archive qualification. Both kept public npm publication deferred and
 require any later publication to reverify the immutable package evidence.
 
-On 2026-12-13 the owner assigned the release of these packages as supported
-libraries, end to end: from a version to a verified install from the registry
-into a clean project. The implementing agent selects the mechanism below under
-that assignment. This ADR replaces only the publication-deferral clauses of
-ADR-0016 and ADR-0017. Their package ownership, admission basis, verification
-rules and every other clause, including ADR-0019, stay as accepted.
+On 2026-12-13 the product owner assigned the release of these packages as
+supported libraries, end to end: from a version to a verified install from the
+registry into a clean project. The owner selected the channel, public npm, and
+the `@extension-foundation` scope, and created that npm organization. That is
+the product-owner publication decision that the qualification ledger's
+`UMEQ-015` waits for, limited to these five packages; this ADR records it. The
+implementing agent selects the mechanism below under that assignment.
+
+This ADR replaces exactly these clauses:
+
+- ADR-0016, "Exact package admission": "private `0.0.0`" in the admitted
+  identity, and "Public npm publication remains deferred."
+- ADR-0017, "Exact ordinary libraries": "private `0.0.0`" in the admitted
+  identity; and in its consequences, "Public npm publication" among the
+  separate gates.
+
+Package ownership, the admission basis, verification rules and every other
+clause of ADR-0016, ADR-0017 and ADR-0019 stay as accepted.
 
 ## Decision
 
@@ -67,8 +79,10 @@ Each manifest has no `private` flag, an exact version, `Apache-2.0` with the
 license file in the archive, the repository and package directory, Node engines
 equal to the qualified runtimes (`>=24.22.3 <25 || >=26.12.1 <27`), the files
 `dist` and `CHANGELOG.md`, and `publishConfig` with public access and
-provenance. Runtime dependencies are exact. The topology check enforces this
-identity for every cataloged package.
+provenance. The topology check enforces this identity for every cataloged
+package. Runtime dependencies stay exact through the dependency declarations,
+and release preparation refuses an archive with an unresolved workspace or
+catalog range.
 
 ### Public API control
 
@@ -84,15 +98,20 @@ The public npm registry is the durable channel. GitHub Actions artifacts are
 30-day intermediates.
 
 A release publishes the archives that the main push of `Package conformance`
-qualified, never a fresh pack. Preparation reverifies the package admissions
-online, selects each archive by its versioned name, requires its SHA-256 to
-equal the evidence policy, checks the packed identity and resolved dependencies,
-and stops if a version already exists on npm with different bytes.
+qualified, never a fresh pack, and only for a main commit whose `CI` push run
+also succeeded. Preparation reverifies the package admissions online, selects
+each archive by its versioned name, requires its SHA-256 to equal the evidence
+policy, and checks the packed identity and resolved dependencies.
+
+A version on npm never changes. When a main commit changes the bytes of a
+package without a new version, that commit is not a release: preparation
+reports the unreleased change and publishes nothing. The next release versions
+every package whose archive changed.
 
 Every registry write goes through the organization's reviewed publisher,
 `agent-teams-ai/.github/.github/workflows/npm-publish.yml`, pinned by commit, in
-the protected `npm` environment with npm Trusted Publishing. It uploads under a
-candidate tag, reads the registry bytes back, and promotes `latest` only after
+the `npm` environment, which only `main` may deploy to, with npm Trusted
+Publishing. It uploads under a candidate tag, reads the registry bytes back, and promotes `latest` only after
 the caller installed the released versions from npm into a clean project,
 type-checked them in NodeNext and Bundler modes and ran a consumer through the
 catalog, planner, contribution and artifact boundaries. No npm token is stored
@@ -100,10 +119,11 @@ in the repository.
 
 npm requires a package to exist before a Trusted Publisher can be configured.
 The first version of a new package is therefore uploaded once by the owner,
-interactively, from the exact prepared archive and without provenance. The
-normal release run then reconciles it: it verifies the registry bytes and the
-installed consumer before promotion. Later versions are published only through
-the workflow and carry npm provenance.
+interactively, from the exact prepared archive and without provenance. npm may
+point `latest` at that first version during the upload, so for this one
+version the consumer check runs right after it becomes visible: the next manual
+release run verifies the registry bytes and the clean install. Later versions
+are published only through the workflow and carry npm provenance.
 
 ### Shared-first placement
 
@@ -120,7 +140,10 @@ publishes from admission evidence.
 - Each release needs the two-step admission: push the source commit, then commit
   the resulting evidence. The release reuses that evidence and never repacks.
 - The `0.1.0` archives were registered interactively and have no npm provenance;
-  versions published later by the workflow have it.
+  versions published later by the workflow have it. Their `latest` tag may
+  precede the installed-consumer check.
+- Every change to a package's bytes needs a changeset, even a documentation
+  change, or the next release waits for it.
 - API changes are visible in pull requests through the baseline and the
   changeset. A released API cannot drift silently.
 - The repository now owns a release lifecycle: changelogs, migration guides and

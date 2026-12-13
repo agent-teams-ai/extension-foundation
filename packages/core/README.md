@@ -9,11 +9,12 @@ This is a provisional `0.x` package under
 [ADR-0016](../../docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md),
 published to npm under
 [ADR-0020](../../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md).
-Install an exact version, for example
-`npm install --save-exact @extension-foundation/core@0.1.0`. A minor release may
+Install it with an exact version saved:
+`npm install --save-exact @extension-foundation/core`. A minor release may
 break the API and ships a migration guide in `CHANGELOG.md`; the
-[package releases guide](../../docs/architecture/package-releases.md) covers updates and the verified compatible set. A stable public
-extension SPI is a separate stage.
+[package releases guide](../../docs/architecture/package-releases.md) covers
+updates and the verified compatible set. A stable public extension SPI is a
+separate stage.
 
 ## When to use it
 
@@ -33,7 +34,7 @@ integration boundaries.
 Install a released version from npm:
 
 ```sh
-npm install --save-exact @extension-foundation/core@0.1.0
+npm install --save-exact @extension-foundation/core
 ```
 
 To try unreleased source, create a distributable with the declared build tooling
@@ -41,7 +42,7 @@ and install that `.tgz` with your own package manager:
 
 ```sh
 pnpm --dir packages/core pack --pack-destination /absolute/path/to/artifacts
-npm install /absolute/path/to/artifacts/extension-foundation-core-0.1.0.tgz
+npm install /absolute/path/to/artifacts/extension-foundation-core-<version>.tgz
 ```
 
 Import only `@extension-foundation/core`. The package's export map closes deep

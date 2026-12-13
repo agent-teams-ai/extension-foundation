@@ -393,6 +393,7 @@ boundaries:
         - repository.qualification-portable-protocol
         - repository.qualification-contribution-compatibility
         - repository.admission-evidence
+        - repository.npm-release
         - package.extension.core
         - package.extension.node-artifact
         - repository.scaffold-preparation
@@ -489,9 +490,11 @@ boundaries:
     dependencyMode: development
     roots:
       - architecture/tooling/npm-release/prepare.ts
+      - architecture/tooling/npm-release/release-decision.ts
       - architecture/tooling/npm-release/verify-registry.ts
     entrypoints:
       - architecture/tooling/npm-release/prepare.ts
+      - architecture/tooling/npm-release/release-decision.ts
       - architecture/tooling/npm-release/verify-registry.ts
     allow:
       boundaries:

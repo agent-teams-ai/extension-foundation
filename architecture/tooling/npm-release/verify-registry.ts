@@ -34,7 +34,18 @@ try {
   await writeFile(join(consumer, "package.json"), `${JSON.stringify({ name: "ef-registry-consumer", private: true, type: "module",
     dependencies: Object.fromEntries(release.packages.map(item => [item.name, item.version])),
     devDependencies: { "@types/node": typesNode } }, null, 2)}\n`);
-  run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-online", "--cache", join(consumer, ".npm-cache")]);
+  // The publisher reads each version document back, but the install metadata a
+  // client receives can lag for a few minutes after upload. Wait only for that.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-online", "--cache", join(consumer, ".npm-cache")]);
+      break;
+    } catch (error) {
+      const stderr = String((error as { stderr?: unknown }).stderr ?? "");
+      if (attempt === 10 || !/\b(?:ETARGET|E404)\b/u.test(stderr)) throw error;
+      await new Promise(resolve => setTimeout(resolve, 30_000));
+    }
+  }
   run("npm", ["ls", "--all"]);
 
   const lock = JSON.parse(await readFile(join(consumer, "package-lock.json"), "utf8")) as

@@ -362,7 +362,7 @@ for the controlled failures, comparison and boundaries of the current evidence.
 Continue from a successful signed author/update producer above, retaining its
 `EF_ARTIFACT_TOOLS_DIR` and populated `EF_QUALIFICATION_ARTIFACT_DIR`. Leave
 `EF_QUALIFICATION_INPUT_ARCHIVE` unset for this producer route. The Wasm command
-installs the existing `extension-foundation-node-artifact-0.0.0.tgz`; it does not
+installs the existing `extension-foundation-node-artifact-<version>.tgz`; it does not
 build or pack that archive. Select new owned absolute directories outside the
 checkout for native build outputs and the fixed corpus:
 

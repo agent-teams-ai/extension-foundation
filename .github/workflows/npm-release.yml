@@ -3,9 +3,10 @@ name: npm release
 # Publishes the admitted package archives of a main commit (ADR-0020). Every
 # registry write goes through the organization's reviewed npm publisher; this
 # caller only selects the exact qualified bytes and verifies installed consumers.
+# Either required workflow may finish last, so both trigger the same gate.
 on:
   workflow_run:
-    workflows: [Package conformance]
+    workflows: [CI, Package conformance]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -33,41 +34,62 @@ jobs:
       ready: ${{ steps.prepare.outputs.ready }}
       registered: ${{ steps.prepare.outputs.registered }}
     steps:
+      - id: gate
+        name: Require successful CI and Package conformance for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest_run() {
+            gh run list --repo "$GITHUB_REPOSITORY" --workflow "$1" --branch main --event push --commit "$GITHUB_SHA" \
+              --limit 1 --json databaseId,status,conclusion --jq '.[0] // {} | "\(.databaseId // 0) \(.status // "absent")/\(.conclusion // "none")"'
+          }
+          read -r _ ci <<< "$(latest_run ci.yml)"
+          read -r conformance_id conformance <<< "$(latest_run package-conformance.yml)"
+          if [[ "$ci" != completed/success || "$conformance" != completed/success ]]; then
+            message="CI is $ci and Package conformance is $conformance for $GITHUB_SHA"
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] && { echo "::error::$message"; exit 1; }
+            echo "::notice::No release yet: $message"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$conformance_id" =~ ^[1-9][0-9]*$ ]] || { echo "::error::invalid Package conformance run"; exit 1; }
+          { echo "go=true"; echo "conformance=$conformance_id"; } >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.go == 'true'
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: steps.gate.outputs.go == 'true'
         with:
           node-version-file: .node-version
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.gate.outputs.go == 'true'
         with:
           version: 11.20.0
-      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - if: steps.gate.outputs.go == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
       - name: Reverify the immutable package admissions
+        if: steps.gate.outputs.go == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node architecture/checks/admission-evidence/verify-repository.ts > /dev/null
       - name: Download the qualified archives of this exact commit
+        if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          run_id="$TRIGGER_RUN_ID"
-          if [[ -z "$run_id" ]]; then
-            run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow package-conformance.yml --branch main \
-              --event push --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
-          fi
-          [[ "$run_id" =~ ^[1-9][0-9]*$ ]] || { echo "::error::no successful Package conformance push run for $GITHUB_SHA"; exit 1; }
-          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name qualified-extension-packages --dir "$RUNNER_TEMP/qualified"
+          RUN_ID: ${{ steps.gate.outputs.conformance }}
+        run: gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name qualified-extension-packages --dir "$RUNNER_TEMP/qualified"
       - id: prepare
+        if: steps.gate.outputs.go == 'true'
         name: Select the admitted bytes and read the registry state
         run: |
           mkdir "$RUNNER_TEMP/npm-release"
           node architecture/tooling/npm-release/prepare.ts "$RUNNER_TEMP/qualified" "$RUNNER_TEMP/npm-release"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: steps.gate.outputs.go == 'true'
         with:
           name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/npm-release
@@ -123,8 +145,10 @@ jobs:
         run: |
           set -euo pipefail
           cmp "$RUNNER_TEMP/original/release.json" "$RUNNER_TEMP/registry/release.json"
-          jq -e --slurpfile manifest "$RUNNER_TEMP/original/release.json" \
-            '.complete == true and .packages == $manifest[0].packages' "$RUNNER_TEMP/registry/receipt.json" > /dev/null
+          jq -e --slurpfile manifest "$RUNNER_TEMP/original/release.json" --arg run "$GITHUB_RUN_ID" \
+            '.complete == true and .runId == $run and .candidateTag == "candidate-run-\($run)" and
+            .repository == $manifest[0].repository and .source == $manifest[0].source and
+            .packages == $manifest[0].packages' "$RUNNER_TEMP/registry/receipt.json" > /dev/null
           while IFS=$'\t' read -r file; do
             cmp "$RUNNER_TEMP/original/$file" "$RUNNER_TEMP/registry/$file"
           done < <(jq -r '.packages[].file' "$RUNNER_TEMP/original/release.json")

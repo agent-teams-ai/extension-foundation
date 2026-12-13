@@ -4,7 +4,7 @@
 [ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md),
 published to npm under
 [ADR-0020](../../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
-(`npm install --save-exact @extension-foundation/catalog@0.1.0`; see the
+(`npm install --save-exact @extension-foundation/catalog`; see the
 [package releases guide](../../docs/architecture/package-releases.md)).
 The schema-2 candidate profile is the scoped extension in
 [ADR-0018](../../docs/decisions/0018-signed-bounded-catalog-candidates.md).

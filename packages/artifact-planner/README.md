@@ -6,7 +6,7 @@ snapshot into an exact artifact lock or an explicit refusal. It is a provisional
 [ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md),
 published to npm under
 [ADR-0020](../../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
-(`npm install --save-exact @extension-foundation/artifact-planner@0.1.0`; see the
+(`npm install --save-exact @extension-foundation/artifact-planner`; see the
 [package releases guide](../../docs/architecture/package-releases.md)).
 It reuses the qualified PubGrub/WASM candidate; it introduces no second solver,
 registry, installer, grant store, GM composition graph or LMU update operation.

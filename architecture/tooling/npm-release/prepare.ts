@@ -12,9 +12,9 @@ import { join, resolve } from "node:path";
 import { env } from "node:process";
 import { fileURLToPath } from "node:url";
 import { qualificationPackages, qualificationRepository, qualifiedArchiveName } from "../../checks/admission-evidence/qualification-profile.ts";
+import { releaseDecision, type PackageRegistryState } from "./release-decision.ts";
 
 interface ReleasePackage { readonly name: string; readonly version: string; readonly file: string; readonly sha256: string; readonly integrity: string }
-interface RegistryState { readonly name: string; readonly version: string; readonly exists: boolean; readonly published: boolean; readonly latest: string | undefined }
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const registry = "https://registry.npmjs.org/";
@@ -69,7 +69,7 @@ async function main(): Promise<void> {
   const entries = Array.isArray(policy["packages"]) ? policy["packages"].map(entry => record(entry, "policy entry")) : fail("policy has no packages");
 
   const packages: ReleasePackage[] = [];
-  const states: RegistryState[] = [];
+  const states: PackageRegistryState[] = [];
   for (const selected of qualificationPackages) {
     const manifest = record(JSON.parse(await readFile(join(root, selected.packageRoot, "package.json"), "utf8")), selected.packageRoot);
     const name = manifest["name"];
@@ -98,31 +98,30 @@ async function main(): Promise<void> {
     const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
     packages.push({ name, version, file, sha256, integrity });
 
-    const exists = view(name, "name") !== undefined;
-    const publishedIntegrity = exists ? view(`${name}@${version}`, "dist.integrity") : undefined;
-    if (publishedIntegrity !== undefined && publishedIntegrity !== integrity) {
-      fail(`${name}@${version} is already published with different bytes`);
-    }
-    const latest = exists ? view(name, "dist-tags.latest") : undefined;
-    states.push({ name, version, exists, published: publishedIntegrity !== undefined,
+    const packageExists = view(name, "name") !== undefined;
+    const published = packageExists ? view(`${name}@${version}`, "dist.integrity") : undefined;
+    const latest = packageExists ? view(name, "dist-tags.latest") : undefined;
+    states.push({ name, version, integrity, packageExists,
+      publishedIntegrity: typeof published === "string" ? published : undefined,
       latest: typeof latest === "string" ? latest : undefined });
   }
 
   await writeFile(join(output, "release.json"),
     `${JSON.stringify({ schemaVersion: 1, repository: qualificationRepository, source, packages }, null, 2)}\n`);
-  const bootstrap = states.filter(state => !state.exists).map(state => state.name);
-  const pending = states.some(state => !state.published || state.latest !== state.version);
-  const ready = bootstrap.length === 0 && pending;
+  const decision = releaseDecision(states);
+  const shown = (state: PackageRegistryState): string => !state.packageExists ? "package missing"
+    : state.publishedIntegrity === undefined ? "absent" : state.publishedIntegrity === state.integrity ? "published" : "other bytes";
   const summary = [
     "| Package | Version | On npm | latest |", "| --- | --- | --- | --- |",
-    ...states.map(state => `| ${state.name} | ${state.version} | ${state.published ? "published" : state.exists ? "absent" : "package missing"} | ${state.latest ?? "-"} |`),
-    "", bootstrap.length === 0 ? (ready ? "Release is ready to publish or promote." : "Every version is already published and latest.")
-      : `First publication of ${bootstrap.join(", ")} needs the owner bootstrap from docs/architecture/package-releases.md.`,
+    ...states.map(state => `| ${state.name} | ${state.version} | ${shown(state)} | ${state.latest ?? "-"} |`),
+    "", decision.message,
   ].join("\n");
   console.log(summary);
   if (env["GITHUB_STEP_SUMMARY"] !== undefined) await writeFile(env["GITHUB_STEP_SUMMARY"], `${summary}\n`, { flag: "a" });
+  // An explicit release request cannot be satisfied while a version changed bytes.
+  if (decision.unreleased.length > 0 && env["GITHUB_EVENT_NAME"] === "workflow_dispatch") fail(decision.message);
   if (env["GITHUB_OUTPUT"] !== undefined) {
-    await writeFile(env["GITHUB_OUTPUT"], `ready=${ready}\nregistered=${bootstrap.length === 0}\n`, { flag: "a" });
+    await writeFile(env["GITHUB_OUTPUT"], `ready=${decision.ready}\nregistered=${decision.registered}\n`, { flag: "a" });
   }
 }
 

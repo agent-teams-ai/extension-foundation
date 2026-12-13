@@ -8,12 +8,14 @@ related:
   - ADR-0020
 code_anchors:
   - enforcement: required
-    pattern: .github/workflows/npm-release.yml
+    pattern: architecture/tooling/npm-release/prepare.ts
   - enforcement: required
     pattern: architecture/foundation/public-api-compatibility.yaml
 ---
 
 # Package releases
+
+<!-- cspell:words ltrimstr -->
 
 ## Purpose
 
@@ -39,14 +41,16 @@ contracts and `1.0` need a later decision.
 
 ## Install
 
-The packages are ESM-only with explicit exports. Install exact versions:
+The packages are ESM-only with explicit exports. Install them with an exact
+version saved in your manifest:
 
 ```sh
-npm install --save-exact @extension-foundation/core@0.1.0
-pnpm add --save-exact @extension-foundation/catalog@0.1.0 @extension-foundation/node-catalog@0.1.0
+npm install --save-exact @extension-foundation/core
+pnpm add --save-exact @extension-foundation/catalog @extension-foundation/node-catalog
 ```
 
-`node-catalog` depends on the same `catalog` version, so install them together.
+`node-catalog` depends on the `catalog` version released with it, so install
+and update them together.
 The planner ships its solver as a package export; read it explicitly:
 
 ```ts
@@ -140,6 +144,9 @@ Refusal codes: <added, removed or renamed codes, or "unchanged">.
 
 1. Each change that should ship adds a changeset: `pnpm changeset`. A breaking
    change is a `minor` bump and its text follows the migration template.
+   Any change to a package's archive bytes needs one, a documentation change
+   included, because a published version never changes. Without it the next
+   release reports the package as an unreleased change and waits.
 2. A release branch runs `pnpm release:version`. It builds the packages,
    applies the changesets, writes the changelogs and promotes the API
    baselines. Run `pnpm foundation:check` afterwards.
@@ -151,22 +158,36 @@ Refusal codes: <added, removed or renamed codes, or "unchanged">.
    and each `architecture/package-admissions/*.json` evidence reference and
    source revision from those lines. Open the pull request; `package-admission`
    verifies the evidence online.
-5. After review and merge, the main push of `Package conformance` triggers
-   `npm release`. It publishes absent versions under a candidate tag, verifies
-   the registry bytes and a clean install, then promotes `latest`.
+5. After review and merge, `npm release` starts when both `CI` and
+   `Package conformance` have succeeded for the main commit. It publishes absent
+   versions under a candidate tag, verifies the registry bytes and a clean
+   install, then promotes `latest`. A main commit that changed package bytes
+   without new versions is reported in the run summary and publishes nothing.
 
 ### First version of a new package
 
 npm needs a package to exist before a Trusted Publisher can be configured.
 
-1. The owner creates the `extension-foundation` npm organization once.
+1. The owner creates the `extension-foundation` npm organization once
+   (done on 2026-12-13). The repository's `npm` environment allows deployments
+   only from `main`; keep it that way, because the Trusted Publisher trusts that
+   environment.
 2. Run `npm release` manually on `main`. Its prepare job uploads the
    `npm-release-<run>-<attempt>` artifact and stops at the bootstrap message.
-3. Download it and check the bytes: `jq -r '.packages[] | "\(.sha256)  \(.file)"' release.json | shasum -a 256 -c -`.
+3. Download it and check the archives against the evidence policy of the same
+   `main` commit, not against the artifact's own manifest. In the artifact
+   directory, with `$EF` pointing at a checkout of that commit:
+
+   ```sh
+   jq -r '.packages[] | "\(.artifactSha256 | ltrimstr("sha256:"))  \(.artifactName)"' \
+     "$EF/architecture/package-evidence-policy.json" | shasum -a 256 -c -
+   ```
+
 4. The owner publishes each new package once from that archive, with an
    interactive npm login, for example
    `npm publish ./extension-foundation-catalog-0.1.0.tgz --access public --tag bootstrap --provenance=false --ignore-scripts`.
-   Publish `catalog` before `node-catalog`.
+   Publish `catalog` before `node-catalog`. npm may also point `latest` at the
+   new version, so finish step 6 right away.
 5. For every package, configure the Trusted Publisher in its npm package settings:
    organization `agent-teams-ai`, repository `extension-foundation`, workflow
    `npm-release.yml`, environment `npm`, with publish and dist-tag permissions.
@@ -179,11 +200,18 @@ configuration just before it.
 
 ### Failure behavior
 
-- An archive whose bytes differ from the evidence policy, or a version already
-  on npm with other bytes, stops the release before any registry write.
-- A failed upload is not retried automatically; the publisher records an upload
-  intent and refuses to replay it. Reconcile by running the workflow again on
-  the same `main` commit.
+- An archive whose bytes differ from the evidence policy stops the release
+  before any registry write. A version already on npm with other bytes is an
+  unreleased change: the automatic run publishes nothing and a manual run fails.
+- Re-run a failed release with "Re-run all jobs". Artifact names carry the run
+  attempt, so "Re-run failed jobs" cannot find the first attempt's files.
+- A new attempt reconciles versions that already exist with identical bytes, but
+  it never uploads a version that is still absent after an uncertain upload; the
+  publisher keeps an upload intent and asks for operator reconciliation. Follow
+  "Qualification and recovery" in the organization's
+  [npm trusted publishing guide](https://github.com/agent-teams-ai/.github/blob/main/docs/npm-trusted-publishing.md).
+- If `main` moves during a release, the publisher stops further registry writes.
+  The next release covers the new commit.
 - A consumer failure after upload leaves the version under its candidate tag,
   without `latest`. Fix forward with a new patch version; npm versions are
   immutable.

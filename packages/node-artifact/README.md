@@ -7,7 +7,7 @@ evaluates its captured JavaScript bundle through a Host-owned typed binding.
 A separate Wasm verifier returns one inert captured executable to an explicit
 consumer-owned native executor.
 It is a provisional `0.x` package on npm
-(`npm install --save-exact @extension-foundation/node-artifact@0.1.0`) under
+(`npm install --save-exact @extension-foundation/node-artifact`) under
 [ADR-0020](../../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md);
 see the [package releases guide](../../docs/architecture/package-releases.md) for updates and the verified compatible set. Package admission
 and the initial profile belong to

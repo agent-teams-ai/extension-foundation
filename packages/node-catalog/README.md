@@ -5,7 +5,7 @@ by [ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-pac
 and published to npm under
 [ADR-0020](../../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md).
 Install it with the same `catalog` version:
-`npm install --save-exact @extension-foundation/catalog@0.1.0 @extension-foundation/node-catalog@0.1.0`
+`npm install --save-exact @extension-foundation/catalog @extension-foundation/node-catalog`
 (see the [package releases guide](../../docs/architecture/package-releases.md)).
 It uses the official `tuf-js` 6.0.3 updater for signed metadata and target
 verification, then delegates payload and checkpoint validation to
