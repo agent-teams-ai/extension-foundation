@@ -8,9 +8,9 @@
       "consumer_id": "qualification.portable-catalog",
       "consumer_repository": "agent-teams-ai/extension-foundation",
       "evidence_kind": "independent-conformance",
-      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/151142586971/steps/26/logs#sha256=8af00340305b469d82a76b7dee6632cc0e33395f465ab628b978e4f3f6fa0f79",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/151155328528/steps/26/logs#sha256=cc0c66969ab6aa3917b4eb6c491bc551fbc07c6bbd1aad3511d234ccd7be9b6d",
       "implementation_id": "extension.catalog.catalog-resolution",
-      "source_revision": "c8d22ad0c27f4575ce751b7ea90be65fcd6c02e6"
+      "source_revision": "722ce7d1b8d7a645ff2adb4e6406b653d61da1f9"
     }
   ],
   "extraction_decision": "ADR-0017",
