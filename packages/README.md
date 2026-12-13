@@ -312,6 +312,28 @@ crash recovery or a stable public support window. The retained LMU dependency
 is the exact archive and digest recorded in this kit's `kit.json`. A newer LMU
 change requires an explicit cohort update and affected qualification.
 
+#### Use the first reviewed npm dependency profile
+
+The default command still accepts only local TypeScript runtime inputs. An
+ordinary author can also select the separate pure-JavaScript dependency profile
+`--dependency-profile strip-ansi-v1`. It admits precisely `strip-ansi@7.2.0`
+and its transitive `ansi-regex@6.3.0`, both MIT, from the integrity values
+already retained in the reviewed repository lock. This is a useful finite
+example of npm-backed authoring, not a promise to accept every npm package.
+
+In the copied starter, an author can import `stripAnsi` from `strip-ansi` and
+check that a queue identity is plain text before testing its membership.
+Run the same CLI with the additional profile option. The kit resolves a fresh
+lock without running package scripts or user hooks, checks the complete
+dependency closure and archive integrity against the pinned profile, then
+installs with the verified frozen lock. It checks actual public TypeScript
+declarations and esbuild inputs, bundles the two packages into a self-contained
+module, preserves their license notices and reuses the signed installation,
+invocation, replacement and restart qualification. The author report records
+the exact lock, package integrity, license and bundled-input digests. It does
+not grant execution permissions or support undeclared, external runtime,
+native addon or build-script dependencies.
+
 ### Integrate the selected Review Host profile
 
 An ordinary semantic author needs only the contract and author route above.

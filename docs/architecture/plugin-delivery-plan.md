@@ -619,6 +619,20 @@ closure/semantic controls and concise versioned instructions. Existing
 local-only authoring remains qualified. Broader npm/native dependency and
 build-system support needs its own selected profile.
 
+**Selected first dependency cohort:** `strip-ansi@7.2.0` and its transitive
+`ansi-regex@6.3.0`, already retained in the reviewed repository lock. An author
+can reject decorated queue identities without normalizing them into allowed
+identities. The owner continues to check exact queue membership. An explicit
+CLI profile supplies the reviewed closure; no new package-manager abstraction,
+user script execution or arbitrary manifest import. Ordinary pnpm resolves
+metadata, a bounded check verifies exact packages, integrity and dependency
+edges, and pnpm performs the frozen installation. Esbuild must report both
+approved packages and no unadmitted runtime import; the compiler may read
+their declarations but not other Host or authoring internals. The bundled
+module retains actual MIT notices. Keep the existing local-only path and
+its rejecting controls unchanged. A future dependency profile requires a
+reviewed closure, not merely an arbitrary package name.
+
 #### P1.4 — Persistent composition and reconstruction
 
 First qualify the same selected multi-plugin composition with the existing

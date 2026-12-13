@@ -78,9 +78,10 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
     { cwd: project, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
   assert.ok(checked.stdout.includes("document-review-contract") && !checked.stdout.includes(repository),
     "The original editable project resolves actual public contract declarations without producer sources");
-  async function refusedSource(source: string, name: string, reason: string) {
+  async function refusedSource(source: string, name: string, reason: string, dependencyProfile?: string) {
     const refusedOutput = join(temporary, name);
-    await assert.rejects(runFile(execPath, [join(kit, "review-author.mjs"), "--source", source, "--output", refusedOutput, "--tools", env.EF_ARTIFACT_TOOLS_DIR!],
+    await assert.rejects(runFile(execPath, [join(kit, "review-author.mjs"), "--source", source, "--output", refusedOutput, "--tools", env.EF_ARTIFACT_TOOLS_DIR!,
+      ...(dependencyProfile === undefined ? [] : ["--dependency-profile", dependencyProfile])],
       { cwd: project, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }),
     (error: unknown) => error instanceof Error && "code" in error && error.code === 1);
     const refusal: unknown = JSON.parse(await readFile(join(refusedOutput, "authoring-failure.json"), "utf8"));
@@ -124,6 +125,33 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
   assert.deepEqual(evidence.restart.restart, { profile: "orderly-disabled-fresh-process-restart", startup: { status: "refused", reason: "disabled" },
     retainedReceipts: 1, originalReceiptReplayed: true, checkpointUnchanged: true, compatibilityCalls: 0,
     preparationCalls: 0, evaluations: 0, effects: 0, stagingEmpty: true });
+  // An ordinary outside source project uses a reviewed direct and transitive npm dependency.
+  const dependencySource = join(temporary, "dependency-author-source");
+  await cp(join(project, "src"), dependencySource, { recursive: true, errorOnExist: true });
+  const dependencyEntry = join(dependencySource, "index.ts");
+  const originalEntry = await readFile(dependencyEntry, "utf8");
+  assert.ok(originalEntry.includes("settings.queues.includes(queue)"));
+  const dependencyAuthor = 'import stripAnsi from "strip-ansi";\n' +
+    originalEntry.replace("settings.queues.includes(queue)", "stripAnsi(queue) === queue && settings.queues.includes(queue)");
+  await writeFile(dependencyEntry, dependencyAuthor);
+  const dependencyOutput = join(temporary, "dependency-author-result");
+  await runFile(execPath, [join(kit, "review-author.mjs"), "--source", dependencySource, "--output", dependencyOutput,
+    "--tools", env.EF_ARTIFACT_TOOLS_DIR, "--dependency-profile", "strip-ansi-v1"],
+  { cwd: project, timeout: 240_000, maxBuffer: 4 * 1024 * 1024 });
+  const dependencyEvidence: unknown = JSON.parse(await readFile(join(dependencyOutput, "authoring-evidence.json"), "utf8"));
+  assert.ok(object(dependencyEvidence) && dependencyEvidence.status === "passed" && object(dependencyEvidence.dependencies));
+  assert.equal(dependencyEvidence.dependencies.profile, "strip-ansi-v1");
+  assert.ok(object(dependencyEvidence.dependencies.packages));
+  assert.deepEqual(Object.keys(dependencyEvidence.dependencies.packages).sort(), ["ansi-regex", "strip-ansi"]);
+  assert.ok(Array.isArray(dependencyEvidence.dependencies.inputs) &&
+    dependencyEvidence.dependencies.inputs.length >= 2);
+  assert.notEqual(dependencyEvidence.executable, evidence.executable);
+  assert.ok(object(dependencyEvidence.installed) && object(dependencyEvidence.installed.conformance));
+  assert.equal(dependencyEvidence.installed.conformance.totalCases, 28);
+  assert.ok(object(dependencyEvidence.restart));
+  assert.notEqual(dependencyEvidence.installed.processId, dependencyEvidence.restart.processId);
+  await writeFile(dependencyEntry, dependencyAuthor + `\nexport { reviewSettings } from "${contractName}";\n`);
+  await refusedSource(dependencySource, "dependency-unapproved-import-result", "runtime-import", "strip-ansi-v1");
   const wrong = join(temporary, "wrong-unit-source");
   await cp(join(project, "src"), wrong, { recursive: true, errorOnExist: true });
   const helper = join(wrong, "review-authoring-finding.ts");
@@ -148,6 +176,8 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "authoring-kit-consumer.json"), JSON.stringify({
       profile: authoringKitProfile, kit: archiveDigest, editableProject: { onlySemanticDependency: contractName, strictTypecheck: true },
       evidence: sha256(evidenceBytes), projectIntegration: evidence.project, knownBadControl: refusal,
+      dependencyAuthor: { executable: dependencyEvidence.executable, dependencies: dependencyEvidence.dependencies,
+        installed: dependencyEvidence.installed.conformance, restart: dependencyEvidence.restart.restart },
       inputRefusals: ["source-missing", "source-entry-missing", "runtime-import", "kit-files-mismatch"],
     }, null, 2), { flag: "wx" });
   }

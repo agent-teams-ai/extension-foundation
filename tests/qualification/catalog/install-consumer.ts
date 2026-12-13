@@ -57,7 +57,7 @@ export async function installCatalogConsumer(
   }
   if (developmentProfile === authoringKitProfile) {
     assert.ok(lmuArchive && archives[authoringHostName], "The authoring kit needs its exact retained LMU and generated TEST Host archives");
-    tools.push("typescript", "esbuild", "node-or-bun");
+    tools.push("typescript", "esbuild", "node-or-bun", "yaml");
   }
   if (project) {
     assert.ok(lmuArchive && archives["@extension-foundation/artifact-planner"]);
