@@ -8,7 +8,7 @@ import { createNodeArtifactVerifier } from "@extension-foundation/node-artifact"
 import { openPostgresAuthorityStore } from "live-module-updates/postgres";
 import type { CandidateDescription, UpdateHandle, UpdateRuntime } from "live-module-updates";
 import { captureProjectBasis, createProjectQuotaPorts, createProjectReviewPorts, sameProjectCandidate,
-  createNativeReviewBudget, type NativeReviewRecord, type ProjectReviewEnvironment, type ProjectSelection } from "./project-entry.js";
+  createNativeReviewBudget, invocationBarriers, type NativeReviewRecord, type ProjectReviewEnvironment, type ProjectSelection } from "./project-entry.js";
 import { selectMultiProjectCandidates, type ProjectReviewInputs } from "./project-consumer.js";
 
 interface DurableInput {
@@ -57,6 +57,7 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
   const records: NativeReviewRecord[] = [];
   const observations = { evaluations: 0, effects: 0 };
   const budget = createNativeReviewBudget(3);
+  const barriers = invocationBarriers();
   const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
   let session: Awaited<ReturnType<typeof store.open>> | undefined;
   try {
@@ -71,7 +72,7 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
     }
     const isCurrent = (id: string) => owner.inspect().enabled && desired === id;
     const environment: ProjectReviewEnvironment = { directory: scratch, borrowed, records, observations, budget,
-      beforeInvoke: async () => {},
+      beforeInvoke: barriers.beforeInvoke,
       afterAcquire: async record => {
         if (record.generationId === "multi-C") assert.equal(await owner.invalidateBasis(), "applied");
       } };
@@ -157,18 +158,35 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
           assert.deepEqual(findings, [finding]);
           if (phase === "restart") {
             assert.ok(rollback);
-            assert.equal(await owner.invalidateBasis(), "applied");
-            desired = rollback.basisId;
-            const update = start(runtime, "durable-rollback-A", rollback.candidate.description);
-            assert.equal((await update.firstPublication).status, "committed");
-            assert.equal((await update.completion).publication.status, "committed");
-            assert.deepEqual(owner.inspect().candidate, rollback.candidate.description);
+            const held = barriers.arm("multi-B");
             granted = true;
-            rollbackResult = await runtime.invoke({ title: "x".repeat(90), publish: true });
-            assert.deepEqual(rollbackResult, { status: "returned", generationId: "multi-rollback-A",
-              value: { finding: "Title length 90 exceeds 80", published: true } });
-            granted = false;
-            assert.deepEqual(findings, [finding, "Title length 90 exceeds 80"]);
+            const old = runtime.invoke({ title, publish: true });
+            try {
+              await Promise.race([held.entered, old.then(() => { throw new Error("rollback-old-work-completed-before-barrier"); })]);
+              assert.equal(await owner.invalidateBasis(), "applied");
+              desired = rollback.basisId;
+              const update = start(runtime, "durable-rollback-A", rollback.candidate.description);
+              assert.equal((await update.firstPublication).status, "committed");
+              assert.ok(update.inspect().holds.includes("work"));
+              const oldFile = records.find(record => record.generationId === "multi-B");
+              assert.ok(oldFile && oldFile.file.fd >= 0);
+              assert.equal(oldFile.closeAttempts, 0);
+              assert.deepEqual(owner.inspect().candidate, rollback.candidate.description);
+              rollbackResult = await runtime.invoke({ title: "x".repeat(90), publish: true });
+              assert.deepEqual(rollbackResult, { status: "returned", generationId: "multi-rollback-A",
+                value: { finding: "Title length 90 exceeds 80", published: true } });
+              held.release();
+              // B retains its admitted work but cannot publish through A's current receiver.
+              assert.deepEqual(await old, { status: "returned", generationId: "multi-B", value: { finding, published: false } });
+              assert.equal((await update.completion).publication.status, "committed");
+              assert.equal(oldFile.file.fd, -1);
+              assert.equal(oldFile.releases, 1);
+              assert.deepEqual(findings, [finding, "Title length 90 exceeds 80"]);
+            } finally {
+              held.release();
+              await Promise.allSettled([old]);
+              granted = false;
+            }
           }
           if (phase === "verify-rollback") assert.equal(await owner.setEnabled(false), "applied");
         }
@@ -207,6 +225,7 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
       history: state.history, enabled: state.enabled, committed, rejected, rolledBack, rollbackResult,
       released: records.length, evaluations: observations.evaluations };
   } finally {
+    barriers.releaseAll();
     // Failure remains a failed process; complete native cleanup is not inferred from process exit.
     try {
       if (session !== undefined) assert.equal((await session.close()).complete, true);
