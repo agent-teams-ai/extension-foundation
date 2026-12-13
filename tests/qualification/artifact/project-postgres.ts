@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { appendFile, copyFile, mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { isAbsolute, join, sep } from "node:path";
 import { env, execPath } from "node:process";
 import { parse, stringify } from "yaml";
@@ -32,6 +32,8 @@ async function installDurableProject(repository: string, directory: string, pnpm
   const workspace = object(parse(await readFile(workspacePath, "utf8")));
   await writeFile(workspacePath, stringify({ ...workspace, overrides: { ...object(workspace.overrides), ...approved.overrides } }));
   const common = ["--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"];
+  // Resolve a fresh peer context; the copied ordinary lock intentionally has no SQL peers.
+  await rm(lockPath);
   await pnpm(["install", "--lockfile-only", ...common], directory);
   const lockBytes = await readFile(lockPath);
   const lock = object(parse(lockBytes.toString("utf8")));
@@ -49,9 +51,14 @@ async function installDurableProject(repository: string, directory: string, pnpm
   const lmu = Object.keys(snapshots).filter(key => key.startsWith(priorLmu));
   assert.equal(lmu.length, 1);
   const lmuKey = lmu[0]!;
-  assert.deepEqual(object(snapshots[lmuKey]).dependencies, {
+  const lmuSnapshot = object(snapshots[lmuKey]);
+  // pnpm may represent optional peer edges separately from required dependencies.
+  const requiredEdges = object(lmuSnapshot.dependencies ?? {});
+  const optionalEdges = object(lmuSnapshot.optionalDependencies ?? {});
+  assert.ok(Object.keys(requiredEdges).every(key => !(key in optionalEdges)), "No duplicate peer edges");
+  assert.deepEqual({ ...requiredEdges, ...optionalEdges }, {
     "@mikro-orm/core": "7.2.13", "@mikro-orm/postgresql": "7.2.13(@mikro-orm/core@7.2.13)",
-  });
+  }, "Exact LMU SQL peer context: " + JSON.stringify({ key: lmuKey, snapshot: lmuSnapshot }));
   assert.deepEqual(Object.keys(snapshots).sort(), [...new Set([...Object.keys(oldSnapshots).filter(key => key !== priorLmu),
     lmuKey, ...Object.keys(approved.snapshots)])].sort());
   for (const [key, value] of Object.entries(oldSnapshots)) if (key !== priorLmu) assert.deepEqual(snapshots[key], value);
