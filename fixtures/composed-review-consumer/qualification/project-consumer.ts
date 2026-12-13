@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +23,8 @@ export interface ProjectReviewInputs {
   readonly initial: ProjectSignedInput;
   readonly replacement: ProjectSignedInput;
   readonly bindings: readonly ProjectArtifactBinding[];
+  readonly compatibility: { readonly source: string; readonly executable: string; readonly declarations: string;
+    readonly previousSignedArtifact: string; readonly authorArchive: string; readonly semanticContractArchive: string };
   readonly multi: { readonly initial: ProjectSignedInput; readonly replacement: ProjectSignedInput; readonly quota: ProjectSignedInput;
     readonly bindings: readonly ProjectArtifactBinding[] };
 }
@@ -218,6 +221,10 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
   assert.deepEqual(multiB.plan.entries.map(entry => entry.digest).sort(),
     [input.base.digest, input.multi.replacement.digest, input.multi.quota.digest].sort());
   assert.deepEqual(multiB.plan.delta, [{ id: multiReplacement.id, action: "replace" }]);
+  const retainedModule = (value: ProjectSelection) => value.candidate.artifact.facts.files.find(file =>
+    file.path === value.candidate.artifact.facts.entry && file.kind === "module")?.digest;
+  assert.equal(input.compatibility.executable, "sha256:3646459cf41b2c44e7bf81904ca8e71e3181eb7d586d37101a698c2a987885a9");
+  assert.equal(retainedModule(multiA.review), input.compatibility.executable);
   assert.equal(multiA.review.plan, multiA.plan);
   assert.equal(multiA.quota.plan, multiA.plan);
   assert.deepEqual(multiA.review.selectedArtifacts.map(value => value.entry.digest).sort(), [input.base.digest, input.multi.initial.digest].sort());
@@ -268,6 +275,9 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
   assert.equal(initial.basisId, originalBasis.basisId);
   assert.equal(initial.configuration.review?.limit, 80);
   assert.equal(initial.candidate.artifact.facts.digest, input.initial.digest);
+  assert.equal(retainedModule(initial), input.compatibility.executable);
+  assert.equal("sha256:" + createHash("sha256").update(initial.candidate.encodedContributions).digest("hex"),
+    input.compatibility.declarations);
   assert.deepEqual(initial.plan.entries.map(value => value.digest).sort(), [input.base.digest, input.initial.digest].sort());
   const retainedPlan = structuredClone(initial.plan);
   const retainedClosure = initial.candidate.description.closureId;
@@ -518,6 +528,8 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
       selectedInitialDigests: initial.plan.entries.map(value => value.digest).sort(),
       selectedReplacementDigest: replacement.candidate.artifact.facts.digest,
       callerSnapshotPreserved: true, plannerSnapshotPreserved: true, unsupportedEvaluations,
+      compatibility: { baseline: input.compatibility, oldBytesUsed: true,
+        newSignedDigest: initial.candidate.artifact.facts.digest, newMultiSignedDigest: multiA.review.candidate.artifact.facts.digest },
       multiSelection: { initial: multiA.plan.entries, replacement: multiB.plan.entries, delta: multiB.plan.delta,
         independentClosurePreserved: true, sharedArtifact: input.base.digest, lifecycle: multiLifecycle },
       alteredPlanRefused: incompatibleResult.planning.status,

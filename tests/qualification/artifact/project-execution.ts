@@ -8,6 +8,23 @@ import { runFile, sha256 } from "./native-tools.ts";
 import type { createRegistryFixture, SignedFixture } from "./registry-fixture.ts";
 import { projectKitProfile, projectLmuDigest, projectLmuVersion, type ProjectKitEvidence } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
 
+// Retained from the successful main producer, not rebuilt from the current author source.
+// The archive did not retain the old registry/signature, so the exact old module is re-signed
+// for this isolated fixture. The new OCI digest is deliberately not the old OCI identity.
+const historicalReview = Object.freeze({
+  "source": "246fb4b1fd34623d2733ad72d7640e7318384c5d",
+  "run": 49047313705,
+  "artifact": 16647558246,
+  "artifactZip": "sha256:d642120ef34e6e9cc8cb7628792d7a3b844288aa638ec512dcad08d837c6a7b4",
+  "authorArchive": "sha256:d364aeb0c7ee5f22470064cf2288d23f2c3a3e09d0645d05dbfcbd9c496ba640",
+  "semanticContractArchive": "sha256:fab6518b74c93677d34553efc870188dde6df178fa9d7f80620af0ad6acf1f08",
+  "executable": "sha256:3646459cf41b2c44e7bf81904ca8e71e3181eb7d586d37101a698c2a987885a9",
+  "declarations": "sha256:11ca6c44f5e5edb73d704dfdd54c59e1ae853880b19b4d2d39e11162933f6c5b",
+  "previousSignedArtifact": "sha256:d0f13376400a12892d5c9a78b8647d1d2f5881c073de83d414ddccb8831e20f2"
+});
+const historicalReviewExecutable = "// TEST instrumentation observes actual evaluation of these independently packed bytes.\nconst witness = globalThis.efReviewWitness;\nif (witness !== undefined)\n    witness.evaluations++;\n/** Independent author: type-only contract, no Host or private implementation import. */\nexport const review = (title, settings, format) => {\n    if (title.length <= settings.limit)\n        return null;\n    const finding = `Title length ${title.length} exceeds ${settings.limit}`;\n    return format === undefined ? finding : format(finding);\n};\nexport const admitQueue = (queue, occupied, settings) => ({\n    allowed: settings.queues.includes(queue) && occupied < settings.capacity,\n    free: settings.capacity - occupied,\n});\nexport const publishFinding = (finding, receive) => {\n    const accepted = receive(finding);\n    if (accepted && witness !== undefined)\n        witness.effects++;\n    return accepted;\n};\n";
+const historicalReviewDeclarations = "[{\"schemaVersion\":2,\"id\":\"document/title-length\",\"extensionPoint\":{\"id\":\"document/review\",\"revision\":1},\"contract\":{\"id\":\"document/review-rule\",\"revision\":1},\"operation\":\"add\",\"required\":true,\"payload\":{\"limit\":80}},{\"schemaVersion\":2,\"id\":\"account/review-budget\",\"extensionPoint\":{\"id\":\"scheduler/admission\",\"revision\":1},\"contract\":{\"id\":\"scheduler/quota\",\"revision\":5},\"operation\":\"add\",\"required\":true,\"payload\":{\"capacity\":8,\"queues\":[\"review\",\"export\"]}}]";
+
 type ProjectBinding = { readonly publisher: string; readonly id: string; readonly version: string;
   readonly target: string; readonly digest: string; readonly role: "review" | "quota" | "artifact-only" };
 export interface ProjectRequests {
@@ -16,6 +33,7 @@ export interface ProjectRequests {
   readonly initial: SignedFixture;
   readonly replacement: SignedFixture;
   readonly bindings: readonly ProjectBinding[];
+  readonly compatibility: typeof historicalReview & { readonly currentAuthoredReference: string };
   readonly multi: { readonly initial: SignedFixture; readonly replacement: SignedFixture; readonly quota: SignedFixture;
     readonly bindings: readonly ProjectBinding[] };
 }
@@ -42,7 +60,12 @@ export async function publishProjectReview(registry: Awaited<ReturnType<typeof c
     return { ...signed, expected: { ...signed.expected, ...selectedAbi } };
   };
   const base = await publish("project-base", publisher + "/a", "1.0.0", "export const metadataOnly = true;\n", null, []);
-  const initial = await publish("project-initial", publisher + "/b", "1.0.0", initialSource, base.digest, contributions);
+  assert.equal(sha256(Buffer.from(historicalReviewExecutable)), historicalReview.executable);
+  assert.equal(sha256(Buffer.from(historicalReviewDeclarations)), historicalReview.declarations);
+  const oldContributions: unknown = JSON.parse(historicalReviewDeclarations);
+  assert.ok(Array.isArray(oldContributions) && oldContributions.length === 2);
+  const initial = await publish("project-initial", publisher + "/b", "1.0.0", historicalReviewExecutable, base.digest, oldContributions);
+  assert.equal(sha256(await readFile(await registry.moduleBlob(initial))), historicalReview.executable);
   const replacement = await publish("project-replacement", publisher + "/b", "2.0.0", replacementSource, base.digest, contributions);
   const bindings = [
     { publisher, id: publisher + "/a", version: "1.0.0", target, digest: base.digest, role: "artifact-only" as const },
@@ -51,7 +74,8 @@ export async function publishProjectReview(registry: Awaited<ReturnType<typeof c
   ];
   assert.ok(Array.isArray(contributions) && contributions.length === 2);
   const declared: readonly unknown[] = contributions;
-  const multiInitial = await publish("project-multi-initial", publisher + "/b", "1.0.0", initialSource, base.digest, [declared[0]], "review-only");
+  const multiInitial = await publish("project-multi-initial", publisher + "/b", "1.0.0", historicalReviewExecutable, base.digest, [oldContributions[0]], "review-only");
+  assert.equal(sha256(await readFile(await registry.moduleBlob(multiInitial))), historicalReview.executable);
   const multiReplacement = await publish("project-multi-replacement", publisher + "/b", "2.0.0", replacementSource, base.digest, [declared[0]], "review-only");
   // The independently authored alternate executable supplies a separate signed Quota-only declaration.
   const quota = await publish("project-multi-quota", publisher + "/c", "1.0.0", replacementSource, base.digest, [declared[1]], "quota");
@@ -61,7 +85,8 @@ export async function publishProjectReview(registry: Awaited<ReturnType<typeof c
     { publisher, id: publisher + "/b", version: "2.0.0", target, digest: multiReplacement.digest, role: "review" },
     { publisher, id: publisher + "/c", version: "1.0.0", target, digest: quota.digest, role: "quota" },
   ];
-  return { base, initial, replacement, bindings, multi: { initial: multiInitial, replacement: multiReplacement, quota, bindings: multiBindings } };
+  return { base, initial, replacement, bindings,
+    compatibility: { ...historicalReview, currentAuthoredReference: sha256(Buffer.from(initialSource)) }, multi: { initial: multiInitial, replacement: multiReplacement, quota, bindings: multiBindings } };
 }
 
 /** Original signed registry stays alive while an independent Node process runs editable project sources. */

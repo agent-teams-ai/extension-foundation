@@ -567,6 +567,25 @@ maintain compatibility must either fix the demonstrated regression or declare
 the real breaking transition, with the owner and migration recorded. Retain
 old receipts only as old evidence, never as proof of new executable inputs.
 
+**Retained baseline (observed 2026-12-13):** downloaded the actual successful
+[main qualification artifact](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49047313705/artifacts/16647558246).
+The archive SHA-256 is
+`d642120ef34e6e9cc8cb7628792d7a3b844288aa638ec512dcad08d837c6a7b4`.
+The independent author archive SHA-256
+`d364aeb0c7ee5f22470064cf2288d23f2c3a3e09d0645d05dbfcbd9c496ba640`
+and its 900-byte executable
+`3646459cf41b2c44e7bf81904ca8e71e3181eb7d586d37101a698c2a987885a9`
+match both the archive contents and the recorded Node 26/24 qualification.
+The previous signed fixture identity and semantic declaration digest are also
+recorded in the qualification source. The fixture retains the exact emitted
+JavaScript and contribution JSON, not an approximate recompilation. Its old
+registry/signature is not retained; each new run must sign the same executable
+in its disposable registry and verify the captured module digest before use.
+The paired legacy profile consumes the exact old declarations; the two-domain
+profile uses the old executable with its explicitly selected Review-only
+declaration alongside Quota. This tests executable and declared compatibility,
+not reuse of the previous OCI digest or general release compatibility.
+
 #### P0.3 — Dependency-aware standalone authoring
 
 The current kit deliberately captures local TypeScript only, with no external
