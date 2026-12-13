@@ -12,6 +12,7 @@ import { qualifyComposedReview } from "./composed-host.ts";
 import { createAuthoringKit } from "./authoring-kit.ts";
 import { createProjectKit } from "./project-kit.ts";
 import { publishProjectReview, runProjectReview } from "./project-execution.ts";
+import { qualifyDurableProject } from "./project-postgres.ts";
 import { projectLmuArchive } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, runNativeFile, sha256 } from "./native-tools.ts";
@@ -287,13 +288,17 @@ export async function qualifyIndependentAuthor(
   await mkdir(projectStaging);
   await mkdir(projectNative);
   const projectJourney = await runProjectReview(project.directory, { ...projectRequests, tools: artifactTools }, projectStaging, projectNative);
+  const durable = env.EF_PROJECT_POSTGRES_BIN === undefined ? undefined : await qualifyDurableProject({
+    repository, temporary, pnpm, project, requests: { ...projectRequests, tools: artifactTools },
+    bin: env.EF_PROJECT_POSTGRES_BIN,
+  });
   const authoringKit = retainedCore === undefined ? await createAuthoringKit({ repository, temporary, pnpm,
     contractArchive, adapterArchive, coreArchive, artifactArchive, referenceAuthorArchive: authorArchive, declarations: declarationBytes,
     composedHost: join(temporary, "composed-review-host"), lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz"), project }) : undefined;
   const evidence = { contractArchive: sha256(await readFile(contractArchive)), adapterArchive: sha256(await readFile(adapterArchive)),
     authorArchive: sha256(await readFile(authorArchive)),
     alternateAuthorArchive: sha256(await readFile(replacementAuthor.archive)),
-    alternateExecutable: sha256(replacementAuthor.source), authorConformance, composed, project: { ...project.facts, journey: projectJourney },
+    alternateExecutable: sha256(replacementAuthor.source), authorConformance, composed, project: { ...project.facts, journey: projectJourney, ...(durable === undefined ? {} : { durable }) },
     coreArchive: sha256(await readFile(coreArchive)), artifactArchive: sha256(await readFile(artifactArchive)),
     executable: sha256(source), declarations: sha256(declarationBytes),
     consumerLock: sha256(await readFile(join(host, "pnpm-lock.yaml"))), schemaProvenance, schemaResult, result,

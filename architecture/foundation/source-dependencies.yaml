@@ -309,6 +309,7 @@ boundaries:
       - tests/qualification/artifact/authoring-kit-cli.ts
       - tests/qualification/artifact/authoring-kit.qualification.ts
       - tests/qualification/artifact/project-execution.ts
+      - tests/qualification/artifact/project-postgres.ts
       - tests/qualification/artifact/project-kit.ts
       - tests/qualification/artifact/project-packet.ts
       - tests/qualification/artifact/authoring-refusal.ts
@@ -466,6 +467,7 @@ boundaries:
         - live-module-updates
       builtins:
         - node:assert/strict
+        - node:fs
         - node:fs/promises
         - node:path
         - node:process

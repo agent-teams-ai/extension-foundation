@@ -1,6 +1,6 @@
 // The external qualification rewrites only this facade to the editable project's own source.
 export { captureProjectBasis, selectProjectReview, selectProjectReviewAndQuota } from "../project-selection.js";
-export { createProjectAuthority, createProjectReviewOwner } from "../project-authority.js";
+export { createProjectAuthority, createProjectReviewOwner, sameProjectCandidate } from "../project-authority.js";
 export { createProjectQuotaHost, createProjectReviewHost, type ProjectReviewRuntime } from "../project-host.js";
 export { createProjectQuotaPorts, createProjectReviewPorts, type ProjectReviewEnvironment } from "../project-preparation.js";
 export type { ProjectArtifactBinding, ProjectConfiguration, ProjectInstallation, ProjectPlanningInput,

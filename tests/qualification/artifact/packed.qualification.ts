@@ -34,7 +34,7 @@ async function pnpm(args: readonly string[], cwd: string): Promise<void> {
   await runFile(execPath, [executable, ...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
 }
 
-test("packed Node artifact consumer verifies a real signed OCI closure before typed authorized evaluation", { timeout: 300_000 }, async context => {
+test("packed Node artifact consumer verifies a real signed OCI closure before typed authorized evaluation", { timeout: env.EF_PROJECT_POSTGRES_BIN === undefined ? 300_000 : 600_000 }, async context => {
   assert.equal(platform, "linux", "Native qualification selects Linux x64; this campaign must not silently skip");
   assert.equal(arch, "x64", "Native qualification selects Linux x64; this campaign must not silently skip");
   assert.ok(env.EF_ARTIFACT_TOOLS_DIR, "Install the selected native releases and set EF_ARTIFACT_TOOLS_DIR");

@@ -251,9 +251,19 @@ changes with the existing session control/basis protocol and retain unknown
 outcomes; a local configuration check alone does not make the durable commit
 atomic with external state. That project integration needs its own qualification.
 
+The optional installed qualification uses a separate project copy and
+`EF_PROJECT_POSTGRES_BIN` pointing to the selected PostgreSQL 19.0 native
+tools. The ordinary project packet does not acquire SQL peers. The dedicated
+fixture has a private socket-only cluster, separate stable domain locks,
+and fresh scratch for each actual process. The fixture keeps one immutable
+inventory of the signed candidates and their configuration; the database alone
+selects the committed descriptor. Its initial, rejected, reconstructed and
+disabled observations are separate from a product-owned configuration store.
+Use the actual hosted results before claiming that profile is qualified.
+
 The selected LMU PostgreSQL profile is one Linux machine/process with
 process-bound resources and finite lifetime receipt count/byte limits. It does
 not provide automatic history turnover, stale-backup restoration, multi-machine
 failover or custody for external resources that survive process death. This
-packet's ordinary in-memory campaign is not an executed EF/GM/PostgreSQL crash
-or durable-restart demonstration.
+packet's ordinary in-memory campaign remains distinct from the optional
+PostgreSQL qualification and does not establish crash recovery.

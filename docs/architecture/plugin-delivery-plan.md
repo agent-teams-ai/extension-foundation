@@ -664,6 +664,22 @@ unless that actual verification/executor profile is selected and exercised.
 No new IndexedDB/PostgreSQL abstraction, full browser OCI implementation or
 cross-device synchronization in this increment.
 
+**First durable increment (stacked on P0):** use the same selected signed
+inventory and literal Review/Quota descriptors through the public LMU
+`./postgres` export. The ordinary project packet remains free of SQL peers.
+A disposable external copy admits the exact unpatched 7.2.13 MikroORM peer
+closure from the LMU owner lock and its actual registry integrity; the fixture
+starts a private socket-only PostgreSQL 19.0 cluster using the existing owner
+tool cohort. A finite immutable fixture inventory is not a production desired
+state store. Each process reconstructs from the same verified facts and the
+database's committed descriptor. Original creation, commit and rejection
+receipts are checked across process exit; the separate Quota domain keeps its
+head. The scenario explicitly refuses missing current candidate data, preserves
+borrowed data, and tests disabled reconstruction without evaluation. No
+arbitrary crash recovery or multi-machine failover is claimed. Broader crash
+and lost-acknowledgement mechanisms remain the LMU owner's qualified profile;
+only an actual joined result is new EF evidence.
+
 **Exit:** exact installed durable profile with genuinely observed recovery
 and current effects. Record selected target and actual store's remaining
 limitations; defer unqualified browser execution explicitly.
