@@ -10,6 +10,7 @@ import type { CandidateDescription, UpdateHandle, UpdateRuntime } from "live-mod
 import { captureProjectBasis, createProjectQuotaPorts, createProjectReviewPorts, sameProjectCandidate,
   createNativeReviewBudget, invocationBarriers, type NativeReviewRecord, type ProjectReviewEnvironment, type ProjectSelection } from "./project-entry.js";
 import { selectMultiProjectCandidates, type ProjectReviewInputs } from "./project-consumer.js";
+import { startPostgresHostProxy, type PostgresFaultObservation } from "../../../tests/qualification/artifact/lmu-postgres-host-proxy.js";
 
 interface DurableInput {
   readonly fixture: ProjectReviewInputs;
@@ -308,12 +309,249 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
   }
 }
 
+/** Test-only, separate signed Review domain; no production recovery implementation. */
+type AckPhase = "ack-update" | "ack-restart" | "ack-crash-update" | "ack-crash-restart";
+
+async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) {
+  const crash = phase === "ack-crash-update" || phase === "ack-crash-restart";
+  const updating = phase === "ack-update" || phase === "ack-crash-update";
+  const domain = crash ? "ack-crash" : "ack";
+  const planner = await createArtifactPlanner(Uint8Array.from(await readFile(fileURLToPath(
+    import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")))));
+  const verifier = createNodeArtifactVerifier({ tools: input.fixture.tools, stagingRoot: input.fixture.stagingRoot });
+  const basis = captureProjectBasis({ domainId: "project/review-" + domain, installationId: "project/installation-main",
+    scope: input.fixture.initial.expected.scope, target: input.fixture.initial.expected.target },
+  { desiredRevision: "project/desired-1", configurationRevision: "project/config-1", review: { limit: 80 } });
+  const { multiA, multiB } = await selectMultiProjectCandidates(input.fixture, basis, planner, verifier);
+  const a = multiA.review;
+  const b = multiB.review;
+  const attemptId = "durable-ack-B";
+  const scratch = await mkdtemp(join(input.root, "generation-"));
+  const borrowed = await open(join(input.root, "borrowed.txt"), "r");
+  const records: NativeReviewRecord[] = [];
+  const observations = { evaluations: 0, effects: 0 };
+  const budget = createNativeReviewBudget(3);
+  const barriers = invocationBarriers();
+  let heldA: { readonly release: () => void; readonly outcome: Promise<unknown> } | undefined;
+  let originalUpdate: UpdateHandle | undefined;
+  let retainedACompleted = false;
+  const selected = new Map([a, b].map(value => [value.candidate.description.generationId, value]));
+  let proxy: Awaited<ReturnType<typeof startPostgresHostProxy>> | undefined;
+  let store: Awaited<ReturnType<typeof openPostgresAuthorityStore>> | undefined;
+  let session: Awaited<ReturnType<NonNullable<typeof store>["open"]>> | undefined;
+  let fault: Promise<PostgresFaultObservation> | undefined;
+  let faultObservation: PostgresFaultObservation | undefined;
+  let firstPublicationRemainsUnknown = false;
+  let uncertainReplayVerified = false;
+  let receiverCalls = 0;
+  let granted = false;
+  let desired = updating ? a.basisId : b.basisId;
+  try {
+    // The upstream TEST fixture only connects to this disposable cluster's Unix socket.
+    // The restart phase uses the normal direct connection, without any fault fixture.
+    if (updating) proxy = await startPostgresHostProxy(input.socket);
+    store = await openPostgresAuthorityStore({ host: proxy?.host ?? input.socket,
+      ...(proxy === undefined ? {} : { port: proxy.port }), database: "postgres", user: "ef_owner" });
+    const path = join(input.root, domain + ".lock");
+    session = await store.open({ domainId: a.installation.domainId, incarnation: "ef-project-" + domain + "-v1",
+      initial: a.candidate.description, history, lock: { path, fd: lockDescriptor(path) } });
+    const owner = session;
+    const ports = createProjectReviewPorts(description => selected.get(description.generationId), {
+      isCurrent: id => owner.inspect().enabled && desired === id,
+      receive: (candidate, finding) => {
+        receiverCalls++;
+        const state = owner.inspect();
+        if (!granted || !state.enabled || !state.serving || !sameProjectCandidate(candidate, state.candidate)) return false;
+        assert.equal(finding, "Title length 9 exceeds 5");
+        observations.effects++;
+        return true;
+      },
+    }, { directory: scratch, borrowed, records, observations, budget, beforeInvoke: barriers.beforeInvoke,
+      afterAcquire: async record => {
+        if (!updating || record.generationId !== b.candidate.description.generationId) return;
+        // LMU has already durably reserved this attempt. Arm only now, not on acquisition or reservation.
+        const reserved = await owner.original(attemptId);
+        assert.ok(reserved.status === "known");
+        assert.equal(reserved.disposition, "reserved");
+        assert.equal(reserved.receipt, undefined);
+        assert.deepEqual(reserved.request.candidate, b.candidate.description);
+        assert.ok(proxy && fault === undefined);
+        fault = proxy.arm("publish-commit");
+      } });
+    const attached = await owner.attach({ ...ports, limits });
+    assert.ok(attached.status === "attached");
+    const runtime = attached.runtime;
+    if (updating) {
+      assert.deepEqual(await runtime.invoke({ title: "123456789" }),
+        { status: "returned", generationId: "multi-A", value: { finding: null, published: false } });
+      if (!crash) {
+        // Only the surviving-process schedule can promise uninterrupted admitted work.
+        const gate = barriers.arm("multi-A");
+        const outcome = runtime.invoke({ title: "x".repeat(90), publish: true });
+        heldA = { release: gate.release, outcome };
+        await Promise.race([gate.entered, outcome.then(() => { throw new Error("ack-old-work-completed-before-barrier"); })]);
+      }
+      const initialHead = owner.inspect().head;
+      assert.equal(await owner.invalidateBasis(), "applied");
+      desired = b.basisId;
+      const request = { attemptId, candidate: b.candidate.description };
+      const update = start(runtime, request.attemptId, request.candidate);
+      originalUpdate = update;
+      const first = await update.firstPublication;
+      assert.equal(first.status, "unknown");
+      assert.ok(fault);
+      faultObservation = await fault;
+      assert.deepEqual(faultObservation, { fault: "publish-commit", commitObserved: true, commitReplyForwarded: false });
+      const waiting = owner.inspect();
+      assert.equal(waiting.serving, false);
+      assert.equal(waiting.uncertainMutations, 1);
+      granted = true;
+      assert.equal((await runtime.invoke({ title: "123456789", publish: true })).status, "refused");
+      granted = false;
+      assert.equal(receiverCalls, 0);
+      assert.equal(observations.effects, 0);
+      // Replaying the original while authority is uncertain must neither prepare
+      // another generation nor let a changed payload borrow its attempt identity.
+      const uncertainReplay = runtime.startUpdate(request);
+      assert.ok(uncertainReplay.status === "replayed");
+      assert.equal(uncertainReplay.handle, update);
+      assert.deepEqual(runtime.startUpdate({ ...request, candidate: {
+        ...request.candidate, generationId: "multi-ack-refused" } }),
+      { status: "refused", reason: "attempt-payload-mismatch" });
+      uncertainReplayVerified = true;
+      // Actual independent durable read through the public original lookup, before reconciliation.
+      const known = await owner.original(attemptId);
+      assert.ok(known.status === "known" && known.receipt?.status === "committed");
+      assert.equal(known.disposition, "completed");
+      assert.deepEqual(known.request.candidate, b.candidate.description);
+      assert.deepEqual(known.receipt.previousHead, initialHead);
+      assert.equal(known.receipt.head.generationId, b.candidate.description.generationId);
+      assert.deepEqual(records.map(record => record.generationId), ["multi-A", "multi-B"]);
+      assert.equal(observations.evaluations, 2);
+      if (crash) {
+        // The committed original exists; the actual caller still has an unknown result.
+        // This disposable worker exits before any reconciliation or business invocation.
+        assert.equal(waiting.serving, false);
+        assert.equal(budget.observed.held, 2);
+        const owned = records.map(record => {
+          assert.ok(record.file.fd >= 0);
+          assert.equal(record.closeAttempts, 0);
+          assert.equal(record.releases, 0);
+          const identity = fstatSync(record.file.fd, { bigint: true });
+          return { generationId: record.generationId, name: basename(record.path),
+            device: String(identity.dev), inode: String(identity.ino) };
+        });
+        await borrowed.stat();
+        await writeFile(join(input.root, "ack-crash-witness.json"), JSON.stringify({
+          domain, phase, pid: process.pid, scratch: basename(scratch), owned,
+          head: known.receipt.head, candidate: b.candidate.description, original: known,
+          faultObservation, firstPublication: first.status, serving: waiting.serving,
+          uncertainMutations: waiting.uncertainMutations, ownerEpoch: waiting.ownerEpoch, uncertainReplayVerified,
+          evaluations: observations.evaluations, receiverCalls, effects: observations.effects,
+        }), { flag: "wx", mode: 0o600 });
+        process.kill(process.pid, "SIGKILL");
+        await new Promise<never>(() => {});
+        throw new Error("post-commit-crash-worker-did-not-exit");
+      }
+      const recovered = await owner.reconcile();
+      assert.equal(recovered.serving, true);
+      assert.equal(recovered.uncertainMutations, 0);
+      assert.deepEqual(recovered.head, known.receipt.head);
+      assert.deepEqual(await owner.original(attemptId), known);
+      assert.ok(heldA);
+      assert.equal(update.inspect().publication.status, "committed");
+      assert.ok(update.inspect().holds.includes("work"));
+      const predecessor = records.find(record => record.generationId === "multi-A");
+      assert.ok(predecessor && predecessor.file.fd >= 0);
+      assert.equal(predecessor.closeAttempts, 0);
+      await predecessor.file.stat();
+      assert.equal((await update.firstPublication).status, "unknown");
+      firstPublicationRemainsUnknown = true;
+      const replay = runtime.startUpdate(request);
+      assert.ok(replay.status === "replayed");
+      assert.equal(replay.handle, update);
+      assert.deepEqual(records.map(record => record.generationId), ["multi-A", "multi-B"]);
+      assert.equal(observations.evaluations, 2);
+    } else {
+      assert.deepEqual(owner.inspect().candidate, b.candidate.description);
+      assert.deepEqual(records.map(record => record.generationId), ["multi-B"]);
+      assert.equal(observations.evaluations, 1);
+      assert.equal(receiverCalls, 0);
+      assert.equal(observations.effects, 0);
+    }
+    granted = true;
+    const result = await runtime.invoke({ title: "123456789", publish: true });
+    assert.deepEqual(result, { status: "returned", generationId: "multi-B",
+      value: { finding: "Title length 9 exceeds 5", published: true } });
+    assert.equal(receiverCalls, 1);
+    assert.equal(observations.effects, 1);
+    if (heldA !== undefined) {
+      // B has already served useful new work, while A's original file is still open.
+      const predecessor = records.find(record => record.generationId === "multi-A");
+      assert.ok(predecessor && predecessor.file.fd >= 0);
+      assert.equal(predecessor.closeAttempts, 0);
+      heldA.release();
+      assert.deepEqual(await heldA.outcome, { status: "returned", generationId: "multi-A",
+        value: { finding: "Title length 90 exceeds 80", published: false } });
+      // The old invocation completed, but its publication was denied by the current receiver.
+      assert.equal(receiverCalls, 2);
+      assert.equal(observations.effects, 1);
+      assert.ok(originalUpdate);
+      assert.equal((await originalUpdate.completion).publication.status, "committed");
+      assert.equal(predecessor.file.fd, -1);
+      assert.equal(predecessor.releases, 1);
+      await assert.rejects(predecessor.file.stat(), { code: "EBADF" });
+      retainedACompleted = true;
+    }
+    granted = false;
+    const original = await owner.original(attemptId);
+    assert.ok(original.status === "known" && original.receipt?.status === "committed");
+    if (originalUpdate !== undefined) {
+      assert.deepEqual((await originalUpdate.completion).publication, { status: "committed", receipt: original.receipt });
+    }
+    const state = owner.inspect();
+    assert.deepEqual(state.head, original.receipt.head);
+    assert.deepEqual(state.candidate, b.candidate.description);
+    assert.equal(state.history.attempts, 1);
+    assert.equal((await owner.close()).complete, true);
+    session = undefined;
+    for (const record of records) {
+      assert.equal(record.file.fd, -1);
+      assert.equal(record.releases, 1);
+      assert.equal(record.closeAttempts, 1);
+      await assert.rejects(record.file.stat(), { code: "EBADF" });
+    }
+    assert.equal(budget.observed.held, 0);
+    assert.equal(await borrowed.readFile("utf8"), "borrowed project data");
+    return { domain, phase, pid: process.pid, head: state.head, candidate: state.candidate,
+      history: state.history, ownerEpoch: state.ownerEpoch, original, result, faultObservation,
+      firstPublicationRemainsUnknown, uncertainReplayVerified, retainedACompleted, evaluations: observations.evaluations, receiverCalls, effects: observations.effects,
+      released: records.length };
+  } finally {
+    barriers.releaseAll();
+    if (heldA !== undefined) await Promise.allSettled([heldA.outcome]);
+    try {
+      if (session !== undefined) assert.equal((await session.close()).complete, true);
+      await store?.close();
+    } finally {
+      try { await proxy?.close(); } finally { await borrowed.close(); }
+    }
+    await rm(scratch, { recursive: true });
+  }
+}
+
 const input = JSON.parse(await readFile(process.argv[2]!, "utf8")) as DurableInput;
 const command = process.argv[3];
 if (command === "install") {
   const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
   try { await store.install(); } finally { await store.close(); }
   console.log(JSON.stringify({ installed: true, pid: process.pid }));
+} else if (command === "ack" || command === "ack-crash") {
+  const phase = process.argv[4];
+  assert.ok(command === "ack" ? phase === "ack-update" || phase === "ack-restart" :
+    phase === "ack-crash-update" || phase === "ack-crash-restart");
+  assert.ok(phase === "ack-update" || phase === "ack-restart" || phase === "ack-crash-update" || phase === "ack-crash-restart");
+  console.log(JSON.stringify(await observeLostAcknowledgement(input, phase)));
 } else {
   const phase = process.argv[4];
   assert.ok(command === "review" || command === "quota");
