@@ -8,7 +8,7 @@ import { createNodeArtifactVerifier } from "@extension-foundation/node-artifact"
 import { openPostgresAuthorityStore } from "live-module-updates/postgres";
 import type { CandidateDescription, UpdateHandle, UpdateRuntime } from "live-module-updates";
 import { captureProjectBasis, createProjectQuotaPorts, createProjectReviewPorts, sameProjectCandidate,
-  createNativeReviewBudget, type NativeReviewRecord, type ProjectReviewEnvironment, type ProjectSelection } from "./project-entry.js";
+  createNativeReviewBudget, invocationBarriers, type NativeReviewRecord, type ProjectReviewEnvironment, type ProjectSelection } from "./project-entry.js";
 import { selectMultiProjectCandidates, type ProjectReviewInputs } from "./project-consumer.js";
 
 interface DurableInput {
@@ -16,7 +16,7 @@ interface DurableInput {
   readonly socket: string;
   readonly root: string;
 }
-type Phase = "seed" | "missing" | "restart" | "verify-disabled";
+type Phase = "seed" | "missing" | "restart" | "verify-rollback" | "verify-disabled";
 const limits = { maxAttempts: 8, maxCandidates: 1, maxRetainedPredecessors: 1, maxActiveWork: 4 };
 const history = { maxAttempts: 8, maxBytes: 128 * 1024 };
 
@@ -47,7 +47,9 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
   const basis = captureProjectBasis({ domainId: "project/review-main", installationId: "project/installation-main",
     scope: fixture.initial.expected.scope, target: fixture.initial.expected.target },
   { desiredRevision: "project/desired-1", configurationRevision: "project/config-1", review: { limit: 80 } });
-  const { multiA, multiB } = await selectMultiProjectCandidates(fixture, basis, planner, verifier);
+  const { multiA, multiB, selectRollback } = await selectMultiProjectCandidates(fixture, basis, planner, verifier);
+  const rollback = domain === "review" && (phase === "restart" || phase === "verify-rollback" || phase === "verify-disabled")
+    ? await selectRollback() : undefined;
   const first = domain === "review" ? multiA.review : multiA.quota;
   const path = join(input.root, domain + ".lock");
   const scratch = await mkdtemp(join(input.root, "generation-"));
@@ -55,6 +57,7 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
   const records: NativeReviewRecord[] = [];
   const observations = { evaluations: 0, effects: 0 };
   const budget = createNativeReviewBudget(3);
+  const barriers = invocationBarriers();
   const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
   let session: Awaited<ReturnType<typeof store.open>> | undefined;
   try {
@@ -63,13 +66,19 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
     const owner = session;
     const originalHead = owner.inspect().head;
     let desired = domain === "review" && phase !== "seed" ? multiB.review.basisId : first.basisId;
+    if (phase === "verify-rollback" || phase === "verify-disabled") {
+      assert.ok(rollback);
+      desired = rollback.basisId;
+    }
     const isCurrent = (id: string) => owner.inspect().enabled && desired === id;
     const environment: ProjectReviewEnvironment = { directory: scratch, borrowed, records, observations, budget,
-      beforeInvoke: async () => {},
+      beforeInvoke: barriers.beforeInvoke,
       afterAcquire: async record => {
         if (record.generationId === "multi-C") assert.equal(await owner.invalidateBasis(), "applied");
       } };
     let result: unknown;
+    let rollbackResult: unknown;
+    let rolledBack: Awaited<ReturnType<typeof owner.original>> | undefined;
     let committed: Awaited<ReturnType<typeof owner.original>> | undefined;
     let rejected: Awaited<ReturnType<typeof owner.original>> | undefined;
     if (domain === "review") {
@@ -77,7 +86,8 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
       const b = multiB.review;
       const c: ProjectSelection = Object.freeze({ ...b, candidate: Object.freeze({ ...b.candidate,
         description: Object.freeze({ ...b.candidate.description, generationId: "multi-C" }) }) });
-      const selected = new Map((phase === "missing" ? [a, c] : [a, b, c]).map(value => [value.candidate.description.generationId, value]));
+      const selected = new Map((phase === "missing" ? [a, c] : [a, b, c, ...(rollback === undefined ? [] : [rollback])])
+        .map(value => [value.candidate.description.generationId, value]));
       const missingRequests: CandidateDescription[] = [];
       let granted = false;
       const findings: string[] = [];
@@ -133,21 +143,62 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
             assert.equal((await stale.firstPublication).status, "rejected");
             assert.equal((await stale.completion).publication.status, "rejected");
           }
-          assert.deepEqual(owner.inspect().candidate, b.candidate.description);
+          const expected = phase === "verify-rollback" ? rollback : b;
+          assert.ok(expected);
+          assert.deepEqual(owner.inspect().candidate, expected.candidate.description);
+          const title = phase === "verify-rollback" ? "x".repeat(90) : "123456789";
+          const finding = phase === "verify-rollback" ? "Title length 90 exceeds 80" : "Title length 9 exceeds 5";
+          const generationId = expected.candidate.description.generationId;
           granted = true;
-          result = await runtime.invoke({ title: "123456789", publish: true });
-          assert.deepEqual(result, { status: "returned", generationId: "multi-B", value: { finding: "Title length 9 exceeds 5", published: true } });
+          result = await runtime.invoke({ title, publish: true });
+          assert.deepEqual(result, { status: "returned", generationId, value: { finding, published: true } });
           granted = false;
-          assert.deepEqual(await runtime.invoke({ title: "123456789", publish: true }),
-            { status: "returned", generationId: "multi-B", value: { finding: "Title length 9 exceeds 5", published: false } });
-          assert.deepEqual(findings, ["Title length 9 exceeds 5"]);
-          if (phase === "restart") assert.equal(await owner.setEnabled(false), "applied");
+          assert.deepEqual(await runtime.invoke({ title, publish: true }),
+            { status: "returned", generationId, value: { finding, published: false } });
+          assert.deepEqual(findings, [finding]);
+          if (phase === "restart") {
+            assert.ok(rollback);
+            const held = barriers.arm("multi-B");
+            granted = true;
+            const old = runtime.invoke({ title, publish: true });
+            try {
+              await Promise.race([held.entered, old.then(() => { throw new Error("rollback-old-work-completed-before-barrier"); })]);
+              assert.equal(await owner.invalidateBasis(), "applied");
+              desired = rollback.basisId;
+              const update = start(runtime, "durable-rollback-A", rollback.candidate.description);
+              assert.equal((await update.firstPublication).status, "committed");
+              assert.ok(update.inspect().holds.includes("work"));
+              const oldFile = records.find(record => record.generationId === "multi-B");
+              assert.ok(oldFile && oldFile.file.fd >= 0);
+              assert.equal(oldFile.closeAttempts, 0);
+              assert.deepEqual(owner.inspect().candidate, rollback.candidate.description);
+              rollbackResult = await runtime.invoke({ title: "x".repeat(90), publish: true });
+              assert.deepEqual(rollbackResult, { status: "returned", generationId: "multi-rollback-A",
+                value: { finding: "Title length 90 exceeds 80", published: true } });
+              held.release();
+              // B retains its admitted work but cannot publish through A's current receiver.
+              assert.deepEqual(await old, { status: "returned", generationId: "multi-B", value: { finding, published: false } });
+              assert.equal((await update.completion).publication.status, "committed");
+              assert.equal(oldFile.file.fd, -1);
+              assert.equal(oldFile.releases, 1);
+              assert.deepEqual(findings, [finding, "Title length 90 exceeds 80"]);
+            } finally {
+              held.release();
+              await Promise.allSettled([old]);
+              granted = false;
+            }
+          }
+          if (phase === "verify-rollback") assert.equal(await owner.setEnabled(false), "applied");
         }
       }
       committed ??= await owner.original("durable-B");
       rejected ??= await owner.original("durable-stale-C");
       assert.ok(committed.status === "known" && committed.receipt?.status === "committed");
       assert.ok(rejected.status === "known" && rejected.receipt?.status === "rejected");
+      if (phase === "restart" || phase === "verify-rollback" || phase === "verify-disabled") {
+        rolledBack = await owner.original("durable-rollback-A");
+        assert.ok(rolledBack.status === "known" && rolledBack.receipt?.status === "committed");
+      }
     } else {
       assert.ok(phase === "seed" || phase === "restart");
       const quota = multiA.quota;
@@ -171,8 +222,10 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
     assert.equal(budget.observed.held, 0);
     assert.equal(await borrowed.readFile("utf8"), "borrowed project data");
     return { domain, phase, pid: process.pid, result, head: state.head, candidate: state.candidate,
-      history: state.history, enabled: state.enabled, committed, rejected, released: records.length, evaluations: observations.evaluations };
+      history: state.history, enabled: state.enabled, committed, rejected, rolledBack, rollbackResult,
+      released: records.length, evaluations: observations.evaluations };
   } finally {
+    barriers.releaseAll();
     // Failure remains a failed process; complete native cleanup is not inferred from process exit.
     try {
       if (session !== undefined) assert.equal((await session.close()).complete, true);
@@ -191,6 +244,6 @@ if (command === "install") {
 } else {
   const phase = process.argv[4];
   assert.ok(command === "review" || command === "quota");
-  assert.ok(phase === "seed" || phase === "missing" || phase === "restart" || phase === "verify-disabled");
+  assert.ok(phase === "seed" || phase === "missing" || phase === "restart" || phase === "verify-rollback" || phase === "verify-disabled");
   console.log(JSON.stringify(await observe(input, command, phase)));
 }

@@ -8,9 +8,9 @@
       "consumer_id": "qualification.headline-and-quota",
       "consumer_repository": "agent-teams-ai/extension-foundation",
       "evidence_kind": "independent-conformance",
-      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/151108080178/steps/24/logs#sha256=e1b78d164eed2f16937591fb3ce5ee78b64097b1802c40b9566096bc0bd5a418",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/151142586971/steps/24/logs#sha256=40511dd2fcd69681da8139440c992df4a3d0afc8be697dde0c04ecc7b84690b7",
       "implementation_id": "extension.core.contributions",
-      "source_revision": "0bc3ba2cc8e1171f877ca821feb117f383edec58"
+      "source_revision": "c8d22ad0c27f4575ce751b7ea90be65fcd6c02e6"
     }
   ],
   "extraction_decision": "ADR-0016",
