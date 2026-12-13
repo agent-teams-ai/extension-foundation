@@ -164,11 +164,10 @@ function planningFor(input: ProjectReviewInputs, binding: ProjectArtifactBinding
   };
 }
 
-/** One desired signed lock, two independent generation transitions. No cross-domain atomicity claim. */
-async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
+/** Reproduce the same complete signed desired lock from retained owner inputs, including after restart. */
+export function createSharedDependencySelection(input: ProjectReviewInputs,
   previous: { readonly review: ProjectSelection; readonly quota: ProjectQuotaSelection },
-  planner: Awaited<ReturnType<typeof createArtifactPlanner>>, verifier: NodeArtifactVerifier,
-  environment: ProjectReviewEnvironment) {
+  planner: Awaited<ReturnType<typeof createArtifactPlanner>>, verifier: NodeArtifactVerifier) {
   const next = input.sharedUpdate;
   const inventory = [input.base, input.multi.replacement, input.multi.quota, next.base, next.review, next.quota, next.mismatchedReview];
   assert.equal(new Set(inventory.map(value => value.digest)).size, inventory.length);
@@ -184,13 +183,6 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
   const quotaBasis = captureProjectBasis(previous.quota.installation,
     { desiredRevision: "quota/shared-dependency-2", configurationRevision: "quota/shared-config-2" });
   const ids = [...new Set(bindings.map(value => value.id))].sort();
-  const evaluated: string[] = [];
-  let captures = 0;
-  const observedVerifier: NodeArtifactVerifier = { verify: async request => {
-    captures++;
-    const artifact = await verifier.verify(request);
-    return { ...artifact, evaluate: binding => { evaluated.push(artifact.facts.digest); return artifact.evaluate(binding); } };
-  } };
   const select = (reviewDigest: string, quotaDigest: string) => {
     const review = bindingFor(reviewDigest);
     const quota = bindingFor(quotaDigest);
@@ -203,9 +195,26 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
       artifacts: inventory.map(({ signatureBytes, ...request }) => ({ ...request, signatureBundle: Uint8Array.from(signatureBytes) })),
       bindings, planning: { ...planning, plugins: ids,
         roots: [review, quota].map(value => ({ id: value.id, range: "=" + value.version })),
-        changes: { add: [], remove: [], replace: ids } }, planner, verifier: observedVerifier,
+        changes: { add: [], remove: [], replace: ids } }, planner, verifier,
     });
   };
+  return { select, ids, inventorySize: inventory.length };
+}
+
+/** One desired signed lock, two independent generation transitions. No cross-domain atomicity claim. */
+async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
+  previous: { readonly review: ProjectSelection; readonly quota: ProjectQuotaSelection },
+  planner: Awaited<ReturnType<typeof createArtifactPlanner>>, verifier: NodeArtifactVerifier,
+  environment: ProjectReviewEnvironment) {
+  const next = input.sharedUpdate;
+  const evaluated: string[] = [];
+  let captures = 0;
+  const observedVerifier: NodeArtifactVerifier = { verify: async request => {
+    captures++;
+    const artifact = await verifier.verify(request);
+    return { ...artifact, evaluate: binding => { evaluated.push(artifact.facts.digest); return artifact.evaluate(binding); } };
+  } };
+  const { select, ids, inventorySize } = createSharedDependencySelection(input, previous, planner, observedVerifier);
   const barriers = invocationBarriers();
   const budget = createNativeReviewBudget(4);
   const reviewRecords: NativeReviewRecord[] = [];
@@ -246,11 +255,11 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
     // Actual solver must refuse mutually exclusive base ranges; a valid signature alone
     // also cannot authorize a provider whose metadata binds a different base digest.
     await assert.rejects(select(next.review.digest, input.multi.quota.digest), { message: "project-plan-refused:unsatisfiable" });
-    assert.equal(captures, inventory.length);
+    assert.equal(captures, inventorySize);
     await assert.rejects(select(next.mismatchedReview.digest, next.quota.digest), { message: "project-dependency-binding-mismatch" });
-    assert.equal(captures, 2 * inventory.length);
+    assert.equal(captures, 2 * inventorySize);
     const selected = await select(next.review.digest, next.quota.digest);
-    assert.equal(captures, 3 * inventory.length);
+    assert.equal(captures, 3 * inventorySize);
     assert.deepEqual(evaluated, []);
     assert.deepEqual(reviewOwner.authority.read(), oldReviewHead);
     assert.deepEqual(quotaOwner.authority.read(), oldQuotaHead);
@@ -353,7 +362,8 @@ async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
 /** Reuse the same complete signed inputs and literal owner selection in fresh processes. */
 export async function selectMultiProjectCandidates(input: ProjectReviewInputs,
   originalBasis: ReturnType<typeof captureProjectBasis>,
-  planner: Awaited<ReturnType<typeof createArtifactPlanner>>, verifier: NodeArtifactVerifier) {
+  planner: Awaited<ReturnType<typeof createArtifactPlanner>>, verifier: NodeArtifactVerifier,
+  quotaDomainId = "project/quota-main") {
   // Independent explicit roots share one signed dependency but not their generation identity.
   const multiInventory = [input.base, input.multi.initial, input.multi.replacement, input.multi.quota];
   const multiBinding = (digest: string) => {
@@ -364,7 +374,7 @@ export async function selectMultiProjectCandidates(input: ProjectReviewInputs,
   const multiInitial = multiBinding(input.multi.initial.digest);
   const multiReplacement = multiBinding(input.multi.replacement.digest);
   const quotaBinding = multiBinding(input.multi.quota.digest);
-  const quotaInstallation = { ...originalBasis.installation, domainId: "project/quota-main" };
+  const quotaInstallation = { ...originalBasis.installation, domainId: quotaDomainId };
   const quotaConfiguration = { desiredRevision: "quota/desired-1", configurationRevision: "quota/config-1" };
   const multiRequest = (binding: ProjectArtifactBinding, config: ProjectConfiguration, generationId: string, prior?: ProjectSelection): Parameters<typeof selectProjectReviewAndQuota>[0] => {
     const reviewBasis = captureProjectBasis(originalBasis.installation, config);
