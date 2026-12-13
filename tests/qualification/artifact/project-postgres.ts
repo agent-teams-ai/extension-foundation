@@ -141,16 +141,26 @@ export async function qualifyDurableProject(input: {
   const worker = join(directory, "qualification-output/qualification/project-postgres.js");
   const borrowed = join(root, "borrowed.txt");
   await writeFile(borrowed, "borrowed project data", { flag: "wx" });
-  for (const name of ["review", "quota", "ack", "ack-crash"]) await writeFile(join(root, name + ".lock"), "", { flag: "wx", mode: 0o600 });
+  for (const name of ["review", "quota", "ack", "ack-crash", "shared-review", "shared-quota"]) await writeFile(join(root, name + ".lock"), "", { flag: "wx", mode: 0o600 });
   return withPostgres(input.bin, cluster, async socket => {
     const bytes = JSON.stringify({ fixture: { ...input.requests, stagingRoot, directory: root }, root, socket });
     await writeFile(path, bytes, { flag: "wx", mode: 0o600 });
     await runFile(execPath, [worker, path, "install"], { cwd: directory, timeout: 60_000 });
-    const launch = (domain: "review" | "quota" | "ack" | "ack-crash", phase: string) => runFile("flock", ["--no-fork", "--nonblock", "--conflict-exit-code=73",
-      join(root, domain + ".lock"), execPath, worker, path, domain, phase],
+    type Domain = "review" | "quota" | "ack" | "ack-crash" | "shared";
+    const lockArgs = (name: string) => ["--no-fork", "--nonblock", "--conflict-exit-code=73", join(root, name + ".lock")];
+    // Both stable native locks are inherited by the same exec'd test process.
+    const launch = (domain: Domain, phase: string) => runFile("flock", [
+      ...lockArgs(domain === "shared" ? "shared-review" : domain),
+      ...(domain === "shared" ? ["flock", ...lockArgs("shared-quota")] : []), execPath, worker, path, domain, phase],
     { cwd: directory, timeout: 90_000, maxBuffer: 1024 * 1024 });
-    async function run(domain: "review" | "quota" | "ack" | "ack-crash", phase: string) {
-      const result = await launch(domain, phase);
+    async function run(domain: Domain, phase: string) {
+      const result = await launch(domain, phase).catch((error: unknown) => {
+        // Emit only the line of the known qualification harness, never raw child output.
+        const location = domain === "shared" && error instanceof Error && "stderr" in error && typeof error.stderr === "string"
+          ? /at (?:async )?observePartialSharedRollout \([^\r\n]*\/qualification\/project-postgres\.js:(\d{1,5}):\d+\)/u.exec(error.stderr) : null;
+        if (location !== null) throw new Error("partial-shared-rollout-failed-at-line-" + location[1], { cause: error });
+        throw error;
+      });
       assert.equal(result.stderr, "");
       const observed = object(JSON.parse(result.stdout));
       assert.equal(observed.domain, domain); assert.equal(observed.phase, phase);
@@ -206,13 +216,13 @@ export async function qualifyDurableProject(input: {
     const disabled = await run("review", "verify-disabled");
     const ackUpdate = await run("ack", "ack-update");
     // Observe the actual canonical database independently of LMU and its local fault fixture.
-    const canonicalAck = async (domain: "ack" | "ack-crash") => {
+    const canonicalAck = async (domain: "ack" | "ack-crash" | "shared-review" | "shared-quota") => {
+      const domainId = { ack: "project/review-ack", "ack-crash": "project/review-ack-crash",
+        "shared-review": "project/shared-review", "shared-quota": "project/shared-quota" }[domain];
       const result = await runFile(join(input.bin, "psql"), ["--no-psqlrc", "--no-password", "--quiet",
         "--tuples-only", "--no-align", "--host", socket, "--username", "ef_owner", "--dbname", "postgres",
         "--set", "ON_ERROR_STOP=1", "--command",
-        domain === "ack"
-          ? "SELECT document::text FROM lmu_authority_domains_v1 WHERE domain_id = 'project/review-ack'"
-          : "SELECT document::text FROM lmu_authority_domains_v1 WHERE domain_id = 'project/review-ack-crash'"],
+        "SELECT document::text FROM lmu_authority_domains_v1 WHERE domain_id = '" + domainId + "'"],
       { env: Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("PG"))), timeout: 30_000 });
       assert.equal(result.stderr, "");
       return object(JSON.parse(result.stdout));
@@ -308,10 +318,114 @@ export async function qualifyDurableProject(input: {
     // Process-bound descriptors died with their owner; only the disposable markers remain.
     await rm(ackDirectory, { recursive: true });
     await rm(ackCrashPath);
+    // The two domains have their own canonical rows. Observe both before a new owner starts.
+    await assert.rejects(launch("shared", "partial"), (error: unknown) => {
+      assert.ok(error instanceof Error && "signal" in error && error.signal === "SIGKILL");
+      assert.ok("code" in error && error.code === null && "killed" in error && error.killed === false);
+      return true;
+    });
+    const sharedPath = join(root, "partial-shared-rollout.json");
+    const partial = object(JSON.parse(await readFile(sharedPath, "utf8")));
+    assert.equal(partial.domain, "shared"); assert.equal(partial.phase, "partial");
+    const sharedPid = partial.pid;
+    assert.ok(typeof sharedPid === "number" && Number.isSafeInteger(sharedPid) && sharedPid > 0);
+    assert.throws(() => process.kill(sharedPid, 0), { code: "ESRCH" });
+    const partialReview = object(partial.review);
+    const partialQuota = object(partial.quota);
+    const verifyUnchangedQuota = async (value: Record<string, unknown>) => {
+      const canonical = await canonicalAck("shared-quota");
+      assert.deepEqual(canonical.head, value.head); assert.deepEqual(canonical.candidate, value.candidate);
+      assert.deepEqual(canonical.originals, []);
+      assert.deepEqual(value.original, { status: "unknown" });
+      assert.equal(object(value.history).attempts, 0);
+    };
+    verifyCanonicalAck(await canonicalAck("shared-review"), partialReview);
+    await verifyUnchangedQuota(partialQuota);
+    assert.deepEqual(partialQuota, partial.beforeQuota);
+    assert.equal(object(partialReview.head).generationId, "shared-review-C");
+    assert.equal(object(partialQuota.head).generationId, "quota-A");
+    assert.deepEqual(partialReview.digests, [input.requests.sharedUpdate.base.digest, input.requests.sharedUpdate.review.digest].sort());
+    assert.deepEqual(partialQuota.digests, [input.requests.base.digest, input.requests.multi.quota.digest].sort());
+    assert.equal(partial.effects, 1); assert.equal(partial.receiverCalls, 1);
+    const sharedScratch = partial.scratch;
+    assert.ok(typeof sharedScratch === "string");
+    assert.match(sharedScratch, /^generation-[a-zA-Z0-9]{6}$/u);
+    const sharedDirectory = join(root, sharedScratch);
+    assert.ok(Array.isArray(partial.owned) && partial.owned.length === 2);
+    const sharedMarkerNames: string[] = [];
+    const sharedGenerations: string[] = [];
+    for (const value of partial.owned) {
+      const marker = object(value);
+      const { name, generationId } = marker;
+      assert.ok(typeof name === "string" && typeof generationId === "string");
+      assert.match(name, /^[a-f0-9]{64}\.txt$/u);
+      const native = await stat(join(sharedDirectory, name), { bigint: true });
+      assert.ok(native.isFile());
+      assert.equal(String(native.dev), marker.device); assert.equal(String(native.ino), marker.inode);
+      assert.equal(await readFile(join(sharedDirectory, name), "utf8"), generationId);
+      sharedMarkerNames.push(name); sharedGenerations.push(generationId);
+    }
+    assert.deepEqual(sharedGenerations.sort(), ["quota-A", "shared-review-C"]);
+    assert.deepEqual((await readdir(sharedDirectory)).sort(), sharedMarkerNames.sort());
+
+    const absent = await run("shared", "missing");
+    const missingReview = object(absent.review);
+    const missingQuota = object(absent.quota);
+    assert.equal(absent.missingRefused, true);
+    assert.deepEqual(absent.evaluations, []);
+    assert.equal(absent.effects, 0); assert.equal(absent.released, 0);
+    assert.deepEqual(missingReview.original, partialReview.original);
+    assert.deepEqual(missingReview.head, partialReview.head);
+    assert.deepEqual(missingQuota.head, partialQuota.head);
+    verifyCanonicalAck(await canonicalAck("shared-review"), missingReview);
+    await verifyUnchangedQuota(missingQuota);
+
+    const resumed = await run("shared", "resume");
+    const resumedReview = object(resumed.review);
+    const resumedQuota = object(resumed.quota);
+    const resumedBeforeReview = object(resumed.beforeReview);
+    const resumedBeforeQuota = object(resumed.beforeQuota);
+    assert.deepEqual(resumedBeforeReview.head, partialReview.head);
+    assert.deepEqual(resumedBeforeReview.original, partialReview.original);
+    assert.deepEqual(resumedBeforeQuota.head, partialQuota.head);
+    assert.deepEqual(resumedBeforeQuota.digests, partialQuota.digests);
+    assert.deepEqual(resumedBeforeQuota.original, { status: "unknown" });
+    assert.deepEqual(resumedReview.original, partialReview.original);
+    assert.deepEqual(resumedReview.head, partialReview.head);
+    assert.deepEqual(resumedQuota.digests, [input.requests.sharedUpdate.base.digest, input.requests.sharedUpdate.quota.digest].sort());
+    assert.equal(object(resumedQuota.head).generationId, "shared-quota-B");
+    assert.equal(resumed.released, 3); assert.equal(resumed.effects, 1);
+    verifyCanonicalAck(await canonicalAck("shared-review"), resumedReview);
+    verifyCanonicalAck(await canonicalAck("shared-quota"), resumedQuota);
+    // Only the disposable inert markers remain from the actual dead owner.
+    await rm(sharedDirectory, { recursive: true }); await rm(sharedPath);
+
+    const finalShared = await run("shared", "verify");
+    const finalReview = object(finalShared.review);
+    const finalQuota = object(finalShared.quota);
+    for (const [before, after] of [[resumedReview, finalReview], [resumedQuota, finalQuota]] as const) {
+      assert.deepEqual(after.head, before.head); assert.deepEqual(after.candidate, before.candidate);
+      assert.deepEqual(after.history, before.history); assert.deepEqual(after.original, before.original);
+      assert.deepEqual(after.digests, before.digests);
+    }
+    for (const states of [[partialReview, missingReview, resumedReview, finalReview], [partialQuota, missingQuota, resumedQuota, finalQuota]]) {
+      for (let i = 1; i < states.length; i++) {
+        const before = states[i - 1]!.ownerEpoch; const after = states[i]!.ownerEpoch;
+        assert.ok(typeof before === "string" && typeof after === "string" && BigInt(after) > BigInt(before));
+      }
+    }
+    assert.deepEqual(finalShared.result, resumed.result);
+    assert.deepEqual(finalShared.evaluations, [input.requests.sharedUpdate.review.digest, input.requests.sharedUpdate.quota.digest]);
+    assert.equal(finalShared.released, 2); assert.equal(finalShared.effects, 0); assert.equal(finalShared.receiverCalls, 0);
+    assert.deepEqual(resumed.oldLock, partial.oldLock); assert.deepEqual(resumed.desiredLock, partial.desiredLock);
+    assert.deepEqual(finalShared.desiredLock, partial.desiredLock);
+    verifyCanonicalAck(await canonicalAck("shared-review"), finalReview);
+    verifyCanonicalAck(await canonicalAck("shared-quota"), finalQuota);
     const sibling = await run("quota", "restart");
     const rows = [quota, seed, missing, restarted, verified, disabled, sibling];
-    assert.equal(new Set([...rows.map(row => row.pid), pid, ackUpdate.pid, ackRestart.pid, deadPid, ackCrashRestart.pid]).size,
-      rows.length + 5, "Each observation is a different actual process");
+    assert.equal(new Set([...rows.map(row => row.pid), pid, ackUpdate.pid, ackRestart.pid, deadPid, ackCrashRestart.pid,
+      sharedPid, absent.pid, resumed.pid, finalShared.pid]).size,
+      rows.length + 9, "Each observation is a different actual process");
     assert.deepEqual(missing.head, seed.head);
     assert.deepEqual(missing.candidate, seed.candidate);
     assert.deepEqual(missing.history, seed.history);
@@ -351,13 +465,15 @@ export async function qualifyDurableProject(input: {
     assert.equal(await readFile(borrowed, "utf8"), "borrowed project data");
     assert.equal(await readFile(path, "utf8"), bytes, "The immutable fixture configuration was not rewritten during restart");
     assert.deepEqual(await readdir(stagingRoot), []);
-    return { profile: "installed-lmu-postgres-multi-domain-v4", postgres: "19.0", node: process.version, ...install,
+    return { profile: "installed-lmu-postgres-multi-domain-v5", postgres: "19.0", node: process.version, ...install,
       fixture: "sha256:" + createHash("sha256").update(bytes).digest("hex"), rows,
       crash: { pid, signal: "SIGKILL", before: reserved, after: restarted.interrupted, originalHead: crash.head,
         priorEpoch: crash.ownerEpoch, recoveredEpoch: restarted.ownerEpoch, processExited: true,
         observedOwnedMarkers: generations, candidateNotEvaluated: true, receiverCalls: crash.receiverCalls, fixtureMarkersRemoved: true },
       acknowledgement: { update: ackUpdate, restart: ackRestart, canonicalReadbackVerified: true,
         processDeath: { before: ackCrash, after: ackCrashRestart, signal: "SIGKILL", fixtureMarkersRemoved: true } },
+      partialSharedRollout: { partial, missing: absent, resumed, verified: finalShared,
+        signal: "SIGKILL", canonicalReadbackVerified: true, fixtureMarkersRemoved: true },
       borrowedPreserved: true, stagingEmpty: true };
   });
 }

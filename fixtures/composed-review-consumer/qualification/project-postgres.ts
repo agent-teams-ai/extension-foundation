@@ -4,12 +4,12 @@ import { mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createArtifactPlanner } from "@extension-foundation/artifact-planner";
-import { createNodeArtifactVerifier } from "@extension-foundation/node-artifact";
+import { createNodeArtifactVerifier, type NodeArtifactVerifier } from "@extension-foundation/node-artifact";
 import { openPostgresAuthorityStore } from "live-module-updates/postgres";
 import type { CandidateDescription, UpdateHandle, UpdateRuntime } from "live-module-updates";
 import { captureProjectBasis, createProjectQuotaPorts, createProjectReviewPorts, sameProjectCandidate,
-  createNativeReviewBudget, invocationBarriers, type NativeReviewRecord, type ProjectReviewEnvironment, type ProjectSelection } from "./project-entry.js";
-import { selectMultiProjectCandidates, type ProjectReviewInputs } from "./project-consumer.js";
+  createNativeReviewBudget, invocationBarriers, type NativeReviewRecord, type ProjectReviewEnvironment, type ProjectSelection, type ProjectQuotaSelection } from "./project-entry.js";
+import { createSharedDependencySelection, selectMultiProjectCandidates, type ProjectReviewInputs } from "./project-consumer.js";
 import { startPostgresHostProxy, type PostgresFaultObservation } from "../../../tests/qualification/artifact/lmu-postgres-host-proxy.js";
 
 interface DurableInput {
@@ -540,12 +540,226 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
   }
 }
 
+/** Separate durable domains, one disposable process. Desired lock is not the committed head. */
+type SharedPhase = "partial" | "missing" | "resume" | "verify";
+async function observePartialSharedRollout(input: DurableInput, phase: SharedPhase) {
+  const fixture = input.fixture;
+  const planner = await createArtifactPlanner(Uint8Array.from(await readFile(fileURLToPath(
+    import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")))));
+  const nativeVerifier = createNodeArtifactVerifier({ tools: fixture.tools, stagingRoot: fixture.stagingRoot });
+  const evaluated: string[] = [];
+  // Preserve the generic evaluate<Value> contract exactly, as in the portable qualification.
+  const verifier: NodeArtifactVerifier = { verify: async request => {
+    const artifact = await nativeVerifier.verify(request);
+    return { ...artifact, evaluate: binding => {
+      evaluated.push(artifact.facts.digest); return artifact.evaluate(binding);
+    } };
+  } };
+  const basis = captureProjectBasis({ domainId: "project/shared-review", installationId: "project/shared-installation",
+    scope: fixture.initial.expected.scope, target: fixture.initial.expected.target },
+  { desiredRevision: "project/desired-1", configurationRevision: "project/config-1", review: { limit: 80 } });
+  const { multiB: old } = await selectMultiProjectCandidates(fixture, basis, planner, verifier, "project/shared-quota");
+  const desired = await createSharedDependencySelection(fixture, old, planner, verifier).select(
+    fixture.sharedUpdate.review.digest, fixture.sharedUpdate.quota.digest);
+  assert.deepEqual(old.plan.entries.map(value => value.digest).sort(),
+    [fixture.base.digest, fixture.multi.replacement.digest, fixture.multi.quota.digest].sort());
+  assert.deepEqual(desired.plan.entries.map(value => value.digest).sort(),
+    [fixture.sharedUpdate.base.digest, fixture.sharedUpdate.review.digest, fixture.sharedUpdate.quota.digest].sort());
+  assert.deepEqual(evaluated, []);
+  const scratch = await mkdtemp(join(input.root, "generation-"));
+  const borrowed = await open(join(input.root, "borrowed.txt"), "r");
+  const records: NativeReviewRecord[] = [];
+  const observations = { evaluations: 0, effects: 0 };
+  const budget = createNativeReviewBudget(3);
+  let receiverCalls = 0;
+  let granted = false;
+  const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
+  type Session = Awaited<ReturnType<typeof store.open>>;
+  const sessions: Session[] = [];
+  const close = async () => {
+    for (const session of [...sessions].reverse()) {
+      assert.equal((await session.close()).complete, true);
+      sessions.splice(sessions.indexOf(session), 1);
+    }
+  };
+  const openDomain = async (selection: ProjectSelection | ProjectQuotaSelection, name: string) => {
+    const path = join(input.root, name + ".lock");
+    const session = await store.open({ domainId: selection.installation.domainId, incarnation: "ef-shared-rollout-v1",
+      initial: selection.candidate.description, history, lock: { path, fd: lockDescriptor(path) } });
+    sessions.push(session);
+    return session;
+  };
+  const reviewAttempt = "durable-shared-review";
+  const quotaAttempt = "durable-shared-quota";
+  try {
+    const reviewOwner = await openDomain(old.review, "shared-review");
+    const quotaOwner = await openDomain(old.quota, "shared-quota");
+    // The caller retains both signed selections. Reconstruct only the exact committed
+    // closure per domain; the desired lock alone must not authorize reconstruction.
+    let activeReview = phase === "partial" ? old.review : desired.review;
+    let activeQuota = phase === "verify" ? desired.quota : old.quota;
+    let reviewBasis = activeReview.basisId;
+    let quotaBasis = activeQuota.basisId;
+    const snapshot = async (owner: Session, selected: ProjectSelection | ProjectQuotaSelection, attempt: string, committed: boolean) => {
+      const state = owner.inspect();
+      const original = await owner.original(attempt);
+      assert.deepEqual(state.candidate, selected.candidate.description);
+      assert.equal(state.head.generationId, selected.candidate.description.generationId);
+      assert.equal(state.history.attempts, committed ? 1 : 0);
+      assert.equal(state.uncertainMutations, 0);
+      if (committed) {
+        assert.ok(original.status === "known" && original.receipt?.status === "committed");
+        assert.equal(original.disposition, "completed");
+        assert.deepEqual(original.request.candidate, state.candidate);
+        assert.deepEqual(original.receipt.head, state.head);
+        assert.equal(original.request.domainId, selected.installation.domainId);
+      } else assert.deepEqual(original, { status: "unknown" });
+      return { head: state.head, candidate: state.candidate, history: state.history, ownerEpoch: state.ownerEpoch,
+        original, digests: selected.selectedArtifacts.map(value => value.entry.digest).sort() };
+    };
+    const initialReview = await snapshot(reviewOwner, activeReview, reviewAttempt, phase !== "partial");
+    const initialQuota = await snapshot(quotaOwner, activeQuota, quotaAttempt, phase === "verify");
+    const environment: ProjectReviewEnvironment = { directory: scratch, borrowed, records, observations, budget, beforeInvoke: async () => {} };
+    const reviewSelections = new Map([old.review, desired.review].map(value => [value.candidate.description.generationId, value]));
+    const quotaSelections = new Map([old.quota, desired.quota].map(value => [value.candidate.description.generationId, value]));
+    const reviewPorts = createProjectReviewPorts(description => phase === "missing" ? old.review : reviewSelections.get(description.generationId), {
+      isCurrent: basisId => reviewOwner.inspect().enabled && reviewBasis === basisId,
+      receive: (candidate, finding) => {
+        receiverCalls++;
+        const state = reviewOwner.inspect();
+        if (!granted || !state.enabled || !state.serving || !sameProjectCandidate(candidate, state.candidate)) return false;
+        assert.equal(finding, phase === "partial" ? "Title length 7 exceeds 6" : "Title length 8 exceeds 6");
+        observations.effects++;
+        return true;
+      },
+    }, environment);
+    const quotaPorts = createProjectQuotaPorts(description => quotaSelections.get(description.generationId),
+      { isCurrent: basisId => quotaOwner.inspect().enabled && quotaBasis === basisId }, environment);
+    if (phase === "missing") {
+      const checks: ReturnType<typeof reviewPorts.compatibility.check>[] = [];
+      const compatibility = { check: (input: Parameters<typeof reviewPorts.compatibility.check>[0]) => {
+        const result = reviewPorts.compatibility.check(input); checks.push(result); return result;
+      } };
+      await assert.rejects(reviewOwner.attach({ ...reviewPorts, compatibility, limits }), /reconstruction or attachment failed/u);
+      assert.deepEqual(checks, [{ status: "refused", reason: "unselected-project-candidate" }]);
+      assert.equal(reviewOwner.inspect().serving, false);
+      assert.deepEqual(reviewOwner.inspect().head, initialReview.head);
+      assert.deepEqual(quotaOwner.inspect().head, initialQuota.head);
+      assert.deepEqual(evaluated, []);
+      assert.equal(records.length, 0);
+      await close();
+      return { domain: "shared", phase, pid: process.pid, review: initialReview, quota: initialQuota,
+        missingRefused: true, evaluations: evaluated, receiverCalls, effects: observations.effects, released: 0 };
+    }
+    const review = await reviewOwner.attach({ ...reviewPorts, limits });
+    const quota = await quotaOwner.attach({ ...quotaPorts, limits });
+    assert.ok(review.status === "attached" && quota.status === "attached");
+    assert.deepEqual(evaluated, [activeReview.candidate.artifact.facts.digest, activeQuota.candidate.artifact.facts.digest]);
+    // No evaluation of the inert base, no replay of any business operation on reconstruction.
+    assert.equal(receiverCalls, 0);
+    assert.equal(observations.effects, 0);
+    const expectedReview = () => ({ status: "returned", generationId: activeReview.candidate.description.generationId,
+      value: { finding: activeReview === old.review ? "Title length 9 exceeds 5" : "Title length 9 exceeds 6", published: false } });
+    const expectedQuota = () => ({ status: "returned", generationId: activeQuota.candidate.description.generationId,
+      value: { allowed: true, free: 1 } });
+    const useful = async () => {
+      const reviewResult = await review.runtime.invoke({ title: "123456789" });
+      const quotaResult = await quota.runtime.invoke({ queue: "review", occupied: 7 });
+      assert.deepEqual(reviewResult, expectedReview());
+      assert.deepEqual(quotaResult, expectedQuota());
+      return { reviewResult, quotaResult };
+    };
+    await useful();
+    const commit = async <Args extends readonly unknown[], R>(owner: Session, runtime: UpdateRuntime<Args, R>,
+      attempt: string, selection: ProjectSelection | ProjectQuotaSelection) => {
+      const before = owner.inspect().head;
+      const update = start(runtime, attempt, selection.candidate.description);
+      const first = await update.firstPublication;
+      assert.ok(first.status === "committed");
+      assert.deepEqual(first.receipt.previousHead, before);
+      assert.deepEqual(first.receipt.request.candidate, selection.candidate.description);
+      assert.deepEqual((await update.completion).publication, first);
+    };
+    if (phase === "partial") {
+      assert.equal(await reviewOwner.invalidateBasis(), "applied");
+      reviewBasis = desired.review.basisId;
+      await commit(reviewOwner, review.runtime, reviewAttempt, desired.review);
+      activeReview = desired.review;
+      assert.deepEqual(await snapshot(quotaOwner, old.quota, quotaAttempt, false), initialQuota);
+      granted = true;
+      assert.deepEqual(await review.runtime.invoke({ title: "1234567", publish: true }),
+        { status: "returned", generationId: "shared-review-C", value: { finding: "Title length 7 exceeds 6", published: true } });
+    } else if (phase === "resume") {
+      // Only the Quota successor remains. The old Quota closure already served useful work.
+      assert.equal(await quotaOwner.invalidateBasis(), "applied");
+      quotaBasis = desired.quota.basisId;
+      await commit(quotaOwner, quota.runtime, quotaAttempt, desired.quota);
+      activeQuota = desired.quota;
+      assert.deepEqual(await snapshot(reviewOwner, desired.review, reviewAttempt, true), initialReview);
+      granted = true;
+      assert.deepEqual(await review.runtime.invoke({ title: "12345678", publish: true }),
+        { status: "returned", generationId: "shared-review-C", value: { finding: "Title length 8 exceeds 6", published: true } });
+    }
+    const result = await useful();
+    const reviewState = await snapshot(reviewOwner, activeReview, reviewAttempt, true);
+    const quotaState = await snapshot(quotaOwner, activeQuota, quotaAttempt, phase !== "partial");
+    const expectedEvaluations = phase === "partial"
+      ? [fixture.multi.replacement.digest, fixture.multi.quota.digest, fixture.sharedUpdate.review.digest]
+      : phase === "resume" ? [fixture.sharedUpdate.review.digest, fixture.multi.quota.digest, fixture.sharedUpdate.quota.digest]
+        : [fixture.sharedUpdate.review.digest, fixture.sharedUpdate.quota.digest];
+    assert.deepEqual(evaluated, expectedEvaluations);
+    assert.equal(observations.evaluations, expectedEvaluations.length);
+    assert.equal(receiverCalls, phase === "verify" ? 0 : 1);
+    assert.equal(observations.effects, receiverCalls);
+    const evidence = { domain: "shared", phase, pid: process.pid, review: reviewState, quota: quotaState,
+      beforeReview: initialReview, beforeQuota: initialQuota, result, evaluations: evaluated, receiverCalls,
+      effects: observations.effects, oldLock: old.plan.entries, desiredLock: desired.plan.entries };
+    if (phase === "partial") {
+      // Real process death between independent publications. Do not claim that a
+      // dead process ran its finalizers; retain only the actual open markers.
+      assert.equal(budget.observed.held, 2);
+      assert.equal(records[0]!.file.fd, -1);
+      assert.equal(records[0]!.releases, 1);
+      const owned = records.filter(record => record.file.fd >= 0).map(record => {
+        assert.equal(record.closeAttempts, 0); assert.equal(record.releases, 0);
+        const identity = fstatSync(record.file.fd, { bigint: true });
+        return { generationId: record.generationId, name: basename(record.path),
+          device: String(identity.dev), inode: String(identity.ino) };
+      });
+      assert.deepEqual(owned.map(value => value.generationId).sort(), ["quota-A", "shared-review-C"]);
+      await rm(records[0]!.path);
+      await borrowed.stat();
+      await writeFile(join(input.root, "partial-shared-rollout.json"), JSON.stringify({ ...evidence, scratch: basename(scratch), owned }),
+        { flag: "wx", mode: 0o600 });
+      process.kill(process.pid, "SIGKILL");
+      await new Promise<never>(() => {});
+      throw new Error("partial-shared-worker-did-not-exit");
+    }
+    await close();
+    for (const record of records) {
+      assert.equal(record.file.fd, -1); assert.equal(record.releases, 1); assert.equal(record.closeAttempts, 1);
+      await assert.rejects(record.file.stat(), { code: "EBADF" });
+    }
+    assert.equal(budget.observed.held, 0);
+    assert.equal(await borrowed.readFile("utf8"), "borrowed project data");
+    return { ...evidence, released: records.length, peakOwned: budget.observed.peak };
+  } finally {
+    try { await close(); await store.close(); }
+    finally { await borrowed.close(); }
+    await rm(scratch, { recursive: true });
+  }
+}
+
 const input = JSON.parse(await readFile(process.argv[2]!, "utf8")) as DurableInput;
 const command = process.argv[3];
 if (command === "install") {
   const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
   try { await store.install(); } finally { await store.close(); }
   console.log(JSON.stringify({ installed: true, pid: process.pid }));
+} else if (command === "shared") {
+  const phase = process.argv[4];
+  assert.ok(phase === "partial" || phase === "missing" || phase === "resume" || phase === "verify");
+  console.log(JSON.stringify(await observePartialSharedRollout(input, phase)));
 } else if (command === "ack" || command === "ack-crash") {
   const phase = process.argv[4];
   assert.ok(command === "ack" ? phase === "ack-update" || phase === "ack-restart" :
