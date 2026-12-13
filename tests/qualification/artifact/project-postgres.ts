@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { appendFile, copyFile, mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, sep } from "node:path";
 import { env, execPath } from "node:process";
 import { parse, stringify } from "yaml";
@@ -137,10 +137,11 @@ export async function qualifyDurableProject(input: {
     const bytes = JSON.stringify({ fixture: { ...input.requests, stagingRoot, directory: root }, root, socket });
     await writeFile(path, bytes, { flag: "wx", mode: 0o600 });
     await runFile(execPath, [worker, path, "install"], { cwd: directory, timeout: 60_000 });
+    const launch = (domain: "review" | "quota", phase: string) => runFile("flock", ["--no-fork", "--nonblock", "--conflict-exit-code=73",
+      join(root, domain + ".lock"), execPath, worker, path, domain, phase],
+    { cwd: directory, timeout: 90_000, maxBuffer: 1024 * 1024 });
     async function run(domain: "review" | "quota", phase: string) {
-      const result = await runFile("flock", ["--no-fork", "--nonblock", "--conflict-exit-code=73",
-        join(root, domain + ".lock"), execPath, worker, path, domain, phase],
-      { cwd: directory, timeout: 90_000, maxBuffer: 1024 * 1024 });
+      const result = await launch(domain, phase);
       assert.equal(result.stderr, "");
       const observed = object(JSON.parse(result.stdout));
       assert.equal(observed.domain, domain); assert.equal(observed.phase, phase);
@@ -150,12 +151,53 @@ export async function qualifyDurableProject(input: {
     const quota = await run("quota", "seed");
     const seed = await run("review", "seed");
     const missing = await run("review", "missing");
+    await assert.rejects(launch("review", "crash-before"), (error: unknown) => {
+      assert.ok(error instanceof Error && "signal" in error && error.signal === "SIGKILL");
+      assert.ok("code" in error && error.code === null && "killed" in error && error.killed === false);
+      return true;
+    });
+    const witnessPath = join(root, "interrupted-rollback.json");
+    const crash = object(JSON.parse(await readFile(witnessPath, "utf8")));
+    const { pid, scratch, owned } = crash;
+    assert.ok(typeof pid === "number" && Number.isSafeInteger(pid) && pid > 0);
+    assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+    assert.ok(typeof scratch === "string");
+    assert.match(scratch, /^generation-[a-zA-Z0-9]{6}$/u);
+    const crashScratch = join(root, scratch);
+    assert.ok(Array.isArray(owned) && owned.length === 2);
+    const names: string[] = [];
+    const generations: string[] = [];
+    for (const raw of owned) {
+      const marker = object(raw);
+      const { name, generationId, device, inode } = marker;
+      assert.ok(typeof name === "string" && typeof generationId === "string");
+      assert.match(name, /^[a-f0-9]{64}\.txt$/u);
+      const native = await stat(join(crashScratch, name), { bigint: true });
+      assert.ok(native.isFile());
+      assert.equal(String(native.dev), device); assert.equal(String(native.ino), inode);
+      assert.equal(await readFile(join(crashScratch, name), "utf8"), generationId);
+      names.push(name); generations.push(generationId);
+    }
+    assert.deepEqual(generations, ["multi-B", "multi-interrupted-A"]);
+    assert.deepEqual(await readdir(crashScratch), names.sort());
+    assert.deepEqual(crash.head, seed.head); assert.deepEqual(crash.candidate, seed.candidate);
+    assert.equal(crash.evaluations, 1); assert.equal(crash.effects, 0);
+    assert.equal(object(crash.history).attempts, 3);
+    const reserved = object(crash.original);
+    assert.equal(reserved.status, "known"); assert.equal(reserved.disposition, "reserved");
+    assert.equal(reserved.receipt, undefined);
     const restarted = await run("review", "restart");
+    // Only after the old process actually exited and its successor recovered may the fixture remove inert marker files.
+    assert.deepEqual(restarted.interrupted, { ...reserved, disposition: "interrupted" });
+    assert.ok(typeof restarted.ownerEpoch === "string" && typeof crash.ownerEpoch === "string");
+    assert.ok(BigInt(restarted.ownerEpoch) > BigInt(crash.ownerEpoch));
+    await rm(crashScratch, { recursive: true });
+    await rm(witnessPath);
     const verified = await run("review", "verify-rollback");
     const disabled = await run("review", "verify-disabled");
     const sibling = await run("quota", "restart");
     const rows = [quota, seed, missing, restarted, verified, disabled, sibling];
-    assert.equal(new Set(rows.map(row => row.pid)).size, rows.length, "Each observation is a different actual process");
+    assert.equal(new Set([...rows.map(row => row.pid), pid]).size, rows.length + 1, "Each observation is a different actual process");
     assert.deepEqual(missing.head, seed.head);
     assert.deepEqual(missing.candidate, seed.candidate);
     assert.deepEqual(missing.history, seed.history);
@@ -165,10 +207,14 @@ export async function qualifyDurableProject(input: {
     assert.notDeepEqual(restarted.head, seed.head);
     assert.equal(object(restarted.candidate).generationId, "multi-rollback-A");
     assert.equal(object(seed.history).attempts, 2);
-    assert.equal(object(restarted.history).attempts, 3);
+    assert.equal(object(restarted.history).attempts, 4);
+    const interruptedBytes = object(crash.history).reservedBytes;
+    const recoveredBytes = object(restarted.history).reservedBytes;
+    assert.ok(typeof interruptedBytes === "number" && typeof recoveredBytes === "number" && recoveredBytes > interruptedBytes);
     for (const next of [verified, disabled]) {
       assert.deepEqual(next.head, restarted.head); assert.deepEqual(next.candidate, restarted.candidate);
       assert.deepEqual(next.history, restarted.history); assert.deepEqual(next.rolledBack, restarted.rolledBack);
+      assert.deepEqual(next.interrupted, restarted.interrupted);
     }
     assert.equal(object(restarted.rolledBack).status, "known");
     assert.equal(object(object(restarted.rolledBack).receipt).status, "committed");
@@ -189,7 +235,11 @@ export async function qualifyDurableProject(input: {
     assert.equal(await readFile(borrowed, "utf8"), "borrowed project data");
     assert.equal(await readFile(path, "utf8"), bytes, "The immutable fixture configuration was not rewritten during restart");
     assert.deepEqual(await readdir(stagingRoot), []);
-    return { profile: "installed-lmu-postgres-multi-domain-v2", postgres: "19.0", node: process.version, ...install,
-      fixture: "sha256:" + createHash("sha256").update(bytes).digest("hex"), rows, borrowedPreserved: true, stagingEmpty: true };
+    return { profile: "installed-lmu-postgres-multi-domain-v3", postgres: "19.0", node: process.version, ...install,
+      fixture: "sha256:" + createHash("sha256").update(bytes).digest("hex"), rows,
+      crash: { pid, signal: "SIGKILL", before: reserved, after: restarted.interrupted, originalHead: crash.head,
+        priorEpoch: crash.ownerEpoch, recoveredEpoch: restarted.ownerEpoch, processExited: true,
+        observedOwnedMarkers: generations, candidateNotEvaluated: true, fixtureMarkersRemoved: true },
+      borrowedPreserved: true, stagingEmpty: true };
   });
 }

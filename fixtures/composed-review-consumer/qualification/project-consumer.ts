@@ -225,10 +225,10 @@ export async function selectMultiProjectCandidates(input: ProjectReviewInputs,
     [input.base.digest, input.multi.replacement.digest, input.multi.quota.digest].sort());
   assert.deepEqual(multiB.plan.delta, [{ id: multiReplacement.id, action: "replace" }]);
   // Re-plan the exact earlier signed artifact against B's lock; never resurrect A's generation identity.
-  const selectRollback = async () => {
+  const selectRollback = async (generationId = "multi-rollback-A") => {
     const rollback = (await observeSelection(multiRequest(multiInitial, {
       desiredRevision: "project/rollback-3", configurationRevision: "project/rollback-config-3", review: { limit: 80 },
-    }, "multi-rollback-A", multiB.review))).selected;
+    }, generationId, multiB.review))).selected;
     assert.deepEqual(rollback.plan.entries, multiA.plan.entries);
     assert.deepEqual(rollback.plan.delta, [{ id: multiInitial.id, action: "replace" }]);
     assert.equal(rollback.review.candidate.artifact.facts.digest, multiA.review.candidate.artifact.facts.digest);
