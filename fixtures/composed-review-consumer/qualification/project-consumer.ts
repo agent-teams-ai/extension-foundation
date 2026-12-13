@@ -6,7 +6,7 @@ import { artifactPlannerPolicy, createArtifactPlanner } from "@extension-foundat
 import { createNodeArtifactVerifier, type ArtifactRequest, type NodeArtifactTools, type NodeArtifactVerifier } from "@extension-foundation/node-artifact";
 import type { CandidateDescription, InvocationOutcome, UpdateHandle } from "live-module-updates";
 import { captureProjectBasis, createNativeReviewBudget, createProjectReviewHost, createProjectReviewOwner,
-  createProjectReviewPorts, invocationBarriers, selectProjectReview, type NativeReviewRecord, type ProjectArtifactBinding,
+  createProjectReviewPorts, invocationBarriers, selectProjectReview, selectProjectReviewAndQuota, type NativeReviewRecord, type ProjectArtifactBinding,
   type ProjectConfiguration, type ProjectInstallation, type ProjectPlanningInput, type ProjectReviewEnvironment,
   type ProjectReviewRuntime, type ProjectSelection } from "./project-entry.js";
 
@@ -22,6 +22,8 @@ export interface ProjectReviewInputs {
   readonly initial: ProjectSignedInput;
   readonly replacement: ProjectSignedInput;
   readonly bindings: readonly ProjectArtifactBinding[];
+  readonly multi: { readonly initial: ProjectSignedInput; readonly replacement: ProjectSignedInput; readonly quota: ProjectSignedInput;
+    readonly bindings: readonly ProjectArtifactBinding[] };
 }
 interface ReviewResult { readonly finding: string | null; readonly published: boolean }
 
@@ -92,6 +94,47 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
     return selectProjectReview({ installation: place, configuration: settings, generationId, artifacts: requests(),
       bindings: input.bindings, planning: planningFor(binding, prior), planner, verifier, currentBasis: () => basis.basisId });
   };
+
+  // Independent explicit roots share one signed dependency but not their generation identity.
+  const multiInventory = [input.base, input.multi.initial, input.multi.replacement, input.multi.quota];
+  const multiBinding = (digest: string) => {
+    const found = input.multi.bindings.find(binding => binding.digest === digest);
+    assert.ok(found);
+    return found;
+  };
+  const multiInitial = multiBinding(input.multi.initial.digest);
+  const multiReplacement = multiBinding(input.multi.replacement.digest);
+  const quotaBinding = multiBinding(input.multi.quota.digest);
+  const quotaInstallation = { ...originalBasis.installation, domainId: "project/quota-main" };
+  const quotaConfiguration = { desiredRevision: "quota/desired-1", configurationRevision: "quota/config-1" };
+  const selectMulti = (binding: ProjectArtifactBinding, config: ProjectConfiguration, generationId: string, prior?: ProjectSelection) => {
+    const reviewBasis = captureProjectBasis(originalBasis.installation, config);
+    const quotaBasis = captureProjectBasis(quotaInstallation, quotaConfiguration);
+    const planning = planningFor(binding, prior);
+    return selectProjectReviewAndQuota({ review: { installation: reviewBasis.installation, configuration: reviewBasis.configuration,
+      generationId, currentBasis: () => reviewBasis.basisId }, quota: { installation: quotaBasis.installation, configuration: quotaBasis.configuration,
+      generationId: "quota-A", currentBasis: () => quotaBasis.basisId },
+      artifacts: multiInventory.map(({ signatureBytes, ...request }) => ({ ...request, signatureBundle: Uint8Array.from(signatureBytes) })),
+      bindings: input.multi.bindings, planning: { ...planning, plugins: [...new Set(input.multi.bindings.map(value => value.id))],
+        roots: [...planning.roots, { id: quotaBinding.id, range: "=1.0.0" }],
+        changes: prior === undefined ? { ...planning.changes, add: [...new Set(input.multi.bindings.map(value => value.id))] } : planning.changes },
+      planner, verifier });
+  };
+  const multiA = await selectMulti(multiInitial, originalBasis.configuration, "multi-A");
+  const multiB = await selectMulti(multiReplacement, { desiredRevision: "project/multi-2", configurationRevision: "project/multi-config-2",
+    review: { limit: 5 } }, "multi-B", multiA.review);
+  assert.deepEqual(multiA.plan.entries.map(entry => entry.digest).sort(),
+    [input.base.digest, input.multi.initial.digest, input.multi.quota.digest].sort());
+  assert.deepEqual(multiB.plan.entries.map(entry => entry.digest).sort(),
+    [input.base.digest, input.multi.replacement.digest, input.multi.quota.digest].sort());
+  assert.deepEqual(multiB.plan.delta, [{ id: multiReplacement.id, action: "replace" }]);
+  assert.equal(multiA.review.plan, multiA.plan);
+  assert.equal(multiA.quota.plan, multiA.plan);
+  assert.deepEqual(multiA.review.selectedArtifacts.map(value => value.entry.digest).sort(), [input.base.digest, input.multi.initial.digest].sort());
+  assert.deepEqual(multiA.quota.selectedArtifacts.map(value => value.entry.digest).sort(), [input.base.digest, input.multi.quota.digest].sort());
+  assert.notEqual(multiB.review.candidate.description.closureId, multiA.review.candidate.description.closureId);
+  assert.equal(multiB.quota.candidate.description.closureId, multiA.quota.candidate.description.closureId);
+  assert.equal(multiB.quota.candidate.description.generationId, multiA.quota.candidate.description.generationId);
 
   // Pause the real verifier after the project has captured its caller-owned inputs.
   const captureEntered = Promise.withResolvers<void>();
@@ -384,6 +427,8 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
       selectedInitialDigests: initial.plan.entries.map(value => value.digest).sort(),
       selectedReplacementDigest: replacement.candidate.artifact.facts.digest,
       callerSnapshotPreserved: true, plannerSnapshotPreserved: true, unsupportedEvaluations,
+      multiSelection: { initial: multiA.plan.entries, replacement: multiB.plan.entries, delta: multiB.plan.delta,
+        independentClosurePreserved: true, sharedArtifact: input.base.digest },
       alteredPlanRefused: incompatibleResult.planning.status,
       lateSelectionAfterStart: true,
       retainedA: "Title length 90 exceeds 80", activeB: finding, configurationOnly: "Title length 7 exceeds 6",

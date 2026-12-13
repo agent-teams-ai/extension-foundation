@@ -8,13 +8,16 @@ import { runFile, sha256 } from "./native-tools.ts";
 import type { createRegistryFixture, SignedFixture } from "./registry-fixture.ts";
 import { projectKitProfile, projectLmuDigest, projectLmuVersion, type ProjectKitEvidence } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
 
+type ProjectBinding = { readonly publisher: string; readonly id: string; readonly version: string;
+  readonly target: string; readonly digest: string; readonly role: "review" | "quota" | "artifact-only" };
 export interface ProjectRequests {
   readonly tools: { readonly oras: { readonly path: string; readonly digest: string }; readonly cosign: { readonly path: string; readonly digest: string } };
   readonly base: SignedFixture;
   readonly initial: SignedFixture;
   readonly replacement: SignedFixture;
-  readonly bindings: readonly { readonly publisher: string; readonly id: string; readonly version: string;
-    readonly target: string; readonly digest: string; readonly role: "review" | "artifact-only" }[];
+  readonly bindings: readonly ProjectBinding[];
+  readonly multi: { readonly initial: SignedFixture; readonly replacement: SignedFixture; readonly quota: SignedFixture;
+    readonly bindings: readonly ProjectBinding[] };
 }
 
 /** Actual signed release manifests join the existing author bytes to the actual planner. */
@@ -23,16 +26,20 @@ export async function publishProjectReview(registry: Awaited<ReturnType<typeof c
   const publisher = "publisher/fixture";
   const target = "node/linux/x64";
   const abi = { contract: "document/review-rule", revision: 2, loader: "document-review-v2" };
-  const annotations = Object.fromEntries(Object.entries(abi).map(([key, value]) => ["dev.extension-foundation." + key, String(value)]));
-  const publish = async (name: string, id: string, version: string, body: string, requiredDigest: string | null, values: unknown) => {
+  const publish = async (name: string, id: string, version: string, body: string, requiredDigest: string | null, values: unknown,
+    profile: "paired" | "review-only" | "quota" = "paired") => {
     const provider = requiredDigest !== null;
+    const selectedAbi = profile === "quota" ? { contract: "scheduler/quota", revision: 1, loader: "scheduler-quota-v1" } : abi;
+    const annotations = Object.fromEntries(Object.entries(selectedAbi).map(([key, value]) => ["dev.extension-foundation." + key, String(value)]));
+    const extensions = [{ point: "document/review", revision: 1, operation: "add" },
+      { point: "scheduler/admission", revision: 1, operation: "add" }];
+    const selectedExtensions = profile === "review-only" ? extensions.slice(0, 1) : profile === "quota" ? extensions.slice(1) : extensions;
     const manifest = JSON.stringify({ publisher, id, version, target,
       requires: provider ? [{ id: publisher + "/a", range: "1.0.0" }] : [], host: [], peers: [], optional: [], provides: [],
-      extensions: provider ? [{ point: "document/review", revision: 1, operation: "add" },
-        { point: "scheduler/admission", revision: 1, operation: "add" }] : [], permissions: [] });
+      extensions: provider ? selectedExtensions : [], permissions: [] });
     const signed = await registry.publish(name, body, annotations, undefined,
       JSON.stringify({ pluginId: id, requiredDigest, contributions: values }), manifest);
-    return { ...signed, expected: { ...signed.expected, ...abi } };
+    return { ...signed, expected: { ...signed.expected, ...selectedAbi } };
   };
   const base = await publish("project-base", publisher + "/a", "1.0.0", "export const metadataOnly = true;\n", null, []);
   const initial = await publish("project-initial", publisher + "/b", "1.0.0", initialSource, base.digest, contributions);
@@ -42,7 +49,19 @@ export async function publishProjectReview(registry: Awaited<ReturnType<typeof c
     { publisher, id: publisher + "/b", version: "1.0.0", target, digest: initial.digest, role: "review" as const },
     { publisher, id: publisher + "/b", version: "2.0.0", target, digest: replacement.digest, role: "review" as const },
   ];
-  return { base, initial, replacement, bindings };
+  assert.ok(Array.isArray(contributions) && contributions.length === 2);
+  const declared: readonly unknown[] = contributions;
+  const multiInitial = await publish("project-multi-initial", publisher + "/b", "1.0.0", initialSource, base.digest, [declared[0]], "review-only");
+  const multiReplacement = await publish("project-multi-replacement", publisher + "/b", "2.0.0", replacementSource, base.digest, [declared[0]], "review-only");
+  // The independently authored alternate executable supplies a separate signed Quota-only declaration.
+  const quota = await publish("project-multi-quota", publisher + "/c", "1.0.0", replacementSource, base.digest, [declared[1]], "quota");
+  const multiBindings: readonly ProjectBinding[] = [
+    { publisher, id: publisher + "/a", version: "1.0.0", target, digest: base.digest, role: "artifact-only" },
+    { publisher, id: publisher + "/b", version: "1.0.0", target, digest: multiInitial.digest, role: "review" },
+    { publisher, id: publisher + "/b", version: "2.0.0", target, digest: multiReplacement.digest, role: "review" },
+    { publisher, id: publisher + "/c", version: "1.0.0", target, digest: quota.digest, role: "quota" },
+  ];
+  return { base, initial, replacement, bindings, multi: { initial: multiInitial, replacement: multiReplacement, quota, bindings: multiBindings } };
 }
 
 /** Original signed registry stays alive while an independent Node process runs editable project sources. */

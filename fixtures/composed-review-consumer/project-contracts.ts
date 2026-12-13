@@ -8,6 +8,10 @@ export const projectReviewInvocationContract = Object.freeze({ id: "project/revi
 export const projectReviewCapability = Object.freeze({ id: "document/review-rule", revision: 2 } as const);
 export const projectReviewCompositionProfile = "project/review";
 export const projectReviewArtifactBinding = Object.freeze({ contract: "document/review-rule", revision: 2, loader: "document-review-v2" } as const);
+export const projectQuotaInvocationContract = Object.freeze({ id: "project/quota-invocation", revision: "1" } as const);
+export const projectQuotaArtifactBinding = Object.freeze({ contract: "scheduler/quota", revision: 1, loader: "scheduler-quota-v1" } as const);
+export const projectQuotaCapability = Object.freeze({ id: "scheduler/quota", revision: 1 } as const);
+export const projectQuotaCompositionProfile = "project/quota";
 
 export interface ProjectInstallation {
   readonly domainId: string;
@@ -35,11 +39,13 @@ export interface ProjectReviewCandidate {
   readonly artifact: VerifiedNodeArtifact;
   readonly encodedContributions: string;
   readonly configuredSettings: ReviewSettings | undefined;
+  /** The older paired declaration profile remains the default. */
+  readonly contributionProfile?: "review-only";
 }
 
 /** Every approved artifact has an explicit owner role; artifact dependencies do not create GM slots. */
 export interface ProjectArtifactBinding extends LockEntry {
-  readonly role: "review" | "artifact-only";
+  readonly role: "review" | "quota" | "artifact-only";
 }
 
 export interface ProjectSelectedArtifact {
@@ -51,6 +57,7 @@ export interface ProjectSelectedArtifact {
 export interface ProjectSelection extends ProjectBasis {
   readonly plan: Extract<PlanResult, { readonly status: "planned" }>;
   readonly candidate: ProjectReviewCandidate;
+  /** The exact domain projection; plan retains the complete selected installation. */
   readonly selectedArtifacts: readonly ProjectSelectedArtifact[];
 }
 
@@ -69,4 +76,25 @@ export interface ProjectSelectionRequest {
   readonly verifier: NodeArtifactVerifier;
   /** Capture this ordinary callback before awaiting; publication still checks its own atomic basis. */
   readonly currentBasis: (this: void) => string;
+}
+
+export interface ProjectQuotaCandidate {
+  readonly description: CandidateDescription;
+  readonly artifact: VerifiedNodeArtifact;
+  readonly encodedContributions: string;
+}
+
+export interface ProjectQuotaSelection extends ProjectBasis {
+  readonly plan: ProjectSelection["plan"];
+  readonly candidate: ProjectQuotaCandidate;
+  readonly selectedArtifacts: readonly ProjectSelectedArtifact[];
+}
+
+type ProjectDomainRequest = Pick<ProjectSelectionRequest, "installation" | "configuration" | "generationId" | "currentBasis">;
+export type ProjectInventoryRequest = Omit<ProjectSelectionRequest, "installation" | "configuration" | "generationId">;
+
+/** Literal two-owner profile; not a generic plugin/domain partitioning protocol. */
+export interface ProjectMultiSelectionRequest extends Omit<ProjectInventoryRequest, "currentBasis"> {
+  readonly review: ProjectDomainRequest;
+  readonly quota: ProjectDomainRequest;
 }
