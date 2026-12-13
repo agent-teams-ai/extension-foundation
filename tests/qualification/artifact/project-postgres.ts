@@ -352,7 +352,7 @@ export async function qualifyDurableProject(input: {
     assert.match(sharedScratch, /^generation-[a-zA-Z0-9]{6}$/u);
     const sharedDirectory = join(root, sharedScratch);
     assert.ok(Array.isArray(partial.owned) && partial.owned.length === 2);
-    const names: string[] = [];
+    const sharedMarkerNames: string[] = [];
     const sharedGenerations: string[] = [];
     for (const value of partial.owned) {
       const marker = object(value);
@@ -363,10 +363,10 @@ export async function qualifyDurableProject(input: {
       assert.ok(native.isFile());
       assert.equal(String(native.dev), marker.device); assert.equal(String(native.ino), marker.inode);
       assert.equal(await readFile(join(sharedDirectory, name), "utf8"), generationId);
-      names.push(name); sharedGenerations.push(generationId);
+      sharedMarkerNames.push(name); sharedGenerations.push(generationId);
     }
     assert.deepEqual(sharedGenerations.sort(), ["quota-A", "shared-review-C"]);
-    assert.deepEqual((await readdir(sharedDirectory)).sort(), names.sort());
+    assert.deepEqual((await readdir(sharedDirectory)).sort(), sharedMarkerNames.sort());
 
     const absent = await run("shared", "missing");
     const missingReview = object(absent.review);
