@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { fstatSync, readdirSync, statSync } from "node:fs";
-import { mkdtemp, open, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createArtifactPlanner } from "@extension-foundation/artifact-planner";
 import { createNodeArtifactVerifier } from "@extension-foundation/node-artifact";
@@ -16,7 +16,9 @@ interface DurableInput {
   readonly socket: string;
   readonly root: string;
 }
-type Phase = "seed" | "missing" | "restart" | "verify-rollback" | "verify-disabled";
+type Phase = "seed" | "missing" | "crash-before" | "restart" | "verify-rollback" | "verify-disabled";
+const interruptedAttempt = "durable-interrupted-rollback";
+const interruptedGeneration = "multi-interrupted-A";
 const limits = { maxAttempts: 8, maxCandidates: 1, maxRetainedPredecessors: 1, maxActiveWork: 4 };
 const history = { maxAttempts: 8, maxBytes: 128 * 1024 };
 
@@ -48,14 +50,16 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
     scope: fixture.initial.expected.scope, target: fixture.initial.expected.target },
   { desiredRevision: "project/desired-1", configurationRevision: "project/config-1", review: { limit: 80 } });
   const { multiA, multiB, selectRollback } = await selectMultiProjectCandidates(fixture, basis, planner, verifier);
-  const rollback = domain === "review" && (phase === "restart" || phase === "verify-rollback" || phase === "verify-disabled")
-    ? await selectRollback() : undefined;
+  const rollback = domain === "review" && (phase === "crash-before" || phase === "restart" ||
+    phase === "verify-rollback" || phase === "verify-disabled")
+    ? await selectRollback(phase === "crash-before" ? interruptedGeneration : undefined) : undefined;
   const first = domain === "review" ? multiA.review : multiA.quota;
   const path = join(input.root, domain + ".lock");
   const scratch = await mkdtemp(join(input.root, "generation-"));
   const borrowed = await open(join(input.root, "borrowed.txt"), "r");
   const records: NativeReviewRecord[] = [];
   const observations = { evaluations: 0, effects: 0 };
+  let receiverCalls = 0;
   const budget = createNativeReviewBudget(3);
   const barriers = invocationBarriers();
   const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
@@ -75,10 +79,44 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
       beforeInvoke: barriers.beforeInvoke,
       afterAcquire: async record => {
         if (record.generationId === "multi-C") assert.equal(await owner.invalidateBasis(), "applied");
+        if (phase !== "crash-before" || record.generationId !== interruptedGeneration) return;
+        // Only this disposable worker dies, after LMU's real reservation and before candidate evaluation/publication.
+        assert.ok(rollback);
+        const original = await owner.original(interruptedAttempt);
+        assert.ok(original.status === "known");
+        assert.equal(original.disposition, "reserved");
+        assert.equal(original.receipt, undefined);
+        assert.deepEqual(original.request.candidate, rollback.candidate.description);
+        const state = owner.inspect();
+        assert.deepEqual(state.candidate, multiB.review.candidate.description);
+        assert.equal(state.history.attempts, 3);
+        assert.deepEqual(records.map(value => value.generationId), ["multi-B", interruptedGeneration]);
+        assert.equal(observations.evaluations, 1);
+        assert.equal(observations.effects, 0);
+        assert.equal(receiverCalls, 0);
+        assert.equal(budget.observed.held, 2);
+        const owned = records.map(value => {
+          assert.ok(value.file.fd >= 0);
+          assert.equal(value.closeAttempts, 0);
+          assert.equal(value.releases, 0);
+          const identity = fstatSync(value.file.fd, { bigint: true });
+          return { generationId: value.generationId, name: basename(value.path),
+            device: String(identity.dev), inode: String(identity.ino) };
+        });
+        await borrowed.stat();
+        await writeFile(join(input.root, "interrupted-rollback.json"), JSON.stringify({
+          pid: process.pid, scratch: basename(scratch), owned, original,
+          head: state.head, candidate: state.candidate, ownerEpoch: state.ownerEpoch, history: state.history,
+          evaluations: observations.evaluations, effects: observations.effects, receiverCalls,
+        }), { flag: "wx", mode: 0o600 });
+        process.kill(process.pid, "SIGKILL");
+        // A timeout or a normal exit is not the expected crash.
+        await new Promise<never>(() => {});
       } };
     let result: unknown;
     let rollbackResult: unknown;
     let rolledBack: Awaited<ReturnType<typeof owner.original>> | undefined;
+    let interrupted: Awaited<ReturnType<typeof owner.original>> | undefined;
     let committed: Awaited<ReturnType<typeof owner.original>> | undefined;
     let rejected: Awaited<ReturnType<typeof owner.original>> | undefined;
     if (domain === "review") {
@@ -96,9 +134,11 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
         return selected.get(description.generationId);
       }, {
         isCurrent, receive: (candidate, finding) => {
+          receiverCalls++;
           const state = owner.inspect();
           if (!granted || !state.enabled || !state.serving || !sameProjectCandidate(candidate, state.candidate)) return false;
           findings.push(finding);
+          observations.effects++;
           return true;
         },
       }, environment);
@@ -142,6 +182,30 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
             const stale = start(runtime, "durable-stale-C", c.candidate.description);
             assert.equal((await stale.firstPublication).status, "rejected");
             assert.equal((await stale.completion).publication.status, "rejected");
+          }
+          if (phase === "crash-before") {
+            assert.ok(rollback);
+            assert.deepEqual(owner.inspect().candidate, b.candidate.description);
+            assert.deepEqual(await runtime.invoke({ title: "123456789" }),
+              { status: "returned", generationId: "multi-B", value: { finding: "Title length 9 exceeds 5", published: false } });
+            assert.equal(await owner.invalidateBasis(), "applied");
+            desired = rollback.basisId;
+            const update = start(runtime, interruptedAttempt, rollback.candidate.description);
+            await update.completion;
+            throw new Error("interrupted-rollback-worker-did-not-crash");
+          }
+          if (phase === "restart") {
+            // Reconstruction may prepare only the committed generation, not replay the interrupted operation.
+            interrupted = await owner.original(interruptedAttempt);
+            assert.ok(interrupted.status === "known");
+            assert.equal(interrupted.disposition, "interrupted");
+            assert.equal(interrupted.receipt, undefined);
+            assert.equal(interrupted.request.candidate.generationId, interruptedGeneration);
+            assert.deepEqual(records.map(value => value.generationId), ["multi-B"]);
+            assert.equal(observations.evaluations, 1);
+            assert.equal(observations.effects, 0);
+            assert.equal(receiverCalls, 0);
+            assert.deepEqual(findings, []);
           }
           const expected = phase === "verify-rollback" ? rollback : b;
           assert.ok(expected);
@@ -188,6 +252,9 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
               granted = false;
             }
           }
+          // Positive controls: the receiver witness observes admitted and denied explicit calls.
+          assert.equal(receiverCalls, phase === "restart" ? 4 : 2);
+          assert.equal(observations.effects, phase === "restart" ? 2 : 1);
           if (phase === "verify-rollback") assert.equal(await owner.setEnabled(false), "applied");
         }
       }
@@ -198,6 +265,12 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
       if (phase === "restart" || phase === "verify-rollback" || phase === "verify-disabled") {
         rolledBack = await owner.original("durable-rollback-A");
         assert.ok(rolledBack.status === "known" && rolledBack.receipt?.status === "committed");
+        const originalInterrupted = await owner.original(interruptedAttempt);
+        assert.ok(originalInterrupted.status === "known");
+        assert.equal(originalInterrupted.disposition, "interrupted");
+        assert.equal(originalInterrupted.receipt, undefined);
+        if (interrupted !== undefined) assert.deepEqual(originalInterrupted, interrupted);
+        interrupted = originalInterrupted;
       }
     } else {
       assert.ok(phase === "seed" || phase === "restart");
@@ -222,8 +295,8 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
     assert.equal(budget.observed.held, 0);
     assert.equal(await borrowed.readFile("utf8"), "borrowed project data");
     return { domain, phase, pid: process.pid, result, head: state.head, candidate: state.candidate,
-      history: state.history, enabled: state.enabled, committed, rejected, rolledBack, rollbackResult,
-      released: records.length, evaluations: observations.evaluations };
+      history: state.history, ownerEpoch: state.ownerEpoch, enabled: state.enabled, committed, rejected, rolledBack, rollbackResult, interrupted,
+      released: records.length, evaluations: observations.evaluations, effects: observations.effects, receiverCalls };
   } finally {
     barriers.releaseAll();
     // Failure remains a failed process; complete native cleanup is not inferred from process exit.
@@ -244,6 +317,7 @@ if (command === "install") {
 } else {
   const phase = process.argv[4];
   assert.ok(command === "review" || command === "quota");
-  assert.ok(phase === "seed" || phase === "missing" || phase === "restart" || phase === "verify-rollback" || phase === "verify-disabled");
+  assert.ok(phase === "seed" || phase === "missing" || phase === "crash-before" || phase === "restart" ||
+    phase === "verify-rollback" || phase === "verify-disabled");
   console.log(JSON.stringify(await observe(input, command, phase)));
 }
