@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { appendFile, copyFile, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, sep } from "node:path";
 import { env, execPath } from "node:process";
 import { parse, stringify } from "yaml";
@@ -66,7 +66,16 @@ async function installDurableProject(repository: string, directory: string, pnpm
   await pnpm(["install", "--frozen-lockfile", ...common], directory);
   assert.deepEqual(await readFile(lockPath), lockBytes);
   const worker = join(directory, "qualification", "project-postgres.ts");
-  await copyFile(join(repository, "fixtures/composed-review-consumer/qualification/project-postgres.ts"), worker);
+  // Retain the exact LMU-owned TEST helper, not a new PostgreSQL protocol implementation.
+  // Source: agent-teams-ai/live-module-updates@1bdad4636500efd4adad0270d6f1aa18494dfab2
+  // tests/module/postgres-host-proxy.ts (Apache-2.0).
+  const proxySource = await readFile(join(repository, "tests/qualification/artifact/lmu-postgres-host-proxy.ts"));
+  assert.equal(sha256(proxySource), "sha256:0135084a6629000db2e2587dfe300031f7ed3789b915e79da6bc5b4d57644431");
+  await writeFile(join(directory, "qualification", "lmu-postgres-host-proxy.ts"), proxySource, { flag: "wx" });
+  const workerSource = await readFile(join(repository, "fixtures/composed-review-consumer/qualification/project-postgres.ts"), "utf8");
+  const originalImport = "../../../tests/qualification/artifact/lmu-postgres-host-proxy.js";
+  assert.equal(workerSource.split(originalImport).length, 2);
+  await writeFile(worker, workerSource.replace(originalImport, "./lmu-postgres-host-proxy.js"), { flag: "wx" });
   await writeFile(join(directory, "qualification", "tsconfig.postgres.json"), JSON.stringify({
     extends: "./tsconfig.json", files: ["project-postgres.ts", "project-consumer.ts", "project-entry.ts", "project-controls.ts"],
   }));
@@ -76,7 +85,7 @@ async function installDurableProject(repository: string, directory: string, pnpm
   assert.ok(compiled.stdout.trim().split(/\r?\n/u).every(file => file.startsWith(directory + sep)),
     "Durable qualification uses installed declarations without producer source fallback");
   return { approvedSource: approved.source, approvedLock: sha256(approvedBytes), lock: sha256(lockBytes),
-    worker: sha256(await readFile(worker)), compiler: sha256(await readFile(compiler)) };
+    worker: sha256(await readFile(worker)), ackFaultFixture: sha256(proxySource), compiler: sha256(await readFile(compiler)) };
 }
 
 /** Private socket-only PostgreSQL cluster: explicit start/stop owns this daemon. */
@@ -132,15 +141,15 @@ export async function qualifyDurableProject(input: {
   const worker = join(directory, "qualification-output/qualification/project-postgres.js");
   const borrowed = join(root, "borrowed.txt");
   await writeFile(borrowed, "borrowed project data", { flag: "wx" });
-  for (const name of ["review", "quota"]) await writeFile(join(root, name + ".lock"), "", { flag: "wx", mode: 0o600 });
+  for (const name of ["review", "quota", "ack", "ack-crash"]) await writeFile(join(root, name + ".lock"), "", { flag: "wx", mode: 0o600 });
   return withPostgres(input.bin, cluster, async socket => {
     const bytes = JSON.stringify({ fixture: { ...input.requests, stagingRoot, directory: root }, root, socket });
     await writeFile(path, bytes, { flag: "wx", mode: 0o600 });
     await runFile(execPath, [worker, path, "install"], { cwd: directory, timeout: 60_000 });
-    const launch = (domain: "review" | "quota", phase: string) => runFile("flock", ["--no-fork", "--nonblock", "--conflict-exit-code=73",
+    const launch = (domain: "review" | "quota" | "ack" | "ack-crash", phase: string) => runFile("flock", ["--no-fork", "--nonblock", "--conflict-exit-code=73",
       join(root, domain + ".lock"), execPath, worker, path, domain, phase],
     { cwd: directory, timeout: 90_000, maxBuffer: 1024 * 1024 });
-    async function run(domain: "review" | "quota", phase: string) {
+    async function run(domain: "review" | "quota" | "ack" | "ack-crash", phase: string) {
       const result = await launch(domain, phase);
       assert.equal(result.stderr, "");
       const observed = object(JSON.parse(result.stdout));
@@ -195,9 +204,114 @@ export async function qualifyDurableProject(input: {
     await rm(witnessPath);
     const verified = await run("review", "verify-rollback");
     const disabled = await run("review", "verify-disabled");
+    const ackUpdate = await run("ack", "ack-update");
+    // Observe the actual canonical database independently of LMU and its local fault fixture.
+    const canonicalAck = async (domain: "ack" | "ack-crash") => {
+      const result = await runFile(join(input.bin, "psql"), ["--no-psqlrc", "--no-password", "--quiet",
+        "--tuples-only", "--no-align", "--host", socket, "--username", "ef_owner", "--dbname", "postgres",
+        "--set", "ON_ERROR_STOP=1", "--command",
+        domain === "ack"
+          ? "SELECT document::text FROM lmu_authority_domains_v1 WHERE domain_id = 'project/review-ack'"
+          : "SELECT document::text FROM lmu_authority_domains_v1 WHERE domain_id = 'project/review-ack-crash'"],
+      { env: Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("PG"))), timeout: 30_000 });
+      assert.equal(result.stderr, "");
+      return object(JSON.parse(result.stdout));
+    };
+    const verifyCanonicalAck = (canonical: Record<string, unknown>, observation: Record<string, unknown>) => {
+      assert.deepEqual(canonical.head, observation.head);
+      assert.deepEqual(canonical.candidate, observation.candidate);
+      assert.ok(Array.isArray(canonical.originals) && canonical.originals.length === 1);
+      const original = object(canonical.originals[0]);
+      const publicOriginal = object(observation.original);
+      assert.equal(original.disposition, "completed");
+      assert.deepEqual(original.request, publicOriginal.request);
+      assert.deepEqual(original.receipt, publicOriginal.receipt);
+    };
+    verifyCanonicalAck(await canonicalAck("ack"), ackUpdate);
+    const ackRestart = await run("ack", "ack-restart");
+    verifyCanonicalAck(await canonicalAck("ack"), ackRestart);
+    assert.deepEqual(ackUpdate.faultObservation,
+      { fault: "publish-commit", commitObserved: true, commitReplyForwarded: false });
+    assert.equal(ackUpdate.firstPublicationRemainsUnknown, true);
+    assert.equal(ackUpdate.uncertainReplayVerified, true);
+    assert.deepEqual(ackRestart.original, ackUpdate.original);
+    assert.deepEqual(ackRestart.head, ackUpdate.head);
+    assert.deepEqual(ackRestart.history, ackUpdate.history);
+    assert.deepEqual(ackRestart.result, ackUpdate.result);
+    assert.ok(typeof ackRestart.ownerEpoch === "string" && typeof ackUpdate.ownerEpoch === "string");
+    assert.ok(BigInt(ackRestart.ownerEpoch) > BigInt(ackUpdate.ownerEpoch));
+    assert.equal(ackUpdate.evaluations, 2); assert.equal(ackUpdate.released, 2);
+    assert.equal(ackRestart.evaluations, 1); assert.equal(ackRestart.released, 1);
+    assert.equal(ackUpdate.retainedACompleted, true);
+    assert.equal(ackUpdate.receiverCalls, 2); assert.equal(ackUpdate.effects, 1);
+    assert.equal(ackRestart.retainedACompleted, false);
+    assert.equal(ackRestart.receiverCalls, 1); assert.equal(ackRestart.effects, 1);
+
+    // Separate domain, same installed packages and actual LMU fault fixture.
+    // Do not mistake a lost reply for rollback or a successful finalizer in a dead process.
+    await assert.rejects(launch("ack-crash", "ack-crash-update"), (error: unknown) => {
+      assert.ok(error instanceof Error && "signal" in error && error.signal === "SIGKILL");
+      assert.ok("code" in error && error.code === null && "killed" in error && error.killed === false);
+      return true;
+    });
+    const ackCrashPath = join(root, "ack-crash-witness.json");
+    const ackCrash = object(JSON.parse(await readFile(ackCrashPath, "utf8")));
+    assert.equal(ackCrash.domain, "ack-crash");
+    assert.equal(ackCrash.phase, "ack-crash-update");
+    const deadPid = ackCrash.pid;
+    assert.ok(typeof deadPid === "number" && Number.isSafeInteger(deadPid) && deadPid > 0);
+    assert.throws(() => process.kill(deadPid, 0), { code: "ESRCH" });
+    assert.deepEqual(ackCrash.faultObservation,
+      { fault: "publish-commit", commitObserved: true, commitReplyForwarded: false });
+    assert.equal(ackCrash.firstPublication, "unknown");
+    assert.equal(ackCrash.uncertainReplayVerified, true);
+    assert.equal(ackCrash.serving, false);
+    assert.equal(ackCrash.uncertainMutations, 1);
+    assert.equal(ackCrash.evaluations, 2);
+    assert.equal(ackCrash.receiverCalls, 0);
+    assert.equal(ackCrash.effects, 0);
+    // Read the canonical committed receipt with no serving process, before reconstruction.
+    verifyCanonicalAck(await canonicalAck("ack-crash"), ackCrash);
+    const ackScratch = ackCrash.scratch;
+    assert.ok(typeof ackScratch === "string");
+    assert.match(ackScratch, /^generation-[a-zA-Z0-9]{6}$/u);
+    const ackDirectory = join(root, ackScratch);
+    assert.ok(Array.isArray(ackCrash.owned) && ackCrash.owned.length === 2);
+    const ackNames: string[] = [];
+    const ackGenerations: string[] = [];
+    for (const value of ackCrash.owned) {
+      const marker = object(value);
+      const { name, generationId } = marker;
+      assert.ok(typeof name === "string" && typeof generationId === "string");
+      assert.match(name, /^[a-f0-9]{64}\.txt$/u);
+      const native = await stat(join(ackDirectory, name), { bigint: true });
+      assert.ok(native.isFile());
+      assert.equal(String(native.dev), marker.device);
+      assert.equal(String(native.ino), marker.inode);
+      assert.equal(await readFile(join(ackDirectory, name), "utf8"), generationId);
+      ackNames.push(name); ackGenerations.push(generationId);
+    }
+    assert.deepEqual(ackGenerations, ["multi-A", "multi-B"]);
+    assert.deepEqual((await readdir(ackDirectory)).sort(), ackNames.sort());
+    const ackCrashRestart = await run("ack-crash", "ack-crash-restart");
+    verifyCanonicalAck(await canonicalAck("ack-crash"), ackCrashRestart);
+    assert.deepEqual(ackCrashRestart.original, ackCrash.original);
+    assert.deepEqual(ackCrashRestart.head, ackCrash.head);
+    assert.deepEqual(ackCrashRestart.candidate, ackCrash.candidate);
+    assert.deepEqual(ackCrashRestart.result, ackUpdate.result);
+    assert.ok(typeof ackCrashRestart.ownerEpoch === "string" && typeof ackCrash.ownerEpoch === "string");
+    assert.ok(BigInt(ackCrashRestart.ownerEpoch) > BigInt(ackCrash.ownerEpoch));
+    assert.equal(ackCrashRestart.evaluations, 1);
+    assert.equal(ackCrashRestart.receiverCalls, 1);
+    assert.equal(ackCrashRestart.effects, 1);
+    assert.equal(ackCrashRestart.released, 1);
+    // Process-bound descriptors died with their owner; only the disposable markers remain.
+    await rm(ackDirectory, { recursive: true });
+    await rm(ackCrashPath);
     const sibling = await run("quota", "restart");
     const rows = [quota, seed, missing, restarted, verified, disabled, sibling];
-    assert.equal(new Set([...rows.map(row => row.pid), pid]).size, rows.length + 1, "Each observation is a different actual process");
+    assert.equal(new Set([...rows.map(row => row.pid), pid, ackUpdate.pid, ackRestart.pid, deadPid, ackCrashRestart.pid]).size,
+      rows.length + 5, "Each observation is a different actual process");
     assert.deepEqual(missing.head, seed.head);
     assert.deepEqual(missing.candidate, seed.candidate);
     assert.deepEqual(missing.history, seed.history);
@@ -237,11 +351,13 @@ export async function qualifyDurableProject(input: {
     assert.equal(await readFile(borrowed, "utf8"), "borrowed project data");
     assert.equal(await readFile(path, "utf8"), bytes, "The immutable fixture configuration was not rewritten during restart");
     assert.deepEqual(await readdir(stagingRoot), []);
-    return { profile: "installed-lmu-postgres-multi-domain-v3", postgres: "19.0", node: process.version, ...install,
+    return { profile: "installed-lmu-postgres-multi-domain-v4", postgres: "19.0", node: process.version, ...install,
       fixture: "sha256:" + createHash("sha256").update(bytes).digest("hex"), rows,
       crash: { pid, signal: "SIGKILL", before: reserved, after: restarted.interrupted, originalHead: crash.head,
         priorEpoch: crash.ownerEpoch, recoveredEpoch: restarted.ownerEpoch, processExited: true,
         observedOwnedMarkers: generations, candidateNotEvaluated: true, receiverCalls: crash.receiverCalls, fixtureMarkersRemoved: true },
+      acknowledgement: { update: ackUpdate, restart: ackRestart, canonicalReadbackVerified: true,
+        processDeath: { before: ackCrash, after: ackCrashRestart, signal: "SIGKILL", fixtureMarkersRemoved: true } },
       borrowedPreserved: true, stagingEmpty: true };
   });
 }

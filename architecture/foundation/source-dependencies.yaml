@@ -310,6 +310,7 @@ boundaries:
       - tests/qualification/artifact/authoring-kit.qualification.ts
       - tests/qualification/artifact/project-execution.ts
       - tests/qualification/artifact/project-postgres.ts
+      - tests/qualification/artifact/lmu-postgres-host-proxy.ts
       - tests/qualification/artifact/project-kit.ts
       - tests/qualification/artifact/project-packet.ts
       - tests/qualification/artifact/authoring-refusal.ts
@@ -346,6 +347,7 @@ boundaries:
       - tests/source-boundary-fixture.ts
       - tests/fixtures/packaged-catalog
     entrypoints:
+      - tests/qualification/artifact/lmu-postgres-host-proxy.ts
       - tests/plugin-qualification-selection.test.ts
       - tests/qualification/catalog-trust.test.ts
       - tests/qualification/extism-profile.test.ts
