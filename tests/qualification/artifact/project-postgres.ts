@@ -151,27 +151,45 @@ export async function qualifyDurableProject(input: {
     const seed = await run("review", "seed");
     const missing = await run("review", "missing");
     const restarted = await run("review", "restart");
+    const verified = await run("review", "verify-rollback");
     const disabled = await run("review", "verify-disabled");
     const sibling = await run("quota", "restart");
-    const rows = [quota, seed, missing, restarted, disabled, sibling];
+    const rows = [quota, seed, missing, restarted, verified, disabled, sibling];
     assert.equal(new Set(rows.map(row => row.pid)).size, rows.length, "Each observation is a different actual process");
-    for (const next of [missing, restarted, disabled]) {
-      assert.deepEqual(next.head, seed.head); assert.deepEqual(next.candidate, seed.candidate);
+    assert.deepEqual(missing.head, seed.head);
+    assert.deepEqual(missing.candidate, seed.candidate);
+    assert.deepEqual(missing.history, seed.history);
+    for (const next of [missing, restarted, verified, disabled]) {
       assert.deepEqual(next.committed, seed.committed); assert.deepEqual(next.rejected, seed.rejected);
-      assert.deepEqual(next.history, seed.history);
     }
+    assert.notDeepEqual(restarted.head, seed.head);
+    assert.equal(object(restarted.candidate).generationId, "multi-rollback-A");
+    assert.equal(object(seed.history).attempts, 2);
+    assert.equal(object(restarted.history).attempts, 3);
+    for (const next of [verified, disabled]) {
+      assert.deepEqual(next.head, restarted.head); assert.deepEqual(next.candidate, restarted.candidate);
+      assert.deepEqual(next.history, restarted.history); assert.deepEqual(next.rolledBack, restarted.rolledBack);
+    }
+    assert.equal(object(restarted.rolledBack).status, "known");
+    assert.equal(object(object(restarted.rolledBack).receipt).status, "committed");
     assert.deepEqual(sibling.head, quota.head); assert.deepEqual(sibling.candidate, quota.candidate);
     assert.deepEqual(sibling.history, quota.history);
     assert.deepEqual(sibling.result, quota.result);
     assert.deepEqual(restarted.result, seed.result);
+    assert.deepEqual(restarted.rollbackResult, { status: "returned", generationId: "multi-rollback-A",
+      value: { finding: "Title length 90 exceeds 80", published: true } });
+    assert.deepEqual(verified.result, restarted.rollbackResult);
+    assert.equal(verified.enabled, false);
+    assert.equal(disabled.enabled, false);
     assert.deepEqual(missing.result, { missingCommittedCandidateRefused: true, requested: seed.candidate, reason: "unselected-project-candidate" });
     assert.deepEqual(disabled.result, { disabled: true });
-    assert.equal(seed.released, 3); assert.equal(restarted.released, 1);
+    assert.equal(seed.released, 3); assert.equal(restarted.released, 2);
+    assert.equal(verified.released, 1);
     assert.equal(missing.evaluations, 0); assert.equal(disabled.evaluations, 0);
     assert.equal(await readFile(borrowed, "utf8"), "borrowed project data");
     assert.equal(await readFile(path, "utf8"), bytes, "The immutable fixture configuration was not rewritten during restart");
     assert.deepEqual(await readdir(stagingRoot), []);
-    return { profile: "installed-lmu-postgres-multi-domain-v1", postgres: "19.0", node: process.version, ...install,
+    return { profile: "installed-lmu-postgres-multi-domain-v2", postgres: "19.0", node: process.version, ...install,
       fixture: "sha256:" + createHash("sha256").update(bytes).digest("hex"), rows, borrowedPreserved: true, stagingEmpty: true };
   });
 }
