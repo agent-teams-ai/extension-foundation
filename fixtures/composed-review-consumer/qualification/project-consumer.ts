@@ -27,6 +27,8 @@ export interface ProjectReviewInputs {
     readonly previousSignedArtifact: string; readonly authorArchive: string; readonly semanticContractArchive: string };
   readonly multi: { readonly initial: ProjectSignedInput; readonly replacement: ProjectSignedInput; readonly quota: ProjectSignedInput;
     readonly bindings: readonly ProjectArtifactBinding[] };
+  readonly sharedUpdate: { readonly base: ProjectSignedInput; readonly review: ProjectSignedInput; readonly quota: ProjectSignedInput;
+    readonly mismatchedReview: ProjectSignedInput; readonly bindings: readonly ProjectArtifactBinding[] };
 }
 interface ReviewResult { readonly finding: string | null; readonly published: boolean }
 
@@ -160,6 +162,192 @@ function planningFor(input: ProjectReviewInputs, binding: ProjectArtifactBinding
       target: prior.installation.target, entries: prior.plan.entries } }),
     limits: { bytes: 65_536, candidates: 8, packages: 8, edges: 16, depth: 8, turns: 512, diagnostics: 16 },
   };
+}
+
+/** One desired signed lock, two independent generation transitions. No cross-domain atomicity claim. */
+async function observeSharedDependencyUpdate(input: ProjectReviewInputs,
+  previous: { readonly review: ProjectSelection; readonly quota: ProjectQuotaSelection },
+  planner: Awaited<ReturnType<typeof createArtifactPlanner>>, verifier: NodeArtifactVerifier,
+  environment: ProjectReviewEnvironment) {
+  const next = input.sharedUpdate;
+  const inventory = [input.base, input.multi.replacement, input.multi.quota, next.base, next.review, next.quota, next.mismatchedReview];
+  assert.equal(new Set(inventory.map(value => value.digest)).size, inventory.length);
+  const bindings = [...input.multi.bindings, ...next.bindings].filter(binding => inventory.some(value => value.digest === binding.digest));
+  assert.equal(bindings.length, inventory.length);
+  const bindingFor = (digest: string) => {
+    const binding = bindings.find(value => value.digest === digest);
+    assert.ok(binding);
+    return binding;
+  };
+  const reviewBasis = captureProjectBasis(previous.review.installation,
+    { desiredRevision: "project/shared-dependency-3", configurationRevision: "project/shared-config-3", review: { limit: 6 } });
+  const quotaBasis = captureProjectBasis(previous.quota.installation,
+    { desiredRevision: "quota/shared-dependency-2", configurationRevision: "quota/shared-config-2" });
+  const ids = [...new Set(bindings.map(value => value.id))].sort();
+  const evaluated: string[] = [];
+  let captures = 0;
+  const observedVerifier: NodeArtifactVerifier = { verify: async request => {
+    captures++;
+    const artifact = await verifier.verify(request);
+    return { ...artifact, evaluate: binding => { evaluated.push(artifact.facts.digest); return artifact.evaluate(binding); } };
+  } };
+  const select = (reviewDigest: string, quotaDigest: string) => {
+    const review = bindingFor(reviewDigest);
+    const quota = bindingFor(quotaDigest);
+    const planning = planningFor(input, review, previous.review);
+    return selectProjectReviewAndQuota({
+      review: { installation: reviewBasis.installation, configuration: reviewBasis.configuration,
+        generationId: "shared-review-C", currentBasis: () => reviewBasis.basisId },
+      quota: { installation: quotaBasis.installation, configuration: quotaBasis.configuration,
+        generationId: "shared-quota-B", currentBasis: () => quotaBasis.basisId },
+      artifacts: inventory.map(({ signatureBytes, ...request }) => ({ ...request, signatureBundle: Uint8Array.from(signatureBytes) })),
+      bindings, planning: { ...planning, plugins: ids,
+        roots: [review, quota].map(value => ({ id: value.id, range: "=" + value.version })),
+        changes: { add: [], remove: [], replace: ids } }, planner, verifier: observedVerifier,
+    });
+  };
+  const barriers = invocationBarriers();
+  const budget = createNativeReviewBudget(4);
+  const reviewRecords: NativeReviewRecord[] = [];
+  const quotaRecords: NativeReviewRecord[] = [];
+  const reviewObservations = { evaluations: 0, effects: 0 };
+  const quotaObservations = { evaluations: 0, effects: 0 };
+  const reviewOwner = createProjectReviewOwner(previous.review);
+  const quotaOwner = createProjectAuthority(previous.quota);
+  const reviews = new Map([[previous.review.candidate.description.generationId, previous.review]]);
+  const quotas = new Map([[previous.quota.candidate.description.generationId, previous.quota]]);
+  // Observe the actual owner receiver, not an optional counter inside plugin code.
+  // A stale invocation can finish successfully while its effect is denied.
+  let receiverCalls = 0;
+  const reviewReceiver = { isCurrent: reviewOwner.isCurrent,
+    receive: (candidate: CandidateDescription, finding: string) => {
+      receiverCalls++;
+      const accepted = reviewOwner.receive(candidate, finding);
+      if (accepted) reviewObservations.effects++;
+      return accepted;
+    } };
+  const reviewPorts = createProjectReviewPorts(description => reviews.get(description.generationId), reviewReceiver,
+    { ...environment, budget, records: reviewRecords, observations: reviewObservations, beforeInvoke: barriers.beforeInvoke });
+  const quotaPorts = createProjectQuotaPorts(description => quotas.get(description.generationId), quotaOwner,
+    { ...environment, budget, records: quotaRecords, observations: quotaObservations, beforeInvoke: barriers.beforeInvoke });
+  const reviewHost = createProjectReviewHost({ initial: previous.review, authority: reviewOwner.authority, ...reviewPorts });
+  const quotaHost = createProjectQuotaHost({ initial: previous.quota, authority: quotaOwner.authority, ...quotaPorts });
+  const pending: Promise<unknown>[] = [];
+  const oldQuotaResult = { status: "returned", generationId: "quota-A", value: { allowed: true, free: 1 } };
+  const newQuotaResult = { ...oldQuotaResult, generationId: "shared-quota-B" };
+  try {
+    const review = await reviewHost.start();
+    const quota = await quotaHost.start();
+    const oldReviewHead = reviewOwner.authority.read();
+    const oldQuotaHead = quotaOwner.authority.read();
+    const retainedPlan = structuredClone(previous.review.plan);
+    returned(await review.invoke({ title: "123456789" }), "multi-B", "Title length 9 exceeds 5");
+    assert.deepEqual(await quota.invoke({ queue: "review", occupied: 7 }), oldQuotaResult);
+    // Actual solver must refuse mutually exclusive base ranges; a valid signature alone
+    // also cannot authorize a provider whose metadata binds a different base digest.
+    await assert.rejects(select(next.review.digest, input.multi.quota.digest), { message: "project-plan-refused:unsatisfiable" });
+    assert.equal(captures, inventory.length);
+    await assert.rejects(select(next.mismatchedReview.digest, next.quota.digest), { message: "project-dependency-binding-mismatch" });
+    assert.equal(captures, 2 * inventory.length);
+    const selected = await select(next.review.digest, next.quota.digest);
+    assert.equal(captures, 3 * inventory.length);
+    assert.deepEqual(evaluated, []);
+    assert.deepEqual(reviewOwner.authority.read(), oldReviewHead);
+    assert.deepEqual(quotaOwner.authority.read(), oldQuotaHead);
+    assert.equal(reviewRecords.length, 1); assert.equal(quotaRecords.length, 1);
+    assert.deepEqual(reviewObservations, { evaluations: 1, effects: 0 });
+    assert.deepEqual(quotaObservations, { evaluations: 1, effects: 0 });
+    assert.equal(receiverCalls, 0);
+    assert.equal(selected.review.plan, selected.plan);
+    assert.equal(selected.quota.plan, selected.plan);
+    assert.deepEqual(selected.plan.entries.map(value => value.digest).sort(), [next.base.digest, next.review.digest, next.quota.digest].sort());
+    assert.deepEqual(selected.plan.delta.map(value => ({ id: value.id, action: value.action })).sort((a, b) => a.id.localeCompare(b.id)),
+      ids.map(id => ({ id, action: "replace" })));
+    assert.deepEqual(selected.review.selectedArtifacts.map(value => value.entry.digest).sort(), [next.base.digest, next.review.digest].sort());
+    assert.deepEqual(selected.quota.selectedArtifacts.map(value => value.entry.digest).sort(), [next.base.digest, next.quota.digest].sort());
+    assert.notEqual(selected.review.candidate.description.closureId, previous.review.candidate.description.closureId);
+    assert.notEqual(selected.quota.candidate.description.closureId, previous.quota.candidate.description.closureId);
+    assert.deepEqual(previous.review.plan, retainedPlan);
+
+    reviews.set(selected.review.candidate.description.generationId, selected.review);
+    quotas.set(selected.quota.candidate.description.generationId, selected.quota);
+    const reviewGate = barriers.arm("multi-B");
+    const quotaGate = barriers.arm("quota-A");
+    reviewOwner.setGrant(true);
+    const retainedReview = review.invoke({ title: "123456789", publish: true });
+    const retainedQuota = quota.invoke({ queue: "review", occupied: 7 });
+    pending.push(retainedReview, retainedQuota);
+    await Promise.all([entered(reviewGate.entered, retainedReview, "shared-review-ended-before-barrier"),
+      entered(quotaGate.entered, retainedQuota, "shared-quota-ended-before-barrier")]);
+
+    reviewOwner.setDesired(selected.review);
+    const reviewUpdate = start(review, "shared-dependency-review", selected.review.candidate.description);
+    pending.push(reviewUpdate.completion);
+    const reviewPublication = await reviewUpdate.firstPublication;
+    assert.ok(reviewPublication.status === "committed");
+    assert.deepEqual(reviewPublication.receipt.previousHead, oldReviewHead.head);
+    assert.deepEqual(reviewPublication.receipt.request.candidate, selected.review.candidate.description);
+    assert.deepEqual(reviewPublication.receipt.head, reviewOwner.authority.read().head);
+    assert.ok(reviewUpdate.inspect().holds.includes("work"));
+    // Mixed *desired lock* is forbidden, but independent live heads may temporarily
+    // serve retained qualified closures during a sequential transition.
+    assert.deepEqual(quotaOwner.authority.read(), oldQuotaHead);
+    returned(await review.invoke({ title: "1234567", publish: true }), "shared-review-C", "Title length 7 exceeds 6", true);
+    assert.equal(receiverCalls, 1); assert.equal(reviewObservations.effects, 1);
+    assert.deepEqual(await quota.invoke({ queue: "review", occupied: 7 }), oldQuotaResult);
+
+    quotaOwner.setDesired(selected.quota);
+    const quotaUpdate = quota.startUpdate({ attemptId: "shared-dependency-quota", candidate: selected.quota.candidate.description });
+    assert.ok(quotaUpdate.status === "started");
+    pending.push(quotaUpdate.handle.completion);
+    const quotaPublication = await quotaUpdate.handle.firstPublication;
+    assert.ok(quotaPublication.status === "committed");
+    assert.deepEqual(quotaPublication.receipt.previousHead, oldQuotaHead.head);
+    assert.deepEqual(quotaPublication.receipt.request.candidate, selected.quota.candidate.description);
+    assert.deepEqual(quotaPublication.receipt.head, quotaOwner.authority.read().head);
+    assert.notEqual(reviewPublication.receipt.request.domainId, quotaPublication.receipt.request.domainId);
+    assert.ok(quotaUpdate.handle.inspect().holds.includes("work"));
+    assert.deepEqual(await quota.invoke({ queue: "review", occupied: 7 }), newQuotaResult);
+    returned(await review.invoke({ title: "1234567" }), "shared-review-C", "Title length 7 exceeds 6");
+    assert.deepEqual(evaluated, [next.review.digest, next.quota.digest]);
+    assert.equal(budget.observed.held, 4);
+    assert.equal(budget.observed.peak, 4);
+    for (const old of [reviewRecords[0]!, quotaRecords[0]!]) {
+      assert.equal(old.closeAttempts, 0);
+      await old.file.stat();
+    }
+    reviewGate.release();
+    quotaGate.release();
+    returned(await retainedReview, "multi-B", "Title length 9 exceeds 5");
+    assert.deepEqual(await retainedQuota, oldQuotaResult);
+    assert.deepEqual((await reviewUpdate.completion).publication, reviewPublication);
+    assert.deepEqual((await quotaUpdate.handle.completion).publication, quotaPublication);
+    assert.deepEqual(previous.review.plan, retainedPlan);
+    await closedFiles([reviewRecords[0]!, quotaRecords[0]!]);
+    assert.equal(budget.observed.held, 2);
+    assert.deepEqual(reviewOwner.findings(), ["Title length 7 exceeds 6"]);
+    assert.equal(receiverCalls, 2);
+    assert.deepEqual(reviewObservations, { evaluations: 2, effects: 1 });
+    assert.deepEqual(quotaObservations, { evaluations: 2, effects: 0 });
+    assert.equal((await reviewHost.close()).complete, true);
+    assert.equal((await quotaHost.close()).complete, true);
+    await closedFiles([...reviewRecords, ...quotaRecords]);
+    assert.equal(budget.observed.held, 0);
+    assert.equal(budget.observed.closed, 4);
+    await environment.borrowed.stat();
+    for (const record of [...reviewRecords, ...quotaRecords]) await rm(record.path);
+    return { previous: retainedPlan.entries, next: selected.plan.entries, delta: selected.plan.delta,
+      refusals: ["incompatible-version-ranges", "signed-wrong-base-digest"], captures,
+      receipts: { review: reviewPublication.receipt, quota: quotaPublication.receipt },
+      bothClosuresChanged: true, independentPublication: true, retainedReview: true, retainedQuota: true,
+      staleEffectDenied: true, receiverCalls, acceptedEffects: reviewObservations.effects,
+      inertBaseNotEvaluated: true, evaluations: evaluated, peakOwned: 4, released: 4 };
+  } finally {
+    barriers.releaseAll();
+    await Promise.allSettled(pending);
+    await Promise.allSettled([reviewHost.close(), quotaHost.close()]);
+    for (const record of [...reviewRecords, ...quotaRecords]) if (record.file.fd >= 0) await record.file.close();
+  }
 }
 
 /** Reuse the same complete signed inputs and literal owner selection in fresh processes. */
@@ -576,6 +764,8 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
     const lifecycleStarted = performance.now();
     const multiLifecycle = await observeMultiLifecycle(multiA, multiB, environment);
     const lifecycleElapsedMs = performance.now() - lifecycleStarted;
+    const sharedDependency = await observeSharedDependencyUpdate(input, multiB, planner, verifier, environment);
+    assert.equal(await readFile(borrowedPath, "utf8"), "project-data-survives-generation-removal");
     return { profile: "project-review-integration-v1", completeCandidateCaptures: captures,
       selectedInitialDigests: initial.plan.entries.map(value => value.digest).sort(),
       selectedReplacementDigest: replacement.candidate.artifact.facts.digest,
@@ -589,6 +779,7 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
           platform: process.platform, arch: process.arch, initial: measuredA.measurement, replacement: measuredB.measurement,
           lifecycleElapsedMs, processRssBytes: process.memoryUsage().rss,
           processMaxRssKiB: process.resourceUsage().maxRSS } },
+      sharedDependency,
       alteredPlanRefused: incompatibleResult.planning.status,
       lateSelectionAfterStart: true,
       retainedA: "Title length 90 exceeds 80", activeB: finding, configurationOnly: "Title length 7 exceeds 6",
