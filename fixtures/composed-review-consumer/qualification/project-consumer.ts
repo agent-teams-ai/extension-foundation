@@ -5,10 +5,10 @@ import { fileURLToPath } from "node:url";
 import { artifactPlannerPolicy, createArtifactPlanner } from "@extension-foundation/artifact-planner";
 import { createNodeArtifactVerifier, type ArtifactRequest, type NodeArtifactTools, type NodeArtifactVerifier } from "@extension-foundation/node-artifact";
 import type { CandidateDescription, InvocationOutcome, UpdateHandle } from "live-module-updates";
-import { captureProjectBasis, createNativeReviewBudget, createProjectReviewHost, createProjectReviewOwner,
-  createProjectReviewPorts, invocationBarriers, selectProjectReview, selectProjectReviewAndQuota, type NativeReviewRecord, type ProjectArtifactBinding,
+import { captureProjectBasis, createNativeReviewBudget, createProjectAuthority, createProjectQuotaHost, createProjectQuotaPorts,
+  createProjectReviewHost, createProjectReviewOwner, createProjectReviewPorts, invocationBarriers, selectProjectReview, selectProjectReviewAndQuota, type NativeReviewRecord, type ProjectArtifactBinding,
   type ProjectConfiguration, type ProjectInstallation, type ProjectPlanningInput, type ProjectReviewEnvironment,
-  type ProjectReviewRuntime, type ProjectSelection } from "./project-entry.js";
+  type ProjectReviewRuntime, type ProjectSelection, type ProjectQuotaSelection } from "./project-entry.js";
 
 export interface ProjectSignedInput extends Omit<ArtifactRequest, "signatureBundle"> {
   readonly signatureBytes: readonly number[];
@@ -52,6 +52,96 @@ async function closedFiles(records: readonly NativeReviewRecord[]) {
 
 async function entered(gate: Promise<void>, operation: Promise<unknown>, reason: string) {
   await Promise.race([gate, operation.then(() => { throw new Error(reason); })]);
+}
+
+/** Observe two distinct signed capabilities through the actual separate LMU/GM lifecycles. */
+async function observeMultiLifecycle(first: { readonly review: ProjectSelection; readonly quota: ProjectQuotaSelection },
+  second: { readonly review: ProjectSelection; readonly quota: ProjectQuotaSelection }, environment: ProjectReviewEnvironment) {
+  const barriers = invocationBarriers();
+  const budget = createNativeReviewBudget(3);
+  const reviewRecords: NativeReviewRecord[] = [];
+  const quotaRecords: NativeReviewRecord[] = [];
+  const reviewObservations = { evaluations: 0, effects: 0 };
+  const quotaObservations = { evaluations: 0, effects: 0 };
+  const reviewOwner = createProjectReviewOwner(first.review);
+  const quotaOwner = createProjectAuthority(first.quota);
+  const selected = new Map([first.review, second.review].map(value => [value.candidate.description.generationId, value]));
+  const reviewPorts = createProjectReviewPorts(description => selected.get(description.generationId), reviewOwner,
+    { ...environment, budget, records: reviewRecords, observations: reviewObservations, beforeInvoke: barriers.beforeInvoke });
+  const quotaPorts = createProjectQuotaPorts(() => first.quota, quotaOwner,
+    { ...environment, budget, records: quotaRecords, observations: quotaObservations, beforeInvoke: barriers.beforeInvoke });
+  const reviewHost = createProjectReviewHost({ initial: first.review, authority: reviewOwner.authority, ...reviewPorts });
+  const quotaHost = createProjectQuotaHost({ initial: first.quota, authority: quotaOwner.authority, ...quotaPorts });
+  const pending: Promise<unknown>[] = [];
+  const quotaResult = { status: "returned", generationId: "quota-A", value: { allowed: true, free: 1 } };
+  try {
+    const review = await reviewHost.start();
+    returned(await review.invoke({ title: "123456789" }), "multi-A", null);
+    // Add an independently owned domain while Review is already serving.
+    const quota = await quotaHost.start();
+    assert.deepEqual(await quota.invoke({ queue: "review", occupied: 7 }), quotaResult);
+    const originalQuotaHead = quotaOwner.authority.read().head;
+    const originalQuotaFile = quotaRecords[0];
+    assert.ok(originalQuotaFile && originalQuotaFile.file.fd >= 0);
+    reviewOwner.setDesired(second.review);
+    reviewOwner.setGrant(true);
+    const held = barriers.arm("multi-A");
+    const old = review.invoke({ title: "x".repeat(90), publish: true });
+    pending.push(old);
+    await entered(held.entered, old, "multi-review-completed-before-barrier");
+    const update = start(review, "multi-review-replace", second.review.candidate.description);
+    pending.push(update.completion);
+    assert.equal((await update.firstPublication).status, "committed");
+    assert.ok(update.inspect().holds.includes("work"));
+    returned(await review.invoke({ title: "123456789", publish: true }), "multi-B", "Title length 9 exceeds 5", true);
+    assert.deepEqual(await quota.invoke({ queue: "review", occupied: 7 }), quotaResult);
+    assert.deepEqual(quotaOwner.authority.read().head, originalQuotaHead);
+    assert.equal(quotaRecords.length, 1);
+    assert.equal(quotaRecords[0], originalQuotaFile);
+    assert.equal(quotaObservations.evaluations, 1);
+    assert.equal(originalQuotaFile.closeAttempts, 0);
+    await originalQuotaFile.file.stat();
+    held.release();
+    returned(await old, "multi-A", "Title length 90 exceeds 80");
+    assert.equal((await update.completion).publication.status, "committed");
+    await closedFiles([reviewRecords[0]!]);
+
+    // Removing Quota drains its original admitted work while Review keeps serving.
+    const quotaHeld = barriers.arm("quota-A");
+    const oldQuota = quota.invoke({ queue: "review", occupied: 7 });
+    pending.push(oldQuota);
+    await entered(quotaHeld.entered, oldQuota, "multi-quota-completed-before-barrier");
+    quotaOwner.setEnabled(false);
+    const closing = quotaHost.close();
+    pending.push(closing);
+    assert.equal((await quota.invoke({ queue: "review", occupied: 7 })).status, "refused");
+    assert.ok(originalQuotaFile.file.fd >= 0);
+    returned(await review.invoke({ title: "123456789" }), "multi-B", "Title length 9 exceeds 5");
+    quotaHeld.release();
+    assert.deepEqual(await oldQuota, quotaResult);
+    assert.equal((await closing).complete, true);
+    await closedFiles(quotaRecords);
+    assert.ok(reviewRecords[1]!.file.fd >= 0);
+    assert.equal((await reviewHost.close()).complete, true);
+    await closedFiles(reviewRecords);
+    assert.equal(reviewObservations.evaluations, 2);
+    assert.equal(quotaObservations.evaluations, 1);
+    assert.deepEqual(reviewOwner.findings(), ["Title length 9 exceeds 5"]);
+    assert.equal(budget.observed.held, 0);
+    await environment.borrowed.stat();
+    for (const record of [...reviewRecords, ...quotaRecords]) {
+      await rm(record.path);
+      await assert.rejects(stat(record.path), { code: "ENOENT" });
+    }
+    return { reviewEvaluations: reviewObservations.evaluations, quotaEvaluations: quotaObservations.evaluations,
+      quotaHeadUnchanged: true, quotaResourceRetained: true, quotaDrained: true, reviewUsefulAfterRemoval: true,
+      releasedFiles: reviewRecords.length + quotaRecords.length };
+  } finally {
+    barriers.releaseAll();
+    await Promise.allSettled(pending);
+    await Promise.allSettled([reviewHost.close(), quotaHost.close()]);
+    for (const record of [...reviewRecords, ...quotaRecords]) if (record.file.fd >= 0) await record.file.close();
+  }
 }
 
 /** Assertions stay outside editable project source; all mechanisms use its ordinary installed imports. */
@@ -423,12 +513,13 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
     await rm(retained.path);
     assert.equal(await readFile(borrowedPath, "utf8"), "project-data-survives-generation-removal");
     assert.deepEqual(owner.findings(), [finding]);
+    const multiLifecycle = await observeMultiLifecycle(multiA, multiB, environment);
     return { profile: "project-review-integration-v1", completeCandidateCaptures: captures,
       selectedInitialDigests: initial.plan.entries.map(value => value.digest).sort(),
       selectedReplacementDigest: replacement.candidate.artifact.facts.digest,
       callerSnapshotPreserved: true, plannerSnapshotPreserved: true, unsupportedEvaluations,
       multiSelection: { initial: multiA.plan.entries, replacement: multiB.plan.entries, delta: multiB.plan.delta,
-        independentClosurePreserved: true, sharedArtifact: input.base.digest },
+        independentClosurePreserved: true, sharedArtifact: input.base.digest, lifecycle: multiLifecycle },
       alteredPlanRefused: incompatibleResult.planning.status,
       lateSelectionAfterStart: true,
       retainedA: "Title length 90 exceeds 80", activeB: finding, configurationOnly: "Title length 7 exceeds 6",

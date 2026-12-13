@@ -98,3 +98,10 @@ export interface ProjectMultiSelectionRequest extends Omit<ProjectInventoryReque
   readonly review: ProjectDomainRequest;
   readonly quota: ProjectDomainRequest;
 }
+
+/** Initial state ownership is independent of the semantic invocation contract. */
+export type ProjectAuthoritySelection = ProjectBasis & {
+  readonly candidate: { readonly description: CandidateDescription };
+};
+export interface ProjectQuotaInvocation { readonly queue: string; readonly occupied: number }
+export interface ProjectQuotaResult { readonly allowed: boolean; readonly free: number }

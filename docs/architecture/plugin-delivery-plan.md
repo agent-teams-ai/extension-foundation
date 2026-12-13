@@ -533,7 +533,7 @@ generic mechanics rather than requiring EF to implement those mechanics.
 from two distinct owner contracts, an independently stated dependent/independent
 update oracle, exact native teardown and all negative controls. Record any
 unimplemented operation profile as such. No production-wide multi-domain atomic
-commit, automatic graph partitioner or side-by-side version resolver.
+commit, automatic graph partitioning mechanism or side-by-side version resolver.
 
 #### P0.2 — Compatibility of previously built plugins
 

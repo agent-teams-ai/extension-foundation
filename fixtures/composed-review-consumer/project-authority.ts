@@ -1,5 +1,5 @@
 import type { CandidateDescription, Head, PublicationReceipt, PublicationRequest, PublicationResult, UpdateAuthority } from "live-module-updates";
-import type { ProjectBasis, ProjectSelection } from "./project-contracts.js";
+import type { ProjectAuthoritySelection, ProjectBasis, ProjectSelection } from "./project-contracts.js";
 import { captureProjectBasis } from "./project-selection.js";
 
 export interface ProjectReviewOwnerPorts {
@@ -30,7 +30,7 @@ const sameRequest = (left: PublicationRequest, right: PublicationRequest): boole
  * Editable single-process project authority. This state outlives its generations;
  * it is not a durable store, a permission service, or a second update coordinator.
  */
-export function createProjectReviewOwner(initial: ProjectSelection, options: { readonly receiptCapacity?: number } = {}) {
+export function createProjectAuthority(initial: ProjectAuthoritySelection, options: { readonly receiptCapacity?: number } = {}) {
   const receiptCapacity = options.receiptCapacity ?? 16;
   if (!Number.isSafeInteger(receiptCapacity) || receiptCapacity < 1 || receiptCapacity > 64) throw new Error("invalid-project-receipt-capacity");
   let desired = captureProjectBasis(initial.installation, initial.configuration);
@@ -40,10 +40,8 @@ export function createProjectReviewOwner(initial: ProjectSelection, options: { r
   let head: Head = Object.freeze({ generationId: current.generationId, revision: "project-head/0" });
   let epoch = 0;
   let enabled = true;
-  let granted = false;
   const receipts = new Map<string, PublicationReceipt>();
   const generations = new Set([current.generationId]);
-  const findings: string[] = [];
   const basis = () => JSON.stringify(["project-authority/v1", desired.basisId, epoch, enabled]);
   const advance = () => {
     if (!Number.isSafeInteger(epoch + 1)) throw new Error("project-authority-epoch-exhausted");
@@ -92,10 +90,20 @@ export function createProjectReviewOwner(initial: ProjectSelection, options: { r
       if (next.basisId !== desired.basisId) { advance(); desired = next; }
     },
     setEnabled: (value: boolean) => { if (enabled !== value) { advance(); enabled = value; } },
-    setGrant: (value: boolean) => { granted = value; },
     isCurrent: (basisId: string) => enabled && desired.basisId === basisId,
+    isActiveCandidate: (candidate: CandidateDescription) => enabled && sameProjectCandidate(current, candidate),
+  });
+}
+
+/** Review owns its protected business receiver, separately from domain publication. */
+export function createProjectReviewOwner(initial: ProjectSelection, options: { readonly receiptCapacity?: number } = {}) {
+  const owner = createProjectAuthority(initial, options);
+  let granted = false;
+  const findings: string[] = [];
+  return Object.freeze({ ...owner,
+    setGrant: (value: boolean) => { granted = value; },
     receive: (candidate: CandidateDescription, finding: string) => {
-      if (!enabled || !granted || !sameProjectCandidate(current, candidate)) return false;
+      if (!granted || !owner.isActiveCandidate(candidate)) return false;
       findings.push(finding);
       return true;
     },
