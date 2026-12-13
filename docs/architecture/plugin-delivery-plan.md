@@ -404,6 +404,321 @@ archives and accepted ADRs. A stronger future state, stream, isolation, UI or
 publication profile keeps its own owner and qualification rather than becoming
 an implicit promise of this change.
 
+### Multi-plugin pre-adoption programme, 2026-12-13
+
+**Owner assignment:** complete the next project-facing foundation increment in
+this order: independent multi-plugin composition, previously built plugin
+compatibility, practical dependency-aware authoring, persistent reconstruction,
+measured scale, and integration/diagnostic usability. Work in a draft PR with
+immediate useful commits, critique each boundary before implementation, and
+deliver tested, reviewed results. Breaking changes are permitted before adoption
+where demonstrated, with explicit revision and migration decisions. Publication
+of the five ordinary EF libraries remains with the separate release owner.
+Concrete product features and production SPI admission remain separate.
+
+#### Baseline and decisions to preserve
+
+The starting EF main is
+[246fb4b1](https://github.com/agent-teams-ai/extension-foundation/commit/246fb4b1fd34623d2733ad72d7640e7318384c5d).
+PRs #90–#96 and #98 already deliver R1–R6, independent authors, receiver-free
+callbacks, explicit optional-provider routing, source-owned project integration,
+and the PostgreSQL attachment recipe. Their old estimates are not outstanding.
+The [editable Review project](../../fixtures/composed-review-consumer/README.md)
+selects exactly one Review provider with at most one inert artifact dependency.
+Its selection refuses unsupported host, peer, optional, provided-capability and
+permission declarations. This is a deliberate finite graph, not a general
+multi-plugin composer. It must continue to pass unchanged.
+
+Current related owner sources inspected on 2026-12-13:
+
+- [GM common assembly](https://github.com/agent-teams-ai/get-modular/blob/f2810bdea9f98e6896313cfe105f8a5653654067/docs/architecture/common-assembly.md)
+  owns exact capability descriptors, explicit bindings, ordered collections,
+  deterministic composition, and resource construction handoff.
+- [LMU author reference](https://github.com/agent-teams-ai/live-module-updates/blob/3bba8e666ad8b4a04a9e3a78b700de22df60699c/docs/architecture/agent-module-reference.md)
+  distinguishes independent activation domains from a coherent replacement
+  closure. Its [connected graph](https://github.com/agent-teams-ai/live-module-updates/blob/3bba8e666ad8b4a04a9e3a78b700de22df60699c/tests/qualification/composed-document/README.md#one-connected-256-processor-closure)
+  already exercises 259 entries and 513 dependency edges with actual useful
+  output and physical resource retirement. Do not rebuild that graph engine.
+- LMU [#74](https://github.com/agent-teams-ai/live-module-updates/pull/74) merged
+  native IndexedDB/Web Locks and shared durable recovery. [#75](https://github.com/agent-teams-ai/live-module-updates/pull/75)
+  is a separate additional browser qualification and dependency update. Verify
+  exact published bytes before selecting a later cohort. EF's browser planner
+  is not a complete browser executable installer.
+- EF [#97](https://github.com/agent-teams-ai/extension-foundation/pull/97)
+  is separately owned and open at this observation. It changes package versions,
+  release/archive tooling, lockfiles, source evidence policy, and documentation.
+  Do not edit its release branch, baselines, or admissions. Integrate the actual
+  merged release route before final qualification if that source changes.
+- Orchestrator [#174](https://github.com/agent-teams-ai/agent-teams-orchestrator/pull/174)
+  remains a separate private product integration. No production grant service,
+  authentication, UI, or product confirmation issuer is assigned here.
+
+The existing [operation design](extension-operations-and-dependency-resolution.md)
+and [reuse research](../research/reuse-first-live-plugin-updates-2026-11-22.md)
+already compare dependency closure, explicit binding, retained generation
+semantics, resource ownership and the four contribution operations. C6a's
+signed four-operation qualification is historical evidence, not a reason to
+duplicate those operations or claim that the editable project already combines
+them. New research must answer a demonstrated choice and retain counterexamples.
+
+#### Scope and alternatives
+
+| Choice | Decision |
+| --- | --- |
+| One update domain for every installed plugin | Reject as a default: dependent modules may require atomic coherent closure replacement; independent plugins should not force unrelated rebuilds |
+| One global project graph and update coordinator | Reject as a default: independent work and custody would unnecessarily share replacement and failure boundaries |
+| Explicit owner-defined coherent closures and separate LMU domains for independent capabilities | Selected reference direction. Use existing GM binding and LMU update/authority ports, not another affected-graph solver |
+| New generic SDK or plugin manager | Defer. Extract only repeated, semantically identical adapter code after two real reference consumers demonstrate it; no new registry, universal service bag, resolver, scheduler or lifecycle protocol |
+
+EF owns signed inert artifact facts and its planner; GM owns callable
+composition; Effect or the selected existing resource adapter owns actual
+acquisition and finalization; LMU owns admitted work, publication and retirement;
+the consuming project owns desired state, semantic contracts, configuration,
+current authorization and business effects. Package versions, semantic
+revisions, artifact digest, installation/domain, configuration basis and
+generation must stay distinct. Artifact requirements do not create GM slots
+or grant permissions. No extension code inside an authority transaction.
+The existing whole-batch matching, exact plan binding and current receiver
+checks remain mandatory.
+
+#### P0.1 — Multi-plugin composition and live evolution
+
+Use the existing signed artifact fixture, ordinary installed project source,
+the actual EF planner and public GM/LMU APIs. Begin with a small independently
+observable topology, not a generic framework: two distinct feature owners and
+one explicitly shared dependency. One feature uses a selected Review provider;
+a second independently authored useful capability has its own semantic contract
+and activation domain. Include an explicitly connected dependent capability
+inside one coherent closure and a longer-lived borrowed input. Keep the old
+single-provider reference as a regression and do not relabel multiple installs
+of the same implementation as independent contract ownership.
+
+1. Establish the exact signed candidate inventory, project-selected roots,
+   plan and literal binding map. Cover two selected executable roots, at least
+   one shared inert requirement, and an unselected compatible or incompatible
+   version. Record the expected complete plan independently. Refuse missing,
+   extra, tampered and unsupported inputs before evaluation. Select only the
+   supported four-operation subset of each point; where the existing C6a
+   operation contract applies, reuse its actual order and rejecting cases.
+2. Compose the useful capabilities with explicit owner-owned descriptors and
+   GM slots. Keep pure author contracts separate. Test independent owner
+   payloads, deterministic multi-provider order, an explicit replacement
+   binding and a conflicting duplicate. Do not give every author access to
+   one giant union, global container or implicit provider choice.
+3. Assign the dependent graph to a coherent replacement domain and independent
+   work to another domain. Use one owner per head/receipt/resource boundary.
+   Bind each candidate to its exact executable/configuration/dependency facts.
+   Do not equate a plugin ID with an activation-domain ID or demand one
+   transaction across independent owners.
+4. Hold a useful A invocation, stage B, and show fresh B plus the independent
+   capability continue to work. Within a coherent dependency closure, an old
+   admitted call sees its original complete dependencies; no mixed generation
+   result. Count evaluations, acquisitions and releases independently:
+   the unrelated domain must not rebuild, advance its head, close its resource
+   or lose work. Add a previously absent domain and remove it while sibling
+   work continues. Distinguish remove/disable and deletion of owner data.
+5. Exercise failed readiness, denied publication after a basis change,
+   incompatible selection, receiver revocation and incomplete cleanup. Failed
+   staging leaves the previous useful head; original retained custody remains
+   visible. No automatic retry or fallback of an unknown effect.
+
+First use the existing installed composed fixture and its independent source
+packet. If the second contract needs a separate source packet, keep a single
+owner of common generation preparation and test orchestration; do not broaden
+the current literal Review profile silently. Compare declared dependency
+impact with the actual GM plan. Use existing LMU closure/domain evidence for
+generic mechanics rather than requiring EF to implement those mechanics.
+
+**Exit:** cold installed signed-plan-to-GM-to-LMU execution, useful outputs
+from two distinct owner contracts, an independently stated dependent/independent
+update oracle, exact native teardown and all negative controls. Record any
+unimplemented operation profile as such. No production-wide multi-domain atomic
+commit, automatic graph partitioner or side-by-side version resolver.
+
+#### P0.2 — Compatibility of previously built plugins
+
+The contract owner must specify roles separately: caller, provider/author,
+Host implementer, wire reader/writer, and testing consumer. The accepted
+EF tuple, executable ABI, GM exact value-type revision and LMU facade revision
+are separate axes. An optional type member alone does not prove semantic
+compatibility. GM's existing exact revision rule is not weakened.
+
+1. Freeze genuine baseline bytes of the accepted independently authored
+   artifact, its declarations, manifest and supported dependency cohort from
+   an actual qualification. Bind hashes to provenance, not a rebuilt
+   approximation. Keep old signed artifact identity and source evidence.
+2. Run the original bytes without recompilation against the new supported
+   cohort and a newly added unrelated extension point. Check independent
+   expected behavior, error/cancellation/receiver semantics, configuration,
+   install and update. In addition, compile old caller and provider sources
+   unchanged and compare actual public declarations. This is different proof.
+3. Exercise the signed old ABI rejecting control at a new incompatible binding
+   before evaluation/effect. Require an explicit new revision and migration
+   when the semantic promise changes, not a permissive implicit cast.
+4. Coordinate ordinary package baselines with #97's Foundation compatibility
+   gate. Use its real published archive when available; a private retained
+   artifact comparison is not public release compatibility. Do not edit
+   protected baselines or claim a stable product SPI from this reference.
+
+**Exit:** immutable old executable tested on a named compatible cohort,
+unchanged old source conformance, explicit incompatible refusal and a version/
+support matrix showing what is and is not promised. A candidate that cannot
+maintain compatibility must either fix the demonstrated regression or declare
+the real breaking transition, with the owner and migration recorded. Retain
+old receipts only as old evidence, never as proof of new executable inputs.
+
+#### P0.3 — Dependency-aware standalone authoring
+
+The current kit deliberately captures local TypeScript only, with no external
+runtime imports. Preserve that smallest profile. Add a separately explicit
+ordinary package-development profile for a useful external library dependency
+only if the real authoring journey demonstrates the need.
+
+1. Compare existing package-manager lock/install and esbuild bundle support with
+   expanding the local-only compiler. Choose a pinned ordinary pure-JavaScript
+   package with an independently useful behavior, transitive dependencies and
+   a compatible license; record exact version, integrity and dependency graph.
+   Do not implement a package manager or run arbitrary plugin build scripts.
+2. Author in an external ordinary ESM project, install with the existing
+   frozen-lock and no-script policy, check against only the pure owner
+   contract and permitted declared dependencies. Use the existing compiler
+   and bundler. Capture exact checked sources, lock, toolchain and produced
+   bytes; validate the actual bundle's dependency closure.
+3. Qualify the supported self-contained ESM artifact through existing EF
+   capture, explicit binding, GM and LMU. No undeclared/external runtime
+   resolution, native addon, ambient Host API, dynamic fetch dependency or
+   new trust implication from bundling. Reject incomplete closure and wrong
+   contract; a semantic mutant must fail even if types and bundling succeed.
+4. Keep the developer loop small: edit, check, bundle, pack, qualify and
+   correct errors from the external project. Record what is a local
+   qualification key versus a real publisher key. Do not require authors to
+   edit EF or copy Host internals.
+
+**Exit:** standalone cold installation and useful dependency-backed execution
+from the actual signed artifact, same supported runtime matrix, negative
+closure/semantic controls and concise versioned instructions. Existing
+local-only authoring remains qualified. Broader npm/native dependency and
+build-system support needs its own selected profile.
+
+#### P1.4 — Persistent composition and reconstruction
+
+First qualify the same selected multi-plugin composition with the existing
+LMU PostgreSQL owner. Persist exact selected candidate, owner configuration
+and stable installation/domain identity in the consuming project's authority
+boundary; do not give EF a canonical state store. The preparation ports resolve
+the original exact descriptor, not newest available release. Coordinate basis
+changes and publication with the actual owning store; no local check followed
+by an independent write. New sessions allocate fresh process-owned scratch
+before building ports as #98 requires. Old cleanup debt is not erased.
+
+Exercise active head B reconstruction in a new process with original committed
+and rejected receipts, lost acknowledgement, stale basis, incompatible state,
+disable/remove, missing retained candidate and independent sibling. Observe
+useful invocation and original native ownership; distinguish orderly restart,
+process crash and external resources. Use the existing LMU finite history
+limits; no additional authority ledger or history rollover in EF.
+
+For the browser, reuse LMU's published browser adapter after its exact cohort
+is confirmed. Qualify the portable contribution/GM/browser storage seam
+separately from Node OCI capture; do not claim a browser signed-code installer
+unless that actual verification/executor profile is selected and exercised.
+No new IndexedDB/PostgreSQL abstraction, full browser OCI implementation or
+cross-device synchronization in this increment.
+
+**Exit:** exact installed durable profile with genuinely observed recovery
+and current effects. Record selected target and actual store's remaining
+limitations; defer unqualified browser execution explicitly.
+
+#### P1.5 — Scale, measurements and limits
+
+Use the existing scale plan and GM/LMU 259-entry witness. Distinguish
+independent domains, connected graph size, global catalogue size and one
+authenticated candidate window. ADR-0018 currently limits the last to 128
+release rows, 128 coverage rows and 65,536 bytes. Do not enlarge those limits
+merely to make a benchmark pass, or represent 1,000 metadata records as 1,000
+verified executable artifacts.
+
+Measure a finite actual signed selection within current bounds; cold and warm
+verification/planning, plan diagnostics, selected-only activation and
+cleanup. Separately measure deterministic synthetic GM graphs and independent
+domains at 10/100/1,000 entries where the existing owner supports them.
+Record actual graph shape, seed, machine, runtime, repeated samples, median,
+p95, peak memory and affected closure counts. Use independent expected
+outputs and enforce resource closure; retain genuine saturation/timeout
+observations. For large catalogues, measure metadata independently of signed
+window eligibility. Compare full recomputation before any caching or index
+optimization. No unsupported scale claim or arbitrary performance gate.
+
+**Exit:** reproducible report with machine/profile and measured limits; correct
+behavior or typed bounded refusal, no silent partial result. Optimize only a
+measured bottleneck in its existing owner, with before/after comparable
+evidence. Additional 10k/100k catalogue-service profiles are conditional on
+actual catalogue owner scope and need not block the bounded result.
+
+#### P1.6 — Integration and diagnostics
+
+Use two independently wired references and the author journey to count
+manual steps, maintained glue, repeated code, error clarity and dependency
+closure. Do not infer human time-to-first-plugin from a CI duration. Provide
+a short start/choose/update/recover guide for each qualified profile, owner
+responsibility table, exact cohort, and safe diagnostic examples for the
+actual error types. Keep planning refusal, compatibility, authorization,
+publication outcome, retained work and physical cleanup distinct. Report
+bounded identities and actionable refusal context, not raw command output,
+credentials or arbitrary upstream errors.
+
+If repeated neutral glue is established, extract the smallest existing
+owner-local helper; keep the ordinary pure author path free of infrastructure.
+A new production package requires its actual admission and a concrete repeated
+mechanism, not this estimate. Check guide with source-hidden cold consumer;
+a real human usability study remains a separate measured claim.
+
+**Exit:** second independently wired consumer, no private imports or duplicated
+authority, usable documented errors and exact passing cold route.
+
+#### Delivery, parallel lanes and planning estimates
+
+| Phase | Handwritten code / qualification LOC | Complexity / target reliability / confidence |
+| --- | --- | --- |
+| P0.1 | 300–700 / 500–1,400 | 7 / 9 / 7 |
+| P0.2 | 100–350 / 200–650 | 5 / 9 / 7 |
+| P0.3 | 200–500 / 350–900 | 6 / 9 / 6 |
+| P1.4 | 200–500 / 350–1,000 | 7 / 9 / 5 |
+| P1.5 | 50–250 / 200–600 | 5 / 8 / 7 |
+| P1.6 | 150–400 / 150–400 | 4 / 9 / 7 |
+
+These are planning ranges, excluding docs, generated evidence, release changes,
+and concrete product code. Reliability is a target, not measured probability.
+One integration writer owns shared fixture contracts, source boundaries,
+qualification campaign, lock/cohort and evidence. P0.1 establishes the
+topology first; P0.2 baseline capture and P0.3 dependency research/isolated
+spikes can run independently. P1.4 consumes the proven topology; P1.5 can
+measure existing owner profiles independently; P1.6 follows observed repeated
+glue. Avoid simultaneous writers on a shared source or release file.
+
+Review the plan from semantic compatibility, graph/lifetime, authority/custody,
+and developer ergonomics perspectives. Reject a requirement whose observation
+is already proved by the unchanged owner or outside the selected contract.
+Publish incremental commits promptly. Review the actual changed source and
+negative controls, then run the existing strict installed-package, source
+dependency, docs, security, native and browser gates applicable to the claimed
+profile. Renew admission only from actual matching successful producer evidence.
+Merge through the existing authorized route on the reviewed head with required
+checks unchanged, and verify resulting main. Draft, unexecuted experiments,
+queued/skipped checks and source existence are not completion evidence.
+
+**Initial plan review (source inspection, not independent executable evidence):**
+The first pass found the literal one-provider selection and separate C6a
+operation qualification; the revised scope reuses both rather than writing a
+universal composition engine. The second pass found LMU's existing connected
+graph and browser durability, so these are not missing mechanisms; new work
+qualifies their actual EF consumer join. The third pass separated frozen old
+bytes from source recompilation, a new domain from a coherent closure,
+package support from product SPI, and browser durability from browser artifact
+verification. The draft must still receive actual source-level review and
+executed qualification. Local toolchain execution is not available in the
+current connector session; hosted results must establish the claimed checks.
+
 ### Author contract and independent development, 2026-12-12
 
 **Current owner assignment:** deepen and implement the pre-adoption author
