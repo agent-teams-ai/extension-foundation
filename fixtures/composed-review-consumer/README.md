@@ -178,6 +178,18 @@ reference bootstrap or by treating `createProjectReviewOwner` as the durable
 authority. The ports require only the project's `isCurrent` and atomic
 `receive` callbacks; they do not require access to PostgreSQL's private authority.
 
+Before creating these ports for each new PostgreSQL Host session, create a fresh,
+empty scratch directory and supply it as `environment.directory`, for example
+using a new `mkdtemp` child of a project-owned scratch parent. Keep the stored
+installation, domain and generation identities unchanged. Reconstruction keeps
+the same generation, whose deterministic marker path is exclusively created.
+Its Effect finalizer closes the descriptor but leaves that file. Reusing a
+previous session's directory unchanged can therefore fail with `EEXIST`, even
+after orderly shutdown. Keep scratch separate from borrowed project data and
+the PostgreSQL session's lock directory. Remove old owned scratch only after
+its original owners confirm complete cleanup. A fresh directory does not settle
+retained cleanup debt or establish durable recovery.
+
 Persist and resolve the exact stored candidate and its owner configuration
 before attachment. Keep the original creation descriptor in the domain options;
 the session reconstructs its stored current head. A canonical durable domain
