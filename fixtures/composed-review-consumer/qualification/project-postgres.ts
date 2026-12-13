@@ -89,6 +89,9 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
         },
       }, environment);
       if (phase === "missing") {
+        // The failed attach seals the session; observe the originals before closing admission.
+        committed = await owner.original("durable-B");
+        rejected = await owner.original("durable-stale-C");
         await assert.rejects(owner.attach({ ...ports, limits }), /reconstruction or attachment failed/u);
         assert.equal(records.length, 0);
         assert.equal(observations.evaluations, 0);
@@ -128,8 +131,8 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
           if (phase === "restart") assert.equal(await owner.setEnabled(false), "applied");
         }
       }
-      committed = await owner.original("durable-B");
-      rejected = await owner.original("durable-stale-C");
+      committed ??= await owner.original("durable-B");
+      rejected ??= await owner.original("durable-stale-C");
       assert.ok(committed.status === "known" && committed.receipt?.status === "committed");
       assert.ok(rejected.status === "known" && rejected.receipt?.status === "rejected");
     } else {

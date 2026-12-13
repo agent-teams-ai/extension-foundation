@@ -74,6 +74,7 @@ jobs:
         env:
           LMU_POSTGRES_PACKAGE_VERSION: 19.0-2.pgdg24.04+1
         run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ef-postgres-evidence"
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$RUNNER_TEMP/lmu-postgresql.asc"
           gpg --batch --with-colons --show-keys "$RUNNER_TEMP/lmu-postgresql.asc" > "$RUNNER_TEMP/ef-postgres-evidence"/postgresql-signing-key.txt
