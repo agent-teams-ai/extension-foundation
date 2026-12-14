@@ -1,6 +1,6 @@
 import type { ObservedPlanner } from "./observed-planner.ts";
 import type { ArtifactPlanner } from "@extension-foundation/artifact-planner";
-import { benchmarkInput, conflictInput, runCorpus } from "./corpus.ts";
+import { benchmarkInput, conflictInput, measureMultiRoot, runCorpus } from "./corpus.ts";
 
 export function measure(engine: ObservedPlanner, plan: ArtifactPlanner["plan"]) {
   const rows = runCorpus(engine, plan);
@@ -17,6 +17,7 @@ export function measure(engine: ObservedPlanner, plan: ArtifactPlanner["plan"]) 
   }
   const before = performance.now(); const conflict = plan(conflictInput(5, 4)); const conflictMs = performance.now() - before;
   if (conflict.status !== "refused" || conflict.reason !== "unsatisfiable") { throw new Error("conflict-heavy-expected-unsatisfiable"); }
-  return { rows, benchmarks, conflict: { candidates: 20, constraints: 80, durationMs: conflictMs, turns: conflict.turns,
+  const multiRoot = measureMultiRoot(engine, plan);
+  return { rows, benchmarks, multiRoot, conflict: { candidates: 20, constraints: 80, durationMs: conflictMs, turns: conflict.turns,
     diagnosticCount: conflict.details.length, wasmMemoryBytes: engine.memoryBytes() }, actualWasmCalls: engine.calls() };
 }

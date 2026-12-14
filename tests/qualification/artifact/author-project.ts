@@ -28,7 +28,7 @@ export async function compile(compiler: string, directory: string, files: readon
       target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2024"],
       types: nodeTypes ? ["node"] : [], strict: true, noUncheckedIndexedAccess: true,
       exactOptionalPropertyTypes: true, skipLibCheck: false, noEmitOnError: true,
-      declaration: true, outDir: "output", noEmit,
+      declaration: true, outDir: "output", noEmit, rewriteRelativeImportExtensions: true,
     }, files,
   }, null, 2));
   const result = await runFile(execPath, [compiler, "--project", "tsconfig.json", "--listFiles", "--pretty", "false"],

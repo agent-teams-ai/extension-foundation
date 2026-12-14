@@ -1,0 +1,11 @@
+{
+  "package": "live-module-updates",
+  "version": "0.4.0",
+  "registryTarball": "https://registry.npmjs.org/live-module-updates/-/live-module-updates-0.4.0.tgz",
+  "sha256": "4c9b29448d1ebeb76c2c48b4a8008c06e8348b8afbe768e42121adb0c49aadb8",
+  "integrity": "sha512-n4tviCqFsPwKVGVKY2Zzddo8qwxousIxhbNH2UUyCE3oh4CFht4VgkAZYr5Lgx0nANmbhc7Pr1So7Ihg8s8Vdw==",
+  "bytes": 46015,
+  "sourceCommit": "1bdad4636500efd4adad0270d6f1aa18494dfab2",
+  "releaseRun": "https://github.com/agent-teams-ai/live-module-updates/actions/runs/49031265815",
+  "profile": "ordinary-root; optional PostgreSQL is not selected by this project consumer"
+}

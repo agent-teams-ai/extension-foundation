@@ -805,3 +805,324 @@ campaigns before adopting their source-bound package evidence.
 | C4: hosted source and genuine evidence | Exact source `c52a06f954185bf3565a5eb066e1a1122b116707` passed [run `49026465602`](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49026465602), attempt 1. Collector `150803051125` binds the successful package job `150800031282`, proof steps 23–27. All five records match the independently recomputed 358-file source digest `364c9eb81586fa92bb32746ad4e993d88b51ebdd2995b66b6ecf1fe2c1de51ec` and package-specific conformance fingerprints. The hosted planner archive is `ad541f9e4ddb10b770a7c2ead761faf56f8cf44f6990d8a8ae4609f27f0728d6`; the collector reference records these actual hosted bytes rather than the earlier local archive. Node 26 qualified the five installed core consumers, actual Node/Chromium planner, signed install/GM/LMU, ordinary author and finite native Wasm; Node 24 reused the retained cohort in its existing joined campaigns. The actual cross-runtime byte-comparison step passed |
 | C4a: archive comparison | The actual hosted artifact ZIP digest was verified before comparing planner archives. Of 28 files, 27 are byte-identical; only `dist/solver.wasm` differs. Its 16 embedded Cargo source paths have a local prefix 28 bytes longer than the hosted prefix, accounting for the observed 448-byte size difference. This identifies build-location sensitivity, not complete binary equivalence. The hosted archive has its own successful 86-case/140-call campaign in each selected Node and Chromium environment, including two actual browser Worker closures; admission uses those hosted bytes |
 | C5: final review and delivery | The five genuine references and policy fingerprints replace stale evidence; authority, source selection and required checks are unchanged. The metadata-only follow-through preserves the qualified source digest. [PR #95](https://github.com/agent-teams-ai/extension-foundation/pull/95) records final authenticated admission, exact reviewed head, applicable checks and protected delivery. Technical agent review is not independent human GitHub APPROVED; merge and resulting-main success require separate observation |
+
+## Editable project integration review, 2026-12-13
+
+The owner now needs a foundation that projects can directly compose and edit,
+before adding concrete product features. Supported EF publication belongs to a
+different agent. The baseline is merged PR #95 at
+`53cd5f334578bbccd189a8418365b97284fd567e`; prior completed R1–R6 work is not
+counted as new remaining work. The bounded implementation and acceptance owner
+is the [project integration plan](../architecture/plugin-delivery-plan.md#project-integration-foundation-2026-12-13)
+in [PR #96](https://github.com/agent-teams-ai/extension-foundation/pull/96).
+
+### Demonstrated gaps and selected boundaries
+
+Three independent audits found a specific missing join. Signed catalog/planner
+qualification and the useful GM/Effect/LMU Host were separate journeys, while
+the generated author kit delivered a compiled TEST Host. A project could not
+take the supplied editable composition, select actual signed releases and
+carry its own installation/configuration basis into that same useful lifecycle.
+This does not establish a need for a second catalog, updater or generic SDK.
+
+The selected change extends the existing private kit with source and an exact,
+independently installed LMU 0.4 cohort. It keeps the historical LMU 0.2 Host in a
+different manifest, lock and installation root. The actual planner owns artifact
+selection; literal GM declarations own executable wiring; Effect owns the
+native scope; LMU owns generation admission, retained calls and update handles.
+The small project owner supplies current basis, head, original receipts and
+effect reception. It is an editable finite reference, not a new service.
+
+Two small library type corrections support ordinary composition. The core can
+infer the payload union of an actual tuple of independently owned points while
+retaining explicit generic callers. Artifact authorization and validation
+declare the receiver-free calling convention already used at runtime. Neither
+change adds a registry of all feature types or changes runtime dispatch.
+
+| Question and credible alternatives | Selected result and falsifier |
+| --- | --- |
+| Document the separate journeys, copy a TEST Host, or join existing mechanisms in editable source | Join them in the existing kit. An external strict compiler and relocated consumer must use ordinary public roots without a producer checkout or TEST Host dependency |
+| Generic integration package or literal project composition | Keep a literal Review composition until a repeated reusable mechanism is demonstrated. No sixth production package or new update coordinator |
+| Check configuration only before preparation or in the existing publication operation | Capture it before suspension, then compare basis and expected head when atomically publishing head and original receipt. A changed basis with an unchanged LMU head must reject delayed publication |
+| Bootstrap-only candidate inventory or project-owned current selection | Capture a synchronous resolver from the project's existing state. A genuinely new selection created after startup must update through the same LMU operation |
+| Share one dependency installation or isolate retained and current cohorts | Separate 0.2/0.4 manifests, locks and roots; exact archive identities and local compiler resolution must reject accidental parent/cohort inheritance |
+| Treat successful disposal as proof of all cleanup or retain the original native outcome | Retain the actual file owner and its first finalizer result. Failed readiness followed by successful outer disposal must not erase a refused file close or release its permit |
+
+The metadata profile validates and retains both Review and Quota declarations.
+The literal runtime graph exposes Review and its finding receiver; it does not
+invoke a scheduler or enforce quotas on Review calls. The separate author
+conformance journey exercises all three `admitQueue` cases. Metadata
+requirements, artifact dependencies and callable GM slots remain different
+contracts. The source guide now states this distinction explicitly.
+
+The PostgreSQL recipe reuses the existing LMU adapter and these same narrow
+preparation/compatibility ports. The new orderly in-memory witness does not
+qualify atomic durable project publication, crash reconstruction or a product's
+grants. Borrowed project data remains with the project, and cooperative local
+JavaScript is not claimed to provide hostile-code isolation.
+
+### Review findings and concrete corrections
+
+| Finding | Correction and discriminating control |
+| --- | --- |
+| A pre-preparation revision check leaves a later publication race | The existing owner operation compares basis and head and commits head/receipt without suspension. Pause actual preparation, change the project basis while retaining the head, then require the original publication refusal and receipt |
+| Caller-owned planner output or configuration can change after selection | Copy scalar configuration and callbacks before awaiting; retain the full copied/frozen actual planner result and exact artifact bindings. Mutating the caller and a legitimate mutable planner wrapper cannot change the selection |
+| A fixed startup candidate array prevents later releases/configurations | The captured resolver reads the project's current selected snapshots. The signed scenario creates and activates a same-artifact/new-configuration selection after startup |
+| A domain/generation file key collides across separate installations | Include captured installation identity in the existing native key for the new project. Two real installations with the same local domain/generation and physical parent remain independently useful |
+| A synchronously throwing close can be called again and appear successful | Store the original initial cleanup promise before invoking foreign close. The control requires the identical original rejection and exactly one close call |
+| Failed readiness can hide a failed file finalizer behind successful later disposal | Create native custody before acquisition; reserve its one literal file slot; capture the actual descriptor close and permit owner. Retain the full original finalizer result and merge independent disposal debt. The original file and permit remain owned after refusal; emergency physical teardown never rewrites the report |
+| Generated cold CLI accidentally imports a producer-only YAML dependency | Separate packet readers/checkers from the producer/installer module. The generated CLI external import inventory is exactly `node-or-bun`, `node-or-bun/node` and `esbuild` |
+| Nested packet identity was checked after dependency installation | Compare the captured project facts before copying or installing, then verify finite packet membership and unchanged lock bytes |
+| Root-owned qualification imports back into the fixture create a package cycle | Keep the three qualification/facade sources inside the existing fixture package, retain the producer/profile helpers in the repository test boundary, and approve only the fixture's existing planner public root. The emitted cold packet bytes are unchanged; no root LMU dependency, package-cycle permission or source exclusion is added |
+| Reconstructing a stored generation can reuse a marker left after orderly file close | The optional PostgreSQL recipe now requires fresh scratch before constructing each new session's ports, while retaining the stored identities. Actual LMU 0.4 attachment reconstructs its stored candidate, and the Review finalizer closes but does not unlink its exclusively created marker. Old owned resources and cleanup debts remain authoritative; this documentation correction does not claim an executed PostgreSQL restart campaign |
+
+The native correction follows the actual Effect 4.1.4 build-failure path:
+the failed Layer closes its child scope before the later outer runtime disposal.
+That later disposal can succeed after the original file finalizer failed.
+The earlier bridge therefore lost information. The fix retains ownership at
+that existing seam; it does not patch Effect or LMU, infer custody from counters,
+retry the native close, or add a general resource-tracking subsystem. Successful
+file cleanup includes the real permit release, and independent disposal errors
+remain separate debts. Raw graph callers preserve their thrown-finalizer
+behavior when no preparation captures the report.
+
+### Execution ledger
+
+| Step | Evidence and limits |
+| --- | --- |
+| P0: plan critique | Three independent audits and a revised plan preceded tracked implementation. The basis/head publication race, capture ordering and separate cohort roots were corrected before dependent source work |
+| P1: ordinary type contracts | Core 28/28 and Node artifact 15/15 tests passed; five strict installed core consumers and installed artifact declarations passed with TypeScript 7.0.2 and `skipLibCheck: false`. Existing explicit generic callers and incompatible type refusals remain |
+| P2: initial integrated source | Source `cfaa909eda442cf7f886ea0d253e9a4c78bf94e2` reached the new actual signed project in hosted package qualification after the retained author/composed/aggregate/restart scenarios. The new failed-initial-cleanup assertion rejected the false complete report. This run is a failure and supplies no admissible conformance proof |
+| P3: corrected native outcome | Source `d28ea1833acdcb8fc67d3c10b4d3fd87de5583a0` passed a focused genuine signed campaign using its previously cold-installed exact cohort and strict public declarations. All normal selection, held-A/new-B, configuration-only, stale-publication, receiver-revocation, installation-isolation and removal assertions passed. The unchanged initial-close control observed incomplete cleanup, one original close attempt, the retained descriptor and retained permit; physical test teardown did not change that outcome |
+| P3a: independent native discriminators and source review | All four real-file/Effect combinations passed: failed/ready preparation with successful/failed original cleanup. Successful cleanup reports zero debts; failed cleanup reports exactly one original debt, one attempt and the retained permit. Clearing observations or replacing the later file-close method cannot change the captured result. The borrowed descriptor stays open. Independent complete-diff/guide review and focused custody review found no remaining material issue within the literal profile; technical agent review is not human GitHub APPROVED |
+| P4: retained environment failures | A local complete author-kit attempt hit the unchanged old composed-process deadline during execution contention. A later cold installation was killed by the environment. Docs structural/quality checks and 8/9 contract tests passed, but one disposable authoring test reached its unchanged deadline. These attempts remain failures; no timeout, assertion, required check or permission boundary was weakened |
+| P4a: complete source ownership | The mandatory changed-work gate first found omitted source classifications, then the actual cross-package cycle. Source `a21e3f86148818f05498fd813e59c5f24f1e4b37` relocates only qualification ownership and updates the explicit producer path. Independent review approved the directional boundary; the actual Foundation source-dependency and full policy checks report zero diagnostics. Comparing the generated facade and unchanged harness confirms identical cold qualification bytes |
+| P5: complete hosted source | Source `a21e3f86148818f05498fd813e59c5f24f1e4b37` passed [push run `49040243337`](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49040243337), attempt 1. Package job `150844661292` passed the actual installed core, Node/Chromium planner, signed GM/LMU/author/source-kit and finite native Wasm campaigns. The retained Node 24 campaign and cross-runtime archive comparison passed. Collector `150847168522` emitted all five genuine references for proof steps 23–27; every proof matches the independently recomputed 379-file source digest `61481437572fe85882a2d6518f9b1aa3ab94e11d3def686cef1ba3ec3583e23b` and its own conformance fingerprint |
+| P5a: documentation and final source review | Hosted ordinary Docs job `150844768357` passed all 9 tests, including the locally timed-out authoring case. This does not retroactively turn that local failure into success. The separate trusted Docs controller moved during its run and correctly required a fresh snapshot. Complete independent source review of `a21e3f8` found no material omission; source movement and metadata delivery still require their own gates |
+| P6: admission and protected delivery | The metadata-only follow-through copies the five actual collector references and source revision and updates only corresponding conformance/artifact fingerprints. Source identities, policy scope, workflow identity and required checks remain unchanged. The separate authenticated final-head admission, final checks, protected merge and resulting-main outcomes are tracked in [PR #96](https://github.com/agent-teams-ai/extension-foundation/pull/96); technical agent approval is not human GitHub APPROVED |
+| P7: PostgreSQL recipe correction | Independent review after PR #96 verified the retained-marker omission above. [PR #98](https://github.com/agent-teams-ai/extension-foundation/pull/98) adds the fresh-scratch precondition without runtime changes. Its shipped README is a selected source input, so source `27c744b160fda6542213602555ddb145cef74add` passed a fresh complete [push campaign `49044559848`](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49044559848), attempt 1, with all five genuine collector references. The independent 379-file source digest is `b632667a04b417892956f32754aba52e7b903d271f941bf6bf6c8745c97af011`; the library archive digests remain unchanged. Final admission and delivery outcomes are tracked in PR #98; this proves the corrected source kit, not PostgreSQL restart behavior |
+
+## Contract-first adoption review, 2026-12-14
+
+**Owner priority:** before mass greenfield module/plugin authoring, settle the
+developer-facing contracts and integration experience. Breaking changes are
+allowed before adoption when a concrete benefit is demonstrated and the
+affected owners, consumers and migration are identified. Ordinary trusted
+TypeScript and explicit extension points are the primary profile. Additional
+Wasm/Extism execution, hostile-code containment, catalog service and very
+large catalog capacity are not current priorities. Preserve their existing
+evidence and boundary design; do not widen their claims or turn them into
+adoption prerequisites. Browser and Desktop remain important where author
+contracts or portable application behavior differ, not as a reason to invent
+another loader. This is a proposed contract review successor, not a new
+accepted public SPI, a production Host admission or permission to edit the
+other owners' source. The owner permits the useful breaking correction,
+not speculative rewrites.
+
+### Baseline and confirmed findings
+
+- EF main `c581208a70f3983e15621591784f5ad637648ab0`: #107 and its four
+  resulting-main campaigns passed. GM main
+  `f2810bdea9f98e6896313cfe105f8a5653654067`, LMU main
+  `52f3f7f323575d3974137f156b23b34e5d63bfde`. LMU 0.5.0's
+  [release](https://github.com/agent-teams-ai/live-module-updates/actions/runs/49307751613)
+  succeeded at this observation. Verify its actual registry receipt before
+  rebasing the prepared EF #108 browser consumer. GM #289–#292 are existing
+  owner lanes; do not duplicate their diagnostics/resource/observation/CI work.
+  EF #97 owns ordinary 0.1.0 publication and API baselines. Orchestrator #174
+  is a separate product-owned admission candidate, not a test substitute.
+- The existing heterogeneous matcher overload improves inference, but its
+  result erases the relation between exact tuple and payload. The actual
+  editable project re-runs Review/Quota predicates after successful admission.
+  Against the retained installed core archive
+  `ad682d9b96cab2690ea988d59396f10bcfde41cdeb30352a8d9a46a668ade87c`,
+  strict TS 5.8.3 reports TS2339 twice after ordinary exact point/contract
+  selection. A bounded type-only correction plus one projection removes
+  that repeated validation without adding a registry or changing the carrier.
+- The selected payload is deeply frozen at runtime, but an owner predicate
+  may name a mutable nested payload type. Strict compilation accepts
+  `payload.nested.names.push("mutate")`; actual retained code throws
+  TypeError. Treat this as a separate contract defect, not a sandbox issue.
+  Decide the selected-payload readonly type with migration of real callers;
+  do not change author-owned input data merely because accepted snapshots
+  must be immutable.
+- Two malformed, separately named contributions return the same
+  `invalid-contribution-payload` refusal without identity. The existing
+  reason union is useful but insufficient for debugging many independent
+  authors. Add bounded data-only attribution after the decoder knows a safe
+  identity; preserve the reason and never expose raw payload or thrown errors.
+- Local candidate checks: exact original point-contracts Git blob
+  `986d92368737f55bbc07f2b8900f4e2356cdf7ce`, matcher
+  `b8b11a38be845289c3f098d3502e25f2a6fb2129`; the modified source compiled
+  against actual retained declarations on TS 5.8.3. Ten runtime observations
+  and seven expected type errors passed: exact five-coordinate projection,
+  revision/operation separation, retained row/order, frozen list, no validator
+  replay, empty unmatched projection and conservative erased/widened types.
+  The test uses Node 22.16.0 outside the supported runtime cohort. This is
+  discriminating local evidence, not the mandatory installed TS 7.0.2
+  Node 24/26 and Chromium campaigns.
+
+### Selected direction and rejected alternatives
+
+Keep one semantic contract owner per capability. Pure author contracts have
+no infrastructure dependency. GM describes typed provides/slots and composes
+a selected graph; EF checks inert contribution/artifact/compatibility facts;
+LMU retains the chosen generation, original work and receipts. Actual Host
+owns state, configuration, effects and authorization. Do not unify these
+different revisions by giving them the same version or one global context.
+
+The initial correction retains `matchPointContributions` and its existing
+wire/data results, derives correlated selected types from literal owner
+tuples, and adds `contributionsForBinding` as a pure projection of already
+admitted rows. An explicit broad generic continues to work. Filtering raw
+unknown data never grants a concrete type; exact support still comes from
+the matcher, and selection is not authorization. Reject a new global
+registry, a duplicate validator per point, a flat duplicated wire identity,
+and a result method backed by hidden mutable global state. A separate
+owner-identity handle is unnecessary for this observed type problem:
+the projection narrows only the input union, not from the requested
+validator's claimed return type. Preserve required counts and the explicit
+owner semantics in the actual consumer.
+
+Existing operation design and CMS remain authoritative. For a new plugin
+that uses an existing point, the extension author should edit only its own
+implementation, declarations, tests and package. The consuming owner selects
+it through configuration. Adding a new point requires a deliberate change
+in that feature's owner, not in every sibling or in EF/GM/LMU. Adding a
+new provider for an existing GM slot may require an explicit group or
+binding change at the composition root; do not promise discovery by magic.
+The small amount of declarative glue is necessary to preserve control.
+
+Primary comparisons revisited on 2026-12-14: [Backstage extension points](https://backstage.io/docs/backend-system/architecture/extension-points/)
+favor narrow typed points in separate contract-bearing packages; reuse
+this separation, not its startup-only lifecycle. [Backstage modules](https://backstage.io/docs/next/backend-system/architecture/modules/)
+have a deliberately bounded registration phase; our live generation must
+retain its different lifetime. [VS Code proposed API](https://code.visualstudio.com/api/advanced-topics/using-proposed-api)
+demonstrates keeping experimental author surfaces outside stable support;
+do not publish unstable semantics as promised stable SPI. [OSGi role-aware
+versioning](https://docs.osgi.org/whitepaper/semantic-versioning/040-semantic-versions.html)
+distinguishes caller and provider evolution; keep our existing exact GM
+revision policy rather than transplanting Java ranges. [Pluggy hooks](https://pluggy.readthedocs.io/en/stable/)
+distinguish call aggregation and wrapping; our explicit ordering and
+same-generation continuation rules remain stronger than registration order.
+These are comparative design evidence, not dependencies or proof of our
+implementation.
+
+### Fifty-point critical review ledger
+
+Each numbered row is a separate review question and observable acceptance or
+revisit trigger. **Retain** means the inspected contract already establishes
+the stated boundary, not that every future application is qualified.
+**Fix** means a demonstrated issue or specific required correction.
+**Probe** means require a falsifying installed observation before changing
+an interface. **Defer** means not necessary for this pre-adoption profile.
+These are fifty structured review checkpoints, not fifty independent agents
+or fifty completed native executions.
+
+| ID | Review axis and current disposition | Falsifier or next exit |
+| --- | --- | --- |
+| 01 | Retain: pure semantic port has one feature owner | An independent author compiles using only its contract, with no Host, EF or GM runtime import. |
+| 02 | Retain: GM composition, EF artifact admission, LMU lifecycle stay separate | Refuse any proposed second graph compiler, registry, permission store or lifecycle engine. |
+| 03 | Retain: a capability is not a plugin category | Add a new owner-defined point with no change to a neutral category enum or shared union. |
+| 04 | Retain: feature/sub-feature boundaries and explicit republication in CMS | Add a sibling consuming only the visible contract; a private sub-feature import and dependency cycle must refuse. |
+| 05 | Probe: small reusable modules versus separate deployable packages | Compare ordinary internal feature and independently distributed contract/implementation; split only a real version/ownership boundary. |
+| 06 | Fix: heterogeneous matcher loses the binding-to-payload relation | Initial source candidate projects literal exact bindings without a cast or revalidation; widened/erased input stays uncertain. |
+| 07 | Fix: selected metadata type can allow mutation of frozen nested values | Positive immutable consumption and negative array/record mutation compile checks; explicit copy for a caller needing editable data. |
+| 08 | Retain: receiver-free synchronous owner predicates | Ordinary closures and bound methods pass; promise, non-boolean return, wrong receiver and malformed carrier refuse. |
+| 09 | Probe: exact owner tuple versus literal author declarations | Independently declare two payload revisions and two operations for one point; no inferred conversion or central type union. |
+| 10 | Fix: reason-only refusal lacks safe contribution attribution | Two invalid named entries get distinguishable bounded coordinates; malformed input has no unsafe echo; original reason retained. |
+| 11 | Retain: GM contract descriptors and exact revision tokens | Wrong slot revision refuses before a factory effect; do not derive a GM revision from an EF payload revision. |
+| 12 | Retain: independently derived feature maps and separate interface bases | Duplicate incompatible capability IDs fail the existing CMS/type rules; one new feature does not edit all maps. |
+| 13 | Probe: builder ergonomics for ordinary functions and modules | Implement a small pure feature and a second provider; count boilerplate and required edits; no hand-written wire tokens or global container. |
+| 14 | Probe: composition diagnostics at scale, coordinate GM #289 | Real missing/ambiguous/cyclic slot failures name the affected owner and binding with safe actionable context. |
+| 15 | Probe: native resource scope before construction, coordinate GM #290 | A declared required scope without actual owner refuses before acquisition; ordinary resource-free factories stay ordinary. |
+| 16 | Retain: Configure is inert preparation, not runtime registration | Same artifact with new effective configuration yields a new admitted identity; stale basis refuses before publication. |
+| 17 | Retain: Add cardinality, order and conflict are point-owned | Add two independent providers and remove one; explicit same-key/ambiguous-order refusal and sibling preservation. |
+| 18 | Probe: Observe must not alter or hold the foreground result | Qualify the selected bounded delivery, error, ordering, disposal and optional omission using the observation owner, including GM #291. |
+| 19 | Retain: Decorate uses an explicit same-generation suffix | Hold old call during replacement; next executes in its old chain, cannot escape/reenter by accident; declared short circuit only. |
+| 20 | Retain: Replace selects one permitted provider, not arbitrary replacement | Multiple replacements or wrong contract refuse; protected invariants and authorization are outside replaceable points. |
+| 21 | Retain: artifact, install, point, contract and generation identities differ | Same name/new digest and same artifact/new configuration remain distinct; no identity derived from a mutable tag. |
+| 22 | Retain: owner-specific required/optional semantics | Optional absence is observable; malformed known payload, wrong operation or authority denial cannot disappear as optional omission. |
+| 23 | Probe: owner-local identity mapping should not be repeated glue | Compare two real adapters: derive metadata/descriptor coordinates only where one owner meaning is identical; explicit checks for independent axes. |
+| 24 | Retain: signed artifact requirements do not become callable GM slots | One inert dependency shared by two plugins; exact closure verified, no transitive capability or permission inference. |
+| 25 | Probe: large project with many extension points | Partition admission by actual artifact/point owners; existing 64-binding batch refuses oversize; no global all-project registry or silently changed limits. |
+| 26 | Retain: stable caller facade versus generation-bound provider | Held A and useful B use their own captured inputs, resources and continuation; new callers see B. |
+| 27 | Retain: business errors, infrastructure failure and refusal are separate | Typed owner outcomes survive ordinary call; unknown commit is reconciled with original receipt, not blind retry. |
+| 28 | Probe: ordinary finite invocation and cancellation ergonomics | Author needs only a narrow meaningful cancellation port when required; actual work settlement and release remain distinct from a request to cancel. |
+| 29 | Retain: publication authority and effect authority are separate | Selection and a valid signature do not grant access; current protected receiver denies stale effect, including held A. |
+| 30 | Probe: nested data, borrowed handle and escaped work types | Demonstrate a real owned DTO and borrowed adapter; no blanket clone, global task owner or implicit iterator/stream ownership. |
+| 31 | Retain: state custody is product-owned | Remove/disable/restart preserves borrowed data; user data deletion needs a separate explicit owner operation. |
+| 32 | Probe: state schema evolution and rollback compatibility | One old retained caller and a new provider exercise distinct schema views; incompatible migration refuses, no silent reset or generic migration engine. |
+| 33 | Probe: UI extension point shape before frontend adoption | Owner-specific render intent/command/state contract works in two adapters; no React/Electron/DOM types in the pure semantic root. |
+| 34 | Probe: subscriptions, UI focus and lifecycle | Mount/unmount and A-to-B teardown on a real selected renderer; scope owns listeners; no promise that all editor/IME continuity is automatic. |
+| 35 | Defer: hostile-code containment, extra Wasm ABI and full browser executable loader | Preserve existing trust limitations and finite qualification; do not hold ordinary trusted TypeScript authoring for these profiles. |
+| 36 | Retain: separate role-aware package/API, semantic and wire revisions | Old callers, old implementations and new callers compile and execute independently where support is promised. |
+| 37 | Fix: coordinate the public API baseline with EF #97 | Actual installed declaration extraction and genuine version/migration classification before adopting any new author surface. Do not alter the release branch here. |
+| 38 | Probe: legacy schema-1 matcher versus canonical schema-2 authoring | Keep historical reader tests; measure actual usage before removal. Do not advertise two competing default author paths. |
+| 39 | Probe: explicit supported revision windows and migrations | Same tuple identity must never silently change meaning; old signed bytes and old source are different tests. |
+| 40 | Retain: exact archive and toolchain evidence | Node 24/26, TS 7.0.2 NodeNext and Bundler, and applicable portable browser paths use public roots, exact bytes and no checkout fallback. |
+| 41 | Probe: cold independent authoring | Use existing source-hidden author kit and a second unrelated semantic feature; no internal Host import, test global or manual type cast. |
+| 42 | Probe: new greenfield module plus plugin author workflow | Start from a clean project and add a new extension point/provider, then modify, test and update; record actual changed files and commands. |
+| 43 | Probe: diagnostic quality and IDE use | Deliberate wrong tuple, missing dependency, invalid payload and incompatible revision should be understandable without reading library internals. |
+| 44 | Probe: scaffold and copy-paste cost | Compare existing Foundation/CMS templates and examples before writing generator code; use existing scaffold owner. No mandatory new SDK package. |
+| 45 | Probe: developer productivity metrics | Count authored glue, edit locations, compiler errors and commands; independently measure human first-use only if actually run, not from CI duration. |
+| 46 | Probe: 10/100/1,000 compile-time module census | Use exact supported compiler and measured bounded graph shapes; record cold/warm time and peak memory, not a claim of production catalog capacity. |
+| 47 | Retain: existing bounded planner and resolver ownership | Keep exact plan, conflict/refusal and budget controls; larger catalog service is deferred unless a concrete author contract requires it. |
+| 48 | Probe: cross-target author surface and EF #108 | Use actual released LMU browser adapter and EF/GM composition; no new storage API. Finish browser join after contract-source rebase. |
+| 49 | Retain: release and review gates | Keep all exact-head checks, admission, public API and review gates; prove on resulting main. No bypass or false independent approval. |
+| 50 | Fix: pre-adoption acceptance must be observable rather than percentage-based | A small real-world-shaped feature is extended by independent authors through Add, Observe, Decorate and Replace; ordinary project code, pure contracts, lifecycle and compatibility all pass the applicable installed gates. |
+
+### Delivery plan and acceptance boundaries
+
+The current assignment selects the first narrow correction, not a new
+platform. Follow-up corrections are proposals with discriminating acceptance;
+do not silently widen scope or preempt the other owners.
+
+| Batch | Owner and change | Handwritten production / qualification LOC | Complexity / target reliability / confidence |
+| --- | --- | --- | --- |
+| C1 | EF typed binding projection; update real editable consumer, existing packed point/revision corpus and author guide | 35–65 / 70–130 | 4 / 9 / 8 |
+| C2 | EF selected metadata readonly contract and bounded refusal attribution; first settle exact result shape and affected callers | 50–150 / 100–250 | 5 / 9 / 7 |
+| C3 | EF/GM/LMU owner-local contract and identity mapping audit, explicit operation/lifetime rules; extract only demonstrated repeated semantics | 0–150 / 100–300 | 6 / 9 / 6 |
+| C4 | Existing source-hidden author/project fixtures: two independent features, all four operations, new project ergonomics, compile growth and negative tests | 0–120 / 300–650 | 6 / 9 / 6 |
+| C5 | Release owner and Foundation API gate: role matrix, retained compiled author and migration; coordinate #97, exact GM/LMU cohort and #108 | 0–100 / 100–300 | 5 / 9 / 6 |
+
+Ranges are incremental estimates, not quotas or time guarantees, and exclude
+already delivered lifecycle, release and real product work. Do not add all
+estimates to old R1–R6 or P0/P1 plans. C1 should be one coherent source
+change; review the code and actual package evidence before proceeding. C2
+can be coordinated with C1 if evidence warrants one combined qualification,
+not by removing tests.
+
+C2 candidate: keep the author DTO unchanged and map only selected metadata
+to recursively readonly types, preserving primitive and tuple identity. The
+schema-1 selected type receives the same correction because it already exposes
+a recursively frozen snapshot; its failure carrier stays unchanged. For
+schema-2, entry-specific refusals include frozen, validated identity coordinates
+only. Batch-level refusals retain the original reason-only shape. The installed
+type fixture covers mutable author data, nested arrays, tuples, explicit generic
+callers and diagnostic discrimination; runtime fixtures check distinct entry
+identities and malformed-input omission. The local type model passed strict
+TypeScript 5.8.3; this is not the supported installed compiler or source gate.
+The initial hosted run identified a generic TEST transport adapter still
+claiming mutable payloads and a test using computed property access. The
+adapter now derives its selected and refusal types from the core decision;
+its independent transport bounds and omission shape remain unchanged. The
+existing source-safety gate is unchanged.
+
+Other owners retain their own PRs; share concrete findings, not extra
+mechanisms. Coordinate release #97 before baseline
+publication, and rebase the prepared browser batch only after this API
+choice, preserving its existing actual runtime assertions.
+
+**Go/no-go before bulk authoring:** source-independent strict installed
+examples demonstrate that ordinary module and plugin authors can use the
+pure owner contracts, add a provider without changing the foundation or
+unrelated features, and select it explicitly without a shared payload union,
+unsafe cast, repeated validator or giant registration context. Every
+compatibility, cardinality, effect, lifetime and state promise has a named
+owner and negative control. Review API changes against old callers and
+implementations; only demonstrated breaking improvements justify migration.
+Record the exact author surface and supported cohort before greenfield
+product adoption. This is the baseline for trusted TypeScript projects,
+not permission to declare stable public SPI or complete additional runtime
+profiles. Preserve the existing release and admission procedures.

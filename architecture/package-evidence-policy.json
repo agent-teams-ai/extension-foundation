@@ -6,7 +6,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:d3956de53f257d8802973891c44b244787b6fef57220df6a33b093f43306ab3c",
+      "workflowSha256": "sha256:af3bc8d2e02e4cbc4b82285441b9c439e8d3670d5c204b8e91efee98a257abb5",
       "jobName": "package-conformance",
       "stepName": "Core conformance proof",
       "allowedEvents": [
@@ -15,9 +15,9 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.headline-and-quota",
       "implementationId": "extension.core.contributions",
-      "conformanceSha256": "sha256:a446eb849f1fb4d58e3d967b134961a02a9f70a11aaffffb3ea2cb515fb0323a",
+      "conformanceSha256": "sha256:0dba7f70fa79764e55a5a1294227eb38c257762ef20334c31f7b1b67ba24a4dd",
       "artifactName": "extension-foundation-core-0.0.0.tgz",
-      "artifactSha256": "sha256:056af8f5c1fb85b99802fe8e9e2d1c663001e70cdd24e1d423a48ba3eccc7665",
+      "artifactSha256": "sha256:43d3740f37d3db3577868ba7bf29b17778a303664494f82bf5c9fc946344e3dd",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
@@ -41,7 +41,8 @@
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
           "fixtures/composed-review-consumer",
-          "fixtures/extism-native-profile"
+          "fixtures/extism-native-profile",
+          "fixtures/packaged-browser"
         ],
         "files": [
           "LICENSE",
@@ -93,7 +94,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:d3956de53f257d8802973891c44b244787b6fef57220df6a33b093f43306ab3c",
+      "workflowSha256": "sha256:af3bc8d2e02e4cbc4b82285441b9c439e8d3670d5c204b8e91efee98a257abb5",
       "jobName": "package-conformance",
       "stepName": "Artifact conformance proof",
       "allowedEvents": [
@@ -102,9 +103,9 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.signed-artifact-host",
       "implementationId": "extension.node-artifact.verified-artifact",
-      "conformanceSha256": "sha256:ba89aea562c66772d487c4641fd3b9b921b5f346a5c472d07386ee413e2f81b3",
+      "conformanceSha256": "sha256:fc7cb52ea2e253086f8a0bcb01a16df4d0aec9e8de95b09f5e373d10d77cf1d3",
       "artifactName": "extension-foundation-node-artifact-0.0.0.tgz",
-      "artifactSha256": "sha256:25607419e2d65cc23b2c825999446a4385b86199eb90559e8c4c84eceec5d5a1",
+      "artifactSha256": "sha256:3de069fa70c01ff701ef79ab85719e0722b9394b0f233303c4f8fe4ef77e49e3",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
@@ -128,7 +129,8 @@
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
           "fixtures/composed-review-consumer",
-          "fixtures/extism-native-profile"
+          "fixtures/extism-native-profile",
+          "fixtures/packaged-browser"
         ],
         "files": [
           "LICENSE",
@@ -180,7 +182,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:d3956de53f257d8802973891c44b244787b6fef57220df6a33b093f43306ab3c",
+      "workflowSha256": "sha256:af3bc8d2e02e4cbc4b82285441b9c439e8d3670d5c204b8e91efee98a257abb5",
       "jobName": "package-conformance",
       "stepName": "Catalog conformance proof",
       "allowedEvents": [
@@ -189,7 +191,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.portable-catalog",
       "implementationId": "extension.catalog.catalog-resolution",
-      "conformanceSha256": "sha256:ab5c0840c3a557f8108cec8ad17c4921ab3cbed8de370c69055514a926eebae5",
+      "conformanceSha256": "sha256:6d11e226e73fc4b74993d380e99427ea03c64917cf2612a380a1662d808b4611",
       "artifactName": "extension-foundation-catalog-0.0.0.tgz",
       "artifactSha256": "sha256:1e8a7c555f9b8a6c10a1faab25f5043da79d6306bfd0719edd25027b8d0b4d5a",
       "sourceInputs": {
@@ -215,7 +217,8 @@
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
           "fixtures/composed-review-consumer",
-          "fixtures/extism-native-profile"
+          "fixtures/extism-native-profile",
+          "fixtures/packaged-browser"
         ],
         "files": [
           "LICENSE",
@@ -267,7 +270,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:d3956de53f257d8802973891c44b244787b6fef57220df6a33b093f43306ab3c",
+      "workflowSha256": "sha256:af3bc8d2e02e4cbc4b82285441b9c439e8d3670d5c204b8e91efee98a257abb5",
       "jobName": "package-conformance",
       "stepName": "Node catalog conformance proof",
       "allowedEvents": [
@@ -276,7 +279,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.strict-tuf-catalog",
       "implementationId": "extension.node-catalog.verified-catalog",
-      "conformanceSha256": "sha256:5c1466f9b0f5045e781b9d75d89156e41946530737edb412d110a0ff2a8ab859",
+      "conformanceSha256": "sha256:94c5a706ccf16ced774ae3635adbae1ab7f2319b1508c5eec3f6cf1c6553a56b",
       "artifactName": "extension-foundation-node-catalog-0.0.0.tgz",
       "artifactSha256": "sha256:299e1cc38a0fab11a7474359c71bc2a7362c091e8fd95f031794b13c95f456a1",
       "sourceInputs": {
@@ -302,7 +305,8 @@
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
           "fixtures/composed-review-consumer",
-          "fixtures/extism-native-profile"
+          "fixtures/extism-native-profile",
+          "fixtures/packaged-browser"
         ],
         "files": [
           "LICENSE",
@@ -354,7 +358,7 @@
       "repository": "agent-teams-ai/extension-foundation",
       "repositoryId": 1333298097,
       "workflowPath": ".github/workflows/package-conformance.yml",
-      "workflowSha256": "sha256:d3956de53f257d8802973891c44b244787b6fef57220df6a33b093f43306ab3c",
+      "workflowSha256": "sha256:af3bc8d2e02e4cbc4b82285441b9c439e8d3670d5c204b8e91efee98a257abb5",
       "jobName": "package-conformance",
       "stepName": "Planner conformance proof",
       "allowedEvents": [
@@ -363,7 +367,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.node-chromium-artifact-planner",
       "implementationId": "extension.artifact-planner.artifact-planning",
-      "conformanceSha256": "sha256:6644f3610642cdd08c1c7f0d2a398093d09df5208f01e2331b7625e77e882ce6",
+      "conformanceSha256": "sha256:82e2927d83174f6ce1b4567e8153947daddb42a91ce753958f1bc25cb3518a97",
       "artifactName": "extension-foundation-artifact-planner-0.0.0.tgz",
       "artifactSha256": "sha256:ad541f9e4ddb10b770a7c2ead761faf56f8cf44f6990d8a8ae4609f27f0728d6",
       "sourceInputs": {
@@ -389,7 +393,8 @@
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
           "fixtures/composed-review-consumer",
-          "fixtures/extism-native-profile"
+          "fixtures/extism-native-profile",
+          "fixtures/packaged-browser"
         ],
         "files": [
           "LICENSE",

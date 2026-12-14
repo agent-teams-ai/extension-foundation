@@ -6,6 +6,7 @@ import { build } from "esbuild";
 import { installCatalogConsumer } from "../catalog/install-consumer.ts";
 import { adapterName, contractName, pack, writeProject, type Pnpm } from "./author-project.ts";
 import { runFile, sha256 } from "./native-tools.ts";
+import { copyProjectKit, type ProjectKit } from "./project-packet.ts";
 import { qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 import { authoringHostFile, authoringHostName, authoringKitFile, authoringKitFiles, authoringFixturePeers, authoringFoundationPeers, authoringKitProfile, authoringRegistryPeers,
   type AuthoringKitArchive, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
@@ -16,6 +17,7 @@ export async function createAuthoringKit(input: {
   readonly coreArchive: string; readonly artifactArchive: string; readonly contractArchive: string;
   readonly adapterArchive: string; readonly referenceAuthorArchive: string; readonly declarations: Uint8Array;
   readonly composedHost: string; readonly lmuArchive: string;
+  readonly project: ProjectKit;
 }) {
   const { repository, temporary, pnpm } = input;
   const kit = join(temporary, "review-authoring-kit");
@@ -91,16 +93,17 @@ export async function createAuthoringKit(input: {
   assert.ok(guideStart >= 0, "The kit must retain its owning author guide");
   const followingGuide = guide.slice(guideStart).search(/\n#{1,3} /u);
   await writeFile(join(kit, "README.md"), guide.slice(guideStart, followingGuide < 0 ? undefined : guideStart + followingGuide).trim() + "\n");
+  await copyProjectKit(input.project, join(kit, "project"));
   const files = Object.fromEntries(await Promise.all(authoringKitFiles.map(async name => [name, sha256(await readFile(join(kit, name)))]))) as AuthoringKitManifest["files"];
   const facts: AuthoringKitManifest = { profile: authoringKitProfile, archives: archiveFacts,
     referenceAuthor: { file: basename(input.referenceAuthorArchive), digest: sha256(await readFile(input.referenceAuthorArchive)) },
-    declarations: sha256(input.declarations), files, toolchain: { node: process.version, pnpm: rootManifest.packageManager,
+    declarations: sha256(input.declarations), files, project: input.project.facts, toolchain: { node: process.version, pnpm: rootManifest.packageManager,
       typescript: await versionOf("typescript"), esbuild: await versionOf("esbuild") } };
   await writeFile(join(kit, "kit.json"), JSON.stringify(facts, null, 2));
   const archive = join(temporary, authoringKitFile);
   await runFile("tar", ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "-czf", archive,
     "-C", kit, "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "review-author.mjs", "run-host.mjs",
-    "install-native-tools.mjs", "kit.json", "contributions.json", "archives", "starter", "README.md", "LICENSE"], { timeout: 30_000 });
+    "install-native-tools.mjs", "kit.json", "contributions.json", "archives", "starter", "project", "README.md", "LICENSE"], { timeout: 30_000 });
   return { archive, digest: sha256(await readFile(archive)), hostArchive: archiveFacts[authoringHostName]!,
     manifest: sha256(await readFile(join(kit, "kit.json"))), lock: sha256(await readFile(join(kit, "pnpm-lock.yaml"))),
     toolchain: facts.toolchain };

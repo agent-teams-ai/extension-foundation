@@ -1,28 +1,30 @@
 import {
   matchPointContributions,
   type OwnerExtensionPoint,
-  type PointCompatibilityFailure,
+  type PointCompatibilityRefusal,
+  type SelectedPointContribution,
 } from "@extension-foundation/core";
-import type { CandidateEnvelope } from "./candidate-envelope-v2-contract.js";
 export type { CandidateEnvelope, CandidateOperation } from "./candidate-envelope-v2-contract.js";
 
 /** TEST-only transport adapter; the ordinary core owns metadata admission. */
 export type FixturePoint<Payload> = OwnerExtensionPoint<Payload>;
-type Failure = PointCompatibilityFailure | "invalid-json" | "encoded-byte-limit";
+type TransportFailure = "invalid-json" | "encoded-byte-limit";
 export interface CandidateOmission {
   readonly id: string;
   readonly reason: "unknown-point" | "unsupported-point-revision" |
     "unknown-contract" | "unsupported-revision";
 }
 export type CandidateDecision<Payload> =
-  | { readonly ok: false; readonly reason: Failure }
-  | { readonly ok: true; readonly selected: readonly CandidateEnvelope<Payload>[];
+  | { readonly ok: false; readonly reason: TransportFailure; readonly contribution?: never }
+  | PointCompatibilityRefusal
+  | { readonly ok: true;
+      readonly selected: readonly SelectedPointContribution<Payload>[];
       readonly omitted: readonly CandidateOmission[] };
 
 // This TEST Host bounds its transport independently of the core metadata budget.
 // A production decoder owns its admitted byte limit; this is not a public cap.
 export const fixtureEncodedByteLimit = 65_536;
-const refuse = (reason: Failure): CandidateDecision<never> => Object.freeze({ ok: false, reason });
+const refuse = (reason: TransportFailure): CandidateDecision<never> => Object.freeze({ ok: false, reason });
 
 /**
  * Decode bounded JSON, then use the installed core's exact point/operation/
@@ -42,7 +44,7 @@ export function qualifyCandidate<Payload>(
   let decoded: unknown;
   try { decoded = JSON.parse(encoded); }
   catch { return refuse("invalid-json"); }
-  const matched = matchPointContributions(decoded, points);
+  const matched = matchPointContributions<Payload>(decoded, points);
   if (!matched.ok) return matched;
   return Object.freeze({ ok: true, selected: matched.selected,
     omitted: Object.freeze(matched.omitted.map(({ id, reason }) => Object.freeze({ id, reason }))) });

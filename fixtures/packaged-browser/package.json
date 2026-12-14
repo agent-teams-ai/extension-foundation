@@ -1,0 +1,16 @@
+{
+  "name": "@ef-qualification/durable-browser-consumer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Private source declaration for the independently installed browser TEST consumer; the qualification materializes verified archives, not registry coordinates for private fixtures.",
+  "dependencies": {
+    "@extension-foundation/core": "workspace:*",
+    "live-module-updates": "0.5.0",
+    "@get-modular/core": "0.8.0",
+    "@get-modular/assembly": "0.8.0",
+    "@get-modular/resources": "0.2.2",
+    "@fixture/portable-document": "0.0.0",
+    "@fixture/portable-document-gm": "0.0.0"
+  }
+}

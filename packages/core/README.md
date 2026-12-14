@@ -211,6 +211,79 @@ The [installed point consumer](../../tests/fixtures/packaged-core/point-consumer
 compiles all four operations against the packed public root and checks
 whole-candidate refusal before owner predicates.
 
+### Typed selection without a project-wide payload union
+
+Declare owner points with `as const satisfies OwnerExtensionPoint<Payload>`
+when their exact binding identities are known. Match the entire carrier once
+using the actual owner descriptors; then select the rows for a specific point
+and operation contract:
+
+```ts
+import {
+  contributionsForBinding,
+  matchPointContributions,
+  type OwnerExtensionPoint,
+} from "@extension-foundation/core";
+
+interface Heading { readonly text: string }
+const heading = {
+  id: "document/heading", revision: 1,
+  contracts: [{
+    operation: "add", id: "document/heading-options", revision: 1,
+    validate(value: unknown): value is Heading {
+      return typeof value === "object" && value !== null &&
+        "text" in value && typeof value.text === "string";
+    },
+  }],
+} as const satisfies OwnerExtensionPoint<Heading>;
+
+// raw is decoded metadata; additional points may come from independent owners.
+function headings(raw: unknown) {
+  const admitted = matchPointContributions(raw, [heading]);
+  if (!admitted.ok) throw new Error(admitted.reason);
+  return contributionsForBinding(admitted.selected, heading, heading.contracts[0])
+    .map(entry => entry.payload.text);
+}
+```
+
+The projection compares all five binding coordinates, preserves source order
+and returns a frozen list of the original admitted rows. It does not rerun
+predicates, perform another admission, choose executable providers or grant an
+effect. A missing binding yields an empty list. The operation's owner still
+decides required cardinality and useful behavior. Widening a descriptor or
+erasing a selected list to unknown removes type precision; a later string lookup
+cannot recreate it. The old data-only result and explicit payload generic
+remain supported. The installed point and revision consumers exercise both
+independent owners and different revisions/operations of a single point.
+
+### Authoring against an exact owner binding
+
+Use the owner descriptor to derive the input carrier instead of hand-writing a
+second intersection of payload, operation and revision types. Continuing the
+literal heading descriptor above:
+
+```ts
+import type { PointContributionFor } from "@extension-foundation/core";
+
+const contribution = {
+  schemaVersion: 2,
+  id: "plugin/heading",
+  extensionPoint: { id: heading.id, revision: heading.revision },
+  contract: { id: heading.contracts[0].id, revision: heading.contracts[0].revision },
+  operation: heading.contracts[0].operation,
+  required: true,
+  payload: { text: "Review queue" },
+} satisfies PointContributionFor<typeof heading>;
+```
+
+Copy only the inert reference coordinates, not the descriptor or its validator,
+into the serialized carrier. Authors can use the type through a type-only
+import; their semantic implementation does not need to load EF. The authored
+payload retains its declared mutability. The matcher still validates unknown
+metadata at runtime and returns detached readonly snapshots. A broad or erased
+descriptor cannot provide exact type guarantees, and a statically valid
+contribution does not grant installation or execution authority.
+
 ### Adding an explicitly supported revision
 
 Continue the summary example above. Before the change, the Host accepts only
@@ -287,10 +360,19 @@ requires owner-authored behavior and its own evidence. Treat the exported
 failure reasons as typed metadata outcomes for the selected package artifact;
 they are separate from invocation failures and are not instructions to retry.
 
-A successful result contains `selected` and `omitted`. A failure contains only
-`ok: false` and `reason`. The owner table is captured before validation, and the
+A successful result contains `selected` and `omitted`. A schema-1 failure
+contains only `ok: false` and `reason`. A schema-2 failure also contains
+`contribution` when a single already-decoded entry caused the refusal. This
+frozen attribution carries only `id`, `extensionPoint`, `contract` and
+`operation`. Invalid owner tables, malformed carriers and duplicate identities
+have no single-entry attribution. Payloads and validator exceptions are never
+included. The owner table is captured before validation, and the
 entire carrier is copied and recursively frozen before any owner predicate runs.
 Mutating the original input afterwards cannot change the selected snapshot.
+Selected payload types are recursively readonly, including arrays and tuples,
+without changing the author-owned input DTO. An author who needs an editable
+copy must construct one explicitly; a mutable predicate type does not make the
+accepted snapshot writable.
 Owner predicates may already have run when a later contribution rejects, so
 predicates should validate data rather than perform application effects.
 

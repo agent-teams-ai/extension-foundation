@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { copyFile, lstat, mkdir, opendir, readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, opendir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { build } from "esbuild";
+import { parse } from "yaml";
 import { compile, contractName, installContractOnly, pack, writeProject, type Pnpm } from "./author-project.ts";
 import { AuthoringRefusal } from "./authoring-refusal.ts";
 import { runNativeFile, sha256 } from "./native-tools.ts";
@@ -10,6 +12,78 @@ import { runNativeFile, sha256 } from "./native-tools.ts";
 /** Bounds of this local development profile, not ecosystem or runtime capacity. */
 export const authorSourceLimits = Object.freeze({ files: 32, bytes: 512 * 1024, entries: 256, depth: 8 });
 export const externalAuthorName = "@ef-qualification/external-review-author";
+
+/** A finite opt-in pure-JavaScript cohort already present in the repository lock.
+ * This is not a general dependency trust policy or a plugin sandbox.
+ */
+export const npmAuthorProfile = "strip-ansi-v1" as const;
+const npmAuthorPackages = Object.freeze({
+  "strip-ansi": { version: "7.2.0", integrity: "sha512-yDPMNjp4WyfYBkHnjIRLfca1i6KMyGCtsVgoKe/z1+6vukgaENdgGBZt+ZmKPc4gavvEZ5OgHfHdrazhgNyG7w==" },
+  "ansi-regex": { version: "6.3.0", integrity: "sha512-WpDfL7NO6j7tH88IDBNVdUJxDh9nmCteAVW9dsep846XdwF4naCBK+/tGLX3KJgcpgMRXCFlTM2hKGoK9FsdrQ==" },
+});
+type NpmAuthorPackage = keyof typeof npmAuthorPackages;
+const lockRecord = (value: unknown): Record<string, unknown> => {
+  assert.ok(value !== null && typeof value === "object" && !Array.isArray(value));
+  return value as Record<string, unknown>;
+};
+
+async function installNpmAuthorProfile(pnpm: Pnpm, project: string, contractArchive: string) {
+  // Author sources never supply package scripts, hooks, registry URLs or workspace configuration.
+  await writeFile(join(project, "pnpm-workspace.yaml"), JSON.stringify({ packages: [],
+    overrides: { "ansi-regex": npmAuthorPackages["ansi-regex"].version } }));
+  const common = ["--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"];
+  await pnpm(["install", "--lockfile-only", ...common], project);
+  const lockPath = join(project, "pnpm-lock.yaml");
+  const lockBytes = await readFile(lockPath);
+  assert.ok(lockBytes.length <= 65_536);
+  const lock = lockRecord(parse(lockBytes.toString("utf8")));
+  const packages = lockRecord(lock.packages);
+  const snapshots = lockRecord(lock.snapshots);
+  const contractKeys = Object.keys(packages).filter(key => key.startsWith(contractName + "@file:"));
+  assert.equal(contractKeys.length, 1);
+  const contractKey = contractKeys[0]!;
+  const registryKeys = Object.entries(npmAuthorPackages).map(([name, item]) => name + "@" + item.version);
+  const keys = [contractKey, ...registryKeys].sort();
+  assert.deepEqual(Object.keys(packages).sort(), keys);
+  assert.deepEqual(Object.keys(snapshots).sort(), keys);
+  assert.equal(lockRecord(lockRecord(packages[contractKey]).resolution).integrity,
+    "sha512-" + createHash("sha512").update(await readFile(contractArchive)).digest("base64"));
+  assert.deepEqual(snapshots[contractKey], {});
+  for (const [name, item] of Object.entries(npmAuthorPackages)) {
+    assert.deepEqual(lockRecord(lockRecord(packages[name + "@" + item.version]).resolution), { integrity: item.integrity });
+  }
+  assert.deepEqual(snapshots["strip-ansi@7.2.0"], { dependencies: { "ansi-regex": "6.3.0" } });
+  assert.deepEqual(snapshots["ansi-regex@6.3.0"], {});
+  const direct = lockRecord(lockRecord(lockRecord(lock.importers)["."]).dependencies);
+  assert.deepEqual(Object.keys(direct).sort(), [contractName, "strip-ansi"].sort());
+  assert.equal(lockRecord(direct["strip-ansi"]).version, npmAuthorPackages["strip-ansi"].version);
+  assert.equal(lockRecord(direct[contractName]).version, contractKey.slice(contractName.length + 1));
+  await pnpm(["install", "--frozen-lockfile", ...common], project);
+  assert.deepEqual(await readFile(lockPath), lockBytes);
+
+  const directRoot = await realpath(join(project, "node_modules", "strip-ansi"));
+  const roots = new Map<NpmAuthorPackage, string>([
+    ["strip-ansi", directRoot], ["ansi-regex", await realpath(join(dirname(directRoot), "ansi-regex"))],
+  ]);
+  const notices: string[] = [];
+  const licenses: Record<string, string> = {};
+  for (const [name, root] of roots) {
+    assert.ok(root.startsWith(project + sep));
+    const metadata = lockRecord(JSON.parse(await readFile(join(root, "package.json"), "utf8")));
+    assert.equal(metadata.name, name);
+    assert.equal(metadata.version, npmAuthorPackages[name].version);
+    assert.equal(metadata.license, "MIT");
+    assert.equal(metadata.type, "module");
+    const names = (await readdir(root)).filter(file => /^license(?:\.md|\.txt)?$/iu.test(file));
+    assert.equal(names.length, 1);
+    const notice = await readFile(join(root, names[0]!), "utf8");
+    assert.ok(notice.length > 0 && notice.length <= 16_384 && !notice.includes("*/"));
+    licenses[name] = sha256(Buffer.from(notice));
+    notices.push(name + "@" + npmAuthorPackages[name].version + "\n" + notice);
+  }
+  return { roots, banner: "/*!\n" + notices.join("\n\n") + "\n*/",
+    evidence: { profile: npmAuthorProfile, lock: sha256(lockBytes), packages: npmAuthorPackages, licenses } };
+}
 
 async function selectedCompilerLibraries(compiler: string) {
   const manifestPath = await realpath(resolve(dirname(compiler), "..", "package.json"));
@@ -71,15 +145,20 @@ export async function buildExternalAuthor(input: {
   readonly contractArchive: string;
   readonly declarations: Uint8Array;
   readonly pnpm: Pnpm;
+  readonly dependencyProfile?: typeof npmAuthorProfile;
 }) {
   const { project, compiler, contractArchive, pnpm } = input;
-  await writeProject(project, externalAuthorName, { [contractName]: `file:${contractArchive}` });
+  await writeProject(project, externalAuthorName, { [contractName]: `file:${contractArchive}`,
+    ...(input.dependencyProfile === undefined ? {} : { "strip-ansi": npmAuthorPackages["strip-ansi"].version }) });
   const captured = await snapshotSources(input.source, project);
   const contractCheck = ".review-contract-check.ts";
   await writeFile(join(project, contractCheck), `import type { ReviewPlugin, QuotaPlugin } from "${contractName}";\n` +
     'import * as implementation from "./index.js";\n' +
     'const checked: ReviewPlugin & QuotaPlugin = implementation;\nvoid checked;\n', { flag: "wx" });
-  await installContractOnly(pnpm, project);
+  const dependency = input.dependencyProfile === undefined ? undefined : await installNpmAuthorProfile(pnpm, project, contractArchive)
+    .catch((error: unknown) => { throw new AuthoringRefusal("dependency-lock", error); });
+  if (dependency === undefined) await installContractOnly(pnpm, project);
+  const dependencyOwner = (path: string) => [...(dependency?.roots ?? [])].find(([, root]) => path.startsWith(root + sep));
   const compilerInputs = await compile(compiler, project, [...captured.files.map(file => file.path), contractCheck], false).catch((error: unknown) => {
     if (error instanceof Error && error.message.startsWith("Installed author/Host typecheck failed:")) {
       throw new AuthoringRefusal("source-typecheck", error, error.message.slice(0, 8_192));
@@ -96,7 +175,7 @@ export async function buildExternalAuthor(input: {
     if (canonical.startsWith(contractRoot + sep)) {
       assert.ok(canonical.endsWith(".d.ts"), "The compiler must consume contract declarations");
       installedContractRead = true;
-    } else if (!(dirname(canonical) === compilerRoot && /^lib(?:\.[a-z0-9.-]+)?\.d\.ts$/u.test(basename(canonical)) || sourceInputs.has(canonical))) {
+    } else if (!(dependencyOwner(canonical) !== undefined && canonical.endsWith(".d.ts") || dirname(canonical) === compilerRoot && /^lib(?:\.[a-z0-9.-]+)?\.d\.ts$/u.test(basename(canonical)) || sourceInputs.has(canonical))) {
       throw new AuthoringRefusal("source-declarations");
     }
   }
@@ -107,22 +186,39 @@ export async function buildExternalAuthor(input: {
   let runtimeImportRefused = false;
   const bundled = await build({ absWorkingDir: project, entryPoints: [join(emitted, "index.js")],
     bundle: true, platform: "neutral", format: "esm", target: "es2024", outfile: "output/index.js",
-    write: false, metafile: true, logLevel: "silent", plugins: [{ name: "review-local-runtime-inputs", setup(builder) {
+    write: false, metafile: true, logLevel: "silent",
+    ...(dependency === undefined ? {} : { banner: { js: dependency.banner } }),
+    plugins: [{ name: "review-local-runtime-inputs", setup(builder) {
       builder.onResolve({ filter: /.*/ }, args => {
         if (args.kind === "entry-point") return undefined;
         const path = resolve(args.resolveDir, args.path);
-        if ((!args.path.startsWith("./") && !args.path.startsWith("../")) || !localRuntimeFiles.has(path)) {
-          runtimeImportRefused = true;
-          return { errors: [{ text: "This review authoring profile permits only captured local runtime imports" }] };
+        const relativeImport = args.path.startsWith("./") || args.path.startsWith("../");
+        if (relativeImport && localRuntimeFiles.has(path)) return { path };
+        if (dependency !== undefined) {
+          if (localRuntimeFiles.has(args.importer) && args.path === "strip-ansi") return undefined;
+          const owner = dependencyOwner(args.importer);
+          if (owner?.[0] === "strip-ansi" && args.path === "ansi-regex") return undefined;
+          if (owner !== undefined && relativeImport && path.startsWith(owner[1] + sep)) return undefined;
         }
-        return { path };
+        runtimeImportRefused = true;
+        return { errors: [{ text: "Runtime imports must stay within the selected authoring profile" }] };
       });
     } }] }).catch((error: unknown) => {
     if (runtimeImportRefused) throw new AuthoringRefusal("runtime-import", error);
     throw error;
   });
-  assert.ok(Object.keys(bundled.metafile.inputs).every(path => localRuntimeFiles.has(resolve(project, path))),
-    "Bundled runtime inputs must all belong to the compiled author snapshot");
+  const dependencyInputs: { readonly path: string; readonly digest: string }[] = [];
+  const observedOwners = new Set<NpmAuthorPackage>();
+  for (const path of Object.keys(bundled.metafile.inputs)) {
+    const canonical = await realpath(resolve(project, path));
+    if (localRuntimeFiles.has(canonical)) continue;
+    const owner = dependencyOwner(canonical);
+    if (owner === undefined || !/\.(?:m?js)$/u.test(canonical)) throw new AuthoringRefusal("runtime-import");
+    observedOwners.add(owner[0]);
+    dependencyInputs.push({ path: owner[0] + "/" + relative(owner[1], canonical), digest: sha256(await readFile(canonical)) });
+  }
+  if (dependency !== undefined) assert.deepEqual([...observedOwners].sort(), [...dependency.roots.keys()].sort(),
+    "The dependency-backed profile must actually bundle both reviewed packages");
   assert.ok(Object.values(bundled.metafile.outputs).every(output => output.imports.length === 0),
     "The author artifact must not retain external runtime imports");
   assert.equal(bundled.outputFiles.length, 1);
@@ -145,5 +241,6 @@ export async function buildExternalAuthor(input: {
   return { archive, source: packed, capture: captured, compilerConfiguration: configuration,
     compilerInputs: compilerInputs.map(path => relative(project, path)),
     bundleInputs: Object.keys(bundled.metafile.inputs).sort(),
-    executable: sha256(packed), archiveDigest: sha256(await readFile(archive)) };
+    executable: sha256(packed), archiveDigest: sha256(await readFile(archive)),
+    ...(dependency === undefined ? {} : { dependencies: { ...dependency.evidence, inputs: dependencyInputs.sort((a, b) => a.path.localeCompare(b.path)) } }) };
 }

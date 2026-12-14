@@ -5,13 +5,17 @@ export interface OwnerContract<Payload> {
   readonly validate: (this: void, payload: unknown) => payload is Payload;
 }
 
+/** Match the recursively frozen JSON snapshot without changing the author's input type. */
+export type ReadonlyMetadata<Payload> = Payload extends string | number | boolean | null ? Payload
+  : Payload extends object ? { readonly [Key in keyof Payload]: ReadonlyMetadata<Payload[Key]> } : Payload;
+
 /** The payload is the detached, recursively frozen value the owner validated. */
 export interface SelectedContribution<Payload> {
   readonly id: string;
   readonly contract: string;
   readonly revision: number;
   readonly required: boolean;
-  readonly payload: Payload;
+  readonly payload: ReadonlyMetadata<Payload>;
 }
 
 export interface OmittedContribution {

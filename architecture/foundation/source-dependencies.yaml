@@ -11,12 +11,14 @@ packageRoots:
   - packages/node-catalog
   - packages/artifact-planner
   - fixtures/composed-review-consumer
+  - fixtures/packaged-browser
 rootPackage: true
 governedRoots:
   - architecture/checks
   - architecture/tooling
   - fixtures/qualification-toy-package
   - tests
+  - fixtures/packaged-browser
   - fixtures/composed-review-consumer
   - fixtures/pubgrub-wasm-spike/ts
   - packages/core/src
@@ -232,6 +234,23 @@ boundaries:
         - "@extension-foundation/core"
         - "@extension-foundation/catalog"
       runtimeReferences: []
+  - id: repository.qualification-browser-consumer
+    dependencyMode: development
+    roots:
+      - fixtures/packaged-browser
+    entrypoints:
+      - fixtures/packaged-browser/profile.ts
+    allow:
+      boundaries:
+        - package.extension.core
+      builtins: []
+      packages:
+        - "@extension-foundation/core"
+        - "@fixture/portable-document"
+        - "@fixture/portable-document-gm"
+        - "@get-modular/resources"
+        - live-module-updates
+      runtimeReferences: []
   - id: repository.tests
     dependencyMode: development
     roots:
@@ -312,6 +331,11 @@ boundaries:
       - tests/qualification/artifact/authoring-kit.ts
       - tests/qualification/artifact/authoring-kit-cli.ts
       - tests/qualification/artifact/authoring-kit.qualification.ts
+      - tests/qualification/artifact/project-execution.ts
+      - tests/qualification/artifact/project-postgres.ts
+      - tests/qualification/artifact/lmu-postgres-host-proxy.ts
+      - tests/qualification/artifact/project-kit.ts
+      - tests/qualification/artifact/project-packet.ts
       - tests/qualification/artifact/authoring-refusal.ts
       - tests/qualification/artifact/native-failure-report.ts
       - tests/qualification/artifact/review-checkpoint-oracle.ts
@@ -337,6 +361,7 @@ boundaries:
       - tests/fixtures/packaged-artifact/review-contributions.ts
       - tests/fixtures/packaged-artifact/review-conformance.ts
       - tests/fixtures/packaged-artifact/authoring-kit-profile.ts
+      - tests/fixtures/packaged-artifact/project-kit-profile.ts
       - tests/fixtures/packaged-artifact/review-authoring-starter.ts
       - tests/fixtures/packaged-artifact/review-authoring-finding.ts
       - tests/fixtures/packaged-artifact/review-declarations.ts
@@ -345,6 +370,7 @@ boundaries:
       - tests/source-boundary-fixture.ts
       - tests/fixtures/packaged-catalog
     entrypoints:
+      - tests/qualification/artifact/lmu-postgres-host-proxy.ts
       - tests/plugin-qualification-selection.test.ts
       - tests/qualification/catalog-trust.test.ts
       - tests/qualification/extism-profile.test.ts
@@ -456,9 +482,11 @@ boundaries:
         - repository.tests
         - package.extension.core
         - package.extension.node-artifact
+        - package.extension.artifact-planner
       packages:
         - "@extension-foundation/core"
         - "@extension-foundation/node-artifact"
+        - "@extension-foundation/artifact-planner"
         - "@get-modular/core"
         - "@get-modular/assembly"
         - "@get-modular/effect"
@@ -466,6 +494,7 @@ boundaries:
         - live-module-updates
       builtins:
         - node:assert/strict
+        - node:fs
         - node:fs/promises
         - node:path
         - node:process
