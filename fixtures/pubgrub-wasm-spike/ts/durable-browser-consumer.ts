@@ -31,7 +31,7 @@ export interface DurableBrowserConsumer {
 /** Separate installed test root, no change to the planner-only or core/catalog-only dependency proof. */
 export async function prepareDurableBrowserConsumer(root: string, retained: string): Promise<DurableBrowserConsumer> {
   const repository = resolve(root, "../..");
-  const source = join(repository, "tests/fixtures/packaged-browser");
+  const source = join(repository, "fixtures/packaged-browser");
   const selected = JSON.parse(await readFile(join(source, "cohort.json"), "utf8")) as Cohort;
   assert.equal(selected.schemaVersion, 1);
   // The maintained source packet has its own declaration authority, separate

@@ -41,7 +41,8 @@
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
           "fixtures/composed-review-consumer",
-          "fixtures/extism-native-profile"
+          "fixtures/extism-native-profile",
+          "fixtures/packaged-browser"
         ],
         "files": [
           "LICENSE",
@@ -128,7 +129,8 @@
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
           "fixtures/composed-review-consumer",
-          "fixtures/extism-native-profile"
+          "fixtures/extism-native-profile",
+          "fixtures/packaged-browser"
         ],
         "files": [
           "LICENSE",
@@ -215,7 +217,8 @@
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
           "fixtures/composed-review-consumer",
-          "fixtures/extism-native-profile"
+          "fixtures/extism-native-profile",
+          "fixtures/packaged-browser"
         ],
         "files": [
           "LICENSE",
@@ -302,7 +305,8 @@
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
           "fixtures/composed-review-consumer",
-          "fixtures/extism-native-profile"
+          "fixtures/extism-native-profile",
+          "fixtures/packaged-browser"
         ],
         "files": [
           "LICENSE",
@@ -389,7 +393,8 @@
           "fixtures/qualification-toy-package",
           "fixtures/pubgrub-wasm-spike/ts",
           "fixtures/composed-review-consumer",
-          "fixtures/extism-native-profile"
+          "fixtures/extism-native-profile",
+          "fixtures/packaged-browser"
         ],
         "files": [
           "LICENSE",

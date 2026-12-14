@@ -11,14 +11,14 @@ packageRoots:
   - packages/node-catalog
   - packages/artifact-planner
   - fixtures/composed-review-consumer
-  - tests/fixtures/packaged-browser
+  - fixtures/packaged-browser
 rootPackage: true
 governedRoots:
   - architecture/checks
   - architecture/tooling
   - fixtures/qualification-toy-package
   - tests
-  - tests/fixtures/packaged-browser
+  - fixtures/packaged-browser
   - fixtures/composed-review-consumer
   - fixtures/pubgrub-wasm-spike/ts
   - packages/core/src
@@ -234,9 +234,9 @@ boundaries:
   - id: repository.qualification-browser-consumer
     dependencyMode: development
     roots:
-      - tests/fixtures/packaged-browser
+      - fixtures/packaged-browser
     entrypoints:
-      - tests/fixtures/packaged-browser/profile.ts
+      - fixtures/packaged-browser/profile.ts
     allow:
       boundaries:
         - package.extension.core
