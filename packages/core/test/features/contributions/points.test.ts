@@ -24,6 +24,9 @@ const entry = (operation: ContributionOperation = "add", id = `document/${operat
   required: true, payload: { text: "hello" },
 });
 const invalid = { ok: false, reason: "invalid-contribution-carrier" };
+const refused = (reason: string, { id, extensionPoint, contract, operation }: PointContribution) =>
+  ({ ok: false, reason, contribution: { id, extensionPoint, contract, operation } });
+
 
 test("four operation bindings preserve owner payloads and declaration order without choosing execution policy", () => {
   interface Capacity { readonly slots: number }
@@ -57,11 +60,11 @@ test("operation and payload contract are one binding, including optional cross-o
   for (const required of [true, false]) {
     const crossed = { ...entry("observe"), contract: entry("add").contract, required };
     deepEqual(matchPointContributions([entry("replace"), crossed], [observed]),
-      { ok: false, reason: "unsupported-operation-contract" });
+      refused("unsupported-operation-contract", crossed));
   }
   const addOnly = { ...observed, contracts: observed.contracts.filter(value => value.operation === "add") };
   deepEqual(matchPointContributions([{ ...entry("observe"), required: false }], [addOnly]),
-    { ok: false, reason: "unsupported-point-operation" });
+    refused("unsupported-point-operation", entry("observe")));
   equal(calls, 0);
 
   const explicitlyShared = { ...point, contracts: [...point.contracts, {
@@ -79,7 +82,7 @@ test("point and contract absence or exact revision mismatch remain distinct and 
     [absentPoint, "unknown-required-point"], [pointRevision, "unsupported-required-point-revision"],
     [absentContract, "unknown-required-contract"], [contractRevision, "unsupported-required-revision"],
   ] as const) {
-    deepEqual(matchPointContributions([entry("replace"), candidate], [point]), { ok: false, reason });
+    deepEqual(matchPointContributions([entry("replace"), candidate], [point]), refused(reason, candidate));
   }
   const result = matchPointContributions([absentContract, entry("replace"), absentPoint, contractRevision, pointRevision]
     .map(value => ({ ...value, required: value.id === "document/replace" })), [point]);
@@ -102,7 +105,7 @@ test("the complete batch binds before payload callbacks and no failure exposes a
     validate: (value: unknown): value is Title => { callbacks += 1; return validateTitle(value); },
   })) };
   deepEqual(matchPointContributions([entry("add"), { ...entry("observe"), contract: { id: "absent/contract", revision: 1 } }], [observed]),
-    { ok: false, reason: "unknown-required-contract" });
+    refused("unknown-required-contract", { ...entry("observe"), contract: { id: "absent/contract", revision: 1 } }));
   equal(callbacks, 0);
   deepEqual(matchPointContributions([entry(), { ...entry("observe"), id: entry().id, required: false,
     extensionPoint: { id: "absent/point", revision: 1 } }], [observed]),
@@ -111,7 +114,7 @@ test("the complete batch binds before payload callbacks and no failure exposes a
   const effects: string[] = [];
   const result = matchPointContributions([entry(), { ...entry("observe"), required: false, payload: { text: 42 } }], [observed]);
   if (result.ok) effects.push(...result.selected.map(value => value.id));
-  deepEqual(result, { ok: false, reason: "invalid-contribution-payload" });
+  deepEqual(result, refused("invalid-contribution-payload", entry("observe")));
   deepEqual(effects, []);
 });
 
@@ -170,14 +173,14 @@ test("throwing, mutating or non-boolean trusted validators fail with the bounded
     const binding = { ...point.contracts.at(0)! };
     Object.defineProperty(binding, "validate", { value: validate });
     deepEqual(matchPointContributions([entry()], [{ ...point, contracts: [binding] }]),
-      { ok: false, reason: "invalid-owner-validator" });
+      refused("invalid-owner-validator", entry()));
   }
   const mutating: OperationContract<Title> = { ...point.contracts.at(0)!, validate: (value): value is Title => {
     if (record(value)) value.text = "changed";
     return validateTitle(value);
   } };
   deepEqual(matchPointContributions([entry()], [{ ...point, contracts: [mutating] }]),
-    { ok: false, reason: "invalid-owner-validator" });
+    refused("invalid-owner-validator", entry()));
 });
 
 test("v2 reuses the exact decoded metadata budget without a synthetic wrapper", () => {
@@ -218,4 +221,24 @@ test("optional malformed JSON metadata and reference shape cannot reach an owner
   ]) deepEqual(matchPointContributions([{ ...entry(), required: false, ...patch }], [any]), invalid);
   for (const input of [null, {}, [], "[]"]) deepEqual(matchPointContributions(input, [any]), invalid);
   equal(calls, 0);
+});
+
+test("entry refusal exposes only captured identity, not payload or validator exceptions", () => {
+  for (const id of ["document/first", "document/second"]) {
+    const candidate = { ...entry("add", id), payload: { secret: "not diagnostic data" } };
+    const failure = matchPointContributions([candidate], [point]);
+    deepEqual(failure, refused("invalid-contribution-payload", candidate));
+    ok(!failure.ok && failure.reason === "invalid-contribution-payload");
+    equal(Object.isFrozen(failure.contribution), true);
+    equal(Object.isFrozen(failure.contribution.extensionPoint), true);
+    equal(Object.isFrozen(failure.contribution.contract), true);
+    equal("selected" in failure, false);
+  }
+  const malformed = matchPointContributions([{ ...entry(), id: "../unsafe" }], [point]);
+  deepEqual(malformed, invalid);
+  equal("contribution" in malformed, false);
+  const throwing = { ...point, contracts: [{ ...point.contracts[0]!, validate: (_value: unknown): _value is Title => {
+    throw new Error("private exception");
+  } }] };
+  deepEqual(matchPointContributions([entry()], [throwing]), refused("invalid-owner-validator", entry()));
 });

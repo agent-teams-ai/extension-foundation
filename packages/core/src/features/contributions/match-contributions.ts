@@ -61,8 +61,12 @@ function captureContributions(input: unknown): readonly Envelope[] {
 export function matchContributions<Payload>(
   input: unknown,
   contracts: readonly OwnerContract<Payload>[],
-): CompatibilityResult<Payload> {
-  let owners: ReadonlyMap<string, OwnerContract<Payload>>;
+): CompatibilityResult<Payload>;
+export function matchContributions(
+  input: unknown,
+  contracts: readonly OwnerContract<unknown>[],
+): CompatibilityResult<unknown> {
+  let owners: ReadonlyMap<string, OwnerContract<unknown>>;
   try { owners = captureOwners(contracts); }
   catch { return refusal("invalid-owner-contracts"); }
   let entries: readonly Envelope[];
@@ -72,7 +76,7 @@ export function matchContributions<Payload>(
     return refusal("duplicate-contribution-identity");
   }
 
-  const selected: SelectedContribution<Payload>[] = [];
+  const selected: SelectedContribution<unknown>[] = [];
   const omitted: OmittedContribution[] = [];
   for (const entry of entries) {
     const owner = owners.get(entry.contract);

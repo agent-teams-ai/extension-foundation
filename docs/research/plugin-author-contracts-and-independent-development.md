@@ -902,7 +902,6 @@ behavior when no preparation captures the report.
 | P6: admission and protected delivery | The metadata-only follow-through copies the five actual collector references and source revision and updates only corresponding conformance/artifact fingerprints. Source identities, policy scope, workflow identity and required checks remain unchanged. The separate authenticated final-head admission, final checks, protected merge and resulting-main outcomes are tracked in [PR #96](https://github.com/agent-teams-ai/extension-foundation/pull/96); technical agent approval is not human GitHub APPROVED |
 | P7: PostgreSQL recipe correction | Independent review after PR #96 verified the retained-marker omission above. [PR #98](https://github.com/agent-teams-ai/extension-foundation/pull/98) adds the fresh-scratch precondition without runtime changes. Its shipped README is a selected source input, so source `27c744b160fda6542213602555ddb145cef74add` passed a fresh complete [push campaign `49044559848`](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49044559848), attempt 1, with all five genuine collector references. The independent 379-file source digest is `b632667a04b417892956f32754aba52e7b903d271f941bf6bf6c8745c97af011`; the library archive digests remain unchanged. Final admission and delivery outcomes are tracked in PR #98; this proves the corrected source kit, not PostgreSQL restart behavior |
 
-
 ## Contract-first adoption review, 2026-12-14
 
 **Owner priority:** before mass greenfield module/plugin authoring, settle the
@@ -1092,7 +1091,18 @@ already delivered lifecycle, release and real product work. Do not add all
 estimates to old R1–R6 or P0/P1 plans. C1 should be one coherent source
 change; review the code and actual package evidence before proceeding. C2
 can be coordinated with C1 if evidence warrants one combined qualification,
-not by removing tests. Other owners retain their own PRs; share concrete
+not by removing tests.
+
+C2 candidate: keep the author DTO unchanged and map only selected metadata
+to recursively readonly types, preserving primitive and tuple identity. The
+schema-1 selected type receives the same correction because it already exposes
+a recursively frozen snapshot; its failure carrier stays unchanged. For
+schema-2, entry-specific refusals include frozen, validated identity coordinates
+only. Batch-level refusals retain the original reason-only shape. The installed
+type fixture covers mutable author data, nested arrays, tuples, explicit generic
+callers and diagnostic discrimination; runtime fixtures check distinct entry
+identities and malformed-input omission. The local type model passed strict
+TypeScript 5.8.3; this is not the supported installed compiler or source gate. Other owners retain their own PRs; share concrete
 findings, not extra mechanisms. Coordinate release #97 before baseline
 publication, and rebase the prepared browser batch only after this API
 choice, preserving its existing actual runtime assertions.

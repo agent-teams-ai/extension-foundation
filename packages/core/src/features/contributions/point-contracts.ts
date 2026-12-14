@@ -1,4 +1,4 @@
-import type { CompatibilityFailure, OwnerContract } from "./contracts.ts";
+import type { CompatibilityFailure, OwnerContract, ReadonlyMetadata } from "./contracts.ts";
 
 export type ContributionOperation = "add" | "observe" | "decorate" | "replace";
 
@@ -45,19 +45,27 @@ export type PointCompatibilityFailure = Exclude<CompatibilityFailure, "invalid-o
   "invalid-owner-points" | "unknown-required-point" | "unsupported-required-point-revision" |
   "unsupported-point-operation" | "unsupported-operation-contract";
 
+export type PointBatchFailure = "invalid-owner-points" | "invalid-contribution-carrier" | "duplicate-contribution-identity";
+export type PointEntryFailure = Exclude<PointCompatibilityFailure, PointBatchFailure>;
+
+type PointRefusal =
+  | { readonly ok: false; readonly reason: PointBatchFailure; readonly contribution?: never }
+  | { readonly ok: false; readonly reason: PointEntryFailure;
+      readonly contribution: Readonly<Pick<PointContribution, "id" | "extensionPoint" | "contract" | "operation">> };
+
 export type PointCompatibilityResult<Payload> =
   | {
     readonly ok: true;
-    readonly selected: readonly PointContribution<Payload>[];
+    readonly selected: readonly PointContribution<ReadonlyMetadata<Payload>>[];
     readonly omitted: readonly OmittedPointContribution[];
   }
-  | { readonly ok: false; readonly reason: PointCompatibilityFailure };
+  | PointRefusal;
 
 /** Keep the exact validated point/operation/payload relation in an admitted result. */
 export type MatchedPointContribution<Point> = Point extends OwnerExtensionPoint<unknown>
   ? Point["contracts"][number] extends infer Binding
     ? Binding extends OperationContract<infer Payload>
-      ? PointContribution<Payload> & {
+      ? PointContribution<ReadonlyMetadata<Payload>> & {
         readonly extensionPoint: Readonly<Pick<Point, "id" | "revision">>;
         readonly contract: Readonly<Pick<Binding, "id" | "revision">>;
         readonly operation: Binding["operation"];

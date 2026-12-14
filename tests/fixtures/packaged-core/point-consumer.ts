@@ -59,7 +59,15 @@ export function observe() {
     operation: "add", required: true, payload: index === 0 ? { label: "external" } : { limit: 8 },
   })), independentOwners);
   if (!independent.ok) throw new Error(independent.reason);
+  const diagnostics = ["plugin/invalid-first", "plugin/invalid-second"].map(id => {
+    const failure = matchPointContributions([{ ...first, id, payload: { private: "not diagnostic data" } }], [point]);
+    if (failure.ok || failure.reason !== "invalid-contribution-payload") throw new Error("Expected attributed refusal");
+    return failure.contribution;
+  });
+  const malformed = matchPointContributions([{ ...first, id: "../invalid" }], [point]);
+  if (malformed.ok) throw new Error("Malformed carrier accepted");
   return {
+    diagnostics, malformedAttributed: "contribution" in malformed,
     operations: compatible.selected.map(entry => entry.operation),
     values: compatible.selected.map(({ payload }) => "limit" in payload ? payload.limit : payload.label),
     frozen: Object.isFrozen(compatible.selected) && compatible.selected.every(entry =>

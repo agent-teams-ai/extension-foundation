@@ -8,7 +8,8 @@ import type {
   OmittedPointContribution,
   OperationContract,
   OwnerExtensionPoint,
-  PointCompatibilityFailure,
+  PointBatchFailure,
+  PointEntryFailure,
   PointCompatibilityResult,
   PointCompatibilityResultFor,
   PointContribution,
@@ -16,8 +17,11 @@ import type {
 
 const validOperation = (value: unknown): value is ContributionOperation =>
   value === "add" || value === "observe" || value === "decorate" || value === "replace";
-const refusal = (reason: PointCompatibilityFailure): PointCompatibilityResult<never> =>
+const refusal = (reason: PointBatchFailure): PointCompatibilityResult<never> =>
   Object.freeze({ ok: false, reason });
+const entryRefusal = (reason: PointEntryFailure, entry: PointContribution): PointCompatibilityResult<never> =>
+  Object.freeze({ ok: false, reason, contribution: Object.freeze({ id: entry.id,
+    extensionPoint: entry.extensionPoint, contract: entry.contract, operation: entry.operation }) });
 type PointRevisions<Payload> = ReadonlyMap<string, ReadonlyMap<number, OwnerExtensionPoint<Payload>>>;
 
 /** Read trusted configuration without invoking an accessor or inherited getter. */
@@ -118,11 +122,11 @@ export function matchPointContributions<Payload>(
   input: unknown,
   points: readonly OwnerExtensionPoint<Payload>[],
 ): PointCompatibilityResult<Payload>;
-export function matchPointContributions<Payload>(
+export function matchPointContributions(
   input: unknown,
-  points: readonly OwnerExtensionPoint<Payload>[],
-): PointCompatibilityResult<Payload> {
-  let owners: PointRevisions<Payload>;
+  points: readonly OwnerExtensionPoint<unknown>[],
+): PointCompatibilityResult<unknown> {
+  let owners: PointRevisions<unknown>;
   try { owners = capturePoints(points); }
   catch { return refusal("invalid-owner-points"); }
   let entries: readonly PointContribution<MetadataValue>[];
@@ -132,40 +136,40 @@ export function matchPointContributions<Payload>(
     return refusal("duplicate-contribution-identity");
   }
 
-  const bound: { readonly entry: PointContribution<MetadataValue>; readonly contract: OperationContract<Payload> }[] = [];
+  const bound: { readonly entry: PointContribution<MetadataValue>; readonly contract: OperationContract<unknown> }[] = [];
   const omitted: OmittedPointContribution[] = [];
   for (const entry of entries) {
     const revisions = owners.get(entry.extensionPoint.id);
     const point = revisions?.get(entry.extensionPoint.revision);
     if (!point) {
-      if (entry.required) return refusal(revisions ? "unsupported-required-point-revision" : "unknown-required-point");
+      if (entry.required) return entryRefusal(revisions ? "unsupported-required-point-revision" : "unknown-required-point", entry);
       omitted.push(omit(entry, revisions ? "unsupported-point-revision" : "unknown-point"));
       continue;
     }
     const contracts = point.contracts.filter(binding => binding.operation === entry.operation);
-    if (contracts.length === 0) return refusal("unsupported-point-operation");
+    if (contracts.length === 0) return entryRefusal("unsupported-point-operation", entry);
     const knownContract = contracts.some(binding => binding.id === entry.contract.id);
     if (!knownContract && point.contracts.some(binding => binding.id === entry.contract.id)) {
-      return refusal("unsupported-operation-contract");
+      return entryRefusal("unsupported-operation-contract", entry);
     }
     const contract = contracts.find(binding => binding.id === entry.contract.id && binding.revision === entry.contract.revision);
     if (!contract) {
-      if (entry.required) return refusal(knownContract ? "unsupported-required-revision" : "unknown-required-contract");
+      if (entry.required) return entryRefusal(knownContract ? "unsupported-required-revision" : "unknown-required-contract", entry);
       omitted.push(omit(entry, knownContract ? "unsupported-revision" : "unknown-contract"));
       continue;
     }
     bound.push({ entry, contract });
   }
 
-  const selected: PointContribution<Payload>[] = [];
+  const selected: PointContribution<unknown>[] = [];
   for (const { entry, contract } of bound) {
     const payload: unknown = entry.payload;
     try {
       const { validate } = contract;
       const accepted = validate(payload);
-      if (accepted !== true) return refusal(accepted === false ? "invalid-contribution-payload" : "invalid-owner-validator");
+      if (accepted !== true) return entryRefusal(accepted === false ? "invalid-contribution-payload" : "invalid-owner-validator", entry);
       selected.push(Object.freeze({ ...entry, payload }));
-    } catch { return refusal("invalid-owner-validator"); }
+    } catch { return entryRefusal("invalid-owner-validator", entry); }
   }
   return Object.freeze({ ok: true, selected: Object.freeze(selected), omitted: Object.freeze(omitted) });
 }

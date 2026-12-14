@@ -14,6 +14,10 @@ const entry = (id: string, pointRevision = 1, contractRevision = 1,
   contract: { id: "document/title", revision: contractRevision }, operation, required: true, payload,
 });
 
+
+const refused = (reason: string, { id, extensionPoint, contract, operation }: PointContribution) =>
+  ({ ok: false, reason, contribution: { id, extensionPoint, contract, operation } });
+
 function owners(calls: string[]): readonly OwnerExtensionPoint<Title>[] {
   const legacy = { operation: "add" as const, id: "document/title", revision: 1,
     validate: (value: unknown): value is TitleV1 => {
@@ -74,7 +78,7 @@ test("a later unlisted or unknown required revision refuses the whole mixed batc
     [{ ...entry("unknown-point"), extensionPoint: { id: "missing/point", revision: 1 } }, "unknown-required-point"],
     [{ ...entry("unknown-payload"), contract: { id: "missing/payload", revision: 1 } }, "unknown-required-contract"],
   ] as const) {
-    deepEqual(matchPointContributions([...prefix, later], points), { ok: false, reason });
+    deepEqual(matchPointContributions([...prefix, later], points), refused(reason, later));
     equal(calls.length, 0);
   }
 });
@@ -103,7 +107,7 @@ test("explicit support does not convert payloads or hide an invalid optional kno
     const calls: string[] = [];
     const result = matchPointContributions([entry("prefix"),
       { ...entry("incompatible", 1, revision, payload), required: false }], owners(calls));
-    deepEqual(result, { ok: false, reason: "invalid-contribution-payload" });
+    deepEqual(result, refused("invalid-contribution-payload", entry("incompatible", 1, revision, payload)));
     deepEqual(calls, ["legacy", revision === 1 ? "legacy" : "next"]);
   }
 });
@@ -116,7 +120,7 @@ test("point revisions and operations cannot borrow another tuple's supported con
   const legacy = first.contracts.at(1)!;
   const split = { ...first, contracts: [legacy, { ...next, operation: "observe" as const }] };
   deepEqual(matchPointContributions([entry("prefix"), entry("wrong-operation-revision", 1, 2)], [split]),
-    { ok: false, reason: "unsupported-required-revision" });
+    refused("unsupported-required-revision", entry("wrong-operation-revision", 1, 2)));
   const optional = matchPointContributions([{ ...entry("optional", 1, 2), required: false }], [split]);
   ok(optional.ok);
   deepEqual(optional.selected, []);
@@ -124,11 +128,11 @@ test("point revisions and operations cannot borrow another tuple's supported con
   const differentContract = { ...split, contracts: [legacy,
     { ...next, id: "document/observation", operation: "observe" as const }] };
   deepEqual(matchPointContributions([{ ...entry("crossed"), contract: { id: "document/observation", revision: 2 },
-    required: false }], [differentContract]), { ok: false, reason: "unsupported-operation-contract" });
+    required: false }], [differentContract]), refused("unsupported-operation-contract", { ...entry("crossed"), contract: { id: "document/observation", revision: 2 } }));
   deepEqual(matchPointContributions([{ ...entry("wrong-point-operation", 2, 2), required: false }], points),
-    { ok: false, reason: "unsupported-point-operation" });
+    refused("unsupported-point-operation", entry("wrong-point-operation", 2, 2)));
   deepEqual(matchPointContributions([entry("wrong-point-payload", 2, 1, { text: "Hello" }, "replace")], points),
-    { ok: false, reason: "unsupported-required-revision" });
+    refused("unsupported-required-revision", entry("wrong-point-payload", 2, 1, { text: "Hello" }, "replace")));
   equal(calls.length, 0);
 });
 

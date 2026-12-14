@@ -106,6 +106,11 @@ test("one exact core archive supports independent strict installed consumers and
     effectsOnRefusal: 0, queues: ["review", "export"], frozenQueues: true,
   });
   assert.deepEqual(points, {
+    diagnostics: ["plugin/invalid-first", "plugin/invalid-second"].map(id => ({
+      id, extensionPoint: { id: "document/review", revision: 1 },
+      contract: { id: "document/output-limit", revision: 1 }, operation: "add",
+    })),
+    malformedAttributed: false,
     operations: ["add", "observe", "decorate", "replace"],
     values: [80, "observe", "decorate", "replace"], frozen: true,
     swappedOptional: "unsupported-operation-contract", rejectedBeforePredicates: true,

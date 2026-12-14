@@ -326,10 +326,19 @@ requires owner-authored behavior and its own evidence. Treat the exported
 failure reasons as typed metadata outcomes for the selected package artifact;
 they are separate from invocation failures and are not instructions to retry.
 
-A successful result contains `selected` and `omitted`. A failure contains only
-`ok: false` and `reason`. The owner table is captured before validation, and the
+A successful result contains `selected` and `omitted`. A schema-1 failure
+contains only `ok: false` and `reason`. A schema-2 failure also contains
+`contribution` when a single already-decoded entry caused the refusal. This
+frozen attribution carries only `id`, `extensionPoint`, `contract` and
+`operation`. Invalid owner tables, malformed carriers and duplicate identities
+have no single-entry attribution. Payloads and validator exceptions are never
+included. The owner table is captured before validation, and the
 entire carrier is copied and recursively frozen before any owner predicate runs.
 Mutating the original input afterwards cannot change the selected snapshot.
+Selected payload types are recursively readonly, including arrays and tuples,
+without changing the author-owned input DTO. An author who needs an editable
+copy must construct one explicitly; a mutable predicate type does not make the
+accepted snapshot writable.
 Owner predicates may already have run when a later contribution rejects, so
 predicates should validate data rather than perform application effects.
 
