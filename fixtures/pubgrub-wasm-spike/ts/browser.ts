@@ -7,8 +7,10 @@ import { build } from "esbuild";
 import { chromium } from "playwright";
 import type { OmittedPointContribution } from "@extension-foundation/core";
 import type { PortableBrowserConsumer } from "./portable-consumer.ts";
+import type { DurableBrowserConsumer } from "./durable-browser-consumer.ts";
+import { observeDurableBrowser } from "./durable-browser-driver.ts";
 
-export async function qualifyBrowser(root: string, consumer: string, portable: PortableBrowserConsumer): Promise<object> {
+export async function qualifyBrowser(root: string, consumer: string, portable: PortableBrowserConsumer, durable: DurableBrowserConsumer): Promise<object> {
   const packagePath = join(consumer, "node_modules/@extension-foundation/artifact-planner/dist");
   for (const [entry, filename, invoke] of [["packed-browser", "consumer.js", "runBrowser"], ["worker-browser", "worker.js", "attachWorker"]] as const) {
     const contents = [
@@ -62,6 +64,8 @@ export async function qualifyBrowser(root: string, consumer: string, portable: P
     ["/portable", { type: "text/html", bytes: '<!doctype html><meta charset="utf-8"><title>Installed portable contracts</title>' +
       '<h1 id="heading">No contribution applied</h1><output id="status">idle</output>' + portableButtons + '<script type="module" src="/portable.js"></script>' }],
     ["/portable.js", { type: "text/javascript", bytes: await readFile(join(portable.directory, "portable.js")) }],
+    ["/durable", { type: "text/html", bytes: '<!doctype html><meta charset="utf-8"><title>Durable portable plugin</title><body><script type="module" src="/durable.js"></script>' }],
+    ["/durable.js", { type: "text/javascript", bytes: await readFile(join(durable.directory, "durable.js")) }],
   ]);
   const server = createServer((request, response) => {
     const file = files.get(request.url ?? "/");
@@ -131,7 +135,9 @@ export async function qualifyBrowser(root: string, consumer: string, portable: P
     assert.deepEqual(await page.evaluate(() => window.__efPortableObservation), disposed, "Removed listeners must not even enter their callbacks");
     assert.equal(await page.locator("#heading").textContent(), expectedHeading);
     assert.equal(await page.locator("#status").textContent(), "disposed");
+    const durableObserved = await observeDurableBrowser(page.context(), "http://127.0.0.1:" + String(address.port) + "/durable");
     return { status: "passed", version: browser.version(), nativeWorkerCloseCount, packageBytes: "same-installed-archive", result: outcome.result,
+      durable: { ...durableObserved, cohort: durable.cohort, provenance: durable.provenance, installedDeclarations: "strict types:[]", sourceFallback: false },
       portable: { status: "passed", archives: portable.archives, installedDeclarations: "strict types:[]", runtimeDependencies: [],
         inertImport: "passed", sourceFallback: false, heading: expectedHeading, effects: disposed.effects,
         optionalOmissions: omissions, refusals: refusals.map(([mode, reason]) => ({ mode, reason })),

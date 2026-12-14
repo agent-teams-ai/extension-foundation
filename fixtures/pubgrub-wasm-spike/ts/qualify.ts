@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { qualifyBrowser } from "./browser.ts";
 import { preparePortableBrowserConsumer } from "./portable-consumer.ts";
+import { prepareDurableBrowserConsumer } from "./durable-browser-consumer.ts";
 
 function object(value: unknown): Record<string, unknown> {
   assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
@@ -147,8 +148,11 @@ try {
   if (!process.argv.includes("--node-only")) {
     try {
       const portable = await preparePortableBrowserConsumer(root, packageDirectory);
-      try { result.browser = await qualifyBrowser(root, consumer, portable); }
-      finally { await portable.dispose(); }
+      try {
+        const durable = await prepareDurableBrowserConsumer(root, packageDirectory);
+        try { result.browser = await qualifyBrowser(root, consumer, portable, durable); }
+        finally { await durable.dispose(); }
+      } finally { await portable.dispose(); }
     }
     catch (cause) {
       result.browser = { status: "failed", error: cause instanceof Error ? cause.message : String(cause) };

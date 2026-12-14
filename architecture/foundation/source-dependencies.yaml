@@ -11,6 +11,7 @@ packageRoots:
   - packages/node-catalog
   - packages/artifact-planner
   - fixtures/composed-review-consumer
+  - tests/fixtures/packaged-browser
 rootPackage: true
 governedRoots:
   - architecture/checks
@@ -228,6 +229,23 @@ boundaries:
         - "@extension-foundation/artifact-planner"
         - "@extension-foundation/core"
         - "@extension-foundation/catalog"
+      runtimeReferences: []
+  - id: repository.qualification-browser-consumer
+    dependencyMode: development
+    roots:
+      - tests/fixtures/packaged-browser/profile.ts
+    entrypoints:
+      - tests/fixtures/packaged-browser/profile.ts
+    allow:
+      boundaries:
+        - package.extension.core
+      builtins: []
+      packages:
+        - "@extension-foundation/core"
+        - "@fixture/portable-document"
+        - "@fixture/portable-document-gm"
+        - "@get-modular/resources"
+        - live-module-updates
       runtimeReferences: []
   - id: repository.tests
     dependencyMode: development
