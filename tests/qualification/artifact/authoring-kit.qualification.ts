@@ -168,6 +168,15 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
   assert.equal(dependencyEvidence.project.journey.observed.multiSelection.independentClosurePreserved, true);
   assert.ok(object(dependencyEvidence.project.journey.observed.compatibility));
   assert.equal(dependencyEvidence.project.journey.observed.compatibility.oldBytesUsed, true);
+  const editedFiles = (await Promise.all(authorSources.map(async path => {
+    const file = path.slice(join(project, "src").length + 1);
+    const before = await readFile(path);
+    const after = await readFile(join(dependencySource, file));
+    return before.equals(after) ? null : file.split(sep).join("/");
+  }))).filter(file => file !== null);
+  assert.deepEqual(editedFiles, ["index.ts"], "Adding the reviewed dependency edits only the author's entry");
+  const editedAuthor = { editedFiles, addedNonblankLines: dependencyAuthor.split(/\r?\n/u).filter(line => line.trim()).length -
+    originalEntry.split(/\r?\n/u).filter(line => line.trim()).length };
   const dependencyArchives = (await readdir(dependencyOutput)).filter(name => name.endsWith(".tgz"));
   assert.equal(dependencyArchives.length, 1);
   const dependencyArchive = join(dependencyOutput, dependencyArchives[0]!);
@@ -204,11 +213,11 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "authoring-kit-consumer.json"), JSON.stringify({
       profile: authoringKitProfile, kit: archiveDigest, editableProject: { onlySemanticDependency: contractName, strictTypecheck: true, authorExperience },
       evidence: sha256(evidenceBytes), projectIntegration: evidence.project, knownBadControl: refusal,
-      dependencyAuthor: { executable: dependencyEvidence.executable, dependencies: dependencyEvidence.dependencies,
+      dependencyAuthor: { executable: dependencyEvidence.executable, dependencies: dependencyEvidence.dependencies, editedAuthor,
         installed: dependencyEvidence.installed.conformance, restart: dependencyEvidence.restart.restart },
       inputRefusals: ["source-missing", "source-entry-missing", "runtime-import", "kit-files-mismatch"],
     }, null, 2), { flag: "wx" });
   }
   context.diagnostic(JSON.stringify({ profile: authoringKitProfile, kit: archiveDigest, editableProject: true,
-    sameArchiveInstalledAndUpdated: true, freshProcessRestart: true, knownBadControl: "utf16-over-limit", authorExperience }));
+    sameArchiveInstalledAndUpdated: true, freshProcessRestart: true, knownBadControl: "utf16-over-limit", authorExperience, editedAuthor }));
 });

@@ -1,5 +1,5 @@
 import { quotaBinding, quotaPayloadContract, quotaPoint, reviewBinding, reviewPayloadContract, reviewPoint,
-  type QuotaContribution, type ReviewContribution } from "./review-contributions.js";
+  type QuotaContribution, type ReviewContribution } from "./review-contributions.ts";
 
 /** Author-owned data: compiled to an asset before signing, never evaluated by the Host. */
 export const contributions = [

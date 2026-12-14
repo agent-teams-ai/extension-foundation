@@ -1,5 +1,5 @@
 import type { OwnerExtensionPoint, PointContributionFor } from "@extension-foundation/core";
-import { quotaSettings, reviewSettings } from "./review-contract.js";
+import { quotaSettings, reviewSettings } from "./review-contract.ts";
 
 /** Owner-defined TEST declaration profile; the pure semantic contract does not import EF. */
 export const reviewPoint = Object.freeze({ id: "document/review", revision: 1 } as const);
