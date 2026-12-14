@@ -111,11 +111,13 @@ test("one exact core archive supports independent strict installed consumers and
     swappedOptional: "unsupported-operation-contract", rejectedBeforePredicates: true,
     unsupportedRequired: "unsupported-required-point-revision", omittedUnknownPoint: ["unknown-point"],
     independentOwnerValues: ["EXTERNAL", 6],
+    projection: { limit: 80, label: "observe", absent: 0, validatorCalls: 0, frozen: true, sameRow: true },
   });
   assert.deepEqual(revisions, {
     oldBeforeUpgrade: 4, oldAndNewAfterUpgrade: [4, 3], newPointRevision: 3,
     incompatible: "unsupported-required-revision", unsupportedPoint: "unsupported-required-point-revision",
     preflightCallsOnRefusal: 0, noSelectedPrefix: true,
+    projected: [4, 3, 3], crossPoint: 0, projectionValidationCalls: 0,
   });
   assert.deepEqual(receivers, {
     v1: [4, 2, 1], v2: [4, 2, 1], receivers: [true, true, true, true],

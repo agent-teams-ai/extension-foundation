@@ -1,4 +1,4 @@
-import { matchPointContributions, type OwnerExtensionPoint, type PointContribution } from "@extension-foundation/core";
+import { contributionsForBinding, matchPointContributions, type OwnerExtensionPoint, type PointContribution } from "@extension-foundation/core";
 import { labelPoint } from "./point-label-owner.js";
 import { limitPoint } from "./point-limit-owner.js";
 
@@ -25,7 +25,7 @@ export function observe() {
       { operation: "decorate", id: "document/invocation-label", revision: 1, validate: label },
       { operation: "replace", id: "document/renderer-label", revision: 1, validate: label },
     ],
-  } satisfies OwnerExtensionPoint<unknown>;
+  } as const satisfies OwnerExtensionPoint<unknown>;
   const metadata: PointContribution[] = point.contracts.map(binding => ({
     schemaVersion: 2, id: `plugin/${binding.operation}`, extensionPoint: { id: point.id, revision: 1 },
     contract: { id: binding.id, revision: binding.revision }, operation: binding.operation, required: true,
@@ -33,6 +33,13 @@ export function observe() {
   }));
   const compatible = matchPointContributions(metadata, [point]);
   if (!compatible.ok) throw new Error(compatible.reason);
+  const projectionStart = validatorCalls;
+  const projectedLimit = contributionsForBinding(compatible.selected, point, point.contracts[0]);
+  const projectedLabel = contributionsForBinding(compatible.selected, point, point.contracts[1]);
+  const absentBinding = contributionsForBinding(compatible.selected, point, { ...point.contracts[0], revision: 2 });
+  const projection = { limit: projectedLimit[0]!.payload.limit, label: projectedLabel[0]!.payload.label,
+    absent: absentBinding.length, validatorCalls: validatorCalls - projectionStart,
+    frozen: Object.isFrozen(projectedLimit), sameRow: projectedLimit[0] === compatible.selected[0] };
   const first = metadata[0]!;
   const before = validatorCalls;
   const swapped = matchPointContributions([
@@ -60,7 +67,10 @@ export function observe() {
     swappedOptional: swapped.reason, rejectedBeforePredicates,
     unsupportedRequired: unsupported.reason,
     omittedUnknownPoint: absent.omitted.map(entry => entry.reason),
-    independentOwnerValues: independent.selected.map(({ payload }) =>
-      "label" in payload ? payload.label.toUpperCase() : payload.limit - 2),
+    independentOwnerValues: [
+      ...contributionsForBinding(independent.selected, labelPoint, labelPoint.contracts[0]).map(({ payload }) => payload.label.toUpperCase()),
+      ...contributionsForBinding(independent.selected, limitPoint, limitPoint.contracts[0]).map(({ payload }) => payload.limit - 2),
+    ],
+    projection,
   };
 }

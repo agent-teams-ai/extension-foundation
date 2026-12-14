@@ -1,4 +1,4 @@
-export { contributionLimits, matchContributions, matchPointContributions } from "./features/contributions/index.ts";
+export { contributionLimits, contributionsForBinding, matchContributions, matchPointContributions } from "./features/contributions/index.ts";
 export type {
   CompatibilityFailure,
   CompatibilityResult,
@@ -13,4 +13,7 @@ export type {
   OmittedPointContribution,
   PointCompatibilityFailure,
   PointCompatibilityResult,
+  PointCompatibilityResultFor,
+  MatchedPointContribution,
+  ContributionAtBinding,
 } from "./features/contributions/index.ts";

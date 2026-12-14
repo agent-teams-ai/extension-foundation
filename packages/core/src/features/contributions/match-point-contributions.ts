@@ -3,12 +3,14 @@ import { validId, validRevision } from "./identity.ts";
 import { metadataRecord, snapshotMetadata, type MetadataValue } from "./inert-metadata.ts";
 import type {
   ContractReference,
+  ContributionAtBinding,
   ContributionOperation,
   OmittedPointContribution,
   OperationContract,
   OwnerExtensionPoint,
   PointCompatibilityFailure,
   PointCompatibilityResult,
+  PointCompatibilityResultFor,
   PointContribution,
 } from "./point-contracts.ts";
 
@@ -17,7 +19,6 @@ const validOperation = (value: unknown): value is ContributionOperation =>
 const refusal = (reason: PointCompatibilityFailure): PointCompatibilityResult<never> =>
   Object.freeze({ ok: false, reason });
 type PointRevisions<Payload> = ReadonlyMap<string, ReadonlyMap<number, OwnerExtensionPoint<Payload>>>;
-type PointPayload<Point> = Point extends OwnerExtensionPoint<infer Payload> ? Payload : never;
 
 /** Read trusted configuration without invoking an accessor or inherited getter. */
 function ownValue(value: unknown, name: string): unknown {
@@ -112,7 +113,7 @@ function omit(entry: PointContribution, reason: OmittedPointContribution["reason
 export function matchPointContributions<const Points extends readonly OwnerExtensionPoint<unknown>[]>(
   input: unknown,
   points: Points,
-): PointCompatibilityResult<PointPayload<Points[number]>>;
+): PointCompatibilityResultFor<Points>;
 export function matchPointContributions<Payload>(
   input: unknown,
   points: readonly OwnerExtensionPoint<Payload>[],
@@ -167,4 +168,16 @@ export function matchPointContributions<Payload>(
     } catch { return refusal("invalid-owner-validator"); }
   }
   return Object.freeze({ ok: true, selected: Object.freeze(selected), omitted: Object.freeze(omitted) });
+}
+
+/** Project already admitted rows onto one exact binding. This performs no admission or validation. */
+export function contributionsForBinding<Entry extends PointContribution, const Point extends ContractReference,
+  const Binding extends ContractReference & { readonly operation: ContributionOperation }>(
+  selected: readonly Entry[], point: Point, binding: Binding,
+): readonly ContributionAtBinding<Entry, Point, Binding>[] {
+  const { id: pointId, revision: pointRevision } = point;
+  const { id: contractId, revision: contractRevision, operation } = binding;
+  return Object.freeze(selected.filter((entry): entry is ContributionAtBinding<Entry, Point, Binding> =>
+    entry.extensionPoint.id === pointId && entry.extensionPoint.revision === pointRevision &&
+    entry.operation === operation && entry.contract.id === contractId && entry.contract.revision === contractRevision));
 }

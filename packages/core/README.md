@@ -205,6 +205,51 @@ The [installed point consumer](../../tests/fixtures/packaged-core/point-consumer
 compiles all four operations against the packed public root and checks
 whole-candidate refusal before owner predicates.
 
+### Typed selection without a project-wide payload union
+
+Declare owner points with `as const satisfies OwnerExtensionPoint<Payload>`
+when their exact binding identities are known. Match the entire carrier once
+using the actual owner descriptors; then select the rows for a specific point
+and operation contract:
+
+```ts
+import {
+  contributionsForBinding,
+  matchPointContributions,
+  type OwnerExtensionPoint,
+} from "@extension-foundation/core";
+
+interface Heading { readonly text: string }
+const heading = {
+  id: "document/heading", revision: 1,
+  contracts: [{
+    operation: "add", id: "document/heading-options", revision: 1,
+    validate(value: unknown): value is Heading {
+      return typeof value === "object" && value !== null &&
+        "text" in value && typeof value.text === "string";
+    },
+  }],
+} as const satisfies OwnerExtensionPoint<Heading>;
+
+// raw is decoded metadata; additional points may come from independent owners.
+function headings(raw: unknown) {
+  const admitted = matchPointContributions(raw, [heading]);
+  if (!admitted.ok) throw new Error(admitted.reason);
+  return contributionsForBinding(admitted.selected, heading, heading.contracts[0])
+    .map(entry => entry.payload.text);
+}
+```
+
+The projection compares all five binding coordinates, preserves source order
+and returns a frozen list of the original admitted rows. It does not rerun
+predicates, perform another admission, choose executable providers or grant an
+effect. A missing binding yields an empty list. The operation's owner still
+decides required cardinality and useful behavior. Widening a descriptor or
+erasing a selected list to unknown removes type precision; a later string lookup
+cannot recreate it. The old data-only result and explicit payload generic
+remain supported. The installed point and revision consumers exercise both
+independent owners and different revisions/operations of a single point.
+
 ### Adding an explicitly supported revision
 
 Continue the summary example above. Before the change, the Host accepts only
