@@ -1102,8 +1102,15 @@ only. Batch-level refusals retain the original reason-only shape. The installed
 type fixture covers mutable author data, nested arrays, tuples, explicit generic
 callers and diagnostic discrimination; runtime fixtures check distinct entry
 identities and malformed-input omission. The local type model passed strict
-TypeScript 5.8.3; this is not the supported installed compiler or source gate. Other owners retain their own PRs; share concrete
-findings, not extra mechanisms. Coordinate release #97 before baseline
+TypeScript 5.8.3; this is not the supported installed compiler or source gate.
+The initial hosted run identified a generic TEST transport adapter still
+claiming mutable payloads and a test using computed property access. The
+adapter now derives its selected and refusal types from the core decision;
+its independent transport bounds and omission shape remain unchanged. The
+existing source-safety gate is unchanged.
+
+Other owners retain their own PRs; share concrete findings, not extra
+mechanisms. Coordinate release #97 before baseline
 publication, and rebase the prepared browser batch only after this API
 choice, preserving its existing actual runtime assertions.
 

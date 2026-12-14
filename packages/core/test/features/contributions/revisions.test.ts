@@ -14,7 +14,6 @@ const entry = (id: string, pointRevision = 1, contractRevision = 1,
   contract: { id: "document/title", revision: contractRevision }, operation, required: true, payload,
 });
 
-
 const refused = (reason: string, { id, extensionPoint, contract, operation }: PointContribution) =>
   ({ ok: false, reason, contribution: { id, extensionPoint, contract, operation } });
 

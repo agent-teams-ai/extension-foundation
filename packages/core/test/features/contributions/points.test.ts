@@ -27,7 +27,6 @@ const invalid = { ok: false, reason: "invalid-contribution-carrier" };
 const refused = (reason: string, { id, extensionPoint, contract, operation }: PointContribution) =>
   ({ ok: false, reason, contribution: { id, extensionPoint, contract, operation } });
 
-
 test("four operation bindings preserve owner payloads and declaration order without choosing execution policy", () => {
   interface Capacity { readonly slots: number }
   const capacity: OwnerExtensionPoint<Capacity> = { id: "scheduler/quotas", revision: 3, contracts: [{
@@ -237,7 +236,7 @@ test("entry refusal exposes only captured identity, not payload or validator exc
   const malformed = matchPointContributions([{ ...entry(), id: "../unsafe" }], [point]);
   deepEqual(malformed, invalid);
   equal("contribution" in malformed, false);
-  const throwing = { ...point, contracts: [{ ...point.contracts[0]!, validate: (_value: unknown): _value is Title => {
+  const throwing = { ...point, contracts: [{ ...point.contracts.at(0)!, validate: (_value: unknown): _value is Title => {
     throw new Error("private exception");
   } }] };
   deepEqual(matchPointContributions([entry()], [throwing]), refused("invalid-owner-validator", entry()));

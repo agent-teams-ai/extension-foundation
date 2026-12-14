@@ -36,7 +36,16 @@ function entry(operation: CandidateOperation = "add", patch: Partial<CandidateEn
 }
 const check = (entries: readonly unknown[], owners = points) => qualifyCandidate(JSON.stringify(entries), owners);
 function refuses(entries: readonly unknown[], reason: string, owners = points): void {
-  assert.deepEqual(check(entries, owners), { ok: false, reason });
+  const result = check(entries, owners);
+  if (reason === "invalid-contribution-carrier" || reason === "duplicate-contribution-identity") {
+    assert.deepEqual(result, { ok: false, reason });
+    return;
+  }
+  // These vectors deliberately put the first incompatible entry last.
+  const culprit = entries.at(-1);
+  assert.ok(validate(culprit));
+  const { id, extensionPoint, contract, operation } = culprit;
+  assert.deepEqual(result, { ok: false, reason, contribution: { id, extensionPoint, contract, operation } });
 }
 
 test("the committed draft 2020-12 schema executes every structural vector", () => {
