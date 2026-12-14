@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { build } from "esbuild";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
+import { qualifiedArchiveName, qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 
 interface RegistryPin { readonly name: string; readonly version: string; readonly integrity: string; readonly sha256?: string }
 interface RetainedFixture { readonly name: string; readonly version: string; readonly file: string; readonly sha256: string; readonly base64: string }
@@ -72,9 +73,10 @@ export async function prepareDurableBrowserConsumer(root: string, retained: stri
       dependencies[name] = "file:" + path;
       cohort.push({ name, version, sha256: digest(bytes), integrity: integrity(bytes) });
     }
-    const core = join(archiveDirectory, "extension-foundation-core-0.0.0.tgz");
-    await copyFile(join(retained, "extension-foundation-core-0.0.0.tgz"), core);
-    await retain("@extension-foundation/core", "0.0.0", core);
+    const coreArchiveName = qualifiedArchiveName("packages/core");
+    const core = join(archiveDirectory, coreArchiveName);
+    await copyFile(join(retained, coreArchiveName), core);
+    await retain("@extension-foundation/core", qualifiedPackageVersion("packages/core"), core);
     // Exact ordinary registry versions; the upstream CI's repacked GM archives
     // are not substituted for the published GM bytes from the reviewed locks.
     for (const pin of [selected.lmu, ...selected.gm]) {

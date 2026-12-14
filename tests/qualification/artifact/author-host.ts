@@ -277,8 +277,8 @@ export async function qualifyIndependentAuthor(
     const archives = join(temporary, "project-planner-archives");
     await mkdir(archives);
     await pnpm(["--dir", "packages/artifact-planner", "pack", "--pack-destination", archives], repository);
-    plannerArchive = join(archives, "extension-foundation-artifact-planner-0.0.0.tgz");
-  } else plannerArchive = join(env.EF_CATALOG_INPUT_ARCHIVE_DIR ?? dirname(retainedCore), "extension-foundation-artifact-planner-0.0.0.tgz");
+    plannerArchive = join(archives, qualifiedArchiveName("packages/artifact-planner"));
+  } else plannerArchive = join(env.EF_CATALOG_INPUT_ARCHIVE_DIR ?? dirname(retainedCore), qualifiedArchiveName("packages/artifact-planner"));
   const project = await createProjectKit({ repository, directory: join(temporary, "project-review-host"), pnpm,
     archives: { [contractName]: contractArchive, "@extension-foundation/core": coreArchive,
       "@extension-foundation/node-artifact": artifactArchive, "@extension-foundation/artifact-planner": plannerArchive,

@@ -209,6 +209,7 @@ boundaries:
       - fixtures/pubgrub-wasm-spike/ts/qualify.ts
     allow:
       boundaries:
+        - repository.admission-evidence
         - package.extension.artifact-planner
         - package.extension.core
         - package.extension.catalog
