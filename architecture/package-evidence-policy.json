@@ -15,7 +15,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.headline-and-quota",
       "implementationId": "extension.core.contributions",
-      "conformanceSha256": "sha256:5c1c5f7112093e33cd57da7c01fbaa0a70d75525d5576ea5c1fc43c76451f466",
+      "conformanceSha256": "sha256:181219ea2766d99e27743217e161877cbe7682ead3013167351bbd7fb1ac3311",
       "artifactName": "extension-foundation-core-0.0.0.tgz",
       "artifactSha256": "sha256:458cd2e082d0ef3f5630332fc9f211cb4d8b49bb07c3382a573313acffeb89fa",
       "sourceInputs": {
@@ -189,7 +189,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.portable-catalog",
       "implementationId": "extension.catalog.catalog-resolution",
-      "conformanceSha256": "sha256:923aaf722a7c198e06efa493234739fb8883e16d3258ca71885564e0beb306fa",
+      "conformanceSha256": "sha256:6d11e226e73fc4b74993d380e99427ea03c64917cf2612a380a1662d808b4611",
       "artifactName": "extension-foundation-catalog-0.0.0.tgz",
       "artifactSha256": "sha256:1e8a7c555f9b8a6c10a1faab25f5043da79d6306bfd0719edd25027b8d0b4d5a",
       "sourceInputs": {
@@ -363,7 +363,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.node-chromium-artifact-planner",
       "implementationId": "extension.artifact-planner.artifact-planning",
-      "conformanceSha256": "sha256:c9fca5039afdf9ad8c80bf15ef89944b0ce31e4ffd17487143b518f8528dc8bf",
+      "conformanceSha256": "sha256:ff0082d4d72c079d1415f23b0663923cfd87a0ec25141cf3766aaf668afb4790",
       "artifactName": "extension-foundation-artifact-planner-0.0.0.tgz",
       "artifactSha256": "sha256:ad541f9e4ddb10b770a7c2ead761faf56f8cf44f6990d8a8ae4609f27f0728d6",
       "sourceInputs": {
