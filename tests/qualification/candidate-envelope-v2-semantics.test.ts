@@ -4,7 +4,7 @@ import { contributions } from "../fixtures/packaged-artifact/review-declarations
 import { admitQueue, publishFinding, review } from "../fixtures/packaged-artifact/review-author.ts";
 import { quotaSettings, reviewSettings, type QuotaPlugin, type QuotaSettings, type ReviewPlugin, type ReviewSettings } from "../fixtures/packaged-artifact/review-contract.ts";
 import { checkReviewContract, ReviewContractCaseError } from "../fixtures/packaged-artifact/review-conformance.ts";
-import { qualifyCandidate, type FixturePoint } from "./candidate-envelope-v2.ts";
+import { qualifyCandidate, type CandidateEnvelope, type FixturePoint } from "./candidate-envelope-v2.ts";
 
 type Payload = ReviewSettings | QuotaSettings;
 const points: readonly FixturePoint<Payload>[] = [
@@ -15,6 +15,8 @@ const points: readonly FixturePoint<Payload>[] = [
 ];
 const [document, quota] = contributions;
 const check = (values: readonly unknown[], owners = points) => qualifyCandidate(JSON.stringify(values), owners);
+const refused = (reason: string, { id, extensionPoint, contract, operation }: CandidateEnvelope) =>
+  ({ ok: false, reason, contribution: { id, extensionPoint, contract, operation } });
 
 function usefulResult(values: readonly unknown[]) {
   const result = check(values);
@@ -37,13 +39,15 @@ test("crossed owner payloads and identities refuse the complete v2 candidate wit
   const cases = [
     { values: [document, { ...quota, payload: document.payload }], reason: "invalid-contribution-payload" },
     { values: [quota, { ...document, payload: quota.payload }], reason: "invalid-contribution-payload" },
-    { values: [{ ...document, extensionPoint: quota.extensionPoint }, quota], reason: "unknown-required-contract" },
+    { values: [{ ...document, extensionPoint: quota.extensionPoint }, quota], reason: "unknown-required-contract", first: true },
     { values: [document, { ...quota, extensionPoint: document.extensionPoint }], reason: "unknown-required-contract" },
     { values: [document, { ...quota, contract: document.contract }], reason: "unknown-required-contract" },
     { values: [document, { ...quota, required: false, payload: document.payload }], reason: "invalid-contribution-payload" },
     { values: [document, { ...quota, payload: { capacity: 8, queues: ["review", "review"] } }], reason: "invalid-contribution-payload" },
   ];
-  for (const { values, reason } of cases) assert.deepEqual(check(values), { ok: false, reason });
+  for (const { values, reason, first } of cases) {
+    assert.deepEqual(check(values), refused(reason, values.at(first ? 0 : -1)!));
+  }
 });
 
 test("point operation admission precedes both semantic owners and optional absence stays explicit", () => {
@@ -51,8 +55,8 @@ test("point operation admission precedes both semantic owners and optional absen
   const owners = points.map(point => ({ ...point, contracts: point.contracts.map(contract => ({
     ...contract, validate(value: unknown): value is Payload { calls++; return contract.validate(value); },
   })) }));
-  assert.deepEqual(check([document, { ...quota, operation: "replace", required: false }], owners),
-    { ok: false, reason: "unsupported-point-operation" });
+  const wrongOperation = { ...quota, operation: "replace" as const, required: false };
+  assert.deepEqual(check([document, wrongOperation], owners), refused("unsupported-point-operation", wrongOperation));
   assert.equal(calls, 0);
   const future = { ...quota, id: "future/panel", required: false,
     extensionPoint: { id: "presentation/panel", revision: 1 }, payload: { title: "Review queue" } };
@@ -60,8 +64,7 @@ test("point operation admission precedes both semantic owners and optional absen
   assert.ok(optional.ok);
   assert.deepEqual(optional.selected.map(value => value.id), [document.id, quota.id]);
   assert.deepEqual(optional.omitted, [{ id: "future/panel", reason: "unknown-point" }]);
-  assert.deepEqual(check([document, { ...future, required: true }, quota]),
-    { ok: false, reason: "unknown-required-point" });
+  assert.deepEqual(check([document, { ...future, required: true }, quota]), refused("unknown-required-point", future));
 });
 
 test("ordinary receiver-free calls retain bound-class and closure author ergonomics", () => {

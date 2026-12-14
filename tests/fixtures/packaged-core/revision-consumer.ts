@@ -1,4 +1,4 @@
-import { matchPointContributions, type OwnerExtensionPoint, type PointContribution } from "@extension-foundation/core";
+import { contributionsForBinding, matchPointContributions, type OwnerExtensionPoint, type PointContribution } from "@extension-foundation/core";
 
 interface OldBudget { readonly ceiling: number }
 interface NewBudget { readonly capacity: number; readonly reserved: number }
@@ -15,17 +15,17 @@ export function observe() {
     validate(value: unknown): value is OldBudget {
       validations++;
       return record(value) && Object.keys(value).join(",") === "ceiling" && amount(value.ceiling);
-    } };
+    } } as const;
   const next = { operation: "add" as const, id: "queue/budget", revision: 2,
     validate(value: unknown): value is NewBudget {
       validations++;
       return record(value) && Object.keys(value).sort().join(",") === "capacity,reserved" &&
         amount(value.capacity) && amount(value.reserved) && value.reserved <= value.capacity;
-    } };
-  const owners: readonly OwnerExtensionPoint<Budget>[] = [
+    } } as const;
+  const owners = [
     { id: "queue/admission", revision: 1, contracts: [next, old] },
     { id: "queue/admission", revision: 2, contracts: [{ ...next, operation: "replace" }] },
-  ];
+  ] as const satisfies readonly OwnerExtensionPoint<Budget>[];
   const legacy: PointContribution<Budget> = { schemaVersion: 2, id: "old/queue",
     extensionPoint: { id: "queue/admission", revision: 1 }, contract: { id: "queue/budget", revision: 1 },
     operation: "add", required: true, payload: { ceiling: 7 } };
@@ -39,6 +39,14 @@ export function observe() {
   } }], owners);
   if (!before.ok || !mixed.ok || !replacement.ok) throw new Error("Explicit supported revisions must coexist");
   const count = validations;
+  const oldRows = contributionsForBinding(mixed.selected, owners[0], old);
+  const newRows = contributionsForBinding(mixed.selected, owners[0], next);
+  const replacedRows = contributionsForBinding(replacement.selected, owners[1], owners[1].contracts[0]);
+  const projected = [oldRows[0]!.payload.ceiling - 3,
+    newRows[0]!.payload.capacity - newRows[0]!.payload.reserved - 3,
+    replacedRows[0]!.payload.capacity - replacedRows[0]!.payload.reserved - 3];
+  const crossPoint = contributionsForBinding(mixed.selected, owners[1], next).length;
+  const projectionValidationCalls = validations - count;
   const incompatible = matchPointContributions([legacy, { ...modern, contract: { id: "queue/budget", revision: 3 } }], owners);
   const unsupportedPoint = matchPointContributions([legacy, { ...modern, extensionPoint: {
     id: "queue/admission", revision: 3,
@@ -51,5 +59,6 @@ export function observe() {
     incompatible: incompatible.reason, unsupportedPoint: unsupportedPoint.reason,
     preflightCallsOnRefusal: validations - count,
     noSelectedPrefix: !("selected" in incompatible) && !("selected" in unsupportedPoint),
+    projected, crossPoint, projectionValidationCalls,
   };
 }

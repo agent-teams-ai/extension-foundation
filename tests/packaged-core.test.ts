@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { copyFile, mkdtemp, mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdtemp, mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { runFile as runFiniteFile } from "./qualification/artifact/native-tools.ts";
 
 const runFile = promisify(execFile);
 const repository = fileURLToPath(new URL("../", import.meta.url));
@@ -72,6 +73,112 @@ async function consumer(directory: string, archive: string, fixture: string, own
   return observed["result"];
 }
 
+/** Exercise the installed author API across bounded groups, not an all-project runtime admission. */
+function bindingScaleSource(count: number, batchSize: number): string {
+  const lines = ['import { contributionsForBinding, matchPointContributions, type OwnerExtensionPoint } from "@extension-foundation/core";'];
+  const operations = ["add", "observe", "decorate", "replace"] as const;
+  for (let start = 0; start < count; start += batchSize) {
+    const indexes = Array.from({ length: Math.min(batchSize, count - start) }, (_, index) => start + index);
+    lines.push(`export function checkGroup${start}(input: unknown) {`);
+    for (const index of indexes) {
+      lines.push(`  const point${index} = { id: "scale/point-${index}", revision: 1, contracts: [{`,
+        `    id: "scale/settings-${index}", revision: 1, operation: "${operations.at(index % operations.length)}",`,
+        `    validate: (value: unknown): value is { value_${index}: number } =>`,
+        `      typeof value === "object" && value !== null && "value_${index}" in value && typeof value.value_${index} === "number",`,
+        `  }] } as const satisfies OwnerExtensionPoint<unknown>;`);
+    }
+    lines.push(`  const result = matchPointContributions(input, [${indexes.map(index => `point${index}`).join(", ")}]);`,
+      "  if (!result.ok) return;");
+    for (const index of indexes) {
+      lines.push(`  const payload${index} = contributionsForBinding(result.selected, point${index}, point${index}.contracts[0])[0]!.payload;`,
+        `  const value${index}: number = payload${index}.value_${index};`,
+        "  // @ts-expect-error another owner cannot supply this payload",
+        `  payload${index}.value_${(index + 1) % count};`,
+        `  void value${index};`);
+    }
+    lines.push("}");
+  }
+  return lines.join("\n") + "\n";
+}
+
+/** GNU timeout owns the measured process group; the shared executor bounds the outer call. */
+function runTimedCompiler(directory: string, args: readonly string[], seconds = 60) {
+  return runFiniteFile("/usr/bin/timeout", ["--verbose", "--signal=KILL", `${seconds}s`,
+    "/usr/bin/time", "-f", "EF_SCALE_PEAK_RSS_KIB=%M", process.execPath, ...args], {
+    cwd: directory, timeout: (seconds + 5) * 1_000, maxBuffer: 4 * 1024 * 1024,
+    env: { ...process.env, LC_ALL: "C" },
+  });
+}
+
+async function processTerminated(pid: number): Promise<boolean> {
+  try {
+    const stat = await readFile(`/proc/${pid}/stat`, "utf8");
+    // A zombie has exited; reaping an orphan is the operating system's responsibility.
+    const state = stat.slice(stat.lastIndexOf(")") + 2).charAt(0);
+    return state === "Z" || state === "X";
+  } catch (error) {
+    if (object(error) && error["code"] === "ENOENT") return true;
+    throw error;
+  }
+}
+
+async function qualifyCompilerDeadline(directory: string): Promise<void> {
+  const pidsPath = join(directory, "deadline-pids.json");
+  const preload = join(directory, "hold-compiler.mjs");
+  // Instrument the actual installed compiler invocation before its CLI starts.
+  // Both the held shim and its controlled descendant have a finite fallback lifetime.
+  await writeFile(preload, [
+    'import { spawn } from "node:child_process";',
+    'import { writeFileSync } from "node:fs";',
+    'const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 15000)"], { stdio: "ignore" });',
+    `writeFileSync(${JSON.stringify(pidsPath)}, JSON.stringify([process.pid, child.pid]));`,
+    'await new Promise(resolve => setTimeout(resolve, 15000));',
+  ].join("\n"));
+  await assert.rejects(runTimedCompiler(directory, ["--import", preload, compiler, "--version"], 5),
+    (error: unknown) => object(error) && error["signal"] === "SIGKILL" &&
+      typeof error["stderr"] === "string" && error["stderr"].includes("sending signal KILL"));
+  const pids: unknown = JSON.parse(await readFile(pidsPath, "utf8"));
+  assert.ok(Array.isArray(pids) && pids.length === 2 && pids.every(pid => Number.isSafeInteger(pid) && pid > 0));
+  for (const pid of pids) {
+    const deadline = performance.now() + 1_000;
+    while (!await processTerminated(pid) && performance.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    assert.ok(await processTerminated(pid), "Timed compiler shim and descendant must both stop");
+  }
+}
+
+async function qualifyBindingScale(directory: string) {
+  await writeFile(join(directory, "tsconfig.scale.json"), JSON.stringify({
+    extends: "./tsconfig.json", compilerOptions: { noEmit: true, declaration: false }, files: ["scale.ts"],
+  }));
+  // GNU measurement and group timeout are optional together; other platforms still compile.
+  const timed = process.platform === "linux" && await Promise.all(
+    ["/usr/bin/time", "/usr/bin/timeout"].map(path => access(path, constants.X_OK)),
+  ).then(() => true, () => false);
+  if (timed) await qualifyCompilerDeadline(directory);
+  const measurements = [];
+  for (const [count, batchSize] of [[10, 16], [64, 64], [100, 16], [1_000, 16]] as const) {
+    await writeFile(join(directory, "scale.ts"), bindingScaleSource(count, batchSize));
+    const samples = [];
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const args = [compiler, "--project", "tsconfig.scale.json", "--listFiles", "--pretty", "false"];
+      const start = performance.now();
+      const execution = timed ? await runTimedCompiler(directory, args)
+        : await runFiniteFile(process.execPath, args, { cwd: directory, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
+      const durationMs = Math.round(performance.now() - start);
+      const inputs = execution.stdout.trim().split(/\r?\n/u);
+      assert.ok(inputs.some(path => path.includes("@extension-foundation") && path.endsWith("index.d.ts")));
+      assert.ok(inputs.every(path => !path.includes(`${sep}packages${sep}core${sep}src${sep}`)));
+      const peak = /EF_SCALE_PEAK_RSS_KIB=(\d+)/u.exec(execution.stderr)?.at(1);
+      assert.ok(!timed || peak !== undefined, "GNU time must report the compiler process peak RSS");
+      samples.push({ durationMs, peakRssKiB: peak === undefined ? null : Number(peak) });
+    }
+    measurements.push({ count, batchSize, negativeChecks: count, samples });
+  }
+  return { measurements, deadlineProbe: timed ? "passed" : "not-applicable" };
+}
+
 test("one exact core archive supports independent strict installed consumers and closed package exports", { timeout: 180_000 }, async context => {
   const metadata: unknown = JSON.parse(await readFile(join(repository, "node_modules", "typescript", "package.json"), "utf8"));
   assert.ok(object(metadata) && typeof metadata["version"] === "string");
@@ -106,21 +213,31 @@ test("one exact core archive supports independent strict installed consumers and
     effectsOnRefusal: 0, queues: ["review", "export"], frozenQueues: true,
   });
   assert.deepEqual(points, {
+    diagnostics: ["plugin/invalid-first", "plugin/invalid-second"].map(id => ({
+      id, extensionPoint: { id: "document/review", revision: 1 },
+      contract: { id: "document/output-limit", revision: 1 }, operation: "add",
+    })),
+    malformedAttributed: false,
     operations: ["add", "observe", "decorate", "replace"],
     values: [80, "observe", "decorate", "replace"], frozen: true,
     swappedOptional: "unsupported-operation-contract", rejectedBeforePredicates: true,
     unsupportedRequired: "unsupported-required-point-revision", omittedUnknownPoint: ["unknown-point"],
     independentOwnerValues: ["EXTERNAL", 6],
+    projection: { limit: 80, label: "observe", absent: 0, validatorCalls: 0, frozen: true, sameRow: true },
   });
   assert.deepEqual(revisions, {
     oldBeforeUpgrade: 4, oldAndNewAfterUpgrade: [4, 3], newPointRevision: 3,
     incompatible: "unsupported-required-revision", unsupportedPoint: "unsupported-required-point-revision",
     preflightCallsOnRefusal: 0, noSelectedPrefix: true,
+    projected: [4, 3, 3], crossPoint: 0, projectionValidationCalls: 0,
   });
   assert.deepEqual(receivers, {
     v1: [4, 2, 1], v2: [4, 2, 1], receivers: [true, true, true, true],
     refusals: Array.from({ length: 6 }, () => "invalid-contribution-payload"), boundCalls: 4,
   });
+  const bindingScale = await qualifyBindingScale(join(temporary, "points"));
+  context.diagnostic(JSON.stringify({ profile: "installed-binding-type-scale", compiler: metadata["version"],
+    archiveSha256: digest, freshCompilerProcesses: true, ...bindingScale }));
   const retainedDirectory = process.env["EF_QUALIFICATION_ARTIFACT_DIR"];
   if (retainedDirectory !== undefined) {
     assert.ok(isAbsolute(retainedDirectory), "Qualification artifact directory must be absolute");

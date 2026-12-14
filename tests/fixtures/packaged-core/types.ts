@@ -1,4 +1,4 @@
-import { matchPointContributions, type CompatibilityResult, type OperationContract,
+import { contributionsForBinding, matchContributions, matchPointContributions, type PointContribution, type CompatibilityResult, type OperationContract,
   type OwnerContract, type OwnerExtensionPoint, type PointCompatibilityResult, type SelectedContribution } from "@extension-foundation/core";
 
 interface Label { readonly text: string }
@@ -69,4 +69,99 @@ export function checkPointInference(label: OwnerExtensionPoint<Label>, budget: O
     void invented;
   }
   void [explicit, ordinaryArray, priorArray];
+}
+
+/** A literal owner tuple keeps the correlation; a widened or erased input does not recover it. */
+export function checkBindingProjection(input: unknown): void {
+  const label = { id: "owner/label", revision: 1, contracts: [{
+    operation: "add", id: "owner/label-settings", revision: 1,
+    validate: (value: unknown): value is Label => typeof value === "object" && value !== null &&
+      "text" in value && typeof value.text === "string",
+  }] } as const satisfies OwnerExtensionPoint<Label>;
+  const budget = { id: "owner/budget", revision: 2, contracts: [{
+    operation: "observe", id: "owner/budget-settings", revision: 3,
+    validate: (value: unknown): value is Budget => typeof value === "object" && value !== null &&
+      "amount" in value && typeof value.amount === "number",
+  }] } as const satisfies OwnerExtensionPoint<Budget>;
+  const result = matchPointContributions(input, [label, budget]);
+  if (!result.ok) return;
+  const labels = contributionsForBinding(result.selected, label, label.contracts[0]);
+  const budgets = contributionsForBinding(result.selected, budget, budget.contracts[0]);
+  const text: string = labels[0]!.payload.text;
+  const amount: number = budgets[0]!.payload.amount;
+  // @ts-expect-error a different binding cannot supply this payload
+  labels[0]!.payload.amount;
+  // @ts-expect-error a different binding cannot supply this payload
+  budgets[0]!.payload.text;
+  // @ts-expect-error projections preserve readonly metadata
+  labels[0]!.extensionPoint.id = "owner/budget";
+  // @ts-expect-error a projection is a readonly collection
+  labels.push(labels[0]!);
+  const absent: readonly never[] = contributionsForBinding(result.selected, label, budget.contracts[0]);
+  const erased: readonly PointContribution[] = result.selected;
+  const uncertain = contributionsForBinding(erased, label, label.contracts[0]);
+  // @ts-expect-error a string lookup does not create proof from unknown metadata
+  uncertain[0]!.payload.text;
+  const widened: readonly OwnerExtensionPoint<Label | Budget>[] = [label, budget];
+  const broad = matchPointContributions(input, widened);
+  if (broad.ok) {
+    // @ts-expect-error widened owner declarations retain the union
+    contributionsForBinding(broad.selected, label, label.contracts[0])[0]!.payload.text;
+  }
+  const explicit = matchPointContributions<Label | Budget>(input, [label, budget]);
+  if (explicit.ok) {
+    // @ts-expect-error explicit legacy generic does not invent a correlation
+    contributionsForBinding(explicit.selected, label, label.contracts[0])[0]!.payload.text;
+  }
+  void [text, amount, absent];
+}
+
+/** A mutable author DTO remains writable until the owner admits a detached snapshot. */
+export function checkFrozenPayload(input: unknown): void {
+  interface Settings { nested: { names: string[] }; tuple: [string, number] }
+  const validate = (value: unknown): value is Settings => typeof value === "object" && value !== null &&
+    "nested" in value && typeof value.nested === "object" && value.nested !== null &&
+    "names" in value.nested && Array.isArray(value.nested.names) &&
+    value.nested.names.every(name => typeof name === "string") &&
+    "tuple" in value && Array.isArray(value.tuple) && value.tuple.length === 2 &&
+    typeof value.tuple[0] === "string" && typeof value.tuple[1] === "number";
+  const point = { id: "owner/settings", revision: 1, contracts: [{
+    id: "owner/nested", revision: 1, operation: "add", validate,
+  }] } as const satisfies OwnerExtensionPoint<Settings>;
+  const author: PointContribution<Settings> = { schemaVersion: 2, id: "plugin/settings",
+    extensionPoint: { id: point.id, revision: point.revision },
+    contract: { id: point.contracts[0].id, revision: 1 }, operation: "add", required: true,
+    payload: { nested: { names: ["review"] }, tuple: ["review", 1] } };
+  author.payload.nested.names.push("export");
+  const result = matchPointContributions(input, [point]);
+  if (result.ok) {
+    const payload = contributionsForBinding(result.selected, point, point.contracts[0])[0]!.payload;
+    const names: readonly string[] = payload.nested.names;
+    const tuple: readonly [string, number] = payload.tuple;
+    // @ts-expect-error the accepted nested array is frozen
+    payload.nested.names.push("mutate");
+    // @ts-expect-error the accepted nested property is frozen
+    payload.nested.names = [];
+    // @ts-expect-error tuple positions are also readonly
+    payload.tuple[1] = 2;
+    void [names, tuple];
+  } else if (result.reason === "invalid-contribution-payload") {
+    const id: string = result.contribution.id;
+    // @ts-expect-error diagnostic attribution never includes payload
+    result.contribution.payload;
+    void id;
+  } else if (result.reason === "invalid-contribution-carrier") {
+    const absent: undefined = result.contribution;
+    void absent;
+  }
+  const broad = matchPointContributions<Settings>(input, [point]);
+  if (broad.ok) {
+    // @ts-expect-error explicit payload generic has the same immutable snapshot
+    broad.selected[0]!.payload.nested.names.push("mutate");
+  }
+  const legacy = matchContributions<Settings>(input, [point.contracts[0]]);
+  if (legacy.ok) {
+    // @ts-expect-error legacy selected metadata is already recursively frozen
+    legacy.selected[0]!.payload.nested.names.push("mutate");
+  }
 }
