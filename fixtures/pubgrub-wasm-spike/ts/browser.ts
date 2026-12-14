@@ -85,7 +85,10 @@ export async function qualifyBrowser(root: string, consumer: string, portable: P
     if (address === null || typeof address === "string") { throw new Error("browser-fixture-address-invalid"); }
     const executablePath = process.env["EF_QUALIFICATION_BROWSER"] ?? process.env["C6A_CHROMIUM"];
     browser = await chromium.launch({ headless: true, ...(executablePath === undefined ? {} : { executablePath }), args: ["--no-sandbox"] });
-    const page = await browser.newPage();
+    // The durable journey uses multiple real pages in the same storage partition.
+    // browser.newPage() owns a single-page context and rejects a second page.
+    const context = await browser.newContext();
+    const page = await context.newPage();
     const workerCloses: Promise<void>[] = []; let nativeWorkerCloseCount = 0;
     page.on("worker", worker => { workerCloses.push(new Promise<void>(resolve => {
       worker.once("close", () => { nativeWorkerCloseCount += 1; resolve(); });
@@ -140,7 +143,7 @@ export async function qualifyBrowser(root: string, consumer: string, portable: P
     assert.deepEqual(await page.evaluate(() => window.__efPortableObservation), disposed, "Removed listeners must not even enter their callbacks");
     assert.equal(await page.locator("#heading").textContent(), expectedHeading);
     assert.equal(await page.locator("#status").textContent(), "disposed");
-    const durableObserved = await observeDurableBrowser(page.context(), "http://127.0.0.1:" + String(address.port) + "/durable", durable.identity.bundleSha256);
+    const durableObserved = await observeDurableBrowser(context, "http://127.0.0.1:" + String(address.port) + "/durable", durable.identity.bundleSha256);
     return { status: "passed", version: browser.version(), nativeWorkerCloseCount, packageBytes: "same-installed-archive", result: outcome.result,
       durable: { ...durableObserved, cohort: durable.cohort, provenance: durable.provenance, identity: durable.identity,
         installedDeclarations: "strict types:[]", sourceFallback: false },
