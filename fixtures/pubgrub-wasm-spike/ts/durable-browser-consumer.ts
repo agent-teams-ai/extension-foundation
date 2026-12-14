@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
-import { join, resolve, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { build } from "esbuild";
 import { createProcessExecutor } from "node-or-bun";
@@ -20,6 +20,11 @@ export interface DurableBrowserConsumer {
   readonly directory: string;
   readonly cohort: readonly { readonly name: string; readonly version: string; readonly sha256: string; readonly integrity: string }[];
   readonly provenance: { readonly source: string; readonly releaseRun: number; readonly qualifiedRun: number; readonly artifactId: number };
+  readonly identity: {
+    readonly compiler: string; readonly node: string; readonly lockSha256: string;
+    readonly compilerInputCount: number; readonly bundleSha256: string;
+    readonly bundleInputs: Readonly<Record<string, string>>;
+  };
   readonly dispose: () => Promise<void>;
 }
 
@@ -119,7 +124,12 @@ export async function prepareDurableBrowserConsumer(root: string, retained: stri
     await writeFile(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true,
       noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noImplicitOverride: true, skipLibCheck: false,
       module: "NodeNext", moduleResolution: "NodeNext", target: "ES2024", lib: ["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"], types: [] }, files: ["profile.ts", "bootstrap.ts"] }) + "\n");
-    const declarations = await executor.run({ command: process.execPath, args: [join(root, "node_modules/typescript/bin/tsc"),
+    const compiler = join(root, "node_modules/typescript/bin/tsc");
+    const version = await executor.run({ command: process.execPath, args: [compiler, "--version"],
+      cwd: directory, timeoutMs: 60_000, strictUtf8: true });
+    assert.equal(version.exitCode, 0); assert.equal(version.signal, null);
+    assert.equal(version.stdout.trim(), "Version 7.0.2");
+    const declarations = await executor.run({ command: process.execPath, args: [compiler,
       "--project", join(directory, "tsconfig.json"), "--listFiles"], cwd: directory, timeoutMs: 60_000, strictUtf8: true });
     assert.equal(declarations.exitCode, 0, "durable-browser-installed-declarations-failed"); assert.equal(declarations.signal, null);
     const files = declarations.stdout.trim().split(/\r?\n/u);
@@ -131,6 +141,8 @@ export async function prepareDurableBrowserConsumer(root: string, retained: stri
       (path.startsWith(compilerRoot) && standardLibrary.test(path))), "browser-declarations-source-fallback");
     assert.ok(files.includes(join(directory, "node_modules/@extension-foundation/core/dist/index.d.ts")));
     assert.ok(files.includes(join(directory, "node_modules/live-module-updates/dist/browser.d.ts")));
+    assert.deepEqual(files.filter(path => !/\.d\.[cm]?ts$/u.test(path)).sort(),
+      [join(directory, "bootstrap.ts"), join(directory, "profile.ts")].sort());
     const bundle = await build({ absWorkingDir: directory, entryPoints: ["bootstrap.ts"], outfile: join(directory, "durable.js"),
       bundle: true, format: "esm", platform: "browser", target: "es2024", metafile: true });
     const inputs = Object.keys(bundle.metafile.inputs).map(path => resolve(directory, path));
@@ -138,7 +150,12 @@ export async function prepareDurableBrowserConsumer(root: string, retained: stri
     for (const pin of cohort) assert.ok(inputs.some(path => path.startsWith(join(directory, "node_modules", pin.name) + sep)), "browser-package-not-used:" + pin.name);
     assert.ok(inputs.includes(join(directory, "node_modules/live-module-updates/dist/browser.js")));
     assert.ok(Object.values(bundle.metafile.outputs).every(output => output.imports.every(item => !item.external)), "browser-unclosed-import");
-    return { directory, cohort, provenance: { source: selected.source, releaseRun: publication.run,
+    const bundleInputs = Object.fromEntries(await Promise.all(inputs.sort().map(async path =>
+      [relative(directory, path), digest(await readFile(path))] as const)));
+    const identity = { compiler: version.stdout.trim(), node: process.version, lockSha256: digest(lockBytes),
+      compilerInputCount: files.length, bundleSha256: digest(await readFile(join(directory, "durable.js"))), bundleInputs };
+    assert.deepEqual(await readFile(join(directory, "package-lock.json")), lockBytes);
+    return { directory, cohort, identity, provenance: { source: selected.source, releaseRun: publication.run,
       qualifiedRun: selected.qualifiedRun, artifactId: selected.artifactId }, dispose: () => rm(directory, { recursive: true, force: true }) };
   } catch (cause) { await rm(directory, { recursive: true, force: true }); throw cause; }
 }

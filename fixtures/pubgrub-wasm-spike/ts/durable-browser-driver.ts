@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import type { BrowserContext, Page } from "playwright";
 
 const object = (value: unknown): Record<string, unknown> => {
@@ -10,13 +11,22 @@ const oldValue = { status: "returned", generationId: "A", value: { status: "publ
 const newValue = { status: "returned", generationId: "B", value: { status: "published", revision: 0, content: "[Document r0]\n> seed" } };
 
 /** Run on the existing hosted Chromium origin; no new server or browser policy. */
-export async function observeDurableBrowser(context: BrowserContext, url: string) {
+export async function observeDurableBrowser(context: BrowserContext, url: string, bundleSha256: string) {
   const pages: Page[] = [];
   const errors: string[] = [];
+  const received: string[] = [];
+  const bundleUrl = new URL("/durable.js", url).href;
   const page = async () => {
     const next = await context.newPage(); pages.push(next);
     next.on("pageerror", error => { errors.push(error.name); });
-    await next.goto(url, { timeout: 15_000 });
+    const [response] = await Promise.all([
+      next.waitForResponse(value => value.url() === bundleUrl, { timeout: 15_000 }),
+      next.goto(url, { timeout: 15_000 }),
+    ]);
+    assert.equal(response.status(), 200);
+    const digest = createHash("sha256").update(await response.body()).digest("hex");
+    assert.equal(digest, bundleSha256, "actual browser received different installed bundle bytes");
+    received.push(digest);
     await next.waitForFunction("window.__efDurableBrowser !== undefined || window.__efDurableError !== undefined", undefined, { timeout: 15_000 });
     assert.equal(await next.evaluate("window.__efDurableError"), undefined, "browser-bootstrap-failed");
     return next;
@@ -86,7 +96,8 @@ export async function observeDurableBrowser(context: BrowserContext, url: string
     const disabledState = await expectResources(c, [], 0, 0, 0, 0);
     await invoke(c, "close()"); await c.close();
     assert.deepEqual(errors, []);
-    return { status: "passed", profile: "trusted-preloaded-browser-format/v1", persistence: opened.persistence,
+    assert.deepEqual(received, Array<string>(3).fill(bundleSha256));
+    return { status: "passed", receivedBundleSha256: received, profile: "trusted-preloaded-browser-format/v1", persistence: opened.persistence,
       initial: opened, publication, retained, competing, retired, reopened, reopenedRetired, disabled, disabledState,
       original, exactReceiptPreserved: true, actualDomCleanup: true, noAutomaticReplay: true, storagePartitionOnly: true };
   } finally {
