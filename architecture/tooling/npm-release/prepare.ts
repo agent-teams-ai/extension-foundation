@@ -5,7 +5,8 @@
 //
 // It never packs again: every archive must equal the bytes bound in the
 // package evidence policy, or the release stops before any registry request.
-import { execFileSync } from "node:child_process";
+import { createProcessExecutor } from "node-or-bun";
+import { createNodeProcessAdapter } from "node-or-bun/node";
 import { createHash } from "node:crypto";
 import { copyFile, lstat, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -19,6 +20,7 @@ interface ReleasePackage { readonly name: string; readonly version: string; read
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const registry = "https://registry.npmjs.org/";
 const repositoryUrl = `git+https://github.com/${qualificationRepository}.git`;
+const executor = createProcessExecutor(createNodeProcessAdapter());
 
 function fail(message: string): never {
   throw new Error(`npm-release: ${message}`);
@@ -47,16 +49,14 @@ async function findArchive(directory: string, name: string): Promise<string> {
 }
 
 /** npm answers E404 for an absent package or version; anything else is a real failure. */
-function view(spec: string, field: string): unknown {
-  try {
-    const output = execFileSync("npm", ["view", spec, field, "--json", `--registry=${registry}`],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 60_000 });
-    return output.trim() === "" ? undefined : JSON.parse(output);
-  } catch (error) {
-    const stderr = String((error as { stderr?: unknown }).stderr ?? "");
-    if (/\bE404\b/u.test(stderr)) return undefined;
-    throw error;
+async function view(spec: string, field: string): Promise<unknown> {
+  const result = await executor.run({ command: "npm", args: ["view", spec, field, "--json", `--registry=${registry}`],
+    cwd: root, timeoutMs: 60_000, strictUtf8: true, maxCaptureBytesTotal: 1024 * 1024 });
+  if (result.exitCode !== 0 || result.signal !== null) {
+    if (result.exitCode === 1 && result.signal === null && /^npm (?:ERR!|error) code E404\r?$/mu.test(result.stderr)) return undefined;
+    fail("registry view failed for " + spec + " / " + field);
   }
+  return result.stdout.trim() === "" ? undefined : JSON.parse(result.stdout);
 }
 
 async function main(): Promise<void> {
@@ -83,7 +83,10 @@ async function main(): Promise<void> {
     const bytes = await readFile(archive);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     if (admitted["artifactSha256"] !== `sha256:${sha256}`) fail(`${file} differs from the admitted archive bytes`);
-    const packed = record(JSON.parse(execFileSync("tar", ["-xOzf", archive, "package/package.json"], { encoding: "utf8" })), `${file} manifest`);
+    const unpacked = await executor.run({ command: "tar", args: ["-xOzf", archive, "package/package.json"],
+      cwd: root, timeoutMs: 30_000, strictUtf8: true, maxCaptureBytesTotal: 1024 * 1024 });
+    if (unpacked.exitCode !== 0 || unpacked.signal !== null) fail(`${file} manifest extraction failed`);
+    const packed = record(JSON.parse(unpacked.stdout), `${file} manifest`);
     const repository = record(packed["repository"], `${file} repository`);
     if (packed["name"] !== name || packed["version"] !== version || Object.hasOwn(packed, "private")
         || repository["url"] !== repositoryUrl || repository["directory"] !== selected.packageRoot) {
@@ -98,9 +101,9 @@ async function main(): Promise<void> {
     const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
     packages.push({ name, version, file, sha256, integrity });
 
-    const packageExists = view(name, "name") !== undefined;
-    const published = packageExists ? view(`${name}@${version}`, "dist.integrity") : undefined;
-    const latest = packageExists ? view(name, "dist-tags.latest") : undefined;
+    const packageExists = await view(name, "name") !== undefined;
+    const published = packageExists ? await view(`${name}@${version}`, "dist.integrity") : undefined;
+    const latest = packageExists ? await view(name, "dist-tags.latest") : undefined;
     states.push({ name, version, integrity, packageExists,
       publishedIntegrity: typeof published === "string" ? published : undefined,
       latest: typeof latest === "string" ? latest : undefined });

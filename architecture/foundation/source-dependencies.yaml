@@ -76,6 +76,7 @@ boundaries:
         - node:util
         - node:module
       packages:
+        - node-or-bun
         - "@agent-teams/docs-protocol"
         - "@agent-teams/engineering-foundation"
         - oxc-parser
@@ -501,14 +502,14 @@ boundaries:
         - repository.admission-evidence
       builtins:
         - node:assert/strict
-        - node:child_process
         - node:crypto
         - node:fs/promises
         - node:os
         - node:path
         - node:process
         - node:url
-      packages: []
+      packages:
+        - node-or-bun
       runtimeReferences: []
   - id: repository.npm-registry-consumer
     dependencyMode: development
