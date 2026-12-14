@@ -8,6 +8,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { runFile as runFiniteFile } from "./qualification/artifact/native-tools.ts";
 
 const runFile = promisify(execFile);
 const repository = fileURLToPath(new URL("../", import.meta.url));
@@ -100,12 +101,62 @@ function bindingScaleSource(count: number, batchSize: number): string {
   return lines.join("\n") + "\n";
 }
 
+/** GNU timeout owns the measured process group; the shared executor bounds the outer call. */
+function runTimedCompiler(directory: string, args: readonly string[], seconds = 60) {
+  return runFiniteFile("/usr/bin/timeout", ["--verbose", "--signal=KILL", `${seconds}s`,
+    "/usr/bin/time", "-f", "EF_SCALE_PEAK_RSS_KIB=%M", process.execPath, ...args], {
+    cwd: directory, timeout: (seconds + 5) * 1_000, maxBuffer: 4 * 1024 * 1024,
+    env: { ...process.env, LC_ALL: "C" },
+  });
+}
+
+async function processTerminated(pid: number): Promise<boolean> {
+  try {
+    const stat = await readFile(`/proc/${pid}/stat`, "utf8");
+    // A zombie has exited; reaping an orphan is the operating system's responsibility.
+    const state = stat.slice(stat.lastIndexOf(")") + 2).charAt(0);
+    return state === "Z" || state === "X";
+  } catch (error) {
+    if (object(error) && error["code"] === "ENOENT") return true;
+    throw error;
+  }
+}
+
+async function qualifyCompilerDeadline(directory: string): Promise<void> {
+  const pidsPath = join(directory, "deadline-pids.json");
+  const preload = join(directory, "hold-compiler.mjs");
+  // Instrument the actual installed compiler invocation before its CLI starts.
+  // Both the held shim and its controlled descendant have a finite fallback lifetime.
+  await writeFile(preload, [
+    'import { spawn } from "node:child_process";',
+    'import { writeFileSync } from "node:fs";',
+    'const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 15000)"], { stdio: "ignore" });',
+    `writeFileSync(${JSON.stringify(pidsPath)}, JSON.stringify([process.pid, child.pid]));`,
+    'await new Promise(resolve => setTimeout(resolve, 15000));',
+  ].join("\n"));
+  await assert.rejects(runTimedCompiler(directory, ["--import", preload, compiler, "--version"], 5),
+    (error: unknown) => object(error) && error["signal"] === "SIGKILL" &&
+      typeof error["stderr"] === "string" && error["stderr"].includes("sending signal KILL"));
+  const pids: unknown = JSON.parse(await readFile(pidsPath, "utf8"));
+  assert.ok(Array.isArray(pids) && pids.length === 2 && pids.every(pid => Number.isSafeInteger(pid) && pid > 0));
+  for (const pid of pids) {
+    const deadline = performance.now() + 1_000;
+    while (!await processTerminated(pid) && performance.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    assert.ok(await processTerminated(pid), "Timed compiler shim and descendant must both stop");
+  }
+}
+
 async function qualifyBindingScale(directory: string) {
   await writeFile(join(directory, "tsconfig.scale.json"), JSON.stringify({
     extends: "./tsconfig.json", compilerOptions: { noEmit: true, declaration: false }, files: ["scale.ts"],
   }));
-  // GNU time is optional on Linux; other platforms still execute the same compiler checks.
-  const timed = process.platform === "linux" && await access("/usr/bin/time", constants.X_OK).then(() => true, () => false);
+  // GNU measurement and group timeout are optional together; other platforms still compile.
+  const timed = process.platform === "linux" && await Promise.all(
+    ["/usr/bin/time", "/usr/bin/timeout"].map(path => access(path, constants.X_OK)),
+  ).then(() => true, () => false);
+  if (timed) await qualifyCompilerDeadline(directory);
   const measurements = [];
   for (const [count, batchSize] of [[10, 16], [64, 64], [100, 16], [1_000, 16]] as const) {
     await writeFile(join(directory, "scale.ts"), bindingScaleSource(count, batchSize));
@@ -113,9 +164,8 @@ async function qualifyBindingScale(directory: string) {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const args = [compiler, "--project", "tsconfig.scale.json", "--listFiles", "--pretty", "false"];
       const start = performance.now();
-      const execution = await runFile(timed ? "/usr/bin/time" : process.execPath,
-        timed ? ["-f", "EF_SCALE_PEAK_RSS_KIB=%M", process.execPath, ...args] : args,
-        { cwd: directory, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
+      const execution = timed ? await runTimedCompiler(directory, args)
+        : await runFiniteFile(process.execPath, args, { cwd: directory, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
       const durationMs = Math.round(performance.now() - start);
       const inputs = execution.stdout.trim().split(/\r?\n/u);
       assert.ok(inputs.some(path => path.includes("@extension-foundation") && path.endsWith("index.d.ts")));
@@ -126,7 +176,7 @@ async function qualifyBindingScale(directory: string) {
     }
     measurements.push({ count, batchSize, negativeChecks: count, samples });
   }
-  return measurements;
+  return { measurements, deadlineProbe: timed ? "passed" : "not-applicable" };
 }
 
 test("one exact core archive supports independent strict installed consumers and closed package exports", { timeout: 180_000 }, async context => {
@@ -187,7 +237,7 @@ test("one exact core archive supports independent strict installed consumers and
   });
   const bindingScale = await qualifyBindingScale(join(temporary, "points"));
   context.diagnostic(JSON.stringify({ profile: "installed-binding-type-scale", compiler: metadata["version"],
-    archiveSha256: digest, freshCompilerProcesses: true, measurements: bindingScale }));
+    archiveSha256: digest, freshCompilerProcesses: true, ...bindingScale }));
   const retainedDirectory = process.env["EF_QUALIFICATION_ARTIFACT_DIR"];
   if (retainedDirectory !== undefined) {
     assert.ok(isAbsolute(retainedDirectory), "Qualification artifact directory must be absolute");

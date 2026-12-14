@@ -15,7 +15,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.headline-and-quota",
       "implementationId": "extension.core.contributions",
-      "conformanceSha256": "sha256:d6d24fd756eeb60b409365a2ad7eec64bcbbefbec4830069092a59796ad5dbe8",
+      "conformanceSha256": "sha256:5c1c5f7112093e33cd57da7c01fbaa0a70d75525d5576ea5c1fc43c76451f466",
       "artifactName": "extension-foundation-core-0.0.0.tgz",
       "artifactSha256": "sha256:458cd2e082d0ef3f5630332fc9f211cb4d8b49bb07c3382a573313acffeb89fa",
       "sourceInputs": {
