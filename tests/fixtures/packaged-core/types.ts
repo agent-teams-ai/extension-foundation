@@ -1,4 +1,4 @@
-import { contributionsForBinding, matchContributions, matchPointContributions, type PointContribution, type CompatibilityResult, type OperationContract,
+import { contributionsForBinding, matchContributions, matchPointContributions, type PointContribution, type PointContributionFor, type CompatibilityResult, type OperationContract,
   type OwnerContract, type OwnerExtensionPoint, type PointCompatibilityResult, type SelectedContribution } from "@extension-foundation/core";
 
 interface Label { readonly text: string }
@@ -164,4 +164,53 @@ export function checkFrozenPayload(input: unknown): void {
     // @ts-expect-error legacy selected metadata is already recursively frozen
     legacy.selected[0]!.payload.nested.names.push("mutate");
   }
+}
+
+/** Authors derive the carrier from the real owner tuples, not a hand-written union. */
+export function checkAuthoredBindings(): void {
+  interface Labels { names: string[] }
+  const label = { id: "author/label", revision: 1, contracts: [{
+    id: "author/label-settings", revision: 2, operation: "add",
+    validate: (value: unknown): value is Labels => typeof value === "object" && value !== null &&
+      "names" in value && Array.isArray(value.names) && value.names.every(name => typeof name === "string"),
+  }, {
+    id: "author/label-budget", revision: 3, operation: "observe",
+    validate: (value: unknown): value is Budget => typeof value === "object" && value !== null &&
+      "amount" in value && typeof value.amount === "number",
+  }] } as const satisfies OwnerExtensionPoint<unknown>;
+  const quota = { id: "author/quota", revision: 4, contracts: [{
+    id: "author/quota-settings", revision: 1, operation: "replace",
+    validate: (value: unknown): value is Budget => typeof value === "object" && value !== null &&
+      "amount" in value && typeof value.amount === "number",
+  }] } as const satisfies OwnerExtensionPoint<Budget>;
+  const author: PointContributionFor<typeof label> = {
+    schemaVersion: 2, id: "plugin/labels", extensionPoint: { id: label.id, revision: label.revision },
+    contract: { id: label.contracts[0].id, revision: label.contracts[0].revision },
+    operation: "add", required: true, payload: { names: ["review"] },
+  };
+  author.payload.names.push("export");
+  // The general carrier still supports arbitrary metadata before admission.
+  const broad: PointContribution<Labels> = { ...author, contract: { id: "author/label-budget", revision: 3 }, operation: "observe" };
+  // @ts-expect-error the same payload cannot claim another exact operation contract.
+  const wrongPayload: PointContributionFor<typeof label> = { ...author, contract: { id: "author/label-budget", revision: 3 }, operation: "observe" };
+  // @ts-expect-error an unsupported contract revision cannot be authored for this tuple.
+  const wrongRevision: PointContributionFor<typeof label> = { ...author, contract: { id: "author/label-settings", revision: 3 } };
+  // @ts-expect-error the label point does not support this operation.
+  const wrongOperation: PointContributionFor<typeof label> = { ...author, operation: "replace" };
+  // @ts-expect-error the other owner's binding does not accept the label payload.
+  const wrongOwner: PointContributionFor<typeof label | typeof quota> = { ...author,
+    extensionPoint: { id: "author/quota", revision: 4 }, contract: { id: "author/quota-settings", revision: 1 }, operation: "replace" };
+  const both: readonly PointContributionFor<typeof label | typeof quota>[] = [author,
+    { schemaVersion: 2, id: "plugin/quota", extensionPoint: { id: quota.id, revision: quota.revision },
+      contract: { id: quota.contracts[0].id, revision: quota.contracts[0].revision }, operation: "replace", required: true, payload: { amount: 8 } }];
+  const admitted = matchPointContributions(both, [label, quota]);
+  if (admitted.ok) {
+    const selected = contributionsForBinding(admitted.selected, label, label.contracts[0])[0]!;
+    // @ts-expect-error authored mutability must not survive admission.
+    selected.payload.names.push("forbidden");
+    const amount: number = contributionsForBinding(admitted.selected, quota, quota.contracts[0])[0]!.payload.amount;
+    void amount;
+  }
+  const erased: PointContributionFor<OwnerExtensionPoint<unknown>> = broad;
+  void [wrongPayload, wrongRevision, wrongOperation, wrongOwner, erased];
 }

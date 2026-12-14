@@ -64,17 +64,20 @@ export type PointCompatibilityResult<Payload> =
   }
   | PointCompatibilityRefusal;
 
-/** Keep the exact validated point/operation/payload relation in an admitted result. */
-export type MatchedPointContribution<Point> = Point extends OwnerExtensionPoint<unknown>
+/** Author input for an exact owner descriptor; payload retains its declared mutability. */
+export type PointContributionFor<Point> = Point extends OwnerExtensionPoint<unknown>
   ? Point["contracts"][number] extends infer Binding
     ? Binding extends OperationContract<infer Payload>
-      ? SelectedPointContribution<Payload> & {
+      ? PointContribution<Payload> & {
         readonly extensionPoint: Readonly<Pick<Point, "id" | "revision">>;
         readonly contract: Readonly<Pick<Binding, "id" | "revision">>;
         readonly operation: Binding["operation"];
       } : never
     : never
   : never;
+
+/** The admitted row has the same binding relation, with detached readonly metadata. */
+export type MatchedPointContribution<Point> = ReadonlyMetadata<PointContributionFor<Point>>;
 
 export type PointCompatibilityResultFor<Points extends readonly OwnerExtensionPoint<unknown>[]> =
   | { readonly ok: true; readonly selected: readonly MatchedPointContribution<Points[number]>[];
