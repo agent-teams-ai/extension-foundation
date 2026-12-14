@@ -1,7 +1,8 @@
 import {
   matchPointContributions,
   type OwnerExtensionPoint,
-  type PointCompatibilityResult,
+  type PointCompatibilityRefusal,
+  type SelectedPointContribution,
 } from "@extension-foundation/core";
 export type { CandidateEnvelope, CandidateOperation } from "./candidate-envelope-v2-contract.js";
 
@@ -15,9 +16,9 @@ export interface CandidateOmission {
 }
 export type CandidateDecision<Payload> =
   | { readonly ok: false; readonly reason: TransportFailure; readonly contribution?: never }
-  | Extract<PointCompatibilityResult<Payload>, { readonly ok: false }>
+  | PointCompatibilityRefusal
   | { readonly ok: true;
-      readonly selected: Extract<PointCompatibilityResult<Payload>, { readonly ok: true }>["selected"];
+      readonly selected: readonly SelectedPointContribution<Payload>[];
       readonly omitted: readonly CandidateOmission[] };
 
 // This TEST Host bounds its transport independently of the core metadata budget.

@@ -48,24 +48,27 @@ export type PointCompatibilityFailure = Exclude<CompatibilityFailure, "invalid-o
 export type PointBatchFailure = "invalid-owner-points" | "invalid-contribution-carrier" | "duplicate-contribution-identity";
 export type PointEntryFailure = Exclude<PointCompatibilityFailure, PointBatchFailure>;
 
-type PointRefusal =
+export type PointCompatibilityRefusal =
   | { readonly ok: false; readonly reason: PointBatchFailure; readonly contribution?: never }
   | { readonly ok: false; readonly reason: PointEntryFailure;
       readonly contribution: Readonly<Pick<PointContribution, "id" | "extensionPoint" | "contract" | "operation">> };
 
+/** The admitted payload is a frozen snapshot, not the author's mutable input. */
+export type SelectedPointContribution<Payload> = PointContribution<ReadonlyMetadata<Payload>>;
+
 export type PointCompatibilityResult<Payload> =
   | {
     readonly ok: true;
-    readonly selected: readonly PointContribution<ReadonlyMetadata<Payload>>[];
+    readonly selected: readonly SelectedPointContribution<Payload>[];
     readonly omitted: readonly OmittedPointContribution[];
   }
-  | PointRefusal;
+  | PointCompatibilityRefusal;
 
 /** Keep the exact validated point/operation/payload relation in an admitted result. */
 export type MatchedPointContribution<Point> = Point extends OwnerExtensionPoint<unknown>
   ? Point["contracts"][number] extends infer Binding
     ? Binding extends OperationContract<infer Payload>
-      ? PointContribution<ReadonlyMetadata<Payload>> & {
+      ? SelectedPointContribution<Payload> & {
         readonly extensionPoint: Readonly<Pick<Point, "id" | "revision">>;
         readonly contract: Readonly<Pick<Binding, "id" | "revision">>;
         readonly operation: Binding["operation"];
@@ -76,7 +79,7 @@ export type MatchedPointContribution<Point> = Point extends OwnerExtensionPoint<
 export type PointCompatibilityResultFor<Points extends readonly OwnerExtensionPoint<unknown>[]> =
   | { readonly ok: true; readonly selected: readonly MatchedPointContribution<Points[number]>[];
       readonly omitted: readonly OmittedPointContribution[] }
-  | Extract<PointCompatibilityResult<unknown>, { readonly ok: false }>;
+  | PointCompatibilityRefusal;
 
 /** Eliminate only provably incompatible rows; widened input never gains a payload type. */
 export type ContributionAtBinding<Entry extends PointContribution, Point extends ContractReference,
