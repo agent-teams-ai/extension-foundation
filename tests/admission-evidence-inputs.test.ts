@@ -46,22 +46,37 @@ test("qualification evidence binds package, Rust build and installed consumer in
       "packages/artifact-planner/solver/src/lib.rs", "packages/artifact-planner/solver/Cargo.lock",
       "packages/artifact-planner/solver/LICENSE.pubgrub", "packages/artifact-planner/tooling/build.ts",
       "fixtures/pubgrub-wasm-spike/ts/qualify.ts", "fixtures/pubgrub-wasm-spike/package.json",
-      "pnpm-lock.yaml", "pnpm-workspace.yaml"];
+      "pnpm-lock.yaml", "pnpm-workspace.yaml", "fixtures/packaged-browser/package.json",
+      "fixtures/packaged-browser/cohort.json", "fixtures/packaged-browser/profile.ts"];
     for (const path of paths) {
       await mkdir(dirname(join(root, path)), { recursive: true });
       await writeFile(join(root, path), original);
     }
-    const provedInputs = digestSourceInputs(await readSourceInputs(root, qualificationSourceInputs));
     const planner = qualificationPackages.find(value => value.packageId === "extension.artifact-planner");
     assert.ok(planner);
+    const core = qualificationPackages.find(value => value.packageId === "extension.core");
+    assert.ok(core);
+    // The real joined browser fixture remains in both proof subjects after
+    // moving out of the root tests package.
+    for (const path of core.conformanceInputs.roots) await mkdir(join(root, path), { recursive: true });
+    for (const path of core.conformanceInputs.files) {
+      await mkdir(dirname(join(root, path)), { recursive: true });
+      if (!paths.includes(path)) await writeFile(join(root, path), original);
+    }
+    const coreInputs = digestSourceInputs(await readSourceInputs(root, core.conformanceInputs));
     const plannerInputs = digestSourceInputs(await readSourceInputs(root, planner.conformanceInputs));
+    const provedInputs = digestSourceInputs(await readSourceInputs(root, qualificationSourceInputs));
     for (const path of paths) {
       await writeFile(join(root, path), "changed package input\n");
       assert.notEqual(digestSourceInputs(await readSourceInputs(root, qualificationSourceInputs)), provedInputs,
         `${path} changes must invalidate the previously qualified source digest`);
-      if (path === "pnpm-lock.yaml" || path === "pnpm-workspace.yaml" || path === "fixtures/pubgrub-wasm-spike/package.json") {
+      if (path === "pnpm-lock.yaml" || path === "pnpm-workspace.yaml" || path === "fixtures/pubgrub-wasm-spike/package.json" || path.startsWith("fixtures/packaged-browser/")) {
         assert.notEqual(digestSourceInputs(await readSourceInputs(root, planner.conformanceInputs)), plannerInputs,
           `${path} changes must invalidate the planner's installed-consumer proof`);
+      }
+      if (path.startsWith("fixtures/packaged-browser/")) {
+        assert.notEqual(digestSourceInputs(await readSourceInputs(root, core.conformanceInputs)), coreInputs,
+          `${path} changes must invalidate the core's installed-browser proof`);
       }
       await writeFile(join(root, path), original);
     }
