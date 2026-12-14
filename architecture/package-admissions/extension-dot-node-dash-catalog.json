@@ -8,9 +8,9 @@
       "consumer_id": "qualification.strict-tuf-catalog",
       "consumer_repository": "agent-teams-ai/extension-foundation",
       "evidence_kind": "independent-conformance",
-      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/151986215380/steps/27/logs#sha256=58f164ad376836eb55e1b9ca6431a0a1f4c7a2d1374745e3faf34a666b7f7fdc",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/152067922182/steps/27/logs#sha256=2bc6a1f3f462a38995993426386335257543504259fbfd242cf0bdfeaf0e0916",
       "implementation_id": "extension.node-catalog.verified-catalog",
-      "source_revision": "8353590e5077de366ad983aac832e0cf543905f1"
+      "source_revision": "d7d487b06e3d7f32847798d41732ef4172afeab8"
     }
   ],
   "extraction_decision": "ADR-0017",
