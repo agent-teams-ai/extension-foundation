@@ -15,9 +15,9 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.headline-and-quota",
       "implementationId": "extension.core.contributions",
-      "conformanceSha256": "sha256:1395ec0f4b61b4abbdcba4ae3f54a78a917aa626fd365f420625646d26d58a42",
+      "conformanceSha256": "sha256:d6d24fd756eeb60b409365a2ad7eec64bcbbefbec4830069092a59796ad5dbe8",
       "artifactName": "extension-foundation-core-0.0.0.tgz",
-      "artifactSha256": "sha256:ad682d9b96cab2690ea988d59396f10bcfde41cdeb30352a8d9a46a668ade87c",
+      "artifactSha256": "sha256:458cd2e082d0ef3f5630332fc9f211cb4d8b49bb07c3382a573313acffeb89fa",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
@@ -102,7 +102,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.signed-artifact-host",
       "implementationId": "extension.node-artifact.verified-artifact",
-      "conformanceSha256": "sha256:590c7df3effe5573138aea60ec69dac2df859d0bd0683245902dda6100d8edfb",
+      "conformanceSha256": "sha256:36df469516800288b0ff05888f2e8125039d8ede3829f9b8a97d3231798b4ed1",
       "artifactName": "extension-foundation-node-artifact-0.0.0.tgz",
       "artifactSha256": "sha256:3de069fa70c01ff701ef79ab85719e0722b9394b0f233303c4f8fe4ef77e49e3",
       "sourceInputs": {
@@ -189,7 +189,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.portable-catalog",
       "implementationId": "extension.catalog.catalog-resolution",
-      "conformanceSha256": "sha256:2891520f4eb8209e56770286f49dc34ce5b91d56312c55c8a06d9e22c0b52230",
+      "conformanceSha256": "sha256:923aaf722a7c198e06efa493234739fb8883e16d3258ca71885564e0beb306fa",
       "artifactName": "extension-foundation-catalog-0.0.0.tgz",
       "artifactSha256": "sha256:1e8a7c555f9b8a6c10a1faab25f5043da79d6306bfd0719edd25027b8d0b4d5a",
       "sourceInputs": {
@@ -363,7 +363,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.node-chromium-artifact-planner",
       "implementationId": "extension.artifact-planner.artifact-planning",
-      "conformanceSha256": "sha256:a3bef6659ba761cde05cf47655f69253eccf0ba7173f9ae9c34bff327a3fe53d",
+      "conformanceSha256": "sha256:c9fca5039afdf9ad8c80bf15ef89944b0ce31e4ffd17487143b518f8528dc8bf",
       "artifactName": "extension-foundation-artifact-planner-0.0.0.tgz",
       "artifactSha256": "sha256:ad541f9e4ddb10b770a7c2ead761faf56f8cf44f6990d8a8ae4609f27f0728d6",
       "sourceInputs": {
