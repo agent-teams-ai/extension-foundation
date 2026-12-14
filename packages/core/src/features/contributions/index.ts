@@ -13,6 +13,7 @@ export type {
   ContributionOperation,
   ContractReference,
   PointContribution,
+  PointContributionFor,
   OperationContract,
   OwnerExtensionPoint,
   OmittedPointContribution,

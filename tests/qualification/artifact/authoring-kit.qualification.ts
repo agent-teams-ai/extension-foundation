@@ -63,7 +63,9 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
   const project = join(temporary, "ordinary-author-project");
   await cp(join(kit, "starter"), project, { recursive: true, errorOnExist: true });
   const contractArchive = join(kit, "archives", kitFacts.archives[contractName]!.file);
+  const installStarted = performance.now();
   await pnpm(["add", "--save-dev", "--offline", "--ignore-scripts", "--ignore-pnpmfile", contractArchive], project);
+  const installMs = Math.round(performance.now() - installStarted);
   const projectManifest = JSON.parse(await readFile(join(project, "package.json"), "utf8")) as Record<string, unknown>;
   assert.ok(object(projectManifest.devDependencies));
   assert.deepEqual(Object.keys(projectManifest.devDependencies), [contractName]);
@@ -74,10 +76,20 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
   }
   const compiler = join(kit, "node_modules", "typescript", "bin", "tsc");
   assert.ok((await realpath(compiler)).startsWith(join(kit, "node_modules") + sep));
+  const checkStarted = performance.now();
   const checked = await runFile(execPath, [compiler, "--project", join(project, "tsconfig.json"), "--listFiles", "--pretty", "false"],
     { cwd: project, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
   assert.ok(checked.stdout.includes("document-review-contract") && !checked.stdout.includes(repository),
     "The original editable project resolves actual public contract declarations without producer sources");
+  const checkMs = Math.round(performance.now() - checkStarted);
+  const authorSources = (await readdir(join(project, "src"), { recursive: true, withFileTypes: true }))
+    .filter(entry => entry.isFile() && entry.name.endsWith(".ts"))
+    .map(entry => join(entry.parentPath, entry.name)).sort();
+  const sourceSizes = await Promise.all(authorSources.map(async path => ({
+    file: path.slice(project.length + 1).split(sep).join("/"),
+    nonblankLines: (await readFile(path, "utf8")).split(/\r?\n/u).filter(line => line.trim().length > 0).length,
+  })));
+  assert.ok(sourceSizes.length > 0 && sourceSizes.every(source => source.nonblankLines > 0));
   async function refusedSource(source: string, name: string, reason: string, dependencyProfile?: string) {
     const refusedOutput = join(temporary, name);
     await assert.rejects(runFile(execPath, [join(kit, "review-author.mjs"), "--source", source, "--output", refusedOutput, "--tools", env.EF_ARTIFACT_TOOLS_DIR!,
@@ -105,8 +117,13 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
     await refusedSource(join(project, "src"), "changed-launcher-result", "kit-files-mismatch");
   } finally { await writeFile(hostLauncher, qualifiedLauncher); }
   const output = join(temporary, "author-result");
+  const qualifyStarted = performance.now();
   await runFile(execPath, [join(kit, "review-author.mjs"), "--source", join(project, "src"), "--output", output, "--tools", env.EF_ARTIFACT_TOOLS_DIR],
     { cwd: project, timeout: 240_000, maxBuffer: 4 * 1024 * 1024 });
+  const qualifyMs = Math.round(performance.now() - qualifyStarted);
+  const authorExperience = { editableSourceFiles: sourceSizes, nonblankSourceLines: sourceSizes.reduce((sum, file) => sum + file.nonblankLines, 0),
+    directCommandsAfterStarterCopy: ["install contract", "strict typecheck", "qualify author"], installMs, checkMs, qualifyMs,
+    humanTimeToFirstPluginMeasured: false };
   const evidenceBytes = await readFile(join(output, "authoring-evidence.json"));
   const evidence: unknown = JSON.parse(evidenceBytes.toString("utf8"));
   assert.ok(object(evidence) && evidence.status === "passed" && object(evidence.installed) && object(evidence.restart));
@@ -151,6 +168,15 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
   assert.equal(dependencyEvidence.project.journey.observed.multiSelection.independentClosurePreserved, true);
   assert.ok(object(dependencyEvidence.project.journey.observed.compatibility));
   assert.equal(dependencyEvidence.project.journey.observed.compatibility.oldBytesUsed, true);
+  const editedFiles = (await Promise.all(authorSources.map(async path => {
+    const file = path.slice(join(project, "src").length + 1);
+    const before = await readFile(path);
+    const after = await readFile(join(dependencySource, file));
+    return before.equals(after) ? null : file.split(sep).join("/");
+  }))).filter(file => file !== null);
+  assert.deepEqual(editedFiles, ["index.ts"], "Adding the reviewed dependency edits only the author's entry");
+  const editedAuthor = { editedFiles, addedNonblankLines: dependencyAuthor.split(/\r?\n/u).filter(line => line.trim()).length -
+    originalEntry.split(/\r?\n/u).filter(line => line.trim()).length };
   const dependencyArchives = (await readdir(dependencyOutput)).filter(name => name.endsWith(".tgz"));
   assert.equal(dependencyArchives.length, 1);
   const dependencyArchive = join(dependencyOutput, dependencyArchives[0]!);
@@ -185,13 +211,13 @@ test("relocated authoring kit checks an ordinary project, signs its actual bundl
     await copyFile(dependencyArchive, join(env.EF_QUALIFICATION_ARTIFACT_DIR, "dependency-" + dependencyArchives[0]!), constants.COPYFILE_EXCL);
     await copyFile(join(dependencyOutput, "authoring-evidence.json"), join(env.EF_QUALIFICATION_ARTIFACT_DIR, "dependency-authoring-evidence.json"), constants.COPYFILE_EXCL);
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "authoring-kit-consumer.json"), JSON.stringify({
-      profile: authoringKitProfile, kit: archiveDigest, editableProject: { onlySemanticDependency: contractName, strictTypecheck: true },
+      profile: authoringKitProfile, kit: archiveDigest, editableProject: { onlySemanticDependency: contractName, strictTypecheck: true, authorExperience },
       evidence: sha256(evidenceBytes), projectIntegration: evidence.project, knownBadControl: refusal,
-      dependencyAuthor: { executable: dependencyEvidence.executable, dependencies: dependencyEvidence.dependencies,
+      dependencyAuthor: { executable: dependencyEvidence.executable, dependencies: dependencyEvidence.dependencies, editedAuthor,
         installed: dependencyEvidence.installed.conformance, restart: dependencyEvidence.restart.restart },
       inputRefusals: ["source-missing", "source-entry-missing", "runtime-import", "kit-files-mismatch"],
     }, null, 2), { flag: "wx" });
   }
   context.diagnostic(JSON.stringify({ profile: authoringKitProfile, kit: archiveDigest, editableProject: true,
-    sameArchiveInstalledAndUpdated: true, freshProcessRestart: true, knownBadControl: "utf16-over-limit" }));
+    sameArchiveInstalledAndUpdated: true, freshProcessRestart: true, knownBadControl: "utf16-over-limit", authorExperience, editedAuthor }));
 });

@@ -250,6 +250,34 @@ cannot recreate it. The old data-only result and explicit payload generic
 remain supported. The installed point and revision consumers exercise both
 independent owners and different revisions/operations of a single point.
 
+### Authoring against an exact owner binding
+
+Use the owner descriptor to derive the input carrier instead of hand-writing a
+second intersection of payload, operation and revision types. Continuing the
+literal heading descriptor above:
+
+```ts
+import type { PointContributionFor } from "@extension-foundation/core";
+
+const contribution = {
+  schemaVersion: 2,
+  id: "plugin/heading",
+  extensionPoint: { id: heading.id, revision: heading.revision },
+  contract: { id: heading.contracts[0].id, revision: heading.contracts[0].revision },
+  operation: heading.contracts[0].operation,
+  required: true,
+  payload: { text: "Review queue" },
+} satisfies PointContributionFor<typeof heading>;
+```
+
+Copy only the inert reference coordinates, not the descriptor or its validator,
+into the serialized carrier. Authors can use the type through a type-only
+import; their semantic implementation does not need to load EF. The authored
+payload retains its declared mutability. The matcher still validates unknown
+metadata at runtime and returns detached readonly snapshots. A broad or erased
+descriptor cannot provide exact type guarantees, and a statically valid
+contribution does not grant installation or execution authority.
+
 ### Adding an explicitly supported revision
 
 Continue the summary example above. Before the change, the Host accepts only
