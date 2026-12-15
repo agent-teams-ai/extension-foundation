@@ -2,13 +2,40 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { runInNewContext } from "node:vm";
+import { fileURLToPath } from "node:url";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { parse } from "yaml";
 import { releaseOwnedErrors, releaseOwnedErrorsForRevisions } from "../architecture/checks/release-owned-files.ts";
 import { releaseDecision, type PackageRegistryState } from "../architecture/tooling/npm-release/release-decision.ts";
+
+test("planner build reports a bounded Cargo failure hint without leaking output", { skip: process.platform === "win32" }, async () => {
+  const fakeBin = await mkdtemp(join(tmpdir(), "ef-cargo-failure-"));
+  const executor = createProcessExecutor(createNodeProcessAdapter());
+  try {
+    await writeFile(join(fakeBin, "cargo"), "#!/bin/sh\nprintf '%s\\n' \"$EF_FAKE_CARGO_ERROR\" >&2\nexit 42\n", { mode: 0o700 });
+    const baseEnvironment = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined));
+    const cases = [
+      ["failed to download dependency secret-marker", "dependency-fetch"],
+      ["can't find crate for `std` secret-marker", "target"],
+      ["error: No space left on device secret-marker", "storage"],
+      ["error: could not compile secret-marker", "compile-or-link"],
+      ["other error secret-marker", "unclassified"],
+    ] as const;
+    for (const [message, hint] of cases) {
+      const result = await executor.run({ command: process.execPath,
+        args: [fileURLToPath(new URL("../packages/artifact-planner/tooling/build.ts", import.meta.url))],
+        cwd: fileURLToPath(new URL("..", import.meta.url)),
+        environment: { ...baseEnvironment, PATH: `${fakeBin}${delimiter}${process.env.PATH ?? ""}`, EF_FAKE_CARGO_ERROR: message },
+        timeoutMs: 30_000, strictUtf8: true, maxCaptureBytesTotal: 1024 * 1024 });
+      assert.equal(result.exitCode, 1);
+      assert.match(result.stderr, new RegExp(`artifact-planner-wasm-build-failed: hint=${hint} exit=42 signal=null`, "u"));
+      assert.doesNotMatch(result.stderr, /secret-marker/u);
+    }
+  } finally { await rm(fakeBin, { recursive: true, force: true }); }
+});
 
 test("ineligible release events cannot replace a pending main release", async () => {
   const workflow = parse(await readFile(new URL("../.github/workflows/npm-release.yml", import.meta.url), "utf8")) as
