@@ -43,11 +43,25 @@
           "signature": "export interface ContractReference"
         },
         {
+          "canonicalReference": "@extension-foundation/core!ContributionAtBinding:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ContributionAtBinding<Entry extends PointContribution, Point extends ContractReference, Binding extends ContractReference & {\n    readonly operation: ContributionOperation;\n}> = Entry extends PointContribution ? [\n    Entry[\"extensionPoint\"][\"id\"] & Point[\"id\"]\n] extends [\n    never\n] ? never : [\n    Entry[\"extensionPoint\"][\"revision\"] & Point[\"revision\"]\n] extends [\n    never\n] ? never : [\n    Entry[\"contract\"][\"id\"] & Binding[\"id\"]\n] extends [\n    never\n] ? never : [\n    Entry[\"contract\"][\"revision\"] & Binding[\"revision\"]\n] extends [\n    never\n] ? never : [\n    Entry[\"operation\"] & Binding[\"operation\"]\n] extends [\n    never\n] ? never : Entry : never;"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!ContributionOperation:type",
           "kind": "TypeAlias",
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export type ContributionOperation = \"add\" | \"observe\" | \"decorate\" | \"replace\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!MatchedPointContribution:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type MatchedPointContribution<Point> = ReadonlyMetadata<PointContributionFor<Point>>;"
         },
         {
           "canonicalReference": "@extension-foundation/core!OmittedContribution#contract:member",
@@ -183,6 +197,13 @@
           "signature": "export interface OwnerExtensionPoint<Payload> extends ContractReference"
         },
         {
+          "canonicalReference": "@extension-foundation/core!PointBatchFailure:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointBatchFailure = \"invalid-owner-points\" | \"invalid-contribution-carrier\" | \"duplicate-contribution-identity\";"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!PointCompatibilityFailure:type",
           "kind": "TypeAlias",
           "parentReference": "@extension-foundation/core!",
@@ -190,11 +211,25 @@
           "signature": "export type PointCompatibilityFailure = Exclude<CompatibilityFailure, \"invalid-owner-contracts\"> | \"invalid-owner-points\" | \"unknown-required-point\" | \"unsupported-required-point-revision\" | \"unsupported-point-operation\" | \"unsupported-operation-contract\";"
         },
         {
+          "canonicalReference": "@extension-foundation/core!PointCompatibilityRefusal:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointCompatibilityRefusal = {\n    readonly ok: false;\n    readonly reason: PointBatchFailure;\n    readonly contribution?: never;\n} | {\n    readonly ok: false;\n    readonly reason: PointEntryFailure;\n    readonly contribution: Readonly<Pick<PointContribution, \"id\" | \"extensionPoint\" | \"contract\" | \"operation\">>;\n};"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!PointCompatibilityResult:type",
           "kind": "TypeAlias",
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
-          "signature": "export type PointCompatibilityResult<Payload> = {\n    readonly ok: true;\n    readonly selected: readonly PointContribution<Payload>[];\n    readonly omitted: readonly OmittedPointContribution[];\n} | {\n    readonly ok: false;\n    readonly reason: PointCompatibilityFailure;\n};"
+          "signature": "export type PointCompatibilityResult<Payload> = {\n    readonly ok: true;\n    readonly selected: readonly SelectedPointContribution<Payload>[];\n    readonly omitted: readonly OmittedPointContribution[];\n} | PointCompatibilityRefusal;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointCompatibilityResultFor:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointCompatibilityResultFor<Points extends readonly OwnerExtensionPoint<unknown>[]> = {\n    readonly ok: true;\n    readonly selected: readonly MatchedPointContribution<Points[number]>[];\n    readonly omitted: readonly OmittedPointContribution[];\n} | PointCompatibilityRefusal;"
         },
         {
           "canonicalReference": "@extension-foundation/core!PointContribution#contract:member",
@@ -253,6 +288,27 @@
           "signature": "export interface PointContribution<Payload = unknown>"
         },
         {
+          "canonicalReference": "@extension-foundation/core!PointContributionFor:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointContributionFor<Point> = Point extends OwnerExtensionPoint<unknown> ? Point[\"contracts\"][number] extends infer Binding ? Binding extends OperationContract<infer Payload> ? PointContribution<Payload> & {\n    readonly extensionPoint: Readonly<Pick<Point, \"id\" | \"revision\">>;\n    readonly contract: Readonly<Pick<Binding, \"id\" | \"revision\">>;\n    readonly operation: Binding[\"operation\"];\n} : never : never : never;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointEntryFailure:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointEntryFailure = Exclude<PointCompatibilityFailure, PointBatchFailure>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ReadonlyMetadata:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ReadonlyMetadata<Payload> = Payload extends string | number | boolean | null ? Payload : Payload extends object ? {\n    readonly [Key in keyof Payload]: ReadonlyMetadata<Payload[Key]>;\n} : Payload;"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!SelectedContribution#contract:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/core!SelectedContribution:interface",
@@ -271,7 +327,7 @@
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/core!SelectedContribution:interface",
           "parentKind": "Interface",
-          "signature": "readonly payload: Payload;"
+          "signature": "readonly payload: ReadonlyMetadata<Payload>;"
         },
         {
           "canonicalReference": "@extension-foundation/core!SelectedContribution#required:member",
@@ -295,11 +351,25 @@
           "signature": "export interface SelectedContribution<Payload>"
         },
         {
+          "canonicalReference": "@extension-foundation/core!SelectedPointContribution:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type SelectedPointContribution<Payload> = PointContribution<ReadonlyMetadata<Payload>>;"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!contributionLimits:var",
           "kind": "Variable",
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export declare const contributionLimits: Readonly<{\n    contributions: 64;\n    ownerContracts: 64;\n    nodes: 2048;\n    depth: 16;\n    textUnits: 65536;\n    identityUnits: 128;\n}>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!contributionsForBinding:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function contributionsForBinding<Entry extends PointContribution, const Point extends ContractReference, const Binding extends ContractReference & {\n    readonly operation: ContributionOperation;\n}>(selected: readonly Entry[], point: Point, binding: Binding): readonly ContributionAtBinding<Entry, Point, Binding>[];"
         },
         {
           "canonicalReference": "@extension-foundation/core!matchContributions:function(1)",
@@ -310,6 +380,13 @@
         },
         {
           "canonicalReference": "@extension-foundation/core!matchPointContributions:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function matchPointContributions<const Points extends readonly OwnerExtensionPoint<unknown>[]>(input: unknown, points: Points): PointCompatibilityResultFor<Points>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!matchPointContributions:function(2)",
           "kind": "Function",
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",

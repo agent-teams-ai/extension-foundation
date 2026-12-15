@@ -12,7 +12,7 @@
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/node-artifact!ArtifactBinding:interface",
           "parentKind": "Interface",
-          "signature": "readonly authorize: (facts: VerifiedArtifactFacts) => boolean;"
+          "signature": "readonly authorize: (this: void, facts: VerifiedArtifactFacts) => boolean;"
         },
         {
           "canonicalReference": "@extension-foundation/node-artifact!ArtifactBinding#contract:member",
@@ -40,7 +40,7 @@
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/node-artifact!ArtifactBinding:interface",
           "parentKind": "Interface",
-          "signature": "readonly validate: (exports: unknown) => exports is Value;"
+          "signature": "readonly validate: (this: void, exports: unknown) => exports is Value;"
         },
         {
           "canonicalReference": "@extension-foundation/node-artifact!ArtifactBinding:interface",
