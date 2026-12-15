@@ -65,16 +65,20 @@ Pin exact versions: on `0.x` a minor release may break the API.
 
 ## Verified compatible set
 
-Only the rows below were exercised together. Anything else is not verified,
-even inside the declared engine range.
+The rows below describe the selected release cohort. The accepted private
+source cohort at `7803e3fd` passed package conformance and native CI; those
+results do not qualify the changed `0.1.0` archives. The release requires a
+fresh package-conformance push and online admission for the exact `0.1.0`
+archives, followed by the clean registry install. Other profiles are not
+verified, even inside the declared engine range.
 
 | Component | Verified version | How |
 | --- | --- | --- |
-| Extension Foundation packages | `0.1.0` (all five) | Package conformance installed archives; registry install check after publication |
+| Extension Foundation packages | `0.1.0` (all five) | Selected release target; exact archive qualification and registry readback are separate gates |
 | Node.js | `26.12.1` | All five packages, every packed qualification |
 | Node.js | `24.22.3` | Catalog, node-catalog, planner (Node only), node-artifact native, staging, packed and Wasm journeys, core inside the author journey |
 | Node.js, other versions in `>=24.22.3 <25 \|\| >=26.12.1 <27` | not verified | Declared engine range only |
-| Chromium | `158.0.8127.88` | Planner and the portable core and catalog browser consumer |
+| Chromium | `158.0.8127.88` | Planner, portable core/catalog and the separate durable browser consumer |
 | Other browsers | not verified | |
 | TypeScript (consumer type checking) | `7.0.2` | NodeNext in qualification; NodeNext and Bundler in the registry check |
 | TypeScript 5.x and 6.x | not verified | |
@@ -87,10 +91,17 @@ even inside the declared engine range.
 | `@get-modular/core`, `@get-modular/assembly` | `0.8.0` | Composed review TEST Host; EF packages do not depend on them |
 | `@get-modular/effect`, `effect` | `0.1.2`, `4.1.4` | Same TEST Host; `effect` `4.2.x` not verified |
 | `live-module-updates` | `0.2.0` retained archive (`sha256:2f1120f0...`) | Same TEST Host; this version is not on npm |
+| `live-module-updates` | `0.4.0` retained archive | Separate editable project and PostgreSQL TEST profile; not a registry-install claim |
+| `live-module-updates`, GM Core/Assembly, GM Resources | `0.5.0`, `0.8.0`, `0.2.2` | Separate trusted durable browser TEST profile; best-effort persistence, finite cooperative work |
 | `live-module-updates` `0.3.x`, `0.4.x` from npm | not verified | |
 
-Last refreshed for `0.1.0` on 2026-12-13. Update this table in every release
-that changes a qualified version.
+The [accepted private source qualification](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49411458408)
+includes the browser join and the independent author kit. See the exact
+[browser cohort](../../fixtures/packaged-browser/cohort.json) and
+[project kit profile](../../tests/fixtures/packaged-artifact/project-kit-profile.ts).
+Do not mix these three LMU profiles or infer production support from them.
+Refresh the verified set from the actual `0.1.0` qualification and registry
+readback before reporting release completion.
 
 ## Update
 
@@ -103,10 +114,28 @@ that changes a qualified version.
 
 ## Migrate between versions
 
-There is nothing to migrate to `0.1.0`: no earlier version was published.
-Builds that consumed workflow-artifact `0.0.0` archives switch to the npm
-package names with the same API, plus the `ArtifactIdentityFacts` type that
-`node-artifact` now exports.
+No earlier version was publicly released. Consumers of private workflow
+archives must nevertheless recompile against the selected `0.1.0` artifact;
+older `0.0.0` archives were not interchangeable. In particular:
+
+- Owner predicates are receiver-free; bind receiver-dependent methods or use
+  a closure. The serialized contribution carrier and its revision do not
+  change merely because a library is released.
+- Admitted payloads are recursively readonly snapshots. Keep edits in the
+  author-owned input or construct an explicit editable copy. Match once and
+  use `contributionsForBinding` for exact typed selection. Use
+  `PointContributionFor<Point>` to derive authored input from a literal owner
+  descriptor; this type does not authorize a grant or executable effect.
+- For schema-2 refusal, narrow the result: single-entry failures carry the
+  frozen `contribution` identity; batch failures have none. Update consumers
+  that assumed every failure had the old reason-only shape. Schema-1 failures
+  retain their reason-only result. See the [core guide](../../packages/core/README.md).
+- `node-artifact` exports the already referenced `ArtifactIdentityFacts` type.
+  Update exact pins together as appropriate and repeat the consumer's own
+  type checks and semantic acceptance.
+
+There is no automatic stored-data or schema migration implied by the package
+version. The individual owner still selects any compatibility transition.
 
 Every later breaking change describes its migration in its changeset, so it
 lands in `CHANGELOG.md`. Use this template:
