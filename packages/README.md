@@ -18,7 +18,8 @@ owns the original core and node-artifact pair.
 adds only the two catalog packages and artifact planner. All five are `0.x`
 ordinary libraries with reviewed official Foundation scaffold plans, selected for
 npm publication under [ADR-0020](../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md).
-The first publication is pending bootstrap and registry verification.
+At release preparation on 2026-12-15, the first bootstrap and registry
+verification were pending.
 Install, update, migration and the verified compatible set are in the
 [package releases guide](../docs/architecture/package-releases.md).
 The planner retains its ordinary plan plus the exact accepted build and WASM
@@ -115,7 +116,7 @@ dependency graph and archive integrity before execution.
 
 ### Package versions and supported formats
 
-The five packages are planned as `0.x` npm releases of the admitted archives. A package
+The five packages follow the `0.x` npm release policy for admitted archives. A package
 version names the code; the following version fields describe different data
 boundaries:
 

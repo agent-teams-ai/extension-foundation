@@ -16,8 +16,9 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 [ADR-0020](../decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
 replaces the publication-deferral clauses of ADR-0016 and ADR-0017 for the five
-ordinary libraries only. The initial `0.x` npm release from exactly the admitted
-archives is pending bootstrap and registry verification; the [package releases guide](package-releases.md) owns
+ordinary libraries only. At release preparation on 2026-12-15, the initial `0.x`
+release of the admitted archives awaited bootstrap and registry verification; the
+[package releases guide](package-releases.md) owns
 install, update, migration, the verified compatible set and the release runbook.
 Earlier dated sections that call these packages private or unpublished keep
 their original scope. The public plugin SPI, stable contracts, production Host,

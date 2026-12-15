@@ -40,8 +40,8 @@ Five `0.1.0` libraries are owned by
 and its scoped package-set successor
 [ADR-0017](docs/decisions/0017-private-catalog-and-artifact-planner-packages.md).
 [ADR-0020](docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
-selects public npm releases as `0.x` ordinary libraries. The first publication
-is pending bootstrap and registry verification. Install, update,
+selects public npm releases as `0.x` ordinary libraries. At release preparation
+on 2026-12-15, the first bootstrap and registry verification were pending. Install, update,
 migration, the verified compatible set and the release runbook live in
 [Package releases](docs/architecture/package-releases.md):
 
