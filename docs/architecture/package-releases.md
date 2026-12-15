@@ -259,6 +259,14 @@ configuration just before it.
   good `latest` untouched. Removing the tag does not remove the immutable
   version or prevent explicit installation. Fix forward with a new version and
   complete the registry consumer check before promoting it.
+- An uncertain bootstrap upload is not settled by a missing package or a
+  timeout: registry publication can become visible later. Keep the attempt in
+  operator reconciliation, do not replay it, and periodically recheck the exact
+  version and its tags until the registry confirms the version and its bytes,
+  or authoritative provider evidence establishes that no upload can occur.
+  Remove an unverified `latest` whenever it appears, as above. Until the outcome
+  settles, a delayed tag can briefly expose the version to default installs;
+  an absence observed once cannot rule that out.
 
 ## Related decisions
 
