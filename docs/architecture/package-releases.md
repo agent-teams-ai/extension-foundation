@@ -245,9 +245,17 @@ configuration just before it.
   [npm trusted publishing guide](https://github.com/agent-teams-ai/.github/blob/main/docs/npm-trusted-publishing.md).
 - If `main` moves during a release, the publisher stops further registry writes.
   The next release covers the new commit.
-- A consumer failure after upload leaves the version under its candidate tag,
-  without `latest`. Fix forward with a new patch version; npm versions are
-  immutable.
+- For an automated release, a consumer failure stops promotion of its candidate
+  to `latest`. Fix forward with a new version; npm versions are immutable.
+- For the first interactive bootstrap, npm may already have assigned `latest`
+  before the consumer check. If that check fails, stop further release writes
+  and inspect `npm dist-tag ls <package>` for each bootstrapped package. If
+  `latest` points to a version in the unverified bootstrap set, remove that tag with
+  `npm dist-tag rm <package> latest`, then read the tags again to verify the
+  result. Coordinate other publishers before changing a tag; leave a confirmed
+  good `latest` untouched. Removing the tag does not remove the immutable
+  version or prevent explicit installation. Fix forward with a new version and
+  complete the registry consumer check before promoting it.
 
 ## Related decisions
 
