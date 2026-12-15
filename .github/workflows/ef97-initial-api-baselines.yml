@@ -1,0 +1,102 @@
+name: EF97 initial public API baseline generation
+
+on:
+  push:
+    branches:
+      - qualification/ef97-initial-api-baselines
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CARGO_BUILD_JOBS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: 6a33f4d9fb6c8bab07cdcf2402b0b690c932a3e0
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 11.20.0
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - name: Check the exact toolchain and unreleased starting point
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '6a33f4d9fb6c8bab07cdcf2402b0b690c932a3e0'
+          test -z "$(git ls-tree -r 7803e3fde8f85ee06247baadf3a1be801a6b3c44 -- architecture/public-api)"
+          pnpm tooling:qualified:check
+          rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          test "$(rustc +1.92.0 --version | cut -d ' ' -f 2)" = 1.92.0
+          test "$(node node_modules/typescript/bin/tsc --version)" = 'Version 7.0.2'
+      - name: Reconstruct first-release baseline through the existing promotion and version commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Worktree is disposable. These five old candidate baselines were never merged or published.
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFileSync, writeFileSync, rmSync } from "node:fs";
+          const packages = ["core", "node-artifact", "catalog", "node-catalog", "artifact-planner"];
+          for (const name of packages) {
+            const path = "packages/" + name + "/package.json";
+            const manifest = JSON.parse(readFileSync(path, "utf8"));
+            assert.equal(manifest.name, "@extension-foundation/" + name);
+            assert.equal(manifest.version, "0.1.0");
+            const snapshot = JSON.parse(readFileSync("architecture/public-api/" + name + ".json", "utf8"));
+            assert.equal(snapshot.packageVersion, "0.1.0");
+            manifest.version = "0.0.0";
+            writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
+            rmSync("architecture/public-api/" + name + ".json");
+          }
+          writeFileSync(".changeset/ef97-initial-release.md", ["---", ...packages.map(name => '"@extension-foundation/' + name + '": minor'), "---", "", "First public release of the reviewed ordinary libraries.", ""].join("\n"), { flag: "wx" });
+          NODE
+          pnpm --recursive --filter "./packages/**" build
+          pnpm exec agent-teams-foundation public-api-promote-release
+          pnpm release:version
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { execFileSync } from "node:child_process";
+          import { readFileSync } from "node:fs";
+          for (const name of ["core", "node-artifact", "catalog", "node-catalog", "artifact-planner"]) {
+            const path = "packages/" + name + "/package.json";
+            assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), JSON.parse(execFileSync("git", ["show", "HEAD:" + path], {encoding: "utf8"})));
+            const baseline = JSON.parse(readFileSync("architecture/public-api/" + name + ".json", "utf8"));
+            assert.equal(baseline.packageName, "@extension-foundation/" + name);
+            assert.equal(baseline.packageVersion, "0.1.0");
+            assert.equal(baseline.extractorVersion, "typescript-native/7.0.2");
+          }
+          NODE
+          git restore -- packages/core/package.json packages/node-artifact/package.json packages/catalog/package.json packages/node-catalog/package.json packages/artifact-planner/package.json packages/core/CHANGELOG.md packages/node-artifact/CHANGELOG.md packages/catalog/CHANGELOG.md packages/node-catalog/CHANGELOG.md packages/artifact-planner/CHANGELOG.md
+          pnpm --recursive --filter "./packages/**" build
+          pnpm exec agent-teams-foundation check package.public-api-compatibility
+          git diff --name-only
+      - name: Retain generated baselines
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ef97-generated-api-baselines
+          path: architecture/public-api/*.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Record generated baseline byte identities and bounded output
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          import { createHash } from "node:crypto";
+          for (const name of ["core", "node-artifact", "catalog", "node-catalog", "artifact-planner"]) {
+            const bytes = readFileSync("architecture/public-api/" + name + ".json");
+            const encoded = bytes.toString("base64");
+            const chunks = encoded.match(/.{1,4000}/g);
+            console.log("EF97_BASELINE_META " + JSON.stringify({name, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"), chunks: chunks.length}));
+            chunks.forEach((data, index) => console.log("EF97_BASELINE_CHUNK " + JSON.stringify({name, index, data})));
+          }
+          NODE
