@@ -248,8 +248,11 @@ configuration just before it.
 - For an automated release, a consumer failure stops promotion of its candidate
   to `latest`. Fix forward with a new version; npm versions are immutable.
 - For the first interactive bootstrap, npm may already have assigned `latest`
-  before the consumer check. If that check fails, stop further release writes
-  and inspect `npm dist-tag ls <package>` for each bootstrapped package. If
+  before the consumer check. If bootstrap stops at any point before that check
+  passes, including a failed or uncertain upload or preparation, stop further
+  release writes and inspect `npm dist-tag ls <package>` for every package in
+  the release, including one whose upload outcome is uncertain; record missing
+  packages separately. If
   `latest` points to a version in the unverified bootstrap set, remove that tag with
   `npm dist-tag rm <package> latest`, then read the tags again to verify the
   result. Coordinate other publishers before changing a tag; leave a confirmed
