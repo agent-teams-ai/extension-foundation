@@ -43,7 +43,7 @@
     "foundation:assert-dev-only": "agent-teams-foundation assert-dev-only",
     "foundation:assert-registry": "agent-teams-foundation assert-registry",
     "foundation:attach": "agent-teams-foundation attach",
-    "foundation:check": "agent-teams-foundation check && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry",
+    "foundation:check": "pnpm --recursive --filter \"./packages/**\" build && agent-teams-foundation check && pnpm foundation:assert-dev-only && pnpm foundation:assert-registry",
     "foundation:detach": "agent-teams-foundation detach",
     "foundation:status": "agent-teams-foundation status",
     "lockfile:peers:check": "pnpm peers check --lockfile-only",
@@ -59,7 +59,7 @@
     "qualification:typecheck": "tsc --project tsconfig.qualification.json --noEmit --pretty false",
     "typecheck": "tsc --project tsconfig.json --noEmit --pretty false && pnpm --recursive --filter \"./packages/**\" typecheck && pnpm tooling:typecheck",
     "architecture:package-source:test": "node --test tests/packaged-feature-boundaries.test.ts",
-    "architecture:admission:test": "node --test --test-concurrency=1 tests/admission-evidence.test.ts tests/admission-evidence-repository.test.ts tests/admission-evidence-provider.test.ts tests/admission-evidence-inputs.test.ts tests/scaffold-preparation.test.ts tests/package-layers.test.ts tests/source-safety-inert-metadata.test.ts",
+    "architecture:admission:test": "node --test --test-concurrency=1 tests/admission-evidence.test.ts tests/admission-evidence-repository.test.ts tests/admission-evidence-provider.test.ts tests/admission-evidence-inputs.test.ts tests/scaffold-preparation.test.ts tests/package-layers.test.ts tests/source-safety-inert-metadata.test.ts tests/release-owned-files.test.ts",
     "tooling:typecheck": "tsc --project tsconfig.tooling.json --noEmit --pretty false",
     "qualification:core-packed:check": "node --test tests/packaged-core.test.ts",
     "qualification:authoring-kit:check": "node tests/qualification/artifact/authoring-kit.qualification.ts",
@@ -69,7 +69,9 @@
     "architecture:plugin-selection:test": "node --test tests/plugin-qualification-selection.test.ts",
     "qualification:commands:test": "node --test tests/qualification/artifact/native-tools.test.ts",
     "qualification:catalog-packed:check": "node tests/qualification/catalog/packed.qualification.ts",
-    "qualification:wasm-packed:check": "node tests/qualification/artifact/wasm.qualification.ts"
+    "qualification:wasm-packed:check": "node tests/qualification/artifact/wasm.qualification.ts",
+    "changeset": "changeset",
+    "release:version": "pnpm --recursive --filter \"./packages/**\" build && changeset version && agent-teams-foundation public-api-promote-release"
   },
   "devDependencies": {
     "@get-modular/core": "catalog:",
@@ -104,6 +106,7 @@
     "@extension-foundation/artifact-planner": "workspace:*",
     "esbuild": "catalog:",
     "semver": "catalog:",
-    "@types/semver": "catalog:"
+    "@types/semver": "catalog:",
+    "@changesets/cli": "catalog:"
   }
 }

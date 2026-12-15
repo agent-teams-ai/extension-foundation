@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { parse, stringify } from "yaml";
-import { authoringHostName, authoringKitProfile, authoringLocalPeers, authoringRegistryPeers } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
+import { authoringFixturePeers, authoringFoundationPeers, authoringHostName, authoringKitProfile, authoringRegistryPeers } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
+import { qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 import { projectKitProfile, projectLmuVersion } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
 
 const object = (value: unknown): Record<string, unknown> => {
@@ -132,8 +133,8 @@ export async function installCatalogConsumer(
   }
   await writeFile(join(directory, "package.json"), JSON.stringify({ name: project ? "my-plugin-host" : "independent-catalog-consumer", private: true,
     type: "module", dependencies: runtime, devDependencies: development }, null, 2));
-  // The admitted packages are deliberately private 0.0.0 artifacts. Bind their
-  // dependency to the same supplied archive instead of contacting npm for it.
+  // Qualify the supplied archives, not whatever the registry serves. Bind their
+  // dependencies to the same archives instead of contacting npm for them.
   await writeFile(join(directory, "pnpm-workspace.yaml"), stringify({ packages: [], overrides: { ...overrides, ...local } }));
   const cache = cacheDirectory;
   await mkdir(cache);
@@ -192,7 +193,8 @@ export async function installCatalogConsumer(
       assert.deepEqual(snapshots[resolved], {}, "The selected LMU root has no runtime dependency or Resources peer");
     } else if (name === "@ef-qualification/candidate-admission") {
       const peers = ["@ef-qualification/document-review-contract", "@extension-foundation/core"];
-      assert.deepEqual(object(packages[key]).peerDependencies, Object.fromEntries(peers.map(peer => [peer, "0.0.0"])));
+      assert.deepEqual(object(packages[key]).peerDependencies, { "@ef-qualification/document-review-contract": "0.0.0",
+        "@extension-foundation/core": qualifiedPackageVersion("packages/core") });
       assert.notEqual(resolved, key, "The TEST adapter retains its exact installed peer context");
       const dependencies = Object.fromEntries(peers.map(peer => {
         const selected = archiveKeys.get(peer);
@@ -201,7 +203,8 @@ export async function installCatalogConsumer(
       }));
       assert.deepEqual(snapshots[resolved], { dependencies });
     } else if (name === authoringHostName && developmentProfile === authoringKitProfile) {
-      const peers = { ...authoringLocalPeers,
+      const peers = { ...authoringFixturePeers,
+        ...Object.fromEntries(authoringFoundationPeers.map(peer => [peer, qualifiedPackageVersion(`packages/${peer.slice("@extension-foundation/".length)}`)])),
         ...Object.fromEntries(authoringRegistryPeers.map(peer => [peer, roots[peer]])) };
       assert.equal(object(packages[key]).version, "0.0.0");
       assert.deepEqual(object(packages[key]).peerDependencies, peers, "The generated TEST Host keeps its exact outer development cohort");

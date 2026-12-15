@@ -7,7 +7,7 @@ import type { AdmissionEvidencePolicy, SourceInputSelection } from "./contracts.
 import { createGitHubEvidenceProvider } from "./github-provider.ts";
 import { decodeAdmissionEvidencePolicy } from "./policy.ts";
 import { assertQualificationPackageInputs } from "./package-inputs.ts";
-import { qualificationJob, qualificationPackages, qualificationRepository, qualificationRepositoryId, qualificationSourceInputs, qualificationWorkflow } from "./qualification-profile.ts";
+import { qualificationJob, qualificationPackages, qualificationRepository, qualificationRepositoryId, qualificationSourceInputs, qualificationWorkflow, qualifiedArchiveName } from "./qualification-profile.ts";
 import { readSourceInputs } from "./source-inputs.ts";
 import { assertSame, fail } from "./validation.ts";
 import { createGitHubAdmissionEvidenceVerifier } from "./verify.ts";
@@ -37,7 +37,7 @@ export function decodeRepositoryAdmissionPolicy(input: unknown): AdmissionEviden
     assertSame(entry.consumerId, selected.consumerId, "repository qualification consumer");
     assertSame(entry.implementationId, selected.implementationId, "repository qualification implementation");
     assertSame(entry.conformanceVersion, selected.conformanceVersion, "repository conformance version");
-    assertSame(entry.artifactName, selected.artifactName, "repository qualification artifact");
+    assertSame(entry.artifactName, qualifiedArchiveName(selected.packageRoot), "repository qualification artifact");
     if (!sameSelection(entry.sourceInputs, qualificationSourceInputs)) {
       fail("E-POLICY", "source inputs must equal the executable closed qualification profile");
     }

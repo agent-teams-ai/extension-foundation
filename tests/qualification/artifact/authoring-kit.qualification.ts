@@ -9,6 +9,7 @@ import { qualifyIndependentAuthor } from "./author-host.ts";
 import { contractName } from "./author-project.ts";
 import { createRegistryFixture } from "./registry-fixture.ts";
 import { runFile, selectedTools, sha256 } from "./native-tools.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 import { authoringKitFile, authoringKitProfile, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -24,7 +25,7 @@ async function produceSelectedKit(temporary: string, tools: Awaited<ReturnType<t
   const archives = join(producer, "archives");
   await mkdir(archives);
   await pnpm(["--dir", "packages/node-artifact", "pack", "--pack-destination", archives], repository);
-  const artifactArchive = join(archives, "extension-foundation-node-artifact-0.0.0.tgz");
+  const artifactArchive = join(archives, qualifiedArchiveName("packages/node-artifact"));
   const types = JSON.parse(await readFile(join(repository, "node_modules", "@types", "node", "package.json"), "utf8")) as { version: string };
   const publisher = join(producer, "publisher");
   await mkdir(publisher);

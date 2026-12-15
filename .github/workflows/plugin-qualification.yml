@@ -178,6 +178,8 @@ jobs:
         run: |
           printf 'EF_ARTIFACT_TOOLS_DIR=%s/ef-artifact-tools\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'EF_QUALIFICATION_ARTIFACT_DIR=%s/ef-ghcr-node26\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'EF_ARCHIVE_NODE_ARTIFACT=extension-foundation-node-artifact-%s.tgz\n' \
+            "$(jq --exit-status --raw-output .version packages/node-artifact/package.json)" >> "$GITHUB_ENV"
       - run: node tests/qualification/artifact/install-native-tools.ts
       - name: Qualify real private GHCR publication and cleanup on Node 26
         env:
@@ -191,12 +193,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EF_QUALIFICATION_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
-          EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-ghcr-node26/extension-foundation-node-artifact-0.0.0.tgz
+          EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-ghcr-node26/${{ env.EF_ARCHIVE_NODE_ARTIFACT }}
           EF_QUALIFICATION_ARTIFACT_DIR: ${{ runner.temp }}/ef-ghcr-node24
         run: node tests/qualification/artifact/registry.qualification.ts
       - name: Require identical independently installed archives
         shell: bash
-        run: cmp "$RUNNER_TEMP/ef-ghcr-node26/extension-foundation-node-artifact-0.0.0.tgz" "$RUNNER_TEMP/ef-ghcr-node24/extension-foundation-node-artifact-0.0.0.tgz"
+        run: cmp "$RUNNER_TEMP/ef-ghcr-node26/$EF_ARCHIVE_NODE_ARTIFACT" "$RUNNER_TEMP/ef-ghcr-node24/$EF_ARCHIVE_NODE_ARTIFACT"
       - name: Retain remote registry observations
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

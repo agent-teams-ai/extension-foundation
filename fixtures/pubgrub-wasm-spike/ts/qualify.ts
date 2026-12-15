@@ -19,6 +19,8 @@ function object(value: unknown): Record<string, unknown> {
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packageRoot = resolve(root, "../../packages/artifact-planner");
+const plannerVersion = String(object(JSON.parse(await readFile(join(packageRoot, "package.json"), "utf8"))).version);
+const plannerArchiveName = `extension-foundation-artifact-planner-${plannerVersion}.tgz`;
 const executor = createProcessExecutor(createNodeProcessAdapter());
 const packageDirectory = process.env["EF_QUALIFICATION_ARTIFACT_DIR"] ?? join(root, "artifacts");
 if (!isAbsolute(packageDirectory)) throw new Error("planner-artifact-directory-invalid");
@@ -29,13 +31,13 @@ try {
   const selected = process.env["EF_PLANNER_INPUT_ARCHIVE"];
   let archive: string;
   if (selected !== undefined) {
-    if (!isAbsolute(selected) || basename(selected) !== "extension-foundation-artifact-planner-0.0.0.tgz") {
+    if (!isAbsolute(selected) || basename(selected) !== plannerArchiveName) {
       throw new Error("planner-input-archive-identity-invalid");
     }
     archive = join(packageDirectory, basename(selected));
     if (resolve(selected) !== resolve(archive)) await copyFile(selected, archive);
   } else {
-    archive = join(packageDirectory, "extension-foundation-artifact-planner-0.0.0.tgz");
+    archive = join(packageDirectory, plannerArchiveName);
     await rm(archive, { force: true });
     const packed = await executor.run({ command: "pnpm", args: ["pack", "--pack-destination", packageDirectory],
       cwd: packageRoot, timeoutMs: 660_000, strictUtf8: true });
@@ -79,7 +81,7 @@ try {
   const manifest: unknown = JSON.parse(await readFile(join(consumer, "node_modules/@extension-foundation/artifact-planner/package.json"), "utf8"));
   const semver: unknown = JSON.parse(await readFile(join(consumer, "node_modules/semver/package.json"), "utf8"));
   if (scope.length !== 1 || scope[0] !== "artifact-planner" || typeof manifest !== "object" || manifest === null
-    || !("name" in manifest) || manifest.name !== "@extension-foundation/artifact-planner" || !("version" in manifest) || manifest.version !== "0.0.0"
+    || !("name" in manifest) || manifest.name !== "@extension-foundation/artifact-planner" || !("version" in manifest) || manifest.version !== plannerVersion
     || typeof semver !== "object" || semver === null || !("version" in semver) || semver.version !== "7.8.5") {
     throw new Error("installed-planner-identity-invalid");
   }

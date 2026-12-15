@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "packageName": "@extension-foundation/node-catalog",
+  "packageVersion": "0.1.0",
+  "extractorVersion": "typescript-native/7.0.2",
+  "entrypoints": [
+    {
+      "exportPath": ".",
+      "items": [
+        {
+          "canonicalReference": "@extension-foundation/node-catalog!CatalogReaderOptions#metadataDirectory:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-catalog!CatalogReaderOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly metadataDirectory: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-catalog!CatalogReaderOptions#now:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-catalog!CatalogReaderOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly now: () => Date;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-catalog!CatalogReaderOptions#source:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-catalog!CatalogReaderOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly source: CatalogSourceDescriptor;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-catalog!CatalogReaderOptions#targetDirectory:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-catalog!CatalogReaderOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly targetDirectory: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-catalog!CatalogReaderOptions:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CatalogReaderOptions"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-catalog!bootstrapCatalogCache:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/node-catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function bootstrapCatalogCache(source: CatalogSourceDescriptor, metadataDirectory: string, root: Uint8Array): void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-catalog!readCatalog:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/node-catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function readCatalog(options: CatalogReaderOptions, previous?: CatalogCheckpoint): Promise<CatalogFacts>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-catalog!readCatalogBundle:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/node-catalog!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function readCatalogBundle(options: CatalogReaderOptions, directory: string, previous?: CatalogCheckpoint): Promise<CatalogFacts>;"
+        }
+      ]
+    }
+  ]
+}

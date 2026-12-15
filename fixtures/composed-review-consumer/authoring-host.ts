@@ -8,7 +8,7 @@ import { observeComposedReview } from "./index.js";
 import { observeDisabledReviewRestart } from "./orderly-restart.js";
 import { observeExternalAuthors } from "../../tests/fixtures/packaged-artifact/author-conformance-consumer.js";
 import { ReviewContractCaseError, reviewCaseNames } from "../../tests/fixtures/packaged-artifact/review-conformance.js";
-import { authoringHostName, authoringKitProfile, authoringLocalPeers, authoringRegistryPeers } from "../../tests/fixtures/packaged-artifact/authoring-kit-profile.js";
+import { authoringHostName, authoringKitProfile, authoringLocalPeerNames, authoringRegistryPeers } from "../../tests/fixtures/packaged-artifact/authoring-kit-profile.js";
 
 /** Private subprocess entry. Its inputs were serialized by the owning kit CLI. */
 export async function runAuthoringHost(kitRoot: string, inputPath: string, resultPath: string, restarting = false) {
@@ -18,7 +18,7 @@ export async function runAuthoringHost(kitRoot: string, inputPath: string, resul
   };
   const root = await realpath(kitRoot);
   const installedEntries: Record<string, string> = {};
-  for (const name of [authoringHostName, ...Object.keys(authoringLocalPeers), ...authoringRegistryPeers]) {
+  for (const name of [authoringHostName, ...authoringLocalPeerNames, ...authoringRegistryPeers]) {
     const path = await realpath(fileURLToPath(import.meta.resolve(name)));
     assert.ok(path.startsWith(join(root, "node_modules") + sep), "The Host must execute only this relocated installed cohort");
     installedEntries[name] = relative(root, path);

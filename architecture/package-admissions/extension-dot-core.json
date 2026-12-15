@@ -8,16 +8,16 @@
       "consumer_id": "qualification.headline-and-quota",
       "consumer_repository": "agent-teams-ai/extension-foundation",
       "evidence_kind": "independent-conformance",
-      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/152067922182/steps/24/logs#sha256=29260a1ae1853fd834c154597e86cf0c23193bd18077d006c2716f3276b866e9",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/152263009086/steps/25/logs#sha256=dec034163fdf8007720024fd69763f119d41f902ee2aa107d7d215355cda752f",
       "implementation_id": "extension.core.contributions",
-      "source_revision": "d7d487b06e3d7f32847798d41732ef4172afeab8"
+      "source_revision": "c6214323a0b607170fa992bf80d031564e27122b"
     }
   ],
   "extraction_decision": "ADR-0016",
   "neutrality_claim": "Ordinary library for consumer-owned contribution contracts. Contract identity, payload meaning and trusted payload validators remain with the consuming extension-point owner. The package has no product, Get Modular, Live Module Updates, Node adapter, credential or Host policy dependency.",
   "owner_repository": "agent-teams-ai/extension-foundation",
   "package_id": "extension.core",
-  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0016, with an independent replacement or release lifecycle. Public npm publication is deferred and must reverify immutable package evidence through the applicable publication gate.",
+  "release_policy": "Pre-1.0 0.x ordinary library under ADR-0016, with an independent replacement or release lifecycle. Public npm releases under ADR-0020 publish exactly the admitted archive after reverifying this immutable package evidence; a breaking change ships as a minor release with a migration guide.",
   "semantic_classification": "ordinary-library",
   "semantic_extraction_decision": "not-applicable"
 }

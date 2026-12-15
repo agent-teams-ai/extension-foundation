@@ -33,6 +33,15 @@ jobs:
           printf 'EF_QUALIFICATION_ARTIFACT_DIR=%s/ef-qualified-packages\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'EF_WASM_EXECUTOR=%s/ef-native-target/debug/ef-wasm-executor\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'EF_WASM_CORPUS_DIR=%s/ef-native-corpus\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Select the versioned package archive names
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in core node-artifact catalog node-catalog artifact-planner; do
+            version="$(jq --exit-status --raw-output .version "packages/$name/package.json")"
+            key="EF_ARCHIVE_$(printf '%s' "$name" | tr 'a-z-' 'A-Z_')"
+            printf '%s=extension-foundation-%s-%s.tgz\n' "$key" "$name" "$version" >> "$GITHUB_ENV"
+          done
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .node-version
@@ -126,9 +135,9 @@ jobs:
         env:
           EF_PROJECT_POSTGRES_BIN: /usr/lib/postgresql/19/bin
           EF_QUALIFICATION_ARTIFACT_DIR: ${{ runner.temp }}/ef-qualified-packages-node24
-          EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/extension-foundation-node-artifact-0.0.0.tgz
+          EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/${{ env.EF_ARCHIVE_NODE_ARTIFACT }}
           EF_CATALOG_INPUT_ARCHIVE_DIR: ${{ runner.temp }}/ef-qualified-packages
-          EF_PLANNER_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/extension-foundation-artifact-planner-0.0.0.tgz
+          EF_PLANNER_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/${{ env.EF_ARCHIVE_ARTIFACT_PLANNER }}
         run: |
           node tests/qualification/catalog/packed.qualification.ts
           node fixtures/pubgrub-wasm-spike/ts/qualify.ts --node-only
@@ -139,7 +148,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for archive in extension-foundation-node-artifact-0.0.0.tgz extension-foundation-catalog-0.0.0.tgz extension-foundation-node-catalog-0.0.0.tgz extension-foundation-artifact-planner-0.0.0.tgz ef-qualification-document-review-contract-0.0.0.tgz ef-qualification-candidate-admission-0.0.0.tgz ef-qualification-document-review-author-0.0.0.tgz ef-qualification-document-review-alternate-author-0.0.0.tgz; do
+          for archive in "$EF_ARCHIVE_NODE_ARTIFACT" "$EF_ARCHIVE_CATALOG" "$EF_ARCHIVE_NODE_CATALOG" "$EF_ARCHIVE_ARTIFACT_PLANNER" ef-qualification-document-review-contract-0.0.0.tgz ef-qualification-candidate-admission-0.0.0.tgz ef-qualification-document-review-author-0.0.0.tgz ef-qualification-document-review-alternate-author-0.0.0.tgz; do
             cmp "$EF_QUALIFICATION_ARTIFACT_DIR/$archive" "$RUNNER_TEMP/ef-qualified-packages-node24/$archive"
           done
           cp "$RUNNER_TEMP/ef-qualified-packages-node24/composed-review-journey.json" "$EF_QUALIFICATION_ARTIFACT_DIR/composed-review-journey-node24.json"

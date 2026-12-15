@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { digestSourceInputs, formatPackageConformanceProof, sha256 } from "./proof.ts";
 import { readSourceInputs } from "./source-inputs.ts";
 import { assertQualificationPackageInputs } from "./package-inputs.ts";
-import { qualificationPackages, qualificationRepository, qualificationRepositoryId, qualificationSourceInputs } from "./qualification-profile.ts";
+import { qualificationPackages, qualificationRepository, qualificationRepositoryId, qualificationSourceInputs, qualifiedArchiveName } from "./qualification-profile.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const selected = qualificationPackages.find(item => item.packageId === process.argv.at(2));
@@ -14,7 +14,8 @@ if (selected === undefined || artifactDirectory === undefined || !isAbsolute(art
     process.env["GITHUB_REPOSITORY_ID"] !== String(qualificationRepositoryId)) {
   throw new Error("Proof emission requires the selected real push campaign and its retained tested artifact.");
 }
-const artifact = join(artifactDirectory, selected.artifactName);
+const artifactName = qualifiedArchiveName(selected.packageRoot);
+const artifact = join(artifactDirectory, artifactName);
 await assertQualificationPackageInputs(root);
 const metadata = await lstat(artifact);
 if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size > 4 * 1024 * 1024) {
@@ -27,5 +28,5 @@ console.log(formatPackageConformanceProof({
   implementationId: selected.implementationId, conformanceVersion: selected.conformanceVersion,
   conformanceSha256: digestSourceInputs(await readSourceInputs(root, selected.conformanceInputs)),
   sourceInputsSha256: digestSourceInputs(await readSourceInputs(root, qualificationSourceInputs)),
-  artifactName: selected.artifactName, artifactSha256: sha256(await readFile(artifact)),
+  artifactName, artifactSha256: sha256(await readFile(artifact)),
 }));

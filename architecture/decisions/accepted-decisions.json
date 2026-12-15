@@ -96,6 +96,11 @@
       "id": "ADR-0019",
       "path": "docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md",
       "immutableDigest": "sha256:40465eb6217c6f7096a22edf9f8e70ee56719b83a60a5a298be38a2a8353f863"
+    },
+    {
+      "id": "ADR-0020",
+      "path": "docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md",
+      "immutableDigest": "sha256:1ba0e02264de1c2a7249c9579fbd6a86364cec5844bcf2b9c089d8f4f5ec847f"
     }
   ]
 }

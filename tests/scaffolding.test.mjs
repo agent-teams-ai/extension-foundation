@@ -568,7 +568,7 @@ test("default owner resolution rejects duplicate decision lifecycle sections", a
   }
 });
 
-test("scaffold output reaches a valid package only after the owner adds its real slice and boundary", async () => {
+test("scaffold output reaches a valid package only after the owner adds its real slice, boundary and release identity", async () => {
   const root = await createConsumer();
   try {
     const { plan, planDigest } = await publishScaffoldPlan({
@@ -630,6 +630,13 @@ boundaries:
     allow: {boundaries: [package.module.example.feature.example], packages: [], builtins: [node:assert/strict, node:test], runtimeReferences: []}
 `,
     );
+    // ADR-0020: the owner gives the generated private package its public npm identity.
+    const manifestPath = join(root, "packages/example/package.json");
+    const { private: _private, ...scaffolded } = JSON.parse(readFileSync(manifestPath, "utf8"));
+    writeFileSync(manifestPath, `${JSON.stringify({ ...scaffolded, version: "0.1.0", description: "Example package.",
+      license: "Apache-2.0", repository: { type: "git", url: "git+https://github.com/agent-teams-ai/extension-foundation.git",
+        directory: "packages/example" }, files: ["dist", "CHANGELOG.md"], engines: { node: ">=24.22.3 <25 || >=26.12.1 <27" },
+      publishConfig: { access: "public", provenance: true } }, null, 2)}\n`);
     assert.equal(plan.target.ownerDocument.id, "ADR-0099");
     assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), []);
     await writeFixture(

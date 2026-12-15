@@ -9,6 +9,7 @@ import { installConsumer } from "./install-consumer.ts";
 import { runFile, selectedTools, sha256 } from "./native-tools.ts";
 import { createRegistryFixture } from "./registry-fixture.ts";
 import { qualifyNativeWasm } from "./wasm-execution.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -62,7 +63,7 @@ test("an installed verified Wasm artifact reaches the finite native executor wit
   const executableMetadata = await lstat(executable);
   assert.ok(executableMetadata.isFile() && !executableMetadata.isSymbolicLink());
   const executableDigest = sha256(await readFile(executable));
-  const archive = env.EF_QUALIFICATION_INPUT_ARCHIVE ?? join(output, "extension-foundation-node-artifact-0.0.0.tgz");
+  const archive = env.EF_QUALIFICATION_INPUT_ARCHIVE ?? join(output, qualifiedArchiveName("packages/node-artifact"));
   assert.ok(isAbsolute(archive));
   const archiveDigest = sha256(await readFile(archive));
   const { corpus, manifestDigest } = await readCorpus(corpusDirectory);

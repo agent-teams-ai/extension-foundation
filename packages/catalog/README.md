@@ -1,7 +1,11 @@
 # Catalog facts and authority routing
 
-`@extension-foundation/catalog` is a private `0.0.0` ordinary library under
-[ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md).
+`@extension-foundation/catalog` is a provisional `0.x` ordinary library under
+[ADR-0017](../../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md),
+published to npm under
+[ADR-0020](../../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
+(`npm install --save-exact @extension-foundation/catalog`; see the
+[package releases guide](../../docs/architecture/package-releases.md)).
 The schema-2 candidate profile is the scoped extension in
 [ADR-0018](../../docs/decisions/0018-signed-bounded-catalog-candidates.md).
 It owns bounded catalog payload validation, deterministic authority routing,

@@ -19,6 +19,7 @@ import {
 } from "../architecture/checks/package-policy.mjs";
 import {
   isFilesystemPathInside,
+  publishedManifestErrors,
   validatePackageTopology as validateRepositoryPackageTopology,
 } from "../architecture/checks/package-topology.mjs";
 import { analyzeSource } from "../architecture/checks/source-safety.mjs";
@@ -148,8 +149,14 @@ async function writeFeatureEntrypoint(root) {
 function packageManifest() {
   return JSON.stringify({
     name: "@agent-teams/example",
-    version: "0.0.0",
-    private: true,
+    version: "0.1.0",
+    description: "Example package.",
+    license: "Apache-2.0",
+    repository: {
+      type: "git",
+      url: "git+https://github.com/agent-teams-ai/extension-foundation.git",
+      directory: "packages/example",
+    },
     type: "module",
     scripts: {
       build: "tsc --project tsconfig.json --pretty false",
@@ -163,11 +170,13 @@ function packageManifest() {
     exports: {
       ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
     },
-    files: ["dist"],
+    files: ["dist", "CHANGELOG.md"],
     agentTeamsArchitecture: {
       role: "foundation-component",
       ownerDocument: "ADR-0099",
     },
+    engines: { node: ">=24.22.3 <25 || >=26.12.1 <27" },
+    publishConfig: { access: "public", provenance: true },
   });
 }
 
@@ -360,6 +369,7 @@ test("the owned catalog test edge remains public and development-only", async ()
     const manifest = JSON.parse(packageManifest());
     manifest.name = entry.package_name;
     manifest.agentTeamsArchitecture = { role: entry.role, ownerDocument: entry.owner_document };
+    manifest.repository.directory = entry.path;
     const config = JSON.parse(packageTsconfig()); config.extends = "../../tsconfig.node-adapter.json";
     await writeFixture(root, `${entry.path}/package.json`, JSON.stringify(manifest));
     await writeFixture(root, `${entry.path}/tsconfig.json`, JSON.stringify(config));
@@ -393,6 +403,32 @@ test("the owned catalog test edge remains public and development-only", async ()
     testBoundary.dependencyMode = "runtime";
     assert.ok((await check()).some(error => error.includes(`requires development boundary ${featureId}.test`)));
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("published manifests keep the 0.x line and the exact registry identity", () => {
+  const valid = JSON.parse(packageManifest());
+  assert.deepEqual(publishedManifestErrors("packages/example", valid), []);
+  const rejected = (change) => {
+    const manifest = structuredClone(valid);
+    change(manifest);
+    return publishedManifestErrors("packages/example", manifest);
+  };
+  for (const version of ["1.0.0", "0.1.0-rc.1", "0.01.0", "0.1"]) {
+    assert.deepEqual(rejected((manifest) => { manifest.version = version; }),
+      ["packages/example: package version must be a stable 0.x release"], version);
+  }
+  for (const value of [true, false]) {
+    assert.deepEqual(rejected((manifest) => { manifest.private = value; }),
+      ["packages/example: published package must not declare private"]);
+  }
+  assert.deepEqual(rejected((manifest) => { manifest.repository.directory = "packages/other"; }),
+    ["packages/example: package repository must name this repository and package directory"]);
+  assert.deepEqual(rejected((manifest) => { manifest.publishConfig.provenance = false; }),
+    ["packages/example: package publishConfig must select public access with provenance"]);
+  assert.deepEqual(rejected((manifest) => { manifest.publishConfig.registry = "https://example.invalid/"; }),
+    ["packages/example: package publishConfig must select public access with provenance"]);
+  assert.deepEqual(rejected((manifest) => { manifest.engines.node = ">=24"; }),
+    ["packages/example: package engines must equal the qualified Node runtimes"]);
 });
 
 test("materialization plan paths are deterministic and collision-free for catalog punctuation", () => {

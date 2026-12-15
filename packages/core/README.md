@@ -5,12 +5,16 @@ contracts owned by the consuming application or library. It is a small ordinary
 TypeScript/JavaScript library: no Get Modular dependency, Node API, registry,
 credentials or Host is required.
 
-This is a provisional private `0.0.0` package under
-[ADR-0016](../../docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md).
-The repository builds compiled ESM and declarations and tests installation from
-the packed artifact. npm publication and a stable public extension SPI are
-separate stages. Use the exact qualified artifact selected by your project;
-pre-1.0 contract changes remain explicit.
+This is a provisional `0.x` package under
+[ADR-0016](../../docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md),
+published to npm under
+[ADR-0020](../../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md).
+Install it with an exact version saved:
+`npm install --save-exact @extension-foundation/core`. A minor release may
+break the API and ships a migration guide in `CHANGELOG.md`; the
+[package releases guide](../../docs/architecture/package-releases.md) covers
+updates and the verified compatible set. A stable public extension SPI is a
+separate stage.
 
 ## When to use it
 
@@ -25,18 +29,20 @@ different owners. See the [delivery responsibilities](../../docs/architecture/pl
 and [system map](../../docs/architecture/live-extension-system-map.md) for their
 integration boundaries.
 
-## Installation from a built package
+## Installation
 
-From this repository, create a distributable with its declared build tooling:
+Install a released version from npm:
+
+```sh
+npm install --save-exact @extension-foundation/core
+```
+
+To try unreleased source, create a distributable with the declared build tooling
+and install that `.tgz` with your own package manager:
 
 ```sh
 pnpm --dir packages/core pack --pack-destination /absolute/path/to/artifacts
-```
-
-An ordinary external project installs that `.tgz` with its own package manager:
-
-```sh
-npm install /absolute/path/to/artifacts/extension-foundation-core-0.0.0.tgz
+npm install /absolute/path/to/artifacts/extension-foundation-core-<version>.tgz
 ```
 
 Import only `@extension-foundation/core`. The package's export map closes deep
@@ -376,13 +382,13 @@ string contract identity does not itself narrow a TypeScript union. The
 [type fixtures](../../tests/fixtures/packaged-core/types.ts) demonstrate these
 compile-time boundaries.
 
-The current private artifact deliberately replaces the earlier unspecified
+The current artifact deliberately replaces the earlier unspecified
 validator receiver with this receiver-free contract. Existing functions and
 closures continue to work; migrate receiver-dependent methods with explicit
 binding or a closure before selecting this artifact. This changes the owner
 callback API, not the serialized carrier, point or payload revision. Obtain the
-complete qualified artifact instead of treating all private `0.0.0` archives
-as interchangeable.
+complete qualified artifact instead of treating all earlier private `0.0.0`
+archives as interchangeable.
 
 ### Runtime semantics belong to the point owner
 

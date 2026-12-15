@@ -8,16 +8,16 @@
       "consumer_id": "qualification.signed-artifact-host",
       "consumer_repository": "agent-teams-ai/extension-foundation",
       "evidence_kind": "independent-conformance",
-      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/152067922182/steps/25/logs#sha256=e2d939fd7cd92f7e07a4c0743ba60c6b3fb61cbdc75f88aa91c1dadf953595b2",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/152263009086/steps/26/logs#sha256=789aad641eec2202b4c156474172c987f7131648c16d9d55acfaf7ca966051b8",
       "implementation_id": "extension.node-artifact.verified-artifact",
-      "source_revision": "d7d487b06e3d7f32847798d41732ef4172afeab8"
+      "source_revision": "c6214323a0b607170fa992bf80d031564e27122b"
     }
   ],
   "extraction_decision": "ADR-0016",
   "neutrality_claim": "Node-only ordinary library for digest-bound artifact verification, captured-source evaluation and disposal under caller-owned trust and loading policy. Product permissions, grants, runtime lifecycle, migration and live update orchestration remain outside this package.",
   "owner_repository": "agent-teams-ai/extension-foundation",
   "package_id": "extension.node-artifact",
-  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0016, with an independent replacement or release lifecycle. Public npm publication is deferred and must reverify immutable package evidence through the applicable publication gate.",
+  "release_policy": "Pre-1.0 0.x ordinary library under ADR-0016, with an independent replacement or release lifecycle. Public npm releases under ADR-0020 publish exactly the admitted archive after reverifying this immutable package evidence; a breaking change ships as a minor release with a migration guide.",
   "semantic_classification": "ordinary-library",
   "semantic_extraction_decision": "not-applicable"
 }

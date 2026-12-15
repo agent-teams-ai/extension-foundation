@@ -13,7 +13,7 @@ import { expectedReviewCheckpoint } from "./review-checkpoint-oracle.ts";
 import { installRelocatedProject, publishProjectReview, runProjectReview } from "./project-execution.ts";
 import { reviewArtifactBinding } from "../../fixtures/packaged-artifact/review-contributions.ts";
 import { reviewCaseNames } from "../../fixtures/packaged-artifact/review-conformance.ts";
-import { authoringHostName, authoringKitFiles, authoringKitProfile, authoringLocalPeers, type AuthoringKitArchive, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
+import { authoringHostName, authoringKitFiles, authoringKitProfile, authoringLocalPeerNames, type AuthoringKitArchive, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const usage = "node review-author.mjs --source <project/src> --output <new-result-directory> --tools <native-tools-directory> [--dependency-profile strip-ansi-v1]";
@@ -94,7 +94,7 @@ async function main() {
     }
     let declarations: Buffer;
     try {
-      assert.deepEqual(Object.keys(kit.archives).sort(), [...Object.keys(authoringLocalPeers), authoringHostName].sort());
+      assert.deepEqual(Object.keys(kit.archives).sort(), [...authoringLocalPeerNames, authoringHostName].sort());
       for (const [name, item] of Object.entries(kit.archives)) await captureArchive(name, item);
       await captureArchive(authorName, kit.referenceAuthor);
       declarations = await readFile(join(root, "contributions.json"));

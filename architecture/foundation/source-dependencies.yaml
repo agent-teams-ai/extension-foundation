@@ -51,6 +51,7 @@ boundaries:
       - architecture/checks/package-layers.ts
       - architecture/checks/source-safety.d.mts
       - architecture/checks/toolchain-qualification.ts
+      - architecture/checks/release-owned-files.ts
     entrypoints:
       - architecture/checks/evidence-custody.mjs
       - architecture/checks/feature-module-standard-profile.ts
@@ -60,6 +61,7 @@ boundaries:
       - architecture/checks/scaffold.mjs
       - architecture/checks/source-safety.mjs
       - architecture/checks/package-layers.ts
+      - architecture/checks/release-owned-files.ts
     allow:
       boundaries:
         - repository.package-policy
@@ -76,6 +78,7 @@ boundaries:
         - node:util
         - node:module
       packages:
+        - node-or-bun
         - "@agent-teams/docs-protocol"
         - "@agent-teams/engineering-foundation"
         - oxc-parser
@@ -206,6 +209,7 @@ boundaries:
       - fixtures/pubgrub-wasm-spike/ts/qualify.ts
     allow:
       boundaries:
+        - repository.admission-evidence
         - package.extension.artifact-planner
         - package.extension.core
         - package.extension.catalog
@@ -313,6 +317,7 @@ boundaries:
       - tests/scaffold-preparation.test.ts
       - tests/package-layers.test.ts
       - tests/source-safety-inert-metadata.test.ts
+      - tests/release-owned-files.test.ts
       - tests/packaged-core.test.ts
       - tests/packaged-feature-boundaries.test.ts
       - tests/fixtures/packaged-core
@@ -393,6 +398,7 @@ boundaries:
       - tests/scaffold-preparation.test.ts
       - tests/package-layers.test.ts
       - tests/source-safety-inert-metadata.test.ts
+      - tests/release-owned-files.test.ts
       - tests/packaged-core.test.ts
       - tests/packaged-feature-boundaries.test.ts
       - tests/admission-evidence-repository.test.ts
@@ -415,6 +421,7 @@ boundaries:
         - repository.qualification-portable-protocol
         - repository.qualification-contribution-compatibility
         - repository.admission-evidence
+        - repository.npm-release
         - package.extension.core
         - package.extension.node-artifact
         - repository.scaffold-preparation
@@ -460,6 +467,7 @@ boundaries:
         - node:timers/promises
         - node:url
         - node:util
+        - node:vm
         - node:worker_threads
         - node:process
         - node:module
@@ -510,6 +518,56 @@ boundaries:
         - node:util
       runtimeReferences:
         - dynamic
+  - id: repository.npm-release
+    dependencyMode: development
+    roots:
+      - architecture/tooling/npm-release/prepare.ts
+      - architecture/tooling/npm-release/release-decision.ts
+      - architecture/tooling/npm-release/verify-registry.ts
+    entrypoints:
+      - architecture/tooling/npm-release/prepare.ts
+      - architecture/tooling/npm-release/release-decision.ts
+      - architecture/tooling/npm-release/verify-registry.ts
+    allow:
+      boundaries:
+        - repository.admission-evidence
+      builtins:
+        - node:assert/strict
+        - node:crypto
+        - node:fs/promises
+        - node:os
+        - node:path
+        - node:process
+        - node:url
+      packages:
+        - node-or-bun
+      runtimeReferences: []
+  - id: repository.npm-registry-consumer
+    dependencyMode: development
+    roots:
+      - architecture/tooling/npm-release/registry-consumer.ts
+    entrypoints:
+      - architecture/tooling/npm-release/registry-consumer.ts
+    allow:
+      boundaries:
+        - package.extension.core
+        - package.extension.node-artifact
+        - package.extension.catalog
+        - package.extension.node-catalog
+        - package.extension.artifact-planner
+      builtins:
+        - node:assert/strict
+        - node:crypto
+        - node:fs/promises
+        - node:os
+        - node:path
+      packages:
+        - "@extension-foundation/core"
+        - "@extension-foundation/node-artifact"
+        - "@extension-foundation/catalog"
+        - "@extension-foundation/node-catalog"
+        - "@extension-foundation/artifact-planner"
+      runtimeReferences: []
   - id: repository.admission-evidence
     dependencyMode: development
     roots:

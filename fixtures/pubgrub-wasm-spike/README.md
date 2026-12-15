@@ -49,7 +49,8 @@ select an owned external cache; package clean otherwise removes its local
 
 `EF_QUALIFICATION_ARTIFACT_DIR` selects the retained archive/report directory.
 `EF_PLANNER_INPUT_ARCHIVE` selects an existing absolute
-`extension-foundation-artifact-planner-0.0.0.tgz` for the second Node runtime;
+`extension-foundation-artifact-planner-<version>.tgz`, named by the planner's
+package version, for the second Node runtime;
 that route copies and checks the same archive instead of rebuilding it.
 `EF_QUALIFICATION_BROWSER`, or the existing explicit `C6A_CHROMIUM` input,
 selects the recorded Chromium executable. Without either setting the fixture

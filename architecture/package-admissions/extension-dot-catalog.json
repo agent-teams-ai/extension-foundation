@@ -8,16 +8,16 @@
       "consumer_id": "qualification.portable-catalog",
       "consumer_repository": "agent-teams-ai/extension-foundation",
       "evidence_kind": "independent-conformance",
-      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/152067922182/steps/26/logs#sha256=de4f853a09ea08cd88930d980993caa6d3999d1eae3ed765e93890f9208a5e07",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/152263009086/steps/27/logs#sha256=1a93ac905aafaa1fc8d786fa6deb2a0718d493d54a5f74022aa2de94fa80bcc0",
       "implementation_id": "extension.catalog.catalog-resolution",
-      "source_revision": "d7d487b06e3d7f32847798d41732ef4172afeab8"
+      "source_revision": "c6214323a0b607170fa992bf80d031564e27122b"
     }
   ],
   "extraction_decision": "ADR-0017",
   "neutrality_claim": "Portable ordinary library for explicit catalog authority routing and bounded authenticated catalog facts. It does not fetch, store, sign, grant, install or execute; the Host owns trust bootstrap, time, persistent checkpoints and product policy.",
   "owner_repository": "agent-teams-ai/extension-foundation",
   "package_id": "extension.catalog",
-  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0017, with an independent replacement or release lifecycle. Public npm publication, a stable public SPI and real product integration remain outside this admission; any later publication must reverify immutable package evidence through the applicable gate.",
+  "release_policy": "Pre-1.0 0.x ordinary library under ADR-0017, with an independent replacement or release lifecycle. Public npm releases under ADR-0020 publish exactly the admitted archive after reverifying this immutable package evidence; a breaking change ships as a minor release with a migration guide. A stable public SPI and real product integration remain outside this admission.",
   "semantic_classification": "ordinary-library",
   "semantic_extraction_decision": "not-applicable"
 }

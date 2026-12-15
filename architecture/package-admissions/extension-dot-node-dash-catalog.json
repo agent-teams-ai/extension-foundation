@@ -8,16 +8,16 @@
       "consumer_id": "qualification.strict-tuf-catalog",
       "consumer_repository": "agent-teams-ai/extension-foundation",
       "evidence_kind": "independent-conformance",
-      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/152067922182/steps/27/logs#sha256=2bc6a1f3f462a38995993426386335257543504259fbfd242cf0bdfeaf0e0916",
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/152263009086/steps/28/logs#sha256=45d306af066e295b8c10db83ae8665ce21d9c54c9504f6b24cbacf0041f69658",
       "implementation_id": "extension.node-catalog.verified-catalog",
-      "source_revision": "d7d487b06e3d7f32847798d41732ef4172afeab8"
+      "source_revision": "c6214323a0b607170fa992bf80d031564e27122b"
     }
   ],
   "extraction_decision": "ADR-0017",
   "neutrality_claim": "Node-only ordinary library for connected and offline catalog verification through the standard pinned TUF client and the portable catalog public root. The Host owns cache and checkpoint custody, trusted time and bootstrap policy; catalog publication, grants, product state and execution remain outside the package.",
   "owner_repository": "agent-teams-ai/extension-foundation",
   "package_id": "extension.node-catalog",
-  "release_policy": "Private pre-1.0 0.0.0 qualification under ADR-0017, with an independent replacement or release lifecycle. Public npm publication, a stable public SPI and real product integration remain outside this admission; any later publication must reverify immutable package evidence through the applicable gate.",
+  "release_policy": "Pre-1.0 0.x ordinary library under ADR-0017, with an independent replacement or release lifecycle. Public npm releases under ADR-0020 publish exactly the admitted archive after reverifying this immutable package evidence; a breaking change ships as a minor release with a migration guide. A stable public SPI and real product integration remain outside this admission.",
   "semantic_classification": "ordinary-library",
   "semantic_extraction_decision": "not-applicable"
 }

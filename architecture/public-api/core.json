@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 1,
+  "packageName": "@extension-foundation/core",
+  "packageVersion": "0.1.0",
+  "extractorVersion": "typescript-native/7.0.2",
+  "entrypoints": [
+    {
+      "exportPath": ".",
+      "items": [
+        {
+          "canonicalReference": "@extension-foundation/core!CompatibilityFailure:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type CompatibilityFailure = \"invalid-owner-contracts\" | \"invalid-contribution-carrier\" | \"duplicate-contribution-identity\" | \"unknown-required-contract\" | \"unsupported-required-revision\" | \"invalid-contribution-payload\" | \"invalid-owner-validator\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!CompatibilityResult:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type CompatibilityResult<Payload> = {\n    readonly ok: true;\n    readonly selected: readonly SelectedContribution<Payload>[];\n    readonly omitted: readonly OmittedContribution[];\n} | {\n    readonly ok: false;\n    readonly reason: CompatibilityFailure;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ContractReference#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ContractReference:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ContractReference#revision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ContractReference:interface",
+          "parentKind": "Interface",
+          "signature": "readonly revision: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ContractReference:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ContractReference"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ContributionAtBinding:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ContributionAtBinding<Entry extends PointContribution, Point extends ContractReference, Binding extends ContractReference & {\n    readonly operation: ContributionOperation;\n}> = Entry extends PointContribution ? [\n    Entry[\"extensionPoint\"][\"id\"] & Point[\"id\"]\n] extends [\n    never\n] ? never : [\n    Entry[\"extensionPoint\"][\"revision\"] & Point[\"revision\"]\n] extends [\n    never\n] ? never : [\n    Entry[\"contract\"][\"id\"] & Binding[\"id\"]\n] extends [\n    never\n] ? never : [\n    Entry[\"contract\"][\"revision\"] & Binding[\"revision\"]\n] extends [\n    never\n] ? never : [\n    Entry[\"operation\"] & Binding[\"operation\"]\n] extends [\n    never\n] ? never : Entry : never;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ContributionOperation:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ContributionOperation = \"add\" | \"observe\" | \"decorate\" | \"replace\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!MatchedPointContribution:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type MatchedPointContribution<Point> = ReadonlyMetadata<PointContributionFor<Point>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedContribution#contract:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OmittedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contract: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedContribution#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OmittedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedContribution#reason:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OmittedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly reason: \"unknown-contract\" | \"unsupported-revision\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedContribution#revision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OmittedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly revision: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedContribution:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface OmittedContribution"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedPointContribution#contract:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OmittedPointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contract: ContractReference;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedPointContribution#extensionPoint:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OmittedPointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly extensionPoint: ContractReference;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedPointContribution#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OmittedPointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedPointContribution#operation:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OmittedPointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly operation: ContributionOperation;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedPointContribution#reason:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OmittedPointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly reason: \"unknown-point\" | \"unsupported-point-revision\" | \"unknown-contract\" | \"unsupported-revision\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OmittedPointContribution:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface OmittedPointContribution"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OperationContract#operation:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OperationContract:interface",
+          "parentKind": "Interface",
+          "signature": "readonly operation: ContributionOperation;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OperationContract:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface OperationContract<Payload> extends OwnerContract<Payload>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OwnerContract#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OwnerContract:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OwnerContract#revision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OwnerContract:interface",
+          "parentKind": "Interface",
+          "signature": "readonly revision: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OwnerContract#validate:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OwnerContract:interface",
+          "parentKind": "Interface",
+          "signature": "readonly validate: (this: void, payload: unknown) => payload is Payload;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OwnerContract:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface OwnerContract<Payload>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OwnerExtensionPoint#contracts:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!OwnerExtensionPoint:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contracts: readonly OperationContract<Payload>[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OwnerExtensionPoint:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface OwnerExtensionPoint<Payload> extends ContractReference"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointBatchFailure:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointBatchFailure = \"invalid-owner-points\" | \"invalid-contribution-carrier\" | \"duplicate-contribution-identity\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointCompatibilityFailure:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointCompatibilityFailure = Exclude<CompatibilityFailure, \"invalid-owner-contracts\"> | \"invalid-owner-points\" | \"unknown-required-point\" | \"unsupported-required-point-revision\" | \"unsupported-point-operation\" | \"unsupported-operation-contract\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointCompatibilityRefusal:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointCompatibilityRefusal = {\n    readonly ok: false;\n    readonly reason: PointBatchFailure;\n    readonly contribution?: never;\n} | {\n    readonly ok: false;\n    readonly reason: PointEntryFailure;\n    readonly contribution: Readonly<Pick<PointContribution, \"id\" | \"extensionPoint\" | \"contract\" | \"operation\">>;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointCompatibilityResult:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointCompatibilityResult<Payload> = {\n    readonly ok: true;\n    readonly selected: readonly SelectedPointContribution<Payload>[];\n    readonly omitted: readonly OmittedPointContribution[];\n} | PointCompatibilityRefusal;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointCompatibilityResultFor:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointCompatibilityResultFor<Points extends readonly OwnerExtensionPoint<unknown>[]> = {\n    readonly ok: true;\n    readonly selected: readonly MatchedPointContribution<Points[number]>[];\n    readonly omitted: readonly OmittedPointContribution[];\n} | PointCompatibilityRefusal;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointContribution#contract:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!PointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contract: ContractReference;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointContribution#extensionPoint:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!PointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly extensionPoint: ContractReference;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointContribution#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!PointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointContribution#operation:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!PointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly operation: ContributionOperation;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointContribution#payload:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!PointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly payload: Payload;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointContribution#required:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!PointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly required: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointContribution#schemaVersion:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!PointContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly schemaVersion: 2;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointContribution:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface PointContribution<Payload = unknown>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointContributionFor:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointContributionFor<Point> = Point extends OwnerExtensionPoint<unknown> ? Point[\"contracts\"][number] extends infer Binding ? Binding extends OperationContract<infer Payload> ? PointContribution<Payload> & {\n    readonly extensionPoint: Readonly<Pick<Point, \"id\" | \"revision\">>;\n    readonly contract: Readonly<Pick<Binding, \"id\" | \"revision\">>;\n    readonly operation: Binding[\"operation\"];\n} : never : never : never;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PointEntryFailure:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PointEntryFailure = Exclude<PointCompatibilityFailure, PointBatchFailure>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ReadonlyMetadata:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ReadonlyMetadata<Payload> = Payload extends string | number | boolean | null ? Payload : Payload extends object ? {\n    readonly [Key in keyof Payload]: ReadonlyMetadata<Payload[Key]>;\n} : Payload;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SelectedContribution#contract:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!SelectedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contract: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SelectedContribution#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!SelectedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SelectedContribution#payload:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!SelectedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly payload: ReadonlyMetadata<Payload>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SelectedContribution#required:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!SelectedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly required: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SelectedContribution#revision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!SelectedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly revision: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SelectedContribution:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface SelectedContribution<Payload>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SelectedPointContribution:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type SelectedPointContribution<Payload> = PointContribution<ReadonlyMetadata<Payload>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!contributionLimits:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const contributionLimits: Readonly<{\n    contributions: 64;\n    ownerContracts: 64;\n    nodes: 2048;\n    depth: 16;\n    textUnits: 65536;\n    identityUnits: 128;\n}>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!contributionsForBinding:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function contributionsForBinding<Entry extends PointContribution, const Point extends ContractReference, const Binding extends ContractReference & {\n    readonly operation: ContributionOperation;\n}>(selected: readonly Entry[], point: Point, binding: Binding): readonly ContributionAtBinding<Entry, Point, Binding>[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!matchContributions:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function matchContributions<Payload>(input: unknown, contracts: readonly OwnerContract<Payload>[]): CompatibilityResult<Payload>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!matchPointContributions:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function matchPointContributions<const Points extends readonly OwnerExtensionPoint<unknown>[]>(input: unknown, points: Points): PointCompatibilityResultFor<Points>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!matchPointContributions:function(2)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function matchPointContributions<Payload>(input: unknown, points: readonly OwnerExtensionPoint<Payload>[]): PointCompatibilityResult<Payload>;"
+        }
+      ]
+    }
+  ]
+}
