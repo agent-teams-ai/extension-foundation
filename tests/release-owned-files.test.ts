@@ -1,12 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
+import { parse } from "yaml";
 import { releaseOwnedErrors, releaseOwnedErrorsForRevisions } from "../architecture/checks/release-owned-files.ts";
 import { releaseDecision, type PackageRegistryState } from "../architecture/tooling/npm-release/release-decision.ts";
+
+test("ineligible release events cannot replace a pending main release", async () => {
+  const workflow = parse(await readFile(new URL("../.github/workflows/npm-release.yml", import.meta.url), "utf8")) as
+    { concurrency: { group: string; queue: string } };
+  assert.equal(workflow.concurrency.queue, "max", "pending eligible releases are queued, not replaced");
+  const expression = /^\$\{\{\s*(.*?)\s*\}\}$/u.exec(workflow.concurrency.group)?.[1];
+  assert.ok(expression, "concurrency group must be an expression");
+  // This expression uses only property access, string/boolean operators, and
+  // format. Those have identical semantics for the cases below in JS and GHA.
+  const group = (github: object): unknown => runInNewContext(expression, {
+    github, format: (template: string, id: number) => template.replace("{0}", String(id)),
+  }, { timeout: 1000 });
+  const base = { repository: "agent-teams-ai/extension-foundation", ref: "refs/heads/main", sha: "current", run_id: 42 };
+  const completion = (changes: object = {}) => ({ ...base, event_name: "workflow_run",
+    event: { workflow_run: { conclusion: "success", event: "push", head_sha: "current", ...changes } } });
+  assert.equal(group(completion()), "npm-release-main");
+  assert.equal(group({ ...base, event_name: "workflow_dispatch", event: {} }), "npm-release-main");
+  assert.equal(group(completion({ head_sha: "older" })), "npm-release-ineligible-42");
+  assert.equal(group(completion({ conclusion: "failure" })), "npm-release-ineligible-42");
+  assert.equal(group(completion({ event: "pull_request" })), "npm-release-ineligible-42");
+  assert.equal(group({ ...base, ref: "refs/heads/feature", event_name: "workflow_dispatch", event: {} }),
+    "npm-release-ineligible-42");
+  assert.equal(group({ ...completion(), repository: "other/repo" }), "npm-release-ineligible-42");
+});
 
 test("released API baselines and changelogs change only with their package version", () => {
   const released = new Set(["core"]);

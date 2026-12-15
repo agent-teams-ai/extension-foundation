@@ -16,8 +16,9 @@
 owns the original core and node-artifact pair.
 [ADR-0017](../docs/decisions/0017-private-catalog-and-artifact-planner-packages.md)
 adds only the two catalog packages and artifact planner. All five are `0.x`
-ordinary libraries with reviewed official Foundation scaffold plans, released to
-npm under [ADR-0020](../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md).
+ordinary libraries with reviewed official Foundation scaffold plans, selected for
+npm publication under [ADR-0020](../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md).
+The first publication is pending bootstrap and registry verification.
 Install, update, migration and the verified compatible set are in the
 [package releases guide](../docs/architecture/package-releases.md).
 The planner retains its ordinary plan plus the exact accepted build and WASM
@@ -67,7 +68,7 @@ grants, canonical state and complete update operations keep their actual owners.
 
 ### Install local archives in a disposable consumer
 
-Released versions install from npm by name. To try unreleased source changes,
+Once published, versions install from npm by name. To try source changes,
 pack the built packages from this repository into an existing absolute directory:
 
 ```sh
@@ -114,7 +115,7 @@ dependency graph and archive integrity before execution.
 
 ### Package versions and supported formats
 
-The five packages are `0.x` npm releases of the admitted archives. A package
+The five packages are planned as `0.x` npm releases of the admitted archives. A package
 version names the code; the following version fields describe different data
 boundaries:
 

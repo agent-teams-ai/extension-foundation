@@ -139,9 +139,9 @@ publishes from admission evidence.
   workflow artifacts or Git checkouts.
 - Each release needs the two-step admission: push the source commit, then commit
   the resulting evidence. The release reuses that evidence and never repacks.
-- The `0.1.0` archives were registered interactively and have no npm provenance;
-  versions published later by the workflow have it. Their `latest` tag may
-  precede the installed-consumer check.
+- The first `0.1.0` publication is pending interactive bootstrap and has no npm
+  provenance; versions published later by the workflow have it. The initial
+  `latest` tag may precede the installed-consumer check.
 - Every change to a package's bytes needs a changeset, even a documentation
   change, or the next release waits for it.
 - API changes are visible in pull requests through the baseline and the

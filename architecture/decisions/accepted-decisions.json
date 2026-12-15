@@ -100,7 +100,7 @@
     {
       "id": "ADR-0020",
       "path": "docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md",
-      "immutableDigest": "sha256:41044731c4d6e20dba89e038c20b2014918ce5d7c504a9852a566b475ab81dd2"
+      "immutableDigest": "sha256:76e47e7be36b1b5645e440f03df0fc4ae836af3664b0a219dea87e8924fd2f3a"
     }
   ]
 }

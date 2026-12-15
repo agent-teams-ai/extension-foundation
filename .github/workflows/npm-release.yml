@@ -15,8 +15,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: npm-release-main
-  cancel-in-progress: false
+  # Ineligible completion events must not replace a pending eligible release.
+  # Eligible runs still share one group for the entire publish/verify/promote
+  # transaction, including manual recovery dispatches. Queue them so a delayed
+  # event cannot replace an already pending release.
+  group: ${{ github.repository == 'agent-teams-ai/extension-foundation' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha == github.sha)) && 'npm-release-main' || format('npm-release-ineligible-{0}', github.run_id) }}
+  queue: max
 
 jobs:
   prepare:

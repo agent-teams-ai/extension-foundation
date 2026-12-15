@@ -103,7 +103,8 @@ by [ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-p
 and the scoped additions in
 [ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md).
 [ADR-0020](../decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
-publishes exactly their admitted archives to npm; the
+selects publication of exactly their admitted archives to npm; the initial
+publication remains pending bootstrap and registry verification. The
 [package releases guide](package-releases.md) owns versions, install and update.
 The [package index](../../packages/README.md) names their public roots and
 guides. Every additional package requires an effective accepted ADR binding

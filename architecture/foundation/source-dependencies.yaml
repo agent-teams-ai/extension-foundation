@@ -467,6 +467,7 @@ boundaries:
         - node:timers/promises
         - node:url
         - node:util
+        - node:vm
         - node:worker_threads
         - node:process
         - node:module

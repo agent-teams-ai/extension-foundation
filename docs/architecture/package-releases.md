@@ -232,8 +232,12 @@ configuration just before it.
 - An archive whose bytes differ from the evidence policy stops the release
   before any registry write. A version already on npm with other bytes is an
   unreleased change: the automatic run publishes nothing and a manual run fails.
-- Re-run a failed release with "Re-run all jobs". Artifact names carry the run
-  attempt, so "Re-run failed jobs" cannot find the first attempt's files.
+- A full rerun can reconcile already published bytes, but a later attempt cannot
+  upload an absent version. Artifact names carry the run attempt, so "Re-run
+  failed jobs" cannot find the first attempt's files. After a pre-upload failure,
+  inspect the durable upload intents and registry state using the recovery guide.
+  Once no unresolved intent applies, a fresh manual dispatch can upload an absent
+  version. A fresh dispatch does not authorize replay of an uncertain upload.
 - A new attempt reconciles versions that already exist with identical bytes, but
   it never uploads a version that is still absent after an uncertain upload; the
   publisher keeps an upload intent and asks for operator reconciliation. Follow
