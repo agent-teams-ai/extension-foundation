@@ -65,16 +65,16 @@ Pin exact versions: on `0.x` a minor release may break the API.
 
 ## Verified compatible set
 
-The rows below describe the selected release cohort. The accepted private
-source cohort at `7803e3fd` passed package conformance and native CI; those
-results do not qualify the changed `0.1.0` archives. The release requires a
-fresh package-conformance push and online admission for the exact `0.1.0`
-archives, followed by the clean registry install. Other profiles are not
-verified, even inside the declared engine range.
+The rows below describe the verified release cohort. The five `0.1.0`
+archives passed [package conformance on the release commit](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49475255554)
+and the [clean registry install and consumer scenario](https://github.com/agent-teams-ai/extension-foundation/actions/runs/49659789839).
+The registry check compared the installed integrity values with the admitted
+archives before promoting `latest`. Other profiles are not verified, even
+inside the declared engine range.
 
 | Component | Verified version | How |
 | --- | --- | --- |
-| Extension Foundation packages | `0.1.0` (all five) | Selected release target; exact archive qualification and registry readback are separate gates |
+| Extension Foundation packages | `0.1.0` (all five) | Exact archives qualified, installed from npm and verified together |
 | Node.js | `26.12.1` | All five packages, every packed qualification |
 | Node.js | `24.22.3` | Catalog, node-catalog, planner (Node only), node-artifact native, staging, packed and Wasm journeys, core inside the author journey |
 | Node.js, other versions in `>=24.22.3 <25 \|\| >=26.12.1 <27` | not verified | Declared engine range only |
@@ -100,8 +100,8 @@ includes the browser join and the independent author kit. See the exact
 [browser cohort](../../fixtures/packaged-browser/cohort.json) and
 [project kit profile](../../tests/fixtures/packaged-artifact/project-kit-profile.ts).
 Do not mix these three LMU profiles or infer production support from them.
-Refresh the verified set from the actual `0.1.0` qualification and registry
-readback before reporting release completion.
+Refresh the verified set from qualification and registry readback for each
+subsequent release.
 
 ## Update
 
