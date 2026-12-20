@@ -1,4 +1,4 @@
-import { deepEqual, equal } from "node:assert/strict";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import test from "node:test";
 import { createPointContribution } from "@extension-foundation/core";
 import { readAuthoringFacts, previewAuthoringCandidate, explainAuthoringRefusal,
@@ -67,7 +67,9 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { runTitleAuthoringAction, titleSupplementFiles } = await import("./authoring-actions.ts");
+  const { titleSupplementFiles } = await import("./authoring-actions.ts");
+  const { runFile } = await import("./native-tools.ts");
+  const { execPath } = await import("node:process");
   const root = await mkdtemp(join(tmpdir(), "ef-title-kit-test-"));
   context.after(() => rm(root, { recursive: true, force: true }));
   const directory = join(root, "title-authoring");
@@ -83,18 +85,31 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   for (const file of titleSupplementFiles) await writeFile(join(directory, file), sources[file]);
   await writeFile(join(directory, "supplement.json"), JSON.stringify({ profile: titleAuthoringProfile,
     parentKitDigest: hash(parent), files: Object.fromEntries(titleSupplementFiles.map(file => [file, hash(sources[file])])) }));
+  const adapter = join(root, "adapter.mjs");
+  await writeFile(adapter, 'import { runTitleAuthoringAction } from ' + JSON.stringify(new URL("./authoring-actions.ts", import.meta.url).href) + ';\n' +
+    'const loadContract = () => import("./title-authoring/contract.mjs");\n' +
+    'try { console.log(JSON.stringify(await runTitleAuthoringAction(new URL(".",import.meta.url).pathname,process.argv.slice(2),loadContract))); }\n' +
+    'catch(error) { console.error(error.message); process.exitCode=1; }\n');
+  async function runAction(args: readonly string[]) {
+    const result = await runFile(execPath, [adapter, ...args], { timeout: 30_000 });
+    const value: unknown = JSON.parse(result.stdout);
+    ok(value !== null && typeof value === "object" && "status" in value);
+    return value;
+  }
   const args = ["--scope", snapshot.scope, "--revision", snapshot.revision];
-  const discovered = await runTitleAuthoringAction(root, ["discover", ...args]);
+  const discovered = await runAction(["discover", ...args]);
   equal(discovered.status, "known");
   const metadataFile = join(root, "author-metadata.json");
   const metadataBytes = JSON.stringify(metadata);
   await writeFile(metadataFile, metadataBytes);
-  const checked = await runTitleAuthoringAction(root, ["check", ...args, "--metadata", metadataFile]);
+  const checked = await runAction(["check", ...args, "--metadata", metadataFile]);
   equal(checked.status, "metadata-checked");
   if (!("metadataDigest" in checked)) throw new Error("missing actual metadata digest");
   equal(checked.metadataDigest, hash(metadataBytes));
+  ok("archive" in checked);
   equal(checked.archive, "not-verified");
   await writeFile(join(directory, "contract.mjs"), 'throw new Error("private text must never be imported");');
   const { rejects } = await import("node:assert/strict");
-  await rejects(runTitleAuthoringAction(root, ["discover", ...args]), /authoring.supplement-mismatch/u);
+  await rejects(runAction(["discover", ...args]), (error: unknown) => error instanceof Error &&
+    "stderr" in error && typeof error.stderr === "string" && error.stderr.trim() === "authoring.supplement-mismatch");
 });

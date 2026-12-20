@@ -16,6 +16,10 @@ import { reviewArtifactBinding } from "../../fixtures/packaged-artifact/review-c
 import { reviewCaseNames } from "../../fixtures/packaged-artifact/review-conformance.ts";
 import { authoringHostName, authoringKitFiles, authoringKitProfile, authoringLocalPeerNames, type AuthoringKitArchive, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
 
+// The kit producer supplies this lexical lazy adapter in the generated bundle.
+// Its fixed literal import is outside the authoring use case and runs only after integrity checks.
+declare const loadTitleAuthorContract: () => Promise<unknown>;
+
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const usage = "node review-author.mjs --source <project/src> --output <new-result-directory> --tools <native-tools-directory> [--dependency-profile strip-ansi-v1]";
 
@@ -224,7 +228,7 @@ async function main() {
 }
 
 if (import.meta.main && argv[2] === "--title-profile") {
-  await runTitleAuthoringAction(dirname(fileURLToPath(import.meta.url)), argv.slice(3))
+  await runTitleAuthoringAction(dirname(fileURLToPath(import.meta.url)), argv.slice(3), loadTitleAuthorContract)
     .then(result => {
       console.log(JSON.stringify(result));
       if (result.status === "refused") process.exitCode = 1;

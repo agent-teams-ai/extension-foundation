@@ -2,7 +2,6 @@ import type { VerifiedWasmArtifact } from "@extension-foundation/node-artifact";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { matchPointContributions, type OwnerExtensionPoint } from "@extension-foundation/core";
 
 /** Bounded, synthetic TEST facts for the existing authoring kit; no model or Host SDK. */
@@ -144,8 +143,17 @@ function isSnapshot(value: unknown): value is AuthoringSnapshot {
       (point.purpose === "review-check" || point.purpose === "title-rule") && typeof point.contractDigest === "string");
 }
 
+/** The only executable input here is the hash-bound trusted contract module. */
+function isOwnerPoint(value: unknown): value is OwnerExtensionPoint<unknown> {
+  return object(value) && typeof value.id === "string" && typeof value.revision === "number" &&
+    Array.isArray(value.contracts) && value.contracts.every((binding: unknown) => object(binding) &&
+      typeof binding.id === "string" && typeof binding.revision === "number" &&
+      (binding.operation === "add" || binding.operation === "observe" || binding.operation === "decorate" || binding.operation === "replace") && typeof binding.validate === "function");
+}
+
 /** Maintained TypeScript entry, bundled into the existing kit's generated CLI. */
-export async function runTitleAuthoringAction(root: string, args: readonly string[]) {
+export async function runTitleAuthoringAction(root: string, args: readonly string[],
+  loadTrustedContract: () => Promise<unknown>) {
   const action = args[0];
   if (!["discover", "describe", "check", "preview", "try", "update"].includes(action ?? "")) throw new Error("authoring.usage");
   const flags = new Map<string, string>();
@@ -183,10 +191,12 @@ export async function runTitleAuthoringAction(root: string, args: readonly strin
   const bytes = await boundedFile(resolve(metadataPath));
   const metadata: unknown = JSON.parse(bytes.toString("utf8"));
   // Only the delivered, hash-bound owner contract is imported, never candidate code.
-  const contract: { readonly titleRulePoint: OwnerExtensionPoint<unknown> } = await import(pathToFileURL(join(directory, "contract.mjs")).href);
-  const ownerFact = facts.points.find(point => point.id === contract.titleRulePoint.id && point.revision === contract.titleRulePoint.revision);
+  const contract = await loadTrustedContract();
+  if (!object(contract) || !isOwnerPoint(contract.titleRulePoint)) throw new Error("authoring.contract-shape");
+  const titleRulePoint = contract.titleRulePoint;
+  const ownerFact = facts.points.find(point => point.id === titleRulePoint.id && point.revision === titleRulePoint.revision);
   if (ownerFact === undefined) return explainAuthoringRefusal("revision-incompatible", "contract");
-  const admission = matchPointContributions(metadata, [contract.titleRulePoint]);
+  const admission = matchPointContributions(metadata, [titleRulePoint]);
   const accepted = admission.ok && admission.selected.length === 1;
   return { status: accepted ? "metadata-checked" : "refused", scope, revision,
     metadataDigest: hash(bytes), execution: "not-checked", archive: "not-verified",
@@ -214,7 +224,7 @@ owners: readonly OwnerExtensionPoint<unknown>[]) {
   let labels: Uint8Array;
   let metadata: unknown;
   try {
-    labels = captured.readAsset("data/labels.json");
+    labels = captured.readAsset("data/contributions.json");
     if (labels.length > 65_536) return explainAuthoringRefusal("invalid-metadata", "contract");
     metadata = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(labels));
   } catch {

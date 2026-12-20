@@ -72,7 +72,10 @@ export async function createAuthoringKit(input: {
     [join(repository, "tests/qualification/artifact/install-native-tools.ts"), "install-native-tools.mjs"],
   ] as const) {
     await build({ absWorkingDir: repository, entryPoints: [source], outfile: join(kit, output), bundle: true,
-      platform: "node", format: "esm", target: "node26.12", packages: "external", logLevel: "silent" });
+      platform: "node", format: "esm", target: "node26.12", packages: "external", logLevel: "silent",
+      ...(output === "review-author.mjs" ? { banner: {
+        js: 'const loadTitleAuthorContract = () => import("./title-authoring/contract.mjs");',
+      } } : {}) });
   }
   await writeFile(join(kit, "run-host.mjs"), 'import assert from "node:assert/strict";\n' +
     'import { fileURLToPath } from "node:url";\n' +
@@ -143,7 +146,7 @@ async function writeTitleAuthoringSupplement(kit: string, input: {
     'Use `describe` for contract references or `check --metadata <your-metadata.json>` for bounded inert declaration checking.\n' +
     'Start with starter.ts. Implement a warning for [BUG] without a parenthesized component.\n' +
     'Synthetic acceptance: `[BUG] (UI) Empty title` passes; `[BUG] Empty title` warns; `Empty title` passes.\n' +
-    'Build metadata with Core createPointContribution(titleRulePoint, titleRuleBinding, {id,payload:{kind:"bug-component"}}).\n' +
+    'Build metadata with Core createPointContribution(titleRulePoint, titleRuleBinding, {id,payload:{label:"Component",message:"Add a component name"}}).\n' +
     'Metadata validation does not prove a package signature, selected graph, permission or execution.\n' +
     'The current supplement supports scoped discovery, contract reference and metadata check only. Archive preview, try and update need a qualified same-target runtime.\n', { flag: "wx" });
   const files = Object.fromEntries(await Promise.all(titleSupplementFiles.map(async file =>
