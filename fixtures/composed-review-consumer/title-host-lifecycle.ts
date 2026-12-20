@@ -244,6 +244,7 @@ export async function observeTitleHostServingFailure(input: {
         if (context.request.candidate.generationId === input.replacement.candidate.description.generationId) {
           const gate = lateGate; lateGate = undefined;
           if (gate !== undefined) { gate.entered(); await gate.proceed; }
+          if (args[2].aborted) throw new Error("TEST/title-serving-cancelled");
           servingFailures++; unavailableGeneration = context.request.candidate.generationId;
           throw new Error("TEST/title-B-serving-handler-failed");
         }
@@ -266,6 +267,7 @@ export async function observeTitleHostServingFailure(input: {
   const activeRuntime = () => { if (runtime === undefined) throw new Error("R4-runtime-not-started"); return runtime; };
   const createUi = () => createTitleHost({ current: () => context, selection: () => selected.consent, consent: () => grant,
     authorityRevision: () => String(epoch), isActiveCandidate, canRead: () => true,
+    canServe: candidate => unavailableGeneration !== candidate.generationId,
     readTitle: () => { reads++; return "[BUG] Empty title"; },
     confirm: preview => { grant = preview; epoch++; approvedGeneration = selected.candidate.description.generationId; confirmations.push(approvedGeneration); return true; },
     invoke: async (title, signal) => {
@@ -282,10 +284,6 @@ export async function observeTitleHostServingFailure(input: {
     } });
   const ui = createUi();
   const retainedUi = createUi();
-  const runCommand = async (button: Parameters<typeof ui.run>[0]) => {
-    if (unavailableGeneration === selected.candidate.description.generationId) return { status: "refused" as const, reason: "serving-unavailable" as const };
-    return ui.run(button);
-  };
   const publish = async (selection: TitleLifecycleSelection, attemptId: string) => {
     if (approvedGeneration !== selection.candidate.description.generationId) throw new Error("owner-confirmation-required");
     approvedGeneration = undefined;
@@ -301,7 +299,7 @@ export async function observeTitleHostServingFailure(input: {
     runtime = await host.start();
     assert.equal(ui.confirm(ui.preview()), true);
     const expected = { status: "remark", text: input.expectedFinding } as const;
-    assert.deepEqual(await runCommand(ui.button()), expected);
+    assert.deepEqual(await ui.run(ui.button()), expected);
     const initialNativeCalls = guestCalls.filter(call => call.generationId === input.initial.candidate.description.generationId).length;
     assert.ok(initialNativeCalls > 0);
     selected = input.replacement;
@@ -320,7 +318,7 @@ export async function observeTitleHostServingFailure(input: {
       await Promise.race([entered.promise, late.then(() => { throw new Error("R4-B-ended-before-barrier"); }),
         new Promise<never>((_, reject) => { alarm = setTimeout(() => reject(new Error("R4-B-barrier-not-observed")), 60_000); })]);
     } finally { if (alarm !== undefined) clearTimeout(alarm); }
-    assert.deepEqual(await runCommand(ui.button()), { status: "error", code: "execution-failed" });
+    assert.deepEqual(await ui.run(ui.button()), { status: "error", code: "execution-failed" });
     const sdkAdoptionBAtFailure = b.handle.inspect().adoption;
     assert.equal(servingFailures, 1, "B must execute its native cohort before the Host serving fault");
     assert.ok(guestCalls.some(call => call.generationId === input.replacement.candidate.description.generationId));
@@ -328,7 +326,7 @@ export async function observeTitleHostServingFailure(input: {
       "A must never be an implicit fallback for a committed B serving failure");
     assert.deepEqual(displays.at(-1), { generationId: input.replacement.candidate.description.generationId, outcome: { status: "error", code: "execution-failed" } });
     const beforeDisabled = { reads, guests: guestCalls.length, invocations: invocations.length, displays: displays.length };
-    assert.deepEqual(await runCommand(ui.button()), { status: "refused", reason: "serving-unavailable" });
+    assert.deepEqual(await ui.run(ui.button()), { status: "refused", code: "serving-unavailable" });
     assert.deepEqual({ reads, guests: guestCalls.length, invocations: invocations.length, displays: displays.length }, beforeDisabled,
       "disabled B command must refuse before title reads or native work");
     assert.equal(owner.authority.read().head.generationId, input.replacement.candidate.description.generationId);
@@ -344,7 +342,7 @@ export async function observeTitleHostServingFailure(input: {
     const c = await publish(input.rollback, "R4/confirmed-C");
     assert.ok(c.handle.inspect().holds.includes("work"));
     const beforeRestoredDisplay = displays.length;
-    assert.deepEqual(await runCommand(ui.button()), expected);
+    assert.deepEqual(await ui.run(ui.button()), expected);
     assert.equal(displays.length, beforeRestoredDisplay + 1);
     assert.equal(displays.at(-1)?.generationId, input.rollback.candidate.description.generationId);
     const afterC = displays.length;
@@ -355,7 +353,7 @@ export async function observeTitleHostServingFailure(input: {
     assert.equal(servingFailures, 2);
     assert.equal(unavailableGeneration, input.replacement.candidate.description.generationId);
     assert.equal(owner.authority.read().head.generationId, input.rollback.candidate.description.generationId);
-    assert.deepEqual(await runCommand(ui.button()), expected, "late B failure must not disable C");
+    assert.deepEqual(await ui.run(ui.button()), expected, "late B failure must not disable C");
     assert.equal((await c.handle.completion).publication.status, "committed");
     await input.assertBorrowedData();
     const cleanup = await closeHost();

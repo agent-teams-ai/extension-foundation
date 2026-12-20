@@ -34,7 +34,7 @@ export interface TitleSelection extends TitleConsent {
 }
 export type TitleOutcome = { readonly status: "fits" } | { readonly status: "remark"; readonly text: string }
   | { readonly status: "error"; readonly code: "execution-failed" | "invalid-output" | "cancelled" }
-  | { readonly status: "refused"; readonly code: "stale-context" | "no-consent" | "inactive-generation" | "no-document-access" | "budget" };
+  | { readonly status: "refused"; readonly code: "stale-context" | "no-consent" | "inactive-generation" | "no-document-access" | "serving-unavailable" | "budget" };
 export interface TitleHostPorts {
   /** Existing project owner; reads are synchronous snapshots. */
   readonly current: () => TitleContext;
@@ -44,6 +44,8 @@ export interface TitleHostPorts {
   readonly authorityRevision: () => string;
   readonly isActiveCandidate: (candidate: TitleGeneration) => boolean;
   readonly canRead: (context: TitleContext) => boolean;
+  /** Explicit serving owner may close a failed generation. Cancellation/resource failures do not imply closure. */
+  readonly canServe?: (candidate: TitleGeneration) => boolean;
   /** Existing TEST state owner records consent only after current actor and preview equality. */
   readonly confirm: (preview: TitleConsent) => boolean;
   readonly readTitle: (context: TitleContext) => string;
@@ -129,6 +131,7 @@ export function createTitleHost(ports: TitleHostPorts, maxActive = 2) {
         button.configurationRevision !== selection.configurationRevision) return { status: "refused", code: "stale-context" };
       const denied = check(context, selection);
       if (denied !== undefined) return denied;
+      if (ports.canServe?.(selection.candidate) === false) return { status: "refused", code: "serving-unavailable" };
       if (active >= maxActive) return { status: "refused", code: "budget" };
       const authorityRevision = ports.authorityRevision();
       const sequence = ++latest;
@@ -144,7 +147,7 @@ export function createTitleHost(ports: TitleHostPorts, maxActive = 2) {
         if (authorityRevision !== ports.authorityRevision()) return { status: "refused", code: "stale-context" };
         const findings = await ports.invoke(ports.readTitle(context), controller.signal);
         if (!Array.isArray(findings) || findings.length > 8 || findings.some(text => typeof text !== "string" ||
-          !/^[\p{L}\p{N} .,():!?'-]{1,160}$/u.test(text))) outcome = { status: "error", code: "invalid-output" };
+          !/^[\p{L}\p{N} .,;():!?'-]{1,160}$/u.test(text))) outcome = { status: "error", code: "invalid-output" };
         else outcome = findings.length === 0 ? { status: "fits" } : { status: "remark", text: findings.join("; ") };
       } catch {
         outcome = { status: "error", code: controller.signal.aborted ? "cancelled" : "execution-failed" };

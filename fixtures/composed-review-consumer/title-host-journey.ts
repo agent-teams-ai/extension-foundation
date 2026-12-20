@@ -180,23 +180,28 @@ async function observePersonalOwnerFacts(input: {
   const initial = input.selection();
   let desired = initial;
   let consent: TitleConsent | undefined;
-  let suspended = false, installed = true, hidden = false, epoch = 0, reads = 0;
-  const settings = Object.freeze({ configurationRevision: initial.configurationRevision });
+  let suspended = false, installed = true, epoch = 0, reads = 0;
+  const owner: { hidden: boolean; settings: { readonly configurationRevision: string; readonly preference: string }; displays: number } = { hidden: false, settings: Object.freeze({ configurationRevision: initial.configurationRevision, preference: "TEST-saved-setting" }), displays: 0 };
+  const savedSettings = owner.settings;
   const context: TitleContext = { user: initial.user, workspace: initial.workspace, document: "TEST-owner-document", revision: "1" };
-  const host = createTitleHost({ current: () => context, selection: () => desired, consent: () => consent, authorityRevision: () => String(epoch),
+  const host = createTitleHost({ current: () => context, selection: () => ({ ...desired, configurationRevision: owner.settings.configurationRevision }), consent: () => consent, authorityRevision: () => String(epoch),
     isActiveCandidate: candidate => installed && !suspended && input.isActiveCandidate(candidate), canRead: () => true,
     readTitle: () => { reads++; return "Empty title"; }, invoke: input.invoke,
     confirm: preview => { consent = preview; epoch++; return true; },
-    receive: (_context, candidate) => installed && !suspended && consent !== undefined && input.isActiveCandidate(candidate) });
+    receive: (_context, candidate) => {
+      if (owner.hidden || !installed || suspended || consent === undefined || !input.isActiveCandidate(candidate)) return false;
+      owner.displays++; return true;
+    } });
   try {
     assert.equal(host.confirm(host.preview()), true);
     const confirmed = host.preview();
     const oldConsent = consent;
-    const savedSettings = JSON.stringify(settings);
-    hidden = true;
+    owner.hidden = true;
     assert.equal(consent, oldConsent, "visibility is not a grant mutation");
-    assert.deepEqual(await host.run(host.button()), { status: "fits" });
-    hidden = false;
+    assert.deepEqual(await host.run(host.button()), { status: "refused", code: "stale-context" });
+    assert.equal(owner.displays, 0, "hidden owner receiver must not display the actual native result");
+    assert.equal(consent, oldConsent);
+    owner.hidden = false;
     suspended = true; epoch++;
     const beforeSuspend = reads;
     assert.deepEqual(await host.run(host.button()), { status: "refused", code: "inactive-generation" });
@@ -207,6 +212,8 @@ async function observePersonalOwnerFacts(input: {
     assert.equal(reads, beforeSuspend, "administrative lift never recreates user consent");
     assert.equal(host.confirm(host.preview()), true);
     assert.deepEqual(await host.run(host.button()), { status: "fits" });
+    assert.equal(owner.displays, 1, "visible owner receiver displays an actual useful result");
+    assert.equal(owner.settings, savedSettings, "administrative changes preserve owner settings");
     const conditionRefusals: string[] = [];
     for (const condition of ["bytes", "dependency", "audience", "field", "recipient", "trigger", "limit", "profile", "destination"] as const) {
       desired = condition === "bytes" || condition === "dependency"
@@ -233,16 +240,20 @@ async function observePersonalOwnerFacts(input: {
     assert.equal(host.confirm(confirmed), false, "same bytes cannot reuse confirmation for another plan closure");
     assert.deepEqual(await host.run(host.button()), { status: "refused", code: "inactive-generation" });
     assert.equal(reads, beforePlanChange);
-    desired = { ...initial, configurationRevision: "TEST-changed-settings" };
+    desired = initial;
+    owner.settings = Object.freeze({ ...owner.settings, configurationRevision: "TEST-changed-settings" });
     const beforeSettings = reads;
     assert.deepEqual(await host.run(host.button()), { status: "refused", code: "no-consent" });
     assert.equal(reads, beforeSettings);
+    owner.settings = savedSettings;
+    assert.equal(owner.settings.preference, "TEST-saved-setting");
     desired = initial;
     const removedButton = host.button();
     installed = false; epoch++;
     assert.deepEqual(await host.run(removedButton), { status: "refused", code: "inactive-generation" });
     consent = undefined; epoch++;
     desired = { ...initial, installation: initial.installation + "/reinstalled" };
+    owner.settings = Object.freeze({ configurationRevision: initial.configurationRevision + "/reinstalled", preference: "TEST-default-setting" });
     installed = true;
     assert.deepEqual(await host.run(removedButton), { status: "refused", code: "stale-context" });
     consent = oldConsent;
@@ -252,9 +263,11 @@ async function observePersonalOwnerFacts(input: {
     consent = undefined;
     assert.equal(host.confirm(host.preview()), true);
     assert.deepEqual(await host.run(host.button()), { status: "fits" });
-    assert.equal(JSON.stringify(settings), savedSettings);
-    assert.equal(hidden, false);
+    assert.notEqual(owner.settings, savedSettings, "new installation has separate owner settings");
+    assert.equal(savedSettings.preference, "TEST-saved-setting");
+    assert.equal(owner.hidden, false);
+    assert.equal(owner.displays, 2);
     return { actualInvocations: reads, conditionRefusals, administrativeLift: "no-regrant", reinstall: "new-id-old-consent-refused",
-      settings: "retained-owner-data", installationIdentity: "synthetic-owner-input-real-compute-port", visibility: "separate-owner-input", requiredProviderGraph: "CHAIN-proof-required-separately" };
+      settings: "retained-owner-data-new-installation-independent", installationIdentity: "synthetic-owner-input-real-compute-port", visibility: "hidden-native-result-suppressed-by-owner-receiver", requiredProviderGraph: "CHAIN-proof-required-separately" };
   } finally { host.close(); }
 }

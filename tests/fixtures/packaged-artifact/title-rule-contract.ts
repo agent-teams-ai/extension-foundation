@@ -4,8 +4,8 @@ export interface ReviewApi { readonly title: (value: string) => string }
 export interface ReviewCheck { readonly check: (title: string) => readonly string[] }
 export interface ReviewAggregate { readonly review: (title: string) => readonly string[] }
 export const chainPoints = Object.freeze({
-  review: Object.freeze({ point: "test/review-checks", revision: 1, operations: ["add"], dataContract: "test/review-check", dataRevision: 1 }),
-  title: Object.freeze({ point: "test/title-rules", revision: 1, operations: ["add"], dataContract: "test/title-rule", dataRevision: 1 }),
+  review: Object.freeze({ point: "test/review-checks", revision: 1, operations: Object.freeze(["add"] as const), dataContract: "test/review-check", dataRevision: 1 }),
+  title: Object.freeze({ point: "test/title-rules", revision: 1, operations: Object.freeze(["add"] as const), dataContract: "test/title-rule", dataRevision: 1 }),
 });
 
 export interface TitleRuleMetadata { readonly label: string; readonly message: string }
@@ -14,10 +14,10 @@ const plainLabel = (value: unknown, max: number): value is string => typeof valu
 export const titleRuleMetadata = (value: unknown): value is TitleRuleMetadata => value !== null && typeof value === "object" &&
   Object.keys(value).sort().join(",") === "label,message" && "label" in value && "message" in value &&
   plainLabel(value.label, 64) && plainLabel(value.message, 160);
-export const titleRuleBinding = { id: "test/title-rule", revision: 1, operation: "add", validate: titleRuleMetadata } as const;
-export const titleRulePoint = { id: "test/title-rules", revision: 1, contracts: [titleRuleBinding] } as const;
+export const titleRuleBinding = Object.freeze({ id: "test/title-rule", revision: 1, operation: "add", validate: titleRuleMetadata } as const);
+export const titleRulePoint = Object.freeze({ id: "test/title-rules", revision: 1, contracts: Object.freeze([titleRuleBinding]) } as const);
 export interface HeadingMetadata { readonly kind: "heading-check" }
 export const headingMetadata = (value: unknown): value is HeadingMetadata => value !== null && typeof value === "object" &&
   Object.keys(value).length === 1 && "kind" in value && value.kind === "heading-check";
-export const headingBinding = { id: "test/review-check", revision: 1, operation: "add", validate: headingMetadata } as const;
-export const headingPoint = { id: "test/review-checks", revision: 1, contracts: [headingBinding] } as const;
+export const headingBinding = Object.freeze({ id: "test/review-check", revision: 1, operation: "add", validate: headingMetadata } as const);
+export const headingPoint = Object.freeze({ id: "test/review-checks", revision: 1, contracts: Object.freeze([headingBinding]) } as const);
