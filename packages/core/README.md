@@ -55,7 +55,7 @@ The owner defines the contract identity, exact revision and synchronous payload
 predicate. The predicate is trusted Host code; it never comes from artifact
 metadata.
 
-`OwnerContract.validate` declares `this: void`. Both matching APIs invoke the
+`OwnerContract.validate` declares `this: void`. Matching invokes the
 captured predicate as an ordinary function, with no caller-supplied receiver.
 Use a plain function or a closure. For an instance method, bind it explicitly
 when constructing the owner contract, for example
@@ -67,49 +67,6 @@ closure or bound instance. Capture immutable settings in your own predicate
 when those settings must remain fixed. The strict type checks reject an
 explicit incompatible receiver requirement; inferred object methods may still
 typecheck, so the documented calling convention also matters at runtime.
-
-```ts
-import { matchContributions, type OwnerContract } from "@extension-foundation/core";
-
-interface Heading {
-  readonly text: string;
-}
-
-const heading: OwnerContract<Heading> = {
-  id: "editor/heading",
-  revision: 1,
-  validate(value): value is Heading {
-    return typeof value === "object" && value !== null &&
-      Object.keys(value).length === 1 &&
-      "text" in value && typeof value.text === "string" &&
-      value.text.length > 0;
-  },
-};
-
-export function headingsFor(metadata: unknown): readonly string[] {
-  const decision = matchContributions(metadata, [heading]);
-  if (!decision.ok) throw new Error(`Contribution refused: ${decision.reason}`);
-  return decision.selected.map(({ payload }) => `Heading: ${payload.text}`);
-}
-
-const headings = headingsFor([
-  {
-    id: "document/heading",
-    contract: "editor/heading",
-    revision: 1,
-    required: true,
-    payload: { text: "Review queue" },
-  },
-]);
-// ["Heading: Review queue"]
-```
-
-The same API supports materially different owner schemas. The installed
-[heading consumer](../../tests/fixtures/packaged-core/headline-consumer.ts) and
-[quota consumer](../../tests/fixtures/packaged-core/quota-consumer.ts) compile in
-separate clean projects against the same archive and execute independent useful
-operations. Their [campaign](../../tests/packaged-core.test.ts) also checks
-rejection before consumer effects and closed package exports.
 
 ## Compatibility and failure semantics
 
@@ -129,10 +86,7 @@ version describes a library release; an artifact digest identifies bytes;
 installation and generation identities belong to their respective owners.
 Changing any one of these values does not negotiate the others.
 
-The v1 `matchContributions` API retains one owner definition per contract id.
-Listing its id twice, even at different revisions, is `invalid-owner-contracts`.
-Use the schema-2 API below when an owner supports several explicit revisions.
-There is no implicit v1-to-v2 carrier conversion or semantic-version range.
+There is no implicit conversion from earlier carriers or semantic-version range.
 
 ### Exact point and operation contracts
 
@@ -220,6 +174,7 @@ and operation contract:
 
 ```ts
 import {
+  createPointContribution,
   contributionsForBinding,
   matchPointContributions,
   type OwnerExtensionPoint,
@@ -252,37 +207,27 @@ predicates, perform another admission, choose executable providers or grant an
 effect. A missing binding yields an empty list. The operation's owner still
 decides required cardinality and useful behavior. Widening a descriptor or
 erasing a selected list to unknown removes type precision; a later string lookup
-cannot recreate it. The old data-only result and explicit payload generic
-remain supported. The installed point and revision consumers exercise both
+cannot recreate it. The explicit payload generic remains supported. The installed point and revision consumers exercise both
 independent owners and different revisions/operations of a single point.
 
 ### Authoring against an exact owner binding
 
-Use the owner descriptor to derive the input carrier instead of hand-writing a
-second intersection of payload, operation and revision types. Continuing the
-literal heading descriptor above:
+Contract owners publish named constructors that call the shared builder. Authors
+supply only the local id and payload, with optional `required: false` in profiles
+that support omissions throughout installation and admission:
 
 ```ts
-import type { PointContributionFor } from "@extension-foundation/core";
+import { createPointContribution } from "@extension-foundation/core";
 
-const contribution = {
-  schemaVersion: 2,
-  id: "plugin/heading",
-  extensionPoint: { id: heading.id, revision: heading.revision },
-  contract: { id: heading.contracts[0].id, revision: heading.contracts[0].revision },
-  operation: heading.contracts[0].operation,
-  required: true,
-  payload: { text: "Review queue" },
-} satisfies PointContributionFor<typeof heading>;
+const addHeading = (input: { readonly id: string; readonly payload: Heading }) =>
+  createPointContribution(heading, heading.contracts[0], input);
+const contribution = addHeading({ id: "title", payload: { text: "Review queue" } });
 ```
 
-Copy only the inert reference coordinates, not the descriptor or its validator,
-into the serialized carrier. Authors can use the type through a type-only
-import; their semantic implementation does not need to load EF. The authored
-payload retains its declared mutability. The matcher still validates unknown
-metadata at runtime and returns detached readonly snapshots. A broad or erased
-descriptor cannot provide exact type guarantees, and a statically valid
-contribution does not grant installation or execution authority.
+`PointContributionFor` also describes the exact serialized carrier. The authored
+payload retains its declared mutability. The matcher validates actual bytes at
+runtime and returns detached readonly snapshots. Broad descriptors lose exact
+type guarantees. Author construction grants no installation or execution rights.
 
 ### Adding an explicitly supported revision
 
@@ -353,15 +298,14 @@ runtime contract require their own shared conformance cases.
 | Throwing or non-boolean owner predicate | Whole candidate refuses with `invalid-owner-validator` |
 | Malformed envelope or non-inert metadata | Whole candidate refuses with `invalid-contribution-carrier` |
 | Duplicate contribution identity | Whole candidate refuses with `duplicate-contribution-identity` |
-| Invalid owner definition or duplicate contract id in the v1 owner table | Whole candidate refuses with `invalid-owner-contracts` |
+| Invalid owner definition or duplicate exact point/binding | Whole candidate refuses with `invalid-owner-points` |
 
 No cross-revision compatibility is inferred. A future compatibility relation
 requires owner-authored behavior and its own evidence. Treat the exported
 failure reasons as typed metadata outcomes for the selected package artifact;
 they are separate from invocation failures and are not instructions to retry.
 
-A successful result contains `selected` and `omitted`. A schema-1 failure
-contains only `ok: false` and `reason`. A schema-2 failure also contains
+A successful result contains `selected` and `omitted`. A failure contains `ok: false` and `reason`, and contains
 `contribution` when a single already-decoded entry caused the refusal. This
 frozen attribution carries only `id`, `extensionPoint`, `contract` and
 `operation`. Invalid owner tables, malformed carriers and duplicate identities
@@ -421,9 +365,8 @@ or execution policy.
 Pass decoded current-realm JSON-like data: plain objects, arrays, null, booleans,
 finite numbers and strings. Null-prototype records are also accepted. Functions,
 accessors, class instances, sparse arrays, symbol or hidden properties, cycles
-and non-finite numbers refuse. The v1 envelope fields are exactly `id`,
-`contract`, `revision`, `required` and `payload`; the schema-2 fields are listed
-above.
+and non-finite numbers refuse. The envelope fields are exactly `schemaVersion`, `id`, `extensionPoint`,
+`contract`, `operation`, `required` and `payload`.
 
 The Host must bound decoding before calling the library and must not pass
 candidate-created JavaScript objects. Proxy reflection traps can execute code;
@@ -440,8 +383,8 @@ metadata are not invoked. Only the separately supplied trusted predicates run.
 | Contribution, point or contract identity, in UTF-16 units | 128 |
 
 These fixed values are exported as frozen `contributionLimits`. The exported
-`CompatibilityFailure`, `CompatibilityResult`, `OwnerContract`,
-`SelectedContribution` and `OmittedContribution` types describe the public root
+`PointCompatibilityFailure`, `PointCompatibilityResult`, `OwnerContract`,
+`SelectedPointContribution` and `OmittedPointContribution` types describe the public root
 surface. Internal metadata helpers are not public API.
 
 ## Next boundary
@@ -464,3 +407,19 @@ composition dependencies remain outside the core package.
 See the [Feature Module Standard profile](../../docs/architecture/feature-module-standard-profile.md)
 for the package's source boundaries and [agent navigation](../../AGENTS.md) for
 the authoritative architecture and implementation entrypoints.
+
+### Constructing author metadata
+
+Use `createPointContribution(point, binding, { id, payload, required? })` in the
+contract owner's named author constructors. The binding must be an exact member
+of the point's contracts. Payload types come from that binding; coordinates and
+`schemaVersion: 2` come from the owner descriptors. `required` defaults to `true`.
+The constructor copies only author fields and rejects an unlisted binding with
+`contribution.invalid-binding`. Extra input cannot override coordinates. It does
+not validate payload bytes, grant authority or replace Host admission.
+
+```ts
+const declaration = createPointContribution(heading, heading.contracts[0], {
+  id: "title", payload: { text: "Review queue" },
+});
+```

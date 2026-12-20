@@ -104,7 +104,7 @@ function omit(entry: PointContribution, reason: OmittedPointContribution["reason
 }
 
 /**
- * Decide a complete v2 metadata batch before exposing any selected contribution.
+ * Decide a complete metadata batch before exposing any selected contribution.
  * Reuses the existing decoded-JSON snapshot and budgets without a wrapper or a
  * second walk. Bound encoded bytes in the receiving decoder before this call;
  * never supply objects constructed by untrusted candidate JavaScript.
