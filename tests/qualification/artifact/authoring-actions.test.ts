@@ -74,7 +74,8 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   const { titleSupplementFiles } = await import("./authoring-actions.ts");
   const { runFile } = await import("./native-tools.ts");
   const { execPath } = await import("node:process");
-  const root = await mkdtemp(join(tmpdir(), "ef-title-kit-test-"));
+  // URL-encoded characters make pathname misuse fail on every platform, not only Windows drive paths.
+  const root = await mkdtemp(join(tmpdir(), "ef title-kit #%-"));
   context.after(() => rm(root, { recursive: true, force: true }));
   const directory = join(root, "title-authoring");
   await mkdir(directory);
@@ -90,10 +91,10 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   await writeFile(join(directory, "supplement.json"), JSON.stringify({ profile: titleAuthoringProfile,
     parentKitDigest: hash(parent), files: Object.fromEntries(titleSupplementFiles.map(file => [file, hash(sources[file])])) }));
   const adapter = join(root, "adapter.mjs");
-  await writeFile(adapter, 'import { runTitleAuthoringAction } from ' + JSON.stringify(new URL("./authoring-actions.ts", import.meta.url).href) + ';\n' +
+  await writeFile(adapter, 'import { fileURLToPath } from "node:url";\n' + 'import { runTitleAuthoringAction } from ' + JSON.stringify(new URL("./authoring-actions.ts", import.meta.url).href) + ';\n' +
     'const loadContract = () => import("./title-authoring/contract.mjs");\n' +
     'const loadBridge = () => import("./title-authoring/test-coordinator.mjs");\n' +
-    'try { console.log(JSON.stringify(await runTitleAuthoringAction(new URL(".",import.meta.url).pathname,process.argv.slice(2),loadContract,loadBridge))); }\n' +
+    'try { console.log(JSON.stringify(await runTitleAuthoringAction(fileURLToPath(new URL(".",import.meta.url)),process.argv.slice(2),loadContract,loadBridge))); }\n' +
     'catch(error) { console.error(error.message); process.exitCode=1; }\n');
   async function runAction(args: readonly string[]) {
     const result = await runFile(execPath, [adapter, ...args], { timeout: 30_000 });
