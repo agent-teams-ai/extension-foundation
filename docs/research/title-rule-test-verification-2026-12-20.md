@@ -1177,3 +1177,79 @@ closed inventory. No application of the Source 26 admission candidate or
 completion of normal online admission and final PR checks is asserted here.
 Earlier Source 25 runtime observations and both retained Source 26 checkpoints
 remain separate, without rewriting their original bytes.
+
+## Source 29 manual main route and Source 30 oracle correction
+
+The actual signed, native, PostgreSQL and browser main route passed on exact
+Source 29 `8abbbbbfb5ae85d48536c81c38747980926ff5f0`. The
+[retained index](evidence/title-test-post-review-snapshot29-20261220.index.json)
+and [bounded archive](evidence/title-test-post-review-snapshot29-20261220.tar.gz)
+contain eight actual safe reports, their original main log and the separate
+source, failure and focused qualification evidence. Independent Host audit
+found no remaining issue in the applicable main route controls.
+
+The main test took 430,123.121204 ms. Its Node test-process overall duration was
+430,127.440387 ms. Those timings exclude preflight, package packing and the
+preceding thirteen native baseline tests; they do not measure the whole SSH
+workflow or establish a performance or scaling result.
+
+The retained observations remain distinct:
+
+- Source 27 manual execution never started. Its producer and plugin workflow
+  runs were cancelled. Its commit is reconstructible through the Source 28
+  bundle; no successful Source 27 campaign is claimed.
+- Source 28 passed its frozen install, package build, type checks and two CMS
+  cases, then stopped on two actual dependency diagnostics: Planner model and
+  planner imported workspace Core without the boundary's package allowance.
+  Both push workflows were cancelled. Source 29 added the exact reviewed
+  allowance and passed the source checker plus 303 qualification tests. Build,
+  types and CMS remain Source 28 observations on unchanged relevant code.
+- The Source 29 installed main route passed, while its separate CI producer
+  failed the old portable Core export oracle in Chromium. Collector and
+  admission jobs were skipped. That producer supplies no authenticated Source
+  29 proof.
+
+The main native driver records 121 calls, including 64 owner-control calls;
+separate authoring, history and cleanup drivers remain outside that count.
+Actual reports retain the new terminal metadata-fault and publisher-drain
+observations: the original receipt and single publication remain visible;
+subsequent calls are terminal, and close waits for the publisher to settle.
+Provider removal retains one neighbor construction in the shared parent,
+three preparation routes and five compatibility refusals. Other actual owner,
+receiver and panel conditions retain their separate report pointers. The R6
+failure that forbids retry still needs the TEST operator's close and preserves
+SDK ownership; interruption after `.next` creation before rename still leaves
+unresolved R8 debt without automatic reconciliation.
+
+The maintained native receipt remains `065ab89f…`, with image `6806c114…` and
+source digest `ab58771d…`. Thirteen native sources, two harness files and the
+adapter match immutable Source 29 Git blobs and the actual report. This uses
+the existing source-bound maintained observation, without another harness run.
+Stage SDK binaries, private kits and environment configuration are excluded.
+Report-observed Core `be553077…` and Planner `12211861…` are new identities;
+older Source 25/26 SDK identities are not substituted for them. Retention does
+not independently download or replay these SDK binaries.
+
+Separate owner receipt `4c3c7121…` records 29 Core tests, 24 planner tests,
+three negative type probes, strict NodeNext/Bundler checks, the same packed
+Core dependency closure and an 89-case Node corpus. Its source is `b8c26664…`;
+the obsolete operation-budget test failure remains retained separately. It is
+not a full VM/main route receipt. Named planner P1–P8 coverage and signed Wasm
+asset qualification remain bounded by their own proofs, rather than being
+attributed to the manual main test.
+
+Source 30 `7e09fdc08e75f70c58cfd02d6d958e19beb9de77` changes only the portable
+browser export oracle and ledger. SDK, Host, native and Source 29 main route
+implementation are unchanged. Owner receipt `a06fdc49…` records the separate
+packed portable/durable browser qualification using Chromium **version
+158.0.8127.88** and two native Worker closures. The version is not a case count;
+the 89-case Node corpus is separate. This does not claim another full VM run
+or successful authenticated Source 30 CI.
+
+Exact Source 28/29/30 manifests and input bundles reconstruct all three source
+trees using the earlier retained Source 25 chain and immutable public base
+`da5a3d6`. This is source inspection without binary execution. The retained
+seventeen successful thread-resolution mutations document technical review,
+with CI explicitly pending in that original receipt. Successful final-source
+producer, collector, normal admission and PR gates remain required before
+completed delivery is claimed.

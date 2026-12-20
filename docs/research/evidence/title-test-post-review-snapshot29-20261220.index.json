@@ -1,0 +1,651 @@
+{
+  "schemaVersion": 1,
+  "scope": "Actual Source29 manual installed signed/native/PG/browser main route plus separately scoped failed, cancelled and focused observations. No Source29 authenticated proof or Source30 CI/admission completion is asserted. No SDK binary replay, new runtime execution or SDK download was performed by this retention.",
+  "sourceRevision": "8abbbbbfb5ae85d48536c81c38747980926ff5f0",
+  "archive": {
+    "path": "docs/research/evidence/title-test-post-review-snapshot29-20261220.tar.gz",
+    "bytes": 3984487,
+    "sha256": "f348273433d31033c28efee95b864c806480f60ad9b6fb30c72d77b4e4c9b8dc",
+    "members": [
+      {
+        "path": "artifacts-snapshot29/authoring-kit-producer.json",
+        "bytes": 564,
+        "sha256": "95e8f3ff2b98186c2033c99e81de832794783bbd2ef9ab88554aff182fbb3e4a"
+      },
+      {
+        "path": "artifacts-snapshot29/candidate-author-journey.json",
+        "bytes": 923286,
+        "sha256": "c2e70a940f0168c3dac4b7404049c65348d8e1a8875ac12846c05bbf73425cfd"
+      },
+      {
+        "path": "artifacts-snapshot29/catalog-artifact-journey.json",
+        "bytes": 55099,
+        "sha256": "0a79e3fda6ace755923abbfedee021f53ea56fcec2203d738cc9492ea9f37cf4"
+      },
+      {
+        "path": "artifacts-snapshot29/composed-review-journey.json",
+        "bytes": 59012,
+        "sha256": "8174e27be676fa0630fbaeeb9d9107dfa6d9e95b939b4a1dd30e1676c37db442"
+      },
+      {
+        "path": "artifacts-snapshot29/isolated-title-journey.json",
+        "bytes": 710785,
+        "sha256": "66dec000342d35a2a09553a1180dcf00644bf7fcc0ea9925a74051d98599817b"
+      },
+      {
+        "path": "artifacts-snapshot29/project-review-journey.json",
+        "bytes": 128287,
+        "sha256": "259e8dbc28d132adec73038b72b365e5be04a6acc4fdb792cc683ac0be3dac24"
+      },
+      {
+        "path": "artifacts-snapshot29/title-r6-cleanup-restart.json",
+        "bytes": 2722,
+        "sha256": "557c7dfb08613ef69677e770fc55f29ed4565b4b85d7aa67d31eba041aaba832"
+      },
+      {
+        "path": "artifacts-snapshot29/title-recent-history.json",
+        "bytes": 211636,
+        "sha256": "d6b2df9e2501ba8764d76bf4a0ea63af1b100b4dc40ba6b66085bf9c5860f023"
+      },
+      {
+        "path": "focused/browser-oracle-fix-receipt.json",
+        "bytes": 83404,
+        "sha256": "a06fdc4918f4274594f163dc39e2ea834e6da70c19dd30e96d35abe2ab7dea5b"
+      },
+      {
+        "path": "focused/core-build.stderr",
+        "bytes": 45,
+        "sha256": "208d3a62b0f5fda32613bb42b5186db402318d6242fe5866ca1a967a24c021b5"
+      },
+      {
+        "path": "focused/core-build.stdout",
+        "bytes": 130,
+        "sha256": "5fb23e4f4fad821e2e4473cfe48ab36805079bfa4f0e2b88af55b0cc41e4d42a"
+      },
+      {
+        "path": "focused/core-pack-final.stderr",
+        "bytes": 209,
+        "sha256": "b0510e0dd844726c9fd7910e8d52e50ac1a228cd2d850ea8726df323bbb6300e"
+      },
+      {
+        "path": "focused/core-pack-final.stdout",
+        "bytes": 1341,
+        "sha256": "99e47670a28652254a3282611be0becb67ee11acea3ea35d3468855bcced85d0"
+      },
+      {
+        "path": "focused/core-pack.stderr",
+        "bytes": 209,
+        "sha256": "b0510e0dd844726c9fd7910e8d52e50ac1a228cd2d850ea8726df323bbb6300e"
+      },
+      {
+        "path": "focused/core-pack.stdout",
+        "bytes": 1335,
+        "sha256": "57eddb5331d1b29708aeee932199cd2f701fbcdfc2eb364d1c122356964c1639"
+      },
+      {
+        "path": "focused/core-tests.stderr",
+        "bytes": 35,
+        "sha256": "3216bde93018e61fa2c1173035959e731c26b3af8b7c66749829ef08bf5852fe"
+      },
+      {
+        "path": "focused/core-tests.stdout",
+        "bytes": 3130,
+        "sha256": "2cd68ed8c5f1c6d63588cb2ebfcba0c93a59c3b0fc46327f62c0abd511bd7ef5"
+      },
+      {
+        "path": "focused/final-receipt.json",
+        "bytes": 53169,
+        "sha256": "4c3c712197bcdfefee8b1fe1101ba481e89d9f426e86f8fefe4300ec20140be1"
+      },
+      {
+        "path": "focused/install.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/install.stdout",
+        "bytes": 1842,
+        "sha256": "2ce5b0ae37343a3627e53575e27de711596c9dd13adeb29ddd0b5325513c99da"
+      },
+      {
+        "path": "focused/packed-bundler.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/packed-bundler.stdout",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/packed-check-final.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/packed-check-final.stdout",
+        "bytes": 637,
+        "sha256": "9e0dbdbff01ea50d28a0739e4b510974c58743b39a032a75a246f1586e5c45d4"
+      },
+      {
+        "path": "focused/packed-check.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/packed-check.stdout",
+        "bytes": 613,
+        "sha256": "a93bc5dab7f57ce7c00d278f5762c16ae8567acaf39f8eb1a7bcb1ea3c8e3ca9"
+      },
+      {
+        "path": "focused/packed-final-bundler.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/packed-final-bundler.stdout",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/packed-final-negative.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/packed-final-negative.stdout",
+        "bytes": 307,
+        "sha256": "eef3e0feb00b6d595a178cc8525f609c1e4b84dd78b47151fa705ea8adb42851"
+      },
+      {
+        "path": "focused/packed-negative.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/packed-negative.stdout",
+        "bytes": 307,
+        "sha256": "eef3e0feb00b6d595a178cc8525f609c1e4b84dd78b47151fa705ea8adb42851"
+      },
+      {
+        "path": "focused/planner-browser-qualification.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/planner-browser-qualification.stdout",
+        "bytes": 38990,
+        "sha256": "ccfcde1d47f5f1d3deb42f91357010e0ed56555d62a3bde74d35c3ca9b753f91"
+      },
+      {
+        "path": "focused/planner-node-qualification-final.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/planner-node-qualification-final.stdout",
+        "bytes": 983,
+        "sha256": "d09ba42c1c52d1434370d8101c3248831954055435c6247c1124390cd78f2dce"
+      },
+      {
+        "path": "focused/planner-node-qualification.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/planner-node-qualification.stdout",
+        "bytes": 978,
+        "sha256": "e96af43d8b126153ac7f6d702344291a999d8ee060c9391481f7f051c81fc8fd"
+      },
+      {
+        "path": "focused/planner-pack-final.stderr",
+        "bytes": 234,
+        "sha256": "a4dc39b0b1ac4162a6c1eeaf0be72e253f03327f8204e7f0329c2b9136a5e9a8"
+      },
+      {
+        "path": "focused/planner-pack-final.stdout",
+        "bytes": 1251,
+        "sha256": "38943134597167581ffed3c14b3d0cbaf9ed99a2f98e3f3e00cae8f00bfc60dd"
+      },
+      {
+        "path": "focused/planner-pack.stderr",
+        "bytes": 234,
+        "sha256": "a4dc39b0b1ac4162a6c1eeaf0be72e253f03327f8204e7f0329c2b9136a5e9a8"
+      },
+      {
+        "path": "focused/planner-pack.stdout",
+        "bytes": 1245,
+        "sha256": "2ea31a6776fac40fbda8158370fe7c2967137fac4be5ba730a012aae9eb75b9e"
+      },
+      {
+        "path": "focused/planner-tests-corrected.stderr",
+        "bytes": 35,
+        "sha256": "3216bde93018e61fa2c1173035959e731c26b3af8b7c66749829ef08bf5852fe"
+      },
+      {
+        "path": "focused/planner-tests-corrected.stdout",
+        "bytes": 2977,
+        "sha256": "4db71b2355749c445078f9bc90d196280eff415a01e88b4e32fab787f5e0d9e6"
+      },
+      {
+        "path": "focused/planner-tests.stderr",
+        "bytes": 35,
+        "sha256": "3216bde93018e61fa2c1173035959e731c26b3af8b7c66749829ef08bf5852fe"
+      },
+      {
+        "path": "focused/planner-tests.stdout",
+        "bytes": 4642,
+        "sha256": "c57f28e3c827b07b46fb109c6023e659e37c40c8813e1d6c4e016c9feb23144f"
+      },
+      {
+        "path": "focused/strict-tests.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/strict-tests.stdout",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "history/ef-pr113-source27-plugin-cancelled.json",
+        "bytes": 119,
+        "sha256": "512909ea001b9583ceb561e7c4dc276e8a17d2bc5ca1b09925119925c90683ea"
+      },
+      {
+        "path": "history/ef-pr113-source27-producer-cancelled.json",
+        "bytes": 119,
+        "sha256": "5dd150cb5d826877f6ecda39b2532757b7498c8a4a128fd9b98da03ca5b84a22"
+      },
+      {
+        "path": "history/ef-pr113-source28-producer-watch.log",
+        "bytes": 12135,
+        "sha256": "41f1de356621d7f96e21aef1d204d7a3539dda1801948abb27a6b9405f3d51dc"
+      },
+      {
+        "path": "history/ef-pr113-source29-failed-producer.log",
+        "bytes": 11479,
+        "sha256": "b260a99f46f63c8a1deae7c3096a55d017f94f9f31e85e7dc2affa70e3201219"
+      },
+      {
+        "path": "history/ef-pr113-source30-thread-resolutions.json",
+        "bytes": 2649,
+        "sha256": "c2d32a05c29600dc50f432ffd0ab677081a896ebbec7819ee66fcc5b6ae30001"
+      },
+      {
+        "path": "history/run-50671048957.json",
+        "bytes": 14441,
+        "sha256": "db9ab84d1cd77217b2efa622c87d12b3d24cd101ffd53c2a788e85b1f15f7fef"
+      },
+      {
+        "path": "history/run-50671049007.json",
+        "bytes": 14443,
+        "sha256": "706756aa837a7f407fc34be04b39a27317c7bbb9950a635c283b2554eb70d47b"
+      },
+      {
+        "path": "history/run-50671308039.json",
+        "bytes": 14474,
+        "sha256": "9e2dc145b059f0e88367c33d1cc8a0a75707da58054b8c4ab5bf639e3967f489"
+      },
+      {
+        "path": "history/source29-final-jobs.json",
+        "bytes": 9871,
+        "sha256": "e088f864ecf29280af11942d03cbc01ee1e424d9313d997d34e0788db1cc87fb"
+      },
+      {
+        "path": "inputs/ef-plugin-join-snapshot28-20261220.json",
+        "bytes": 665,
+        "sha256": "fceb3b7c46214751887740c37a6cbc164eaf5e3ee62f9682f06c8e1543079965"
+      },
+      {
+        "path": "inputs/ef-plugin-join-snapshot29-20261220.json",
+        "bytes": 661,
+        "sha256": "84175126e79fe9f97a4c68948699edc753489f6ab28e6cf2cd82a84dc58c1d81"
+      },
+      {
+        "path": "inputs/ef-plugin-join-snapshot30-20261220.json",
+        "bytes": 717,
+        "sha256": "70c32b2c46d9e6542c9eb454828ae267e1f57a489977dd9e2ee4889878012e56"
+      },
+      {
+        "path": "inputs/ef-plugin-join-untracked28-20261220.tar.gz",
+        "bytes": 85,
+        "sha256": "d9b1eb2fb2dfce8c2bb07eeef2fe74c0b4bf3f1680cd85761951c3b4e7c37cea"
+      },
+      {
+        "path": "inputs/ef-plugin-join-untracked29-20261220.tar.gz",
+        "bytes": 85,
+        "sha256": "48e81d33d52edf7ccbf232ddc77aaa4fc496cc7204b9c408e765d88c2cba8dae"
+      },
+      {
+        "path": "inputs/ef-plugin-join-untracked30-20261220.tar.gz",
+        "bytes": 85,
+        "sha256": "e5270dfbb771b6d74f6bffd9ca5f7b41d20037ad3edde7d8d4707585bba44b8c"
+      },
+      {
+        "path": "inputs/ef-plugin-join-update28-20261220.bundle",
+        "bytes": 3726522,
+        "sha256": "1eaaa32ce1af15fba9b6d0b0e854f49a4ef51292a5b8f75ddf07b6eb9895ca5c"
+      },
+      {
+        "path": "inputs/ef-plugin-join-update29-20261220.bundle",
+        "bytes": 648,
+        "sha256": "6e29566ea917819575b387caafad3f3b2500b398e932a7a517c5a48d16e089c6"
+      },
+      {
+        "path": "inputs/ef-plugin-join-update30-20261220.bundle",
+        "bytes": 2377,
+        "sha256": "c3938f08693583a40369a86a703d0ca540ce552369c26751a1493f3ff91a4276"
+      },
+      {
+        "path": "inputs/ef-plugin-join-working28-20261220.patch",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "inputs/ef-plugin-join-working29-20261220.patch",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "inputs/ef-plugin-join-working30-20261220.patch",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "logs/artifact-packed-snapshot29.log",
+        "bytes": 824370,
+        "sha256": "a9843665bbcbb0959584b0134ff55a6760d7f236522e85f8174965d13a92faf3"
+      },
+      {
+        "path": "logs/build-snapshot28.log",
+        "bytes": 770,
+        "sha256": "3c1a091da99a5bd84ad43fd9945c0fddac6fec406675c0f8955786f0c14a5dc5"
+      },
+      {
+        "path": "logs/install-snapshot28.log",
+        "bytes": 198,
+        "sha256": "1b1ae02bbe04d46f6efca818f8de6d24cfb8a8787b9c7b227b46d1e25743d665"
+      },
+      {
+        "path": "logs/qualification-snapshot29.log",
+        "bytes": 35818,
+        "sha256": "ea5ee15528eb34163ffb21741069f9e949b0123ed0729f03620b5f2b995a9e8c"
+      },
+      {
+        "path": "logs/qualification-typecheck-snapshot28.log",
+        "bytes": 266,
+        "sha256": "dfb122f23d68c091427eec6263b78cdbc2eda3e93b391730594d96700eefcf8d"
+      },
+      {
+        "path": "logs/source-dependencies-snapshot28.log",
+        "bytes": 1166,
+        "sha256": "59cb712cf50d3322e938d779f571afda5ab761ef0f422a857ce768570f6b31b7"
+      },
+      {
+        "path": "logs/source-dependencies-snapshot29.log",
+        "bytes": 420,
+        "sha256": "47985701ac9d9948c1566a6cc73e9befe23fe4eaafde3bd62f940081f3c086e7"
+      },
+      {
+        "path": "logs/title-cms-snapshot28.log",
+        "bytes": 639,
+        "sha256": "c7ce10da037a5560d3ec18b7f742060616ec95c8d65faac33e71295a76390306"
+      },
+      {
+        "path": "logs/tooling-qualified-snapshot28.log",
+        "bytes": 337,
+        "sha256": "237fb2c8133f09e45de1976440e928f1c2ec454f620570386e7122a0c05f716a"
+      },
+      {
+        "path": "logs/tooling-typecheck-snapshot28.log",
+        "bytes": 260,
+        "sha256": "1f62b72f1d17ffea94e085d66da148e85f3e693b76c3edece32ce799bfdfed11"
+      },
+      {
+        "path": "runtime/maintained-receipt.json",
+        "bytes": 10331,
+        "sha256": "065ab89f08c78f53f1e880d3d9f991bd0e9b2615d273b397df37ada1d4c8c43b"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot28-e2e.sh",
+        "bytes": 742,
+        "sha256": "b55667017cda141830ebbbd520934ab44538dccf86e5d9c0ad43cead371b6603"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot28-run.sh",
+        "bytes": 3543,
+        "sha256": "bd166b647944095c53365aacdd2533149b5db8f896758e8b03fcf00feac30d41"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot29-e2e.sh",
+        "bytes": 742,
+        "sha256": "e52a9bf31ae2da621bdf2e164dcdbfacee596732833c41aa998b52a161cd3ee2"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot29-run.sh",
+        "bytes": 3023,
+        "sha256": "07dc0841a9648944d26376a6a40fde75c813a54984969ed756ef98806e6c15e6"
+      },
+      {
+        "path": "source-chain-replay.json",
+        "bytes": 1042,
+        "sha256": "3ad97952b9c4283916c80c7148925c02fd57d576c3a216809959578f3ab918e0"
+      },
+      {
+        "path": "source29-package-allowance.patch",
+        "bytes": 1074,
+        "sha256": "99314a3d2f33c6c71e9119e65d1d535c2515529ef5116a0e039b8db9e6962c70"
+      },
+      {
+        "path": "source30-browser-export-oracle.patch",
+        "bytes": 1821,
+        "sha256": "c7facebed4ced9c5f21a71927f68469fa8c93c1a678d340f6e806ee8b375f9c1"
+      }
+    ]
+  },
+  "manual29": {
+    "testStatus": "passed",
+    "tests": 1,
+    "pass": 1,
+    "fail": 0,
+    "testDurationMs": 430123.121204,
+    "mainNodeTestProcessDurationMs": 430127.440387,
+    "timingScope": "The main test and its Node test-process duration exclude preflight, package packing and 13 preceding native baseline tests. They are not an entire SSH workflow wallclock or a performance or scaling measurement.",
+    "log": "logs/artifact-packed-snapshot29.log",
+    "logBytes": 824370,
+    "logSha256": "a9843665bbcbb0959584b0134ff55a6760d7f236522e85f8174965d13a92faf3",
+    "safeReports": 8,
+    "independentHostAudit": "GO on applicable signed/PG/native/browser controls; focused package suites and signed Wasm assets remain separate."
+  },
+  "preflightHistory": [
+    {
+      "source": 27,
+      "head": "b8c266645d9d320f05df44a846f659e3e0e66d3a",
+      "manual": "Not started, as reported by Root",
+      "runs": [
+        {
+          "id": 50670715345,
+          "conclusion": "cancelled",
+          "member": "history/ef-pr113-source27-producer-cancelled.json"
+        },
+        {
+          "id": 50670715344,
+          "conclusion": "cancelled",
+          "member": "history/ef-pr113-source27-plugin-cancelled.json"
+        }
+      ],
+      "scope": "No manual27 or successful qualification claim."
+    },
+    {
+      "source": 28,
+      "head": "83084c16fade743ad5a5041fdb34dcd748cb60c7",
+      "passed": [
+        "offline frozen strict-peer install",
+        "package build",
+        "tooling qualified",
+        "tooling types",
+        "qualification types",
+        "two CMS cases"
+      ],
+      "failed": "Source dependency gate: two exact forbidden workspace Core package imports in Planner model.ts/planner.ts",
+      "notReached": "qualification check and manual E2E",
+      "cancelledPushRuns": [
+        50671048957,
+        50671049007
+      ],
+      "finalApiMembers": [
+        "history/run-50671048957.json",
+        "history/run-50671049007.json"
+      ]
+    },
+    {
+      "source": 29,
+      "head": "8abbbbbfb5ae85d48536c81c38747980926ff5f0",
+      "passed": [
+        "exact CMS-reviewed Core package allowance; local+remote source checker",
+        "303 qualification cases",
+        "actual manual main route"
+      ],
+      "reusedPriorPreflight": "Build/types/CMS are Source28 observations on unchanged relevant implementation; they were not rerun by the Source29 script."
+    }
+  ],
+  "failedSource29Producer": {
+    "runId": 50671308039,
+    "jobId": 156355775167,
+    "conclusion": "failure",
+    "collectorConclusion": "skipped",
+    "admissionConclusion": "skipped",
+    "runMember": "history/run-50671308039.json",
+    "jobsMember": "history/source29-final-jobs.json",
+    "logMember": "history/ef-pr113-source29-failed-producer.log",
+    "diagnostic": "Chromium portable-core-root-changed: the old exact Core export oracle omitted the new operation guard export.",
+    "scope": "This failed producer supplies no authenticated Source29 conformance proof."
+  },
+  "sourceReconstruction": {
+    "scope": "Source-only isolated object replay, no SDK binary or runtime execution",
+    "prerequisiteArchive": "docs/research/evidence/title-test-post-review-snapshot25-20261220.tar.gz",
+    "prerequisiteArchiveSha256": "9d0f4c09cf973680581f7bb9eb5bef160f9daaa12e8545a2b41dfcb5f833f796",
+    "publicBase": "da5a3d667074336a64d62df70aa03d8f60c14400",
+    "priorArchiveBundlesVerified": 6,
+    "newBundlesVerified": 3,
+    "source27AncestorReconstructed": "b8c266645d9d320f05df44a846f659e3e0e66d3a",
+    "snapshots": [
+      {
+        "snapshot": 28,
+        "head": "83084c16fade743ad5a5041fdb34dcd748cb60c7",
+        "tree": "2ba678a5f2c15b1ec373ea0f1a9fe02b7cbf9256",
+        "trackedFiles": 881
+      },
+      {
+        "snapshot": 29,
+        "head": "8abbbbbfb5ae85d48536c81c38747980926ff5f0",
+        "tree": "98b717800d0618827d2a9deefcaa5ab0918c91c1",
+        "trackedFiles": 881
+      },
+      {
+        "snapshot": 30,
+        "head": "7e09fdc08e75f70c58cfd02d6d958e19beb9de77",
+        "tree": "09573d11b5c96a0e284d20d9f02cf70d2a39c2ec",
+        "trackedFiles": 881
+      }
+    ]
+  },
+  "native": {
+    "receiptMember": "runtime/maintained-receipt.json",
+    "receiptSha256": "065ab89f08c78f53f1e880d3d9f991bd0e9b2615d273b397df37ada1d4c8c43b",
+    "imageId": "sha256:6806c1143d5e048513e96f7d031142d341a5c669ebc9f5606ba17040929f9154",
+    "sourceDigest": "sha256:ab58771d4db83350533319570a9f0c82ff0b63f0d827ccdeaf58a518723cb79a",
+    "adapterDigest": "sha256:7c5f6d7a0af849e300c97d029803c9f7a311e15973d63f7ea7ae84314b3804a5",
+    "bindingsVerified": 13,
+    "harnessBindingsVerified": 2,
+    "scope": "Existing maintained receipt 065 and image 680 match immutable Source 29 source files and the actual report. No fresh maintained RUN or cross-runner image transfer is claimed."
+  },
+  "reportObservedSdkIdentities": {
+    "@extension-foundation/core": "sha256:be553077513f23de44a163d588a7bde1a3893e2c936639a2d8ba24891ab1851e",
+    "@extension-foundation/catalog": "sha256:b3c8a656679ffaa51fb436e4c0b3eb5ff194a1d9c5e8b7883dfee017e821e5b4",
+    "@extension-foundation/node-catalog": "sha256:001f57755fc89279847bf5a0f9748551336995d1b652cc8277fffe735a796720",
+    "@extension-foundation/artifact-planner": "sha256:12211861e399b140ec881299ca2d760596dc93d6e6692643e14971a90974257a",
+    "@extension-foundation/node-artifact": "sha256:f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4"
+  },
+  "sdkIdentityScope": "These are actual report-observed installed archive identities. Stage SDK binaries and private kits are excluded; retention does not replay or download SDK archives. Core be553 and Planner 122118 remain separate from older Source 25/26 identities.",
+  "controlObservations": [
+    {
+      "member": "artifacts-snapshot29/isolated-title-journey.json",
+      "pointer": "/journey/observed",
+      "scope": "The main driver aggregate of 121 includes 64 owner-control calls: 16 journey and 48 race calls. Separate authoring, history and cleanup drivers are outside this counter."
+    },
+    {
+      "member": "artifacts-snapshot29/isolated-title-journey.json",
+      "pointer": "/providerRemoval/result",
+      "scope": "Shared parent construction retained, neighbor constructions1, three preparation routes and five compatibility refusals."
+    },
+    {
+      "member": "artifacts-snapshot29/isolated-title-journey.json",
+      "pointer": "/authoring/boundaries/observed/publishedMetadataMismatch",
+      "scope": "Original metadata fault retained; one publication, next call preparation-invalidated and unchanged head."
+    },
+    {
+      "member": "artifacts-snapshot29/isolated-title-journey.json",
+      "pointer": "/authoring/boundaries/observed/closePublishRace",
+      "scope": "Publisher drain held close until publisher settled, one publication, original receipt retained; next call session-closed."
+    },
+    {
+      "member": "artifacts-snapshot29/isolated-title-journey.json",
+      "pointer": "/authoring/panel",
+      "scope": "Actual Chromium owner/visibility/settings/tab controls; synthetic TEST actors and one field, no production identity or broad UI claim."
+    },
+    {
+      "member": "artifacts-snapshot29/title-r6-cleanup-restart.json",
+      "pointer": "/cleanupModes",
+      "scope": "Nonretryable SDK ownership remains unreleased; SDK native closes0 and TEST operator closes1. No SDK-cleanup completion claim for that case."
+    },
+    {
+      "member": "artifacts-snapshot29/title-recent-history.json",
+      "pointer": "/recovery",
+      "scope": "Physical loss/released lock and removal controls; interruption after .next before rename retains unresolved debt without automatic reconciliation."
+    }
+  ],
+  "focusedCore": {
+    "receiptMember": "focused/final-receipt.json",
+    "receiptSha256": "4c3c712197bcdfefee8b1fe1101ba481e89d9f426e86f8fefe4300ec20140be1",
+    "source": "b8c266645d9d320f05df44a846f659e3e0e66d3a",
+    "coreTestCases": 29,
+    "plannerTestCases": 24,
+    "nodeCorpusCases": 89,
+    "typeNegativeProbes": 3,
+    "scope": "Separate source/packed closure qualification, strict NodeNext/Bundler and missing-Core zero-effect refusal. Original obsolete operation-budget test failure and all 36 logs referenced by this receipt are retained; two browser logs are retained separately. Browser was not run by this receipt and no full VM/join is claimed."
+  },
+  "browserOracleCorrection": {
+    "commit": "7e09fdc08e75f70c58cfd02d6d958e19beb9de77",
+    "patchMember": "source30-browser-export-oracle.patch",
+    "receiptMember": "focused/browser-oracle-fix-receipt.json",
+    "receiptSha256": "a06fdc4918f4274594f163dc39e2ea834e6da70c19dd30e96d35abe2ab7dea5b",
+    "chromiumVersion": "158.0.8127.88",
+    "nativeWorkerClosures": 2,
+    "scope": "Version158 is not a case count. Source30 changes the browser export test oracle and ledger, with SDK/Host/native/manual29 main route unchanged. Packed portable/durable Chromium qualification is separate from main route and authenticated CI. No Source30 CI completion is asserted."
+  },
+  "reviewEvent": {
+    "member": "history/ef-pr113-source30-thread-resolutions.json",
+    "resolvedMutations": 17,
+    "scope": "Root recorded17actual reviewed-thread mutations with all isResolved=true. This is technical review-event evidence, not a successful CI, merge or admission receipt."
+  },
+  "credentialInspection": {
+    "scope": "Direct retained bytes only; known recognizer zero is not zero credential-related words or an exhaustive secret-format guarantee. Original provider masking remains unchanged.",
+    "knownUnmaskedRecognizerRegex": "-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|Authorization: Bearer [A-Za-z0-9_./+-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}",
+    "recognizerMatches": 0,
+    "literalVariableMarkers": 0,
+    "maskedValueMarkers": 0,
+    "members": []
+  },
+  "retentionScope": {
+    "regularMembers": 87,
+    "links": 0,
+    "source29SdkStageBinariesRetained": 0,
+    "privateConfigsRetained": 0,
+    "runtimeExecutionsLaunched": 0,
+    "sdkDownloadsLaunched": 0,
+    "activeObserversLaunched": 0,
+    "source30AuthClaim": false
+  }
+}
