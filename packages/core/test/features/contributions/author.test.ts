@@ -45,7 +45,7 @@ test("author construction preserves valid schema2 bytes and defaults required", 
   equal(createPointContribution(point, count, { id: "counter", payload: { count: 1 }, required: false }).required, false);
   equal(matchPointContributions([result], [point]).ok, true);
   throws(() => createPointContribution(point, { ...text, operation: "replace" } as never,
-    { id: "title", payload: { text: "Hello" } }), /contribution.invalid-binding/u);
+    { id: "title", payload: { text: "Hello" } } as never), /contribution.invalid-binding/u);
 });
 
 test("unknown and reserved input fields refuse before payload access, including nonliteral input", () => {
