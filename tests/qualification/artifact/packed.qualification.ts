@@ -14,6 +14,7 @@ import { qualifyAuthenticatedRegistry } from "./authenticated-registry.ts";
 import { qualifyCatalogArtifact } from "./catalog-artifact.ts";
 import { qualifyElectronHost } from "./electron-host.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
+import { retainTitleFailureEvidence } from "./title-failure-evidence.ts";
 import { installedNativeFailureDiagnostic } from "./native-failure-report.ts";
 import { publicationSource as source } from "./publication-source.ts";
 import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
@@ -59,7 +60,11 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
     try { await closeRegistry?.(); }
     finally {
       if (env.EF_TITLE_TEST_RUNTIME_RECEIPT !== undefined && !campaignCompleted) {
-        context.diagnostic(`Retained failed TEST inputs and native cleanup journals: ${temporary}`);
+        context.diagnostic(`Retained failed TEST inputs and native cleanup journals locally: ${temporary}`);
+        if (env.EF_QUALIFICATION_ARTIFACT_DIR !== undefined) {
+          await retainTitleFailureEvidence(temporary, env.EF_QUALIFICATION_ARTIFACT_DIR);
+          context.diagnostic("Retained sanitized title cleanup diagnostics in qualification artifacts");
+        }
       } else await rm(temporary, { recursive: true, force: true });
     }
   });

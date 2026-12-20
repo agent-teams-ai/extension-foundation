@@ -2,12 +2,15 @@
 
 This standalone, unpublished fixture owns one bounded native title ABI and its
 finite conformance campaign. It provides no production runtime, public SPI,
-publisher admission, product permissions or tenant scheduler. It does not alter
-the existing [sum profile](../extism-native-profile/README.md) or ADR-0019.
+publisher admission, product permissions or tenant scheduler. Its title ABI is separate from
+the existing [sum profile](../extism-native-profile/README.md) and ADR-0019.
 
 The mechanism remains Extism/Wasmtime. The existing native fixture owns the
-shared resource builder; this crate imports that exact source by an explicit
-Rust path. The canonical [TEST adapter](../../tests/fixtures/packaged-artifact/title-test-runtime-adapter.ts)
+shared resource builder and closed Wasm preflight policy; this crate imports
+those exact sources by explicit Rust paths. Each profile supplies its own entry
+name. Both bound signature parameters to 64, results to one, and parameters plus
+declared locals to 64 per function. This internal fixture helper adds no crate
+or public SPI. The canonical [TEST adapter](../../tests/fixtures/packaged-artifact/title-test-runtime-adapter.ts)
 owns Docker invocation and cleanup integration. The caller owns its durable
 cleanup journal and existing LMU debt. No second supervisor, registry or active
 generation authority is added here.
@@ -120,3 +123,9 @@ Historical PROBE/RUN archives are research evidence, not the maintained source
 or a substitute for a fresh changed-image run. Publisher signatures, artifact
 selection, Host grant checks, generation affinity, private result delivery and
 per-user/workspace quotas remain with their existing EF/GM/LMU/Host owners.
+
+Fixed raw-container specimens measure OS limits and compiler frontdoor refusal,
+using commands intentionally unavailable through the canonical adapter. They
+share its finite command port, cleanup obligations and reconciliation. Adapter
+compile/execute, physical cancellation and cleanup-debt recovery run separately
+in the same campaign; raw specimens do not stand in for those checks.

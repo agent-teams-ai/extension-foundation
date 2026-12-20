@@ -16,5 +16,6 @@ export const titleRuntimeProfile = Object.freeze({
     "fixtures/extism-title-profile/src/bin/ef-title-compile.rs",
     "fixtures/extism-title-profile/src/bin/ef-title-worker.rs",
     "fixtures/extism-native-profile/src/profile.rs",
+    "fixtures/extism-native-profile/src/preflight-policy.rs",
   ]),
 } as const);

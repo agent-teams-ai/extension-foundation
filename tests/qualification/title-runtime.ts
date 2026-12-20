@@ -99,8 +99,11 @@ await assert.rejects(executeTitleRule(context, {...modules.third, digest: `sha25
 
 type CapturedCase = {readonly name: string; readonly stdout: string; readonly stderr: string; readonly exitCode: number; readonly oomKilled: boolean; readonly oomEvents: readonly ContainerOomEvent[]};
 const cases: CapturedCase[] = [];
-/** Fixed conformance specimens use the same public cleanup obligation and owner,
- * including before-effects durable ACK; no second cleanup implementation. */
+/** Fixed OS/compiler boundary controls, not an alternative title execution API.
+ * The canonical adapter above/below is separately exercised for real compile,
+ * execute, cancellation and cleanup debt. These controls need deliberate resource
+ * limits/commands that the adapter deliberately cannot accept. One finite native
+ * command port and canonical cleanup reconciliation remain shared. */
 async function specimen(name: string, inputs: Readonly<Record<string, Uint8Array>>, command: readonly string[], memory = "128m"): Promise<CapturedCase> {
   const id = randomUUID();
   const o: TitleCleanupObligation = {schemaVersion: 1, operationId: id, operation: command.includes("/app/ef-title-compile") ? "compile" : "execute",
@@ -155,6 +158,16 @@ const unsupported = await specimen("unsupported-include", {"title.wat": Buffer.f
 assert.deepEqual(JSON.parse(unsupported.stdout), {status: "refused", phase: "compile", reason: "compile-refused"});
 const unprovided = await compileTitleRule(context, thirdTitleWat.replaceAll("extism:host/env", "probe:ungranted"));
 assert.deepEqual(await executeTitleRule(context, unprovided, "Empty title"), {status: "refused", phase: "preflight", reason: "unsupported-abi"});
+// Actual author compiler plus admitted worker exercise both sides of the
+// shared signature/combined-local bound; the extra function is never invoked.
+for (const [parameters, locals, admitted] of [[64, 0, true], [65, 0, false], [64, 1, false]] as const) {
+  const extra = `(func (param ${"i32 ".repeat(parameters)}) (local ${"i32 ".repeat(locals)}))`;
+  const source = starter.trimEnd().slice(0, -1) + extra + ")";
+  const compiled = await compileTitleRule(context, source);
+  assert.deepEqual(await executeTitleRule(context, compiled, "Empty title"), admitted
+    ? {status: "returned", result: "fits"}
+    : {status: "refused", phase: "preflight", reason: "unsupported-abi"});
+}
 const malformed = await specimen("module-large", {...normalInput, "title.wasm": Buffer.alloc(65537)}, [...timeout, "/app/ef-title-worker"]);
 assert.equal(JSON.parse(malformed.stdout).outcome.reason, "module-too-large");
 const wrongOutputSource = starter.replace("(call $alloc (i64.const 8))", "(call $alloc (i64.const 16))")
