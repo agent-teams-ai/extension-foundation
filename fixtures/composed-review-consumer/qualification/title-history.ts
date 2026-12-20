@@ -62,11 +62,11 @@ export async function observeTitleHistory(input: TitleHistoryInput, phase: Title
   };
   const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
   let session: Awaited<ReturnType<typeof store.create>> | undefined;
-  const name = byteProfile ? calibrating ? "title-byte-probe" : "title-byte-check" : "title-history";
-  const checkpointPath = join(input.root, name + "-checkpoint.json");
-  const options = { domainId: installation.domainId, incarnation: byteProfile ? "TEST/title-byte-v1" : "TEST/title-recent-v1", initial: initial.candidate.description,
-    history, lock: { path: join(input.root, name + ".lock"), fd: lockDescriptor(join(input.root, name + ".lock")) } };
   try {
+    const name = byteProfile ? calibrating ? "title-byte-probe" : "title-byte-check" : "title-history";
+    const checkpointPath = join(input.root, name + "-checkpoint.json");
+    const options = { domainId: installation.domainId, incarnation: byteProfile ? "TEST/title-byte-v1" : "TEST/title-recent-v1", initial: initial.candidate.description,
+      history, lock: { path: join(input.root, name + ".lock"), fd: lockDescriptor(join(input.root, name + ".lock")) } };
     if (!restarting) await store.install();
     session = await (!restarting ? store.create(options) : store.openExisting(options));
     const owner = session;
@@ -203,7 +203,10 @@ export async function observeTitleHistory(input: TitleHistoryInput, phase: Title
       spentConsentObservation: observed.status, staleAttemptObservation,
       repeatedEffects, preparations, nativeCalls, useful, observations, cleanupComplete: true,
       exercisedBudget: byteProfile ? "byte-pressure; count limit not reached" : "count-pressure" };
-  } finally { if (session !== undefined) assert.equal((await session.close()).complete, true); await store.close(); }
+  } finally {
+    try { if (session !== undefined) assert.equal((await session.close()).complete, true); }
+    finally { await store.close(); }
+  }
 }
 
 if (import.meta.main) {

@@ -25,7 +25,6 @@ export async function createProjectKit(input: {
 }): Promise<ProjectKit> {
   const { repository, directory, pnpm } = input;
   const profile = input.titleProfile === true ? titleKitProfile : projectKitProfile;
-  const version = input.titleProfile === true ? titleLmuVersion : projectLmuVersion;
   const digest = input.titleProfile === true ? titleLmuDigest : projectLmuDigest;
   const selectedArchives = input.titleProfile === true ? { ...input.archives,
     "live-module-updates": join(repository, "tests/fixtures/packaged-artifact/vendor", titleLmuArchive) } : input.archives;
@@ -81,8 +80,10 @@ export async function createProjectKit(input: {
   const files = Object.fromEntries(await Promise.all(packetFiles.map(async file => [file, sha256(await readFile(join(directory, file)))])));
   const sources = Object.fromEntries(await Promise.all([...selectedSources, "index.ts"].map(async file =>
     ["src/" + file, sha256(await readFile(join(directory, "src", file)))])));
-  const facts: ProjectKitEvidence = { profile, lmu: { version, sha256: "sha256:" + digest },
-    sources, files, archives: archiveFacts, lock: files["pnpm-lock.yaml"]! };
+  const cohort = input.titleProfile === true
+    ? { profile: titleKitProfile, lmu: { version: titleLmuVersion, sha256: "sha256:" + titleLmuDigest } } as const
+    : { profile: projectKitProfile, lmu: { version: projectLmuVersion, sha256: "sha256:" + projectLmuDigest } } as const;
+  const facts: ProjectKitEvidence = { ...cohort, sources, files, archives: archiveFacts, lock: files["pnpm-lock.yaml"]! };
   await writeFile(join(directory, "project.json"), JSON.stringify(facts, null, 2) + "\n");
   await checkInstalledProject(directory, profile);
   return { directory, facts };

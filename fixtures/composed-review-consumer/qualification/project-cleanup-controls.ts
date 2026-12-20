@@ -38,6 +38,12 @@ export function assertProjectCleanupProjection() {
     publication: { status: "not-requested" }, adoption: { status: "not-requested" }, settled: true, holds: [],
     unregisteredCleanup: { requested: true, original: pending, latest: failed, retryCount: 0 },
   }] } };
+  const { unregisteredCleanup: _unregistered, ...attempt } = malformed.snapshot.attempts[0]!;
+  const debtGeneration: Generation = { ...generation, cleanup: { requested: true, original: incomplete, latest: incomplete, retryCount: 0 } };
+  const duplicate = readProjectCleanupReport({ ...raw, complete: false, snapshot: { ...raw.snapshot,
+    generations: [debtGeneration], attempts: [{ ...attempt, candidateLifetime: debtGeneration, predecessorLifetime: debtGeneration }] } });
+  assert.equal(duplicate.observations.length, 1, "One generation owner is observed once across runtime/attempt aliases");
+  assert.equal(duplicate.debts.filter(value => value === debt).length, 1);
   const unregistered = readProjectCleanupReport(malformed);
   assert.equal(unregistered.complete, false); assert.equal(unregistered.settled, false);
   assert.ok(unregistered.debts.length > 0); assert.equal(unregistered.observations[0]?.latest, failed);

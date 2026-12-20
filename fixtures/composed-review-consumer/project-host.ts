@@ -16,6 +16,7 @@ export interface ProjectCleanupReport extends CleanupReport {
 /** TEST owner projection only; neither retries cleanup nor rewrites an original report. */
 export function readProjectCleanupReport(raw: CleanupReport | CloseSnapshot): ProjectCleanupReport {
   const debts: unknown[] = [];
+  const generations = new Set<string>();
   const observations: { scope: string; original: ProjectCleanupState; latest: ProjectCleanupState }[] = [];
   let complete = raw.complete;
   let settled = true;
@@ -33,6 +34,8 @@ export function readProjectCleanupReport(raw: CleanupReport | CloseSnapshot): Pr
     else { settled = false; issue("project.cleanup-" + value.latest.status, scope); }
   };
   const generation = (value: CloseSnapshot["snapshot"]["generations"][number], scope: string) => {
+    if (generations.has(value.generationId)) return;
+    generations.add(value.generationId);
     if (!value.sealed || value.pendingWork !== 0) { settled = false; issue("project.generation-not-drained", scope); }
     cleanup(value.cleanup, scope);
   };
