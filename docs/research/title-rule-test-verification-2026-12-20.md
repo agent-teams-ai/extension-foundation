@@ -1069,3 +1069,44 @@ These identities belong to this manual campaign. Earlier receipts remain
 historical; no equality with future CI bytes is assumed. The actual new producer
 and collector must complete before the six admission records can be refreshed.
 No token transfer, alternative verifier or admission waiver is used.
+
+## Authenticated Source 25 CI producer and collector
+
+[Run 50659807558, attempt 1](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50659807558/attempts/1)
+completed successfully on exact source `143dfc64f818b80111375ad8f8c3380c10281f29`.
+Producer job `156319837051` and collector job `156327505767` both succeeded.
+The [CI evidence index](evidence/title-test-source25-ci-20261220.index.json)
+and [small retained archive](evidence/title-test-source25-ci-20261220.tar.gz)
+preserve the actual provider API responses, five original proof logs and raw
+collector log. Their byte hashes include the original BOM, timestamps and ANSI
+bytes. The established collector decoder reproduces all five retained rows.
+Every proof binds the same 485-input digest `4dfec8b4…` and workflow `9e89a613…`.
+Actual downloaded package bytes match their proof hashes; raw SDK archives,
+private kits and runtime configuration are excluded from this retained set.
+
+The producer's successful identical-artifact step confirms Node 26 and Node 24
+used the same CI archives. The CI planner archive is
+`sha256:08570ee0d48174861a72fa656185c47f1cb8edd791f5f4c31616a4b87f9d133d`.
+The separately qualified manual planner remains `969bf987…`. These are separate
+qualified builds; no bit equivalence or identical compiler output is claimed.
+
+The actual CI Title runtime image is
+`sha256:9cd49fc47f15f833412cebb5ce3198aeb2cbe332aeb84c9a3d238dce70ad219a`.
+Its retained receipt has SHA-256
+`17cf7a99fe46bb032798183e3ddaeab5169bf6bb30b271086171cb168d55b198`.
+Thirteen native source bindings and both harness bindings match the reviewed
+sources. The receipt records the same source digest `ab58771d…` and adapter
+`7c5f6d7a…`, while its image and receipt identities remain separate from the
+manual image `6806c114…` and receipt `065ab89f…`. This maintained Title RUN is
+Node 26 evidence; the cross-runtime SDK archive checks do not claim Title
+profile qualification on Node 24 or transfer an image between runners.
+
+Actual signed Wasm reports from both CI runtimes bind the final Node artifact
+archive `f37d0a3c…`. They record the 356-byte module identity, signed release
+and contribution asset identities, two detached assets and empty staging. These
+current-package observations remain separate from the older capture-only
+`097cb149…` receipt. The index preserves their exact report bytes and identities.
+
+This completed producer and collector observation supplies fresh evidence for
+admission review. Normal online admission verification and the final PR checks
+remain delivery gates; no token transfer or alternative verifier is introduced.
