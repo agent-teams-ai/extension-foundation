@@ -1,4 +1,4 @@
-# Agent Teams Extension Foundation
+# Extension Foundation
 
 Product-neutral extension artifact, trust, distribution, isolation, and
 conformance primitives shared by Agent Teams products.
