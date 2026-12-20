@@ -259,6 +259,7 @@ boundaries:
     dependencyMode: development
     roots:
       - tests/plugin-qualification-selection.test.ts
+      - tests/title-runtime-memory-evidence.test.ts
       - tests/qualification/artifact/registry-tls.ts
       - tests/qualification/artifact/native-tools.test.ts
       - tests/qualification/artifact/finite-command-fixture.ts
@@ -337,6 +338,7 @@ boundaries:
       - tests/qualification/artifact/title-authoring-cli.ts
       - fixtures/extism-title-profile/profile.ts
       - tests/qualification/title-runtime.ts
+      - tests/qualification/artifact/title-runtime-memory-evidence.ts
       - tests/qualification/artifact/title-authoring-qualification.ts
       - tests/qualification/artifact/title-cold-author.ts
       - tests/qualification/artifact/title-panel-qualification.ts
@@ -406,6 +408,7 @@ boundaries:
       - tests/qualification/artifact/lmu-postgres-host-proxy.ts
       - tests/qualification/artifact/title-cold-author.ts
       - tests/plugin-qualification-selection.test.ts
+      - tests/title-runtime-memory-evidence.test.ts
       - tests/qualification/catalog-trust.test.ts
       - tests/qualification/extism-profile.test.ts
       - tests/architecture-topology.test.mjs
