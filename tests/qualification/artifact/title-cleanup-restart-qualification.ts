@@ -17,7 +17,7 @@ export async function qualifyTitleCleanupRestart(input: {
 }) {
   const root = join(input.temporary, "title-r6-state");
   const database = join(input.temporary, "title-r6-database");
-  await mkdir(root);
+  await mkdir(root, { mode: 0o700 });
   await mkdir(database);
   for (const name of ["scratch", "journal", "verification"]) await mkdir(join(root, name));
   const rewrite = (source: string) => source

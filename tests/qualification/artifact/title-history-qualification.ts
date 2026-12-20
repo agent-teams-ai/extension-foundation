@@ -23,7 +23,7 @@ export async function qualifyTitleRecentHistory(input: {
   const host = join(input.temporary, "title-history-host");
   const root = join(input.temporary, "title-history-state");
   const database = join(input.temporary, "title-history-database");
-  await mkdir(root); await mkdir(database);
+  await mkdir(root, { mode: 0o700 }); await mkdir(database);
   for (const name of ["native-scratch", "native-journal", "verification"]) await mkdir(join(root, name));
   const install = await installTitleProjectSql(input.repository, host, input.pnpm, input.project);
   const adapter = await readFile(input.reviewedAdapter.path);
@@ -72,8 +72,27 @@ export async function qualifyTitleRecentHistory(input: {
       const lock = phase.startsWith("recovery-") ? "title-recovery" : phase === "byte-calibrate" ? "title-byte-probe" : phase.startsWith("byte-") ? "title-byte-check" : "title-history";
       const command = () => runFile("flock", ["--no-fork", "--nonblock", "--conflict-exit-code=73", join(root, lock + ".lock"),
         execPath, "title-history-output/qualification/title-history.js", path, phase], { cwd: host, timeout: 600_000, maxBuffer: 1024 * 1024 });
+      const retainFailure = async (cause: unknown, privateOnly = false) => {
+        const destination = privateOnly ? root : env.EF_QUALIFICATION_ARTIFACT_DIR;
+        if (destination === undefined || !isAbsolute(destination)) return;
+        await mkdir(destination, { recursive: true, mode: 0o700 });
+        const failure = cause !== null && typeof cause === "object" ? cause : {};
+        const output = (key: string) => { const text: unknown = Reflect.get(failure, key);
+          return typeof text === "string" ? text.slice(0, 65536).replaceAll(host, "<installed-title-history>") : ""; };
+        const code: unknown = Reflect.get(failure, "code"), signal: unknown = Reflect.get(failure, "signal");
+        await writeFile(join(destination, "title-history-native-failure-" + phase + ".json"), JSON.stringify({ phase,
+          worker: sha256(await readFile(join(host, "qualification/title-history.ts"))),
+          code: typeof code === "number" || typeof code === "string" ? code : null,
+          signal: typeof signal === "string" ? signal : null, stdout: output("stdout"), stderr: output("stderr") }), { mode: 0o600 });
+      };
       if (phase === "recovery-seed" || phase === "recovery-corrupt" || phase === "recovery-incompatible") {
-        await assert.rejects(command(), (cause: unknown) => cause instanceof Error && "signal" in cause && cause.signal === "SIGKILL");
+        const interrupted = command().then(async result => {
+          await retainFailure({ ...result, code: 0, signal: null }, true); return result;
+        }, async (cause: unknown) => {
+          if (!(cause instanceof Error && "signal" in cause && cause.signal === "SIGKILL")) await retainFailure(cause, true);
+          throw cause;
+        });
+        await assert.rejects(interrupted, (cause: unknown) => cause instanceof Error && "signal" in cause && cause.signal === "SIGKILL");
         const value = object(JSON.parse(await readFile(join(root, phase + "-process-loss.json"), "utf8")));
         assert.equal(value.phase, phase); assert.equal(value.processLossRequired, true);
         assert.equal(value.cleanupComplete, phase === "recovery-seed");
@@ -85,19 +104,7 @@ export async function qualifyTitleRecentHistory(input: {
           { cwd: host, timeout: 10_000 });
         return { ...value, physicalProcessLossConfirmed: true, flockReleased: true };
       }
-      const result = await command()
-        .catch(async (cause: unknown) => {
-          const artifacts = env.EF_QUALIFICATION_ARTIFACT_DIR;
-          if (artifacts !== undefined && isAbsolute(artifacts)) {
-            await mkdir(artifacts, { recursive: true });
-            const failure = cause !== null && typeof cause === "object" ? cause : {};
-            const output = (key: string) => { const text: unknown = Reflect.get(failure, key);
-              return typeof text === "string" ? text.slice(0, 65536).replaceAll(host, "<installed-title-history>") : ""; };
-            await writeFile(join(artifacts, "title-history-native-failure-" + phase + ".json"), JSON.stringify({ phase,
-              worker: sha256(await readFile(join(host, "qualification/title-history.ts"))), stdout: output("stdout"), stderr: output("stderr") }), { mode: 0o600 });
-          }
-          throw cause;
-        });
+      const result = await command().catch(async (cause: unknown) => { await retainFailure(cause); throw cause; });
       assert.equal(result.stderr, "");
       const value = object(JSON.parse(result.stdout)); assert.equal(value.phase, phase);
       if (phase !== "byte-calibrate" && !phase.startsWith("recovery-")) assert.equal(value.repeatedEffects, 0);
