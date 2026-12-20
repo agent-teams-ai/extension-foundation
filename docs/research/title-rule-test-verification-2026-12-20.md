@@ -1110,3 +1110,35 @@ current-package observations remain separate from the older capture-only
 This completed producer and collector observation supplies fresh evidence for
 admission review. Normal online admission verification and the final PR checks
 remain delivery gates; no token transfer or alternative verifier is introduced.
+
+## Source 26 static correction checkpoint
+
+The later final macOS architecture job `156333625187` in run `50664232062`
+failed on source `481d27a…`: its source guard rejected `Reflect.set` in the
+negative planner point test. The [correction index](evidence/title-test-source26-static-correction-20261220.index.json)
+and [small retained archive](evidence/title-test-source26-static-correction-20261220.tar.gz)
+preserve the complete 54,924-byte job log, original job metadata, narrow patch,
+corrected test source and existing followup outputs. The successful Source 25
+producer and collector observations remain unchanged historical facts.
+
+Commit `0f51ff507e4efdd5180c874a6b2985b850791dd0` constructs the malformed point
+with an ordinary literal and an explicit test-only cast. The same four invalid
+values still require `invalid-point-data-contract` refusal before the solver,
+with zero solver turns. The source guard gains no exception. SDK, Host and
+native implementation sources are unchanged, and no manual VM campaign was
+rerun for this correction.
+
+The existing focused followup passed nineteen tests and strict TypeScript
+7.0.2 checking. Its original output files are retained. The complete static
+inspection contains only five explicit diagnostics requiring an executable
+admission verifier, with zero other static or source errors. Normal online
+admission verification remains required. The earlier `eb056765…` receipt stays
+bound to its earlier nineteen-test and 89-case observation; this followup does
+not replay that corpus or bind the older receipt to the corrected test.
+
+Exactly one of the 485 closed source input rows changes: the point test digest
+moves from `d7cf0649…` to `483f7dd9…`. The resulting source digest is
+`sha256:6d02a9b1de9544797e41240c086d0060262bdbae0743547977414414b25c641b`.
+This changed inventory requires fresh Source 26 producer and collector evidence
+and normal admission. This correction checkpoint records no Source 26 CI
+completion; the earlier Source 25 indexes and their hash-bound bytes are preserved.

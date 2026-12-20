@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "scope": "Append-only historical final macOS static failure and Source26 test-only correction/focused followup. Source25 producer/collector and manual observations remain unchanged historical facts. This record supplies no Source26 authenticated CI or online admission success.",
+  "sourceRevision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+  "archive": {
+    "path": "docs/research/evidence/title-test-source26-static-correction-20261220.tar.gz",
+    "bytes": 22003,
+    "sha256": "04cb081958f4a14f568a4d1aacd77d2521f681eb09aae74eb1720e373a9eac1f",
+    "members": [
+      {
+        "path": "api/architecture-macos-job.json",
+        "bytes": 3836,
+        "sha256": "f1cd38be41471bdcf334b60a4006afda7895ef4f9ccfa7d18f905fe2da235377"
+      },
+      {
+        "path": "focused/reflect-fix-typecheck.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/reflect-fix-typecheck.stdout",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/reflect-fix.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "focused/reflect-fix.stdout",
+        "bytes": 2092,
+        "sha256": "aa8f93b270fc32259f3b1f4cd18fec33bf13399964da5485c9d5547cd8b42748"
+      },
+      {
+        "path": "inspection/static-topology-diagnostics.json",
+        "bytes": 435,
+        "sha256": "2c20ca39e392c14c3061b26b3ab2e9cf456eeedfefdd7ca72e00ed85466b6e2d"
+      },
+      {
+        "path": "logs/architecture-macos-481d27a.raw.log",
+        "bytes": 54924,
+        "sha256": "af564e697769f8283507f53da61f753c88c02b76392acb50e538d134759caec1"
+      },
+      {
+        "path": "source/closed-source-input-delta.json",
+        "bytes": 721,
+        "sha256": "b6344968f5c938dd41e090f540be7ff8d1c1e5cede1673d6f23d7d1f762fd673"
+      },
+      {
+        "path": "source/point-owners-reflection-correction.patch",
+        "bytes": 1382,
+        "sha256": "4bebe43c86a33f995fc331482758205933bf7b3b170d76ae93101ae59e95ffab"
+      },
+      {
+        "path": "source/point-owners.test.ts",
+        "bytes": 22535,
+        "sha256": "483f7dd968a1b2b471042716afd058c1792cc096f9ece866d0a33e87e1b24787"
+      },
+      {
+        "path": "source/source26-checkpoint.json",
+        "bytes": 162,
+        "sha256": "d4f62fa68285957e6d8a33987944f24094532e808c882fd81c7cb62e37991d51"
+      }
+    ]
+  },
+  "failedArchitecture": {
+    "sourceRevision": "481d27a85bbaa7e296388fd4a75ff6333ad2193b",
+    "runId": 50664232062,
+    "jobId": 156333625187,
+    "jobName": "architecture-macos",
+    "step": 9,
+    "conclusion": "failure",
+    "jobMetadataMember": "api/architecture-macos-job.json",
+    "rawLogMember": "logs/architecture-macos-481d27a.raw.log",
+    "rawLogBytes": 54924,
+    "rawLogSha256": "af564e697769f8283507f53da61f753c88c02b76392acb50e538d134759caec1",
+    "diagnosticOriginalLine": 598,
+    "diagnostic": "ERROR packages/artifact-planner/test/features/artifact-planning/point-owners.test.ts: reflective runtime access is prohibited until the shared source graph models it",
+    "providerJob": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156333625187",
+    "scope": "Whole actual job log including original BOM/timestamps; this is the later final architecture failure, not the successful Source25 package producer/collector run."
+  },
+  "testCorrection": {
+    "commit": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+    "parent": "481d27a85bbaa7e296388fd4a75ff6333ad2193b",
+    "patchMember": "source/point-owners-reflection-correction.patch",
+    "testSourceMember": "source/point-owners.test.ts",
+    "path": "packages/artifact-planner/test/features/artifact-planning/point-owners.test.ts",
+    "afterSha256": "483f7dd968a1b2b471042716afd058c1792cc096f9ece866d0a33e87e1b24787",
+    "change": "Replace Reflect.set with an ordinary object literal and explicit test-only typed-boundary cast; no classifier allowance or guard change.",
+    "malformedCases": [
+      "undefined",
+      "null",
+      "number1",
+      "emptystring"
+    ],
+    "retainedOracle": {
+      "status": "refused",
+      "reason": "invalid-point-data-contract",
+      "solverTurns": 0
+    },
+    "implementationScope": "Only the negative test changes. SDK, Host and native implementation sources are unchanged; no new manual VM campaign or fresh archive byte measurement is asserted by this retention."
+  },
+  "closedSourceInputDelta": {
+    "scope": "Read-only closed-source input comparison; no SDK/native runtime check",
+    "beforeSource": "143dfc64f818b80111375ad8f8c3380c10281f29",
+    "beforeDigest": "sha256:4dfec8b4821cdba94425f7303858a9a993e9f0789aed6cf47f5e7edbbeafd998",
+    "source": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+    "digest": "sha256:6d02a9b1de9544797e41240c086d0060262bdbae0743547977414414b25c641b",
+    "count": 485,
+    "changed": [
+      {
+        "path": "packages/artifact-planner/test/features/artifact-planning/point-owners.test.ts",
+        "beforeSha256": "sha256:d7cf0649b63bcbb80cd9714fd06404489df4e36de781236aa283dcaf31b0f7aa",
+        "afterSha256": "sha256:483f7dd968a1b2b471042716afd058c1792cc096f9ece866d0a33e87e1b24787"
+      }
+    ]
+  },
+  "focusedFollowup": {
+    "reportedBy": "Core owner; existing original outputs retained without rerun",
+    "node": "26.12.1",
+    "typescript": "7.0.2",
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": false,
+    "tests": 19,
+    "pass": 19,
+    "fail": 0,
+    "durationMs": 363.592437,
+    "stdoutMember": "focused/reflect-fix.stdout",
+    "stderrMember": "focused/reflect-fix.stderr",
+    "typecheckStdoutMember": "focused/reflect-fix-typecheck.stdout",
+    "typecheckStderrMember": "focused/reflect-fix-typecheck.stderr",
+    "typecheck": "Owner-reported success; original stdout/stderr are both empty. No separate new receipt was emitted.",
+    "scope": "Existing Source26 focused followup only. Earlier receipt eb056 remains the pre-correction19/89 observation and is not rebound to this source. No89-case corpus or SDK/VM campaign rerun is claimed."
+  },
+  "staticInspection": {
+    "member": "inspection/static-topology-diagnostics.json",
+    "sha256": "2c20ca39e392c14c3061b26b3ab2e9cf456eeedfefdd7ca72e00ed85466b6e2d",
+    "remainingDiagnostics": 5,
+    "sourceOrStaticErrors": 0,
+    "scope": "The complete owner full-static inspection output contains only five explicit missing executable admission-verifier diagnostics. This is not normal online admission success."
+  },
+  "freshQualificationRequirement": {
+    "sourceRevision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+    "sourceInputsCount": 485,
+    "sourceInputsSha256": "sha256:6d02a9b1de9544797e41240c086d0060262bdbae0743547977414414b25c641b",
+    "scope": "Changed closed source inputs require a fresh actual successful producer/collector and normal admission. No Source26 CI completion is asserted here."
+  },
+  "preservedHistory": [
+    {
+      "path": "docs/research/evidence/title-test-post-review-snapshot25-20261220.index.json",
+      "sha256": "3b15b8a4dbcc7a698f3d791c5b607969e67cc620a8a229ffa3a18bc14caccbaf"
+    },
+    {
+      "path": "docs/research/evidence/title-test-source25-ci-20261220.index.json",
+      "sha256": "4cf75389a12a82a187dc005902f0a81975fcc45fd9ce47f1f5b85793686e8e93"
+    }
+  ],
+  "inspection": {
+    "regularMembers": 11,
+    "links": 0,
+    "credentialPatterns": 0,
+    "sdkArchives": 0,
+    "privateConfigurations": 0,
+    "runtimeRerunsPerformedForRetention": 0
+  }
+}
