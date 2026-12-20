@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-20T13:29:03.340673+00:00",
+  "method": "authenticated gh API, exact main refs and explicit compare",
+  "mainHeads": {
+    "extension-foundation": "da5a3d667074336a64d62df70aa03d8f60c14400",
+    "get-modular": "276c5d68330c85a8217bea8ed3b2565c5915d5cc",
+    "typescript-backend-template": "e2b7b45fd959da32a6dee8f30ea7cc781ed8660b",
+    ".github": "7657157ea89edd2dfc2ef858bd3764dce72d7f08",
+    "live-module-updates": "73ac6736488d8324955d77ae5f6665f96d17d5db"
+  },
+  "lmuComparison": {
+    "ahead_by": 1,
+    "base": "5cab66e0859c92dc69ca7bb67685ae5e1f1ef555",
+    "files": [
+      {
+        "filename": "architecture/foundation/source-dependencies.yaml",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "docs/research/evidence/ef-point-cms-review-20261220.tar.gz",
+        "previous_filename": null,
+        "status": "added"
+      },
+      {
+        "filename": "docs/research/foundation-qualification-matrix.md",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "package.json",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "pnpm-lock.yaml",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "scripts/check-feature-module.test.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/module/ef-composed-fixture.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/module/ef-point-cohort.test.ts",
+        "previous_filename": null,
+        "status": "added"
+      },
+      {
+        "filename": "tests/module/ef-point-cohort.ts",
+        "previous_filename": null,
+        "status": "added"
+      },
+      {
+        "filename": "tests/module/ef-point-metadata.test.ts",
+        "previous_filename": null,
+        "status": "added"
+      },
+      {
+        "filename": "tests/module/ef-registry.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/module/postgres-authority-e2e.test.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/module/postgres-package-fixture.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/qualification/plugin-contract/plugin-contract.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/qualification/plugin-contract/plugin-points.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/qualification/postgres-authority/artifact-generation.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/qualification/postgres-authority/cohort-generation.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/qualification/postgres-authority/installed-contract.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/qualification/postgres-authority/installed-lifecycle-cases.ts",
+        "previous_filename": null,
+        "status": "modified"
+      },
+      {
+        "filename": "tests/qualification/postgres-authority/schema.sql",
+        "previous_filename": null,
+        "status": "modified"
+      }
+    ],
+    "merge_base": "5cab66e0859c92dc69ca7bb67685ae5e1f1ef555",
+    "status": "ahead",
+    "total_commits": 1
+  },
+  "lmuSrcDelta": [],
+  "scope": "Freshness only; no package publication, SDK certification, current-source CI or production adoption claim."
+}

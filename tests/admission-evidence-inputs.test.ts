@@ -47,7 +47,9 @@ test("qualification evidence binds package, Rust build and installed consumer in
       "packages/artifact-planner/solver/LICENSE.pubgrub", "packages/artifact-planner/tooling/build.ts",
       "fixtures/pubgrub-wasm-spike/ts/qualify.ts", "fixtures/pubgrub-wasm-spike/package.json",
       "pnpm-lock.yaml", "pnpm-workspace.yaml", "fixtures/packaged-browser/package.json",
-      "fixtures/packaged-browser/cohort.json", "fixtures/packaged-browser/profile.ts"];
+      "fixtures/packaged-browser/cohort.json", "fixtures/packaged-browser/profile.ts",
+      "fixtures/extism-title-profile/Cargo.lock", "fixtures/extism-title-profile/profile.ts",
+      "fixtures/extism-title-profile/src/runtime.rs"];
     for (const path of paths) {
       await mkdir(dirname(join(root, path)), { recursive: true });
       await writeFile(join(root, path), original);
@@ -63,6 +65,14 @@ test("qualification evidence binds package, Rust build and installed consumer in
       await mkdir(dirname(join(root, path)), { recursive: true });
       if (!paths.includes(path)) await writeFile(join(root, path), original);
     }
+    const nodeArtifact = qualificationPackages.find(value => value.packageId === "extension.node-artifact");
+    assert.ok(nodeArtifact);
+    for (const path of nodeArtifact.conformanceInputs.roots) await mkdir(join(root, path), { recursive: true });
+    for (const path of nodeArtifact.conformanceInputs.files) {
+      await mkdir(dirname(join(root, path)), { recursive: true });
+      await writeFile(join(root, path), original);
+    }
+    const artifactInputs = digestSourceInputs(await readSourceInputs(root, nodeArtifact.conformanceInputs));
     const coreInputs = digestSourceInputs(await readSourceInputs(root, core.conformanceInputs));
     const plannerInputs = digestSourceInputs(await readSourceInputs(root, planner.conformanceInputs));
     const provedInputs = digestSourceInputs(await readSourceInputs(root, qualificationSourceInputs));
@@ -73,6 +83,10 @@ test("qualification evidence binds package, Rust build and installed consumer in
       if (path === "pnpm-lock.yaml" || path === "pnpm-workspace.yaml" || path === "fixtures/pubgrub-wasm-spike/package.json" || path.startsWith("fixtures/packaged-browser/")) {
         assert.notEqual(digestSourceInputs(await readSourceInputs(root, planner.conformanceInputs)), plannerInputs,
           `${path} changes must invalidate the planner's installed-consumer proof`);
+      }
+      if (path.startsWith("fixtures/extism-title-profile/")) {
+        assert.notEqual(digestSourceInputs(await readSourceInputs(root, nodeArtifact.conformanceInputs)), artifactInputs,
+          `${path} changes must invalidate the artifact's native title-runtime proof`);
       }
       if (path.startsWith("fixtures/packaged-browser/")) {
         assert.notEqual(digestSourceInputs(await readSourceInputs(root, core.conformanceInputs)), coreInputs,
@@ -103,5 +117,28 @@ test("inventory refuses traversal, absent sources, overlap and source symlinks",
   } finally {
     await rm(root, { recursive: true, force: true });
     await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test("all catalog and artifact proofs bind both ProjectKitEvidence type leaves", async () => {
+  const leaves = ["tests/fixtures/packaged-artifact/project-kit-profile.ts", "tests/fixtures/packaged-artifact/title-kit-profile.ts"];
+  for (const id of ["extension.catalog", "extension.node-catalog", "extension.node-artifact"]) {
+    const profile = qualificationPackages.find(value => value.packageId === id);
+    assert.ok(profile);
+    const root = await mkdtemp(join(tmpdir(), "ef-profile-inputs-"));
+    try {
+      for (const path of profile.conformanceInputs.roots) await mkdir(join(root, path), { recursive: true });
+      for (const path of [...profile.conformanceInputs.files, ...leaves]) {
+        await mkdir(dirname(join(root, path)), { recursive: true });
+        await writeFile(join(root, path), "original type leaf\n");
+      }
+      const initial = digestSourceInputs(await readSourceInputs(root, profile.conformanceInputs));
+      for (const leaf of leaves) {
+        await writeFile(join(root, leaf), "changed type contract\n");
+        assert.notEqual(digestSourceInputs(await readSourceInputs(root, profile.conformanceInputs)), initial,
+          id + " must reject evidence after its type closure changes: " + leaf);
+        await writeFile(join(root, leaf), "original type leaf\n");
+      }
+    } finally { await rm(root, { recursive: true, force: true }); }
   }
 });

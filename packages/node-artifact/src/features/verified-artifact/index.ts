@@ -4,5 +4,5 @@ export type {
   Sha256, NativeExecutable, NodeArtifactTools, NodeArtifactOptions, ArtifactRequest,
   ArtifactFile, ArtifactContentFile, CapturedArtifactContent, ArtifactIdentityFacts, VerifiedArtifactFacts, ArtifactBinding, EvaluatedArtifact,
   VerifiedNodeArtifact, NodeArtifactVerifier, ArtifactErrorCode, ArtifactNativeCommandFacts,
-  VerifiedWasmArtifactFacts, VerifiedWasmArtifact, WasmArtifactVerifier,
+  WasmArtifactOptions, VerifiedWasmArtifactFacts, VerifiedWasmArtifact, WasmArtifactVerifier,
 } from "./contracts.ts";

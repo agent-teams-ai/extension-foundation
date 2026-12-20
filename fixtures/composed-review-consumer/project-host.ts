@@ -7,6 +7,55 @@ import type { ReviewInvocation, ReviewInvocationResult } from "./review-custody.
 export type ProjectReviewRuntime = UpdateRuntime<readonly [ReviewInvocation], ReviewInvocationResult>;
 export type ProjectQuotaRuntime = UpdateRuntime<readonly [ProjectQuotaInvocation], ProjectQuotaResult>;
 
+type ProjectCleanupState = CloseSnapshot["snapshot"]["generations"][number]["cleanup"]["latest"];
+export interface ProjectCleanupReport extends CleanupReport {
+  readonly raw: CleanupReport | CloseSnapshot;
+  readonly observations: readonly { readonly scope: string; readonly original: ProjectCleanupState; readonly latest: ProjectCleanupState }[];
+}
+
+/** TEST owner projection only; neither retries cleanup nor rewrites an original report. */
+export function readProjectCleanupReport(raw: CleanupReport | CloseSnapshot): ProjectCleanupReport {
+  const debts: unknown[] = [];
+  const generations = new Set<string>();
+  const observations: { scope: string; original: ProjectCleanupState; latest: ProjectCleanupState }[] = [];
+  let complete = raw.complete;
+  let settled = true;
+  const issue = (code: string, scope: string) => { complete = false; debts.push(Object.freeze({ code, scope })); };
+  const report = (value: CleanupReport, scope: string) => {
+    debts.push(...value.debts);
+    complete = complete && value.complete;
+    settled = settled && value.settled;
+    if ((!value.complete || !value.settled) && value.debts.length === 0) issue("project.cleanup-incomplete", scope);
+  };
+  const cleanup = (value: CloseSnapshot["snapshot"]["generations"][number]["cleanup"], scope: string) => {
+    observations.push(Object.freeze({ scope, original: value.original, latest: value.latest }));
+    if (!value.requested) issue("project.cleanup-not-requested", scope);
+    if (value.latest.status === "settled") report(value.latest.report, scope);
+    else { settled = false; issue("project.cleanup-" + value.latest.status, scope); }
+  };
+  const generation = (value: CloseSnapshot["snapshot"]["generations"][number], scope: string) => {
+    if (generations.has(value.generationId)) return;
+    generations.add(value.generationId);
+    if (!value.sealed || value.pendingWork !== 0) { settled = false; issue("project.generation-not-drained", scope); }
+    cleanup(value.cleanup, scope);
+  };
+  if ("snapshot" in raw) {
+    const snapshot = raw.snapshot;
+    if (!snapshot.closed || !snapshot.ownershipReleased) { settled = false; issue("project.runtime-ownership-retained", "runtime"); }
+    for (const value of snapshot.generations) generation(value, "generation/" + value.generationId);
+    for (const value of snapshot.attempts) {
+      const scope = "attempt/" + value.attemptId;
+      if (!value.settled || value.holds.length !== 0) { settled = false; issue("project.attempt-not-settled", scope); }
+      if (value.candidateLifetime !== undefined) generation(value.candidateLifetime, scope + "/candidate");
+      if (value.predecessorLifetime !== undefined) generation(value.predecessorLifetime, scope + "/predecessor");
+      if (value.unregisteredCleanup !== undefined) cleanup(value.unregisteredCleanup, scope + "/unregistered");
+    }
+  } else report(raw, "initial-acquisition");
+  if (!raw.complete && debts.length === 0) issue("project.close-incomplete", "host");
+  return Object.freeze({ raw, complete: complete && settled && debts.length === 0, settled,
+    debts: Object.freeze(debts), observations: Object.freeze(observations) });
+}
+
 /**
  * Project startup owns the initial custody before its first await. Successful
  * construction transfers it to LMU; failure leaves the original close reachable.
@@ -101,4 +150,9 @@ export function createProjectQuotaHost(input: ProjectHostInput<readonly [Project
   readonly initial: ProjectQuotaSelection;
 }) {
   return createProjectHost(input, "initial-project-quota");
+}
+
+/** Isolated TEST title profile uses the same LMU bootstrap/custody owner. */
+export function createProjectTitleHost(input: ProjectHostInput<readonly [string, AbortSignal], readonly string[]>) {
+  return createProjectHost(input, "initial-project-title");
 }

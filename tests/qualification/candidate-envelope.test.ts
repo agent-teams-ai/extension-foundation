@@ -9,7 +9,7 @@ import {
   type CandidateEnvelope,
   type CandidateOperation,
   type FixturePoint,
-} from "./candidate-envelope-v2.ts";
+} from "./candidate-envelope.ts";
 
 const readJson = (name: string): unknown => JSON.parse(readFileSync(
   new URL(`../../docs/qualification/${name}`, import.meta.url), "utf8",

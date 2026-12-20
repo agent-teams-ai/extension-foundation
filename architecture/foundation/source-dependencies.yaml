@@ -14,6 +14,7 @@ packageRoots:
   - fixtures/packaged-browser
 rootPackage: true
 governedRoots:
+  - fixtures/extism-title-profile
   - architecture/checks
   - architecture/tooling
   - fixtures/qualification-toy-package
@@ -184,9 +185,11 @@ boundaries:
     entrypoints:
       - tests/qualification/contribution-compatibility.ts
     allow:
-      boundaries: []
+      boundaries:
+        - package.extension.core
       builtins: []
-      packages: []
+      packages:
+        - "@extension-foundation/core"
       runtimeReferences: []
   - id: repository.qualification-portable-protocol
     dependencyMode: development
@@ -256,6 +259,7 @@ boundaries:
     dependencyMode: development
     roots:
       - tests/plugin-qualification-selection.test.ts
+      - tests/title-runtime-memory-evidence.test.ts
       - tests/qualification/artifact/registry-tls.ts
       - tests/qualification/artifact/native-tools.test.ts
       - tests/qualification/artifact/finite-command-fixture.ts
@@ -292,10 +296,10 @@ boundaries:
       - tests/qualification/dogfooding-protocol.test.ts
       - tests/qualification/contribution-admission-candidate.ts
       - tests/qualification/contribution-admission-candidate.test.ts
-      - tests/qualification/candidate-envelope-v2.ts
-      - tests/qualification/candidate-envelope-v2-contract.ts
-      - tests/qualification/candidate-envelope-v2.test.ts
-      - tests/qualification/candidate-envelope-v2-semantics.test.ts
+      - tests/qualification/candidate-envelope.ts
+      - tests/qualification/candidate-envelope-contract.ts
+      - tests/qualification/candidate-envelope.test.ts
+      - tests/qualification/candidate-envelope-semantics.test.ts
       - tests/qualification/contribution-compatibility.test.ts
       - tests/qualification/dossier.test.ts
       - tests/qualification/extism-feasibility.mjs
@@ -329,6 +333,25 @@ boundaries:
       - tests/qualification/artifact/author-host.ts
       - tests/qualification/artifact/author-project.ts
       - tests/qualification/artifact/external-author-source.ts
+      - tests/qualification/artifact/chain-publication.ts
+      - tests/qualification/artifact/chain-qualification.ts
+      - tests/qualification/artifact/title-authoring-cli.ts
+      - fixtures/extism-title-profile/profile.ts
+      - tests/qualification/title-runtime.ts
+      - tests/qualification/artifact/title-runtime-memory-evidence.ts
+      - tests/qualification/artifact/title-authoring-qualification.ts
+      - tests/qualification/artifact/title-cold-author.ts
+      - tests/qualification/artifact/title-panel-qualification.ts
+      - tests/qualification/artifact/title-panel-driver.ts
+      - tests/qualification/artifact/title-kit-qualification.ts
+      - tests/qualification/artifact/title-kit-postgres.ts
+      - tests/qualification/artifact/title-history-qualification.ts
+      - tests/qualification/artifact/title-cleanup-restart-qualification.ts
+      - tests/qualification/artifact/title-provider-publication.ts
+      - tests/qualification/artifact/title-provider-removal.ts
+      - tests/qualification/artifact/chain-wasm-qualification.ts
+      - tests/qualification/artifact/authoring-actions.ts
+      - tests/qualification/artifact/authoring-actions.test.ts
       - tests/qualification/artifact/authoring-kit.ts
       - tests/qualification/artifact/authoring-kit-cli.ts
       - tests/qualification/artifact/authoring-kit.qualification.ts
@@ -346,7 +369,7 @@ boundaries:
       - tests/qualification/artifact/wasm.qualification.ts
       - tests/fixtures/packaged-artifact/wasm-consumer.ts
       - tests/fixtures/packaged-artifact/candidate-admission.ts
-      - tests/fixtures/packaged-artifact/candidate-envelope-v2-contract.ts
+      - tests/fixtures/packaged-artifact/candidate-envelope-contract.ts
       - tests/fixtures/packaged-artifact/candidate-schema-consumer.ts
       - tests/fixtures/packaged-artifact/catalog-joined-consumer.ts
       - tests/fixtures/packaged-artifact/consumer.ts
@@ -357,6 +380,13 @@ boundaries:
       - tests/fixtures/packaged-artifact/review-author.ts
       - tests/fixtures/packaged-artifact/review-alternate-author.ts
       - tests/fixtures/packaged-artifact/author-conformance-consumer.ts
+      - tests/fixtures/packaged-artifact/title-rule-wasm-source.ts
+      - tests/fixtures/packaged-artifact/title-rule-contract.ts
+      - tests/fixtures/packaged-artifact/title-kit-profile.ts
+      - tests/fixtures/packaged-artifact/title-host-policy.ts
+      - tests/fixtures/packaged-artifact/title-chain-inputs.ts
+      - tests/fixtures/packaged-artifact/title-authoring-session.ts
+      - tests/fixtures/packaged-artifact/title-test-runtime-adapter.ts
       - tests/fixtures/packaged-artifact/review-contract.ts
       - tests/fixtures/packaged-artifact/review-contract-types.ts
       - tests/fixtures/packaged-artifact/review-contributions.ts
@@ -370,9 +400,20 @@ boundaries:
       - tests/admission-evidence-repository.test.ts
       - tests/source-boundary-fixture.ts
       - tests/fixtures/packaged-catalog
+      - tests/qualification/artifact/title-failure-evidence.ts
+      - tests/qualification/artifact/title-authoring-module-bundle.ts
+      - tests/qualification/artifact/title-failure-evidence.test.ts
+      - tests/title-host-policy.test.ts
+      - tests/qualification/artifact/project-kit-type-probes.ts
     entrypoints:
+      - tests/fixtures/packaged-artifact/title-kit-profile.ts
+      - fixtures/extism-title-profile/profile.ts
+      - tests/qualification/title-runtime.ts
+      - tests/qualification/artifact/title-authoring-cli.ts
       - tests/qualification/artifact/lmu-postgres-host-proxy.ts
+      - tests/qualification/artifact/title-cold-author.ts
       - tests/plugin-qualification-selection.test.ts
+      - tests/title-runtime-memory-evidence.test.ts
       - tests/qualification/catalog-trust.test.ts
       - tests/qualification/extism-profile.test.ts
       - tests/architecture-topology.test.mjs
@@ -385,8 +426,8 @@ boundaries:
       - tests/package-policy-source-boundaries.test.mjs
       - tests/scaffolding.test.mjs
       - tests/qualification/contribution-admission-candidate.test.ts
-      - tests/qualification/candidate-envelope-v2.test.ts
-      - tests/qualification/candidate-envelope-v2-semantics.test.ts
+      - tests/qualification/candidate-envelope.test.ts
+      - tests/qualification/candidate-envelope-semantics.test.ts
       - tests/qualification/contribution-compatibility.test.ts
       - tests/qualification/dossier.test.ts
       - tests/qualification/product-source-evidence.test.ts
@@ -405,11 +446,22 @@ boundaries:
       - tests/source-boundary-fixture.ts
       - tests/fixtures/packaged-artifact/candidate-admission.ts
       - tests/fixtures/packaged-artifact/consumer.ts
+      - tests/fixtures/packaged-artifact/title-rule-wasm-source.ts
+      - tests/fixtures/packaged-artifact/title-rule-contract.ts
+      - tests/fixtures/packaged-artifact/title-host-policy.ts
+      - tests/fixtures/packaged-artifact/title-chain-inputs.ts
+      - tests/fixtures/packaged-artifact/title-authoring-session.ts
+      - tests/fixtures/packaged-artifact/title-test-runtime-adapter.ts
       - tests/fixtures/packaged-artifact/review-contract.ts
       - tests/fixtures/packaged-artifact/review-contributions.ts
       - tests/fixtures/packaged-artifact/author-conformance-consumer.ts
       - tests/fixtures/packaged-artifact/review-conformance.ts
       - tests/fixtures/packaged-artifact/authoring-kit-profile.ts
+      - tests/qualification/artifact/title-failure-evidence.ts
+      - tests/qualification/artifact/title-authoring-module-bundle.ts
+      - tests/qualification/artifact/title-failure-evidence.test.ts
+      - tests/title-host-policy.test.ts
+      - tests/qualification/artifact/project-kit-type-probes.ts
     allow:
       boundaries:
         - repository.plugin-qualification
@@ -447,6 +499,7 @@ boundaries:
         - "@extension-foundation/node-artifact"
         - oxc-parser
         - esbuild
+        - playwright
         - "@extension-foundation/catalog"
         - "@extension-foundation/node-catalog"
         - "@extension-foundation/artifact-planner"
@@ -477,8 +530,19 @@ boundaries:
     roots:
       - fixtures/composed-review-consumer
     entrypoints:
+      - fixtures/composed-review-consumer/chain-wasm-composition.ts
+      - fixtures/composed-review-consumer/chain-wasm-conformance.ts
+      - fixtures/composed-review-consumer/chain-review-controls.ts
+      - fixtures/composed-review-consumer/qualification/title-provider-removal-composition.ts
+      - fixtures/composed-review-consumer/qualification/title-provider-removal-conformance.ts
+      - fixtures/composed-review-consumer/qualification/title-provider-removal.ts
+      - fixtures/composed-review-consumer/qualification/title-cms.test.ts
       - fixtures/composed-review-consumer/index.ts
       - fixtures/composed-review-consumer/authoring-host.ts
+      - fixtures/composed-review-consumer/chain-contract.ts
+      - fixtures/composed-review-consumer/chain-consumer.ts
+      - fixtures/composed-review-consumer/qualification/title-authoring-http.ts
+      - fixtures/composed-review-consumer/qualification/title-authoring-http.test.ts
     allow:
       boundaries:
         - repository.tests
@@ -492,6 +556,9 @@ boundaries:
         - "@get-modular/core"
         - "@get-modular/assembly"
         - "@get-modular/effect"
+        - "@get-modular/conformance"
+        - "@get-modular/resources"
+        - node-or-bun
         - effect
         - live-module-updates
       builtins:
@@ -502,6 +569,10 @@ boundaries:
         - node:process
         - node:url
         - node:crypto
+        - node:test
+        - node:http
+        - node:util
+        - node:timers/promises
       runtimeReferences: []
   - id: repository.artifact-content-recipient
     dependencyMode: development
@@ -727,6 +798,7 @@ boundaries:
   - id: repository.artifact-native-controls
     dependencyMode: development
     roots:
+      - packages/node-artifact/qualification/captured-assets.qualification.ts
       - packages/node-artifact/qualification/staging.qualification.ts
       - packages/node-artifact/qualification/native-process.qualification.ts
     entrypoints: []
@@ -734,6 +806,7 @@ boundaries:
       boundaries:
         - package.extension.node-artifact.feature.verified-artifact.kernel
         - package.extension.node-artifact.feature.verified-artifact.io
+        - package.extension.node-artifact.feature.verified-artifact.evaluation
       packages: []
       builtins:
         - node:assert/strict
@@ -888,8 +961,10 @@ boundaries:
     entrypoints:
       - packages/artifact-planner/src/features/artifact-planning/index.ts
     allow:
-      boundaries: []
+      boundaries:
+        - package.extension.core
       packages:
+        - "@extension-foundation/core"
         - semver
       builtins: []
       runtimeReferences: []
@@ -901,7 +976,9 @@ boundaries:
     allow:
       boundaries:
         - package.extension.artifact-planner.feature.artifact-planning
-      packages: []
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
       builtins:
         - node:assert/strict
         - node:test

@@ -149,7 +149,7 @@ export async function observe(input: JoinedInputs) {
       manifests: Object.fromEntries(captures.map(value => [value.artifact.facts.digest, value.manifest])),
       expectedRevision: "host.fixture.1", hostRevision: "host.fixture.1",
       roots: input.roots, bundles: [], capabilities: [], peerBindings: {},
-      points: [{ id: "catalog/quote", revision: 1, operations: ["add"] }], denied: [],
+      points: [{ id: "catalog/quote", revision: 1, operations: ["add"], dataContract: "catalog/quote-options", dataRevision: 1 }], denied: [],
       changes: { add: ["extension.a", "extension.b", "extension.d"], remove: [], replace: [] },
       limits: { bytes: 65_536, candidates: 16, packages: 16, edges: 32, depth: 16, turns: input.turns ?? 512, diagnostics: 16 },
     };
@@ -162,7 +162,7 @@ export async function observe(input: JoinedInputs) {
     assert.deepEqual(witness, { evaluations: [], dependencyCalls: [], effects: 0 }, "Catalog, capture and planning do not evaluate code or grant effects");
     const selected = planned.entries.map(entry => {
       const captured = captures.find(value => value.artifact.facts.digest === entry.digest);
-      assert.ok(captured && captured.release.id === entry.id && captured.release.version === entry.version);
+      assert.ok(captured && captured.release.publisher === entry.publisher && captured.release.id === entry.id && captured.release.version === entry.version && captured.release.target === entry.target);
       return captured;
     });
     phase = "invocation";

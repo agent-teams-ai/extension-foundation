@@ -1,5 +1,7 @@
 # Artifact planner
 
+<!-- cspell:words rustup -->
+
 `@extension-foundation/artifact-planner` turns a finite authenticated release
 snapshot into an exact artifact lock or an explicit refusal. It is a provisional
 `0.x` ordinary library under
@@ -65,7 +67,7 @@ changes. A prior lock also carries its exact policy identity. Unknown input or
 prior policy refuses with `unsupported-policy` before invoking the solver;
 there is no guessed schema migration.
 
-The supported policy is `extension.artifact-planning/v2`. It binds one version
+The supported policy is `extension.artifact-planning/v3`. It binds one version
 per plugin identity/target/scope, the exact locked PubGrub revision, SemVer 7.8.5
 and the adapter semantics into the canonical result. A successful result has
 frozen exact publisher/id/version/target/digest entries, explicit optional
@@ -103,19 +105,11 @@ Changing or removing a peer mapping against a prior lock uses the existing
 Required peer dependencies retain their separate explicit-root rule; an
 optional route may refer to an already selected transitive dependency.
 
-### Moving from the previous private policy
+### Retained optional routing
 
-Policy v1 preferred any matching Host inventory entry before inspecting the
-explicit peer map and represented both source kinds with one string. Policy
-v2 deliberately changes that behavior and the provider output above. Its
-canonical adapter is `extension-artifact-planner-v2`. The Rust solver ABI,
-release manifest, SemVer pin and capability versions are unchanged.
-
-Both a v1 input and a v1 prior lock refuse with `unsupported-policy` before
-solving. Build a new v2 input from current owner facts, explicitly review the
-selected routes and permitted changes, and admit the new exact result. Do not
-relabel retained v1 locks or infer a migration from the package version.
-Historical private archives retain their original policy and evidence.
+Policy v3 retains the explicit peer-first optional capability routing of v2.
+The exact owner-bound point migration is described below. Earlier policy
+identities are refused rather than silently upgraded.
 
 ### Captured manifests and execution boundaries
 
@@ -128,8 +122,8 @@ Compatibility, optional availability and requested permissions never grant
 execution authority or inherit grants along dependency edges.
 
 The Host may list several exact revisions of one extension point. Each
-`id`/`revision` pair is unique and its operations apply only to that revision;
-support at another revision is never inherited. A duplicate complete pair
+`id`/`revision`/`dataContract`/`dataRevision` tuple is unique and its operations apply only to that tuple;
+support at another revision is never inherited. A duplicate complete tuple
 refuses with `ambiguous-provider`, and a revision that is not a positive safe
 integer refuses with `invalid-point-revision`, before the solver runs.
 
@@ -158,7 +152,8 @@ No installed-package script downloads or builds a runtime artifact.
 
 SemVer is an ordinary exact production dependency because maintained source
 imports it. The public root also bundles it for direct browser portability.
-The installed-consumer check verifies the exact `semver@7.8.5` dependency closure;
+The installed-consumer check verifies the exact `semver@7.8.5` and same-candidate
+`@extension-foundation/core` dependency closure;
 it does not claim a package without runtime dependencies. Engineering Foundation,
 TypeScript, the bundler and process tooling are development dependencies only.
 
@@ -189,3 +184,88 @@ artifact verifier before a current-authority useful effect.
 Historical spike receipts do not qualify this new package identity. The
 package's own successful producer and authenticated source/artifact evidence,
 all required CI and protected review remain the delivery criteria.
+
+## Owner-bound point planning (policy v3)
+
+Policy `extension.artifact-planning/v3` replaces the v2 Host union lookup with
+release-specific point offers and requirements. `pointOffers` contain
+`{ point, revision, operations, dataContract, dataRevision }`. `pointRequirements`
+contain `{ contributionId, owner, point, revision, operation, dataContract, dataRevision, optional }`;
+`owner` is `{ kind: "host" }` or `{ kind: "plugin", publisher, id }`.
+Host `points` retain `id` and also require `dataContract` and `dataRevision`.
+The packaging owner derives requirements from the exact bound contributions;
+the planner never guesses ownership from a point name. Publisher namespace
+admission remains with the authenticated metadata owner.
+
+For example, an old manifest used `extensions: [{ point: "checks", revision: 1,
+operation: "add" }]`. Its provable interpretation is a Host requirement only.
+Repackage it as `pointOffers: []` and `pointRequirements: [{ contributionId: "check", owner: { kind:
+"host" }, point: "checks", revision: 1, operation: "add", dataContract: "check",
+dataRevision: 1, optional: false }]`, after confirming the data contract.
+A plugin requirement instead names its authenticated publisher and artifact ID.
+Legacy manifest fields are rejected; retained historical bytes stay unchanged.
+
+Each mandatory plugin requirement becomes a dependency of that exact consumer
+candidate in the existing solver. All requirements intersect on one provider
+release, including its publisher, target and data tuple. Existing `requires`
+ranges further restrict that choice. An unselected consumer candidate imposes
+no constraint. Every mandatory plugin owner must have exactly one explicit
+`requires` range for that ID, or planning refuses with `missing-owner-range`.
+An explicitly supplied `*` is a range; none is inferred. Optional requirements never install or constrain a provider;
+a missing provider or exact point revision yields an `absent` binding. An absent data binding for a supported operation yields `binding-absent`.
+For mandatory requirements, missing compatibility or a forbidden operation yields `unsatisfiable`, for Host and plugin owners alike. Optional Host requirements with a forbidden operation also yield `unsatisfiable`. For an optional requirement against a selected plugin, a forbidden operation or wrong publisher refuses with `incompatible-point-binding`.
+
+Successful results include frozen `pointBindings` with the exact `consumer`,
+`requirement`, plugin `provider` whenever selected, and `bound`/`absent` status; these are
+also in the canonical result. A v3 prior lock must retain these rows. For a consumer present in both the prior and selected installation, a changed owner route, contribution binding tuple or bound/absent status requires
+`changes.rebind` and produces a `rebind` delta. Installing or removing a consumer uses `changes.add` or `changes.remove` without redundant rebind permission. Exact artifact
+version/digest changes use `changes.replace` alone only when resulting binding route identities and statuses are unchanged; changed point support or status also requires rebind. Publisher identity cannot be replaced under an existing installation.
+Both v1/v2 inputs and prior locks refuse with `unsupported-policy` before solving.
+Rebuild from current verified facts and review the complete plan; relabeling an
+old lock is not migration. The solver bytes and contribution `schemaVersion: 2`
+are unchanged. Integration readers must migrate their closed manifests, Host
+point inventories, canonical result readers and retained prior locks together.
+
+Several offer rows may share a point ID and revision when their exact data
+contracts differ. Each row's operations are unique and apply only to that row;
+operations never combine with another row's data contract. Duplicate full data
+tuples refuse with `ambiguous-provider`, for Host inventories and releases alike.
+Stored prior bindings are closed records: malformed rows and lock coordinates
+outside the retained entries refuse with `invalid-prior-point-bindings` before
+solving. When the exact historical release remains in the finite window, its
+requirements and bound provider offers must also agree. Historical facts outside
+that window remain the Host's authenticated retained-evidence responsibility.
+Equivalent object key order does not require renewed binding consent.
+
+Each requirement has the signed declaration's unique `contributionId`; duplicate
+IDs within one release refuse. Every absent row requires `reason` equal to
+`owner-absent`, `point-absent` or `binding-absent`; bound rows forbid a reason.
+Plugin omission rows retain their exact selected provider when one exists.
+Host rows retain `hostRevision` directly, including omissions. An unchanged
+`expectedRevision` refuses a changed Host snapshot; a deliberate fresh replan
+records the new revision without claiming an artifact replacement or route change.
+The Host still binds consent and activation to that complete new plan.
+
+A plugin ID has one publisher across the entire finite candidate universe.
+Namespace ambiguity refuses with `ambiguous-publisher`; publisher changes against
+a prior installation refuse with `publisher-change-forbidden`, even with replace
+permission. Within a consumer, the same point/revision cannot name different
+owners, including an absent optional owner (`ambiguous-point-owner`). These checks
+precede the solver. Prior bindings and omissions remain closed and exact, including
+contribution IDs, reasons and Host revisions; previous unreleased v3 shapes are
+not silently completed with guessed fields.
+
+For optional data compatibility, the requested operation's support for the
+contract ID takes precedence over revisions offered by other operations.
+An unsupported revision on that operation yields `binding-absent`, even when
+another operation offers the requested revision. A contract ID offered only by
+another operation is forbidden, even when its revision also differs.
+
+Operation values use Core's public `ContributionOperation` type and
+`isContributionOperation` guard. Both release offer/requirement decoding and
+Host point admission reject values outside that shared vocabulary before the
+solver runs. Malformed Host operation collections refuse with
+`invalid-point-operations`. Core owns the vocabulary; the planner owns selection
+and never turns a recognized operation into permission to execute it.
+Independent packed consumers supply both matching Core and planner archives;
+qualification never resolves an older registry Core for this dependency.

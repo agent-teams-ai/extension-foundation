@@ -70,8 +70,14 @@ export interface VerifiedArtifactFacts extends ArtifactIdentityFacts {
   readonly executableProfile: "self-contained-esm-v1";
 }
 
+/** The Host explicitly selects the broader inert-asset closure; executable admission stays separate. */
+export interface WasmArtifactOptions extends NodeArtifactOptions {
+  readonly captureProfile?: "wasm-module-v1" | "wasm-module-assets-v1";
+}
+
 export interface VerifiedWasmArtifactFacts extends ArtifactIdentityFacts {
   readonly executableProfile: "wasm-module-v1";
+  readonly captureProfile: "wasm-module-v1" | "wasm-module-assets-v1";
 }
 
 /** The consumer owns the known export contract and current admission decision. */
@@ -123,6 +129,8 @@ export interface VerifiedWasmArtifact {
   readonly facts: VerifiedWasmArtifactFacts;
   /** Detached bytes; the consuming executor owns ABI validation and execution. */
   readonly copyModule: () => Uint8Array;
+  /** Returns detached inert captured bytes; never reopens a staging path or grants execution. */
+  readonly readAsset: (path: string) => Uint8Array;
 }
 
 export interface WasmArtifactVerifier {

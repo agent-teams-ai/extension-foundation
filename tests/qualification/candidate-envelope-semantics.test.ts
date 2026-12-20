@@ -4,7 +4,7 @@ import { contributions } from "../fixtures/packaged-artifact/review-declarations
 import { admitQueue, publishFinding, review } from "../fixtures/packaged-artifact/review-author.ts";
 import { quotaSettings, reviewSettings, type QuotaPlugin, type QuotaSettings, type ReviewPlugin, type ReviewSettings } from "../fixtures/packaged-artifact/review-contract.ts";
 import { checkReviewContract, ReviewContractCaseError } from "../fixtures/packaged-artifact/review-conformance.ts";
-import { qualifyCandidate, type CandidateEnvelope, type FixturePoint } from "./candidate-envelope-v2.ts";
+import { qualifyCandidate, type CandidateEnvelope, type FixturePoint } from "./candidate-envelope.ts";
 
 type Payload = ReviewSettings | QuotaSettings;
 const points: readonly FixturePoint<Payload>[] = [

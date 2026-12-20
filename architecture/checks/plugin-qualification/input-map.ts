@@ -26,6 +26,34 @@ const registryFiles = new Set(
     "ghcr-registry", "remote-registry", "registry.qualification"]
     .map(name => "tests/qualification/artifact/" + name + ".ts"),
 );
+// Exact maintained title-rule TEST execution inputs. These select the finite native
+// campaign; this classification makes no production runtime or isolation claim.
+const titleNativeFiles = new Set([
+  "tests/title-host-policy.test.ts",
+  "tests/title-runtime-memory-evidence.test.ts",
+  "tests/qualification/artifact/title-provider-removal.ts",
+  "fixtures/composed-review-consumer/qualification/title-provider-removal.ts",
+  "fixtures/composed-review-consumer/qualification/title-provider-removal-composition.ts",
+  "fixtures/composed-review-consumer/chain-review-controls.ts",
+  "tests/qualification/title-runtime.ts",
+  "tests/qualification/artifact/title-runtime-memory-evidence.ts",
+  "tests/qualification/artifact/title-authoring-cli.ts",
+  "tests/qualification/artifact/title-authoring-qualification.ts",
+  "tests/qualification/artifact/authoring-actions.ts",
+  "tests/qualification/artifact/authoring-actions.test.ts",
+  "tests/qualification/artifact/chain-wasm-qualification.ts",
+  "tests/fixtures/packaged-artifact/title-rule-wasm-source.ts",
+  "tests/fixtures/packaged-artifact/title-rule-contract.ts",
+  "tests/fixtures/packaged-artifact/title-test-runtime-adapter.ts",
+  "tests/fixtures/packaged-artifact/title-author-starter.wat",
+  "tests/fixtures/packaged-artifact/title-chain-inputs.ts",
+  "tests/fixtures/packaged-artifact/title-authoring-session.ts",
+  "fixtures/composed-review-consumer/chain-wasm-source.ts",
+  "fixtures/composed-review-consumer/chain-wasm-composition.ts",
+  "fixtures/composed-review-consumer/chain-wasm-conformance.ts",
+  "fixtures/composed-review-consumer/chain-wasm-consumer.ts",
+  "fixtures/composed-review-consumer/qualification/title-chain-consumer.ts",
+]);
 const within = (path: string, root: string): boolean => path === root || path.startsWith(root + "/");
 
 /** Consumer-owned affected-input map, loaded only from the trusted base. */
@@ -33,7 +61,8 @@ export function affectedProfiles(path: string): readonly Profile[] {
   // Native fixture inputs also belong to the mandatory package producer. In
   // this separate Plugin matrix they retain their actual native execution owner;
   // the complete fixture (including README) remains selected and source-bound.
-  if (within(path, "fixtures/extism-native-profile")) return ["native"];
+  if (within(path, "fixtures/extism-native-profile") || within(path, "fixtures/extism-title-profile") ||
+      titleNativeFiles.has(path)) return ["native"];
   if (sharedFiles.has(path) || sharedRoots.some(root => within(path, root))) return profiles;
   if (within(path, "tests/fixtures/packaged-artifact/electron") ||
       path === "tests/qualification/artifact/electron-host.ts") return ["desktop"];

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "scope": "bounded failed v2 qualification history; no inferred root cause",
+  "sourceRevision": "ab89fcf5afa7bdc59468983a725c3aafc6a8274b",
+  "sourceLogSha256": "6a987d4883461aebdc24624886780b7bc31eaea72fa77f5ac081e6e2bba3fe6a",
+  "watchSha256": "f294e3fb483084d1cec44166a575ff3bb01bd8b2f505ae9e1d0d4c0d1cdf51b8",
+  "observedJobs": [
+    {
+      "name": "package-conformance",
+      "status": "fail",
+      "duration": "4m47s",
+      "url": "https://github.com/agent-teams-ai/extension-foundation/actions/runs/50645026484/job/156273572991"
+    },
+    {
+      "name": "package-conformance",
+      "status": "fail",
+      "duration": "4m42s",
+      "url": "https://github.com/agent-teams-ai/extension-foundation/actions/runs/50645032578/job/156273591940"
+    },
+    {
+      "name": "plugin-native",
+      "status": "pass",
+      "duration": "6m0s",
+      "url": "https://github.com/agent-teams-ai/extension-foundation/actions/runs/50645032616/job/156273814569"
+    },
+    {
+      "name": "plugin-native",
+      "status": "pass",
+      "duration": "5m46s",
+      "url": "https://github.com/agent-teams-ai/extension-foundation/actions/runs/50645026458/job/156273849645"
+    }
+  ],
+  "assertionExcerpt": [
+    {
+      "line": 33,
+      "text": "package-conformance\tQualify source-bound title runtime for this joined artifact campaign\t2026-12-20T15:43:16.8684134Z AssertionError [ERR_ASSERTION]: Memory refusal requires an observed container OOM event"
+    },
+    {
+      "line": 34,
+      "text": "package-conformance\tQualify source-bound title runtime for this joined artifact campaign\t2026-12-20T15:43:16.8684843Z     at requireContainerOom (file:///home/runner/work/extension-foundation/extension-foundation/tests/qualification/artifact/title-runtime-memory-evidence.ts:31:10)"
+    },
+    {
+      "line": 47,
+      "text": "package-conformance\tQualify source-bound title runtime for this joined artifact campaign\t2026-12-20T15:43:16.9102581Z ##[error]Process completed with exit code 1."
+    }
+  ],
+  "failedJobArtifacts": {
+    "count": 0,
+    "observation": "integration owner checked both failed package jobs; no detailed event observation retained"
+  },
+  "exactEventFailureCause": "unknown",
+  "replacement": "RUN v3 mandatory local kernel counters; events diagnostic only; new CI pending",
+  "source19FunctionalCampaign": "unchanged successful historical evidence"
+}

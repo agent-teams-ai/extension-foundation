@@ -1,0 +1,387 @@
+{
+  "schemaVersion": 1,
+  "scope": "Historical authenticated Source26 producer and collector success for the exact retained snapshot. This is not admission for subsequent Round2 source changes. No admission-candidate application, normal online admission or final PR completion is asserted.",
+  "sourceRevision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+  "repository": "agent-teams-ai/extension-foundation",
+  "repositoryId": 1333298097,
+  "runId": 50664933253,
+  "runAttempt": 1,
+  "producerJobId": 156335841796,
+  "collectorJobId": 156343058411,
+  "producerConclusion": "success",
+  "collectorConclusion": "success",
+  "sourceInputsCount": 485,
+  "sourceInputsSha256": "sha256:6d02a9b1de9544797e41240c086d0060262bdbae0743547977414414b25c641b",
+  "workflowSha256": "sha256:9e89a613141dac248fa6f74e767bf54acb0a631792cfd386603cad60104b469d",
+  "archive": {
+    "path": "docs/research/evidence/title-test-source26-ci-20261220.tar.gz",
+    "bytes": 21943,
+    "sha256": "832b0640f41579c1dfc74e0b6c92531ecbd04d777b50a867c436629b926fb1ca",
+    "members": [
+      {
+        "path": "api/artifacts.json",
+        "bytes": 799,
+        "sha256": "1be9d98d63eecdeed396a71b45c372fec971bf29fe7c23b58398816e027a6b27"
+      },
+      {
+        "path": "api/collector.json",
+        "bytes": 2308,
+        "sha256": "f259ebda070b2ae07a5d429c99972a4c33bf8459bf21544686169a52994f6942"
+      },
+      {
+        "path": "api/producer.json",
+        "bytes": 8087,
+        "sha256": "5a8e7f91bdc8e7a89df9475d30db88ecaf38fae32cdf1637a818b8b72b8d17c2"
+      },
+      {
+        "path": "api/run.json",
+        "bytes": 14475,
+        "sha256": "cc53424a6e175b5149299262952e1576c59b0a226329fa07fba3390fba55630c"
+      },
+      {
+        "path": "api/workflow.json",
+        "bytes": 22938,
+        "sha256": "bf154abcc53004f48f12dfba200cbc0c6f33958e755e340e8397e65f75afb33f"
+      },
+      {
+        "path": "logs/collector.raw",
+        "bytes": 5303,
+        "sha256": "97d8cb31308656b3d05ca8df1e38d2af33876fee573c833ac6bc1cd046703571"
+      },
+      {
+        "path": "logs/proof-artifact-planner.raw",
+        "bytes": 2416,
+        "sha256": "dfffc6a9ffc79d9d2c6f0b0a6e27c1ec8d5cba56f2436708b092e2eafd32f859"
+      },
+      {
+        "path": "logs/proof-catalog.raw",
+        "bytes": 2358,
+        "sha256": "71fc1860516bb2f89e6af9b73b26af7bb826888492c542ec9cbedb2f5c2c6dc8"
+      },
+      {
+        "path": "logs/proof-core.raw",
+        "bytes": 2340,
+        "sha256": "926d54737a271c45dff4337a031e9883aeecfe2fdc6d14cc4801d6cbb7112696"
+      },
+      {
+        "path": "logs/proof-node-artifact.raw",
+        "bytes": 2391,
+        "sha256": "98ad7d44b35c7989b5db47af0059a741f388fc68b72653589c1a9a628b74b5a9"
+      },
+      {
+        "path": "logs/proof-node-catalog.raw",
+        "bytes": 2383,
+        "sha256": "ffe5164fe2e23def3f63e0538176426cd4033faae1a69f35d0846244989d093b"
+      },
+      {
+        "path": "reports/signed-wasm-assets-node24.json",
+        "bytes": 8483,
+        "sha256": "a129b6a293fd5ffc8a716c02e48d8530ccd5596a0e2021df8bcedb5e866cf460"
+      },
+      {
+        "path": "reports/signed-wasm-assets-node26.json",
+        "bytes": 8483,
+        "sha256": "231c781cb8453a99062e88c86a7ed5bd7277912005dac369d734e31e630dc0c1"
+      },
+      {
+        "path": "runtime/receipt.json",
+        "bytes": 10389,
+        "sha256": "e947eb3da3a97e9c1d880f999cad82de1db82d6474994578d4065bf6bf403c7b"
+      }
+    ]
+  },
+  "providerCoordinates": {
+    "run": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/runs/50664933253/attempts/1",
+    "producer": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156335841796",
+    "collector": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156343058411",
+    "workflowMember": "api/workflow.json",
+    "artifactInventoryMember": "api/artifacts.json",
+    "artifactId": 17382651597,
+    "artifactName": "qualified-extension-packages",
+    "providerReportedArtifactDigest": "sha256:8748bb4f75ebe24f63eea24f35c4b104e794415955ac1f780b65461f723f5f27"
+  },
+  "proofs": [
+    {
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156335841796/steps/26/logs#sha256=926d54737a271c45dff4337a031e9883aeecfe2fdc6d14cc4801d6cbb7112696",
+      "source_revision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+      "proof": {
+        "schemaVersion": 1,
+        "packageId": "extension.core",
+        "repositoryId": 1333298097,
+        "sourceRevision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+        "runId": 50664933253,
+        "runAttempt": 1,
+        "consumerId": "qualification.headline-and-quota",
+        "implementationId": "extension.core.contributions",
+        "conformanceVersion": "0.1.0",
+        "conformanceSha256": "sha256:71c04590e6dbaf12956556f8d78465488a343013293c693343581c94303d3e55",
+        "sourceInputsSha256": "sha256:6d02a9b1de9544797e41240c086d0060262bdbae0743547977414414b25c641b",
+        "artifactName": "extension-foundation-core-0.1.0.tgz",
+        "artifactSha256": "sha256:92e2f1317955e05b12471e6f7a24b258a525c22f20662f69ae8a39e1c77ca06e"
+      },
+      "step": 26,
+      "rawLogMember": "logs/proof-core.raw"
+    },
+    {
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156335841796/steps/27/logs#sha256=98ad7d44b35c7989b5db47af0059a741f388fc68b72653589c1a9a628b74b5a9",
+      "source_revision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+      "proof": {
+        "schemaVersion": 1,
+        "packageId": "extension.node-artifact",
+        "repositoryId": 1333298097,
+        "sourceRevision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+        "runId": 50664933253,
+        "runAttempt": 1,
+        "consumerId": "qualification.signed-artifact-host",
+        "implementationId": "extension.node-artifact.verified-artifact",
+        "conformanceVersion": "0.1.0",
+        "conformanceSha256": "sha256:bf3779734656b486d8364d71bab8326e3357a747128349c38c9c11435d5706a8",
+        "sourceInputsSha256": "sha256:6d02a9b1de9544797e41240c086d0060262bdbae0743547977414414b25c641b",
+        "artifactName": "extension-foundation-node-artifact-0.1.0.tgz",
+        "artifactSha256": "sha256:f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4"
+      },
+      "step": 27,
+      "rawLogMember": "logs/proof-node-artifact.raw"
+    },
+    {
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156335841796/steps/28/logs#sha256=71fc1860516bb2f89e6af9b73b26af7bb826888492c542ec9cbedb2f5c2c6dc8",
+      "source_revision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+      "proof": {
+        "schemaVersion": 1,
+        "packageId": "extension.catalog",
+        "repositoryId": 1333298097,
+        "sourceRevision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+        "runId": 50664933253,
+        "runAttempt": 1,
+        "consumerId": "qualification.portable-catalog",
+        "implementationId": "extension.catalog.catalog-resolution",
+        "conformanceVersion": "0.1.0",
+        "conformanceSha256": "sha256:c6c999e702c5e27b69e5ff9f4899742de27c3aef0179ce6add1d2f8289f75d6c",
+        "sourceInputsSha256": "sha256:6d02a9b1de9544797e41240c086d0060262bdbae0743547977414414b25c641b",
+        "artifactName": "extension-foundation-catalog-0.1.0.tgz",
+        "artifactSha256": "sha256:b3c8a656679ffaa51fb436e4c0b3eb5ff194a1d9c5e8b7883dfee017e821e5b4"
+      },
+      "step": 28,
+      "rawLogMember": "logs/proof-catalog.raw"
+    },
+    {
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156335841796/steps/29/logs#sha256=ffe5164fe2e23def3f63e0538176426cd4033faae1a69f35d0846244989d093b",
+      "source_revision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+      "proof": {
+        "schemaVersion": 1,
+        "packageId": "extension.node-catalog",
+        "repositoryId": 1333298097,
+        "sourceRevision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+        "runId": 50664933253,
+        "runAttempt": 1,
+        "consumerId": "qualification.strict-tuf-catalog",
+        "implementationId": "extension.node-catalog.verified-catalog",
+        "conformanceVersion": "0.1.0",
+        "conformanceSha256": "sha256:fed7f48b8f5a46e1686cfd5ce317bbafd9b7719d51f7f0316afc7fa8eed174a1",
+        "sourceInputsSha256": "sha256:6d02a9b1de9544797e41240c086d0060262bdbae0743547977414414b25c641b",
+        "artifactName": "extension-foundation-node-catalog-0.1.0.tgz",
+        "artifactSha256": "sha256:001f57755fc89279847bf5a0f9748551336995d1b652cc8277fffe735a796720"
+      },
+      "step": 29,
+      "rawLogMember": "logs/proof-node-catalog.raw"
+    },
+    {
+      "evidence_reference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156335841796/steps/30/logs#sha256=dfffc6a9ffc79d9d2c6f0b0a6e27c1ec8d5cba56f2436708b092e2eafd32f859",
+      "source_revision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+      "proof": {
+        "schemaVersion": 1,
+        "packageId": "extension.artifact-planner",
+        "repositoryId": 1333298097,
+        "sourceRevision": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+        "runId": 50664933253,
+        "runAttempt": 1,
+        "consumerId": "qualification.node-chromium-artifact-planner",
+        "implementationId": "extension.artifact-planner.artifact-planning",
+        "conformanceVersion": "0.1.0",
+        "conformanceSha256": "sha256:a3eba93de6fe2d887c8c06d4f38ef634ff5e884d38d0ad547c1c1e4200662616",
+        "sourceInputsSha256": "sha256:6d02a9b1de9544797e41240c086d0060262bdbae0743547977414414b25c641b",
+        "artifactName": "extension-foundation-artifact-planner-0.1.0.tgz",
+        "artifactSha256": "sha256:08570ee0d48174861a72fa656185c47f1cb8edd791f5f4c31616a4b87f9d133d"
+      },
+      "step": 30,
+      "rawLogMember": "logs/proof-artifact-planner.raw"
+    }
+  ],
+  "collector": {
+    "member": "logs/collector.raw",
+    "step": 4,
+    "rawSha256": "sha256:97d8cb31308656b3d05ca8df1e38d2af33876fee573c833ac6bc1cd046703571",
+    "rows": 5,
+    "check": "The established collector reproduces all five actual rows from the original successful proof-step logs. Original BOM, timestamps and ANSI bytes are preserved."
+  },
+  "ciPackages": [
+    {
+      "packageId": "extension.core",
+      "artifactName": "extension-foundation-core-0.1.0.tgz",
+      "sha256": "sha256:92e2f1317955e05b12471e6f7a24b258a525c22f20662f69ae8a39e1c77ca06e"
+    },
+    {
+      "packageId": "extension.node-artifact",
+      "artifactName": "extension-foundation-node-artifact-0.1.0.tgz",
+      "sha256": "sha256:f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4"
+    },
+    {
+      "packageId": "extension.catalog",
+      "artifactName": "extension-foundation-catalog-0.1.0.tgz",
+      "sha256": "sha256:b3c8a656679ffaa51fb436e4c0b3eb5ff194a1d9c5e8b7883dfee017e821e5b4"
+    },
+    {
+      "packageId": "extension.node-catalog",
+      "artifactName": "extension-foundation-node-catalog-0.1.0.tgz",
+      "sha256": "sha256:001f57755fc89279847bf5a0f9748551336995d1b652cc8277fffe735a796720"
+    },
+    {
+      "packageId": "extension.artifact-planner",
+      "artifactName": "extension-foundation-artifact-planner-0.1.0.tgz",
+      "sha256": "sha256:08570ee0d48174861a72fa656185c47f1cb8edd791f5f4c31616a4b87f9d133d"
+    }
+  ],
+  "sameCiArchives": {
+    "step": 25,
+    "name": "Require identical tested artifacts across runtimes",
+    "conclusion": "success",
+    "producerMember": "api/producer.json",
+    "runtimes": [
+      "Node26",
+      "Node24"
+    ],
+    "scope": "Node 26 and Node 24 tested the same five CI SDK archives, including planner 08570. This does not assert bit equivalence with the separate manual planner 969 build."
+  },
+  "nativeCi": {
+    "receiptSha256": "sha256:e947eb3da3a97e9c1d880f999cad82de1db82d6474994578d4065bf6bf403c7b",
+    "imageId": "sha256:f7f43ca77597c3bb66981740eb150dd79f59302137741f1ef666df2f780eb85b",
+    "sourceDigest": "sha256:ab58771d4db83350533319570a9f0c82ff0b63f0d827ccdeaf58a518723cb79a",
+    "adapterDigest": "sha256:7c5f6d7a0af849e300c97d029803c9f7a311e15973d63f7ea7ae84314b3804a5",
+    "harnessSources": [
+      {
+        "path": "tests/qualification/title-runtime.ts",
+        "digest": "sha256:f72b82f023fff5e5d927f188484ad7c3114211cc009665dc4c6881630081ec0f"
+      },
+      {
+        "path": "tests/qualification/artifact/title-runtime-memory-evidence.ts",
+        "digest": "sha256:36fe97d50218222c450354c1d12d9a410d6a1b211c18ff3440658ccdf4ea5b38"
+      }
+    ],
+    "receiptMember": "runtime/receipt.json",
+    "nativeBindingsVerifiedAgainstSnapshot": 13,
+    "harnessBindingsVerifiedAgainstSnapshot": 2,
+    "snapshotSource": "0f51ff507e4efdd5180c874a6b2985b850791dd0",
+    "scope": "This actual Source26 CI image and receipt belong to their own job. Exact native and harness bindings were checked against immutable Source26 Git blobs, not a later working tree. Title RUN is Node26 evidence only; no Title profile qualification on Node24 or transfer of an image across runners is claimed."
+  },
+  "signedWasmAssets": [
+    {
+      "runtime": "node26",
+      "member": "reports/signed-wasm-assets-node26.json",
+      "sha256": "sha256:231c781cb8453a99062e88c86a7ed5bd7277912005dac369d734e31e630dc0c1",
+      "archiveDigest": "sha256:f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4",
+      "signedAssetCapture": {
+        "artifactDigest": "sha256:a533311f26b32fc9f89a9eeb08b05446ccf49489f8d08d36327536fe56e0529f",
+        "captureProfile": "wasm-module-assets-v1",
+        "moduleDigest": "sha256:1a9a57ffaa33263ba9013cdf8d6e7e68c19050dfeca546dacdc6f4701680084b",
+        "files": [
+          {
+            "path": "entry.wasm",
+            "digest": "sha256:1a9a57ffaa33263ba9013cdf8d6e7e68c19050dfeca546dacdc6f4701680084b",
+            "size": 356,
+            "kind": "module"
+          },
+          {
+            "path": "data/release.json",
+            "digest": "sha256:30c13a92582e78571095ac9a216aa656c73eff9ffa066425831a1fe5f6eb9d26",
+            "size": 50,
+            "kind": "asset"
+          },
+          {
+            "path": "data/contributions.json",
+            "digest": "sha256:08a4a5306136ba66e810435005b9a5a36dc2127a67e52a3a4e029c990003c949",
+            "size": 38,
+            "kind": "asset"
+          }
+        ],
+        "detachedAssets": 2,
+        "stagingEmpty": true
+      }
+    },
+    {
+      "runtime": "node24",
+      "member": "reports/signed-wasm-assets-node24.json",
+      "sha256": "sha256:a129b6a293fd5ffc8a716c02e48d8530ccd5596a0e2021df8bcedb5e866cf460",
+      "archiveDigest": "sha256:f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4",
+      "signedAssetCapture": {
+        "artifactDigest": "sha256:910f31ed55ac3c59e36d4647cc1143a50af67a56d0b3b3ddc234d7192d069747",
+        "captureProfile": "wasm-module-assets-v1",
+        "moduleDigest": "sha256:1a9a57ffaa33263ba9013cdf8d6e7e68c19050dfeca546dacdc6f4701680084b",
+        "files": [
+          {
+            "path": "entry.wasm",
+            "digest": "sha256:1a9a57ffaa33263ba9013cdf8d6e7e68c19050dfeca546dacdc6f4701680084b",
+            "size": 356,
+            "kind": "module"
+          },
+          {
+            "path": "data/release.json",
+            "digest": "sha256:30c13a92582e78571095ac9a216aa656c73eff9ffa066425831a1fe5f6eb9d26",
+            "size": 50,
+            "kind": "asset"
+          },
+          {
+            "path": "data/contributions.json",
+            "digest": "sha256:08a4a5306136ba66e810435005b9a5a36dc2127a67e52a3a4e029c990003c949",
+            "size": 38,
+            "kind": "asset"
+          }
+        ],
+        "detachedAssets": 2,
+        "stagingEmpty": true
+      }
+    }
+  ],
+  "implementationAndArchiveComparison": {
+    "source26StaticIndex": "docs/research/evidence/title-test-source26-static-correction-20261220.index.json",
+    "source26StaticIndexSha256": "ff62a27288a8fc1a95343e09ff4f67dcc4e62c20f761c9984e32005d5753d5da",
+    "source25CiIndex": "docs/research/evidence/title-test-source25-ci-20261220.index.json",
+    "source25CiIndexSha256": "4cf75389a12a82a187dc005902f0a81975fcc45fd9ce47f1f5b85793686e8e93",
+    "allFiveCiSdkArchiveBytesMatchSource25": true,
+    "scope": "The Source26 correction changes one negative-test input row; SDK, Host and native implementation sources are unchanged from Source25. Actual downloaded Source26 SDK archive hashes match all five Source25 CI identities. This does not relabel Source25 manual or CI observations as Source26 runs. No new manual VM campaign was launched."
+  },
+  "admissionScope": "This record asserts only producer and collector success for the retained historical Source26 snapshot. It asserts no candidate application or qualification for later reviewed source changes; those require fresh source-bound evidence and normal online verification.",
+  "checks": [
+    "Exact repository, run, attempt, source and successful producer/collector identities",
+    "Established proof decoder and collector agree with all five original collector rows",
+    "Actual downloaded SDK archive bytes match all five proof hashes and compare byte-for-byte equal with all five Source25 CI archive files.",
+    "Workflow API content decodes to the reviewed workflow digest",
+    "Thirteen native and two harness bindings match immutable Source26 Git sources",
+    "Both actual signed Wasm asset reports bind the final Node artifact archive f37, a 356-byte module, two detached assets and empty staging"
+  ],
+  "credentialInspection": {
+    "scope": "Known unmasked credential recognizer only. Masked variable markers are counted separately; this is not a claim that no credential-related words occur or an exhaustive guarantee for all secret formats.",
+    "unmaskedRecognizerRegex": "-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|Authorization: Bearer [A-Za-z0-9_./+-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}",
+    "unmaskedRecognizerMatches": 0,
+    "literalGithubTokenMarkers": 1,
+    "maskedGithubTokenValueMarkers": 1,
+    "markerMembers": [
+      {
+        "member": "logs/collector.raw",
+        "literalVariableMarkers": 1,
+        "maskedValueMarkers": 1
+      }
+    ],
+    "rawProviderBytesUnchanged": true
+  },
+  "retentionScope": {
+    "regularMembers": 14,
+    "links": 0,
+    "sdkArchivePayloads": 0,
+    "privateKitPayloads": 0,
+    "privateRuntimeConfigPayloads": 0,
+    "artifactDownloadsLaunched": 0,
+    "runtimeCampaignsLaunched": 0,
+    "onlineAdmissionClaim": false,
+    "candidateAppliedClaim": false
+  }
+}

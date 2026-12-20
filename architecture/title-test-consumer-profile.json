@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "classification": "TEST-only",
+  "owner": "architecture",
+  "standard": {
+    "repository": "agent-teams-ai/get-modular",
+    "revision": "276c5d68330c85a8217bea8ed3b2565c5915d5cc",
+    "path": "docs/architecture/common-assembly.md",
+    "anchor": "consumer-module-standard",
+    "sha256": "c54d74ee921f892c0982c7551402e4dcc9b17b5ec10e0d8e5ea191b8756df7e3"
+  },
+  "evidence": {
+    "path": "docs/research/evidence/cms-review-20261220.tar.gz",
+    "sha256": "5f2386303fb5487b62a706481d9db3d43bb8ad51f49e202288e5746d0d13958a"
+  },
+  "profileDocument": "docs/architecture/feature-module-standard-profile.md",
+  "profiles": [
+    "test/wasm-title-external",
+    "test/wasm-title-with-builtin",
+    "test/wasm-title-builtin",
+    "test/provider-removal-required",
+    "test/provider-removal-optional-present",
+    "test/provider-removal-optional-absent",
+    "test/provider-removal-neighbor"
+  ],
+  "scope": {
+    "composition": "fixtures/composed-review-consumer/chain-wasm-composition.ts",
+    "conformance": "fixtures/composed-review-consumer/chain-wasm-conformance.ts",
+    "test": "fixtures/composed-review-consumer/qualification/title-cms.test.ts",
+    "providerRemovalComposition": "fixtures/composed-review-consumer/qualification/title-provider-removal-composition.ts",
+    "providerRemovalConformance": "fixtures/composed-review-consumer/qualification/title-provider-removal-conformance.ts",
+    "providerRemovalHost": "fixtures/composed-review-consumer/qualification/title-provider-removal.ts"
+  },
+  "layout": "flat-TEST-composition-and-test-mapping-no-production-exemption",
+  "runtimeQualification": "separate-native-artifact-packed-campaign",
+  "cohort": {
+    "@get-modular/core": "0.8.0",
+    "@get-modular/assembly": "0.8.0",
+    "@get-modular/conformance": "0.5.3",
+    "@get-modular/resources": "0.2.3"
+  },
+  "enforcement": "qualification:title-cms:check",
+  "enforcementConfiguration": {
+    "path": "tsconfig.title-cms.json",
+    "sha256": "0eb8ccf4d142bf172b935d251fb7e3328fa61773ba0dd624a3b581db34818b99"
+  }
+}

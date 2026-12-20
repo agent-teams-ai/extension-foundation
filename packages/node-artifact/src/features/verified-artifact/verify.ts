@@ -4,12 +4,12 @@ import { arch, platform } from "node:process";
 import { init, parse } from "es-module-lexer";
 import {
   ArtifactError, type ArtifactIdentityFacts, type ArtifactRequest,
-  type NodeArtifactOptions, type NodeArtifactVerifier, type VerifiedArtifactFacts, type WasmArtifactVerifier,
+  type NodeArtifactOptions, type NodeArtifactVerifier, type VerifiedArtifactFacts, type WasmArtifactOptions, type WasmArtifactVerifier,
 } from "./contracts.ts";
 import { decodeManifest, inspectManifest, isDigest, limits, validIdentifier, type ExecutableProfile } from "./manifest.ts";
 import { command, inspectExecutable, sha256 } from "./native.ts";
 import { assertStagingEntries, captureStaged, stageFile, withStaging } from "./staging.ts";
-import { createVerifiedArtifact } from "./evaluate.ts";
+import { createVerifiedArtifact, readCapturedAsset } from "./evaluate.ts";
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -47,7 +47,7 @@ function snapshotRequest(input: ArtifactRequest, profile: ExecutableProfile): Ar
   const expected = request.expected;
   if (![expected.target, expected.scope, expected.contract, expected.loader, request.trustedPublisher.id].every(validIdentifier)
       || !Number.isSafeInteger(expected.revision) || expected.revision < 1
-      || expected.target !== (profile === "wasm-module-v1" ? "wasm32/extism-v1" : `node/${platform}/${arch}`)
+      || expected.target !== (profile !== "self-contained-esm-v1" ? "wasm32/extism-v1" : `node/${platform}/${arch}`)
       || !isDigest(request.trustedPublisher.keyDigest)
       || typeof request.trustedPublisher.publicKeyPem !== "string" || request.trustedPublisher.publicKeyPem.length > 32 * 1024
       || request.signatureBundle.length === 0 || request.signatureBundle.length > limits.bundle) {
@@ -86,7 +86,7 @@ interface CapturedClosure {
   readonly moduleBytes: Uint8Array;
 }
 
-/** Two fixed internal profiles reuse the same trust and owned staging operation. */
+/** Fixed capture profiles reuse the same trust and owned staging operation. */
 function createCapture(input: NodeArtifactOptions, profile: ExecutableProfile) {
   if (!isObjectRecord(input) || !isObjectRecord(input.tools)
       || !isObjectRecord(input.tools.oras) || !isObjectRecord(input.tools.cosign)
@@ -189,13 +189,18 @@ export function createNodeArtifactVerifier(input: NodeArtifactOptions): NodeArti
   } });
 }
 
-export function createWasmArtifactVerifier(input: NodeArtifactOptions): WasmArtifactVerifier {
-  const capture = createCapture(input, "wasm-module-v1");
+export function createWasmArtifactVerifier(input: WasmArtifactOptions): WasmArtifactVerifier {
+  if (!isObjectRecord(input) || (input.captureProfile !== undefined && input.captureProfile !== "wasm-module-v1" && input.captureProfile !== "wasm-module-assets-v1")) {
+    throw new ArtifactError("artifact.input", "Unsupported Wasm capture profile");
+  }
+  const captureProfile = input.captureProfile ?? "wasm-module-v1";
+  const capture = createCapture(input, captureProfile);
   return Object.freeze({ verify: async (request: ArtifactRequest) => {
     const captured = await capture(request);
     return Object.freeze({
-      facts: Object.freeze({ ...captured.facts, executableProfile: "wasm-module-v1" as const }),
+      facts: Object.freeze({ ...captured.facts, executableProfile: "wasm-module-v1" as const, captureProfile }),
       copyModule: () => Uint8Array.from(captured.moduleBytes),
+      readAsset: (path: string) => readCapturedAsset(captured.assets, path),
     });
   } });
 }

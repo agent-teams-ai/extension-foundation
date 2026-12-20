@@ -1,0 +1,53 @@
+{
+  "status": "failed",
+  "runtime": "v24.22.3",
+  "pnpm": "11.20.0",
+  "sourceHead": "1ddb5d1b4808fef462b8efaa8f512f42092102ce",
+  "titleProfileEnabled": false,
+  "failure": {
+    "kind": "test-timeout",
+    "timeoutMs": 300000,
+    "cancelled": 1,
+    "skipped": 0
+  },
+  "commands": [
+    {
+      "command": "node tests/qualification/catalog/packed.qualification.ts",
+      "status": "passed",
+      "exitCode": 0,
+      "log": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/logs/catalog.log",
+      "logDigest": "b88eb48b3aac1d6559596cc16b145a64e9277f914b27880df1e65f2be13f6861"
+    },
+    {
+      "command": "node fixtures/pubgrub-wasm-spike/ts/qualify.ts --node-only",
+      "status": "passed",
+      "exitCode": 0,
+      "log": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/logs/planner.log",
+      "logDigest": "5d0908efa68ecad6128af118b8afd01ec806e471b38256b744d106fb9db25c52"
+    },
+    {
+      "command": "node --test packages/node-artifact/qualification/native-process.qualification.ts packages/node-artifact/qualification/staging.qualification.ts",
+      "status": "passed",
+      "exitCode": 0,
+      "log": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/logs/native-process.log",
+      "logDigest": "ed8a2cbc4e5befaad33ec0eb3a82f44719a2a8db83fcf0e59827562905dc9427"
+    },
+    {
+      "command": "node tests/qualification/artifact/packed.qualification.ts",
+      "status": "failed-timeout",
+      "exitCode": 1,
+      "log": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/logs/artifact.log",
+      "logDigest": "96f98bae14108cb2beabc2f8be455d77b8f45204bc33be3b486434ac196a39bf"
+    }
+  ],
+  "wasm": {
+    "command": "node tests/qualification/artifact/wasm.qualification.ts",
+    "status": "passed",
+    "exitCode": 0,
+    "log": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/logs/wasm.log",
+    "logDigest": "20669b4f8f706bdf5bb40111dbd4fd8704325250cf96c3cc4452e47c163f2767",
+    "journey": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/artifacts-node24/wasm-native-journey.json"
+  },
+  "inputReceiptDigest": "68a394c7a5d1127208d00857077804ddaa8ec9ed0980d0ba2202955f7ea6433a",
+  "originalFailureReceiptDigest": "e734b01c6b1d557e2dcf53975afde4dd99920b3f08340f009191ee327293f943"
+}

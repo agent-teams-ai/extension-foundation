@@ -1,0 +1,27 @@
+{
+  "manualArchive": "d2184b9c0627fb507111b732a6e33d54f1d9439186dcb3500fdbdce79b692135",
+  "hostedArchive": "603dd3f1d2d1b2bd067de6fab6161ea104949cab8b45eea20645f566420dc893",
+  "members": 30,
+  "sameMemberRoster": true,
+  "changedMembers": [
+    "package/dist/solver.wasm"
+  ],
+  "manualWasmBytes": 247507,
+  "hostedWasmBytes": 246771,
+  "manualCargoPrefixBytes": 65,
+  "hostedCargoPrefixBytes": 19,
+  "manualPathCount": 16,
+  "hostedPathCount": 16,
+  "orderedPathSuffixesEqual": true,
+  "observedSizeDifference": 736,
+  "pathStringSizeDifference": 736,
+  "sameAllOtherTarMetadata": true,
+  "solverTarSizeDiffers": true,
+  "solverTarHeaderChecksumDiffers": true,
+  "cargoSourcePathCount": 16,
+  "pubgrubSourcePathCount": 7,
+  "registryCrateSourcePathCount": 9,
+  "manualWasmSha256": "515140aef097097213b1e6ecb44913945fec464218cda9221a5a008ca55bba96",
+  "hostedWasmSha256": "3eaf4fe5600fbc504d258c14835df404a840b4af71ecb60e6b9174691392d5bf",
+  "disposition": "Independent review GO: bind admission to authentic tested CI archive; retain manual archive as distinct qualified evidence. Path-string inspection is not a proof of binary equivalence."
+}

@@ -1,0 +1,42 @@
+{
+  "profile": "TEST/title-evidence-whitelist-v1",
+  "archive": {
+    "file": "title-test-controls-snapshot15-20261220.tar.gz",
+    "sha256": "cb35ed23cc206fb95e78148a98f38bff7231b5f15044c402ee2d1555e2ea4bd3",
+    "members": 4
+  },
+  "sourceManifest": {
+    "file": "title-test-controls-snapshot15-20261220.manifest.json",
+    "sha256": "9be7f74aa7eb4b36e48bc9b3e5697b369040097f107f6bdf79fb3afdf3fd68af"
+  },
+  "members": [
+    {
+      "path": "artifacts-snapshot15/title-r6-cleanup-restart.json",
+      "bytes": 2423,
+      "sha256": "71d5b86a75e1020926bbbeed9b3f7320438a2be005158151794d53609642eb4c"
+    },
+    {
+      "path": "artifacts-snapshot15/title-recent-history.json",
+      "bytes": 208188,
+      "sha256": "47a32e238de2a33c24efc36ee7dbc6a048f3862dc72fa98d176022b0386df6ee"
+    },
+    {
+      "path": "ef-artifact-consumer-BmMDjl/isolated-title-journey.json",
+      "bytes": 7138,
+      "sha256": "0aaec7d7480b68bca77481861d9251b102d9de493828f39836192b208456a57b"
+    },
+    {
+      "path": "logs/artifact-packed-snapshot15-title.log",
+      "bytes": 48096,
+      "sha256": "59da7e41eb8e4082acec400943300c0c482044bbeac7393dee51df68a9ff4dbc"
+    }
+  ],
+  "campaignOutcome": "partial-failure-at-C6-after-recovery-and-owner-controls; newer-KIT-D1-D9-not-reached",
+  "excluded": [
+    "private configuration",
+    "raw kits",
+    "capability files",
+    "nonce and authorization values"
+  ],
+  "inspection": "JSON parsed and credential-bearing names/private-key/Bearer patterns checked before retention."
+}

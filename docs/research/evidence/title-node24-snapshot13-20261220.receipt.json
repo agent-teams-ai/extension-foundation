@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "runtime": "v24.22.3",
+  "producerRuntime": "v26.12.1",
+  "pnpm": "11.20.0",
+  "sourceHead": "1ddb5d1b4808fef462b8efaa8f512f42092102ce",
+  "titleProfileEnabled": false,
+  "titleDisposition": "Established Node24 route does not request the separately qualified Title TEST profile",
+  "plannerBrowserDisposition": "Explicit --node-only as established Node24 route",
+  "engineWaiver": false,
+  "producerRebuild": false,
+  "commands": [
+    {
+      "name": "catalog",
+      "command": "node tests/qualification/catalog/packed.qualification.ts",
+      "status": "passed",
+      "exitCode": 0,
+      "log": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/logs/catalog.log",
+      "logDigest": "b88eb48b3aac1d6559596cc16b145a64e9277f914b27880df1e65f2be13f6861"
+    },
+    {
+      "name": "planner",
+      "command": "node fixtures/pubgrub-wasm-spike/ts/qualify.ts --node-only",
+      "status": "passed",
+      "exitCode": 0,
+      "log": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/logs/planner.log",
+      "logDigest": "5d0908efa68ecad6128af118b8afd01ec806e471b38256b744d106fb9db25c52"
+    },
+    {
+      "name": "native-process",
+      "command": "node --test packages/node-artifact/qualification/native-process.qualification.ts packages/node-artifact/qualification/staging.qualification.ts",
+      "status": "passed",
+      "exitCode": 0,
+      "log": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/logs/native-process.log",
+      "logDigest": "ed8a2cbc4e5befaad33ec0eb3a82f44719a2a8db83fcf0e59827562905dc9427"
+    },
+    {
+      "name": "artifact",
+      "command": "node tests/qualification/artifact/packed.qualification.ts",
+      "status": "passed",
+      "exitCode": 0,
+      "log": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/logs/artifact-retry.log",
+      "logDigest": "1cf280f731752d2b2ab3d8fa9ead7a30ca209313e674f9d9a9fff3499cf76582"
+    },
+    {
+      "name": "wasm",
+      "command": "node tests/qualification/artifact/wasm.qualification.ts",
+      "status": "passed",
+      "exitCode": 0,
+      "log": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/logs/wasm.log",
+      "logDigest": "20669b4f8f706bdf5bb40111dbd4fd8704325250cf96c3cc4452e47c163f2767"
+    }
+  ],
+  "archives": [
+    {
+      "archive": "extension-foundation-node-artifact-0.1.0.tgz",
+      "producerInput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/inputs/extension-foundation-node-artifact-0.1.0.tgz",
+      "qualifiedOutput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/artifacts-node24-retry/extension-foundation-node-artifact-0.1.0.tgz",
+      "sha256": "097cb1499190bab6fb59cba56df3716f49341ab36f0290e73abd191e125d8997",
+      "identical": true
+    },
+    {
+      "archive": "extension-foundation-catalog-0.1.0.tgz",
+      "producerInput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/inputs/extension-foundation-catalog-0.1.0.tgz",
+      "qualifiedOutput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/artifacts-node24/extension-foundation-catalog-0.1.0.tgz",
+      "sha256": "b3c8a656679ffaa51fb436e4c0b3eb5ff194a1d9c5e8b7883dfee017e821e5b4",
+      "identical": true
+    },
+    {
+      "archive": "extension-foundation-node-catalog-0.1.0.tgz",
+      "producerInput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/inputs/extension-foundation-node-catalog-0.1.0.tgz",
+      "qualifiedOutput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/artifacts-node24/extension-foundation-node-catalog-0.1.0.tgz",
+      "sha256": "001f57755fc89279847bf5a0f9748551336995d1b652cc8277fffe735a796720",
+      "identical": true
+    },
+    {
+      "archive": "extension-foundation-artifact-planner-0.1.0.tgz",
+      "producerInput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/inputs/extension-foundation-artifact-planner-0.1.0.tgz",
+      "qualifiedOutput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/artifacts-node24/extension-foundation-artifact-planner-0.1.0.tgz",
+      "sha256": "a6dc6fec412af83357912e9f65e21ac4a9c825c1078b12d8616d95ed6afd5401",
+      "identical": true
+    },
+    {
+      "archive": "ef-qualification-document-review-contract-0.0.0.tgz",
+      "producerInput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/inputs/ef-qualification-document-review-contract-0.0.0.tgz",
+      "qualifiedOutput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/artifacts-node24-retry/ef-qualification-document-review-contract-0.0.0.tgz",
+      "sha256": "fab6518b74c93677d34553efc870188dde6df178fa9d7f80620af0ad6acf1f08",
+      "identical": true
+    },
+    {
+      "archive": "ef-qualification-candidate-admission-0.0.0.tgz",
+      "producerInput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/inputs/ef-qualification-candidate-admission-0.0.0.tgz",
+      "qualifiedOutput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/artifacts-node24-retry/ef-qualification-candidate-admission-0.0.0.tgz",
+      "sha256": "f4548b45bc33b0fbfc8977d6c71f403e355349f1e682ead743bccfb854d455e4",
+      "identical": true
+    },
+    {
+      "archive": "ef-qualification-document-review-author-0.0.0.tgz",
+      "producerInput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/inputs/ef-qualification-document-review-author-0.0.0.tgz",
+      "qualifiedOutput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/artifacts-node24-retry/ef-qualification-document-review-author-0.0.0.tgz",
+      "sha256": "d364aeb0c7ee5f22470064cf2288d23f2c3a3e09d0645d05dbfcbd9c496ba640",
+      "identical": true
+    },
+    {
+      "archive": "ef-qualification-document-review-alternate-author-0.0.0.tgz",
+      "producerInput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/inputs/ef-qualification-document-review-alternate-author-0.0.0.tgz",
+      "qualifiedOutput": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/artifacts-node24-retry/ef-qualification-document-review-alternate-author-0.0.0.tgz",
+      "sha256": "eec3601cd47c62ca7417a6f9749120d17fe5a82452ece18a3e4eda5c095baaf0",
+      "identical": true
+    }
+  ],
+  "coreArchiveSha256": "39e750d9c20fc7afa195085ba2eef176ec4a4f917c91f6d5882beefcada8c4b4",
+  "retainedEvidence": [
+    {
+      "path": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/input-receipt.json",
+      "digest": "68a394c7a5d1127208d00857077804ddaa8ec9ed0980d0ba2202955f7ea6433a"
+    },
+    {
+      "path": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/timeout-delta.json",
+      "digest": "aeb06173b1a58ab0425aacf262cbc367f5a505c5c3e0fb78a4910a9c4d28a857"
+    },
+    {
+      "path": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/failed-route-receipt.json",
+      "digest": "e734b01c6b1d557e2dcf53975afde4dd99920b3f08340f009191ee327293f943"
+    },
+    {
+      "path": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/embedded-kit-archive-comparison.json",
+      "digest": "936b0db56480a31ca3a589712f27c8d18d38170cbc96a27ef1306957521e73bf"
+    }
+  ],
+  "originalTimeoutRetained": true,
+  "retryChangedOnly": "Outer packed campaign timeout300000 to900000ms; child deadlines and assertions unchanged"
+}

@@ -19,6 +19,8 @@ catalog:
   "@get-modular/core": 0.8.0
   "@get-modular/assembly": 0.8.0
   "@get-modular/effect": 0.1.2
+  "@get-modular/conformance": 0.5.3
+  "@get-modular/resources": 0.2.3
   effect: 4.1.4
   "@dagrejs/graphlib": 4.0.5
   "@deepseek-ai/cordis": 4.0.1

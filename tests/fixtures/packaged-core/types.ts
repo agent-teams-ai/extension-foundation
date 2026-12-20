@@ -1,18 +1,18 @@
-import { contributionsForBinding, matchContributions, matchPointContributions, type PointContribution, type PointContributionFor, type CompatibilityResult, type OperationContract,
-  type OwnerContract, type OwnerExtensionPoint, type PointCompatibilityResult, type SelectedContribution } from "@extension-foundation/core";
+import { createPointContribution, contributionsForBinding, matchPointContributions, type PointContribution, type PointContributionFor, type OperationContract,
+  type OwnerContract, type OwnerExtensionPoint, type PointCompatibilityResult, type SelectedPointContribution } from "@extension-foundation/core";
 
 interface Label { readonly text: string }
 interface Budget { readonly amount: number }
 
-export function checkSelected(value: SelectedContribution<Label | Budget>): void {
+export function checkSelected(value: SelectedPointContribution<Label | Budget>): void {
   // @ts-expect-error selected contribution metadata is readonly.
-  value.revision = 2;
+  value.extensionPoint.revision = 2;
   // @ts-expect-error an owner union does not narrow by an arbitrary string id.
   const label: Label = value.payload;
   void label;
 }
 
-export function checkResult(result: CompatibilityResult<Label>): void {
+export function checkResult(result: PointCompatibilityResult<Label>): void {
   // @ts-expect-error failed decisions expose no selected prefix.
   result.selected;
   if (result.ok) {
@@ -30,7 +30,7 @@ export const invalid: OwnerContract<Label> = {
 const receiverPredicate = function(this: { expected: string }, value: unknown): value is Label {
   return typeof value === "object" && value !== null && "text" in value && value.text === this.expected;
 };
-// @ts-expect-error A v1 owner must bind its required receiver before supplying the predicate.
+// @ts-expect-error An owner must bind its required receiver before supplying the predicate.
 const receiverOwner: OwnerContract<Label>["validate"] = receiverPredicate;
 // @ts-expect-error The same receiver-free predicate contract applies to schema-2 operation bindings.
 const receiverOperation: OperationContract<Label>["validate"] = receiverPredicate;
@@ -159,11 +159,6 @@ export function checkFrozenPayload(input: unknown): void {
     // @ts-expect-error explicit payload generic has the same immutable snapshot
     broad.selected[0]!.payload.nested.names.push("mutate");
   }
-  const legacy = matchContributions<Settings>(input, [point.contracts[0]]);
-  if (legacy.ok) {
-    // @ts-expect-error legacy selected metadata is already recursively frozen
-    legacy.selected[0]!.payload.nested.names.push("mutate");
-  }
 }
 
 /** Authors derive the carrier from the real owner tuples, not a hand-written union. */
@@ -183,6 +178,16 @@ export function checkAuthoredBindings(): void {
     validate: (value: unknown): value is Budget => typeof value === "object" && value !== null &&
       "amount" in value && typeof value.amount === "number",
   }] } as const satisfies OwnerExtensionPoint<Budget>;
+  const created = createPointContribution(label, label.contracts[0], { id: "plugin/created", payload: { names: ["review"] } });
+  const createdText: string = created.payload.names[0]!;
+  const required: boolean = created.required;
+  // @ts-expect-error the real binding requires names, not amount.
+  createPointContribution(label, label.contracts[0], { id: "plugin/wrong", payload: { amount: 1 } });
+  // @ts-expect-error a foreign owner's binding cannot be used for this point.
+  createPointContribution(label, quota.contracts[0], { id: "plugin/foreign", payload: { amount: 1 } });
+  // @ts-expect-error generated references are not caller inputs.
+  createPointContribution(label, label.contracts[0], { id: "plugin/identity", payload: { names: [] }, operation: "replace" });
+  void [createdText, required];
   const author: PointContributionFor<typeof label> = {
     schemaVersion: 2, id: "plugin/labels", extensionPoint: { id: label.id, revision: label.revision },
     contract: { id: label.contracts[0].id, revision: label.contracts[0].revision },

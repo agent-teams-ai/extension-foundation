@@ -57,12 +57,12 @@ async function consumer(directory: string, archive: string, fixture: string, own
   const observed: unknown = JSON.parse(execution.stdout);
   assert.ok(object(observed) && typeof observed["resolved"] === "string");
   const entry = await realpath(fileURLToPath(observed["resolved"]));
-  assert.ok(entry.startsWith(join(directory, "node_modules") + sep), "public root must resolve inside the isolated installation");
+  assert.ok(entry.startsWith(join(await realpath(directory), "node_modules") + sep), `public root must resolve inside the isolated installation: ${entry} (consumer ${directory})`);
   const packageRoot = dirname(dirname(entry));
   const inventory = (await readdir(join(packageRoot, "dist"), { recursive: true, withFileTypes: true }))
     .filter(item => item.isFile()).map(item => relative(join(packageRoot, "dist"), join(item.parentPath, item.name)).split(sep).join("/"));
   assert.deepEqual(inventory.sort(), ["index", "features/contributions/index", "features/contributions/contracts",
-    "features/contributions/inert-metadata", "features/contributions/match-contributions",
+    "features/contributions/inert-metadata", "features/contributions/create-point-contribution",
     "features/contributions/identity", "features/contributions/point-contracts",
     "features/contributions/match-point-contributions"]
     .flatMap(name => [`${name}.js`, `${name}.d.ts`, `${name}.d.ts.map`]).sort());
@@ -71,6 +71,11 @@ async function consumer(directory: string, archive: string, fixture: string, own
     cwd: directory, timeout: 30_000, maxBuffer: 1024 * 1024,
   }), (error: unknown) => error instanceof Error && "stderr" in error &&
     typeof error.stderr === "string" && error.stderr.includes("ERR_PACKAGE_PATH_NOT_EXPORTED"));
+  await assert.rejects(runFile(process.execPath, ["--input-type=module", "-e",
+    'import { matchContributions } from "@extension-foundation/core";'], {
+    cwd: directory, timeout: 30_000, maxBuffer: 1024 * 1024,
+  }), (error: unknown) => error instanceof Error && "stderr" in error &&
+    typeof error.stderr === "string" && error.stderr.includes("does not provide an export named 'matchContributions'"));
   return observed["result"];
 }
 
@@ -180,6 +185,43 @@ async function qualifyBindingScale(directory: string) {
   return { measurements, deadlineProbe: timed ? "passed" : "not-applicable" };
 }
 
+/** Published 0.1.0 is an immutable schema-2 reader, kept independent of checkout source. */
+async function qualifyWireParity(directory: string, currentArchive: string): Promise<void> {
+  await mkdir(directory);
+  const published = join(fixtures, "core-0.1.0.tgz");
+  assert.equal(createHash("sha256").update(await readFile(published)).digest("hex"),
+    "de82b924a1ef6fb5909023d556adc1d10c79132c3744b801a38e7a4c7f5be815");
+  await writeFile(join(directory, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: {
+    "old-core": `file:${published}`, "new-core": `file:${currentArchive}`,
+  } }));
+  await pnpm(["install", "--ignore-scripts", "--ignore-pnpmfile"], directory);
+  await writeFile(join(directory, "probe.mjs"), `
+import assert from "node:assert/strict";
+import * as old from "old-core";
+import * as current from "new-core";
+const point = { id: "wire/point", revision: 1, contracts: [{ id: "wire/settings", revision: 3,
+  operation: "add", validate: value => value !== null && typeof value === "object" &&
+    Object.keys(value).join() === "text" && typeof value.text === "string" }] };
+// Literal historical schema-2 bytes: never regenerate this fixture through current author code.
+const historical = '[{"schemaVersion":2,"id":"plugin/historical","extensionPoint":{"id":"wire/point","revision":1},"contract":{"id":"wire/settings","revision":3},"operation":"add","required":true,"payload":{"text":"published"}}]';
+const authored = JSON.stringify([current.createPointContribution(point, point.contracts[0], {
+  id: "plugin/current", payload: { text: "new author" },
+})]);
+for (const encoded of [historical, authored]) {
+  const previous = old.matchPointContributions(JSON.parse(encoded), [point]);
+  const next = current.matchPointContributions(JSON.parse(encoded), [point]);
+  assert.equal(previous.ok, true);
+  assert.deepEqual(next, previous);
+  const invalid = JSON.parse(encoded);
+  invalid[0].payload.text = 42;
+  assert.deepEqual(current.matchPointContributions(invalid, [point]), old.matchPointContributions(invalid, [point]));
+}
+console.log("schema-2-bidirectional-parity");
+`);
+  const output = await runFile(process.execPath, ["probe.mjs"], { cwd: directory, timeout: 30_000 });
+  assert.equal(output.stdout.trim(), "schema-2-bidirectional-parity");
+}
+
 test("one exact core archive supports independent strict installed consumers and closed package exports", { timeout: 180_000 }, async context => {
   const metadata: unknown = JSON.parse(await readFile(join(repository, "node_modules", "typescript", "package.json"), "utf8"));
   assert.ok(object(metadata) && typeof metadata["version"] === "string");
@@ -196,6 +238,7 @@ test("one exact core archive supports independent strict installed consumers and
   assert.equal(names.length, 1);
   const archive = join(archives, names[0]!);
   const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
+  await qualifyWireParity(join(temporary, "wire-parity"), archive);
   const heading = await consumer(join(temporary, "heading"), archive, "headline-consumer.ts");
   const quota = await consumer(join(temporary, "quota"), archive, "quota-consumer.ts");
   const points = await consumer(join(temporary, "points"), archive, "point-consumer.ts",
@@ -204,13 +247,15 @@ test("one exact core archive supports independent strict installed consumers and
   const receivers = await consumer(join(temporary, "receivers"), archive, "receiver-consumer.ts");
   assert.deepEqual(heading, {
     rendered: ["Title: EARLY WORK"],
-    omitted: [{ id: "future/panel", contract: "presentation/panel", revision: 1, reason: "unknown-contract" }],
-    requiredFailure: "unknown-required-contract", malformedFailure: "invalid-contribution-payload",
+    omitted: [{ id: "future/panel", extensionPoint: { id: "presentation/panels", revision: 1 },
+      contract: { id: "presentation/panel", revision: 1 }, operation: "add", reason: "unknown-point" }],
+    requiredFailure: "unknown-required-point", malformedFailure: "invalid-contribution-payload",
     validatorFailure: "invalid-owner-validator", evaluatedOnRefusal: 0, retainedText: "early work", mutationRefused: true,
   });
   assert.deepEqual(quota, {
     outcome: { allowed: true, free: 5 }, incompatible: "unsupported-required-revision",
-    optional: [{ id: "account/review-budget", contract: "scheduler/quota", revision: 6, reason: "unsupported-revision" }],
+    optional: [{ id: "account/review-budget", extensionPoint: { id: "scheduler/admission", revision: 1 },
+      contract: { id: "scheduler/quota", revision: 6 }, operation: "add", reason: "unsupported-revision" }],
     effectsOnRefusal: 0, queues: ["review", "export"], frozenQueues: true,
   });
   assert.deepEqual(points, {
@@ -233,8 +278,8 @@ test("one exact core archive supports independent strict installed consumers and
     projected: [4, 3, 3], crossPoint: 0, projectionValidationCalls: 0,
   });
   assert.deepEqual(receivers, {
-    v1: [4, 2, 1], v2: [4, 2, 1], receivers: [true, true, true, true],
-    refusals: Array.from({ length: 6 }, () => "invalid-contribution-payload"), boundCalls: 4,
+    accepted: [4, 2, 1], receivers: [true, true],
+    refusals: Array.from({ length: 3 }, () => "invalid-contribution-payload"), boundCalls: 2,
   });
   const bindingScale = await qualifyBindingScale(join(temporary, "points"));
   context.diagnostic(JSON.stringify({ profile: "installed-binding-type-scale", compiler: metadata["version"],

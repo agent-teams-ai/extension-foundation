@@ -9,13 +9,21 @@ import { parse } from "yaml";
 import { reviewArtifactBinding } from "../../fixtures/packaged-artifact/review-contributions.ts";
 import { adapterName, alternateAuthorName, authorName, compile, contractName, installContractOnly, pack, writeProject, type Pnpm } from "./author-project.ts";
 import { qualifyComposedReview } from "./composed-host.ts";
+import { publishTitleChain, publishWasmTitleChain } from "./chain-publication.ts";
+import { createQualifiedTitleCompiler, qualifyWasmTitleChain, readQualifiedTitleRuntime } from "./chain-wasm-qualification.ts";
+import { reviewTitleWat, headingTitleWat, thirdTitleWat } from "../../fixtures/packaged-artifact/title-rule-wasm-source.ts";
 import { createAuthoringKit } from "./authoring-kit.ts";
+import { openTitleKitQualification } from "./title-kit-qualification.ts";
+import { qualifyTitleRecentHistory } from "./title-history-qualification.ts";
+import { qualifyTitleCleanupRestart } from "./title-cleanup-restart-qualification.ts";
+import { publishTitleProviderRemoval } from "./title-provider-publication.ts";
+import { qualifyTitleProviderRemoval } from "./title-provider-removal.ts";
 import { createProjectKit } from "./project-kit.ts";
 import { publishProjectReview, runProjectReview } from "./project-execution.ts";
 import { qualifyDurableProject } from "./project-postgres.ts";
 import { projectLmuArchive } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
 import { installConsumer } from "./install-consumer.ts";
-import { runFile, runNativeFile, sha256 } from "./native-tools.ts";
+import { runFile, runNativeFile, sha256, type selectedTools } from "./native-tools.ts";
 import type { createRegistryFixture } from "./registry-fixture.ts";
 import { qualifiedArchiveName, qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 
@@ -51,7 +59,7 @@ async function writeStandaloneSchema(repository: string, directory: string, sche
 
 export async function qualifyIndependentAuthor(
   repository: string, temporary: string, registry: Registry, pnpm: Pnpm,
-  artifactArchive: string, typesVersion: string, tools: { readonly oras: { readonly path: string; readonly digest: string }; readonly cosign: { readonly path: string; readonly digest: string } },
+  artifactArchive: string, typesVersion: string, tools: Pick<Awaited<ReturnType<typeof selectedTools>>, "oras" | "cosign">,
   retainedCore: string | undefined,
 ) {
   const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
@@ -207,10 +215,10 @@ export async function qualifyIndependentAuthor(
   // producer before the independent Host compiles and uses the packed adapter.
   const adapter = join(host, "adapter-producer");
   await writeProject(adapter, adapterName, {}, { [contractName]: "0.0.0", "@extension-foundation/core": qualifiedPackageVersion("packages/core") });
-  await copyFile(join(repository, "tests", "qualification", "candidate-envelope-v2.ts"), join(adapter, "index.ts"));
-  await writeFile(join(adapter, "candidate-envelope-v2-contract.ts"),
+  await copyFile(join(repository, "tests", "qualification", "candidate-envelope.ts"), join(adapter, "index.ts"));
+  await writeFile(join(adapter, "candidate-envelope-contract.ts"),
     'export type { PointContribution as CandidateEnvelope, ContributionOperation as CandidateOperation } from "@extension-foundation/core";\n');
-  await compile(compiler, adapter, ["index.ts", "candidate-envelope-v2-contract.ts"], true);
+  await compile(compiler, adapter, ["index.ts", "candidate-envelope-contract.ts"], true);
   const schemaProvenance = await writeStandaloneSchema(repository, adapter, schema);
   await writeFile(join(adapter, "output", "candidate-envelope.schema.json"), schema);
   const adapterArchive = await selectArchive(await pack(pnpm, adapter, join(temporary, "adapter-archives")));
@@ -269,9 +277,6 @@ export async function qualifyIndependentAuthor(
     { name: "replacement", digest: replacement.digest, moduleDigest: sha256(replacementAuthor.source), cases },
   ], casesPerAuthor: 14, totalCases: 28, actualEvaluations: 2, actualEffects: 2, stagingEmpty: true });
   assert.deepEqual(await readdir(stagingRoot), []);
-  const composed = await qualifyComposedReview(repository, temporary, pnpm, artifactArchive, typesVersion,
-    { contractArchive, adapterArchive, coreArchive, lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz") },
-    { tools: artifactTools, base, initial: extension, replacement, incompatible: incompatibleContract });
   let plannerArchive: string;
   if (retainedCore === undefined) {
     const archives = join(temporary, "project-planner-archives");
@@ -279,6 +284,14 @@ export async function qualifyIndependentAuthor(
     await pnpm(["--dir", "packages/artifact-planner", "pack", "--pack-destination", archives], repository);
     plannerArchive = join(archives, qualifiedArchiveName("packages/artifact-planner"));
   } else plannerArchive = join(env.EF_CATALOG_INPUT_ARCHIVE_DIR ?? dirname(retainedCore), qualifiedArchiveName("packages/artifact-planner"));
+  const chainDirectory = join(temporary, "title-chain-publishers");
+  await mkdir(chainDirectory);
+  const publicationRegistry = { ...base, ...(registry.https === undefined ? {} : { caFile: registry.https.caFile }) };
+  const chain = await publishTitleChain(chainDirectory, artifactTools, publicationRegistry);
+  const composed = await qualifyComposedReview(repository, temporary, pnpm, artifactArchive, typesVersion,
+    { contractArchive, adapterArchive, coreArchive, plannerArchive,
+      lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz") },
+    { tools: artifactTools, base, initial: extension, replacement, incompatible: incompatibleContract }, chain);
   const project = await createProjectKit({ repository, directory: join(temporary, "project-review-host"), pnpm,
     archives: { [contractName]: contractArchive, "@extension-foundation/core": coreArchive,
       "@extension-foundation/node-artifact": artifactArchive, "@extension-foundation/artifact-planner": plannerArchive,
@@ -289,18 +302,40 @@ export async function qualifyIndependentAuthor(
   await mkdir(projectStaging);
   await mkdir(projectNative);
   const projectJourney = await runProjectReview(project.directory, { ...projectRequests, tools: artifactTools }, projectStaging, projectNative);
+  const titleTest = env.EF_TITLE_TEST_RUNTIME_RECEIPT === undefined ? undefined : await qualifyIsolatedTitleProfile({
+    repository, temporary, pnpm, tools: artifactTools, registry: publicationRegistry, runtimeReceipt: env.EF_TITLE_TEST_RUNTIME_RECEIPT,
+    archives: { [contractName]: contractArchive, "@extension-foundation/core": coreArchive,
+      "@extension-foundation/node-artifact": artifactArchive, "@extension-foundation/artifact-planner": plannerArchive,
+      "live-module-updates": join(fixtures, "vendor", projectLmuArchive) },
+  });
+  const titleKit = titleTest === undefined || retainedCore !== undefined ? undefined : await openTitleKitQualification({
+    repository, temporary, pnpm, tools: artifactTools, titleTest,
+  });
+  let authoringKit: Awaited<ReturnType<typeof createAuthoringKit>> | undefined;
+  let titleAuthorJourney: unknown;
+  let titleClosure: unknown;
+  try {
+    authoringKit = retainedCore === undefined ? await createAuthoringKit({ repository, temporary, pnpm,
+      contractArchive, adapterArchive, coreArchive, artifactArchive, referenceAuthorArchive: authorArchive, declarations: declarationBytes,
+      composedHost: join(temporary, "composed-review-host"), lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz"), project,
+      ...(titleKit === undefined ? {} : { titleAuthoring: titleKit.titleAuthoring }) }) : undefined;
+    if (titleKit !== undefined && authoringKit !== undefined) titleAuthorJourney = await titleKit.qualify(authoringKit);
+  } finally {
+    if (titleKit !== undefined) titleClosure = await titleKit.close();
+  }
   const durable = env.EF_PROJECT_POSTGRES_BIN === undefined ? undefined : await qualifyDurableProject({
     repository, temporary, pnpm, project, requests: { ...projectRequests, tools: artifactTools },
     bin: env.EF_PROJECT_POSTGRES_BIN,
   });
-  const authoringKit = retainedCore === undefined ? await createAuthoringKit({ repository, temporary, pnpm,
-    contractArchive, adapterArchive, coreArchive, artifactArchive, referenceAuthorArchive: authorArchive, declarations: declarationBytes,
-    composedHost: join(temporary, "composed-review-host"), lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz"), project }) : undefined;
   const evidence = { contractArchive: sha256(await readFile(contractArchive)), adapterArchive: sha256(await readFile(adapterArchive)),
     authorArchive: sha256(await readFile(authorArchive)),
     alternateAuthorArchive: sha256(await readFile(replacementAuthor.archive)),
     alternateExecutable: sha256(replacementAuthor.source), authorConformance, composed, project: { ...project.facts, journey: projectJourney, ...(durable === undefined ? {} : { durable }) },
     coreArchive: sha256(await readFile(coreArchive)), artifactArchive: sha256(await readFile(artifactArchive)),
+    ...(titleTest === undefined ? {} : { isolatedTitle: { project: titleTest.project.facts, runtime: titleTest.runtime,
+      journey: titleTest.journey, replacementModuleDigest: titleTest.replacementModuleDigest,
+      authoring: titleAuthorJourney, closure: titleClosure, recentHistory: titleTest.recentHistory,
+      cleanupRestart: titleTest.cleanupRestart, providerRemoval: titleTest.providerRemoval } }),
     executable: sha256(source), declarations: sha256(declarationBytes),
     consumerLock: sha256(await readFile(join(host, "pnpm-lock.yaml"))), schemaProvenance, schemaResult, result,
     ...(authoringKit === undefined ? {} : { authoringKit: { digest: authoringKit.digest, hostArchive: authoringKit.hostArchive,
@@ -313,11 +348,78 @@ export async function qualifyIndependentAuthor(
     }
     if (authoringKit !== undefined) {
       await copyFile(authoringKit.archive, join(env.EF_QUALIFICATION_ARTIFACT_DIR, basename(authoringKit.archive)), constants.COPYFILE_EXCL);
+      const titlePacket = authoringKit.titleAuthoring?.authorPackage;
+      if (titlePacket !== undefined) await copyFile(titlePacket.archive,
+        join(env.EF_QUALIFICATION_ARTIFACT_DIR, basename(titlePacket.archive)), constants.COPYFILE_EXCL);
       await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "authoring-kit-producer.json"), JSON.stringify(evidence.authoringKit, null, 2), { flag: "wx" });
     }
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "composed-review-journey.json"), JSON.stringify(composed, null, 2), { flag: "wx" });
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "project-review-journey.json"), JSON.stringify(evidence.project, null, 2), { flag: "wx" });
+    if (titleTest !== undefined) await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "isolated-title-journey.json"),
+      JSON.stringify(evidence.isolatedTitle, null, 2), { flag: "wx" });
     await writeFile(join(env.EF_QUALIFICATION_ARTIFACT_DIR, "candidate-author-journey.json"), JSON.stringify(evidence, null, 2), { flag: "wx" });
   }
   return evidence;
+}
+
+/** Optional isolated TEST campaign; ordinary qualification needs no Docker or runtime receipt. */
+async function qualifyIsolatedTitleProfile(input: {
+  readonly repository: string; readonly temporary: string; readonly pnpm: Pnpm;
+  readonly tools: Pick<Awaited<ReturnType<typeof selectedTools>>, "oras" | "cosign">;
+  readonly registry: import("./artifact-publication.ts").PublicationRegistry;
+  readonly archives: Readonly<Record<string, string>>; readonly runtimeReceipt: string;
+}) {
+  const runtime = await readQualifiedTitleRuntime(input.repository, input.runtimeReceipt);
+  const project = await createProjectKit({ repository: input.repository, directory: join(input.temporary, "project-isolated-title-host"),
+    pnpm: input.pnpm, archives: input.archives, titleProfile: true });
+  const compiler = await createQualifiedTitleCompiler(join(input.temporary, "title-role-compilation"), runtime);
+  const publicationRoot = join(input.temporary, "wasm-title-publishers");
+  await mkdir(publicationRoot);
+  const chain = await publishWasmTitleChain(publicationRoot, input.tools, input.registry, compiler.compile,
+    [reviewTitleWat, headingTitleWat, thirdTitleWat]);
+  const originalPolicy = "(local.set $result (i64.const 1))";
+  assert.equal(thirdTitleWat.split(originalPolicy).length, 2);
+  const replacementSource = thirdTitleWat.replace(originalPolicy, "(local.set $result (i64.const 0))");
+  const replacement = await chain.replaceThird(replacementSource, "1.1.0");
+  const replacementArtifacts = chain.artifacts.map(artifact => artifact.trustedPublisher.id === "publisher/rule-test" ? replacement.artifact : artifact);
+  assert.equal(replacement.artifact.trustedPublisher.keyDigest, chain.artifacts[2]?.trustedPublisher.keyDigest);
+  const paths = { stagingRoot: join(input.temporary, "isolated-title-staging"), scratchRoot: join(input.temporary, "isolated-title-native"),
+    cleanupJournalRoot: join(input.temporary, "isolated-title-journal"), borrowedDataPath: join(input.temporary, "isolated-title-owner-data.txt"),
+    reportPath: join(input.temporary, "isolated-title-journey.json") };
+  await mkdir(paths.stagingRoot);
+  await mkdir(paths.scratchRoot);
+  await writeFile(paths.borrowedDataPath, "TEST-only borrowed document source; preserve across title lifecycle.\n", { flag: "wx" });
+  const titleInputs = {
+    ...paths, tools: input.tools, imageId: runtime.imageId, dockerPath: runtime.dockerPath, dockerUseSudo: runtime.dockerUseSudo,
+    initial: chain.artifacts, replacement: replacementArtifacts,
+  };
+  const reviewedAdapter = { path: join(input.repository, "tests/fixtures/packaged-artifact/title-test-runtime-adapter.ts"), digest: runtime.adapterDigest };
+  const journey = await qualifyWasmTitleChain(input.repository, project.directory, titleInputs, reviewedAdapter, runtime);
+  const recentHistory = env.EF_PROJECT_POSTGRES_BIN === undefined ? undefined : await qualifyTitleRecentHistory({
+    repository: input.repository, temporary: input.temporary, pnpm: input.pnpm, project,
+    bin: env.EF_PROJECT_POSTGRES_BIN, title: titleInputs, reviewedAdapter,
+  });
+  const cleanupRestart = env.EF_PROJECT_POSTGRES_BIN === undefined ? undefined : await qualifyTitleCleanupRestart({
+    repository: input.repository, host: join(input.temporary, "title-history-host"),
+    temporary: input.temporary, bin: env.EF_PROJECT_POSTGRES_BIN, title: titleInputs, reviewedAdapter,
+  });
+  let providerRemoval: Awaited<ReturnType<typeof qualifyTitleProviderRemoval>> | undefined;
+  if (recentHistory !== undefined) {
+    const providerPublishers = join(input.temporary, "title-provider-removal-publishers");
+    await mkdir(providerPublishers);
+    const starter = await compiler.compile(await readFile(join(input.repository, "tests/fixtures/packaged-artifact/title-author-starter.wat"), "utf8"));
+    assert.equal(starter.digest, runtime.modules.starter?.digest);
+    const artifacts = await publishTitleProviderRemoval(providerPublishers, input.tools, input.registry, starter.bytes);
+    providerRemoval = await qualifyTitleProviderRemoval(input.repository, join(input.temporary, "title-history-host"), {
+      artifacts, tools: input.tools, stagingRoot: join(input.temporary, "title-provider-removal-staging"),
+      scratchRoot: join(input.temporary, "title-provider-removal-native"),
+      cleanupJournalRoot: join(input.temporary, "title-provider-removal-journal"),
+      imageId: runtime.imageId, dockerPath: runtime.dockerPath, dockerUseSudo: runtime.dockerUseSudo,
+    });
+  }
+  await compiler.assertClosed();
+  assert.deepEqual(await readdir(paths.stagingRoot), []);
+  assert.deepEqual(await readdir(paths.scratchRoot), []);
+  return Object.freeze({ project, initial: chain.artifacts, replacement: replacementArtifacts, replaceThird: chain.replaceThird,
+    compiler, runtime, paths, journey, recentHistory, cleanupRestart, providerRemoval, replacementModuleDigest: replacement.moduleDigest });
 }

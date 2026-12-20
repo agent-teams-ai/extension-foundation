@@ -1,0 +1,34 @@
+{
+  "classification": "disposable TEST candidate trial; no permanent template adoption",
+  "templateBase": "e2b7b45fd959da32a6dee8f30ea7cc781ed8660b",
+  "commandExits": {
+    "install.exit": 0,
+    "test-rename-retry.exit": 0,
+    "check.exit": 1,
+    "test-live.exit": 1,
+    "test-live-built.exit": 0,
+    "test-plugin-author.exit": 0
+  },
+  "logSha256": {
+    "runner.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test-rename-retry.log": "9c3121486cec98b2c91f9203d84d3854ea7520df38f73a43934de1d1cc7bd184",
+    "install.log": "c5059a31f9cf15d9caea5229fbfe2b249f79f53720189ffd9d21a9f4d234cfde",
+    "test-live.log": "1c6deb39e42f917f9ece8f992ea8d0572246e8002f2adbbae3697717d4543b45",
+    "test-live-built.log": "e5090e561409dd72993036b702307e389eb78d3c9a97928f1c16aed78226f28a",
+    "test-plugin-author.log": "3816cc26c8866735c1833da2292af4c54c1b7f0382c57355cf92831ce2796657",
+    "check.log": "1712747c1a0095e4f575656d53190cc79e996d42ca0fd33b21253e38f86005e3",
+    "toolchain.log": "c802bd9e718cb76cd046e17894676b033c8250c76f7adc56e0ad7dabcdfbd7ae"
+  },
+  "candidateInputs": "candidate-inputs.json",
+  "candidateSourceInputs": "candidate-snapshot-inputs.json",
+  "sourceChanges": [
+    "tests/fixtures/plugin-author/provenance.json",
+    "tests/fixtures/plugin-author/review-authoring-kit.tgz"
+  ],
+  "notes": [
+    "Original live command preceded prerequisite source build and failed missing dist; built live command passed.",
+    "Original check failed final renamed-copy pnpm test at unchanged finite timeout; unchanged native rename retry passed; original nonzero check retained.",
+    "No active Core legacy call sites; unchanged CMS pin bytes match current upstream standard.",
+    "No repeat of successful signed author execution; no timeout changes; no producer fallback."
+  ]
+}

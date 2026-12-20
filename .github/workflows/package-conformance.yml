@@ -16,7 +16,7 @@ jobs:
   package-conformance:
     name: package-conformance
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 50
     env:
       CARGO_BUILD_JOBS: "2"
       CARGO_PROFILE_DEV_DEBUG: "0"
@@ -109,9 +109,14 @@ jobs:
           /usr/lib/postgresql/19/bin/initdb --version
           /usr/lib/postgresql/19/bin/pg_ctl --version
           flock --version | tee "$RUNNER_TEMP/ef-postgres-evidence"/flock-version.txt
+      - name: Qualify source-bound title runtime for this joined artifact campaign
+        env:
+          EF_TITLE_RUNTIME_ROOT: ${{ runner.temp }}/ef-title-runtime
+        run: pnpm qualification:title-runtime:check
       - name: Qualify signed OCI artifact through installed public package
         env:
           EF_PROJECT_POSTGRES_BIN: /usr/lib/postgresql/19/bin
+          EF_TITLE_TEST_RUNTIME_RECEIPT: ${{ runner.temp }}/ef-title-runtime/receipt.json
         run: pnpm qualification:artifact-packed:check
       - name: Qualify independent author from the same generated development kit on Node 26
         env:
@@ -176,10 +181,13 @@ jobs:
         if: github.event_name == 'push'
         run: node architecture/checks/admission-evidence/emit-proof.ts extension.artifact-planner
       - name: Retain the exact independently tested package archives
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qualified-extension-packages
           path: |
+            ${{ runner.temp }}/ef-title-runtime/receipt.json
+            ${{ runner.temp }}/ef-title-runtime/evidence/*
             ${{ env.EF_QUALIFICATION_ARTIFACT_DIR }}/*.tgz
             ${{ env.EF_QUALIFICATION_ARTIFACT_DIR }}/*.json
             fixtures/pubgrub-wasm-spike/results/*.json

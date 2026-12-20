@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["tests/qualification/**/*.ts"]
+  "include": ["tests/qualification/**/*.ts", "fixtures/composed-review-consumer/qualification/title-authoring-http.test.ts"]
 }

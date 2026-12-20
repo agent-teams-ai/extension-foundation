@@ -33,7 +33,7 @@ async function publishModule(registry: Registry, name: string, id: string, versi
   const manifest = JSON.stringify({ publisher: "publisher/fixture", id: manifestId, version, target,
     requires: dependencyRange === undefined ? [] : [{ id: "extension.d", range: dependencyRange }],
     host: [], peers: [], optional: [], provides: [],
-    extensions: id === "extension.d" ? [] : [{ point: "catalog/quote", revision: 1, operation: "add" }], permissions: [] });
+    pointOffers: [], pointRequirements: id === "extension.d" ? [] : [{ contributionId: "catalog/quote", owner: { kind: "host" }, point: "catalog/quote", revision: 1, operation: "add", dataContract: "catalog/quote-options", dataRevision: 1, optional: false }], permissions: [] });
   const published = await registry.publish(name, source, {
     "dev.extension-foundation.scope": scope, "dev.extension-foundation.contract": "catalog/diamond",
     "dev.extension-foundation.revision": "1", "dev.extension-foundation.loader": "catalog-diamond-v1",
@@ -62,7 +62,7 @@ export async function qualifyCatalogArtifact(
   await mkdir(archives);
   const retained = env.EF_CATALOG_INPUT_ARCHIVE_DIR ?? env.EF_QUALIFICATION_ARTIFACT_DIR;
   const extraArchives: Record<string, string> = {};
-  for (const name of ["catalog", "node-catalog", "artifact-planner"]) {
+  for (const name of ["core", "catalog", "node-catalog", "artifact-planner"]) {
     const archiveName = qualifiedArchiveName(`packages/${name}`);
     if (retained === undefined) await pnpm(["--dir", "packages/" + name, "pack", "--pack-destination", archives], repository);
     else {
@@ -83,7 +83,7 @@ export async function qualifyCatalogArtifact(
   const compile = await runFile(execPath, [join(repository, "node_modules/typescript/bin/tsc"),
     "--project", "tsconfig.json", "--listFiles", "--pretty", "false"], { cwd: directory, timeout: 60_000 });
   const files = compile.stdout.trim().split(/\r?\n/u);
-  for (const name of ["catalog", "node-catalog", "artifact-planner", "node-artifact"]) {
+  for (const name of ["core", "catalog", "node-catalog", "artifact-planner", "node-artifact"]) {
     assert.ok(files.some(file => file.includes("@extension-foundation" + sep + name + sep) && file.endsWith("index.d.ts")));
     assert.ok(files.every(file => !file.includes(sep + "packages" + sep + name + sep + "src" + sep)));
   }
@@ -241,7 +241,7 @@ export async function qualifyCatalogArtifact(
       assert.equal(result.status, "used");
       assert.equal(result.authorityId, source.authorityId);
       assert.equal(result.catalogDigest, sha256(publication.catalogBytes));
-      assert.equal(result.plannerPolicy, "extension.artifact-planning/v2");
+      assert.equal(result.plannerPolicy, "extension.artifact-planning/v3");
       assert.deepEqual(result.projection, { snapshot: sha256(publication.catalogBytes), window: selected.window.id,
         target: selected.window.target, complete: selected.window.complete,
         plugins: selected.window.plugins.map(query => query.extensionId), scope });

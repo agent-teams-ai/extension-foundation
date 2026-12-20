@@ -5,6 +5,13 @@ import {
   type VerifiedArtifactFacts, type VerifiedNodeArtifact,
 } from "./contracts.ts";
 
+/** Shared captured-content read: staging ownership has already completed. */
+export function readCapturedAsset(assets: ReadonlyMap<string, Uint8Array>, path: string): Uint8Array {
+  const value = assets.get(path);
+  if (value === undefined) throw new ArtifactError("artifact.input", "Unknown inert asset");
+  return Uint8Array.from(value);
+}
+
 /** Internal capability: only the verifier supplies captured, verified source. */
 export function createVerifiedArtifact(
   facts: VerifiedArtifactFacts, source: string, assets: ReadonlyMap<string, Uint8Array>, moduleBytes: Uint8Array,
@@ -19,11 +26,7 @@ export function createVerifiedArtifact(
         return Object.freeze({ path: file.path, bytes: Uint8Array.from(bytes) });
       })),
     }),
-    readAsset: (path: string): Uint8Array => {
-      const value = assets.get(path);
-      if (value === undefined) throw new ArtifactError("artifact.input", "Unknown inert asset");
-      return Uint8Array.from(value);
-    },
+    readAsset: (path: string): Uint8Array => readCapturedAsset(assets, path),
     evaluate: async <Value>(binding: ArtifactBinding<Value>): Promise<EvaluatedArtifact<Value>> => {
       // Snapshot the selected known ABI before calling any consumer callback.
       const { contract, revision, loader, authorize, validate } = binding;

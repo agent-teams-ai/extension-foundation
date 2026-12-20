@@ -4,7 +4,7 @@ import {
   type PointCompatibilityRefusal,
   type SelectedPointContribution,
 } from "@extension-foundation/core";
-export type { CandidateEnvelope, CandidateOperation } from "./candidate-envelope-v2-contract.js";
+export type { CandidateEnvelope, CandidateOperation } from "./candidate-envelope-contract.js";
 
 /** TEST-only transport adapter; the ordinary core owns metadata admission. */
 export type FixturePoint<Payload> = OwnerExtensionPoint<Payload>;

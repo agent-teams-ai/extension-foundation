@@ -1,6 +1,11 @@
-import type { CompatibilityFailure, OwnerContract, ReadonlyMetadata } from "./contracts.ts";
+import type { OwnerContract, ReadonlyMetadata } from "./contracts.ts";
 
 export type ContributionOperation = "add" | "observe" | "decorate" | "replace";
+
+/** Canonical operation vocabulary shared by inert authoring and release planning. */
+export function isContributionOperation(value: unknown): value is ContributionOperation {
+  return value === "add" || value === "observe" || value === "decorate" || value === "replace";
+}
 
 export interface ContractReference {
   readonly id: string;
@@ -41,7 +46,9 @@ export interface OmittedPointContribution {
   readonly reason: "unknown-point" | "unsupported-point-revision" | "unknown-contract" | "unsupported-revision";
 }
 
-export type PointCompatibilityFailure = Exclude<CompatibilityFailure, "invalid-owner-contracts"> |
+export type PointCompatibilityFailure = "invalid-contribution-carrier" | "duplicate-contribution-identity" |
+  "unknown-required-contract" | "unsupported-required-revision" |
+  "invalid-contribution-payload" | "invalid-owner-validator" |
   "invalid-owner-points" | "unknown-required-point" | "unsupported-required-point-revision" |
   "unsupported-point-operation" | "unsupported-operation-contract";
 

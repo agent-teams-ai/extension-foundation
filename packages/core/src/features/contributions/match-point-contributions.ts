@@ -1,4 +1,5 @@
 import { contributionLimits } from "./contracts.ts";
+import { isContributionOperation } from "./point-contracts.ts";
 import { validId, validRevision } from "./identity.ts";
 import { metadataRecord, snapshotMetadata, type MetadataValue } from "./inert-metadata.ts";
 import type {
@@ -15,8 +16,6 @@ import type {
   PointContribution,
 } from "./point-contracts.ts";
 
-const validOperation = (value: unknown): value is ContributionOperation =>
-  value === "add" || value === "observe" || value === "decorate" || value === "replace";
 const refusal = (reason: PointBatchFailure): PointCompatibilityResult<never> =>
   Object.freeze({ ok: false, reason });
 const entryRefusal = (reason: PointEntryFailure, entry: PointContribution): PointCompatibilityResult<never> =>
@@ -58,7 +57,7 @@ function capturePoints<Payload>(points: readonly OwnerExtensionPoint<Payload>[])
       const contractId = ownValue(binding, "id");
       const contractRevision = ownValue(binding, "revision");
       const validate = ownValue(binding, "validate");
-      if (!validOperation(operation) || !validId(contractId, true) || !validRevision(contractRevision) ||
+      if (!isContributionOperation(operation) || !validId(contractId, true) || !validRevision(contractRevision) ||
           typeof validate !== "function") throw new Error("invalid operation contract");
       const key = operation + ":" + contractId + ":" + contractRevision;
       if (identities.has(key)) throw new Error("duplicate operation contract");
@@ -91,7 +90,7 @@ function captureContributions(input: unknown): readonly PointContribution<Metada
       throw new Error("invalid point contribution");
     }
     const { schemaVersion, id, operation, required, payload } = value;
-    if (schemaVersion !== 2 || !validId(id) || !validOperation(operation) ||
+    if (schemaVersion !== 2 || !validId(id) || !isContributionOperation(operation) ||
         typeof required !== "boolean" || payload === undefined) throw new Error("invalid point contribution");
     return Object.freeze({ schemaVersion, id, extensionPoint: contractReference(value.extensionPoint),
       contract: contractReference(value.contract), operation, required, payload });
@@ -104,7 +103,7 @@ function omit(entry: PointContribution, reason: OmittedPointContribution["reason
 }
 
 /**
- * Decide a complete v2 metadata batch before exposing any selected contribution.
+ * Decide a complete metadata batch before exposing any selected contribution.
  * Reuses the existing decoded-JSON snapshot and budgets without a wrapper or a
  * second walk. Bound encoded bytes in the receiving decoder before this call;
  * never supply objects constructed by untrusted candidate JavaScript.

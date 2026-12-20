@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import { open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { artifactPlannerPolicy, createArtifactPlanner } from "@extension-foundation/artifact-planner";
+import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest } from "@extension-foundation/artifact-planner";
 import { createNodeArtifactVerifier, type ArtifactRequest, type NodeArtifactTools, type NodeArtifactVerifier } from "@extension-foundation/node-artifact";
 import type { CandidateDescription, InvocationOutcome, UpdateHandle } from "live-module-updates";
-import { captureProjectBasis, createNativeReviewBudget, createProjectAuthority, createProjectQuotaHost, createProjectQuotaPorts,
+import { projectContributionRequirements, readProjectReviewMetadata, captureProjectBasis, createNativeReviewBudget, createProjectAuthority, createProjectQuotaHost, createProjectQuotaPorts,
   createProjectReviewHost, createProjectReviewOwner, createProjectReviewPorts, invocationBarriers, selectProjectReview, selectProjectReviewAndQuota, type NativeReviewRecord, type ProjectArtifactBinding,
   type ProjectConfiguration, type ProjectInstallation, type ProjectPlanningInput, type ProjectReviewEnvironment,
   type ProjectReviewRuntime, type ProjectSelection, type ProjectQuotaSelection } from "./project-entry.js";
@@ -19,6 +19,7 @@ export interface ProjectReviewInputs {
   readonly stagingRoot: string;
   /** A fresh caller-owned native parent; borrowed data is deliberately kept after Host removal. */
   readonly directory: string;
+  readonly optionalMetadata: ProjectSignedInput;
   readonly base: ProjectSignedInput;
   readonly initial: ProjectSignedInput;
   readonly replacement: ProjectSignedInput;
@@ -154,12 +155,12 @@ function planningFor(input: ProjectReviewInputs, binding: ProjectArtifactBinding
     snapshot: "project/signed-snapshot-1", window: "project/signed-window-1", complete: true,
     plugins: [...new Set(input.bindings.map(value => value.id))], roots: [{ id: binding.id, range: `=${binding.version}` }],
     bundles: [], capabilities: [], peerBindings: {}, denied: [],
-    points: [{ id: "document/review", revision: 1, operations: ["add"] },
-      { id: "scheduler/admission", revision: 1, operations: ["add"] }],
+    points: [{ id: "document/review", revision: 1, operations: ["add"], dataContract: "document/review-rule", dataRevision: 1 },
+      { id: "scheduler/admission", revision: 1, operations: ["add"], dataContract: "scheduler/quota", dataRevision: 5 }],
     changes: { add: prior === undefined ? [...new Set(input.bindings.map(value => value.id))] : [],
       remove: [], replace: prior === undefined ? [] : [binding.id] },
     ...(prior === undefined ? {} : { prior: { policy: artifactPlannerPolicy, scope: prior.installation.scope,
-      target: prior.installation.target, entries: prior.plan.entries } }),
+      target: prior.installation.target, entries: prior.plan.entries, pointBindings: prior.plan.pointBindings } }),
     limits: { bytes: 65_536, candidates: 8, packages: 8, edges: 16, depth: 8, turns: 512, diagnostics: 16 },
   };
 }
@@ -389,6 +390,37 @@ export async function selectMultiProjectCandidates(input: ProjectReviewInputs,
         changes: prior === undefined ? { ...planning.changes, add: [...new Set(input.multi.bindings.map(value => value.id))] } : planning.changes },
       planner, verifier };
   };
+  assert.deepEqual(projectContributionRequirements("[]"), []);
+  for (const malformed of ["null", "{}", "[null]"]) {
+    assert.throws(() => projectContributionRequirements(malformed), /project-contribution-refused/u);
+  }
+  // One signed artifact keeps its optional coordinates on Hosts with and without the point.
+  const { signatureBytes, ...optionalRequest } = input.optionalMetadata;
+  const optionalArtifact = await verifier.verify({ ...optionalRequest, signatureBundle: Uint8Array.from(signatureBytes) });
+  const optionalManifest = new TextDecoder().decode(optionalArtifact.readAsset("data/release.json"));
+  const optionalRelease = readReleaseManifest(optionalManifest, optionalArtifact.facts.digest);
+  const optionalRequirements = projectContributionRequirements(readProjectReviewMetadata(optionalArtifact, optionalRelease.id).encodedContributions);
+  assert.deepEqual(optionalRequirements, optionalRelease.pointRequirements);
+  assert.equal(optionalRequirements.length, 1);
+  const optionalPlanning = { ...planningFor(input, multiInitial), plugins: [optionalRelease.id],
+    roots: [{ id: optionalRelease.id, range: "=1.0.0" }], releases: [optionalRelease],
+    manifests: { [optionalRelease.digest]: optionalManifest }, policy: artifactPlannerPolicy,
+    scope: originalBasis.installation.scope, target: originalBasis.installation.target,
+    expectedRevision: originalBasis.basisId, hostRevision: originalBasis.basisId,
+    changes: { add: [optionalRelease.id], remove: [], replace: [] } };
+  const optionalHostX = planner.plan({ ...optionalPlanning, points: [{ id: "document/optional-review", revision: 1,
+    operations: ["add"], dataContract: "document/review-rule", dataRevision: 1 }] });
+  const optionalHostY = planner.plan({ ...optionalPlanning, points: [] });
+  assert.equal(optionalHostX.status, "planned");
+  assert.equal(optionalHostY.status, "planned");
+  if (optionalHostX.status !== "planned" || optionalHostY.status !== "planned") throw new Error("optional-metadata-planning-refused");
+  assert.deepEqual(optionalHostX.entries, optionalHostY.entries);
+  assert.equal(optionalHostX.pointBindings[0]?.status, "bound");
+  assert.equal(optionalHostY.pointBindings[0]?.status, "absent");
+  assert.equal(optionalHostY.pointBindings[0]?.reason, "point-absent");
+  assert.equal(optionalHostX.pointBindings[0]?.hostRevision, originalBasis.basisId);
+  assert.equal(optionalHostY.pointBindings[0]?.hostRevision, originalBasis.basisId);
+  assert.equal(optionalHostY.pointBindings[0]?.requirement.contributionId, "optional/title-check");
   const initialMultiRequest = multiRequest(multiInitial, originalBasis.configuration, "multi-A");
   let rejectedCaptures = 0;
   const refusalVerifier = { verify: async (request: ArtifactRequest) => {
@@ -400,6 +432,82 @@ export async function selectMultiProjectCandidates(input: ProjectReviewInputs,
   await assert.rejects(selectProjectReviewAndQuota({ ...initialMultiRequest, verifier: refusalVerifier,
     quota: { ...initialMultiRequest.quota, currentBasis: () => "outdated" } }), /stale-project-selection-basis/u);
   assert.equal(rejectedCaptures, 0, "Invalid owner identities and outdated selection refuse before artifact capture");
+  // Adapter conformance: captured metadata disagreement must stop before the solver or any evaluation.
+  // P6/P7: reopen the same signed bytes, refuse old policy and tampered local identity,
+  // and bind a fresh Host snapshot only after its expected revision is current.
+  const optionalPrior = { policy: artifactPlannerPolicy, scope: optionalPlanning.scope,
+    target: optionalPlanning.target, entries: optionalHostY.entries, pointBindings: optionalHostY.pointBindings };
+  const reopenedOptional = planner.plan({ ...optionalPlanning, points: [], prior: optionalPrior,
+    changes: { add: [], remove: [], replace: [] } });
+  assert.equal(reopenedOptional.status, "planned");
+  if (reopenedOptional.status !== "planned") throw new Error("optional-reopen-refused");
+  assert.equal(reopenedOptional.canonical, optionalHostY.canonical);
+  const oldPolicy = planner.plan({ ...optionalPlanning, points: [], prior: { ...optionalPrior, policy: "artifact-planner/v2" } });
+  assert.equal(oldPolicy.status, "refused");
+  if (oldPolicy.status !== "refused") throw new Error("old-policy-admitted");
+  assert.equal(oldPolicy.reason, "unsupported-policy");
+  const tamperedBinding = planner.plan({ ...optionalPlanning, points: [], prior: { ...optionalPrior,
+    pointBindings: optionalPrior.pointBindings.map(binding => ({ ...binding,
+      requirement: { ...binding.requirement, contributionId: "forged/contribution" } })) } });
+  assert.equal(tamperedBinding.status, "refused");
+  if (tamperedBinding.status !== "refused") throw new Error("tampered-prior-admitted");
+  assert.equal(tamperedBinding.reason, "invalid-prior-point-bindings");
+  const staleHost = planner.plan({ ...optionalPlanning, points: [], hostRevision: "host/fresh", prior: optionalPrior });
+  assert.equal(staleHost.status, "refused");
+  if (staleHost.status !== "refused") throw new Error("stale-host-admitted");
+  assert.equal(staleHost.reason, "stale-host-revision");
+  const freshHost = planner.plan({ ...optionalPlanning, points: [], expectedRevision: "host/fresh", hostRevision: "host/fresh",
+    prior: optionalPrior, changes: { add: [], remove: [], replace: [] } });
+  assert.equal(freshHost.status, "planned");
+  if (freshHost.status !== "planned") throw new Error("fresh-host-refused");
+  assert.equal(freshHost.pointBindings[0]?.hostRevision, "host/fresh");
+  assert.deepEqual(freshHost.delta, []);
+  let disagreementKind: "revision" | "identity" = "revision";
+  let disagreementPlans = 0;
+  let disagreementEvaluations = 0;
+  const disagreementVerifier: NodeArtifactVerifier = { verify: async request => {
+    const artifact = await verifier.verify(request);
+    return { ...artifact,
+      evaluate: async () => { disagreementEvaluations++; throw new Error("unexpected-metadata-evaluation"); },
+      readAsset: path => {
+        const bytes = artifact.readAsset(path);
+        if (path !== "data/release.json" || request.digest !== input.multi.initial.digest) return bytes;
+        const manifest = JSON.parse(new TextDecoder().decode(bytes));
+        if (disagreementKind === "revision") manifest.pointRequirements[0].dataRevision = 99;
+        else manifest.pointRequirements[0].contributionId = "forged/contribution";
+        return new TextEncoder().encode(JSON.stringify(manifest));
+      } };
+  } };
+  await assert.rejects(selectProjectReviewAndQuota({ ...initialMultiRequest, verifier: disagreementVerifier,
+    planner: { plan: request => { disagreementPlans++; return planner.plan(request); } } }),
+  { message: "project-contribution-metadata-mismatch" });
+  disagreementKind = "identity";
+  await assert.rejects(selectProjectReviewAndQuota({ ...initialMultiRequest, verifier: disagreementVerifier,
+    planner: { plan: request => { disagreementPlans++; return planner.plan(request); } } }),
+  { message: "project-contribution-metadata-mismatch" });
+  assert.equal(disagreementPlans, 0);
+  assert.equal(disagreementEvaluations, 0);
+  const collisionPublisher = "publisher/namespace-collision";
+  const collisionVerifier: NodeArtifactVerifier = { verify: async request => {
+    const artifact = await verifier.verify(request);
+    if (request.digest !== input.multi.replacement.digest) return artifact;
+    return { ...artifact, facts: { ...artifact.facts, publisher: collisionPublisher },
+      evaluate: async () => { disagreementEvaluations++; throw new Error("unexpected-collision-evaluation"); },
+      readAsset: path => {
+        const bytes = artifact.readAsset(path);
+        if (path !== "data/release.json") return bytes;
+        const manifest = JSON.parse(new TextDecoder().decode(bytes));
+        manifest.publisher = collisionPublisher;
+        return new TextEncoder().encode(JSON.stringify(manifest));
+      } };
+  } };
+  await assert.rejects(selectProjectReviewAndQuota({ ...initialMultiRequest, verifier: collisionVerifier,
+    bindings: initialMultiRequest.bindings.map(binding => binding.digest === input.multi.replacement.digest
+      ? { ...binding, publisher: collisionPublisher } : binding),
+    planner: { plan: request => { disagreementPlans++; return planner.plan(request); } } }),
+  { message: "project-publisher-namespace-collision" });
+  assert.equal(disagreementPlans, 0);
+  assert.equal(disagreementEvaluations, 0);
   const observeSelection = async (request: Parameters<typeof selectProjectReviewAndQuota>[0]) => {
     let captures = 0;
     const started = performance.now();
@@ -414,6 +522,12 @@ export async function selectMultiProjectCandidates(input: ProjectReviewInputs,
   };
   const measuredA = await observeSelection(initialMultiRequest);
   const multiA = measuredA.selected;
+  // The real verified inventory includes an inert artifact-only dependency. It is selected
+  // through the release graph without inventing a contribution or a point binding for it.
+  const inertDependency = multiA.review.selectedArtifacts.find(value => value.entry.digest === input.base.digest);
+  assert.equal(inertDependency?.role, "artifact-only");
+  assert.equal(multiA.plan.pointBindings.some(binding => binding.consumer.digest === input.base.digest), false);
+  assert.equal(multiA.plan.pointBindings.length, 2);
   const measuredB = await observeSelection(multiRequest(multiReplacement, { desiredRevision: "project/multi-2", configurationRevision: "project/multi-config-2",
     review: { limit: 5 } }, "multi-B", multiA.review));
   const multiB = measuredB.selected;
@@ -539,6 +653,7 @@ export async function observeProjectReview(input: ProjectReviewInputs) {
   const settings = (revision: number, limit: number): ProjectConfiguration => ({ desiredRevision: `project/desired-${revision}`,
     configurationRevision: `project/config-${revision}`, review: { limit } });
   const replacement = await select(replacementBinding, settings(2, 5), "project-B", undefined, initial);
+  assert.deepEqual(replacement.plan.delta, [{ id: replacementBinding.id, action: "replace" }]);
   const changedPlan = await select(initialBinding, replacement.configuration, "project-B", undefined, initial);
   assert.notEqual(changedPlan.candidate.description.closureId, replacement.candidate.description.closureId);
   const sibling = await select(initialBinding, originalBasis.configuration, "project-A",

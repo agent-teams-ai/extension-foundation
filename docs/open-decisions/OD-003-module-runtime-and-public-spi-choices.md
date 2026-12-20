@@ -406,21 +406,24 @@ broader production-host work in issue #57 or the public-SPI publication gate.
 
 The owner authorized the modular authoring foundation after three review rounds
 in the [shared implementation plan](https://github.com/agent-teams-ai/live-module-updates/blob/e47f192c955fd196280ad226eab8faef9a3b858f/docs/plans/module-authoring-implementation-plan.md).
-For this bounded **TEST qualification only**, use namespaced contract identity
-and one exact positive integer revision per trusted owner. The
-[matcher](../../tests/qualification/contribution-compatibility.ts) implements
-that choice; its [tests](../../tests/qualification/contribution-compatibility.test.ts)
-exercise two materially different owner payload schemas. This resolves the
-local experiment's representation, not the production EF-C or public SPI.
+The original local profile used a five-field exact-contract descriptor. That
+representation is historical; [ADR-0021](../decisions/0021-release-bound-point-compatibility-and-core-api-migration.md)
+and [ADR-0022](../decisions/0022-complete-point-binding-and-author-snapshot-semantics.md)
+own the current schema-2 contribution path. The qualification
+[entrypoint](../../tests/qualification/contribution-compatibility.ts) re-exports
+`matchPointContributions` from the installed public Core package; it is not an
+independent fixture admission algorithm. Its
+[tests](../../tests/qualification/contribution-compatibility.test.ts) exercise
+two different owner payload schemas through exact point/revision,
+operation and data-contract/revision bindings.
 
-Each descriptor has `id`, `contract`, `revision`, `required` and `payload`.
-The Host supplies synchronous typed payload predicates independently of artifact
-metadata. Required unknown or unsupported revisions reject the whole selection;
-unsupported optional entries produce explicit omissions and cannot reach owner
-validation or candidate execution. Every entry still needs a valid bounded inert
-carrier. A malformed envelope, duplicate identity, invalid supported payload,
-throwing validator or non-boolean validator result rejects the whole candidate.
-Optional does not mean that a known invalid payload is acceptable.
+The current envelope contains `schemaVersion: 2`, `id`, `extensionPoint`,
+`contract`, `operation`, `required` and `payload`. The Host supplies synchronous
+typed payload predicates independently of artifact metadata. Required unsupported
+bindings refuse; unsupported optional bindings may be omitted under the Core
+compatibility rules. Invalid supported payloads and forbidden operations refuse
+the whole candidate. These tests qualify the installed API in a bounded TEST
+profile, not a production Host or stable public SPI.
 
 The selected profile captures the complete trusted contract table before calling
 validators and returns detached, deeply frozen data in declaration order. The

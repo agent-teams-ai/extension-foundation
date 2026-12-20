@@ -4,18 +4,19 @@ import { test } from "node:test";
 import { createArtifactPlanner, artifactPlannerPolicy, readReleaseManifest, type PlannerInput } from "../../../src/features/artifact-planning/index.ts";
 
 const encoded = JSON.stringify({ publisher: "qualification", id: "example/feature", version: "1.0.0", target: "node",
-  requires: [], host: [], peers: [], optional: [], provides: [], extensions: [], permissions: ["requested/read"] });
+  requires: [], host: [], peers: [], optional: [], provides: [], pointOffers: [], pointRequirements: [], permissions: ["requested/read"] });
 const digest = `sha256:${"1".repeat(64)}`;
 
 test("captured release data has a closed bounded schema and a separate digest", () => {
   deepEqual(readReleaseManifest(encoded, digest), {
     publisher: "qualification", id: "example/feature", version: "1.0.0", target: "node", digest,
-    requires: [], host: [], peers: [], optional: [], provides: [], extensions: [], permissions: ["requested/read"],
+    requires: [], host: [], peers: [], optional: [], provides: [], pointOffers: [], pointRequirements: [], permissions: ["requested/read"],
   });
   equal(Object.isFrozen(readReleaseManifest(encoded, digest)), true);
   equal(Object.isFrozen(readReleaseManifest(encoded, digest).requires), true);
   throws(() => readReleaseManifest(encoded.replace('"publisher":', '"digest":"self-asserted","publisher":'), digest),
     /invalid-release-manifest/u);
+  throws(() => readReleaseManifest(encoded.replace('"pointOffers":[],"pointRequirements":[]', '"extensions":[]'), digest), /invalid-release-manifest/u);
   throws(() => readReleaseManifest(encoded, "tag:latest"), /invalid-release-manifest/u);
   throws(() => readReleaseManifest(" ".repeat(65_537) + encoded, digest), /budget-exhausted/u);
 });
@@ -39,8 +40,21 @@ test("real bundled WASM creates a frozen exact lock and rejects unknown policy",
   deepEqual(planner.plan({ ...input, policy: "unknown/v1" }), {
     status: "refused", reason: "unsupported-policy", details: ["input"], turns: 0,
   });
-  deepEqual(planner.plan({ ...input, prior: { policy: "unknown/v1", target: "node", scope: "test/host", entries: [] } }), {
+  deepEqual(planner.plan({ ...input, prior: { policy: "unknown/v1", target: "node", scope: "test/host", entries: [], pointBindings: [] } }), {
     status: "refused", reason: "unsupported-policy", details: ["prior"], turns: 0,
   });
   await rejects(createArtifactPlanner(new Uint8Array([0])), WebAssembly.CompileError);
+});
+
+test("release offers and requirements use the canonical Core operation vocabulary", () => {
+  const base = { publisher: "qualification", id: "example/feature", version: "1.0.0", target: "node", requires: [], host: [], peers: [], optional: [], provides: [], permissions: [] };
+  const offer = { point: "checks", revision: 1, operations: ["add"], dataContract: "check", dataRevision: 1 };
+  const requirement = { contributionId: "check", owner: { kind: "host" }, point: "checks", revision: 1, operation: "add", dataContract: "check", dataRevision: 1, optional: false };
+  for (const operation of ["add", "observe", "decorate", "replace"]) {
+    equal(readReleaseManifest(JSON.stringify({ ...base, pointOffers: [{ ...offer, operations: [operation] }], pointRequirements: [{ ...requirement, operation }] }), digest).pointRequirements.at(0)?.operation, operation);
+  }
+  for (const operation of ["execute", "ADD", "", null, 1]) {
+    throws(() => readReleaseManifest(JSON.stringify({ ...base, pointOffers: [{ ...offer, operations: [operation] }], pointRequirements: [] }), digest), /invalid-release-manifest/u);
+    throws(() => readReleaseManifest(JSON.stringify({ ...base, pointOffers: [], pointRequirements: [{ ...requirement, operation }] }), digest), /invalid-release-manifest/u);
+  }
 });

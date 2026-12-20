@@ -10,6 +10,35 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 <!-- cspell:words PubGrub MikroORM noncanonical -->
 
+## Point compatibility successor, 2026-12-20
+
+[ADR-0021](../decisions/0021-release-bound-point-compatibility-and-core-api-migration.md)
+and its bounded [ADR-0022 successor](../decisions/0022-complete-point-binding-and-author-snapshot-semantics.md)
+own the single modern Core API and release-bound planner v3 policy.
+The [migration guide](point-compatibility-migration.md) separates export removal,
+manifest/prior-plan changes and opt-in inert Wasm asset capture. Earlier matcher,
+v2 policy and private-package sections below retain their dated historical scope;
+they are not upgrade recipes.
+
+The current [verification record and 38-criterion coverage](../research/title-rule-test-verification-2026-12-20.md)
+retain the exact maintained native receipt and separate historical archive.
+This ledger describes bounded TEST evidence, not completed production adoption.
+
+| Delivery boundary | Current state | Remaining qualification |
+| --- | --- | --- |
+| Core/planner migration and API governance | Implemented; accepted exact API approvals; focused tests and remote 290-case qualification passed | Final installed candidate integration and required final checks |
+| Packed Core | Five strict installed consumers and retained published schema-2 replay passed | Preserve exact final archive/cohort lineage |
+| Native title profile | Source 19 manual TEST evidence joined selected signed bytes, GM/LMU and browser with maintained native identities | Fresh joined verification after review fixes and exact final archive/CI lineage |
+| Personal PostgreSQL policy | Source 19 passed durable trial/consent/reservation, no-replay, cold-process restart and joined publication/recovery controls in the linked TEST verification record | Preserve exact final archive/cohort lineage; production adoption remains separate |
+| Author kit and browser panel | Source 19 manual TEST evidence records independent author context and the joined real-browser journey | Fresh joined verification after review fixes; no final review or production claim |
+| Release and permanent consumers | Not published; no production adoption | Separate release checks and permanent dependency migration, including `typescript-backend-template` |
+
+This delivery targets the complete user journey in a TEST Host with emulated
+identities/data and real GM/EF/LMU/isolation mechanisms where claimed. Real
+product adoption and production Host admission remain outside scope. Unsupported
+isolation/runtime profiles remain explicit. The 38 rows distinguish bounded
+passes from missing joined receipts; a native receipt is not a completed E2E.
+
 ## Current plugin work and evidence
 
 ### Public npm releases of the ordinary libraries, 2026-12-13
@@ -2438,7 +2467,7 @@ the owning CI-route correction followed at
 [`d6d0292607d9f439566cd8ed9f04fcb4628e1ef1`](https://github.com/agent-teams-ai/extension-foundation/commit/d6d0292607d9f439566cd8ed9f04fcb4628e1ef1).
 
 **Contract and independent author.** The
-[v2 semantic cases](../../tests/qualification/candidate-envelope-v2-semantics.test.ts)
+[v2 semantic cases](../../tests/qualification/candidate-envelope-semantics.test.ts)
 exercise document-review and scheduler-quota payloads through the same neutral
 carrier. Payload/point swaps, invalid optional payloads and unsupported
 operations refuse the complete candidate. The
@@ -2809,7 +2838,7 @@ adapter is a proposed TEST seam, not an already published migration.
 **Write scope:** EF
 [`docs/qualification/candidate-extension-contribution-v2.schema.json`](../qualification/candidate-extension-contribution-v2.schema.json),
 [`candidate-extension-contribution-v2.vectors.json`](../qualification/candidate-extension-contribution-v2.vectors.json),
-[`tests/qualification/candidate-envelope-v2.ts`](../../tests/qualification/candidate-envelope-v2.ts),
+[`tests/qualification/candidate-envelope.ts`](../../tests/qualification/candidate-envelope.ts),
 its adjacent tests and this plan's design companion. The integration owner
 alone changes public exports, package boundaries, root scripts, dependency
 pins and admission records when an admitted implementation actually requires

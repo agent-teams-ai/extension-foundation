@@ -1,0 +1,29 @@
+{
+  "head": "c6ec6cdb4eef47da644589ed8029ccda8ee79b28",
+  "untracked": [
+    {
+      "path": "docs/research/evidence/title-test-controls-snapshot15-20261220.index.json",
+      "sha256": "16d13954900304cb929ecfc5fda07d8f56700cf8c37e8fbdeaa80b6f9cbc78c1"
+    },
+    {
+      "path": "docs/research/evidence/title-test-controls-snapshot15-20261220.manifest.json",
+      "sha256": "9be7f74aa7eb4b36e48bc9b3e5697b369040097f107f6bdf79fb3afdf3fd68af"
+    },
+    {
+      "path": "docs/research/evidence/title-test-controls-snapshot15-20261220.tar.gz",
+      "sha256": "cb35ed23cc206fb95e78148a98f38bff7231b5f15044c402ee2d1555e2ea4bd3"
+    }
+  ],
+  "ef-plugin-join-working16-20261220.patch": {
+    "sha256": "e032d11f6be28a926d91739f5053867e9db98d75f9d7374347afebe06132ab80",
+    "bytes": 4376
+  },
+  "ef-plugin-join-update16-20261220.bundle": {
+    "sha256": "eba92e492b52a58463fc06af4965c599ba09c6f948802120e80332d3a0fa9f3b",
+    "bytes": 818829
+  },
+  "ef-plugin-join-untracked16-20261220.tar.gz": {
+    "sha256": "cda03f8d8bfc6166414579a3ba89351fa3ad5295c08ffecb6ac46f5a93ed2acf",
+    "bytes": 26225
+  }
+}

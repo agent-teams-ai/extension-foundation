@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "scope": "final sequential planner package source-contract tests; separate installed archive Node/Chromium corpus",
+  "archiveDigest": "sha256:d2184b9c0627fb507111b732a6e33d54f1d9439186dcb3500fdbdce79b692135",
+  "plannerSourceDigest": "sha256:95614ae3f6153cbb80b024c0e6e38aedde8e836b79524aedd3d73484a1722c1a",
+  "inspection": {
+    "jsonParsed": 2,
+    "credentialBearingKeys": 0,
+    "privateKeyOrBearerPatterns": 0
+  },
+  "members": [
+    {
+      "path": "fixtures/pubgrub-wasm-spike/results/node-corpus.json",
+      "bytes": 7517,
+      "sha256": "600e92c6ace9d8ec520df38dc322f696eebac80091715ac23758036a894b4190"
+    },
+    {
+      "path": "fixtures/pubgrub-wasm-spike/results/packed.json",
+      "bytes": 77519,
+      "sha256": "7d25e8118b3fb01a2188a293166cbf39b0a1600c70a2cf363a39080cddb80aa2"
+    },
+    {
+      "path": "packages/artifact-planner/test/features/artifact-planning/point-budgets.test.ts",
+      "bytes": 8106,
+      "sha256": "c017016ea2570af14ea4cd9702d3673783eccf7b2bdf22d389846d3581136ab6"
+    },
+    {
+      "path": "packages/artifact-planner/test/features/artifact-planning/point-owners.test.ts",
+      "bytes": 19317,
+      "sha256": "8e3bf5e9b385a88952b6ac05eec89a5578a8415734695eebff90fcb98c8e796e"
+    },
+    {
+      "path": "review-logs/planner-final-check.log",
+      "bytes": 2883,
+      "sha256": "b001701784d2940c90fff1d6e68eb8453de9b60318f21f6b1efb0d9d521502dd"
+    },
+    {
+      "path": "review-logs/planner-final-packed.log",
+      "bytes": 38727,
+      "sha256": "e95dcefda87375a10890f78b613d97db29fe94df9fda704c39ab0a1299eba586"
+    }
+  ]
+}

@@ -10,6 +10,20 @@ summary: Proposed semantics for Add, Observe, Decorate and Replace, plus a bound
 
 <!-- cspell:words PubGrub Yarn SpanProcessor HashiCorp OpenTelemetry reification DependencyProvider MPL unregister wasm32 -->
 
+## Point compatibility successor, 2026-12-20
+
+[ADR-0021](../decisions/0021-release-bound-point-compatibility-and-core-api-migration.md)
+and its [ADR-0022 successor](../decisions/0022-complete-point-binding-and-author-snapshot-semantics.md)
+own the single modern Core API and complete release-bound planner v3 policy.
+The [migration guide](point-compatibility-migration.md) separates export removal
+from manifest/prior-plan changes. Earlier matcher, v2 policy and private-package
+sections below retain their dated historical scope; they are not upgrade recipes.
+This delivery targets the complete user journey in a TEST Host with emulated
+identities/data and real GM/EF/LMU/isolation mechanisms where claimed. Real
+product adoption and production Host admission remain outside scope. Unsupported
+isolation/runtime profiles remain explicit; this note claims no completed tests,
+release, production adoption or stable SPI.
+
 **Status:** proposed public contract design with qualified private C6a implementations,
 2026-12-09. This document is not an accepted ADR, released SPI or permission to
 claim universal isolation/live replacement. Implemented sources and executed
@@ -432,8 +446,8 @@ and admitted against the exact artifact digest.
 
 ### Executable candidate admission qualification
 
-The [TEST adapter](../../tests/qualification/candidate-envelope-v2.ts) and
-[its tests](../../tests/qualification/candidate-envelope-v2.test.ts) now execute
+The [TEST adapter](../../tests/qualification/candidate-envelope.ts) and
+[its tests](../../tests/qualification/candidate-envelope.test.ts) now execute
 a complete bounded metadata path: encoded JSON array of descriptors → existing
 EF inert snapshot → actual Ajv Draft 2020-12 schema → exact extension-point,
 revision and supported-operation checks → existing EF payload matcher. Ajv is
@@ -449,7 +463,7 @@ prefix. It preserves declaration order; it does not claim runtime Add
 ordering, a Decorate chain, provider selection or real module-loading evidence.
 The existing verified-artifact suite owns actual evaluation witnesses.
 
-EF #84 adds [two owner semantic cases](../../tests/qualification/candidate-envelope-v2-semantics.test.ts)
+EF #84 adds [two owner semantic cases](../../tests/qualification/candidate-envelope-semantics.test.ts)
 for document-review and scheduler-quota payloads, including useful accepted
 behavior and cross-owner/point rejection. Its
 [packed author route](../../tests/qualification/artifact/author-host.ts)
@@ -474,7 +488,7 @@ Run `pnpm qualification:check` for the integrated route. It builds the core
 package before strict qualification typechecking and the existing test glob,
 so a clean checkout exercises the emitted public package. The focused route
 is `pnpm --dir packages/core build`, `pnpm qualification:typecheck`, then
-`node --test tests/qualification/candidate-envelope-v2.test.ts`.
+`node --test tests/qualification/candidate-envelope.test.ts`.
 
 This suite proves admission only. The distinct LMU Observe, Decorate and Replace
 runtime witnesses and the separately executed signed join are reported in the

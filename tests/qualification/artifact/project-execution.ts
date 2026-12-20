@@ -6,6 +6,7 @@ import { checkInstalledProject, copyProjectKit, type ProjectKit } from "./projec
 import type { Pnpm } from "./author-project.ts";
 import { runFile, sha256 } from "./native-tools.ts";
 import type { createRegistryFixture, SignedFixture } from "./registry-fixture.ts";
+import { titleKitProfile, titleLmuDigest, titleLmuVersion } from "../../fixtures/packaged-artifact/title-kit-profile.ts";
 import { projectKitProfile, projectLmuDigest, projectLmuVersion, type ProjectKitEvidence } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
 
 // Retained from the successful main producer, not rebuilt from the current author source.
@@ -29,6 +30,7 @@ type ProjectBinding = { readonly publisher: string; readonly id: string; readonl
   readonly target: string; readonly digest: string; readonly role: "review" | "quota" | "artifact-only" };
 export interface ProjectRequests {
   readonly tools: { readonly oras: { readonly path: string; readonly digest: string }; readonly cosign: { readonly path: string; readonly digest: string } };
+  readonly optionalMetadata: SignedFixture;
   readonly base: SignedFixture;
   readonly initial: SignedFixture;
   readonly replacement: SignedFixture;
@@ -51,12 +53,13 @@ export async function publishProjectReview(registry: Awaited<ReturnType<typeof c
     const provider = requiredDigest !== null;
     const selectedAbi = profile === "quota" ? { contract: "scheduler/quota", revision: 1, loader: "scheduler-quota-v1" } : abi;
     const annotations = Object.fromEntries(Object.entries(selectedAbi).map(([key, value]) => ["dev.extension-foundation." + key, String(value)]));
-    const extensions = [{ point: "document/review", revision: 1, operation: "add" },
-      { point: "scheduler/admission", revision: 1, operation: "add" }];
-    const selectedExtensions = profile === "review-only" ? extensions.slice(0, 1) : profile === "quota" ? extensions.slice(1) : extensions;
+    assert.ok(Array.isArray(values));
+    const pointRequirements = values.map(value => ({ contributionId: value.id, owner: { kind: "host" },
+      point: value.extensionPoint.id, revision: value.extensionPoint.revision, operation: value.operation,
+      dataContract: value.contract.id, dataRevision: value.contract.revision, optional: !value.required }));
     const manifest = JSON.stringify({ publisher, id, version, target,
       requires: provider ? [{ id: publisher + "/a", range: requiredVersion }] : [], host: [], peers: [], optional: [], provides: [],
-      extensions: provider ? selectedExtensions : [], permissions: [] });
+      pointOffers: [], pointRequirements, permissions: [] });
     const signed = await registry.publish(name, body, annotations, undefined,
       JSON.stringify({ pluginId: id, requiredDigest, contributions: values }), manifest);
     return { ...signed, expected: { ...signed.expected, ...selectedAbi } };
@@ -103,7 +106,10 @@ export async function publishProjectReview(registry: Awaited<ReturnType<typeof c
     { publisher, id: publisher + "/c", version: "2.0.0", target, digest: nextQuota.digest, role: "quota" },
     { publisher, id: publisher + "/b", version: "3.1.0", target, digest: mismatchedReview.digest, role: "review" },
   ];
-  return { base, initial, replacement, bindings,
+  const optionalMetadata = await publish("project-optional-metadata", publisher + "/optional", "1.0.0", initialSource, null,
+    [{ schemaVersion: 2, id: "optional/title-check", extensionPoint: { id: "document/optional-review", revision: 1 },
+      contract: { id: "document/review-rule", revision: 1 }, operation: "add", required: false, payload: { limit: 80 } }]);
+  return { optionalMetadata, base, initial, replacement, bindings,
     compatibility: { ...historicalReview, currentAuthoredReference: sha256(Buffer.from(initialSource)) },
     multi: { initial: multiInitial, replacement: multiReplacement, quota, bindings: multiBindings },
     sharedUpdate: { base: nextBase, review: nextReview, quota: nextQuota, mismatchedReview, bindings: sharedBindings } };
@@ -149,8 +155,10 @@ export async function runProjectReview(directory: string, requests: ProjectReque
 export async function installRelocatedProject(source: string, destination: string, pnpm: Pnpm, expected: ProjectKitEvidence): Promise<ProjectKit> {
   const facts = JSON.parse(await readFile(join(source, "project.json"), "utf8")) as ProjectKitEvidence;
   assert.deepEqual(facts, expected, "The selected packet identity must match before any installation");
-  assert.equal(facts.profile, projectKitProfile);
-  assert.deepEqual(facts.lmu, { version: projectLmuVersion, sha256: "sha256:" + projectLmuDigest });
+  assert.ok(facts.profile === projectKitProfile || facts.profile === titleKitProfile);
+  assert.deepEqual(facts.lmu, facts.profile === titleKitProfile
+    ? { version: titleLmuVersion, sha256: "sha256:" + titleLmuDigest }
+    : { version: projectLmuVersion, sha256: "sha256:" + projectLmuDigest });
   for (const [file, digest] of Object.entries({ ...facts.sources, ...facts.files })) {
     assert.match(file, /^(?:src\/[a-z-]+\.ts|qualification\/[a-z.-]+|[A-Za-z.-]+)$/u);
     assert.equal(sha256(await readFile(join(source, file))), digest);

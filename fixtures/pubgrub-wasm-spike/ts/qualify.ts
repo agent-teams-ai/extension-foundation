@@ -21,6 +21,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packageRoot = resolve(root, "../../packages/artifact-planner");
 const plannerVersion = String(object(JSON.parse(await readFile(join(packageRoot, "package.json"), "utf8"))).version);
 const plannerArchiveName = `extension-foundation-artifact-planner-${plannerVersion}.tgz`;
+const coreRoot = resolve(root, "../../packages/core");
+const coreVersion = String(object(JSON.parse(await readFile(join(coreRoot, "package.json"), "utf8"))).version);
+const coreArchiveName = `extension-foundation-core-${coreVersion}.tgz`;
 const executor = createProcessExecutor(createNodeProcessAdapter());
 const packageDirectory = process.env["EF_QUALIFICATION_ARTIFACT_DIR"] ?? join(root, "artifacts");
 if (!isAbsolute(packageDirectory)) throw new Error("planner-artifact-directory-invalid");
@@ -43,22 +46,37 @@ try {
       cwd: packageRoot, timeoutMs: 660_000, strictUtf8: true });
     if (packed.exitCode !== 0 || packed.signal !== null) throw new Error("private-planner-pack-failed");
   }
+  const coreArchive = join(packageDirectory, coreArchiveName);
+  if (selected !== undefined) {
+    const selectedCore = join(dirname(selected), coreArchiveName);
+    if (resolve(selectedCore) !== resolve(coreArchive)) await copyFile(selectedCore, coreArchive);
+  } else {
+    await rm(coreArchive, { force: true });
+    const packedCore = await executor.run({ command: "pnpm", args: ["pack", "--pack-destination", packageDirectory],
+      cwd: coreRoot, timeoutMs: 60000, strictUtf8: true });
+    if (packedCore.exitCode !== 0 || packedCore.signal !== null) throw new Error("planner-core-pack-failed");
+  }
+  const coreArchiveSha256 = createHash("sha256").update(await readFile(coreArchive)).digest("hex");
   const archiveSha256 = createHash("sha256").update(await readFile(archive)).digest("hex");
   await writeFile(join(consumer, "package.json"), JSON.stringify({ name: "isolated-ef-planner-consumer", private: true, type: "module" }) + "\n");
   const metadataCache = join(consumer, "npm-cache");
   await mkdir(metadataCache);
   assert.deepEqual(await readdir(metadataCache), []);
   const metadata = await executor.run({ command: "npm", args: ["install", "--package-lock-only", "--ignore-scripts",
-    "--no-audit", "--no-fund", "--cache", metadataCache, archive], cwd: consumer, timeoutMs: 60_000, strictUtf8: true });
+    "--no-audit", "--no-fund", "--cache", metadataCache, archive, coreArchive], cwd: consumer, timeoutMs: 60_000, strictUtf8: true });
   if (metadata.exitCode !== 0 || metadata.signal !== null) throw new Error("isolated-planner-metadata-failed");
   const reviewed = object(parseYaml(await readFile(resolve(root, "../../pnpm-lock.yaml"), "utf8")));
   const lock = object(JSON.parse(await readFile(join(consumer, "package-lock.json"), "utf8")));
   assert.equal(lock["lockfileVersion"], 3);
   const entries = object(lock["packages"]);
-  assert.deepEqual(Object.keys(entries).sort(), ["", "node_modules/@extension-foundation/artifact-planner", "node_modules/semver"]);
+  assert.deepEqual(Object.keys(entries).sort(), ["", "node_modules/@extension-foundation/artifact-planner", "node_modules/@extension-foundation/core", "node_modules/semver"]);
   const own = object(entries["node_modules/@extension-foundation/artifact-planner"]);
   assert.equal(own["integrity"], "sha512-" + createHash("sha512").update(await readFile(archive)).digest("base64"));
-  assert.deepEqual(own["dependencies"], { semver: "7.8.5" });
+  assert.deepEqual(own["dependencies"], { "@extension-foundation/core": coreVersion, semver: "7.8.5" });
+  const resolvedCore = object(entries["node_modules/@extension-foundation/core"]);
+  assert.equal(resolvedCore["version"], coreVersion);
+  assert.equal(resolvedCore["integrity"], "sha512-" + createHash("sha512").update(await readFile(coreArchive)).digest("base64"));
+  assert.equal(resolvedCore["dependencies"], undefined);
   const resolvedSemver = object(entries["node_modules/semver"]);
   const plannerDependencies = object(object(object(reviewed["importers"])["packages/artifact-planner"])["dependencies"]);
   assert.equal(object(plannerDependencies["semver"])["version"], "7.8.5");
@@ -80,7 +98,7 @@ try {
   const scope = await readdir(join(consumer, "node_modules/@extension-foundation"));
   const manifest: unknown = JSON.parse(await readFile(join(consumer, "node_modules/@extension-foundation/artifact-planner/package.json"), "utf8"));
   const semver: unknown = JSON.parse(await readFile(join(consumer, "node_modules/semver/package.json"), "utf8"));
-  if (scope.length !== 1 || scope[0] !== "artifact-planner" || typeof manifest !== "object" || manifest === null
+  if (JSON.stringify(scope.sort()) !== JSON.stringify(["artifact-planner", "core"]) || typeof manifest !== "object" || manifest === null
     || !("name" in manifest) || manifest.name !== "@extension-foundation/artifact-planner" || !("version" in manifest) || manifest.version !== plannerVersion
     || typeof semver !== "object" || semver === null || !("version" in semver) || semver.version !== "7.8.5") {
     throw new Error("installed-planner-identity-invalid");
@@ -126,7 +144,7 @@ try {
     'Object.defineProperty(WebAssembly, "compile", { configurable: true, writable: true, value: originalCompile });',
     'globalThis.fetch = originalFetch;',
     'assert.deepEqual(Object.keys(api).sort(), ["artifactPlannerPolicy", "createArtifactPlanner", "readReleaseManifest"]);',
-    'assert.equal(api.artifactPlannerPolicy, "extension.artifact-planning/v2");',
+    'assert.equal(api.artifactPlannerPolicy, "extension.artifact-planning/v3");',
     'await assert.rejects(api.createArtifactPlanner(new Uint8Array([0])), WebAssembly.CompileError);',
     'const { runNode } = await import("./packed-node.js");',
     'await runNode(api, new URL(import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")), () => import("@extension-foundation/artifact-planner/dist/features/artifact-planning/engine.js"));',
@@ -142,8 +160,8 @@ try {
     timeoutMs: 60_000, strictUtf8: true });
   if (executed.exitCode !== 0) throw new Error("isolated-planner-runtime-failed");
   const node: unknown = JSON.parse(await readFile(join(consumer, "packed-node.json"), "utf8"));
-  const result: { archive: string; archiveSha256: string; runtimeDependencies: readonly string[]; dependencyIntegrity: string;
-    isolatedDeclarations: string; inertImport: string; invalidWasmRejected: boolean; node: unknown; browser: object } = { archive: basename(archive), archiveSha256, runtimeDependencies: ["semver@7.8.5"], dependencyIntegrity: "reviewed locked bytes and closed graph", isolatedDeclarations: "passed",
+  const result: { archive: string; archiveSha256: string; coreArchive: string; coreArchiveSha256: string; runtimeDependencies: readonly string[]; dependencyIntegrity: string;
+    isolatedDeclarations: string; inertImport: string; invalidWasmRejected: boolean; node: unknown; browser: object } = { archive: basename(archive), archiveSha256, coreArchive: basename(coreArchive), coreArchiveSha256, runtimeDependencies: ["@extension-foundation/core@" + coreVersion, "semver@7.8.5"], dependencyIntegrity: "reviewed locked bytes and closed graph", isolatedDeclarations: "passed",
     inertImport: "passed", invalidWasmRejected: true, node, browser: { status: "not-run", reason: "separate browser execution required" } };
   await writeFile(join(root, "results/packed.json"), JSON.stringify(result, null, 2) + "\n");
   console.log(executed.stdout);

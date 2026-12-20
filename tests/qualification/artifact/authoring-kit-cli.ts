@@ -1,3 +1,4 @@
+import { runTitleAuthoringAction } from "./authoring-actions.ts";
 import assert from "node:assert/strict";
 import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -15,13 +16,22 @@ import { reviewArtifactBinding } from "../../fixtures/packaged-artifact/review-c
 import { reviewCaseNames } from "../../fixtures/packaged-artifact/review-conformance.ts";
 import { authoringHostName, authoringKitFiles, authoringKitProfile, authoringLocalPeerNames, type AuthoringKitArchive, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
 
+// The kit producer supplies this lexical lazy adapter in the generated bundle.
+// Its fixed literal import is outside the authoring use case and runs only after integrity checks.
+declare const loadTitleAuthorContract: () => Promise<unknown>;
+declare const loadTitleTestCoordinator: () => Promise<unknown>;
+declare const expectedTitleRuntimeDigest: string | undefined;
+
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const usage = "node review-author.mjs --source <project/src> --output <new-result-directory> --tools <native-tools-directory> [--dependency-profile strip-ansi-v1]";
 
 function options() {
   const args = argv.slice(2);
   if (args.length === 1 && args[0] === "--help") {
-    console.log(usage + "\nStrict installed-contract check, local TypeScript bundle, pack, signed install, live replacement and orderly restart.\n" +
+    console.log(usage + "\n" +
+      "node review-author.mjs --title-profile <discover|describe|create|check|preview|try|update|explain> --scope <scope> --revision <snapshot-revision> [action flags]\n" +
+      "Title profile discovers selected title-rule contracts and creates metadata. check --source prepares a TEST candidate; preview, try and update reuse it.\n" +
+      "Strict installed-contract check, local TypeScript bundle, pack, signed install, live replacement and orderly restart.\n" +
       "Use a source folder with index.ts and local .ts helpers (32 files / 512 KiB). User package/build scripts are not used. Select the explicit strip-ansi-v1 dependency profile for its reviewed npm closure.");
     return undefined;
   }
@@ -222,7 +232,17 @@ async function main() {
   }
 }
 
-if (import.meta.main) await main().catch(() => {
+if (import.meta.main && argv[2] === "--title-profile") {
+  await runTitleAuthoringAction(dirname(fileURLToPath(import.meta.url)), argv.slice(3), loadTitleAuthorContract, loadTitleTestCoordinator, expectedTitleRuntimeDigest)
+    .then(result => {
+      console.log(JSON.stringify(result));
+      if (result.status === "refused" || result.status === "unknown") process.exitCode = 1;
+    })
+    .catch(() => {
+      process.exitCode = 1;
+      console.error(JSON.stringify({ status: "refused", profile: "title-rule-authoring-test-v1", reason: "authoring-input-or-integrity-failed" }));
+    });
+} else if (import.meta.main) await main().catch(() => {
   process.exitCode = 1;
   console.error(JSON.stringify({ status: "failed", profile: authoringKitProfile, phase: "cleanup",
     reason: "cleanup-failed", action: authoringAction("cleanup-failed") }));

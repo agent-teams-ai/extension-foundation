@@ -112,7 +112,7 @@ test("installed Foundation rejects platform leaks, deep imports, undeclared edge
     ["portable planner declaration builtin", planner, 'export type LeakedFile = import("node:fs").Stats;', "forbidden-builtin-dependency"],
     ["kernel outward adapter dependency", kernel, 'import "./native.ts";', "forbidden-boundary-dependency"],
     ["foreign package source", core, 'import "../../../../node-artifact/src/features/verified-artifact/manifest.ts";', "cross-package-relative-import"],
-    ["module deep feature import", "packages/core/src/index.ts", 'import "./features/contributions/match-contributions.ts";', "cross-boundary-local-import-not-entrypoint"],
+    ["module deep feature import", "packages/core/src/index.ts", 'import "./features/contributions/match-point-contributions.ts";', "cross-boundary-local-import-not-entrypoint"],
     ["planner private engine import", "packages/artifact-planner/src/index.ts", 'import "./features/artifact-planning/engine.ts";', "cross-boundary-local-import-not-entrypoint"],
     ["catalog adapter bypasses portable public root", "packages/node-catalog/src/features/verified-catalog/connected.ts",
       'import "../../../../catalog/src/features/catalog-resolution/snapshot.ts";', "cross-package-relative-import"],

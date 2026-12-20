@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "status": "premature-local-acceptance-withdrawn-and-corrected",
+  "reason": "MD056 table parse failure from unescaped Node engine pipe; first local acceptance is uncommitted and absent from HEAD. Withdrawal requires supported governance route.",
+  "candidate": {
+    "path": "docs/decisions/0023-title-test-cohort-with-durable-recent-history.md",
+    "sha256": "4cf892e6f7cbc6d35846aa206c646088411018017647c21d18e0081f6696cd0d",
+    "immutableDigest": "sha256:d058b501c9b97d62db334bb5e608bb152c888f4e455c230589729d2bf6d09135"
+  },
+  "baselineSha256": "0c2f7f4f165686c484cc00c575329861dba911915f09e8faeb9cb270cce82976",
+  "head": "1ddb5d1b4808fef462b8efaa8f512f42092102ce",
+  "headContainsCandidate": false,
+  "deliveredAcceptance": false,
+  "mutationPerformed": true,
+  "governanceConstraint": "promote-architecture-decision-baseline.js validateHistoricalBaseline checks every existing row and refuses digest-mismatch/missing without HEAD or commit-status exception",
+  "scope": "Only own uncommitted ADR-0023 registration withdrawn explicitly; earlier ADR bodies and baseline entries preserved. No remote source change or commit.",
+  "steps": [
+    "Retained original candidate body, baseline and hashes before any mutation.",
+    "Removed only own uncommitted ADR-0023 registration and restored proposed status for lint/review.",
+    "Changed only Node engine table rendering to prose; no decision or engine constraint changed.",
+    "Full docs quality passed after correcting transient index spacing.",
+    "Independent one-line review passed; then accepted metadata restored.",
+    "Normal supported architecture-decisions-promote-baseline succeeded with corrected candidate."
+  ],
+  "oldRawSha256": "4cf892e6f7cbc6d35846aa206c646088411018017647c21d18e0081f6696cd0d",
+  "correctedRawSha256": "ad1e3ac17ab073f22704c24b89c31adf0b8da0b834b5da74fe79b557d907e636",
+  "correctedImmutableDigest": "sha256:2936ae9276ab4f7ed22e78c280e296a52a325bb93d369d1c3c6fb3dd5b3301c4",
+  "checks": {
+    "fullDocsQuality": "passed; 121 Markdown files, zero lint/spelling issues",
+    "independentReview": "passed; exact engine alternatives preserved, no other decision change",
+    "governanceArchitectureDecisions": "passed; zero diagnostics"
+  },
+  "rollbackAuthority": "Routine reversible task correction explicitly disclosed and authorized within existing scope. Tool has no rollback command and did not approve or waive rollback; its normal immutable checks ran after withdrawal.",
+  "preservedEarlierBodies": {
+    "docs/decisions/0021-release-bound-point-compatibility-and-core-api-migration.md": "d92e9ddc35c536956d595ec6b25581c148dbc015a3523af524aeaa24686e2682",
+    "docs/decisions/0022-complete-point-binding-and-author-snapshot-semantics.md": "d4f66855fd242be344e3c20babfc9cc0539eac7ecb8749eaebbadb5442bf2ee0"
+  }
+}

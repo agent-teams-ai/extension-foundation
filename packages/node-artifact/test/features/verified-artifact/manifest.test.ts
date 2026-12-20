@@ -150,3 +150,26 @@ test("Wasm capture is a distinct bounded single-module profile, never an ESM ass
   throws(() => inspect({ ...input, annotations: { ...input.annotations, "dev.extension-foundation.scope": "foreign/scope" } }),
     (error: unknown) => error instanceof ArtifactError && error.code === "artifact.identity");
 });
+
+test("Wasm assets require an explicit bounded capture profile and cannot admit executable layers", () => {
+  const selected = { ...expected, target: "wasm32/extism-v1" };
+  const layer = (path: string, size: number, mediaType = "application/octet-stream") => ({ mediaType, digest, size,
+    annotations: { "org.opencontainers.image.title": path } });
+  const input = { ...manifest(), artifactType: "application/vnd.extension-foundation.wasm-bundle.v1",
+    annotations: { ...manifest().annotations, "dev.extension-foundation.target": selected.target, "dev.extension-foundation.entry": "entry.wasm" },
+    layers: [layer("entry.wasm", 65_536, "application/wasm"), layer("metadata/extension.json", 80), layer("metadata/release.json", 256)] };
+  const inspect = (value: unknown) => inspectManifest(value, selected, "publisher/example", "wasm-module-assets-v1");
+  deepEqual(inspect(input).files.map(value => [value.path, value.kind]), [["entry.wasm", "module"], ["metadata/extension.json", "asset"], ["metadata/release.json", "asset"]]);
+  throws(() => inspectManifest(input, selected, "publisher/example", "wasm-module-v1"),
+    (error: unknown) => error instanceof ArtifactError && error.code === "artifact.manifest");
+  for (const layers of [
+    [input.layers.at(0), layer("large.json", 4 * 1024 * 1024 + 1)],
+    [input.layers.at(0), layer("a.json", 4 * 1024 * 1024), layer("b.json", 4 * 1024 * 1024)],
+    [input.layers.at(0), ...Array.from({ length: 16 }, (_, i) => layer(`metadata/${i}.json`, 1))],
+    [layer("entry.wasm", 65_537, "application/wasm")],
+    [input.layers.at(0), layer("another.wasm", 1, "application/wasm")],
+    [input.layers.at(0), layer("another.bin", 1, "application/wasm")],
+    ...["extra.js", "extra.mjs", "extra.cjs", "extra.wasm", "extra.node"].map(path => [input.layers.at(0), layer(path, 1)]),
+  ]) throws(() => inspect({ ...input, layers }), (error: unknown) => error instanceof ArtifactError && error.code === "artifact.manifest");
+  equal(inspect({ ...input, layers: [input.layers.at(0), layer("at-limit.json", 4 * 1024 * 1024)] }).files.length, 2);
+});

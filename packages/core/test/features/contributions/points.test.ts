@@ -182,7 +182,7 @@ test("throwing, mutating or non-boolean trusted validators fail with the bounded
     refused("invalid-owner-validator", entry()));
 });
 
-test("v2 reuses the exact decoded metadata budget without a synthetic wrapper", () => {
+test("matching reuses the exact decoded metadata budget without a synthetic wrapper", () => {
   let calls = 0;
   const any: OwnerExtensionPoint<unknown> = { ...point, contracts: [{ ...point.contracts.at(0)!,
     validate: (_value): _value is unknown => { calls += 1; return true; },

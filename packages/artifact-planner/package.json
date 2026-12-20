@@ -33,6 +33,7 @@
     "./solver.wasm": "./dist/solver.wasm"
   },
   "dependencies": {
+    "@extension-foundation/core": "workspace:*",
     "semver": "catalog:"
   },
   "devDependencies": {

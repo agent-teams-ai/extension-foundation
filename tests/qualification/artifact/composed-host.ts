@@ -3,31 +3,31 @@ import { copyFile, mkdir, readFile, readdir, realpath, rm, writeFile } from "nod
 import { join, sep } from "node:path";
 import { execPath } from "node:process";
 import { fileURLToPath } from "node:url";
+import type { NodeArtifactTools } from "@extension-foundation/node-artifact";
 import { adapterName, compile, contractName, type Pnpm } from "./author-project.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, sha256 } from "./native-tools.ts";
 import type { SignedFixture } from "./registry-fixture.ts";
 import { expectedReviewCheckpoint } from "./review-checkpoint-oracle.ts";
+import { qualifyTitleChain } from "./chain-qualification.ts";
 
 interface ComposedArchives {
   readonly contractArchive: string;
   readonly adapterArchive: string;
   readonly coreArchive: string;
+  readonly plannerArchive: string;
   readonly lmuArchive: string;
 }
 
 interface ComposedRequests {
-  readonly tools: {
-    readonly oras: { readonly path: string; readonly digest: string };
-    readonly cosign: { readonly path: string; readonly digest: string };
-  };
+  readonly tools: NodeArtifactTools;
   readonly base: SignedFixture;
   readonly initial: SignedFixture;
   readonly replacement: SignedFixture;
   readonly incompatible: SignedFixture;
 }
 
-const runtimePackages = ["@extension-foundation/core", "@extension-foundation/node-artifact", "@get-modular/core",
+const runtimePackages = ["@extension-foundation/core", "@extension-foundation/node-artifact", "@extension-foundation/artifact-planner", "@get-modular/core",
   "@get-modular/assembly", "@get-modular/effect", "effect", "live-module-updates"] as const;
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -39,13 +39,14 @@ async function copyConsumerSources(repository: string, host: string, inputs: Com
   const bridges = join(host, "tests", "fixtures", "packaged-artifact");
   await mkdir(composed, { recursive: true });
   await mkdir(bridges, { recursive: true });
-  // The retained 0.2 cohort stays separate from the editable 0.4 project source packet.
-  const files = (await readdir(join(repository, relative))).filter(name => name.endsWith(".ts") && !name.startsWith("project-")).sort();
+  // The retained 0.2 cohort stays separate from the editable project and Title source packets.
+  const files = (await readdir(join(repository, relative))).filter(name => name.endsWith(".ts") && !name.startsWith("project-") &&
+    !name.startsWith("chain-wasm-") && name !== "chain-review-controls.ts" && !name.startsWith("title-")).sort();
   assert.ok(files.includes("index.ts") && files.includes("preparation.ts") && files.includes("journey.ts"));
   for (const name of files) await copyFile(join(repository, relative, name), join(composed, name));
   await copyFile(join(fixture, "consumer.ts"), join(bridges, "consumer.ts"));
   await copyFile(join(fixture, "review-contributions.ts"), join(bridges, "review-contributions.ts"));
-  for (const name of ["author-conformance-consumer.ts", "review-conformance.ts", "authoring-kit-profile.ts", "project-kit-profile.ts"]) {
+  for (const name of ["author-conformance-consumer.ts", "review-conformance.ts", "authoring-kit-profile.ts", "project-kit-profile.ts", "title-kit-profile.ts", "title-rule-contract.ts", "title-chain-inputs.ts"]) {
     await copyFile(join(fixture, name), join(bridges, name));
   }
   await writeFile(join(bridges, "review-contract.ts"), `export * from "${contractName}";\n`);
@@ -129,7 +130,8 @@ function expectedAggregateJourney() {
 
 /** Reuses the owning cold installer, compiler and finite process runner; no parallel qualification stack. */
 export async function qualifyComposedReview(repository: string, temporary: string, pnpm: Pnpm,
-  artifactArchive: string, typesVersion: string, archives: ComposedArchives, inputs: ComposedRequests) {
+  artifactArchive: string, typesVersion: string, archives: ComposedArchives, inputs: ComposedRequests,
+  chain?: readonly SignedFixture[]) {
   const host = join(temporary, "composed-review-host");
   const stagingRoot = join(temporary, "composed-review-staging");
   const checkpointPath = join(temporary, "composed-review-disabled-checkpoint.json");
@@ -145,6 +147,7 @@ export async function qualifyComposedReview(repository: string, temporary: strin
   await installConsumer(repository, host, artifactArchive, typesVersion, join(temporary, "composed-review-cold-cache"), pnpm, {
     [contractName]: archives.contractArchive, [adapterName]: archives.adapterArchive,
     "@extension-foundation/core": archives.coreArchive, "live-module-updates": archives.lmuArchive,
+    "@extension-foundation/artifact-planner": archives.plannerArchive,
   });
   const sources = await copyConsumerSources(repository, host, inputs, stagingRoot, checkpointPath, activeCheckpointPath, userDataPath);
   const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
@@ -244,9 +247,12 @@ export async function qualifyComposedReview(repository: string, temporary: strin
   await rm(userDataPath);
   const archiveDigests: Record<string, string> = {};
   for (const [name, path] of Object.entries({ artifactArchive, ...archives })) archiveDigests[name] = sha256(await readFile(path));
+  const titleChain = chain === undefined ? undefined : await qualifyTitleChain(repository, host,
+    { tools: inputs.tools, stagingRoot, artifacts: chain });
   return { observed: { ...evidence.observed, restart: restartEvidence.observed,
     aggregate: aggregateEvidence.observed, repeated: repeatedEvidence.observed, renewal: renewalEvidence.observed },
     processes, checkpointDigest: sha256(checkpointBytes), activeCheckpointDigest: sha256(activeCheckpointBytes), userDataDigest: sha256(userData),
     compilerInputs: sources, installedEntries: evidence.installedEntries,
-    archiveDigests, lockDigest: sha256(await readFile(join(host, "pnpm-lock.yaml"))) };
+    archiveDigests, lockDigest: sha256(await readFile(join(host, "pnpm-lock.yaml"))),
+    ...(titleChain === undefined ? {} : { titleChain }) };
 }

@@ -1,0 +1,158 @@
+{
+  "profile": "TEST/scale-existing-bounds",
+  "classification": "strict installed-public-package experiment; no native plugin execution or signature verification",
+  "sourceSnapshot": {
+    "path": "ef-plugin-join-snapshot11-20261220.json",
+    "sha256": "9d1ad30b9c24a83a35d5612283d32406c0f930ec05b7068b6be31a7d7d8e0490",
+    "bytes": 13072
+  },
+  "inputs": [
+    {
+      "path": "scale.ts",
+      "sha256": "0589d7fd1540142716209807ddfabf36e76e18c97b02c68b5219d6ad6af1d5e2",
+      "bytes": 7870
+    },
+    {
+      "path": "package.json",
+      "sha256": "8f249c29beb165a43615451f30d9834ab28c937e308217e2c3d9c76bf1435351",
+      "bytes": 388
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "84b05ad941f67007ea4ec7b4772bc669c127a13e1f2b3eab6f57cc7fe95805af",
+      "bytes": 10193
+    },
+    {
+      "path": "tsconfig.json",
+      "sha256": "0bac0ea31e987f79b461f7f1f43ba5a7f17bb57be00138927e7082a177523896",
+      "bytes": 266
+    },
+    {
+      "path": "dist/scale.js",
+      "sha256": "2c009f26c8274a28a27f86526dff0297c10705174c23f4aaf99a1953890fd3a9",
+      "bytes": 7803
+    },
+    {
+      "path": "result.json",
+      "sha256": "c083591984215469888a665419a45fa98c7dc4580692df70b414298a0fde9d27",
+      "bytes": 1467
+    },
+    {
+      "path": "typecheck.txt",
+      "sha256": "c6f67edbc0eab083211578ef9a0b06ad1de5b78b87cc47ed106737e11cc61d84",
+      "bytes": 42966
+    },
+    {
+      "path": "execution.txt",
+      "sha256": "eaad9bd3b0395c3f5eca629f41ed59fcf0c7997e889b21cd915ad6c268da9cf9",
+      "bytes": 1155
+    },
+    {
+      "path": "install.txt",
+      "sha256": "6480b7d3686bc19d9141216ff33f49299afb7672f42644cd9bef78dd15ae869b",
+      "bytes": 638
+    },
+    {
+      "path": "frozen-install.txt",
+      "sha256": "ad2cdf29361f7131a7fd18843b5d2560f5fcfc4fae296460167754192a875985",
+      "bytes": 166
+    },
+    {
+      "path": "ef-plugin-join-snapshot11-20261220.json",
+      "sha256": "9d1ad30b9c24a83a35d5612283d32406c0f930ec05b7068b6be31a7d7d8e0490",
+      "bytes": 13072
+    }
+  ],
+  "archives": [
+    {
+      "path": "archives/extension-foundation-artifact-planner-0.1.0.tgz",
+      "sha256": "a6dc6fec412af83357912e9f65e21ac4a9c825c1078b12d8616d95ed6afd5401",
+      "bytes": 151452
+    },
+    {
+      "path": "archives/extension-foundation-catalog-0.1.0.tgz",
+      "sha256": "b3c8a656679ffaa51fb436e4c0b3eb5ff194a1d9c5e8b7883dfee017e821e5b4",
+      "bytes": 15994
+    },
+    {
+      "path": "archives/extension-foundation-core-0.1.0.tgz",
+      "sha256": "39e750d9c20fc7afa195085ba2eef176ec4a4f917c91f6d5882beefcada8c4b4",
+      "bytes": 20811
+    }
+  ],
+  "node": "26.12.1",
+  "compiler": "7.0.2",
+  "packageManager": "11.20.0",
+  "compilerInputsWithinOwnTestRoot": true,
+  "commands": [
+    "pnpm install --ignore-scripts --ignore-pnpmfile",
+    "pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile",
+    "pnpm exec tsc --project tsconfig.json --listFiles --pretty false",
+    "node dist/scale.js"
+  ],
+  "exitCodes": {
+    "install": 0,
+    "frozenInstall": 0,
+    "strictTypecheck": 0,
+    "runtime": 0
+  },
+  "result": {
+    "profile": "TEST/scale-existing-bounds",
+    "node": "v26.12.1",
+    "platform": "linux",
+    "arch": "x64",
+    "core": {
+      "trustedPoints": 500,
+      "separateCandidates": 200,
+      "distinctCandidateDigests": 200,
+      "entriesPerCandidate": 2,
+      "candidateBytes": {
+        "min": 368,
+        "max": 374
+      },
+      "pointMetadataJSONBytes": 48391,
+      "refusal": "invalid-owner-points",
+      "callbacksAfterRefusals": 0,
+      "positiveEffectivePoints": 2,
+      "positiveSelected": 2,
+      "preciseRefusals": [
+        "unknown-required-point",
+        "unsupported-required-point-revision",
+        "unsupported-point-operation"
+      ],
+      "retainedPriorResultUnchanged": true
+    },
+    "planner": {
+      "roots": 200,
+      "sharedDependencies": 1,
+      "releases": 201,
+      "inputBytes": 134395,
+      "positiveRoots": 2,
+      "positiveReleases": 3,
+      "refusal": {
+        "status": "refused",
+        "reason": "budget-exhausted",
+        "details": [
+          "bytes"
+        ],
+        "turns": 0
+      },
+      "retainedPriorCanonicalUnchanged": true
+    },
+    "catalog": {
+      "coverageRows": 200,
+      "releaseRows": 200,
+      "inputBytes": 56892,
+      "positiveRows": 2,
+      "refusal": "invalid-catalog",
+      "checkpointUnchanged": true,
+      "trust": "portable-inert-validation-only-no-signature-verification"
+    },
+    "elapsedMs": 28.689254999999996,
+    "peakRssKiB": 68912,
+    "limits": "No runtime plugins activated; no 200-provider success; prior/checkpoint comparisons are inert local controls."
+  },
+  "measurementScope": "elapsedMs and maxRSS describe one Node experiment process, excluding install/compiler. No percentiles.",
+  "priorStateScope": "unchanged prior canonical, matcher result and catalog checkpoint are inert local observations, not active runtime state.",
+  "supersededAttempt": "attempt1 retained: repeated one candidate 200 times; final source instead verifies 200 distinct complete candidate digests. Initial controls passed; the final source, typecheck and result supersede candidate-count claim only."
+}

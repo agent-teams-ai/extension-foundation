@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "scope": "exact maintained RUN v3 receipt and hash-bound qualification harness; Source19 receipt remains v2",
+  "receiptSha256": "866f1466ecb03d555501fde04fa1e76d0d9a0ec4f7c2601144bb6c2fb85e2fda",
+  "harnessSha256": "80512999cea3c9c3270c9a449ecb5b7eaa7c3dea358a25e101539a460445eee4",
+  "qualificationCommit": "92a8e7e3428fa84cce237aebaa7568999505ef5c",
+  "memoryEvidence": "mandatory private cgroup-v2 local max/oom/oom_kill deltas and allocation child137; Docker events diagnostic only",
+  "outputContractAssertion": {
+    "path": "tests/qualification/title-runtime.ts",
+    "lines": [
+      160,
+      163
+    ],
+    "expected": {
+      "status": "refused",
+      "phase": "output",
+      "reason": "output-contract"
+    },
+    "observation": "passed receipt written only after awaited native wrong-output assertion"
+  },
+  "inspection": {
+    "jsonParsed": 1,
+    "credentialBearingKeys": 0,
+    "privateKeyOrBearerPatterns": 0
+  },
+  "members": [
+    {
+      "path": "tests/qualification/title-runtime.ts",
+      "bytes": 22220,
+      "sha256": "017be839b0147db1c1a37b8e888c92fbed42ac7bfdb156a847642ae0126b570d"
+    },
+    {
+      "path": "tests/qualification/artifact/title-runtime-memory-evidence.ts",
+      "bytes": 3582,
+      "sha256": "fe23f3c2dd69402444b4ce1aa0dbe4abaa6df9190869c6d0d0dd3ccd030ee638"
+    }
+  ]
+}

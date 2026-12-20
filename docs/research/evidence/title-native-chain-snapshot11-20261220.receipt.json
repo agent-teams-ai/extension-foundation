@@ -1,0 +1,167 @@
+{
+  "profile": "TEST/isolated-three-publisher-title-chain",
+  "target": "wasm32/extism-v1",
+  "nativeCalls": 35,
+  "executedModuleDigests": [
+    "sha256:346b3e0b71715d003b29d118b76043fb43df3a0883ab99993bc6611657da2b2f",
+    "sha256:8e1c0292ceb707cceeab933f0cdad4e0c10d96119ba06a6a03e790efc72cd355",
+    "sha256:b2be443e4ff0ec72132a8323856f231b2481765d1f56c2e1a97025127e4d4a66",
+    "sha256:d1fbc7ac74ef44d72740ada457dcb28eb280cb9e3c92e4daf9cfdc7ccd58da35"
+  ],
+  "initialArtifacts": [
+    {
+      "publisher": "publisher/heading-test",
+      "id": "test.heading",
+      "version": "1.0.0",
+      "target": "wasm32/extism-v1",
+      "digest": "sha256:eb5373601aff87130093dc79cf5897619e0037813d6a62773653db01e9ab22ef"
+    },
+    {
+      "publisher": "publisher/review-test",
+      "id": "test.review",
+      "version": "1.0.0",
+      "target": "wasm32/extism-v1",
+      "digest": "sha256:85d7583133fc8f90b2572ccdcc02fbddfaed1e935b728c95b859ca7a0726f675"
+    },
+    {
+      "publisher": "publisher/rule-test",
+      "id": "test.rule",
+      "version": "1.0.0",
+      "target": "wasm32/extism-v1",
+      "digest": "sha256:9b3acfbc11cc2d1c9608baf66382243413ab9d3792eedefd2c48767674582f0c"
+    }
+  ],
+  "replacementArtifacts": [
+    {
+      "publisher": "publisher/heading-test",
+      "id": "test.heading",
+      "version": "1.0.0",
+      "target": "wasm32/extism-v1",
+      "digest": "sha256:eb5373601aff87130093dc79cf5897619e0037813d6a62773653db01e9ab22ef"
+    },
+    {
+      "publisher": "publisher/review-test",
+      "id": "test.review",
+      "version": "1.0.0",
+      "target": "wasm32/extism-v1",
+      "digest": "sha256:85d7583133fc8f90b2572ccdcc02fbddfaed1e935b728c95b859ca7a0726f675"
+    },
+    {
+      "publisher": "publisher/rule-test",
+      "id": "test.rule",
+      "version": "1.1.0",
+      "target": "wasm32/extism-v1",
+      "digest": "sha256:9d2a19e8306c7af9a2f2dd1a32a73004e636a2537577c21ec0b0152cb27be662"
+    }
+  ],
+  "optionalArtifacts": [
+    {
+      "publisher": "publisher/heading-test",
+      "id": "test.heading",
+      "version": "1.0.0",
+      "target": "wasm32/extism-v1",
+      "digest": "sha256:eb5373601aff87130093dc79cf5897619e0037813d6a62773653db01e9ab22ef"
+    },
+    {
+      "publisher": "publisher/review-test",
+      "id": "test.review",
+      "version": "1.0.0",
+      "target": "wasm32/extism-v1",
+      "digest": "sha256:85d7583133fc8f90b2572ccdcc02fbddfaed1e935b728c95b859ca7a0726f675"
+    }
+  ],
+  "conformance": {
+    "wiring": {
+      "variants": 3,
+      "orderedRowMutant": "conformance.wiring.mismatch",
+      "namespaceMutant": "conformance.namespaces.violation",
+      "cycle": {
+        "reason": "graph.cycle",
+        "factories": 0
+      }
+    },
+    "roots": 3,
+    "smokeAttempts": [
+      11,
+      9,
+      9
+    ],
+    "contractCases": 6,
+    "resources": "passive-factories-only",
+    "nativeExecution": "not-exercised"
+  },
+  "lifecycle": {
+    "status": "passed",
+    "lmu": "actual-project-kit",
+    "generations": [
+      "TEST/title-A",
+      "TEST/title-B",
+      "TEST/title-C"
+    ],
+    "heldPredecessor": "paused-between-native-guests-captured-A-cohort-continues",
+    "restart": "B",
+    "rollback": "retained-bytes-new-generation-no-restored-grant",
+    "disabled": "refused-before-read",
+    "privateDisplays": 0,
+    "physicalCleanup": "RUN-evidence-required-separately"
+  },
+  "cleanup": {
+    "denied": {
+      "raw": {
+        "complete": true,
+        "snapshot": {
+          "domainId": "TEST/personal-review",
+          "closed": true,
+          "ownershipReleased": true,
+          "attempts": [],
+          "generations": [],
+          "candidates": 0,
+          "retainedPredecessors": 0,
+          "reservedPredecessors": []
+        }
+      },
+      "complete": true,
+      "settled": true,
+      "debts": [],
+      "observations": []
+    },
+    "external": {
+      "raw": {
+        "complete": true,
+        "snapshot": {
+          "domainId": "TEST/personal-review",
+          "closed": true,
+          "ownershipReleased": true,
+          "attempts": [],
+          "generations": [],
+          "candidates": 0,
+          "retainedPredecessors": 0,
+          "reservedPredecessors": []
+        }
+      },
+      "complete": true,
+      "settled": true,
+      "debts": [],
+      "observations": []
+    },
+    "optional": {
+      "raw": {
+        "complete": true,
+        "snapshot": {
+          "domainId": "TEST/sibling-review",
+          "closed": true,
+          "ownershipReleased": true,
+          "attempts": [],
+          "generations": [],
+          "candidates": 0,
+          "retainedPredecessors": 0,
+          "reservedPredecessors": []
+        }
+      },
+      "complete": true,
+      "settled": true,
+      "debts": [],
+      "observations": []
+    }
+  }
+}

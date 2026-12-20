@@ -38,7 +38,7 @@ export async function qualifyBrowser(root: string, consumer: string, portable: P
     '  WebAssembly.compile = () => { throw new Error("portable-import-compiled-wasm"); };',
     '  const core = await import("@extension-foundation/core");',
     '  const catalog = await import("@extension-foundation/catalog");',
-    '  if (JSON.stringify(Object.keys(core).sort()) !== JSON.stringify(["contributionLimits", "contributionsForBinding", "matchContributions", "matchPointContributions"])) throw new Error("portable-core-root-changed");',
+    '  if (JSON.stringify(Object.keys(core).sort()) !== JSON.stringify(["contributionLimits", "contributionsForBinding", "createPointContribution", "isContributionOperation", "matchPointContributions"])) throw new Error("portable-core-root-changed");',
     '  if (JSON.stringify(Object.keys(catalog).sort()) !== JSON.stringify(["CatalogRefusal", "assertCatalogCandidateCaptures", "assertCatalogSource", "catalogByteLimit", "catalogTarget", "createCatalogRouter", "parseCatalogSnapshot", "resolveCatalogCandidates", "resolveCatalogRelease", "selectCatalogRelease"])) throw new Error("portable-catalog-root-changed");',
     '  globalThis.fetch = savedFetch; WebAssembly.compile = savedCompile;',
     '  await attachPortableHost(core, catalog);',

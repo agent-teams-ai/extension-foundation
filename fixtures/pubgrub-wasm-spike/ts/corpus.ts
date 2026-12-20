@@ -1,19 +1,23 @@
+import type { ContributionOperation } from "@extension-foundation/core";
 import type { ArtifactPlanner, PlannerInput, PlanResult, Release, Requirement } from "@extension-foundation/artifact-planner";
 import type { ObservedPlanner } from "./observed-planner.ts";
 
 // Deliberately handwritten wire fixture: expected outcomes never call the producer's encoder.
-const acceptedPolicy = "extension.artifact-planning/v2";
+const acceptedPolicy = "extension.artifact-planning/v3";
 function releaseManifest(release: Release): string {
   return JSON.stringify({ publisher: release.publisher, id: release.id, version: release.version, target: release.target,
     requires: release.requires, host: release.host, peers: release.peers, optional: release.optional,
-    provides: release.provides, extensions: release.extensions, permissions: release.permissions });
+    provides: release.provides, pointOffers: release.pointOffers, pointRequirements: release.pointRequirements, permissions: release.permissions });
 }
 
+const pointRequirement = (revision: number, operation: ContributionOperation) => ({ contributionId: "public/review",
+  owner: { kind: "host" as const }, point: "public/review", revision, operation,
+  dataContract: "public/review-options", dataRevision: 1, optional: false });
 const requirement = (id: string, range = "*"): Requirement => ({ id, range });
 /** Synthetic catalog identities, not a claim of signed OCI artifact verification. */
 function release(id: string, version: string, serial: number, extra: Partial<Release> = {}): Release {
   return { publisher: "fixture", id, version, target: "node", digest: "sha256:" + serial.toString(16).padStart(64, "0"),
-    requires: [], host: [], peers: [], optional: [], provides: [], extensions: [], permissions: [], ...extra };
+    requires: [], host: [], peers: [], optional: [], provides: [], pointOffers: [], pointRequirements: [], permissions: [], ...extra };
 }
 function input(releases: readonly Release[], roots: readonly Requirement[], extra: Partial<PlannerInput> = {}): PlannerInput {
   const plugins = [...new Set(releases.map(value => value.id))];
@@ -59,30 +63,30 @@ export function scenarios(): readonly Scenario[] {
   const needsPeer1 = release("A", "1.0.0", 9, { peers: [requirement("peer/api", "^1")] });
   const needsPeer2 = release("A", "2.0.0", 10, { peers: [requirement("peer/api", "^2")] });
   const z = release("Z", "1.0.0", 11, { requires: [requirement("D", "^1")] });
-  const prior = { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [a1, d1, z].map(entry) };
+  const prior = { policy: acceptedPolicy, target: "node", scope: "host/fixture", pointBindings: [], entries: [a1, d1, z].map(entry) };
   const cyclicA = release("A", "2.0.0", 12, { requires: [requirement("B", "1.0.0")] });
   const acyclicA = release("A", "1.0.0", 13);
   const cyclicB = release("B", "1.0.0", 14, { requires: [requirement("A", "^2")] });
   const initial = release("A", "1.0.0", 15);
   const addition = input([initial, a2, d2], [requirement("A", "2.0.0")], {
-    prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [entry(initial)] }, changes: { add: [], replace: ["A"], remove: [] } });
+    prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", pointBindings: [], entries: [entry(initial)] }, changes: { add: [], replace: ["A"], remove: [] } });
   const pr1 = release("A", "1.2.3-beta.1", 16); const pr2 = release("A", "1.3.0-beta.1", 17);
   const stable = release("A", "1.2.3", 18);
   const permissioned = release("A", "1.0.0", 19, { requires: [requirement("D", "1.0.0")], permissions: ["document/read"] });
   const otherPeer = release("Q", "1.0.0", 32, { provides: [{ id: "peer/api", version: "1.0.0" }] });
   const peerUpdate = input([needsPeer1, peer1, otherPeer], [requirement("A"), requirement("P"), requirement("Q")], {
-    peerBindings: { "peer/api": ["Q"] }, prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [needsPeer1, peer1, otherPeer].map(entry),
+    peerBindings: { "peer/api": ["Q"] }, prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", pointBindings: [], entries: [needsPeer1, peer1, otherPeer].map(entry),
       peerBindings: { "peer/api": ["P"] } }, changes: { add: [], replace: [], remove: [] } });
   const reverseChain = input([initial, release("B", "1.0.0", 33, { requires: [requirement("A")] }),
     release("Z", "1.0.0", 34, { requires: [requirement("B")] })], [requirement("Z")]);
   const reversePeer = input([peer1, release("Z", "1.0.0", 35, { peers: [requirement("peer/api", "^1")] })],
     [requirement("Z"), requirement("P")], { peerBindings: { "peer/api": ["P"] } });
-  const pointRevisions = [
-    { id: "public/review", revision: 2, operations: ["replace"] },
-    { id: "public/review", revision: 1, operations: ["add"] },
+  const pointRevisions: PlannerInput["points"] = [
+    { id: "public/review", revision: 2, operations: ["replace"], dataContract: "public/review-options", dataRevision: 1 },
+    { id: "public/review", revision: 1, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 },
   ];
-  const oldPoint = release("A", "1.0.0", 36, { extensions: [{ point: "public/review", revision: 1, operation: "add" }] });
-  const newPoint = release("B", "1.0.0", 37, { extensions: [{ point: "public/review", revision: 2, operation: "replace" }] });
+  const oldPoint = release("A", "1.0.0", 36, { pointRequirements: [pointRequirement(1, "add")] });
+  const newPoint = release("B", "1.0.0", 37, { pointRequirements: [pointRequirement(2, "replace")] });
   const mixedPoints = input([newPoint, oldPoint], [requirement("B"), requirement("A")], { points: pointRevisions });
   const optionalPeer = release("P", "1.0.0", 40, { provides: [{ id: "optional/api", version: "1.0.0" }] });
   const incompatibleOptionalPeer = release("P", "1.0.0", 41, { provides: [{ id: "optional/api", version: "2.0.0" }] });
@@ -92,16 +96,20 @@ export function scenarios(): readonly Scenario[] {
   const optionalRoute = { capabilities: hostCapability, peerBindings: { "optional/api": ["P"] } };
   const optionalUpdate = input([noOptional, optionalPeer, optionalPeerQ], [requirement("A"), requirement("P"), requirement("Q")], {
     capabilities: hostCapability, peerBindings: { "optional/api": ["Q"] },
-    prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [noOptional, optionalPeer, optionalPeerQ].map(entry),
+    prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", pointBindings: [], entries: [noOptional, optionalPeer, optionalPeerQ].map(entry),
       peerBindings: { "optional/api": ["P"] } }, changes: { add: [], replace: [], remove: [] } });
   return [
     { name: "retired-input-policy-refuses", input: { ...diamond, policy: "extension.artifact-planning/v1" },
       expected: "refused:unsupported-policy", withoutSolver: true },
     { name: "retired-prior-policy-refuses", input: { ...diamond, prior: { ...prior, policy: "extension.artifact-planning/v1" } },
       expected: "refused:unsupported-policy", withoutSolver: true },
-    { name: "unknown-input-policy-refuses", input: { ...diamond, policy: "extension.artifact-planning/v3" },
+    { name: "retired-v2-input-policy-refuses", input: { ...diamond, policy: "extension.artifact-planning/v2" },
       expected: "refused:unsupported-policy", withoutSolver: true },
-    { name: "unknown-prior-policy-refuses", input: { ...diamond, prior: { ...prior, policy: "extension.artifact-planning/v3" } },
+    { name: "retired-v2-prior-policy-refuses", input: { ...diamond, prior: { ...prior, policy: "extension.artifact-planning/v2" } },
+      expected: "refused:unsupported-policy", withoutSolver: true },
+    { name: "unknown-input-policy-refuses", input: { ...diamond, policy: "extension.artifact-planning/v4" },
+      expected: "refused:unsupported-policy", withoutSolver: true },
+    { name: "unknown-prior-policy-refuses", input: { ...diamond, prior: { ...prior, policy: "extension.artifact-planning/v4" } },
       expected: "refused:unsupported-policy", withoutSolver: true },
     { name: "direct-and-transitive", input: input([a1, d1, d2], [requirement("A", "1.0.0")]), expected: "A@1.0.0,D@1.0.0" },
     { name: "opaque-object-key-identity", input: input([release("__proto__", "1.0.0", 32)], [requirement("__proto__")]), expected: "__proto__@1.0.0" },
@@ -122,7 +130,7 @@ export function scenarios(): readonly Scenario[] {
       { peerBindings: { "peer/api": ["P"] } }), expected: "refused:unsatisfiable", check: result =>
       demand(result.status === "refused" && result.details.some(value => value.includes("missing-peer:peer/api")), "missing-peer-explicit") },
     { name: "prior-transitive-does-not-establish-peer-presence", input: input([needsPeer1, peer1], [requirement("A")], {
-      peerBindings: { "peer/api": ["P"] }, prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [entry(peer1)] } }), expected: "refused:unsatisfiable" },
+      peerBindings: { "peer/api": ["P"] }, prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", pointBindings: [], entries: [entry(peer1)] } }), expected: "refused:unsatisfiable" },
     { name: "required-peer-functional-cycle", input: input([needsPeer1, release("P", "1.0.0", 31, {
       provides: [{ id: "peer/api", version: "1.0.0" }], requires: [requirement("A")] })], [requirement("A"), requirement("P")],
     { peerBindings: { "peer/api": ["P"] } }), expected: "refused:unsupported-selected-cycle" },
@@ -193,26 +201,50 @@ export function scenarios(): readonly Scenario[] {
     } },
     { name: "bundle-only-is-not-functional-edge", input: input([initial, release("B", "1.0.0", 22, { requires: [requirement("A")] })], [],
       { bundles: [{ id: "chosen-set", roots: [requirement("A"), requirement("B")] }] }), expected: "A@1.0.0,B@1.0.0" },
+    { name: "owner-point-multirow-array-permutation", input: input([
+      release("A", "1.0.0", 60, { requires: [requirement("T")], pointRequirements: [
+        { ...pointRequirement(1, "add"), contributionId: "first", owner: { kind: "plugin", publisher: "fixture", id: "T" } },
+        { ...pointRequirement(2, "observe"), contributionId: "second", owner: { kind: "plugin", publisher: "fixture", id: "T" } },
+      ] }), release("T", "1.0.0", 61, { pointOffers: [
+        { point: "public/review", revision: 1, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 },
+        { point: "public/review", revision: 2, operations: ["observe"], dataContract: "public/review-options", dataRevision: 1 },
+      ] }),
+    ], [requirement("A")]), expected: "A@1.0.0,T@1.0.0", check: result => {
+      demand(result.status === "planned", "multirow-plan-required");
+      if (result.status !== "planned") return;
+      demand(result.pointBindings.length === 2, "multirow-exactly-two-bindings");
+      const consumer = { publisher: "fixture", id: "A", version: "1.0.0", target: "node", digest: "sha256:" + "0".repeat(62) + "3c" };
+      const provider = { publisher: "fixture", id: "T", version: "1.0.0", target: "node", digest: "sha256:" + "0".repeat(62) + "3d" };
+      demand(JSON.stringify(result.entries) === JSON.stringify([consumer, provider]), "multirow-exact-selected-releases");
+      for (const [id, revision, operation] of [["first", 1, "add"], ["second", 2, "observe"]] as const) {
+        const binding = result.pointBindings.find(value => value.requirement.contributionId === id);
+        demand(binding !== undefined && binding.status === "bound" && binding.reason === undefined &&
+          JSON.stringify(binding.consumer) === JSON.stringify(consumer) && JSON.stringify(binding.provider) === JSON.stringify(provider) &&
+          JSON.stringify(binding.requirement) === JSON.stringify({ contributionId: id, owner: { kind: "plugin", publisher: "fixture", id: "T" },
+            point: "public/review", revision, operation, dataContract: "public/review-options", dataRevision: 1, optional: false }),
+        "multirow-exact-bound-" + id);
+      }
+    } },
     { name: "extension-point-without-private-import", input: input([release("A", "1.0.0", 23, {
-      extensions: [{ point: "public/review", revision: 1, operation: "add" }] })], [requirement("A")], {
-      points: [{ id: "public/review", revision: 1, operations: ["add"] }] }), expected: "A@1.0.0" },
+      pointRequirements: [pointRequirement(1, "add")] })], [requirement("A")], {
+      points: [{ id: "public/review", revision: 1, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 }] }), expected: "A@1.0.0" },
     { name: "unsupported-point-operation", input: input([release("A", "1.0.0", 24, {
-      extensions: [{ point: "public/review", revision: 1, operation: "replace" }] })], [requirement("A")], {
-      points: [{ id: "public/review", revision: 1, operations: ["add"] }] }), expected: "refused:unsatisfiable" },
+      pointRequirements: [pointRequirement(1, "replace")] })], [requirement("A")], {
+      points: [{ id: "public/review", revision: 1, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 }] }), expected: "refused:unsatisfiable" },
     { name: "explicit-point-revisions-coexist", input: mixedPoints, expected: "A@1.0.0,B@1.0.0" },
     { name: "point-revision-cannot-borrow-operation", input: input([release("A", "1.0.0", 38, {
-      extensions: [{ point: "public/review", revision: 1, operation: "replace" }] })], [requirement("A")], {
+      pointRequirements: [pointRequirement(1, "replace")] })], [requirement("A")], {
       points: pointRevisions }), expected: "refused:unsatisfiable", check: result => demand(result.status === "refused" &&
         result.details.some(value => value === "A@1.0.0:unsupported-extension:public/review"), "exact-point-operation-only") },
     { name: "unsupported-point-revision", input: input([release("A", "1.0.0", 39, {
-      extensions: [{ point: "public/review", revision: 3, operation: "add" }] })], [requirement("A")], {
+      pointRequirements: [pointRequirement(3, "add")] })], [requirement("A")], {
       points: pointRevisions }), expected: "refused:unsatisfiable" },
     { name: "duplicate-point-revision-refuses", input: { ...mixedPoints, points: [...pointRevisions,
-      { id: "public/review", revision: 1, operations: ["replace"] }] }, expected: "refused:ambiguous-provider", withoutSolver: true },
+      { id: "public/review", revision: 1, operations: ["replace"], dataContract: "public/review-options", dataRevision: 1 }] }, expected: "refused:ambiguous-provider", withoutSolver: true },
     { name: "zero-point-revision-refuses", input: { ...mixedPoints,
-      points: [{ id: "public/review", revision: 0, operations: ["add"] }] }, expected: "refused:invalid-point-revision", withoutSolver: true },
+      points: [{ id: "public/review", revision: 0, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 }] }, expected: "refused:invalid-point-revision", withoutSolver: true },
     { name: "unsafe-point-revision-refuses", input: { ...mixedPoints,
-      points: [{ id: "public/review", revision: 9_007_199_254_740_992, operations: ["add"] }] },
+      points: [{ id: "public/review", revision: 9_007_199_254_740_992, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 }] },
       expected: "refused:invalid-point-revision", withoutSolver: true },
     { name: "selected-cycle", input: input([cyclicA, cyclicB], [requirement("A")]), expected: "refused:unsupported-selected-cycle" },
     { name: "preferred-cycle-is-not-global-unsat", input: input([acyclicA, cyclicA, cyclicB], [requirement("A")]), expected: "refused:unsupported-selected-cycle" },
@@ -256,7 +288,7 @@ export function scenarios(): readonly Scenario[] {
     { name: "new-transitive-addition-needs-allowed-delta", input: addition, expected: "refused:change-set-exceeded" },
     { name: "explicitly-authorized-transitive-addition", input: { ...addition, changes: { add: ["D"], replace: ["A"], remove: [] } }, expected: "A@2.0.0,D@2.0.0" },
     { name: "orphan-removal-is-visible-delta", input: input([release("A", "2.0.0", 30), d1], [requirement("A")], {
-      prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", entries: [a1, d1].map(entry) }, changes: { add: [], replace: ["A"], remove: [] } }), expected: "refused:change-set-exceeded" },
+      prior: { policy: acceptedPolicy, target: "node", scope: "host/fixture", pointBindings: [], entries: [a1, d1].map(entry) }, changes: { add: [], replace: ["A"], remove: [] } }), expected: "refused:change-set-exceeded" },
     { name: "explicit-window-unsat", input: input([a2, d2, b], [requirement("A"), requirement("B")], { window: "only-A2-and-D2" }), expected: "refused:unsatisfiable" },
     { name: "incomplete-page", input: { ...diamond, complete: false }, expected: "refused:input-incomplete" },
     { name: "undeclared-missing-dependency", input: input([a1], [requirement("A")]), expected: "refused:input-incomplete" },
@@ -264,7 +296,7 @@ export function scenarios(): readonly Scenario[] {
     { name: "missing-captured-metadata", input: { ...diamond, manifests: {} }, expected: "refused:input-incomplete" },
     { name: "captured-metadata-mismatch", input: { ...diamond, manifests: { ...diamond.manifests, [a1.digest]: releaseManifest(a2) } }, expected: "refused:artifact-metadata-mismatch" },
     { name: "dependency-only-metadata-tamper", input: { ...diamond, manifests: { ...diamond.manifests, [a1.digest]:
-      '{"publisher":"fixture","id":"A","version":"1.0.0","target":"node","requires":[{"id":"D","range":"^2"}],"host":[],"peers":[],"optional":[],"provides":[],"extensions":[],"permissions":[]}' } },
+      '{"publisher":"fixture","id":"A","version":"1.0.0","target":"node","requires":[{"id":"D","range":"^2"}],"host":[],"peers":[],"optional":[],"provides":[],"pointOffers":[],"pointRequirements":[],"permissions":[]}' } },
     expected: "refused:artifact-metadata-mismatch" },
     { name: "closed-manifest-rejects-extra-key", input: { ...diamond, manifests: { ...diamond.manifests, [a1.digest]:
       releaseManifest(a1).replace('"publisher":', '"unexpected":true,"publisher":') } }, expected: "refused:invalid-release-manifest" },
@@ -296,7 +328,9 @@ export function runCorpus(engine: ObservedPlanner, plan: ArtifactPlanner["plan"]
       capabilities: [...scenario.input.capabilities].reverse(),
       peerBindings: Object.fromEntries(Object.entries(scenario.input.peerBindings).reverse()),
       releases: [...scenario.input.releases].reverse().map(value => ({ ...value, requires: [...value.requires].reverse(),
-        peers: [...value.peers].reverse(), optional: [...value.optional].reverse(), provides: [...value.provides].reverse() })) };
+        peers: [...value.peers].reverse(), optional: [...value.optional].reverse(), provides: [...value.provides].reverse(),
+        pointOffers: [...value.pointOffers].reverse().map(offer => ({ ...offer, operations: [...offer.operations].reverse() })),
+        pointRequirements: [...value.pointRequirements].reverse() })) };
     const repeated = plan(permuted);
     demand(result.status === repeated.status && (result.status === "planned" && repeated.status === "planned" ? result.canonical === repeated.canonical
       : result.status === "refused" && repeated.status === "refused" && result.reason === repeated.reason
@@ -312,8 +346,8 @@ export function runCorpus(engine: ObservedPlanner, plan: ArtifactPlanner["plan"]
     const original = planned.canonical;
     const decoded: unknown = JSON.parse(original);
     demand(typeof decoded === "object" && decoded !== null && "policy" in decoded && typeof decoded.policy === "object"
-      && decoded.policy !== null && "id" in decoded.policy && decoded.policy.id === "extension.artifact-planning/v2"
-      && "adapter" in decoded.policy && decoded.policy.adapter === "extension-artifact-planner-v2", "canonical-lock-policy-identity");
+      && decoded.policy !== null && "id" in decoded.policy && decoded.policy.id === "extension.artifact-planning/v3"
+      && "adapter" in decoded.policy && decoded.policy.adapter === "extension-artifact-planner-v3", "canonical-lock-policy-identity");
     const laterCatalog = plan({ ...unchanged.input, snapshot: "catalog/changed", releases: [] });
     demand(planned.canonical === original && laterCatalog.status === "refused", "catalog-does-not-mutate-lock");
     const calls = engine.calls();
@@ -362,7 +396,7 @@ export function measureMultiRoot(engine: ObservedPlanner, plan: ArtifactPlanner[
       limits: { bytes: 65_536, candidates: 128, packages: 128, edges: 512, depth: 8, turns: 20_000, diagnostics: 256 },
     });
     const priorEntries = [...roots, shared].map(entry);
-    const prior = { policy: acceptedPolicy, target: initial.target, scope: initial.scope, entries: priorEntries };
+    const prior = { policy: acceptedPolicy, target: initial.target, scope: initial.scope, pointBindings: [], entries: priorEntries };
     const changes = { add: [], replace: [original.id], remove: [] };
     const updated = { ...initial, prior, changes, roots: roots.map(value =>
       requirement(value.id, value.id === original.id ? "=2.0.0" : "=1.0.0")) };

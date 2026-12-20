@@ -27,6 +27,12 @@ summary: Canonical index of proposed, accepted, and superseded Extension Foundat
 - [ADR-0019: Verified Wasm artifacts and finite native qualification](0019-verified-wasm-artifacts-and-finite-native-qualification.md)
 - [ADR-0020: Public npm releases of the five ordinary libraries](0020-public-npm-releases-of-the-five-ordinary-libraries.md)
 
+- [ADR-0021: Release-bound point compatibility and Core API migration](0021-release-bound-point-compatibility-and-core-api-migration.md)
+
+- [ADR-0022: Complete point binding and author snapshot semantics](0022-complete-point-binding-and-author-snapshot-semantics.md)
+
+- [ADR-0023: Title TEST cohort with durable recent history](0023-title-test-cohort-with-durable-recent-history.md)
+
 ## Superseded decisions
 
 - [ADR-0006: Extension module safety boundaries](0006-extension-module-safety-boundaries.md)

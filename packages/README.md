@@ -658,3 +658,49 @@ cross-consumer conformance, and an accepted extraction decision.
 Do not add placeholder packages or empty DDD layers. Use the deterministic
 scaffolding plan, review, apply, and recovery workflow documented in the
 architecture overview.
+
+### Optional title-rule TEST author supplement
+
+A producer may pass an explicit `titleAuthoring` snapshot and the standalone
+CHAIN contract archive to the existing authoring-kit builder. The supplement
+binds its files and exact contract archive to the parent kit manifest. The
+ordinary review authoring profile retains its own semantics.
+
+From the generated kit directory, use:
+
+```sh
+node review-author.mjs --title-profile discover --scope <test-scope> --revision <snapshot-digest>
+node review-author.mjs --title-profile describe --scope <test-scope> --revision <snapshot-digest>
+node review-author.mjs --title-profile check --scope <test-scope> --revision <snapshot-digest> --metadata <declarations.json>
+```
+
+Discovery returns bounded selected-release facts, including target and the matched
+snapshot revision. A requested revision mismatch refuses; there is no `fresh` field.
+An incomplete snapshot does not establish absence. The contract-only archive
+and typed starter in `title-authoring/` let an author work without Host sources.
+When an existing setting suffices, discovery recommends configuring that rule.
+
+`create --input <author-input.json>` uses the named owner binding to emit metadata.
+`check` validates those actual bytes and reports their digest. When a separate
+qualified TEST endpoint is supplied, `check --metadata <declarations.json> --source <rule.wat> --operation <id>`
+explicitly prepares a signed candidate. `preview`, `try` and `update` then address
+that same candidate; preview performs no compilation or invocation. `explain`
+maps scoped refusal codes to repair instructions. Preparatory kits without configuration
+report executable actions as unavailable.
+
+Executable title authoring emits a separate `title-author-facing.tgz` containing
+public contract material, a harmless WAT starter, a thin generated CLI and the
+hash-bound finite TEST endpoint. It includes neither Host TypeScript sources nor
+the legacy runtime. The independently installed runtime retains the exact LMU cohort recorded in its
+endpoint facts. The CLI is built against the actual candidate Core archive.
+
+The `review-author.mjs --title-profile` commands above return action facts
+without a measurement object. The separate title-only `review-title-author.mjs`
+wraps normal results
+with per-invocation `measurement.authorToolCalls: 1` and `measurement.factBytes`.
+These are not independent-agent totals. Overall tool calls, fact bytes, model
+context size and manual fixes are recorded separately by the trial operator.
+These deterministic
+operations make no model inference or independent-agent acceptance claim. Final
+acceptance uses frozen archive bytes, three synthetic BUG-title examples and an
+independent cold writer.

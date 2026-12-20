@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "algorithm": "sha256",
+  "decisions": [
+    {
+      "id": "ADR-0001",
+      "path": "docs/decisions/0001-product-neutral-extension-foundation-boundary.md",
+      "immutableDigest": "sha256:95ed6f3a5abf230eb674ae51683a8cb071c9105ce6b44fe5e29767b277e8e473"
+    },
+    {
+      "id": "ADR-0002",
+      "path": "docs/decisions/0002-oci-oras-and-cosign-distribution-baseline.md",
+      "immutableDigest": "sha256:8614a39fd8a7fec87bbbe6be398934b379ea85e031fb758257bd888cfc48f3bf"
+    },
+    {
+      "id": "ADR-0003",
+      "path": "docs/decisions/0003-postgresql-canonical-catalog-state-and-signed-snapshots.md",
+      "immutableDigest": "sha256:207e902eb6eebcd415dc69d42da68d2e570b5b99109691d0ad0c2ec2c19cdb30"
+    },
+    {
+      "id": "ADR-0004",
+      "path": "docs/decisions/0004-deterministic-catalog-federation-and-namespace-authority.md",
+      "immutableDigest": "sha256:52d532a5641ea60abc4ade62cb59badeae2cecdf35f2bd72ab29b5ad989d795f"
+    },
+    {
+      "id": "ADR-0005",
+      "path": "docs/decisions/0005-catalog-trust-and-moderation-boundaries.md",
+      "immutableDigest": "sha256:9aa601d6a7d4697d2ed7b3b1b9a8d5d290698ec4eaa317828c3471c7fbe64819"
+    },
+    {
+      "id": "ADR-0006",
+      "path": "docs/decisions/0006-extension-module-safety-boundaries.md",
+      "immutableDigest": "sha256:43ee1789a1ae3951fd2360dafd9e9c36904562bdd9efed1c0b57dab6f1790a06"
+    },
+    {
+      "id": "ADR-0007",
+      "path": "docs/decisions/0007-extension-module-safety-boundary-clarifications.md",
+      "immutableDigest": "sha256:b8beac11915c923196d094b1bd8bb4691e02bfcdc25d7b49980bc20138ea6771"
+    },
+    {
+      "id": "ADR-0008",
+      "path": "docs/decisions/0008-extension-authority-and-lifecycle-corrections.md",
+      "immutableDigest": "sha256:88647400caa04b41b81a867843f05f63b5b338090d4bd8b5497bb8a7239880db"
+    },
+    {
+      "id": "ADR-0009",
+      "path": "docs/decisions/0009-extension-activation-and-retirement-corrections.md",
+      "immutableDigest": "sha256:32ef623b73827c0873bdc0fcabeff4ae49006de55c05d6bfb1219303ab0d9fcf"
+    },
+    {
+      "id": "ADR-0010",
+      "path": "docs/decisions/0010-extension-safety-floor-and-retirement-closure.md",
+      "immutableDigest": "sha256:a77916a5dc514d471840860a028875f4d30f220b5742661368593d8471fe894a"
+    },
+    {
+      "id": "ADR-0011",
+      "path": "docs/decisions/0011-extension-admission-custody-and-retirement-closure.md",
+      "immutableDigest": "sha256:4d64287788a53666abe9dc756c61ef4dd5184782f75a92647ce5d8d7c25c367c"
+    },
+    {
+      "id": "ADR-0012",
+      "path": "docs/decisions/0012-reusable-library-module-and-plugin-boundaries.md",
+      "immutableDigest": "sha256:e7ccb534d6deea3da4546807e1e26902aaabaae2a7a384128e97a6a46aff9f36"
+    },
+    {
+      "id": "ADR-0013",
+      "path": "docs/decisions/0013-first-consumer-module-semantics-before-foundation-extraction.md",
+      "immutableDigest": "sha256:6f155e4a3d181bce02aa7c4d555f985eb479abf474c5284c76f9b10265b2966a"
+    },
+    {
+      "id": "ADR-0014",
+      "path": "docs/decisions/0014-product-local-module-authoring-composition-and-generation-guardrails.md",
+      "immutableDigest": "sha256:d1524a899f1b5424ca7503891064271a976c2d8c1c60d6724d0641c93460fff0"
+    },
+    {
+      "id": "ADR-0015",
+      "path": "docs/decisions/0015-authorize-get-modular-semantic-extraction.md",
+      "immutableDigest": "sha256:e34f1c05a692855a51c8f5f0c5626e4f295e9704ecc804024d3fbd432c752bab"
+    },
+    {
+      "id": "ADR-0016",
+      "path": "docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md",
+      "immutableDigest": "sha256:a47679f9768cddfbe91533b81d963775d1aaaaa1a16fb27a1377f8c512fb099d"
+    },
+    {
+      "id": "ADR-0017",
+      "path": "docs/decisions/0017-private-catalog-and-artifact-planner-packages.md",
+      "immutableDigest": "sha256:a91b669f609fdacad7e34881a1dce6bff38818785f8cf338fb0da063a0495616"
+    },
+    {
+      "id": "ADR-0018",
+      "path": "docs/decisions/0018-signed-bounded-catalog-candidates.md",
+      "immutableDigest": "sha256:c3f7c14dd0854defe765f4ea3c906946beb4ef0ff351555643a58d4b2b4df633"
+    },
+    {
+      "id": "ADR-0019",
+      "path": "docs/decisions/0019-verified-wasm-artifacts-and-finite-native-qualification.md",
+      "immutableDigest": "sha256:40465eb6217c6f7096a22edf9f8e70ee56719b83a60a5a298be38a2a8353f863"
+    },
+    {
+      "id": "ADR-0020",
+      "path": "docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md",
+      "immutableDigest": "sha256:1ba0e02264de1c2a7249c9579fbd6a86364cec5844bcf2b9c089d8f4f5ec847f"
+    },
+    {
+      "id": "ADR-0021",
+      "path": "docs/decisions/0021-release-bound-point-compatibility-and-core-api-migration.md",
+      "immutableDigest": "sha256:6e6886bd97a3fc107d5ef678c697f0b2ed04bef48b84b5f74846bd894078d5a5"
+    },
+    {
+      "id": "ADR-0022",
+      "path": "docs/decisions/0022-complete-point-binding-and-author-snapshot-semantics.md",
+      "immutableDigest": "sha256:bcdb7a784abdd9b3c917f94d9db6d5f16771d9adc851f716c85d7e7ffcb34319"
+    },
+    {
+      "id": "ADR-0023",
+      "path": "docs/decisions/0023-title-test-cohort-with-durable-recent-history.md",
+      "immutableDigest": "sha256:d058b501c9b97d62db334bb5e608bb152c888f4e455c230589729d2bf6d09135"
+    }
+  ]
+}

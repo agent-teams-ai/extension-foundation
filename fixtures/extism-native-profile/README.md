@@ -287,3 +287,9 @@ This candidate differs from the JS SDK 2.0.0-rc13 experiment: its native pool
 addresses linear memory, tables and GC together. It also differs from Extism CLI
 1.6.3, whose call command uses Go SDK 1.6.1 and wazero 1.8.1. Neither those JS
 budgets nor the CLI's memory flag proves this native pool profile.
+
+The internal `src/preflight-policy.rs` is shared with the title TEST profile;
+each wrapper supplies its own entry name. The policy permits at most 64
+parameters and one result per signature, and 64 parameters plus declared locals
+per function. Both profiles run the same boundary regressions. This is fixture
+source reuse, not a runtime package or public SPI.

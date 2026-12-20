@@ -1,4 +1,5 @@
 import { parseSync } from "oxc-parser";
+import { posix } from "node:path";
 
 const FORBIDDEN_RUNTIME_IDENTIFIERS = new Map([
   ["eval", "eval-based module loading"],
@@ -114,7 +115,7 @@ function assignedInspectionResult({ node, parent }) {
 // Known result calls and local alias escapes remain forbidden; this bounded
 // structural check does not claim interprocedural taint or hostile-code containment.
 // Reuse the existing parsed tree and walker instead of introducing a classifier.
-function inertInspectionNodes(program) {
+function inertInspectionNodes(program, filename) {
   const candidates = [];
   const parents = new Map();
   const unavailableGlobals = new Set();
@@ -152,6 +153,63 @@ function inertInspectionNodes(program) {
       candidates.push({ member, call: node });
     }
   });
+  // Only the established inert copier's immutable local result supports a
+  // numeric literal read. The import cannot be shadowed, aliased or reassigned.
+  // Its existing snapshotMetadata contract requires trusted decoded data and
+  // excludes candidate-created Proxy objects. This static recognition proves
+  // neither runtime input provenance nor hostile-code containment.
+  // The source graph supplies a repository-relative path. Resolve the edge,
+  // rather than granting meaning to a helper basename in an unrelated feature.
+  const importsCanonicalHelper = (statement, helper) => {
+    if (statement.type !== "ImportDeclaration" || statement.importKind === "type" ||
+        typeof statement.source?.value !== "string" || !statement.source.value.startsWith(".")) return false;
+    const target = posix.normalize(posix.join(posix.dirname(filename.replaceAll("\\", "/")), statement.source.value));
+    const typed = target.endsWith(".js") ? target.slice(0, -3) + ".ts" : target;
+    return typed === `packages/core/src/features/contributions/${helper}.ts`;
+  };
+  const snapshotImports = new Set();
+  for (const statement of program.body) {
+    if (!importsCanonicalHelper(statement, "inert-metadata")) continue;
+    for (const specifier of statement.specifiers ?? []) {
+      if (specifier.type === "ImportSpecifier" && specifier.imported?.name === "snapshotMetadata" && specifier.importKind !== "type") {
+        snapshotImports.add(specifier.local.name);
+      }
+    }
+  }
+  const unavailableSnapshots = new Set();
+  const snapshotDeclarations = new Map();
+  const shadowedSnapshotLocals = new Set();
+  walk(program, (node, parent) => {
+    if (node.type === "Identifier" && snapshotImports.has(node.name) &&
+        !(parent?.type === "ImportSpecifier" || parent?.type === "CallExpression" && parent.callee === node)) {
+      unavailableSnapshots.add(node.name);
+    }
+    if (["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"].includes(node.type)) {
+      for (const parameter of node.params ?? []) addPatternBindings(parameter, shadowedSnapshotLocals);
+    }
+    if (node.type === "CatchClause") addPatternBindings(node.param, shadowedSnapshotLocals);
+    if (node.type === "VariableDeclarator" && node.id?.type !== "Identifier") addPatternBindings(node.id, shadowedSnapshotLocals);
+    if (node.type === "VariableDeclarator" && node.id?.type === "Identifier") {
+      const declarations = snapshotDeclarations.get(node.id.name) ?? [];
+      declarations.push(node);
+      snapshotDeclarations.set(node.id.name, declarations);
+    }
+  });
+  const snapshots = new Set();
+  for (const [name, declarations] of snapshotDeclarations) {
+    const node = declarations[0];
+    if (declarations.length === 1 && !shadowedSnapshotLocals.has(name) && parents.get(node)?.kind === "const" && node.init?.type === "CallExpression" &&
+        node.init.callee?.type === "Identifier" && snapshotImports.has(node.init.callee.name) &&
+        !unavailableSnapshots.has(node.init.callee.name)) snapshots.add(name);
+  }
+  walk(program, (node, parent) => {
+    if (node.type !== "MemberExpression" || !node.computed || node.object?.type !== "Identifier" || !snapshots.has(node.object.name) ||
+        node.property?.type !== "Literal" || !Number.isSafeInteger(node.property.value) || node.property.value < 0) return;
+    // Mutations are not inert reads, even when the actual copier freezes data.
+    if ((parent?.type === "AssignmentExpression" && parent.left === node) || parent?.type === "UpdateExpression" ||
+        parent?.type === "UnaryExpression" && parent.operator === "delete") return;
+    candidates.push({ member: node, call: node });
+  });
   const unsafeResults = new Set();
   const resultBindings = new Map();
   for (const { member, call } of candidates) {
@@ -170,11 +228,84 @@ function inertInspectionNodes(program) {
       }
     }
   }
+  // Follow local value aliases conservatively, including TypeScript wrappers.
+  // Only explicit unknown-data locals may retain an inspected value. Other
+  // alias creation still refuses, and derived values cannot become code.
+  const retainedDataAliases = new Set();
+  let aliasesChanged = true;
+  while (aliasesChanged) {
+    aliasesChanged = false;
+    walk(program, (node) => {
+      if (node.type !== "Identifier" || !resultBindings.has(node.name)) return;
+      const position = inspectionResultPosition(node, parents);
+      const binding = assignedInspectionResult(position);
+      if (binding === undefined) return;
+      if (binding.type !== "Identifier" || binding.typeAnnotation?.typeAnnotation?.type !== "TSUnknownKeyword") {
+        for (const member of resultBindings.get(node.name)) unsafeResults.add(member);
+        return;
+      }
+      retainedDataAliases.add(binding.name);
+      const members = resultBindings.get(binding.name) ?? new Set();
+      for (const member of resultBindings.get(node.name)) {
+        if (!members.has(member)) { members.add(member); aliasesChanged = true; }
+      }
+      resultBindings.set(binding.name, members);
+    });
+  }
+  const dataPredicates = new Set();
+  for (const statement of program.body) {
+    if (!importsCanonicalHelper(statement, "identity")) continue;
+    for (const specifier of statement.specifiers ?? []) {
+      if (specifier.type === "ImportSpecifier" && specifier.importKind !== "type" && ["validId", "validRevision"].includes(specifier.imported?.name)) {
+        dataPredicates.add(specifier.local.name);
+      }
+    }
+  }
+  walk(program, (node, parent) => {
+    if (node.type === "Identifier" && dataPredicates.has(node.name) &&
+        !(parent?.type === "ImportSpecifier" || parent?.type === "CallExpression" && parent.callee === node)) dataPredicates.delete(node.name);
+  });
+  const retainedValueEscapes = (position) => {
+    let { node, parent } = position;
+    let aggregate = false;
+    let wrapped = false;
+    while (parent) {
+      // Spreading retained input performs iteration/property reads before the
+      // copier runs, so even the inert sink cannot make that operation safe.
+      if (parent.type === "SpreadElement") return true;
+      if (parent.type === "Property" && parent.value === node && parents.get(parent)?.type === "ObjectExpression") {
+        node = parents.get(parent); aggregate = true;
+      } else if (["ArrayExpression", "ObjectExpression", "LogicalExpression", "SequenceExpression"].includes(parent.type) ||
+          parent.type === "ConditionalExpression" && (parent.consequent === node || parent.alternate === node) ||
+          ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ParenthesizedExpression"].includes(parent.type)) {
+        aggregate ||= ["ArrayExpression", "ObjectExpression"].includes(parent.type);
+        node = parent;
+      } else break;
+      wrapped = true;
+      parent = parents.get(node);
+    }
+    // Freeze preserves callable values; only the established copier is an inert aggregate sink.
+    if (aggregate) return !(parent?.type === "CallExpression" && !parent.optional && parent.arguments.length === 1 &&
+      parent.arguments[0] === node && parent.callee?.type === "Identifier" && snapshotImports.has(parent.callee.name) &&
+      !unavailableSnapshots.has(parent.callee.name));
+    return ["ReturnStatement", "ThrowStatement", "YieldExpression", "AwaitExpression", "TemplateLiteral", "ExportSpecifier", "ExportDefaultDeclaration"].includes(parent?.type) ||
+      parent?.type === "NewExpression" && parent.arguments.includes(node) ||
+      parent?.type === "AssignmentPattern" && parent.right === node ||
+      parent?.type === "ForOfStatement" && parent.right === node ||
+      parent?.type === "ArrowFunctionExpression" && parent.body === node ||
+      parent?.type === "VariableDeclarator" && parent.id === node &&
+        parents.get(parents.get(parent))?.type === "ExportNamedDeclaration" ||
+      wrapped && (assignedInspectionResult({ node, parent }) !== undefined || invokedInspectionResult({ node, parent }) ||
+        parent?.type === "CallExpression" && parent.arguments.includes(node));
+  };
   walk(program, (node) => {
     if (node.type !== "Identifier" || !resultBindings.has(node.name)) return;
     const position = inspectionResultPosition(node, parents);
-    // Reject alias creation itself rather than implementing a data-flow engine.
-    if (invokedInspectionResult(position) || assignedInspectionResult(position) !== undefined) {
+    const callbackEscape = retainedDataAliases.has(node.name) && position.parent?.type === "CallExpression" && position.parent.arguments.includes(position.node) &&
+      !(position.parent.callee?.type === "Identifier" && dataPredicates.has(position.parent.callee.name));
+    const inspectionEscape = retainedDataAliases.has(node.name) &&
+      [...resultBindings.get(node.name)].some(member => !member.computed) && retainedValueEscapes(position);
+    if (invokedInspectionResult(position) || callbackEscape || inspectionEscape) {
       for (const member of resultBindings.get(node.name)) unsafeResults.add(member);
     }
   });
@@ -185,6 +316,18 @@ function inertInspectionNodes(program) {
       permitted.add(member.object);
     }
   }
+  walk(program, (node, parent) => {
+    // Comparing the captured prototype to the unmodified intrinsic is inert;
+    // exposing or dispatching through Object.prototype stays forbidden.
+    if (node.type !== "MemberExpression" || node.computed || node.object?.name !== "Object" ||
+        node.property?.name !== "prototype" || unavailableGlobals.has("Object") ||
+        parent?.type !== "BinaryExpression" || !["===", "!=="].includes(parent.operator)) return;
+    const other = parent.left === node ? parent.right : parent.left;
+    const origins = other?.type === "Identifier" ? resultBindings.get(other.name) : undefined;
+    if (origins?.size > 0 && [...origins].every(member => member.property.name === "getPrototypeOf" && permitted.has(member))) {
+      permitted.add(node);
+    }
+  });
   return permitted;
 }
 
@@ -1081,7 +1224,7 @@ export function analyzeSource(filename, source) {
   const runtimeExportNames = [
     ...new Set(runtimeExportBindings.map((binding) => binding.exportedName)),
   ];
-  const inertInspections = inertInspectionNodes(result.program);
+  const inertInspections = inertInspectionNodes(result.program, filename);
   const dynamicModuleImports = [];
   walk(result.program, (node, parent) => {
     if (node.type === "ImportExpression") {
@@ -1117,7 +1260,7 @@ export function analyzeSource(filename, source) {
         errors.add(label);
       }
     }
-    if (node.computed === true) {
+    if (node.computed === true && !inertInspections.has(node)) {
       errors.add(COMPUTED_RUNTIME_PROPERTY_ACCESS);
     }
   });

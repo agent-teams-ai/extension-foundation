@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createConnection, createServer, type Socket } from "node:net";
 import { join } from "node:path";
 
-export type PostgresFault = "acquire-commit" | "reserve-commit" | "publish-commit" | "publish-readback" | "held-publish-commit" | "held-publish-readback";
+export type PostgresFault = "publish-before-query" | "acquire-commit" | "reserve-commit" | "publish-commit" | "publish-readback" | "held-publish-commit" | "held-publish-readback";
 export interface PostgresFaultObservation { readonly fault: PostgresFault; readonly commitObserved: boolean; readonly commitReplyForwarded: boolean }
 interface ArmedFault {
   readonly kind: PostgresFault;
@@ -95,6 +95,13 @@ export async function startPostgresHostProxy(socketDirectory: string) {
       if (initial) { backend.write(frame); return; }
       const tag = frame.toString("ascii", 0, 1); const sql = queryText(frame);
       if (sql !== undefined) { query(sql); }
+      if (armed?.kind === "publish-before-query" && transactionTarget) {
+        // Local TEST extension: the exact authority UPDATE frame has not reached PostgreSQL.
+        // Its already-durable reservation is separate; close this transaction without forwarding the query.
+        const fault = armed; armed = undefined; failed = true;
+        fault.result.resolve({ fault: fault.kind, commitObserved: false, commitReplyForwarded: false });
+        close(); return;
+      }
       if (holding !== undefined || (armed?.kind === "held-publish-commit" && commitPending && transactionTarget)) { hold(frame, tag); }
       else { backend.write(frame); }
     });

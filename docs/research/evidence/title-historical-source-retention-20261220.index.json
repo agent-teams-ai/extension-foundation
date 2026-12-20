@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 1,
+  "scope": "Historical SOURCE/input retention and explicit corrected lookups only; no new execution, no rewritten original evidence or accepted ADR bytes. This index supersedes only the seven lookup/retention gaps it identifies.",
+  "preservedOriginals": [
+    {
+      "path": "docs/research/evidence/title-test-campaign-snapshot19-20261220.index.json",
+      "bytes": 2325,
+      "sha256": "a3c78199575774988e8ecc6419600861d1801e87900d0f19f820403b23c154ec"
+    },
+    {
+      "path": "docs/research/evidence/adr23-local-correction-20261220.json",
+      "bytes": 2837,
+      "sha256": "687d6a5005aab6bd514a80495ceda8b1cf68dfcf5397469129a44663e64fa7f5"
+    },
+    {
+      "path": "docs/research/evidence/title-cms-snapshot2-20261220.json",
+      "bytes": 8131,
+      "sha256": "12d0918097abe76a678b560d306459ad5315670fcf9a2bd003f762ca9adeb96f"
+    },
+    {
+      "path": "docs/research/evidence/title-test-controls-snapshot15-20261220.manifest.json",
+      "bytes": 17272,
+      "sha256": "9be7f74aa7eb4b36e48bc9b3e5697b369040097f107f6bdf79fb3afdf3fd68af"
+    },
+    {
+      "path": "docs/research/evidence/title-test-campaign-snapshot13-20261220.manifest.json",
+      "bytes": 14147,
+      "sha256": "390e030035029031ba7465870052825ea82714f2781048cc37a9d52c0df7f966"
+    },
+    {
+      "path": "docs/research/evidence/title-template-candidate13-20261220.receipt.json",
+      "bytes": 1822,
+      "sha256": "99be61e6596706a436ae7f93c522a1742c6b4784396c31ec27c6573041b918a4"
+    },
+    {
+      "path": "docs/research/evidence/title-runtime-v2-ci-failure-20261220.summary.json",
+      "bytes": 2403,
+      "sha256": "349ff2ecec25b32d63acda5eceb43260ca62f05a0eeae9a2b90920b0ee47b495"
+    }
+  ],
+  "archive": {
+    "path": "docs/research/evidence/title-historical-source-retention-20261220.tar.gz",
+    "bytes": 1901302,
+    "sha256": "5ca370352f70d0c88e8016b074dba8f05569c35f16bd89811c886a133ffb7781",
+    "members": [
+      {
+        "path": "bootstrap/historical-bases-from-da5a3d6.bundle",
+        "bytes": 62949,
+        "sha256": "3ea4092d8ae4cd6b01cb7beb7a5cccc5febb334ba3d3036ad007fb961b3d4b7b"
+      },
+      {
+        "path": "inputs/snapshot-13/ef-plugin-join-untracked13-20261220.tar.gz",
+        "bytes": 601235,
+        "sha256": "408ec39d2dc643653d53880388aaaeb20793bdc5fc914995b5881dc5de7e1f58"
+      },
+      {
+        "path": "inputs/snapshot-13/ef-plugin-join-update13-20261220.bundle",
+        "bytes": 4438,
+        "sha256": "482b122b4f1b75a85c8f9d6feeec82eb62e59d23db9df060d6329818cc83b948"
+      },
+      {
+        "path": "inputs/snapshot-13/ef-plugin-join-working13-20261220.patch",
+        "bytes": 324532,
+        "sha256": "fdc0e0f2a1b5cec244b688c241100345ba622a69e32653449cad6cbf98027379"
+      },
+      {
+        "path": "inputs/snapshot-15/ef-plugin-join-untracked15-20261220.tar.gz",
+        "bytes": 734605,
+        "sha256": "edb16514c597c63c7de47692e2d953498977f224a6ef01a6c6c1ea116bfe0f18"
+      },
+      {
+        "path": "inputs/snapshot-15/ef-plugin-join-update15-20261220.bundle",
+        "bytes": 4438,
+        "sha256": "482b122b4f1b75a85c8f9d6feeec82eb62e59d23db9df060d6329818cc83b948"
+      },
+      {
+        "path": "inputs/snapshot-15/ef-plugin-join-working15-20261220.patch",
+        "bytes": 344413,
+        "sha256": "4338f3deeecc9cec487b2f524b4f3b890803f7c001a0c8f7e5234f9dc06c1ad3"
+      },
+      {
+        "path": "inputs/snapshot-2/ef-plugin-join-untracked2-20261220.tar.gz",
+        "bytes": 123087,
+        "sha256": "cc9a1754d1002fac447eae702b02431a9b45242dceeeb510161fa337f723b540"
+      },
+      {
+        "path": "inputs/snapshot-2/ef-plugin-join-update2-20261220.bundle",
+        "bytes": 13724,
+        "sha256": "9dc34e620a964a7edfbec66705e3a548d9e413bfcdccea694931ce6826678803"
+      },
+      {
+        "path": "inputs/snapshot-2/ef-plugin-join-working2-20261220.patch",
+        "bytes": 192724,
+        "sha256": "bfa1ec6642d14b411ebf4b7b53facd2c9048457d60ca0155f102989a1c1c6ca4"
+      },
+      {
+        "path": "logs/runtime-v2-exact-watch.log",
+        "bytes": 147571,
+        "sha256": "f294e3fb483084d1cec44166a575ff3bb01bd8b2f505ae9e1d0d4c0d1cdf51b8"
+      },
+      {
+        "path": "reconstruction/snapshot-13.json",
+        "bytes": 155958,
+        "sha256": "50451dcb48457ae2bded16abc09b1f887715aa5bd7ed54200d6d59770006c802"
+      },
+      {
+        "path": "reconstruction/snapshot-15.json",
+        "bytes": 159446,
+        "sha256": "68aa2b879aa670bbea658a268adda2b95dcdb7cba65af2cc576f6bec749e38f5"
+      },
+      {
+        "path": "reconstruction/snapshot-2.json",
+        "bytes": 147451,
+        "sha256": "f921501f324009089f22bbd4d756a88253610669972e9edbdf597864c949ba22"
+      },
+      {
+        "path": "template/candidate-inputs.json",
+        "bytes": 7656,
+        "sha256": "3b1b5ee5d3bf778f30e7eddeb7e151bc3cd00271a7c563aa1190c4dd08e5b995"
+      },
+      {
+        "path": "template/candidate-snapshot-inputs.json",
+        "bytes": 17415,
+        "sha256": "96453f4ed10766491aa43982f5761aa18e0a1db63f081b62e75d3d46080cb481"
+      },
+      {
+        "path": "template/kit-members.json",
+        "bytes": 9736,
+        "sha256": "064d605a83a3cd4e3d1ba6daae72dde52ed0064c36ae873ddb3e9ae54288f267"
+      },
+      {
+        "path": "template/provenance.json",
+        "bytes": 2085,
+        "sha256": "ac43b56595c2c59a1d5813aa0c1f1a5a2f56f96815b0f4e60bedaf14f5209174"
+      },
+      {
+        "path": "template/trial/check.exit",
+        "bytes": 2,
+        "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+      },
+      {
+        "path": "template/trial/install.exit",
+        "bytes": 2,
+        "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+      },
+      {
+        "path": "template/trial/run.sh",
+        "bytes": 1129,
+        "sha256": "5e6c6bd5cb379a7952ddc2cbf4a61855c7ac0f8fcc29ff8d24b4995ee2563391"
+      },
+      {
+        "path": "template/trial/test-live-built.exit",
+        "bytes": 2,
+        "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+      },
+      {
+        "path": "template/trial/test-live.exit",
+        "bytes": 2,
+        "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+      },
+      {
+        "path": "template/trial/test-plugin-author.exit",
+        "bytes": 2,
+        "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+      },
+      {
+        "path": "template/trial/test-rename-retry.exit",
+        "bytes": 2,
+        "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+      }
+    ]
+  },
+  "bootstrap": {
+    "member": "bootstrap/historical-bases-from-da5a3d6.bundle",
+    "prerequisite": "da5a3d667074336a64d62df70aa03d8f60c14400",
+    "source": "https://github.com/agent-teams-ai/extension-foundation/commit/da5a3d667074336a64d62df70aa03d8f60c14400",
+    "refs": {
+      "refs/heads/snapshot2": "a6be88304441131ad73fe8363c3a72dc90a323ab",
+      "refs/heads/snapshot13": "1ddb5d1b4808fef462b8efaa8f512f42092102ce"
+    },
+    "check": "Bundle verifies and retains the historical base commits relative only to the immutable public main prerequisite; no credential/config or primary-repository ref mutation."
+  },
+  "snapshots": [
+    {
+      "snapshot": 2,
+      "originalManifest": {
+        "path": "docs/research/evidence/title-cms-snapshot2-20261220.json",
+        "bytes": 8131,
+        "sha256": "12d0918097abe76a678b560d306459ad5315670fcf9a2bd003f762ca9adeb96f"
+      },
+      "base": "a6be88304441131ad73fe8363c3a72dc90a323ab",
+      "baseIsAncestorOf": "30c9114ac0e62eedd0f909e23c5e353826cf1a9e",
+      "originalInputs": [
+        {
+          "recordedPath": "ef-plugin-join-working2-20261220.patch",
+          "member": "inputs/snapshot-2/ef-plugin-join-working2-20261220.patch",
+          "sha256": "bfa1ec6642d14b411ebf4b7b53facd2c9048457d60ca0155f102989a1c1c6ca4",
+          "bytes": 192724
+        },
+        {
+          "recordedPath": "ef-plugin-join-update2-20261220.bundle",
+          "member": "inputs/snapshot-2/ef-plugin-join-update2-20261220.bundle",
+          "sha256": "9dc34e620a964a7edfbec66705e3a548d9e413bfcdccea694931ce6826678803",
+          "bytes": 13724
+        },
+        {
+          "recordedPath": "ef-plugin-join-untracked2-20261220.tar.gz",
+          "member": "inputs/snapshot-2/ef-plugin-join-untracked2-20261220.tar.gz",
+          "sha256": "cc9a1754d1002fac447eae702b02431a9b45242dceeeb510161fa337f723b540",
+          "bytes": 123087
+        }
+      ],
+      "reconstructedInventoryMember": "reconstruction/snapshot-2.json",
+      "reconstructedFiles": 772,
+      "verifiedManifestLeaves": 40,
+      "treeDigest": "d15a8652fb7a7353bb09b884c6945e19afcd5f32f757b305b26e3a5f63105b44",
+      "checks": [
+        "base ancestry confirmed",
+        "original input hashes and byte lengths match",
+        "original bundle verified",
+        "base plus tracked patch applies",
+        "all untracked manifest hashes match"
+      ]
+    },
+    {
+      "snapshot": 13,
+      "originalManifest": {
+        "path": "docs/research/evidence/title-test-campaign-snapshot13-20261220.manifest.json",
+        "bytes": 14147,
+        "sha256": "390e030035029031ba7465870052825ea82714f2781048cc37a9d52c0df7f966"
+      },
+      "base": "1ddb5d1b4808fef462b8efaa8f512f42092102ce",
+      "baseIsAncestorOf": "30c9114ac0e62eedd0f909e23c5e353826cf1a9e",
+      "originalInputs": [
+        {
+          "recordedPath": "ef-plugin-join-working13-20261220.patch",
+          "member": "inputs/snapshot-13/ef-plugin-join-working13-20261220.patch",
+          "sha256": "fdc0e0f2a1b5cec244b688c241100345ba622a69e32653449cad6cbf98027379",
+          "bytes": 324532
+        },
+        {
+          "recordedPath": "ef-plugin-join-update13-20261220.bundle",
+          "member": "inputs/snapshot-13/ef-plugin-join-update13-20261220.bundle",
+          "sha256": "482b122b4f1b75a85c8f9d6feeec82eb62e59d23db9df060d6329818cc83b948",
+          "bytes": 4438
+        },
+        {
+          "recordedPath": "ef-plugin-join-untracked13-20261220.tar.gz",
+          "member": "inputs/snapshot-13/ef-plugin-join-untracked13-20261220.tar.gz",
+          "sha256": "408ec39d2dc643653d53880388aaaeb20793bdc5fc914995b5881dc5de7e1f58",
+          "bytes": 601235
+        }
+      ],
+      "reconstructedInventoryMember": "reconstruction/snapshot-13.json",
+      "reconstructedFiles": 816,
+      "verifiedManifestLeaves": 80,
+      "treeDigest": "f2ff84c4e2f9e3b83129ceb35939d5c5d030cc758ebb7dd24d108dcf8178cb63",
+      "checks": [
+        "base ancestry confirmed",
+        "original input hashes and byte lengths match",
+        "original bundle verified",
+        "base plus tracked patch applies",
+        "all untracked manifest hashes match"
+      ]
+    },
+    {
+      "snapshot": 15,
+      "originalManifest": {
+        "path": "docs/research/evidence/title-test-controls-snapshot15-20261220.manifest.json",
+        "bytes": 17272,
+        "sha256": "9be7f74aa7eb4b36e48bc9b3e5697b369040097f107f6bdf79fb3afdf3fd68af"
+      },
+      "base": "1ddb5d1b4808fef462b8efaa8f512f42092102ce",
+      "baseIsAncestorOf": "30c9114ac0e62eedd0f909e23c5e353826cf1a9e",
+      "originalInputs": [
+        {
+          "recordedPath": "ef-plugin-join-working15-20261220.patch",
+          "member": "inputs/snapshot-15/ef-plugin-join-working15-20261220.patch",
+          "sha256": "4338f3deeecc9cec487b2f524b4f3b890803f7c001a0c8f7e5234f9dc06c1ad3",
+          "bytes": 344413
+        },
+        {
+          "recordedPath": "ef-plugin-join-update15-20261220.bundle",
+          "member": "inputs/snapshot-15/ef-plugin-join-update15-20261220.bundle",
+          "sha256": "482b122b4f1b75a85c8f9d6feeec82eb62e59d23db9df060d6329818cc83b948",
+          "bytes": 4438
+        },
+        {
+          "recordedPath": "ef-plugin-join-untracked15-20261220.tar.gz",
+          "member": "inputs/snapshot-15/ef-plugin-join-untracked15-20261220.tar.gz",
+          "sha256": "edb16514c597c63c7de47692e2d953498977f224a6ef01a6c6c1ea116bfe0f18",
+          "bytes": 734605
+        }
+      ],
+      "reconstructedInventoryMember": "reconstruction/snapshot-15.json",
+      "reconstructedFiles": 833,
+      "verifiedManifestLeaves": 97,
+      "treeDigest": "e9068669735409719abe5ceb8e582642f127056d364f1a8347355e848bc31203",
+      "checks": [
+        "base ancestry confirmed",
+        "original input hashes and byte lengths match",
+        "original bundle verified",
+        "base plus tracked patch applies",
+        "all untracked manifest hashes match"
+      ]
+    }
+  ],
+  "corrections": [
+    {
+      "finding": 7,
+      "status": "corrected-lookup; original index preserved",
+      "retainedSourceLog": {
+        "archive": "docs/research/evidence/title-test-campaign-snapshot19-20261220.tar.gz",
+        "member": "logs/artifact-packed-snapshot19-summary.log",
+        "sha256": "eb9226e19af03723c2e8d3d29071381a1fada2f61be8221e084071409db2bf30",
+        "selectedLines": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42
+        ]
+      },
+      "historicalOrigin": {
+        "rawLogSha256": "096ae45cfef12df5b5f1b861fddd83f98c6fe40c23e704837465da043deab7cb",
+        "rawLogRetained": false,
+        "originalLineNumbers": [
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56
+        ],
+        "check": "Exact original selected lines were verified against the already-retained 42-line literal excerpt; numbers 49-56 belong to the original log, not the excerpt."
+      }
+    },
+    {
+      "finding": 12,
+      "status": "corrected historical candidate pointer; original receipt and accepted ADR preserved",
+      "historicalCandidate": {
+        "path": "docs/research/evidence/adr23-premature-local-candidate-20261220.md.txt",
+        "bytes": 7988,
+        "sha256": "4cf892e6f7cbc6d35846aa206c646088411018017647c21d18e0081f6696cd0d",
+        "immutableDigest": "sha256:d058b501c9b97d62db334bb5e608bb152c888f4e455c230589729d2bf6d09135"
+      },
+      "currentAcceptedADR": {
+        "path": "docs/decisions/0023-title-test-cohort-with-durable-recent-history.md",
+        "bytes": 7996,
+        "sha256": "ad1e3ac17ab073f22704c24b89c31adf0b8da0b834b5da74fe79b557d907e636",
+        "immutableDigest": "sha256:2936ae9276ab4f7ed22e78c280e296a52a325bb93d369d1c3c6fb3dd5b3301c4"
+      }
+    },
+    {
+      "finding": 15,
+      "status": "exact snapshot2 input bytes retained and replayed",
+      "snapshot": 2
+    },
+    {
+      "finding": 17,
+      "status": "exact snapshot15 input bytes retained and replayed",
+      "snapshot": 15
+    },
+    {
+      "finding": 32,
+      "status": "missing-input portion fixed; base-not-in-history premise disproved",
+      "snapshot": 13,
+      "base": "1ddb5d1b4808fef462b8efaa8f512f42092102ce",
+      "baseIsAncestorOf": "30c9114ac0e62eedd0f909e23c5e353826cf1a9e"
+    },
+    {
+      "finding": 44,
+      "status": "historical input snapshots and per-member candidate kit identities retained; original pass and failure exits preserved",
+      "templateBase": "e2b7b45fd959da32a6dee8f30ea7cc781ed8660b",
+      "inputs": [
+        "template/candidate-inputs.json",
+        "template/candidate-snapshot-inputs.json"
+      ],
+      "sourceChanges": [
+        {
+          "recordedPath": "tests/fixtures/plugin-author/provenance.json",
+          "member": "template/provenance.json"
+        },
+        {
+          "recordedPath": "tests/fixtures/plugin-author/review-authoring-kit.tgz",
+          "archiveSha256": "acc28b7e1ead937c828429052e9311054e6f607764a61dc0e90e6a12e0596306",
+          "memberInventory": "template/kit-members.json",
+          "rawKitRetained": false
+        }
+      ],
+      "runner": "template/trial/run.sh",
+      "commandExits": {
+        "install.exit": 0,
+        "test-rename-retry.exit": 0,
+        "check.exit": 1,
+        "test-live.exit": 1,
+        "test-live-built.exit": 0,
+        "test-plugin-author.exit": 0
+      },
+      "scope": "Disposable historical template trial only; no permanent adoption or new execution claim."
+    },
+    {
+      "finding": 62,
+      "status": "exact historical watcher bytes retained",
+      "member": "logs/runtime-v2-exact-watch.log",
+      "bytes": 147571,
+      "sha256": "f294e3fb483084d1cec44166a575ff3bb01bd8b2f505ae9e1d0d4c0d1cdf51b8",
+      "recovery": "Recovered the exact SHA-matching line-boundary prefix from the integration owner observer log after later output had been appended; this is not a replacement observer or rerun."
+    }
+  ],
+  "inspection": {
+    "payloadMembers": 25,
+    "links": 0,
+    "privateKeyOrBearerPatterns": 0,
+    "templateKitMembersInspected": 57,
+    "privateRuntimeConfigurationsRetained": false,
+    "rawTemplateKitRetained": false,
+    "notes": "Input archives contain only their manifest-listed historical source/evidence files; no native staging, dependency installation, credentials or private runtime state was copied."
+  }
+}

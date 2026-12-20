@@ -128,3 +128,14 @@ test("the Wasm factory preserves the Linux transport boundary and rejects a Node
   await rejects(createNodeArtifactVerifier(options).verify({ ...request, expected: { ...request.expected, target: "wasm32/extism-v1" } }),
     (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input");
 });
+
+test("unknown Wasm capture profiles refuse before filesystem or native effects", context => {
+  const unexpected = (): never => fail("An unknown capture profile must fail before IO");
+  const probes = [context.mock.method(fs, "lstat", unexpected), context.mock.method(childProcess, "execFile", unexpected)];
+  context.after(() => { for (const probe of probes) probe.mock.restore(); syncBuiltinESMExports(); });
+  syncBuiltinESMExports();
+  for (const captureProfile of [null, "unknown", 1, {}, []]) {
+    throws(() => createWasmArtifactVerifier({ ...options, captureProfile } as unknown as Parameters<typeof createWasmArtifactVerifier>[0]),
+      (error: unknown) => error instanceof ArtifactError && error.code === "artifact.input" && error.message === "Unsupported Wasm capture profile");
+  }
+});

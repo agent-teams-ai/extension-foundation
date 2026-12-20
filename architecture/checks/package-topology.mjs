@@ -956,7 +956,7 @@ export async function validatePackageTopology({
         continue;
       }
       const source = await readFile(join(root, packagePath, path), "utf8");
-      const analysis = analyzeSource(path, source);
+      const analysis = analyzeSource(`${packagePath}/${path}`, source);
       analysesByPath.set(path, analysis);
       for (const label of analysis.errors) {
         if (label === "dynamic module loading" &&

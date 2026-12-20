@@ -15,7 +15,9 @@ const quotaPoint = {
 } as const satisfies OwnerExtensionPoint<QuotaSettings>;
 const points = [reviewPoint, quotaPoint] as const;
 export const projectReviewExtensions = Object.freeze(points.flatMap(point => point.contracts.map(contract => Object.freeze({
-  point: point.id, revision: point.revision, operation: contract.operation,
+  contributionId: point.id === reviewPoint.id ? "document/title-length" : "account/review-budget",
+  owner: Object.freeze({ kind: "host" as const }), point: point.id, revision: point.revision, operation: contract.operation,
+  dataContract: contract.id, dataRevision: contract.revision, optional: false,
 }))));
 export const projectReviewOnlyExtensions = Object.freeze(projectReviewExtensions.filter(value => value.point === reviewPoint.id));
 export const projectQuotaExtensions = Object.freeze(projectReviewExtensions.filter(value => value.point === quotaPoint.id));
@@ -67,4 +69,19 @@ export function projectQuotaConfiguration(candidate: ProjectQuotaCandidate): Quo
   if (!Array.isArray(contributions) || contributions.length !== 1 || admitted.selected.length !== 1 ||
       quota === undefined || quota.id !== "account/review-budget" || !quota.required) throw new Error("unsupported-project-quota-profile");
   return quota.payload;
+}
+
+/** Derive planner facts from the admitted immutable contribution coordinates, never from executable exports. */
+export function projectContributionRequirements(encoded: string) {
+  const values: unknown = JSON.parse(encoded);
+  // An inert artifact-only dependency has no contribution bindings to admit.
+  if (Array.isArray(values) && values.length === 0) return Object.freeze([]);
+  const admitted = matchPointContributions(values, points);
+  if (!admitted.ok) throw new Error("project-contribution-refused:" + admitted.reason);
+  return Object.freeze([...admitted.selected.map(value => ({ ...value, optional: !value.required })),
+    ...admitted.omitted.map(value => ({ ...value, optional: true }))].map(value => Object.freeze({
+    contributionId: value.id, owner: Object.freeze({ kind: "host" as const }), point: value.extensionPoint.id,
+    revision: value.extensionPoint.revision, operation: value.operation,
+    dataContract: value.contract.id, dataRevision: value.contract.revision, optional: value.optional,
+  })));
 }

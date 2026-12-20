@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "scope": "exact maintained RUN v2 receipt and its hash-bound qualification harness sources",
+  "receiptSha256": "f6ca270099ea0f3c8e281a7bac4aa1758f843641a25add29ccdacf15e2fab8d0",
+  "harnessSha256": "66c0e95890b58bc56ba708ffe27971af126cee99e64eb651f3c1a362218c4620",
+  "outputContractAssertion": {
+    "path": "tests/qualification/title-runtime.ts",
+    "sourceDigest": "sha256:76a928435207caf753d1f3921389370589eff77c1ea63db060ae0fce7b79df6e",
+    "lines": [
+      159,
+      162
+    ],
+    "expected": {
+      "status": "refused",
+      "phase": "output",
+      "reason": "output-contract"
+    },
+    "observation": "receipt status passed is written only after awaited native wrong-output assertion; no standalone case payload in receipt"
+  },
+  "inspection": {
+    "jsonParsed": 1,
+    "credentialBearingKeys": 0,
+    "privateKeyOrBearerPatterns": 0
+  },
+  "members": [
+    {
+      "path": "tests/qualification/title-runtime.ts",
+      "bytes": 21451,
+      "sha256": "76a928435207caf753d1f3921389370589eff77c1ea63db060ae0fce7b79df6e"
+    },
+    {
+      "path": "tests/qualification/artifact/title-runtime-memory-evidence.ts",
+      "bytes": 2191,
+      "sha256": "2ab8b4e4a374dc005784de76050ddb821c116f994200a13b28b13cc1aedbf965"
+    }
+  ]
+}
