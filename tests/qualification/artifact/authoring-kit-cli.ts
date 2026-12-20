@@ -20,6 +20,7 @@ import { authoringHostName, authoringKitFiles, authoringKitProfile, authoringLoc
 // Its fixed literal import is outside the authoring use case and runs only after integrity checks.
 declare const loadTitleAuthorContract: () => Promise<unknown>;
 declare const loadTitleTestCoordinator: () => Promise<unknown>;
+declare const expectedTitleRuntimeDigest: string | undefined;
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const usage = "node review-author.mjs --source <project/src> --output <new-result-directory> --tools <native-tools-directory> [--dependency-profile strip-ansi-v1]";
@@ -229,7 +230,7 @@ async function main() {
 }
 
 if (import.meta.main && argv[2] === "--title-profile") {
-  await runTitleAuthoringAction(dirname(fileURLToPath(import.meta.url)), argv.slice(3), loadTitleAuthorContract, loadTitleTestCoordinator)
+  await runTitleAuthoringAction(dirname(fileURLToPath(import.meta.url)), argv.slice(3), loadTitleAuthorContract, loadTitleTestCoordinator, expectedTitleRuntimeDigest)
     .then(result => {
       console.log(JSON.stringify(result));
       if (result.status === "refused" || result.status === "unknown") process.exitCode = 1;

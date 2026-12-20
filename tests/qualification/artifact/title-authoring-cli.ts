@@ -6,10 +6,11 @@ import { runTitleAuthoringAction } from "./authoring-actions.ts";
 // Fixed literal lazy imports are injected by the existing kit producer.
 declare const loadTitleAuthorContract: () => Promise<unknown>;
 declare const loadTitleTestCoordinator: () => Promise<unknown>;
+declare const expectedTitleRuntimeDigest: string | undefined;
 
 try {
   const result = await runTitleAuthoringAction(dirname(fileURLToPath(import.meta.url)), argv.slice(2),
-    loadTitleAuthorContract, loadTitleTestCoordinator);
+    loadTitleAuthorContract, loadTitleTestCoordinator, expectedTitleRuntimeDigest);
   console.log(JSON.stringify({ ...result, measurement: {
     authorToolCalls: 1, factBytes: Buffer.byteLength(JSON.stringify(result)),
     modelContextBytes: "not-observed", manualFixes: "not-observed",

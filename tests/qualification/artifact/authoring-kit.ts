@@ -1,4 +1,4 @@
-import { titleAuthoringProfile, titleSupplementFiles, type AuthoringSnapshot, type TitleSupplementManifest, type TitleExecutableBridgeFacts } from "./authoring-actions.ts";
+import { titleRuntimeDigest, titleAuthoringProfile, titleSupplementFiles, type AuthoringSnapshot, type TitleSupplementManifest, type TitleExecutableBridgeFacts } from "./authoring-actions.ts";
 import assert from "node:assert/strict";
 import { constants } from "node:fs";
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -85,7 +85,8 @@ export async function createAuthoringKit(input: {
       platform: "node", format: "esm", target: "node26.12", packages: "external", logLevel: "silent",
       ...(output === "review-author.mjs" ? { banner: {
         js: 'const loadTitleAuthorContract = () => import("./title-authoring/contract.mjs");\n' +
-          'const loadTitleTestCoordinator = () => import("./title-authoring/test-coordinator.mjs");',
+          'const loadTitleTestCoordinator = () => import("./title-authoring/test-coordinator.mjs");\n' +
+          'const expectedTitleRuntimeDigest = ' + JSON.stringify(input.titleAuthoring?.executableBridge === undefined ? undefined : titleRuntimeDigest(input.titleAuthoring.executableBridge.facts)) + ';',
       } } : {}) });
   }
   await writeFile(join(kit, "run-host.mjs"), 'import assert from "node:assert/strict";\n' +
@@ -166,13 +167,13 @@ export async function writeTitleAuthoringSupplement(kit: string, input: {
     'Save the returned metadata array as declarations.json. `check --metadata declarations.json` performs inert schema validation.\n' +
     '`check --metadata declarations.json --source rule.wat --operation <id>` explicitly prepares and signs a TEST candidate through the separate runtime endpoint.\n' +
     'Linux TEST file access accepts direct-child regular, single-link files in the trusted author root only. Nested paths, symlinks and hard links are unsupported. The Host pins the author directory before publishing the endpoint and retains that handle until all captures close.\n' +
-    '`preview`, `try` and `update` reuse that prepared candidate with the same scope, revision, operation, source and metadata flags. Preview never compiles or invokes it.\n' +
+    'A failed or stale preparation terminally invalidates this finite authoring session; inspect its original receipt and ask the owner for a fresh session. `preview`, `try` and `update` reuse that prepared candidate with the same scope, revision, operation, source and metadata flags. Preview never compiles or invokes it.\n' +
     'Use `explain --reason <reason-code>` for scoped repair instructions. Never repeat an operation after an unknown outcome.\n' +
     'For wasm32/extism-v1, copy starter.wat to rule.wat and implement the warning. The TS starter documents semantic and metadata types.\n' +
     'Synthetic acceptance: `[BUG] (UI) Empty title` passes; `[BUG] Empty title` warns; `Empty title` passes.\n' +
     'Build metadata with Core createPointContribution(titleRulePoint, titleRuleBinding, {id,payload:{label:"Component",message:"BUG title needs a component"}}).\n' +
     'Metadata validation does not prove a package signature, selected graph, permission or execution.\n' +
-    'Executable actions require the separately installed TEST runtime recorded in supplement.json; the legacy kit runtime is not used.\n' +
+    'Executable actions require the separately installed TEST runtime pinned in the trusted generated CLI and recorded in supplement.json; the legacy kit runtime is not used.\n' +
     'Tool output measures author tool calls and fact bytes. Model context size and manual fixes are measured by the independent trial operator, never inferred by the tool.\n', { flag: "wx" });
   if (input.executableBridge !== undefined) {
     assert.ok(input.executableBridge.facts.lmuVersion === "0.4.0" || input.executableBridge.facts.lmuVersion === "0.5.0", "Title TEST execution must retain one explicitly qualified closed runtime cohort");
@@ -221,10 +222,13 @@ export async function createTitleAuthorPackage(input: {
   await input.pnpm(["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], producer);
   const compilerInputs = await compile(join(input.repository, "node_modules/typescript/bin/tsc"), producer,
     ["tests/qualification/artifact/title-authoring-cli.ts", "tests/qualification/artifact/authoring-actions.ts"], true, true);
+  const sourceSupplement = JSON.parse(await readFile(join(input.sourceKit, "title-authoring/supplement.json"), "utf8")) as TitleSupplementManifest;
+  const expectedRuntime = sourceSupplement.runtime === undefined ? undefined : titleRuntimeDigest(sourceSupplement.runtime);
   await build({ absWorkingDir: producer, entryPoints: ["tests/qualification/artifact/title-authoring-cli.ts"],
     outfile: join(directory, "review-title-author.mjs"), bundle: true, platform: "node", format: "esm", target: "node26.12",
     banner: { js: 'const loadTitleAuthorContract = () => import("./title-authoring/contract.mjs");\n' +
-      'const loadTitleTestCoordinator = () => import("./title-authoring/test-coordinator.mjs");' }, logLevel: "silent" });
+      'const loadTitleTestCoordinator = () => import("./title-authoring/test-coordinator.mjs");\n' +
+      'const expectedTitleRuntimeDigest = ' + JSON.stringify(expectedRuntime) + ';' }, logLevel: "silent" });
   const template = await readFile(input.watTemplate.sourcePath);
   assert.equal(sha256(template), input.watTemplate.digest);
   assert.ok(template.length <= 4096);
@@ -236,7 +240,7 @@ export async function createTitleAuthorPackage(input: {
   const publicFiles = ["package.json", "review-title-author.mjs", "README.md", "LICENSE", "starter.wat"];
   const files = Object.fromEntries(await Promise.all(publicFiles.map(async file => [file, sha256(await readFile(join(directory, file)))])));
   const provenance = { profile: "title-author-facing-test-v1", sourceKitManifest: sha256(await readFile(join(input.sourceKit, "kit.json"))),
-    coreArchive: sha256(await readFile(input.coreArchive)), files,
+    coreArchive: sha256(await readFile(input.coreArchive)), runtimeDigest: expectedRuntime, files,
     sourceDigests: Object.fromEntries(await Promise.all(maintainedSources.map(async file => [file, sha256(await readFile(join(producer, file)))]))) };
   await writeFile(join(directory, "kit.json"), JSON.stringify(provenance, null, 2), { flag: "wx" });
   const manifestPath = join(directory, "title-authoring/supplement.json");

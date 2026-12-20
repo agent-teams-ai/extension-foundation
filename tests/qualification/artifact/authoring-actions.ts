@@ -39,10 +39,13 @@ export type AuthoringReason = "scope-denied" | "stale-snapshot" | "incomplete-sn
   "point-unavailable" | "revision-incompatible" | "target-incompatible" | "execution-unavailable" |
   "invalid-metadata" | "unknown-outcome" | "candidate-not-prepared" | "published-metadata-mismatch" |
   "candidate-bytes-changed" | "cleanup-unknown" | "operation-payload-mismatch" | "session-closed" |
-  "execution-refused" | "update-refused" | "explanation-unavailable";
+  "execution-refused" | "update-refused" | "explanation-unavailable" | "invalid-source-encoding" | "invalid-metadata-encoding" | "preparation-invalidated";
 const actions: Readonly<Record<AuthoringReason, string>> = {
   "scope-denied": "Request TEST access from the scope owner.",
-  "stale-snapshot": "Read a fresh snapshot and repeat preview from its revision.",
+  "stale-snapshot": "Inspect the original receipt; if preparation was invalidated, obtain a new TEST authoring session before using a fresh snapshot.",
+  "invalid-source-encoding": "Save your source as valid UTF-8 and repeat the inert check.",
+  "invalid-metadata-encoding": "Save your metadata as valid UTF-8 and repeat the inert check.",
+  "preparation-invalidated": "Inspect the original operation receipt, close this authoring session and request a fresh TEST session. Never repeat an uncertain publication.",
   "incomplete-snapshot": "Obtain complete facts for this scope; absence is not established.",
   "point-unavailable": "Ask the point owner for an extension point; do not bypass the contract.",
   "revision-incompatible": "Adapt only your rule to the selected owner's exact contract revision.",
@@ -115,7 +118,7 @@ export function previewAuthoringCandidate(snapshot: AuthoringSnapshot, request: 
   if (!admission.ok) return Object.freeze({ ...explainAuthoringRefusal("invalid-metadata", "contract"),
     cause: admission.reason });
   const row = admission.selected[0];
-  if (admission.selected.length !== 1 || row === undefined || row.extensionPoint.id !== point.id ||
+  if (admission.selected.length !== 1 || admission.omitted.length !== 0 || row === undefined || row.required !== true || row.extensionPoint.id !== point.id ||
       row.extensionPoint.revision !== point.revision || row.contract.id !== point.dataContract ||
       row.contract.revision !== point.dataRevision || row.operation !== point.operation) {
     return explainAuthoringRefusal("invalid-metadata", "contract");
@@ -138,6 +141,10 @@ export interface TitleExecutableBridgeFacts {
   readonly imageId: string;
   readonly adapterDigest: string;
   readonly moduleDigest: string;
+}
+export function titleRuntimeDigest(facts: TitleExecutableBridgeFacts) {
+  return "sha256:" + createHash("sha256").update(JSON.stringify([facts.profile, facts.lmuVersion, facts.projectKitDigest,
+    facts.imageId, facts.adapterDigest, facts.moduleDigest])).digest("hex");
 }
 export interface TitleSupplementManifest {
   readonly profile: typeof titleAuthoringProfile;
@@ -188,16 +195,16 @@ function isRuntimeFacts(value: unknown): value is TitleExecutableBridgeFacts {
     (value.lmuVersion === "0.4.0" || value.lmuVersion === "0.5.0") && sha(value.projectKitDigest) && sha(value.imageId) && sha(value.adapterDigest) && sha(value.moduleDigest);
 }
 function isTitleResult(value: unknown): value is TitleAuthoringResult {
-  if (!object(value) || typeof value.status !== "string" || !["prepared", "previewed", "tried", "updated", "refused"].includes(value.status) ||
+  if (!object(value) || typeof value.status !== "string" || !["prepared", "previewed", "tried", "updated", "refused", "unknown"].includes(value.status) ||
       typeof value.scope !== "string" || typeof value.snapshotRevision !== "string" || typeof value.operationId !== "string") return false;
   const sha = (entry: unknown) => typeof entry === "string" && /^sha256:[a-f0-9]{64}$/u.test(entry);
   if (value.sourceDigest !== undefined && !sha(value.sourceDigest)) return false;
   if (value.artifactDigests !== undefined && (!Array.isArray(value.artifactDigests) ||
       value.artifactDigests.length > 64 || !value.artifactDigests.every(sha))) return false;
-  if (value.status !== "refused" && (value.sourceDigest === undefined || !Array.isArray(value.artifactDigests) ||
+  if (value.status !== "refused" && value.status !== "unknown" && (value.sourceDigest === undefined || !Array.isArray(value.artifactDigests) ||
       value.artifactDigests.length < 1)) return false;
   if (value.reason !== undefined && (typeof value.reason !== "string" || !/^[a-z][a-z0-9-]{0,95}$/u.test(value.reason))) return false;
-  if (value.facts === undefined) return value.status === "refused";
+  if (value.facts === undefined) return value.status === "refused" || value.status === "unknown";
   const facts = value.facts;
   if (!object(facts)) return false;
   if (value.status === "tried" && (facts.cleanup !== "complete" || !Array.isArray(facts.cases) || facts.cases.length !== 3)) return false;
@@ -229,7 +236,7 @@ function projectTitleResult(value: TitleAuthoringResult): TitleAuthoringResult {
 
 /** Maintained TypeScript entry, bundled into the existing kit's generated CLI. */
 export async function runTitleAuthoringAction(root: string, args: readonly string[],
-  loadTrustedContract: () => Promise<unknown>, loadExecutableBridge?: () => Promise<unknown>) {
+  loadTrustedContract: () => Promise<unknown>, loadExecutableBridge?: () => Promise<unknown>, expectedRuntimeDigest?: string) {
   const action = args[0];
   if (!["discover", "describe", "create", "check", "preview", "try", "explain", "update"].includes(action ?? "")) throw new Error("authoring.usage");
   const flags = new Map<string, string>();
@@ -302,20 +309,21 @@ export async function runTitleAuthoringAction(root: string, args: readonly strin
     if (!isAuthorInput(input)) throw new Error("authoring.invalid-input");
     const metadata = [createPointContribution(titleRulePoint, titleRuleBinding, input)];
     const checked = matchPointContributions(metadata, [effectivePoint]);
-    return checked.ok ? { status: "created", scope, revision, metadata, metadataDigest: hash(Buffer.from(JSON.stringify(metadata))) }
-      : { status: "refused", scope, revision, owner: "contract", reason: checked.reason };
+    return checked.ok && checked.selected.length === 1 && checked.omitted.length === 0 && checked.selected[0]?.required === true ? { status: "created", scope, revision, metadata, metadataDigest: hash(Buffer.from(JSON.stringify(metadata))) }
+      : { status: "refused", scope, revision, owner: "contract", reason: checked.ok ? "invalid-metadata" : checked.reason };
   }
   const metadataPath = flags.get("--metadata");
   if (metadataPath === undefined) throw new Error("authoring.usage");
   const bytes = await boundedFile(resolve(metadataPath));
   const metadata: unknown = JSON.parse(bytes.toString("utf8"));
   const admission = matchPointContributions(metadata, [effectivePoint]);
-  const accepted = admission.ok && admission.selected.length === 1;
+  const accepted = admission.ok && admission.selected.length === 1 && admission.omitted.length === 0 && admission.selected[0]?.required === true;
   const sourcePath = flags.get("--source");
   if (accepted && (action !== "check" || sourcePath !== undefined)) {
     const operationId = flags.get("--operation");
     if (sourcePath === undefined || operationId === undefined || !/^[A-Za-z0-9/_-]{1,96}$/u.test(operationId)) throw new Error("authoring.usage");
     if (!isRuntimeFacts(manifest.runtime) || loadExecutableBridge === undefined) return explainAuthoringRefusal("execution-unavailable", "runtime");
+    if (expectedRuntimeDigest === undefined || titleRuntimeDigest(manifest.runtime) !== expectedRuntimeDigest) throw new Error("authoring.runtime-anchor-mismatch");
     if (ownerFact.target !== "wasm32/extism-v1") return explainAuthoringRefusal("target-incompatible", "host");
     if (hash(await boundedFile(join(directory, "test-coordinator.mjs"))) !== manifest.runtime.moduleDigest) throw new Error("authoring.supplement-mismatch");
     let executableBridge: unknown;
@@ -331,12 +339,12 @@ export async function runTitleAuthoringAction(root: string, args: readonly strin
     catch { return unknownOutcome(); }
     if (!isTitleResult(result) || result.scope !== scope || result.snapshotRevision !== revision || result.operationId !== operationId) return unknownOutcome();
     const projected = projectTitleResult(result);
-    return projected.facts?.publication === "unknown" ? Object.freeze({ ...projected, status: "unknown" as const,
+    return projected.status === "unknown" || projected.facts?.publication === "unknown" ? Object.freeze({ ...projected, status: "unknown" as const,
       reason: "unknown-outcome", next: actions["unknown-outcome"] }) : projected;
   }
   return { status: accepted ? "metadata-checked" : "refused", scope, revision,
     metadataDigest: hash(bytes), execution: "not-checked", archive: "not-verified",
-    ...(accepted ? {} : { owner: "contract", reason: admission.ok ? "title-rule-missing" : admission.reason,
+    ...(accepted ? {} : { owner: "contract", reason: admission.ok ? admission.selected.length === 0 && admission.omitted.length === 0 ? "title-rule-missing" : "invalid-metadata" : admission.reason,
       next: "Correct your declaration using the exact delivered contract." }) };
 }
 

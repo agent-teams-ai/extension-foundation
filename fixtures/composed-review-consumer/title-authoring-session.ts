@@ -108,6 +108,7 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
   const trials: ReturnType<typeof createProjectTitleHost>[] = [];
   let captured: { readonly source: string; readonly digest: string; readonly metadata: string; readonly metadataDigest: string } | undefined;
   let candidate: Promise<TitleChainSelection> | undefined;
+  let preparationInvalidated = false;
   let preparedSelection: TitleChainSelection | undefined;
   let preparedSnapshot: string | undefined;
   let approval: { readonly attemptId: string; readonly preview: TitleAuthoringApprovalPreview } | undefined;
@@ -176,24 +177,32 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
     return undefined;
   };
   const perform = async (request: TitleAuthoringRequest): Promise<TitleAuthoringResult> => {
+    if (request.scope !== scope) return refuse(request, "scope-denied");
+    if (preparationInvalidated) return refuse(request, "preparation-invalidated");
     if (!current(request)) return refuse(request, closed ? "session-closed" : request.scope !== scope ? "scope-denied" : "stale-snapshot");
     const sourceCapture = await captureFile(request.sourcePath, "source", 4096);
     if (!sourceCapture.ok) return refuse(request, sourceCapture.reason);
     const bytes = sourceCapture.bytes;
-    const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    let source: string;
+    try { source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); }
+    catch { approval = undefined; return refuse(request, "invalid-source-encoding"); }
     const sourceDigest = digest(bytes);
     if (captured !== undefined && captured.digest !== sourceDigest) { approval = undefined; return refuse(request, "candidate-bytes-changed"); }
     if (!current(request)) return refuse(request, "stale-snapshot");
     const metadataCapture = await captureFile(request.metadataPath, "metadata", 65536);
     if (!metadataCapture.ok) return refuse(request, metadataCapture.reason);
     if (!current(request)) return refuse(request, closed ? "session-closed" : "stale-snapshot");
-    const metadataText = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(metadataCapture.bytes);
+    let metadataText: string;
+    try { metadataText = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(metadataCapture.bytes); }
+    catch { approval = undefined; return refuse(request, "invalid-metadata-encoding"); }
     const metadataDigest = digest(metadataCapture.bytes);
-    const declaration: unknown = JSON.parse(metadataText);
+    let declaration: unknown;
+    try { declaration = JSON.parse(metadataText); }
+    catch { approval = undefined; return refuse(request, "invalid-metadata"); }
     if (captured !== undefined && captured.metadataDigest !== metadataDigest) approval = undefined;
     const admission = matchPointContributions(declaration, [titleRulePoint]);
     if (!admission.ok || admission.selected.length !== 1 || admission.omitted.length !== 0 ||
-        admission.selected[0]?.id !== "test/bug-component") return refuse(request, "invalid-metadata");
+        admission.selected[0]?.id !== "test/bug-component" || admission.selected[0]?.required !== true) return refuse(request, "invalid-metadata");
     if (captured !== undefined && captured.metadataDigest !== metadataDigest) { approval = undefined; return refuse(request, "candidate-bytes-changed"); }
     captured ??= Object.freeze({ source, digest: sourceDigest, metadata: metadataText, metadataDigest });
     if (candidate === undefined && request.action !== "prepare") return refuse(request, "candidate-not-prepared");
@@ -205,7 +214,7 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
         currentBasis: () => current(request) ? input.initial.basisId : "TEST/stale", includeBuiltin: true });
       selections.push(selected);
       return selected;
-    })();
+    })().catch(cause => { preparationInvalidated = true; approval = undefined; throw cause; });
     const selected = await candidate;
     const selectedRule = selected.selected.find(value => value.release.id === "test.rule");
     if (selectedRule === undefined || !isDeepStrictEqual(declaration, selectedRule.declarations) ||
@@ -289,7 +298,6 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
         if (request.action === "update") approval = undefined;
         if (cause !== null && typeof cause === "object" && "reason" in cause && cause.reason === "cleanup-unknown") return refuse(request, "cleanup-unknown");
         if (cause instanceof Error && cause.message === "stale-snapshot") return refuse(request, "stale-snapshot");
-        if (cause instanceof SyntaxError) return refuse(request, "invalid-metadata");
         // A lost publication/update response is not evidence that the original effect failed.
         return Object.freeze({ status: "unknown" as const, scope: request.scope, snapshotRevision: request.snapshotRevision,
           operationId: request.operationId, reason: "unknown-outcome" });
@@ -332,7 +340,7 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
       return Object.freeze({ head: Object.freeze({ ...head }), candidate: selected.candidate.description, artifacts: Object.freeze(selected.plan.entries.map(value => value.digest)), configurationRevision: selected.configuration.configurationRevision, plan: projectTitlePlan(selected) });
     },
     inspect: () => Object.freeze({ profile: "TEST/title-authoring", scope, snapshotRevision: input.snapshotRevision(),
-      generationId: owner.authority.read().head.generationId, closed, authorDirectory: directoryOpen ? "open" : "closed", activeCaptures }),
+      generationId: owner.authority.read().head.generationId, closed, preparationInvalidated, authorDirectory: directoryOpen ? "open" : "closed", activeCaptures }),
     close: async () => {
       closed = true;
       approval = undefined;

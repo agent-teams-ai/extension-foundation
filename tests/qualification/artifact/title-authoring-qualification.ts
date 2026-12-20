@@ -19,6 +19,8 @@ export async function installTitleAuthoringDriver(repository: string, host: stri
   const chainInputs = await readFile(join(repository, "tests/fixtures/packaged-artifact/title-chain-inputs.ts"));
   try { assert.deepEqual(await readFile(chainInputsPath), chainInputs); }
   catch (cause) { if (cause instanceof Error && "code" in cause && cause.code === "ENOENT") await writeFile(chainInputsPath, chainInputs, { flag: "wx" }); else throw cause; }
+  await writeFile(join(host, "qualification/title-authoring-http.ts"),
+    await readFile(join(repository, "fixtures/composed-review-consumer/qualification/title-authoring-http.ts")), { flag: "wx" });
   const driver = await readFile(join(repository, "fixtures/composed-review-consumer/qualification/title-authoring-driver.ts"), "utf8");
   await writeFile(join(host, "qualification/title-authoring-driver.ts"), driver.replaceAll('"../../../tests/fixtures/packaged-artifact/title-test-runtime-adapter.js"', '"./run-title-adapter.js"').replaceAll('"../../../tests/fixtures/packaged-artifact/title-authoring-session.js"', '"../title-authoring-contract.js"').replaceAll('"../', '"../src/'), { flag: "wx" });
   await writeFile(join(host, "qualification/title-authoring.tsconfig.json"), JSON.stringify({
@@ -437,8 +439,12 @@ await writeFile(input.reportPath,JSON.stringify(observed),{flag:"wx"});console.l
   assert.deepEqual(await readdir(join(cleanupJournalRoot, "pending")), []); assert.ok(observed !== null && typeof observed === "object" && "roles" in observed && observed.roles !== null && typeof observed.roles === "object" &&
     "parentNativeOperations" in observed.roles && Array.isArray(observed.roles.parentNativeOperations) && observed.roles.parentNativeOperations.length > 0 &&
     observed.roles.parentNativeOperations.every(id => typeof id === "string" && /^[a-f0-9-]{36}$/u.test(id)));
-  assert.equal(new Set(observed.roles.parentNativeOperations).size, observed.roles.parentNativeOperations.length);
+  assert.ok("preparationInvalidation" in observed && observed.preparationInvalidation !== null && typeof observed.preparationInvalidation === "object" &&
+    "nativeOperations" in observed.preparationInvalidation && Array.isArray(observed.preparationInvalidation.nativeOperations) &&
+    observed.preparationInvalidation.nativeOperations.length > 0 && observed.preparationInvalidation.nativeOperations.every(id => typeof id === "string" && /^[a-f0-9-]{36}$/u.test(id)));
+  const operations = [...observed.roles.parentNativeOperations, ...observed.preparationInvalidation.nativeOperations];
+  assert.equal(new Set(operations).size, operations.length);
   assert.deepEqual((await readdir(join(cleanupJournalRoot, "settled"))).sort(),
-    observed.roles.parentNativeOperations.map(id => id + ".json").sort(), "Exactly the observed legitimate parent operations settled; denied requests add none");
+    operations.map(id => id + ".json").sort(), "Exactly the observed legitimate parent and retained-A operations settled; denied requests add none");
   return { observed, compilerInputs, reportDigest: sha256(await readFile(config.reportPath)) };
 }

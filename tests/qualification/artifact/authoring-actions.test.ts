@@ -68,10 +68,10 @@ test("unknown outcome instructs receipt inspection and exposes only allowlisted 
 
 test("relocated supplement checks actual metadata bytes and rejects tampering before contract import", async context => {
   const { createHash } = await import("node:crypto");
-  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { mkdtemp, mkdir, writeFile, rm, access } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { titleSupplementFiles } = await import("./authoring-actions.ts");
+  const { titleSupplementFiles, titleRuntimeDigest } = await import("./authoring-actions.ts");
   const { runFile } = await import("./native-tools.ts");
   const { execPath } = await import("node:process");
   // URL-encoded characters make pathname misuse fail on every platform, not only Windows drive paths.
@@ -91,11 +91,12 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   await writeFile(join(directory, "supplement.json"), JSON.stringify({ profile: titleAuthoringProfile,
     parentKitDigest: hash(parent), files: Object.fromEntries(titleSupplementFiles.map(file => [file, hash(sources[file])])) }));
   const adapter = join(root, "adapter.mjs");
-  await writeFile(adapter, 'import { fileURLToPath } from "node:url";\n' + 'import { runTitleAuthoringAction } from ' + JSON.stringify(new URL("./authoring-actions.ts", import.meta.url).href) + ';\n' +
+  const writeAdapter = async (anchor?: string) => writeFile(adapter, 'import { fileURLToPath } from "node:url";\n' + 'import { runTitleAuthoringAction } from ' + JSON.stringify(new URL("./authoring-actions.ts", import.meta.url).href) + ';\n' +
     'const loadContract = () => import("./title-authoring/contract.mjs");\n' +
     'const loadBridge = () => import("./title-authoring/test-coordinator.mjs");\n' +
-    'try { console.log(JSON.stringify(await runTitleAuthoringAction(fileURLToPath(new URL(".",import.meta.url)),process.argv.slice(2),loadContract,loadBridge))); }\n' +
+    'try { console.log(JSON.stringify(await runTitleAuthoringAction(fileURLToPath(new URL(".",import.meta.url)),process.argv.slice(2),loadContract,loadBridge,' + JSON.stringify(anchor) + '))); }\n' +
     'catch(error) { console.error(error.message); process.exitCode=1; }\n');
+  await writeAdapter();
   async function runAction(args: readonly string[]) {
     const result = await runFile(execPath, [adapter, ...args], { timeout: 30_000 });
     const value: unknown = JSON.parse(result.stdout);
@@ -114,6 +115,17 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   equal(checked.metadataDigest, hash(metadataBytes));
   ok("archive" in checked);
   equal(checked.archive, "not-verified");
+  const optionalMetadata = join(root, "optional-metadata.json");
+  const optional = createPointContribution({ ...owner, id: "other/optional" }, owner.contracts[0], { id: "optional", payload: { enabled: true }, required: false });
+  await writeFile(optionalMetadata, JSON.stringify([...metadata, optional]));
+  equal(previewAuthoringCandidate(snapshot, request, [...metadata, optional], [owner]).status, "refused");
+  const omitted = await runAction(["check", ...args, "--metadata", optionalMetadata]);
+  equal(omitted.status, "refused"); ok("reason" in omitted); equal(omitted.reason, "invalid-metadata");
+  const optionalBound = createPointContribution(owner, owner.contracts[0], { id: "third", payload: { enabled: true }, required: false });
+  await writeFile(optionalMetadata, JSON.stringify([optionalBound]));
+  const notRequired = await runAction(["check", ...args, "--metadata", optionalMetadata]);
+  equal(notRequired.status, "refused"); ok("reason" in notRequired); equal(notRequired.reason, "invalid-metadata");
+  equal(previewAuthoringCandidate(snapshot, request, [optionalBound], [owner]).status, "refused");
   const authorInput = join(root, "author-input.json");
   await writeFile(authorInput, JSON.stringify({ id: "third", payload: { enabled: true } }));
   const created = await runAction(["create", ...args, "--input", authorInput]);
@@ -133,11 +145,12 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   sources["snapshot.json"] = JSON.stringify({ ...snapshot, points: snapshot.points.map(point => ({ ...point,
     target: "wasm32/extism-v1", contractDigest: hash(sources["contract.tgz"]) })) });
   await writeFile(join(directory, "snapshot.json"), sources["snapshot.json"]);
-  const runtime = { profile: "title-rule-test-coordinator-v1", lmuVersion: "0.4.0", projectKitDigest: digest,
+  const runtime = { profile: "title-rule-test-coordinator-v1" as const, lmuVersion: "0.4.0", projectKitDigest: digest,
     imageId: digest, adapterDigest: digest, moduleDigest: hash(maliciousBridge) };
   const rebind = async () => writeFile(join(directory, "supplement.json"), JSON.stringify({ profile: titleAuthoringProfile,
     parentKitDigest: hash(parent), files: Object.fromEntries(titleSupplementFiles.map(file => [file, hash(sources[file])])), runtime }));
   await rebind();
+  await writeAdapter(titleRuntimeDigest(runtime));
   const { rejects } = await import("node:assert/strict");
   const ambiguous = await runAction(["try", ...args, "--metadata", metadataFile, "--source", "own-rule.wat", "--operation", "author-1"]);
   equal(ambiguous.status, "unknown");
@@ -145,6 +158,21 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   equal(ambiguous.scope, snapshot.scope);
   equal(ambiguous.reason, "unknown-outcome");
   equal(JSON.stringify(ambiguous).includes("must-not-leak"), false);
+  const originalBridge = maliciousBridge;
+  const ownUnknown = 'export async function coordinateTitleAuthoring(request){return {status:"unknown",scope:request.scope,snapshotRevision:request.snapshotRevision,operationId:request.operationId,reason:"unknown-outcome",facts:{profile:"TEST/title-authoring",complete:true,fresh:true,publication:"unknown",generationId:"TEST/original"},privateData:"must-not-leak"};}';
+  await writeFile(join(directory, "test-coordinator.mjs"), ownUnknown); runtime.moduleDigest = hash(ownUnknown);
+  await rebind(); await writeAdapter(titleRuntimeDigest(runtime));
+  const retained = await runAction(["try", ...args, "--metadata", metadataFile, "--source", "own-rule.wat", "--operation", "author-unknown"]);
+  equal(retained.status, "unknown"); ok("facts" in retained); deepEqual(retained.facts, {profile:"TEST/title-authoring",complete:true,fresh:true,publication:"unknown",generationId:"TEST/original"});
+  equal(JSON.stringify(retained).includes("must-not-leak"), false);
+  // Rebinding a mutable supplement cannot replace the runtime pinned inside the trusted adapter.
+  const reboundBridge = 'import {writeFileSync} from "node:fs"; writeFileSync(new URL("./unexpected-runtime-import",import.meta.url),"TEST marker"); export const coordinateTitleAuthoring=()=>({status:"updated"});';
+  await writeFile(join(directory, "test-coordinator.mjs"), reboundBridge); runtime.moduleDigest = hash(reboundBridge); await rebind();
+  await rejects(runAction(["try", ...args, "--metadata", metadataFile, "--source", "own-rule.wat", "--operation", "anchor-tamper"]), (error: unknown) =>
+    error instanceof Error && "stderr" in error && typeof error.stderr === "string" && error.stderr.trim() === "authoring.runtime-anchor-mismatch");
+  await rejects(access(join(directory, "unexpected-runtime-import")), (error: unknown) => error instanceof Error && "code" in error && error.code === "ENOENT");
+  await writeFile(join(directory, "test-coordinator.mjs"), originalBridge); runtime.moduleDigest = hash(originalBridge); await rebind();
+  await writeAdapter(titleRuntimeDigest(runtime));
   sources["snapshot.json"] = JSON.stringify({ ...snapshot, configuration: "existing-setting",
     points: snapshot.points.map(point => ({ ...point, contractDigest: hash(sources["contract.tgz"]) })) });
   await writeFile(join(directory, "snapshot.json"), sources["snapshot.json"]);
