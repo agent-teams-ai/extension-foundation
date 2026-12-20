@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readTitleAuthoringHttpText } from "../../fixtures/composed-review-consumer/qualification/title-authoring-http.ts";
+import { readTitleAuthoringHttpText } from "./title-authoring-http.ts";
 
 test("title HTTP preserves split UTF-8 and enforces bytes before accepting a chunk", async () => {
   const encoded = Buffer.from('{"title":"界😀"}');
