@@ -36,10 +36,12 @@ export async function qualifyTitleCleanupRestart(input: {
     'import {readFile} from "node:fs/promises";\n' +
     'import {fstatSync,statSync,readdirSync} from "node:fs";\n' +
     'import {observeTitleCleanupRestart} from "./title-cleanup-restart-consumer.js";\n' +
+    'import {assertInstalledProjectCleanupModes} from "./project-cleanup-controls.js";\n' +
     'import type {TitleRecoveryInput} from "./title-recovery.js";\n' +
     'const input=JSON.parse(await readFile(process.argv[2]!,"utf8")) as TitleRecoveryInput;\n' +
     'const phase=process.argv[3];if(phase!=="fault"&&phase!=="recover"&&phase!=="cleanup")throw new Error("phase");\n' +
     'const root=' + JSON.stringify(root) + ';\n' +
+    'if(phase==="fault")await (await import("node:fs/promises")).writeFile(root+"/cleanup-modes.json",JSON.stringify(await assertInstalledProjectCleanupModes(root)),{flag:"wx"});\n' +
     'const lock=statSync(root+"/r6-owner.lock",{bigint:true});\n' +
     'const fds=readdirSync("/proc/self/fd").map(Number).filter(fd=>{try{const s=fstatSync(fd,{bigint:true});return s.dev===lock.dev&&s.ino===lock.ino}catch{return false}});\n' +
     'if(fds.length!==1)throw new Error("lock");\n' +
@@ -58,8 +60,12 @@ export async function qualifyTitleCleanupRestart(input: {
     await writeFile(join(root, `${phase}.failure.json`), JSON.stringify({phase, stdout: output("stdout"), stderr: output("stderr")}), {mode: 0o600});
   };
   try {
-    await runFile(execPath, [join(input.host, "node_modules/typescript/bin/tsc"), "--project", "qualification/r6.tsconfig.json"],
+    const compiled = await runFile(execPath, [join(input.host, "node_modules/typescript/bin/tsc"), "--project", "qualification/r6.tsconfig.json", "--listFiles"],
       {cwd: input.host, timeout: 60000, maxBuffer: 1048576});
+    const sources = compiled.stdout.trim().split(/\r?\n/u);
+    assert.ok(sources.includes(join(input.host, "qualification/project-cleanup-controls.ts")));
+    assert.ok(sources.every(path => path.startsWith(input.host + "/")), "R6 compiler closure must remain inside installed Host");
+    await writeFile(join(root, "compiler-inputs.json"), JSON.stringify(sources));
   } catch (cause) { await retainedFailure("compile", cause); throw cause; }
   await writeFile(join(root, "r6-owner.lock"), "", {flag: "wx", mode: 0o600});
   return withPostgres(input.bin, database, async socket => {
@@ -81,7 +87,8 @@ export async function qualifyTitleCleanupRestart(input: {
       assert.notEqual(first.pid, second.pid);
       const original = JSON.parse(await readFile(join(root,"original-lmu-debt-evidence.json"),"utf8")) as unknown;
       const recovered = JSON.parse(await readFile(join(root,"recovered-evidence.json"),"utf8")) as unknown;
-      const evidence = {schemaVersion:1,original,recovered};
+      const cleanupModes: unknown = JSON.parse(await readFile(join(root, "cleanup-modes.json"), "utf8"));
+      const evidence = {schemaVersion:1,original,recovered,cleanupModes};
       assert.ok(Buffer.byteLength(JSON.stringify(evidence),"utf8") <= 65536,"R6 audit export must stay bounded");
       const artifactDirectory = env.EF_QUALIFICATION_ARTIFACT_DIR;
       if(artifactDirectory !== undefined) {

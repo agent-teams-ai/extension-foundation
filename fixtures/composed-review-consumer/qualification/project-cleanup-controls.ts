@@ -51,3 +51,83 @@ export function assertProjectCleanupProjection() {
   assert.equal(unknownView.raw, unknown); assert.deepEqual(unknown.debts, []);
   return { profile: "project-cleanup-owner-projection", passed: true };
 }
+
+/** Actual public installed LMU owns each close flight; the TEST Host owns the native file. */
+export async function assertInstalledProjectCleanupModes(parent: string) {
+  const { mkdtemp, open, rm } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { createUpdateRuntime } = await import("live-module-updates");
+  const directory = await mkdtemp(join(parent, "r6-cleanup-modes-"));
+  const observations = [];
+  try {
+    for (const mode of ["pending", "settled-debt", "nonretryable"] as const) {
+      const file = await open(join(directory, mode), "wx+");
+      const entered = Promise.withResolvers<void>(); const resume = Promise.withResolvers<void>();
+      let calls = 0; let nativeCloses = 0;
+      const resourceCloses = { native: 0, operator: 0 };
+      const clean: CleanupReport = { complete: true, settled: true, debts: [] };
+      const debt = Object.freeze({ code: "TEST/explicit-native-debt", resource: mode });
+      const candidate = { generationId: "TEST/r6-" + mode, closureId: "TEST/r6-cleanup", contract: { id: "TEST/r6", revision: "1" }, profile: "cooperative-operation-v1" as const };
+      const release = async (): Promise<CleanupReport> => {
+        calls++; entered.resolve();
+        if (mode === "pending") await resume.promise;
+        if (mode === "nonretryable") return { complete: false, settled: false, debts: [debt] };
+        if (mode === "settled-debt" && calls === 1) return { complete: false, settled: true, debts: [debt] };
+        await file.close(); nativeCloses++; resourceCloses.native++; return clean;
+      };
+      const runtime = createUpdateRuntime<readonly [], string>({ domainId: candidate.generationId,
+        authority: { read: () => ({ domainId: candidate.generationId, head: { generationId: candidate.generationId, revision: "1" }, basis: "TEST/cleanup" }),
+          publish: () => { throw new Error("cleanup control cannot publish"); }, lookup: async () => ({ status: "unknown" }) },
+        compatibility: { check: () => { throw new Error("cleanup control cannot plan"); } },
+        preparation: { open: () => { throw new Error("cleanup control cannot prepare"); } },
+        initial: { candidate, invoke: () => "native-owner-live", release },
+        limits: { maxAttempts: 1, maxCandidates: 1, maxRetainedPredecessors: 1, maxActiveWork: 1 } });
+      try {
+        assert.equal((await runtime.invoke()).status, "returned");
+        const flight = runtime.close(); await entered.promise;
+        assert.equal(runtime.close(), flight);
+        if (mode === "pending") {
+          const blocked = await runtime.retryCleanup();
+          assert.equal(blocked.ownershipReleased, false);
+          assert.equal(blocked.generations[0]?.cleanup.latest.status, "pending");
+          assert.equal(calls, 1); assert.equal(nativeCloses, 0); await file.stat();
+          resume.resolve();
+        }
+        const original = await flight;
+        const saved = JSON.stringify(original);
+        const first = original.snapshot.generations[0];
+        if (mode === "settled-debt") {
+          assert.ok(first !== undefined);
+          assert.equal(original.complete, false); assert.equal(first.cleanup.original.status, "settled");
+          assert.ok(first.cleanup.original.status === "settled" && first.cleanup.original.report.debts.includes(debt));
+          assert.equal(calls, 1); assert.equal(nativeCloses, 0); await file.stat();
+          const latest = await runtime.retryCleanup();
+          assert.equal(latest.ownershipReleased, true); assert.equal(calls, 2); assert.equal(nativeCloses, 1);
+        } else if (mode === "nonretryable") {
+          assert.ok(first !== undefined);
+          assert.equal(original.complete, false); assert.equal(first.cleanup.original.status, "failed");
+          assert.ok(first.cleanup.original.status === "failed" && first.cleanup.original.retryable === false);
+          const latest = await runtime.retryCleanup(); await runtime.retryCleanup();
+          assert.equal(latest.ownershipReleased, false); assert.equal(calls, 1); assert.equal(nativeCloses, 0);
+          assert.equal(latest.generations[0]?.cleanup.latest, first.cleanup.original);
+          assert.equal(latest.generations[0]?.cleanup.retryCount, 0); await file.stat();
+        } else {
+          assert.equal(original.complete, true); assert.equal(calls, 1); assert.equal(nativeCloses, 1);
+        }
+        assert.equal(runtime.close(), flight); assert.equal(await runtime.close(), original);
+        assert.equal(JSON.stringify(original), saved, "Recovery/refusal must preserve the original SDK report");
+        if (nativeCloses === 1) await assert.rejects(file.stat(), { code: "EBADF" });
+        observations.push({ mode, cleanupCalls: calls, nativeCloses, resourceCloses, originalComplete: original.complete,
+          originalState: first?.cleanup.original.status ?? "forgotten", retryable: first?.cleanup.original.status === "failed" ? first.cleanup.original.retryable : null,
+          ownershipReleased: runtime.inspect().ownershipReleased, originalReportUnchanged: true, hiddenRetries: 0 });
+      } finally {
+        resume.resolve(); await runtime.close();
+        // A nonretryable invalid observation cannot authorize LMU cleanup. The TEST
+        // operator closes its retained descriptor out of band after recording refusal.
+        if (nativeCloses === 0) { await file.close(); resourceCloses.operator++; }
+        await assert.rejects(file.stat(), { code: "EBADF" });
+      }
+    }
+    return { profile: "installed-lmu-cleanup-modes", observations };
+  } finally { await rm(directory, { recursive: true }); }
+}
