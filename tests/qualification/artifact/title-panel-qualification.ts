@@ -81,7 +81,7 @@ window.__efTitlePanel=panel;await panel.refresh();`;
   const readAuthority = async () => readTitlePanelAuthority(await backend.readAuthority());
   let authority = await readAuthority();
   let grant: TitleConsent | undefined;
-  let grantEpoch = 0, commandRevision = 1, snapshotRevision = 0, commands = 0, titleReads = 0, confirmations = 0;
+  let grantEpoch = 0, commandRevision = 1, snapshotRevision = 0, commands = 0, titleReads = 0, confirmations = 0, displays = 0;
   let visible = true;
   let pendingUpdate: Extract<TitlePanelSnapshot, { visible: true }>["pendingUpdate"];
   let approvingUpdate: Promise<boolean> | undefined;
@@ -92,17 +92,22 @@ window.__efTitlePanel=panel;await panel.refresh();`;
     configurationRevision: authority.configurationRevision, permission: "personal-title/button/self", candidate: authority.candidate });
   let delayed: { entered: () => void; proceed: Promise<void>; settled: () => void; release: () => void } | undefined;
   let heldRelease: (() => void) | undefined;
+  let heldAdmission: { entered: () => void; proceed: Promise<void> } | undefined;
+  let releaseAdmission: (() => void) | undefined;
   const pending = new Set<Promise<unknown>>();
-  const host = createTitleHost({ current: () => document, selection, consent: () => grant,
+  const createTabHost = () => {
+  const scoped = createTitleHost({ current: () => document, selection, consent: () => grant,
     authorityRevision: () => String(grantEpoch), isActiveCandidate: candidate => candidate.generationId === authority.head.generationId,
-    canRead: context => context.user === document.user && context.workspace === document.workspace && context.document === document.document && context.revision === document.revision,
+    canRead: context => host === scoped && context.user === document.user && context.workspace === document.workspace && context.document === document.document && context.revision === document.revision,
     readTitle: () => { titleReads++; return "[BUG] Empty title"; },
-    confirm: preview => { grant = preview; grantEpoch++; confirmations++; snapshotRevision++; return true; },
+    confirm: preview => { if (host !== scoped) return false; grant = preview; grantEpoch++; confirmations++; snapshotRevision++; return true; },
     invoke: async (title, signal) => {
       if (signal.aborted) throw new Error("panel-cancelled");
       const generation = authority.head.generationId;
       const result = await backend.invoke(generation, title, signal);
-      authority = await readAuthority();
+      const observedAuthority = await readAuthority();
+      if (host !== scoped) throw new Error("retired-panel-scope");
+      authority = observedAuthority;
       if (result === null || typeof result !== "object" || !("status" in result) || result.status !== "returned" ||
         !("generationId" in result) || result.generationId !== generation || !("value" in result) || !Array.isArray(result.value) ||
         result.value.some(value => typeof value !== "string")) throw new Error("actual-title-invocation-not-returned");
@@ -110,59 +115,83 @@ window.__efTitlePanel=panel;await panel.refresh();`;
       if (held !== undefined) { delayed = undefined; held.entered(); await held.proceed; held.settled(); }
       return result.value;
     },
-    receive: (_context, candidate) => candidate.generationId === authority.head.generationId && grant !== undefined,
+    receive: (_context, candidate) => {
+      if (host !== scoped || candidate.generationId !== authority.head.generationId || grant === undefined) return false;
+      displays++; return true;
+    },
   });
-  const snapshot = async (owner: boolean): Promise<TitlePanelSnapshot> => {
-    if (!owner) return { visible: false, revision: "TEST-other-scope-1" };
-    authority = await readAuthority();
+  return scoped;
+  };
+  let host = createTabHost();
+  const snapshot = async (route: string): Promise<TitlePanelSnapshot> => {
+    const scopedHost = host; const scopedBase = activeOwnerBase;
+    if (route !== scopedBase) return { visible: false, revision: "TEST-other-scope-1" };
+    const observedAuthority = await readAuthority();
+    if (host !== scopedHost || activeOwnerBase !== scopedBase) return { visible: false, revision: "TEST-retired-tab" };
+    authority = observedAuthority;
     const revision = "TEST-panel-" + createHash("sha256").update(JSON.stringify([snapshotRevision, authority.head.revision, commandRevision])).digest("hex");
     if (!visible) return { visible: false, revision };
-    const preview = host.preview();
+    const preview = scopedHost.preview();
     return { visible: true, revision, commandRevision, author: snapshotMode === "external-markup" ? '<img src="https://blocked.invalid/title">' : "TEST independent rule author",
       label: snapshotMode === "command-text" ? "invoke confirm delete" : "Personal title check",
-      click: host.button(), preview, plan: authority.plan, ...(pendingUpdate === undefined ? {} : { pendingUpdate }), needsConfirmation: grant === undefined || JSON.stringify(grant) !== JSON.stringify(preview) };
+      click: scopedHost.button(), preview, plan: authority.plan, ...(pendingUpdate === undefined ? {} : { pendingUpdate }), needsConfirmation: grant === undefined || JSON.stringify(grant) !== JSON.stringify(preview) };
   };
   // Distinct random TEST session routes are issued by the fixture, never accepted from click/body facts.
   const ownerBase = "/" + randomBytes(24).toString("hex") + "/";
   const otherBase = "/" + randomBytes(24).toString("hex") + "/";
+  const secondTabBase = "/" + randomBytes(24).toString("hex") + "/";
+  let activeOwnerBase = ownerBase;
   const server = createServer((request, response) => {
     const task = (async () => {
       const path = request.url ?? "";
       const reply = (status: number, value: unknown) => { response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }); response.end(JSON.stringify(value)); };
       if (path === "/title-panel.js" && request.method === "GET") { response.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" }); response.end(bytes); return; }
-      if ((path === ownerBase || path === otherBase) && request.method === "GET") {
+      if ((path === ownerBase || path === otherBase || path === secondTabBase) && request.method === "GET") {
         response.writeHead(200, { "content-type": "text/html", "cache-control": "no-store", "referrer-policy": "no-referrer" });
         response.end('<!doctype html><meta charset="utf-8"><title>TEST personal Review</title><main></main><script type="module" src="/title-panel.js"></script>'); return;
       }
-      const owner = path.startsWith(ownerBase);
-      if (request.method === "GET" && (path === ownerBase + "snapshot" || path === otherBase + "snapshot")) { reply(200, await snapshot(owner)); return; }
-      if (!owner || request.method !== "POST" || (path !== ownerBase + "invoke" && path !== ownerBase + "confirm")) { reply(403, { status: "refused", code: "scope-denied" }); return; }
+      const scopedBase = activeOwnerBase; const scopedHost = host;
+      const currentScope = () => activeOwnerBase === scopedBase && host === scopedHost;
+      const owner = path.startsWith(scopedBase);
+      if (request.method === "GET" && (path === ownerBase + "snapshot" || path === secondTabBase + "snapshot" || path === otherBase + "snapshot")) { reply(200, await snapshot(path.slice(0, -"snapshot".length))); return; }
+      if (!owner || request.method !== "POST" || (path !== activeOwnerBase + "invoke" && path !== activeOwnerBase + "confirm")) { reply(403, { status: "refused", code: "scope-denied" }); return; }
       let body = "";
       for await (const chunk of request) { body += String(chunk); if (Buffer.byteLength(body) > 8192) { reply(413, { status: "refused", code: "budget" }); return; } }
       const value: unknown = JSON.parse(body);
-      authority = await readAuthority();
-      if (path === ownerBase + "confirm") {
+      if (!currentScope()) { reply(403, { status: "refused", code: "scope-denied" }); return; }
+      const admission = heldAdmission;
+      if (admission !== undefined && path === scopedBase + "invoke") { heldAdmission = undefined; admission.entered(); await admission.proceed; }
+      if (!currentScope()) { reply(403, { status: "refused", code: "scope-denied" }); return; }
+      const observedAuthority = await readAuthority();
+      if (!currentScope()) { reply(403, { status: "refused", code: "scope-denied" }); return; }
+      authority = observedAuthority;
+      if (path === scopedBase + "confirm") {
         if (pendingUpdate !== undefined && JSON.stringify(value) === JSON.stringify(pendingUpdate.preview)) {
           const reviewed = pendingUpdate;
           approvingUpdate ??= (async () => {
+            if (!currentScope()) return false;
             await backend.approvePrepared();
+            if (!currentScope()) return false;
             await backend.updateRule();
-            authority = await readAuthority();
-            if (authority.candidate.closureId !== reviewed.preview.planId || JSON.stringify(host.preview()) !== JSON.stringify(reviewed.preview)) throw new Error("approved-update-authority-mismatch");
-            const accepted = host.confirm(host.preview());
+            if (!currentScope()) return false;
+            const updatedAuthority = await readAuthority();
+            if (!currentScope()) return false;
+            authority = updatedAuthority;
+            if (authority.candidate.closureId !== reviewed.preview.planId || JSON.stringify(scopedHost.preview()) !== JSON.stringify(reviewed.preview)) throw new Error("approved-update-authority-mismatch");
+            const accepted = scopedHost.confirm(scopedHost.preview());
             pendingUpdate = undefined; snapshotRevision++;
             return accepted;
           })();
           reply(200, await approvingUpdate); return;
         }
-        if (JSON.stringify(value) !== JSON.stringify(host.preview())) { reply(200, false); return; }
-        reply(200, host.confirm(host.preview())); return;
+        if (JSON.stringify(value) !== JSON.stringify(scopedHost.preview())) { reply(200, false); return; }
+        reply(200, scopedHost.confirm(scopedHost.preview())); return;
       }
       commands++;
-      if (commandRevision !== 1 || value === null || typeof value !== "object" || JSON.stringify(value) !== JSON.stringify(host.button())) {
+      if (commandRevision !== 1 || value === null || typeof value !== "object" || JSON.stringify(value) !== JSON.stringify(scopedHost.button())) {
         reply(200, { status: "refused", code: "stale-context" }); return;
       }
-      reply(200, await host.run(host.button()));
+      reply(200, await scopedHost.run(scopedHost.button()));
     })().catch(() => { if (!response.headersSent) response.writeHead(503, { "content-type": "application/json" }); response.end('{"status":"error","code":"execution-failed"}'); });
     pending.add(task); void task.finally(() => pending.delete(task));
   });
@@ -171,12 +200,12 @@ window.__efTitlePanel=panel;await panel.refresh();`;
   const address = server.address(); assert.ok(address !== null && typeof address === "object");
   const url = `http://127.0.0.1:${address.port}`;
   try {
-    const result = await withTitlePanelBrowser(async context => observeTitlePanelBrowser(context, { ownerUrl: url + ownerBase, otherUserUrl: url + otherBase,
+    const result = await withTitlePanelBrowser(async context => observeTitlePanelBrowser(context, { ownerUrl: url + ownerBase, secondTabUrl: url + secondTabBase, otherUserUrl: url + otherBase,
       bundlePath: "/title-panel.js", bundleSha256, expectedInitial: expected.initial, expectedReplacement: expected.replacement,
       controls: {
         refresh: async page => { await page.waitForFunction("window.__efTitlePanel !== undefined", undefined, { timeout: 15_000 }); await page.evaluate("window.__efTitlePanel.refresh()"); },
         close: async page => { await page.evaluate("window.__efTitlePanel.close()"); },
-        inspect: async () => ({ commands, titleReads, confirmations }),
+        inspect: async () => ({ commands, titleReads, confirmations, displays }),
         stageUpdate: async () => {
           const raw = await backend.readPreparedUpdate();
           const staged = readTitlePanelSelection(raw);
@@ -200,6 +229,15 @@ window.__efTitlePanel=panel;await panel.refresh();`;
             artifacts: staged.artifacts, configurationRevision: staged.configurationRevision }), plan: staged.plan, examples: Object.freeze(examples), ...(additionalControl === undefined ? {} : { additionalControl }) });
           snapshotRevision++;
         },
+        holdNextAdmission: async () => {
+          const entered = Promise.withResolvers<void>(); const proceed = Promise.withResolvers<void>();
+          releaseAdmission = () => proceed.resolve(); heldAdmission = { entered: () => entered.resolve(), proceed: proceed.promise };
+          return { entered: entered.promise, release: releaseAdmission };
+        },
+        switchOwnerTab: async () => {
+          host.close(); grant = undefined; grantEpoch++; snapshotRevision++;
+          activeOwnerBase = secondTabBase; approvingUpdate = undefined; host = createTabHost();
+        },
         setCommandRevision: async revision => { commandRevision = revision; snapshotRevision++; },
         setVisible: async value => { visible = value; snapshotRevision++; },
         setSnapshotMode: async mode => { snapshotMode = mode; snapshotRevision++; },
@@ -211,7 +249,7 @@ window.__efTitlePanel=panel;await panel.refresh();`;
       projectionDecoderSourceSha256: createHash("sha256").update(await readFile(copiedPolicy)).digest("hex"),
       actors: "synthetic-TEST-session-routes", document: "synthetic-one-field", backend: "existing-owner-driver-real-LMU-GM-Wasm-RUN" };
   } finally {
-    host.close(); heldRelease?.();
+    host.close(); heldRelease?.(); releaseAdmission?.();
     await Promise.allSettled([...pending]);
     await new Promise<void>((resolve, reject) => server.close(error => error === undefined ? resolve() : reject(error)));
   }

@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { chromium, type BrowserContext, type Page } from "playwright";
 
-interface PanelCounters { readonly commands: number; readonly titleReads: number; readonly confirmations: number }
+interface PanelCounters { readonly commands: number; readonly titleReads: number; readonly confirmations: number; readonly displays: number }
 export interface TitlePanelBrowserControls {
   /** Narrow bootstrap handle from attachTitlePanel, not a registry or a second Host. */
   readonly refresh: (page: Page) => Promise<void>;
   readonly close: (page: Page) => Promise<void>;
   readonly inspect: () => Promise<PanelCounters>;
+  readonly holdNextAdmission: () => Promise<{ readonly entered: Promise<void>; readonly release: () => void }>;
+  readonly switchOwnerTab: () => Promise<void>;
   readonly stageUpdate: () => Promise<void>;
   readonly setCommandRevision: (revision: number) => Promise<void>;
   readonly setVisible: (visible: boolean) => Promise<void>;
@@ -17,7 +19,7 @@ export interface TitlePanelBrowserControls {
 
 /** Presentation proof only. Controls must target the actual qualified CHAIN/RUN/LMU TEST session. */
 export async function observeTitlePanelBrowser(context: BrowserContext, input: {
-  readonly ownerUrl: string; readonly otherUserUrl: string; readonly bundlePath: string; readonly bundleSha256: string;
+  readonly ownerUrl: string; readonly secondTabUrl: string; readonly otherUserUrl: string; readonly bundlePath: string; readonly bundleSha256: string;
   readonly expectedInitial: string; readonly expectedReplacement: string; readonly controls: TitlePanelBrowserControls;
 }) {
   const pages: Page[] = [];
@@ -55,8 +57,9 @@ export async function observeTitlePanelBrowser(context: BrowserContext, input: {
     })]); } finally { if (alarm !== undefined) clearTimeout(alarm); }
   };
   let held: Awaited<ReturnType<TitlePanelBrowserControls["holdNext"]>> | undefined;
+  let admission: Awaited<ReturnType<TitlePanelBrowserControls["holdNextAdmission"]>> | undefined;
   try {
-    const owner = await open(input.ownerUrl);
+    let owner = await open(input.ownerUrl);
     const origin = await owner.evaluate(() => performance.timeOrigin);
     assert.equal(await panel(owner).count(), 1);
     const firstRevision = await panel(owner).getAttribute("data-snapshot-revision");
@@ -124,6 +127,51 @@ export async function observeTitlePanelBrowser(context: BrowserContext, input: {
     await run(owner).click();
     await waitText(owner, input.expectedReplacement);
     assert.equal(await owner.evaluate(() => performance.timeOrigin), origin, "rule update must preserve the open page");
+    // A distinct tab scope, with the very same actor/document/revision and admitted generation.
+    const previousTab = owner;
+    const previousTabClick = await previousTab.evaluate(async () => (await (await fetch("./snapshot")).json()).click);
+    held = await input.controls.holdNext();
+    await run(previousTab).click();
+    await observed(held.entered, "title-tab-switch-native-response-not-observed");
+    const beforeTabSwitch = await input.controls.inspect();
+    admission = await input.controls.holdNextAdmission();
+    const delayedAdmission = previousTab.evaluate(async click => {
+      const response = await fetch("./invoke", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(click) });
+      return { status: response.status, value: await response.json() };
+    }, previousTabClick);
+    await observed(admission.entered, "title-old-tab-admission-not-held");
+    await input.controls.switchOwnerTab();
+    owner = await open(input.secondTabUrl);
+    const newTabOrigin = await owner.evaluate(() => performance.timeOrigin);
+    const newTabClick = await owner.evaluate(async () => (await (await fetch("./snapshot")).json()).click);
+    assert.deepEqual(newTabClick, previousTabClick, "Only tab scope changes; actor, document, revision and admitted candidate remain identical");
+    assert.equal(await run(owner).isDisabled(), true, "An old tab's personal grant must not cross into a new tab scope");
+    assert.equal((await input.controls.inspect()).titleReads, beforeTabSwitch.titleReads);
+    await owner.locator('[data-title-action="confirm"]').click();
+    await waitText(owner, "Personal check confirmed");
+    assert.equal((await input.controls.inspect()).confirmations, beforeTabSwitch.confirmations + 1);
+    await run(owner).click();
+    await waitText(owner, input.expectedReplacement);
+    const beforeOldTabClick = await input.controls.inspect();
+    admission.release(); admission = undefined;
+    assert.deepEqual(await delayedAdmission, { status: 403, value: { status: "refused", code: "scope-denied" } });
+    assert.deepEqual(await input.controls.inspect(), beforeOldTabClick, "A request held before admission must not use the replacement tab's Host or grant");
+    assert.equal(beforeOldTabClick.displays, beforeTabSwitch.displays + 1, "The new tab must receive its own actual native result");
+    const oldTabRefusal = await previousTab.evaluate(async click => {
+      const response = await fetch("./invoke", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(click) });
+      return { status: response.status, value: await response.json() };
+    }, previousTabClick);
+    assert.deepEqual(oldTabRefusal, { status: 403, value: { status: "refused", code: "scope-denied" } });
+    assert.deepEqual(await input.controls.inspect(), beforeOldTabClick, "A newly confirmed tab grant cannot authorize the old tab");
+    held.release(); await observed(held.settled, "title-old-tab-response-not-settled"); held = undefined;
+    await previousTab.waitForFunction(() => document.querySelector('[data-title-panel="personal"]') === null, undefined, { timeout: 30_000 });
+    await input.controls.refresh(previousTab);
+    assert.equal(await panel(previousTab).count(), 0, "A late old-tab response must not reach either active panel");
+    assert.equal(await status(previousTab).count(), 0);
+    assert.equal((await input.controls.inspect()).displays, beforeOldTabClick.displays, "The old native response must never be admitted to a receiver");
+    await waitText(owner, input.expectedReplacement);
+    assert.equal(await previousTab.evaluate(() => performance.timeOrigin), origin, "Tab switch must not reload the old page");
+    assert.equal(await owner.evaluate(() => performance.timeOrigin), newTabOrigin, "New-tab positive invocation must not reload");
     await input.controls.setCommandRevision(999);
     await input.controls.refresh(owner);
     assert.equal(await run(owner).isDisabled(), true);
@@ -151,9 +199,9 @@ export async function observeTitlePanelBrowser(context: BrowserContext, input: {
     assert.deepEqual(externalRequests, []);
     return { status: "passed", presentation: "actual-Chromium-DOM", receivedBundleSha256: received,
       oneClickOneField: true, visibilityPreservesConsent: true, maliciousMarkupRejected: true, textDispatchedCommands: 0, otherUserPanelAbsent: true, staleButtonReadCount: 0, incompatibleCommands: 0,
-      updatedWithoutReload: true, detachedHandlers: true, nativeEvidence: "retained-by-backend-qualification-separately" };
+      updatedWithoutReload: true, tabSwitch: { sameActorDocumentRevision: true, oldNativeResponseSuppressed: true, retiredAdmissionRefused: true, freshTabConfirmation: true, newTabNativeResult: true, noReload: true }, detachedHandlers: true, nativeEvidence: "retained-by-backend-qualification-separately" };
   } finally {
-    held?.release();
+    held?.release(); admission?.release();
     for (const page of pages) if (!page.isClosed()) await page.close();
   }
 }
