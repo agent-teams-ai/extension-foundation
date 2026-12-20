@@ -44,7 +44,7 @@ export interface PlannerInput {
   readonly capabilities: readonly Capability[];
   /** Explicit peer routes also select optional providers; an unavailable route never falls back to Host. */
   readonly peerBindings: Readonly<Record<string, readonly string[]>>;
-  /** Distinct exact id/revision tuples may coexist; operations belong only to their listed tuple. */
+  /** Distinct exact id/revision/dataContract/dataRevision tuples may coexist; operations belong only to their listed tuple. */
   readonly points: readonly { readonly id: string; readonly revision: number; readonly operations: readonly string[]; readonly dataContract: string; readonly dataRevision: number }[];
   readonly denied: readonly string[];
   readonly prior?: PriorLock;

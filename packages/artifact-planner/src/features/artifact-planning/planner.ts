@@ -78,6 +78,55 @@ export function readReleaseManifest(encoded: string, digest: string): Release {
 function range(value: string): void {
   demand(value.length <= 128 && validRange(value) !== null, "unsupported-range", value);
 }
+const lockKey = (value: LockEntry): readonly string[] => [value.publisher, value.id, value.version, value.target, value.digest];
+const pointRequirementKey = (value: PointRequirement): string => JSON.stringify([
+  value.owner.kind === "host" ? ["host"] : ["plugin", value.owner.publisher, value.owner.id],
+  value.point, value.revision, value.operation, value.dataContract, value.dataRevision, value.optional,
+]);
+const pointBindingKey = (value: PointBinding): string => JSON.stringify([
+  lockKey(value.consumer), pointRequirementKey(value.requirement), value.provider === undefined ? null : lockKey(value.provider), value.status,
+]);
+function validatePriorBindings(input: PlannerInput): void {
+  const prior = input.prior;
+  if (prior === undefined) return;
+  const invalid = () => refuse("invalid-prior-point-bindings");
+  try {
+    if (!Array.isArray(prior.pointBindings)) return invalid();
+    const entryKey = (value: LockEntry): string => {
+      const row = record(value);
+      if (Object.keys(row).length !== 5 || !["publisher", "id", "version", "target", "digest"].every(key => typeof row[key] === "string")) return invalid();
+      if (!value.publisher || !value.id || valid(value.version) === null || value.target !== prior.target || !/^sha256:[0-9a-f]{64}$/u.test(value.digest)) return invalid();
+      return JSON.stringify([value.publisher, value.id, value.version, value.target, value.digest]);
+    };
+    const entries = new Map(prior.entries.map(value => [value.id, entryKey(value)]));
+    for (const binding of prior.pointBindings) {
+      const row = record(binding);
+      const keys = ["consumer", "requirement", "status", ...(binding.provider === undefined ? [] : ["provider"])];
+      if (Object.keys(row).length !== keys.length || !keys.every(key => Object.hasOwn(row, key))) return invalid();
+      if (entryKey(binding.consumer) !== entries.get(binding.consumer.id)) return invalid();
+      // Reuse the closed requirement decoder rather than accepting a second stored schema.
+      const requirement = readReleaseManifest(JSON.stringify({ publisher: "prior", id: "prior", version: "1.0.0", target: prior.target,
+        requires: [], host: [], peers: [], optional: [], provides: [], pointOffers: [], pointRequirements: [binding.requirement], permissions: [] }), `sha256:${"0".repeat(64)}`).pointRequirements[0];
+      if (requirement === undefined || !["bound", "absent"].includes(binding.status)) return invalid();
+      if (binding.status === "absent" && (!requirement.optional || binding.provider !== undefined)) return invalid();
+      if (binding.provider !== undefined && entryKey(binding.provider) !== entries.get(binding.provider.id)) return invalid();
+      if (requirement.owner.kind === "host") {
+        if (binding.provider !== undefined) return invalid();
+      } else if (binding.status === "bound" && (binding.provider === undefined || binding.provider.id !== requirement.owner.id || binding.provider.publisher !== requirement.owner.publisher)) return invalid();
+      if (binding.status === "bound" && binding.provider !== undefined) {
+        const provider = input.releases.find(value => JSON.stringify(lockKey(value)) === entries.get(binding.provider!.id));
+        if (provider !== undefined && !provider.pointOffers.some(offer => supports(offer, requirement))) return invalid();
+      }
+    }
+    for (const entry of prior.entries) {
+      const release = input.releases.find(value => JSON.stringify([value.publisher, value.id, value.version, value.target, value.digest]) === entries.get(entry.id));
+      if (release === undefined) continue; // Historical manifests may be outside the new finite window.
+      const expected = sorted(release.pointRequirements.map(pointRequirementKey));
+      const actual = sorted(prior.pointBindings.filter(value => value.consumer.id === entry.id).map(value => pointRequirementKey(value.requirement)));
+      if (JSON.stringify(expected) !== JSON.stringify(actual)) return invalid();
+    }
+  } catch { return invalid(); }
+}
 function captured(input: PlannerInput): readonly Release[] {
   demand(input.policy === artifactPlannerPolicy, "unsupported-policy", "input");
   demand(input.prior === undefined || input.prior.policy === artifactPlannerPolicy, "unsupported-policy", "prior");
@@ -93,10 +142,11 @@ function captured(input: PlannerInput): readonly Release[] {
   demand(new Set(input.plugins).size === input.plugins.length && !input.plugins.includes("@root"), "duplicate-plugin-identity");
   demand(new Set(input.capabilities.map(value => value.id)).size === input.capabilities.length, "ambiguous-provider", "Host capability");
   for (const point of sorted(input.points)) {
+    demand(new Set(point.operations).size === point.operations.length, "ambiguous-provider", point.id, "operation");
     demand(Number.isSafeInteger(point.dataRevision) && point.dataRevision > 0 && point.dataContract.length > 0, "invalid-point-data-contract", point.id);
     demand(Number.isSafeInteger(point.revision) && point.revision > 0, "invalid-point-revision", point.id);
   }
-  demand(new Set(input.points.map(value => JSON.stringify([value.id, value.revision]))).size === input.points.length,
+  demand(new Set(input.points.map(value => JSON.stringify([value.id, value.revision, value.dataContract, value.dataRevision]))).size === input.points.length,
     "ambiguous-provider", "extension point");
   for (const [capability, providers] of Object.entries(input.peerBindings).sort(([a], [b]) => lexical(a, b))) {
     demand(providers.length === 1, "ambiguous-provider", capability);
@@ -117,7 +167,8 @@ function captured(input: PlannerInput): readonly Release[] {
     for (const requirement of sorted(release.requires)) { demand(input.plugins.includes(requirement.id), "input-incomplete", requirement.id); }
     for (const capability of release.provides) { demand(valid(capability.version) !== null, "invalid-capability-version", capability.id); }
     demand(new Set(release.provides.map(value => value.id)).size === release.provides.length, "ambiguous-provider", release.id);
-    demand(new Set(release.pointOffers.map(value => JSON.stringify([value.point, value.revision]))).size === release.pointOffers.length,
+    for (const offer of release.pointOffers) demand(new Set(offer.operations).size === offer.operations.length, "ambiguous-provider", release.id, "operation");
+    demand(new Set(release.pointOffers.map(value => JSON.stringify([value.point, value.revision, value.dataContract, value.dataRevision]))).size === release.pointOffers.length,
       "ambiguous-provider", release.id, "point offer");
     edges += release.requires.length + release.peers.length + release.pointRequirements.length;
   }
@@ -133,6 +184,7 @@ function captured(input: PlannerInput): readonly Release[] {
   if (input.prior !== undefined) {
     demand(input.prior.target === input.target && input.prior.scope === input.scope, "prior-coordinate-mismatch");
     demand(new Set(input.prior.entries.map(value => value.id)).size === input.prior.entries.length, "duplicate-prior-identity");
+    validatePriorBindings(input);
   }
   return selected;
 }
@@ -152,9 +204,9 @@ function eligibility(release: Release, input: PlannerInput, explicit: ReadonlySe
     if (provider === undefined || !explicit.has(provider)) { return "missing-peer:" + requirement.id; }
   }
   for (const requirement of release.pointRequirements.filter(value => value.owner.kind === "host")) {
-    const point = input.points.find(value => value.id === requirement.point && value.revision === requirement.revision);
-    if (point === undefined && requirement.optional) continue;
-    if (point === undefined || !supports({ ...point, point: point.id }, requirement)) return "unsupported-extension:" + requirement.point;
+    const points = input.points.filter(value => value.id === requirement.point && value.revision === requirement.revision);
+    if (points.length === 0 && requirement.optional) continue;
+    if (!points.some(point => supports({ ...point, point: point.id }, requirement))) return "unsupported-extension:" + requirement.point;
   }
   const old = input.prior?.entries.find(value => value.id === release.id);
   if (old !== undefined && !input.changes.replace.includes(release.id)
@@ -314,7 +366,7 @@ function lock(input: PlannerInput, normalized: Normalized, selected: ReadonlyMap
     for (const consumer of consumers) {
       const previous = input.prior.pointBindings.filter(value => value.consumer.id === consumer);
       const current = pointBindings.filter(value => value.consumer.id === consumer);
-      if (JSON.stringify(sorted(previous)) !== JSON.stringify(sorted(current))) {
+      if (JSON.stringify(sorted(previous.map(pointBindingKey))) !== JSON.stringify(sorted(current.map(pointBindingKey)))) {
         demand(input.changes.rebind?.includes(consumer) === true, "change-set-exceeded", "rebind:" + consumer);
         delta.push({ id: consumer, action: "rebind" });
       }

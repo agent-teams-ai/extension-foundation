@@ -120,7 +120,7 @@ Compatibility, optional availability and requested permissions never grant
 execution authority or inherit grants along dependency edges.
 
 The Host may list several exact revisions of one extension point. Each
-`id`/`revision` pair is unique and its operations apply only to that revision;
+`id`/`revision`/`dataContract`/`dataRevision` tuple is unique and its operations apply only to that tuple;
 support at another revision is never inherited. A duplicate complete pair
 refuses with `ambiguous-provider`, and a revision that is not a positive safe
 integer refuses with `invalid-point-revision`, before the solver runs.
@@ -220,3 +220,14 @@ Rebuild from current verified facts and review the complete plan; relabeling an
 old lock is not migration. The solver bytes and contribution `schemaVersion: 2`
 are unchanged. Integration readers must migrate their closed manifests, Host
 point inventories, canonical result readers and retained prior locks together.
+
+Several offer rows may share a point ID and revision when their exact data
+contracts differ. Each row's operations are unique and apply only to that row;
+operations never combine with another row's data contract. Duplicate full data
+tuples refuse with `ambiguous-provider`, for Host inventories and releases alike.
+Stored prior bindings are closed records: malformed rows and lock coordinates
+outside the retained entries refuse with `invalid-prior-point-bindings` before
+solving. When the exact historical release remains in the finite window, its
+requirements and bound provider offers must also agree. Historical facts outside
+that window remain the Host's authenticated retained-evidence responsibility.
+Equivalent object key order does not require renewed binding consent.
