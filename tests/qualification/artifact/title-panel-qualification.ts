@@ -80,6 +80,13 @@ window.__efTitlePanel=panel;await panel.refresh();`;
   await writeFile(join(directory, "title-panel.js"), bytes, { flag: "wx" });
   const readAuthority = async () => readTitlePanelAuthority(await backend.readAuthority());
   let authority = await readAuthority();
+  let authorityEpoch = 0;
+  const refreshAuthority = async () => {
+    const epoch = authorityEpoch;
+    const observed = await readAuthority();
+    // An update invalidates reads started before or during its publication.
+    if (epoch === authorityEpoch) authority = observed;
+  };
   let grant: TitleConsent | undefined;
   let grantEpoch = 0, commandRevision = 1, snapshotRevision = 0, commands = 0, titleReads = 0, confirmations = 0, displays = 0;
   let visible = true;
@@ -105,9 +112,8 @@ window.__efTitlePanel=panel;await panel.refresh();`;
       if (signal.aborted) throw new Error("panel-cancelled");
       const generation = authority.head.generationId;
       const result = await backend.invoke(generation, title, signal);
-      const observedAuthority = await readAuthority();
+      await refreshAuthority();
       if (host !== scoped) throw new Error("retired-panel-scope");
-      authority = observedAuthority;
       if (result === null || typeof result !== "object" || !("status" in result) || result.status !== "returned" ||
         !("generationId" in result) || result.generationId !== generation || !("value" in result) || !Array.isArray(result.value) ||
         result.value.some(value => typeof value !== "string")) throw new Error("actual-title-invocation-not-returned");
@@ -126,9 +132,8 @@ window.__efTitlePanel=panel;await panel.refresh();`;
   const snapshot = async (route: string): Promise<TitlePanelSnapshot> => {
     const scopedHost = host; const scopedBase = activeOwnerBase;
     if (route !== scopedBase) return { visible: false, revision: "TEST-other-scope-1" };
-    const observedAuthority = await readAuthority();
+    await refreshAuthority();
     if (host !== scopedHost || activeOwnerBase !== scopedBase) return { visible: false, revision: "TEST-retired-tab" };
-    authority = observedAuthority;
     const revision = "TEST-panel-" + createHash("sha256").update(JSON.stringify([snapshotRevision, authority.head.revision, commandRevision])).digest("hex");
     if (!visible) return { visible: false, revision };
     const preview = scopedHost.preview();
@@ -162,9 +167,8 @@ window.__efTitlePanel=panel;await panel.refresh();`;
       const admission = heldAdmission;
       if (admission !== undefined && path === scopedBase + "invoke") { heldAdmission = undefined; admission.entered(); await admission.proceed; }
       if (!currentScope()) { reply(403, { status: "refused", code: "scope-denied" }); return; }
-      const observedAuthority = await readAuthority();
+      await refreshAuthority();
       if (!currentScope()) { reply(403, { status: "refused", code: "scope-denied" }); return; }
-      authority = observedAuthority;
       if (path === scopedBase + "confirm") {
         if (pendingUpdate !== undefined && JSON.stringify(value) === JSON.stringify(pendingUpdate.preview)) {
           const reviewed = pendingUpdate;
@@ -172,11 +176,11 @@ window.__efTitlePanel=panel;await panel.refresh();`;
             if (!currentScope()) return false;
             await backend.approvePrepared();
             if (!currentScope()) return false;
-            await backend.updateRule();
+            authorityEpoch++;
+            try { await backend.updateRule(); } finally { authorityEpoch++; }
             if (!currentScope()) return false;
-            const updatedAuthority = await readAuthority();
+            await refreshAuthority();
             if (!currentScope()) return false;
-            authority = updatedAuthority;
             if (authority.candidate.closureId !== reviewed.preview.planId || JSON.stringify(scopedHost.preview()) !== JSON.stringify(reviewed.preview)) throw new Error("approved-update-authority-mismatch");
             const accepted = scopedHost.confirm(scopedHost.preview());
             pendingUpdate = undefined; snapshotRevision++;

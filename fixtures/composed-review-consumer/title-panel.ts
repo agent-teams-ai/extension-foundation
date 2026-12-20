@@ -46,8 +46,9 @@ function validSnapshot(value: TitlePanelSnapshot): boolean {
 function outcomeText(value: TitleOutcome): string {
   if (value === null || typeof value !== "object") return "Check not performed";
   if (value.status === "fits") return "Title fits";
+  // Host permits eight 160-character findings plus seven two-character separators.
   if (value.status === "remark" && typeof value.text === "string" &&
-    /^[\p{L}\p{N} .,;():!?'-]{1,1280}$/u.test(value.text)) return value.text;
+    /^[\p{L}\p{N} .,;():!?'-]{1,1294}$/u.test(value.text)) return value.text;
   if (value.status === "refused") return "Check unavailable";
   return "Check not performed";
 }

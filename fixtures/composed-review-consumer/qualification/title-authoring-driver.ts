@@ -1,3 +1,4 @@
+import { readTitleAuthoringHttpText } from "./title-authoring-http.js";
 import type { IncomingMessage } from "node:http";
 import assert from "node:assert/strict";
 import type { TitleAuthoringPublication } from "../../../tests/fixtures/packaged-artifact/title-authoring-session.js";
@@ -63,8 +64,8 @@ export function titleAuthoringPublisherClient(endpoint: { readonly url: string; 
     const response = await fetch(url, { method: "POST", headers: { authorization: "Bearer " + endpoint.nonce,
       "content-type": "application/json" }, body: JSON.stringify(captured), signal: AbortSignal.timeout(600_000) });
     if (!response.ok) throw new Error("test-publication-refused");
-    const text = await response.text();
-    if (Buffer.byteLength(text) > 512 * 1024) throw new Error("test-publication-response-budget");
+    if (response.body === null) throw new Error("test-publication-empty-response");
+    const text = await readTitleAuthoringHttpText(response.body, 512 * 1024);
     const value: unknown = JSON.parse(text);
     if (value === null || typeof value !== "object" || !("artifacts" in value) || !Array.isArray(value.artifacts) ||
         value.artifacts.length !== 3) throw new Error("invalid-test-publication-response");
@@ -92,9 +93,7 @@ export async function serveTitleAuthoringDriver(session: Awaited<ReturnType<type
   const readRequestBody = async (request: IncomingMessage, limit: number) => {
     pendingBodies++;
     try {
-      let body = "";
-      for await (const chunk of request) { body += String(chunk); if (Buffer.byteLength(body) > limit) throw new Error("request-budget"); }
-      return body;
+      return await readTitleAuthoringHttpText(request, limit);
     } finally { pendingBodies--; }
   };
   const flights = new Set<Promise<unknown>>();
