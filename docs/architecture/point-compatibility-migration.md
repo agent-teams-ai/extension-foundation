@@ -19,6 +19,13 @@ meaning or bytes of already-modern schema-2 contributions. Historical package
 archives, signed artifacts, qualification packets and accepted ADRs remain
 unchanged. A release is still subject to [ADR-0020](../decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md).
 
+The [retained premature local ADR candidate](../research/evidence/adr23-premature-local-candidate-20261220.md.txt)
+is immutable historical evidence, including its original relative links. In that
+copied TXT, the verification link retains its former source-relative location;
+use the [current verification record](../research/title-rule-test-verification-2026-12-20.md)
+for navigation. Do not repair that bound snapshot or reinterpret it as accepted
+current authority.
+
 ## Core authors and receivers
 
 Replace `matchContributions` with `matchPointContributions` and use

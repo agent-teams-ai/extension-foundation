@@ -186,9 +186,21 @@ The transport/tool implementation remains Linux x64.
 The distinct OCI type is
 `application/vnd.extension-foundation.wasm-bundle.v1`. It contains exactly one
 `.wasm` entry, `application/wasm` media, at most 65,536 module bytes and the
-existing empty OCI config. Additional assets or an ESM artifact type refuse.
+existing empty OCI config. Default `WasmArtifactOptions.captureProfile` is
+`"wasm-module-v1"`; accompanying assets refuse in that profile. The explicit
+`"wasm-module-assets-v1"` option admitted by
+[ADR-0021](../../docs/decisions/0021-release-bound-point-compatibility-and-core-api-migration.md)
+allows inert `application/octet-stream` assets within the existing 16-file,
+4 MiB per-file and 8 MiB aggregate bounds, while preserving the single-module
+65,536-byte bound. Executable asset suffixes and an ESM artifact type refuse in
+both profiles. Unknown capture profiles refuse with `artifact.input` before I/O.
 The returned `VerifiedWasmArtifact` exposes frozen `facts` with
-`executableProfile: "wasm-module-v1"` and `copyModule()`. Each copy is detached
+`executableProfile: "wasm-module-v1"` and the selected `captureProfile`.
+The handle provides `copyModule()` and `readAsset(path)`. Asset reads return detached captured inert
+bytes after staging cleanup, never reopen a path or grant execution. Missing
+asset paths, including the executable module path, refuse with `artifact.input`.
+There is no capture close operation; caller mutation or transfer of a returned
+array cannot alter the retained capture. Each module copy is detached
 from the captured module. The corresponding module descriptor in `facts.files`
 supplies its digest; this differs from the OCI manifest digest in `facts.digest`.
 There is no `evaluate` operation, native launch or implicit grant on this

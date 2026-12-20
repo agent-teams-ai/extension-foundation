@@ -13,7 +13,8 @@ summary: Proposed semantics for Add, Observe, Decorate and Replace, plus a bound
 ## Point compatibility successor, 2026-12-20
 
 [ADR-0021](../decisions/0021-release-bound-point-compatibility-and-core-api-migration.md)
-owns the single modern Core API and release-bound planner v3 policy.
+and its [ADR-0022 successor](../decisions/0022-complete-point-binding-and-author-snapshot-semantics.md)
+own the single modern Core API and complete release-bound planner v3 policy.
 The [migration guide](point-compatibility-migration.md) separates export removal
 from manifest/prior-plan changes. Earlier matcher, v2 policy and private-package
 sections below retain their dated historical scope; they are not upgrade recipes.

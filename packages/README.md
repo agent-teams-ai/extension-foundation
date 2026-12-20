@@ -681,10 +681,10 @@ When an existing setting suffices, discovery recommends configuring that rule.
 
 `create --input <author-input.json>` uses the named owner binding to emit metadata.
 `check` validates those actual bytes and reports their digest. When a separate
-qualified TEST endpoint is supplied, `check --source <rule.wat> --operation <id>`
+qualified TEST endpoint is supplied, `check --metadata <declarations.json> --source <rule.wat> --operation <id>`
 explicitly prepares a signed candidate. `preview`, `try` and `update` then address
 that same candidate; preview performs no compilation or invocation. `explain`
-maps scoped refusal codes to repair instructions. Unconfigured preparatory kits
+maps scoped refusal codes to repair instructions. Preparatory kits without configuration
 report executable actions as unavailable.
 
 Executable title authoring emits a separate `title-author-facing.tgz` containing
