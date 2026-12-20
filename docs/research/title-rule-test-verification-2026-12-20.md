@@ -1253,3 +1253,45 @@ seventeen successful thread-resolution mutations document technical review,
 with CI explicitly pending in that original receipt. Successful final-source
 producer, collector, normal admission and PR gates remain required before
 completed delivery is claimed.
+
+## Authenticated Source 30 CI snapshot
+
+[Run 50672081476, attempt 1](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50672081476/attempts/1)
+completed successfully on `7e09fdc08e75f70c58cfd02d6d958e19beb9de77`.
+Producer `156358188510` and collector `156364930524` both succeeded. The
+[Source 30 CI index](evidence/title-test-source30-ci-20261220.index.json)
+and [small archive](evidence/title-test-source30-ci-20261220.tar.gz) retain
+five actual provider API responses, five original proof logs, the collector
+log, actual native receipt and two signed Wasm reports. The established
+collector reproduces all five rows from unchanged provider bytes, including
+BOM, timestamps and ANSI. Every proof binds 486 source inputs with digest
+`sha256:531ff7054630ae9ce4321764ef563380d699e748c7033edd6af594c233b5e92c`
+and workflow `9e89a613…`.
+
+Node 26 and Node 24 used the same tested CI archive set. Its Core identity is
+`be553077…` and its planner identity is
+`sha256:0d36727738486b4115dc7c010f91ee631a831aaf993ea608d1662a55e29de554`.
+The manual Source 29 planner remains `12211861…`; these are separate qualified
+build identities, with no bit equivalence, compiler-output equivalence or
+binary normalization claim. Older SDK identities are not substituted here.
+SDK archive bytes were checked against the five proofs using the existing
+single download; SDK payloads and private configurations are excluded from
+this retained archive. Retention launched no download or runtime campaign.
+
+The actual CI Title image is
+`sha256:b9c8f46dbafcff90fc5ed5df91058f58fb494b05808d5b43901c90059faea1c0`.
+Its receipt has SHA-256
+`8e14bc94f9db0925f19d5ad528c38f35d7331181f638d7d730e273a56419244c`.
+Thirteen native and two harness bindings match immutable Source 30 Git blobs.
+Source digest `ab58771d…` and adapter `7c5f6d7a…` retain their exact meanings;
+each CI job keeps its own image and receipt. Title RUN is Node 26 evidence,
+without a Title profile claim on Node 24 or image transfer between runners.
+Both signed Wasm reports bind Node artifact `f37d0a3c…`, the 356-byte module
+identity, two detached assets and empty staging.
+
+The index separately counts literal `GITHUB_TOKEN` markers and provider-masked
+values, alongside zero matches to its explicitly bounded unmasked-credential
+recognizer. That count is not a claim of zero variable mentions or an
+exhaustive secret-format guarantee. All earlier hash-bound indexes remain
+unchanged. Successful producer and collector evidence remains separate from
+normal online admission verification and the final PR delivery gates.
