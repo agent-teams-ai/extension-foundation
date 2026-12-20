@@ -8,6 +8,7 @@ import type { CandidateDescription, CompatibilityPort, PreparationPort } from "l
 import { titleRulePoint, headingPoint, chainPoints, titleRuleMetadata } from "./chain-contract.js";
 import { composeWasmTitleChain } from "./chain-wasm-composition.js";
 import { captureProjectCandidate, sameProjectCandidate } from "./project-authority.js";
+import { captureProjectBasis } from "./project-selection.js";
 import type { ProjectAuthoritySelection, ProjectBasis } from "./project-contracts.js";
 
 const hash = (bytes: Uint8Array | string): `sha256:${string}` => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -31,7 +32,8 @@ export interface TitleChainInput {
 /** Authenticate inert release and schema2 metadata before the sole existing planner chooses a root. */
 export async function selectWasmTitleChain(input: TitleChainInput): Promise<TitleChainSelection> {
   const current = input.currentBasis;
-  const basis = input.basis;
+  const basis = captureProjectBasis(input.basis.installation, input.basis.configuration);
+  if (basis.basisId !== input.basis.basisId) throw new Error("title-basis-identity-mismatch");
   if (basis.installation.target !== titleWasmBinding.target || basis.installation.scope !== titleWasmBinding.scope ||
       input.artifacts.length < 1 || input.artifacts.length > 3) throw new Error("unsupported-title-installation");
   const external = input.external ?? true;
@@ -136,9 +138,11 @@ export function createTitleChainPorts(resolve: (description: CandidateDescriptio
     return selection;
   };
   const compatibility: CompatibilityPort = { check: ({ candidate, current }) => {
-    const selection = select(candidate);
-    return selection.installation.domainId === current.domainId && owner.isCurrent(selection.basisId)
-      ? { status: "compatible" } : { status: "refused", reason: "stale-title-basis" };
+    try {
+      const selection = select(candidate);
+      return selection.installation.domainId === current.domainId && owner.isCurrent(selection.basisId)
+        ? { status: "compatible" } : { status: "refused", reason: "stale-title-basis" };
+    } catch { return { status: "refused", reason: "unselected-title-candidate" }; }
   } };
   const preparation: PreparationPort<readonly [string, AbortSignal], readonly string[]> = { open: context => {
     const selection = select(context.request.candidate);

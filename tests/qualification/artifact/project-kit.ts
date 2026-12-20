@@ -14,7 +14,7 @@ import { titleKitProfile, titleLmuVersion, titleLmuArchive, titleLmuDigest } fro
 const sourceFiles = ["project-contracts.ts", "project-selection.ts", "project-metadata.ts", "project-review-contract.ts",
   "project-authority.ts", "project-assembly.ts", "project-preparation.ts", "project-host.ts", "review-custody.ts", "native-resource.ts"] as const;
 const titleSources = ["chain-contract.ts", "chain-wasm-composition.ts", "chain-wasm-conformance.ts", "chain-wasm-consumer.ts",
-  "title-chain-inputs.ts", "title-host.ts", "title-host-journey.ts", "title-host-lifecycle.ts"] as const;
+  "chain-review-controls.ts", "title-chain-inputs.ts", "title-host.ts", "title-host-journey.ts", "title-host-lifecycle.ts"] as const;
 const packetFiles = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", "README.md", "LICENSE",
   "qualification/project-consumer.ts", "qualification/project-entry.ts", "qualification/project-controls.ts", "qualification/tsconfig.json"] as const;
 /** Source packet with its own exact dependency cohort and cold, closed installation. */

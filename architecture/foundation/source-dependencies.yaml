@@ -522,6 +522,7 @@ boundaries:
     entrypoints:
       - fixtures/composed-review-consumer/chain-wasm-composition.ts
       - fixtures/composed-review-consumer/chain-wasm-conformance.ts
+      - fixtures/composed-review-consumer/chain-review-controls.ts
       - fixtures/composed-review-consumer/qualification/title-provider-removal-composition.ts
       - fixtures/composed-review-consumer/qualification/title-provider-removal-conformance.ts
       - fixtures/composed-review-consumer/qualification/title-provider-removal.ts

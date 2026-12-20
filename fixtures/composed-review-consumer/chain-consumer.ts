@@ -25,11 +25,11 @@ export async function observeTitleChain(input: ChainInputs) {
   const captured: { artifact: VerifiedNodeArtifact; release: Release; manifest: string }[] = [];
   for (const { signatureBytes, ...request } of input.artifacts) {
     const artifact = await verifier.verify({ ...request, signatureBundle: Uint8Array.from(signatureBytes) });
-    const manifest = new TextDecoder().decode(artifact.readAsset("data/release.json"));
+    const manifest = new TextDecoder("utf-8", { fatal: true }).decode(artifact.readAsset("data/release.json"));
     const release = readReleaseManifest(manifest, artifact.facts.digest);
     assert.equal(release.publisher, artifact.facts.publisher);
     assert.equal(release.target, artifact.facts.target);
-    const metadata = new TextDecoder().decode(artifact.readAsset("data/labels.json"));
+    const metadata = new TextDecoder("utf-8", { fatal: true }).decode(artifact.readAsset("data/labels.json"));
     const declarations: unknown = JSON.parse(metadata);
     assert.ok(Array.isArray(declarations));
     if (declarations.length === 0) assert.equal(release.pointRequirements.length, 0);

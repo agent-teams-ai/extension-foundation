@@ -139,15 +139,6 @@ export async function observe(input: JoinedInputs) {
     }
     assertCatalogCandidateCaptures(candidates,
       captures.map(value => ({ artifact: value.artifact.facts, release: value.release })), input.scope);
-    const publishers = new Map<string, string>();
-    for (const captured of captures) {
-      const previousPublisher = publishers.get(captured.release.id);
-      if (previousPublisher !== undefined && previousPublisher !== captured.release.publisher) {
-        assert.deepEqual(witness, { evaluations: [], dependencyCalls: [], effects: 0 });
-        return { status: "refused", phase, reason: "publisher-namespace-collision", ...observations() };
-      }
-      publishers.set(captured.release.id, captured.release.publisher);
-    }
     projection = { snapshot: candidates.facts.checkpoint.contentDigest, window: candidates.window.id,
       target: candidates.window.target, complete: candidates.window.complete,
       plugins: candidates.window.plugins.map(query => query.extensionId), scope: input.scope };

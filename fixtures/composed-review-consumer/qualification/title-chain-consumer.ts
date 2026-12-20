@@ -6,6 +6,7 @@ import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { selectWasmTitleChain, createTitleChainPorts, type ExecuteTitleArtifact, type TitleChainSelection } from "../chain-wasm-consumer.js";
 import { assertTitleCmsConformance } from "../chain-wasm-conformance.js";
+import { assertTitleChainReviewControls } from "../chain-review-controls.js";
 import { captureProjectBasis } from "../project-selection.js";
 import { sameProjectCandidate, createProjectAuthority } from "../project-authority.js";
 import { createProjectTitleHost, readProjectCleanupReport } from "../project-host.js";
@@ -96,6 +97,8 @@ export async function observeIsolatedTitleChain(input: IsolatedTitleInputs) {
   const initial = await select(input.initial, "TEST/title-A");
   const replacement = await select(input.replacement, "TEST/title-B");
   const rollback = await select(input.initial, "TEST/title-C");
+  const reviewControls = await assertTitleChainReviewControls({ basis, generationId: "TEST/title-review-controls", tools: input.tools,
+    stagingRoot: input.stagingRoot, artifacts: requests(input.initial), currentBasis: () => basis.basisId }, initial);
   const siblingBasis = captureProjectBasis({ ...installation, domainId: "TEST/sibling-review", installationId: "TEST/installation-2" },
     { desiredRevision: "TEST/sibling-desired-1", configurationRevision: "TEST/sibling-config-1" });
   const optional = await select(input.initial, "TEST/title-optional", false, siblingBasis);
@@ -207,7 +210,7 @@ export async function observeIsolatedTitleChain(input: IsolatedTitleInputs) {
     const optionalCleanup = checkClose(await optionalHost.close());
     const observed = { profile: "TEST/isolated-three-publisher-title-chain", target: "wasm32/extism-v1", nativeCalls,
       executedModuleDigests: [...moduleDigests].sort(), initialArtifacts: initial.plan.entries, replacementArtifacts: replacement.plan.entries,
-      optionalArtifacts: optional.plan.entries, conformance, lifecycle, ownerControls, servingFailure,
+      optionalArtifacts: optional.plan.entries, conformance, reviewControls, lifecycle, ownerControls, servingFailure,
       cleanup: { denied: deniedCleanup, external: externalCleanup, optional: optionalCleanup } };
     await writeFile(input.reportPath, JSON.stringify(observed, null, 2), { flag: "wx" });
     return observed;
