@@ -252,12 +252,47 @@ function inertInspectionNodes(program) {
     if (node.type === "Identifier" && dataPredicates.has(node.name) &&
         !(parent?.type === "ImportSpecifier" || parent?.type === "CallExpression" && parent.callee === node)) dataPredicates.delete(node.name);
   });
+  const retainedValueEscapes = (position) => {
+    let { node, parent } = position;
+    let aggregate = false;
+    let wrapped = false;
+    while (parent) {
+      // Spreading retained input performs iteration/property reads before the
+      // copier runs, so even the inert sink cannot make that operation safe.
+      if (parent.type === "SpreadElement") return true;
+      if (parent.type === "Property" && parent.value === node && parents.get(parent)?.type === "ObjectExpression") {
+        node = parents.get(parent); aggregate = true;
+      } else if (["ArrayExpression", "ObjectExpression", "LogicalExpression", "SequenceExpression"].includes(parent.type) ||
+          parent.type === "ConditionalExpression" && (parent.consequent === node || parent.alternate === node) ||
+          ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion", "ParenthesizedExpression"].includes(parent.type)) {
+        aggregate ||= ["ArrayExpression", "ObjectExpression"].includes(parent.type);
+        node = parent;
+      } else break;
+      wrapped = true;
+      parent = parents.get(node);
+    }
+    // Freeze preserves callable values; only the established copier is an inert aggregate sink.
+    if (aggregate) return !(parent?.type === "CallExpression" && !parent.optional && parent.arguments.length === 1 &&
+      parent.arguments[0] === node && parent.callee?.type === "Identifier" && snapshotImports.has(parent.callee.name) &&
+      !unavailableSnapshots.has(parent.callee.name));
+    return ["ReturnStatement", "ThrowStatement", "YieldExpression", "AwaitExpression", "TemplateLiteral", "ExportSpecifier", "ExportDefaultDeclaration"].includes(parent?.type) ||
+      parent?.type === "NewExpression" && parent.arguments.includes(node) ||
+      parent?.type === "AssignmentPattern" && parent.right === node ||
+      parent?.type === "ForOfStatement" && parent.right === node ||
+      parent?.type === "ArrowFunctionExpression" && parent.body === node ||
+      parent?.type === "VariableDeclarator" && parent.id === node &&
+        parents.get(parents.get(parent))?.type === "ExportNamedDeclaration" ||
+      wrapped && (assignedInspectionResult({ node, parent }) !== undefined || invokedInspectionResult({ node, parent }) ||
+        parent?.type === "CallExpression" && parent.arguments.includes(node));
+  };
   walk(program, (node) => {
     if (node.type !== "Identifier" || !resultBindings.has(node.name)) return;
     const position = inspectionResultPosition(node, parents);
     const callbackEscape = retainedDataAliases.has(node.name) && position.parent?.type === "CallExpression" && position.parent.arguments.includes(position.node) &&
       !(position.parent.callee?.type === "Identifier" && dataPredicates.has(position.parent.callee.name));
-    if (invokedInspectionResult(position) || callbackEscape) {
+    const inspectionEscape = retainedDataAliases.has(node.name) &&
+      [...resultBindings.get(node.name)].some(member => !member.computed) && retainedValueEscapes(position);
+    if (invokedInspectionResult(position) || callbackEscape || inspectionEscape) {
       for (const member of resultBindings.get(node.name)) unsafeResults.add(member);
     }
   });
