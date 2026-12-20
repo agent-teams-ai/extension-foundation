@@ -200,6 +200,15 @@ export function scenarios(): readonly Scenario[] {
     } },
     { name: "bundle-only-is-not-functional-edge", input: input([initial, release("B", "1.0.0", 22, { requires: [requirement("A")] })], [],
       { bundles: [{ id: "chosen-set", roots: [requirement("A"), requirement("B")] }] }), expected: "A@1.0.0,B@1.0.0" },
+    { name: "owner-point-multirow-array-permutation", input: input([
+      release("A", "1.0.0", 60, { requires: [requirement("T")], pointRequirements: [
+        { ...pointRequirement(1, "add"), contributionId: "first", owner: { kind: "plugin", publisher: "fixture", id: "T" } },
+        { ...pointRequirement(2, "observe"), contributionId: "second", owner: { kind: "plugin", publisher: "fixture", id: "T" } },
+      ] }), release("T", "1.0.0", 61, { pointOffers: [
+        { point: "public/review", revision: 1, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 },
+        { point: "public/review", revision: 2, operations: ["observe"], dataContract: "public/review-options", dataRevision: 1 },
+      ] }),
+    ], [requirement("A")]), expected: "A@1.0.0,T@1.0.0" },
     { name: "extension-point-without-private-import", input: input([release("A", "1.0.0", 23, {
       pointRequirements: [pointRequirement(1, "add")] })], [requirement("A")], {
       points: [{ id: "public/review", revision: 1, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 }] }), expected: "A@1.0.0" },
@@ -303,7 +312,9 @@ export function runCorpus(engine: ObservedPlanner, plan: ArtifactPlanner["plan"]
       capabilities: [...scenario.input.capabilities].reverse(),
       peerBindings: Object.fromEntries(Object.entries(scenario.input.peerBindings).reverse()),
       releases: [...scenario.input.releases].reverse().map(value => ({ ...value, requires: [...value.requires].reverse(),
-        peers: [...value.peers].reverse(), optional: [...value.optional].reverse(), provides: [...value.provides].reverse() })) };
+        peers: [...value.peers].reverse(), optional: [...value.optional].reverse(), provides: [...value.provides].reverse(),
+        pointOffers: [...value.pointOffers].reverse().map(offer => ({ ...offer, operations: [...offer.operations].reverse() })),
+        pointRequirements: [...value.pointRequirements].reverse() })) };
     const repeated = plan(permuted);
     demand(result.status === repeated.status && (result.status === "planned" && repeated.status === "planned" ? result.canonical === repeated.canonical
       : result.status === "refused" && repeated.status === "refused" && result.reason === repeated.reason

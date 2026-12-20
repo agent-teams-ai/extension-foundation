@@ -79,6 +79,9 @@ test("policy, host revision, exact prior and byte budget remain explicit", t => 
       const { digest, ...manifest } = legacyRelease(value);
       return [digest, JSON.stringify(manifest)];
     })) };
+  // @ts-expect-error A legacy release deliberately lacks the v3 owner-bound fields.
+  const legacyResult = runtime.plan(legacy);
+  ok(legacyResult.status === "refused"); equal(legacyResult.reason, "unsupported-policy");
   t.diagnostic(`same finite two-release input: legacy projection ${new TextEncoder().encode(JSON.stringify(legacy)).byteLength} bytes; owner-bound ${new TextEncoder().encode(JSON.stringify(request)).byteLength} bytes; unchanged limit ${request.limits.bytes}`);
   let bytes = JSON.stringify(request).length;
   while (true) { const next = JSON.stringify({ ...request, limits: { ...request.limits, bytes } }).length; if (next === bytes) break; bytes = next; }
@@ -220,4 +223,40 @@ test("optional cross-operation compatibility follows contract identity before it
       }
     }
   }
+});
+
+test("malformed Host data contract refuses before the solver", () => {
+  for (const dataContract of [undefined, null, 1, ""]) {
+    const point = { id: "checks", ...offer };
+    Reflect.set(point, "dataContract", dataContract);
+    const result = runtime.plan({ ...input([consumer, old]), points: [point] });
+    ok(result.status === "refused"); equal(result.reason, "invalid-point-data-contract"); equal(result.turns, 0);
+  }
+});
+
+test("installing and removing consumers authorizes additions/removals without redundant rebinding", () => {
+  for (const binding of [requirement, { ...requirement, optional: true }, { ...requirement, revision: 2, optional: true }]) {
+    const base = input([release("consumer", "1.0.0", { pointRequirements: [binding] }), old]);
+    const providerOnly = runtime.plan({ ...base, roots: [{ id: "review", range: "*" }] }); ok(providerOnly.status === "planned");
+    const prior = { policy: artifactPlannerPolicy, scope: base.scope, target: base.target, entries: providerOnly.entries, pointBindings: providerOnly.pointBindings };
+    const installed = runtime.plan({ ...base, roots: [{ id: "consumer", range: "*" }, { id: "review", range: "*" }], prior,
+      changes: { add: ["consumer"], remove: [], replace: [] } });
+    ok(installed.status === "planned"); deepEqual(installed.delta, [{ id: "consumer", action: "add" }]);
+    const removed = runtime.plan({ ...base, roots: [{ id: "review", range: "*" }], prior: { ...prior, entries: installed.entries, pointBindings: installed.pointBindings },
+      changes: { add: [], remove: ["consumer"], replace: [] } });
+    ok(removed.status === "planned"); deepEqual(removed.delta, [{ id: "consumer", action: "remove" }]);
+  }
+});
+
+test("replacing an optional provider with changed point support still requires explicit rebind", () => {
+  const optional = release("consumer", "1.0.0", { pointRequirements: [{ ...requirement, optional: true }] });
+  const request = input([optional, old, release("review", "2.0.0")]);
+  const initial = runtime.plan({ ...request, roots: [...request.roots, { id: "review", range: "1.0.0" }] }); ok(initial.status === "planned");
+  const next = { ...request, roots: [...request.roots, { id: "review", range: "2.0.0" }],
+    prior: { policy: artifactPlannerPolicy, target: request.target, scope: request.scope, entries: initial.entries, pointBindings: initial.pointBindings },
+    changes: { add: [], remove: [], replace: ["review"] } };
+  const refused = runtime.plan(next); ok(refused.status === "refused"); equal(refused.reason, "change-set-exceeded");
+  const rebound = runtime.plan({ ...next, changes: { ...next.changes, rebind: ["consumer"] } }); ok(rebound.status === "planned");
+  equal(rebound.pointBindings.at(0)?.status, "absent"); equal(rebound.pointBindings.at(0)?.reason, "point-absent");
+  deepEqual(rebound.delta, [{ id: "consumer", action: "rebind" }, { id: "review", action: "replace" }]);
 });

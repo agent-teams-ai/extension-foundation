@@ -16,6 +16,7 @@ test("captured release data has a closed bounded schema and a separate digest", 
   equal(Object.isFrozen(readReleaseManifest(encoded, digest).requires), true);
   throws(() => readReleaseManifest(encoded.replace('"publisher":', '"digest":"self-asserted","publisher":'), digest),
     /invalid-release-manifest/u);
+  throws(() => readReleaseManifest(encoded.replace('"pointOffers":[],"pointRequirements":[]', '"extensions":[]'), digest), /invalid-release-manifest/u);
   throws(() => readReleaseManifest(encoded, "tag:latest"), /invalid-release-manifest/u);
   throws(() => readReleaseManifest(" ".repeat(65_537) + encoded, digest), /budget-exhausted/u);
 });

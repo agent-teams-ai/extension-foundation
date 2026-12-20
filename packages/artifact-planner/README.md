@@ -210,15 +210,13 @@ no constraint. Every mandatory plugin owner must have exactly one explicit
 `requires` range for that ID, or planning refuses with `missing-owner-range`.
 An explicitly supplied `*` is a range; none is inferred. Optional requirements never install or constrain a provider;
 a missing provider or exact point revision yields an `absent` binding. An absent data binding for a supported operation yields `binding-absent`.
-An unavailable operation or a contract ID offered only for another operation,
-or a wrong publisher, refuses with `incompatible-point-binding`. Missing mandatory compatibility is `unsatisfiable`.
+For mandatory requirements, missing compatibility or a forbidden operation yields `unsatisfiable`, for Host and plugin owners alike. Optional Host requirements with a forbidden operation also yield `unsatisfiable`. For an optional requirement against a selected plugin, a forbidden operation or wrong publisher refuses with `incompatible-point-binding`.
 
 Successful results include frozen `pointBindings` with the exact `consumer`,
 `requirement`, plugin `provider` whenever selected, and `bound`/`absent` status; these are
-also in the canonical result. A v3 prior lock must retain these rows. A changed owner route, contribution binding tuple or bound/absent status requires
-`changes.rebind` for the consumer and produces a `rebind` delta. Exact artifact
-version/digest changes obey `changes.replace` without requiring a redundant
-rebind; publisher identity cannot be replaced under an existing installation.
+also in the canonical result. A v3 prior lock must retain these rows. For a consumer present in both the prior and selected installation, a changed owner route, contribution binding tuple or bound/absent status requires
+`changes.rebind` and produces a `rebind` delta. Installing or removing a consumer uses `changes.add` or `changes.remove` without redundant rebind permission. Exact artifact
+version/digest changes use `changes.replace` alone only when resulting binding route identities and statuses are unchanged; changed point support or status also requires rebind. Publisher identity cannot be replaced under an existing installation.
 Both v1/v2 inputs and prior locks refuse with `unsupported-policy` before solving.
 Rebuild from current verified facts and review the complete plan; relabeling an
 old lock is not migration. The solver bytes and contribution `schemaVersion: 2`

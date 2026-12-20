@@ -54,7 +54,14 @@ export function createPointContribution(point: OwnerExtensionPoint<unknown>, bin
     if (typeof captured !== "object" || captured === null || metadataRecord(captured)) throw new Error("input carrier");
     const row = captured[0];
     if (row === undefined || !metadataRecord(row) || row.payload === undefined) throw new Error("input payload");
-    return Object.freeze({ schemaVersion: 2, id, extensionPoint, contract, operation, required, payload: row.payload });
+    if (row.schemaVersion !== 2 || !validId(row.id) || typeof row.required !== "boolean" ||
+        row.extensionPoint === undefined || !metadataRecord(row.extensionPoint) || !validId(row.extensionPoint.id, true) || !validRevision(row.extensionPoint.revision) ||
+        row.contract === undefined || !metadataRecord(row.contract) || !validId(row.contract.id, true) || !validRevision(row.contract.revision) ||
+        (row.operation !== "add" && row.operation !== "observe" && row.operation !== "decorate" && row.operation !== "replace")) throw new Error("input snapshot");
+    return Object.freeze({ schemaVersion: row.schemaVersion, id: row.id,
+      extensionPoint: Object.freeze({ id: row.extensionPoint.id, revision: row.extensionPoint.revision }),
+      contract: Object.freeze({ id: row.contract.id, revision: row.contract.revision }),
+      operation: row.operation, required: row.required, payload: row.payload });
   } catch {
     throw new Error("contribution.invalid-input");
   }

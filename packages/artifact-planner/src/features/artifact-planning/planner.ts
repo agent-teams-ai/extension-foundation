@@ -160,7 +160,7 @@ function captured(input: PlannerInput): readonly Release[] {
   demand(new Set(input.capabilities.map(value => value.id)).size === input.capabilities.length, "ambiguous-provider", "Host capability");
   for (const point of sorted(input.points)) {
     demand(new Set(point.operations).size === point.operations.length, "ambiguous-provider", point.id, "operation");
-    demand(Number.isSafeInteger(point.dataRevision) && point.dataRevision > 0 && point.dataContract.length > 0, "invalid-point-data-contract", point.id);
+    demand(Number.isSafeInteger(point.dataRevision) && point.dataRevision > 0 && typeof point.dataContract === "string" && point.dataContract.length > 0, "invalid-point-data-contract", point.id);
     demand(Number.isSafeInteger(point.revision) && point.revision > 0, "invalid-point-revision", point.id);
   }
   demand(new Set(input.points.map(value => JSON.stringify([value.id, value.revision, value.dataContract, value.dataRevision]))).size === input.points.length,
@@ -408,7 +408,7 @@ function lock(input: PlannerInput, normalized: Normalized, selected: ReadonlyMap
   }))));
   if (input.prior !== undefined) {
     demand(Array.isArray(input.prior.pointBindings), "invalid-prior-point-bindings");
-    const consumers = new Set([...input.prior.pointBindings.map(value => value.consumer.id), ...pointBindings.map(value => value.consumer.id)]);
+    const consumers = input.prior.entries.filter(value => selected.has(value.id)).map(value => value.id);
     for (const consumer of consumers) {
       const previous = input.prior.pointBindings.filter(value => value.consumer.id === consumer);
       const current = pointBindings.filter(value => value.consumer.id === consumer);
