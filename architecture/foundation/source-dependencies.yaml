@@ -961,7 +961,8 @@ boundaries:
     entrypoints:
       - packages/artifact-planner/src/features/artifact-planning/index.ts
     allow:
-      boundaries: []
+      boundaries:
+        - package.extension.core
       packages:
         - semver
       builtins: []
@@ -974,6 +975,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.artifact-planner.feature.artifact-planning
+        - package.extension.core
       packages: []
       builtins:
         - node:assert/strict

@@ -40,6 +40,9 @@ export async function installCatalogConsumer(
   developmentProfile?: typeof authoringKitProfile | typeof projectKitProfile | typeof titleKitProfile,
   qualification?: { readonly titleConformance: true },
 ): Promise<void> {
+  if (archives["@extension-foundation/artifact-planner"] !== undefined) {
+    assert.ok(archives["@extension-foundation/core"], "Planner qualification requires the exact packed Core guard dependency");
+  }
   const approved = object(parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")));
   const approvedPackages = object(approved.packages);
   const approvedSnapshots = object(approved.snapshots);
@@ -185,7 +188,10 @@ export async function installCatalogConsumer(
     } else if (name === "@extension-foundation/artifact-planner") {
       const semver = [...selected].find(item => item.startsWith("semver@"));
       assert.ok(semver);
-      assert.deepEqual(snapshots[resolved], { dependencies: { semver: semver.slice("semver@".length) } });
+      assert.deepEqual(snapshots[resolved], { dependencies: {
+        "@extension-foundation/core": archiveKeys.get("@extension-foundation/core")?.slice("@extension-foundation/core@".length),
+        semver: semver.slice("semver@".length),
+      } });
     } else if (name === "live-module-updates") {
       assert.equal(object(object(packages[key]).resolution).integrity, retainedLmuIntegrity,
         "The resolved LMU archive must retain the preflight-approved bytes");

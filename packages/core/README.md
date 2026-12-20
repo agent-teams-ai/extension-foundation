@@ -428,3 +428,8 @@ const declaration = createPointContribution(heading, heading.contracts[0], {
   id: "title", payload: { text: "Review queue" },
 });
 ```
+
+The public `isContributionOperation(value)` guard recognizes exactly `add`,
+`observe`, `decorate`, and `replace`, and narrows to `ContributionOperation`.
+Author construction, whole-batch admission and release planning share this
+Core-owned vocabulary. Recognition alone grants no operation or execution right.

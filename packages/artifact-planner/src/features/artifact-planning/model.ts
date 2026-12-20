@@ -1,10 +1,12 @@
+import type { ContributionOperation } from "@extension-foundation/core";
+
 /** Private finite snapshot model; authenticated metadata is supplied by the existing Host owner. */
 export interface Requirement { readonly id: string; readonly range: string }
 export interface Capability { readonly id: string; readonly version: string }
-export interface PointOffer { readonly point: string; readonly revision: number; readonly operations: readonly string[];
+export interface PointOffer { readonly point: string; readonly revision: number; readonly operations: readonly ContributionOperation[];
   readonly dataContract: string; readonly dataRevision: number }
 export interface PointRequirement { readonly contributionId: string; readonly owner: { readonly kind: "host" } | { readonly kind: "plugin"; readonly publisher: string; readonly id: string };
-  readonly point: string; readonly revision: number; readonly operation: string; readonly dataContract: string;
+  readonly point: string; readonly revision: number; readonly operation: ContributionOperation; readonly dataContract: string;
   readonly dataRevision: number; readonly optional: boolean }
 export type PointBinding = {
   readonly consumer: LockEntry; readonly requirement: PointRequirement;
@@ -48,7 +50,7 @@ export interface PlannerInput {
   /** Explicit peer routes also select optional providers; an unavailable route never falls back to Host. */
   readonly peerBindings: Readonly<Record<string, readonly string[]>>;
   /** Distinct exact id/revision/dataContract/dataRevision tuples may coexist; operations belong only to their listed tuple. */
-  readonly points: readonly { readonly id: string; readonly revision: number; readonly operations: readonly string[]; readonly dataContract: string; readonly dataRevision: number }[];
+  readonly points: readonly { readonly id: string; readonly revision: number; readonly operations: readonly ContributionOperation[]; readonly dataContract: string; readonly dataRevision: number }[];
   readonly denied: readonly string[];
   readonly prior?: PriorLock;
   readonly changes: { readonly add: readonly string[]; readonly remove: readonly string[]; readonly replace: readonly string[]; readonly rebind?: readonly string[] };

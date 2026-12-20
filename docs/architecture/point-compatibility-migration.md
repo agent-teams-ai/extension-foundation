@@ -190,3 +190,17 @@ Use real GM/EF/LMU and the selected isolation mechanism for every claimed
 boundary. Emulated data does not prove or replace isolation. Unsupported runtime,
 build isolation and production security profiles stay explicit limitations;
 this migration neither requires real product adoption nor admits a stable SPI.
+
+## Shared operation vocabulary
+
+The planner now depends on Core's public `isContributionOperation` guard and
+uses `ContributionOperation` for offer, requirement and Host operation types.
+Keep `add`, `observe`, `decorate` and `replace` as the shared closed vocabulary;
+an owner still decides which of them a particular point supports. Unknown
+release operations refuse as `invalid-release-manifest`, and malformed or
+unknown Host operations refuse as `invalid-point-operations` before solving.
+Use the corresponding minor Core/planner releases together. Disposable packed
+qualification must provide their exact matching archives, including Core as an
+explicit local dependency; it must not fall back to the older published Core.
+This dependency and type change preserves schema-2 contribution bytes, policy
+v3 identities, the existing solver and immutable ADR records.

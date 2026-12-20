@@ -45,3 +45,16 @@ test("real bundled WASM creates a frozen exact lock and rejects unknown policy",
   });
   await rejects(createArtifactPlanner(new Uint8Array([0])), WebAssembly.CompileError);
 });
+
+test("release offers and requirements use the canonical Core operation vocabulary", () => {
+  const base = { publisher: "qualification", id: "example/feature", version: "1.0.0", target: "node", requires: [], host: [], peers: [], optional: [], provides: [], permissions: [] };
+  const offer = { point: "checks", revision: 1, operations: ["add"], dataContract: "check", dataRevision: 1 };
+  const requirement = { contributionId: "check", owner: { kind: "host" }, point: "checks", revision: 1, operation: "add", dataContract: "check", dataRevision: 1, optional: false };
+  for (const operation of ["add", "observe", "decorate", "replace"]) {
+    equal(readReleaseManifest(JSON.stringify({ ...base, pointOffers: [{ ...offer, operations: [operation] }], pointRequirements: [{ ...requirement, operation }] }), digest).pointRequirements.at(0)?.operation, operation);
+  }
+  for (const operation of ["execute", "ADD", "", null, 1]) {
+    throws(() => readReleaseManifest(JSON.stringify({ ...base, pointOffers: [{ ...offer, operations: [operation] }], pointRequirements: [] }), digest), /invalid-release-manifest/u);
+    throws(() => readReleaseManifest(JSON.stringify({ ...base, pointOffers: [], pointRequirements: [{ ...requirement, operation }] }), digest), /invalid-release-manifest/u);
+  }
+});

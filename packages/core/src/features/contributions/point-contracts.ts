@@ -2,6 +2,11 @@ import type { OwnerContract, ReadonlyMetadata } from "./contracts.ts";
 
 export type ContributionOperation = "add" | "observe" | "decorate" | "replace";
 
+/** Canonical operation vocabulary shared by inert authoring and release planning. */
+export function isContributionOperation(value: unknown): value is ContributionOperation {
+  return value === "add" || value === "observe" || value === "decorate" || value === "replace";
+}
+
 export interface ContractReference {
   readonly id: string;
   readonly revision: number;

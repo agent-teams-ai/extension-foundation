@@ -30,9 +30,10 @@ export function isOwnedArtifactPlanner(entry: PackageCatalogEntry): boolean {
     entry.role === "foundation-component" && entry.owner_document === "ADR-0017";
 }
 
-/** The catalog adapter consumes only the portable package's public entrypoint. */
+/** Exact public dependencies owned by the admitted package features. */
 export function ownedFeatureImports(entry: PackageCatalogEntry, feature: string): readonly string[] {
-  return isOwnedNodeCatalog(entry) && feature === "verified-catalog" ? ["package.extension.catalog"] : [];
+  if (isOwnedNodeCatalog(entry) && feature === "verified-catalog") return ["package.extension.catalog"];
+  return isOwnedArtifactPlanner(entry) && feature === "artifact-planning" ? ["package.extension.core"] : [];
 }
 
 const plannerExports = {

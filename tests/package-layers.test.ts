@@ -124,3 +124,12 @@ test("only the accepted planner can add its exact WASM asset, build and portable
     assert.equal(matchesOwnedPlannerTsconfig(planner, invalid, config), false);
   }
 });
+
+test("only the owned planner feature can consume the canonical Core operation contract", () => {
+  assert.deepEqual(ownedFeatureImports(planner, "artifact-planning"), ["package.extension.core"]);
+  assert.deepEqual(ownedFeatureImports(planner, "other"), []);
+  for (const altered of [{ ...planner, owner_document: "ADR-0016" }, { ...planner, path: "packages/core" },
+    { ...planner, role: "integration-adapter" }, { ...planner, package_name: "@extension-foundation/other" }]) {
+    assert.deepEqual(ownedFeatureImports(altered, "artifact-planning"), []);
+  }
+});

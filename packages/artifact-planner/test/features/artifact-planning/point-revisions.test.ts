@@ -53,7 +53,7 @@ test("a listed operation at another point revision cannot make the required rele
     [{ id: "document/review", revision: 1, dataContract: "review", dataRevision: 1, operations: ["replace"] },
       { id: "document/review", revision: 2, dataContract: "review", dataRevision: 1, operations: ["add"] }],
     [{ id: "document/review", revision: 3, dataContract: "review", dataRevision: 1, operations: ["add", "replace"] }],
-  ]) {
+  ] as const) {
     const result = runtime.plan({ ...input(), points: offered });
     ok(result.status === "refused");
     equal(result.reason, "unsatisfiable");
@@ -65,7 +65,7 @@ test("a listed operation at another point revision cannot make the required rele
 
 test("duplicate exact point identities refuse even when their operations differ", async () => {
   const runtime = await planner();
-  for (const operations of [["add"], ["replace"]]) {
+  for (const operations of [["add"], ["replace"]] as const) {
     deepEqual(runtime.plan({ ...input(), points: [...points, { id: "document/review", revision: 1, dataContract: "review", dataRevision: 1, operations }] }),
       { status: "refused", reason: "ambiguous-provider", details: ["extension point"], turns: 0 });
   }

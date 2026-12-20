@@ -1,6 +1,6 @@
 import { deepEqual, equal, throws } from "node:assert/strict";
 import test from "node:test";
-import { createPointContribution, matchPointContributions, type OwnerExtensionPoint,
+import { isContributionOperation, type ContributionOperation, createPointContribution, matchPointContributions, type OwnerExtensionPoint,
   type PointContributionFor } from "../../../src/features/contributions/index.ts";
 
 const text = { operation: "add", id: "review/text", revision: 1,
@@ -109,4 +109,10 @@ test("obsolete and unknown carriers refuse before owner validators", () => {
     deepEqual(matchPointContributions([input], [owner]), { ok: false, reason: "invalid-contribution-carrier" });
   }
   deepEqual(calls, 0);
+});
+
+test("the shared operation guard narrows exactly the public Core vocabulary", () => {
+  const narrow = (value: unknown): ContributionOperation | undefined => isContributionOperation(value) ? value : undefined;
+  for (const value of ["add", "observe", "decorate", "replace"]) equal(narrow(value), value);
+  for (const value of [undefined, null, 1, true, "", "ADD", "execute", {}, ["add"]]) equal(narrow(value), undefined);
 });

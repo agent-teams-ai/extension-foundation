@@ -1,5 +1,6 @@
 import { metadataRecord, snapshotMetadata } from "./inert-metadata.ts";
 import { validId, validRevision } from "./identity.ts";
+import { isContributionOperation } from "./point-contracts.ts";
 import type { OperationContract, OwnerExtensionPoint, SelectedPointContribution } from "./point-contracts.ts";
 
 /**
@@ -47,7 +48,7 @@ export function createPointContribution(point: OwnerExtensionPoint<unknown>, bin
     const operation = binding.operation;
     if (!validId(id) || typeof required !== "boolean" || !validId(extensionPoint.id, true) ||
         !validRevision(extensionPoint.revision) || !validId(contract.id, true) || !validRevision(contract.revision) ||
-        !["add", "observe", "decorate", "replace"].includes(operation)) throw new Error("input value");
+        !isContributionOperation(operation)) throw new Error("input value");
     // Reuse the exact inert copier and charge the complete serialized carrier to
     // its budgets. No author validator or candidate accessor is invoked here.
     const captured = snapshotMetadata([{ schemaVersion: 2, id, extensionPoint, contract, operation, required, payload }]);
@@ -57,7 +58,7 @@ export function createPointContribution(point: OwnerExtensionPoint<unknown>, bin
     if (row.schemaVersion !== 2 || !validId(row.id) || typeof row.required !== "boolean" ||
         row.extensionPoint === undefined || !metadataRecord(row.extensionPoint) || !validId(row.extensionPoint.id, true) || !validRevision(row.extensionPoint.revision) ||
         row.contract === undefined || !metadataRecord(row.contract) || !validId(row.contract.id, true) || !validRevision(row.contract.revision) ||
-        (row.operation !== "add" && row.operation !== "observe" && row.operation !== "decorate" && row.operation !== "replace")) throw new Error("input snapshot");
+        !isContributionOperation(row.operation)) throw new Error("input snapshot");
     return Object.freeze({ schemaVersion: row.schemaVersion, id: row.id,
       extensionPoint: Object.freeze({ id: row.extensionPoint.id, revision: row.extensionPoint.revision }),
       contract: Object.freeze({ id: row.contract.id, revision: row.contract.revision }),

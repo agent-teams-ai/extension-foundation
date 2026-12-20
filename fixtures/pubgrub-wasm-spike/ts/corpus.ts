@@ -1,3 +1,4 @@
+import type { ContributionOperation } from "@extension-foundation/core";
 import type { ArtifactPlanner, PlannerInput, PlanResult, Release, Requirement } from "@extension-foundation/artifact-planner";
 import type { ObservedPlanner } from "./observed-planner.ts";
 
@@ -9,7 +10,7 @@ function releaseManifest(release: Release): string {
     provides: release.provides, pointOffers: release.pointOffers, pointRequirements: release.pointRequirements, permissions: release.permissions });
 }
 
-const pointRequirement = (revision: number, operation: string) => ({ contributionId: "public/review",
+const pointRequirement = (revision: number, operation: ContributionOperation) => ({ contributionId: "public/review",
   owner: { kind: "host" as const }, point: "public/review", revision, operation,
   dataContract: "public/review-options", dataRevision: 1, optional: false });
 const requirement = (id: string, range = "*"): Requirement => ({ id, range });
@@ -80,7 +81,7 @@ export function scenarios(): readonly Scenario[] {
     release("Z", "1.0.0", 34, { requires: [requirement("B")] })], [requirement("Z")]);
   const reversePeer = input([peer1, release("Z", "1.0.0", 35, { peers: [requirement("peer/api", "^1")] })],
     [requirement("Z"), requirement("P")], { peerBindings: { "peer/api": ["P"] } });
-  const pointRevisions = [
+  const pointRevisions: PlannerInput["points"] = [
     { id: "public/review", revision: 2, operations: ["replace"], dataContract: "public/review-options", dataRevision: 1 },
     { id: "public/review", revision: 1, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 },
   ];
@@ -208,7 +209,22 @@ export function scenarios(): readonly Scenario[] {
         { point: "public/review", revision: 1, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 },
         { point: "public/review", revision: 2, operations: ["observe"], dataContract: "public/review-options", dataRevision: 1 },
       ] }),
-    ], [requirement("A")]), expected: "A@1.0.0,T@1.0.0" },
+    ], [requirement("A")]), expected: "A@1.0.0,T@1.0.0", check: result => {
+      demand(result.status === "planned", "multirow-plan-required");
+      if (result.status !== "planned") return;
+      demand(result.pointBindings.length === 2, "multirow-exactly-two-bindings");
+      const consumer = { publisher: "fixture", id: "A", version: "1.0.0", target: "node", digest: "sha256:" + "0".repeat(62) + "3c" };
+      const provider = { publisher: "fixture", id: "T", version: "1.0.0", target: "node", digest: "sha256:" + "0".repeat(62) + "3d" };
+      demand(JSON.stringify(result.entries) === JSON.stringify([consumer, provider]), "multirow-exact-selected-releases");
+      for (const [id, revision, operation] of [["first", 1, "add"], ["second", 2, "observe"]] as const) {
+        const binding = result.pointBindings.find(value => value.requirement.contributionId === id);
+        demand(binding !== undefined && binding.status === "bound" && binding.reason === undefined &&
+          JSON.stringify(binding.consumer) === JSON.stringify(consumer) && JSON.stringify(binding.provider) === JSON.stringify(provider) &&
+          JSON.stringify(binding.requirement) === JSON.stringify({ contributionId: id, owner: { kind: "plugin", publisher: "fixture", id: "T" },
+            point: "public/review", revision, operation, dataContract: "public/review-options", dataRevision: 1, optional: false }),
+        "multirow-exact-bound-" + id);
+      }
+    } },
     { name: "extension-point-without-private-import", input: input([release("A", "1.0.0", 23, {
       pointRequirements: [pointRequirement(1, "add")] })], [requirement("A")], {
       points: [{ id: "public/review", revision: 1, operations: ["add"], dataContract: "public/review-options", dataRevision: 1 }] }), expected: "A@1.0.0" },

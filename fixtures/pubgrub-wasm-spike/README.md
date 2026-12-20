@@ -66,7 +66,7 @@ Node 26; each report keeps that distinction.
 ## Installed contract and independent outcomes
 
 A cold consumer installs only the actual maintained package archive and its
-exact `semver@7.8.5` runtime dependency. A fresh npm metadata cache produces the
+exact `semver@7.8.5` runtime dependency and the matching packed Core operation guard. A fresh npm metadata cache produces the
 consumer lock; archive integrity, the complete package graph and SemVer integrity
 and dependency edges must match the reviewed root `pnpm-lock.yaml` before
 ordinary `npm ci`. A second fixture dependency lock is not maintained.
@@ -155,3 +155,9 @@ The recorded timings are measurements, not a production performance-fit claim.
 handwritten and never derived from the solver's selected output. Planning
 correctness, package portability, bounded Worker termination, signed metadata
 custody and production admission are distinct evidence boundaries.
+
+A supplied `EF_PLANNER_INPUT_ARCHIVE` requires the corresponding versioned Core
+archive in the same directory. Both exact archives enter the cold npm lock;
+the receipt records both hashes. A normal producer packs Core alongside the
+planner. Missing matching Core bytes refuse instead of fetching an older npm
+Core release.

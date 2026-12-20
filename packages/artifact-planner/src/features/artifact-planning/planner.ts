@@ -1,3 +1,4 @@
+import { isContributionOperation, type ContributionOperation } from "@extension-foundation/core";
 import { compare, satisfies, valid, validRange } from "semver";
 import { record, type Engine, type EngineDiagnostic, type EngineInput, type RankRequirement } from "./engine.ts";
 import type { Capability, PointOffer, PointRequirement, PointBinding, LockEntry, OptionalBinding, PlannerInput, PlanResult, Release, Requirement } from "./model.ts";
@@ -38,6 +39,10 @@ export function readReleaseManifest(encoded: string, digest: string): Release {
   const array = <T>(value: unknown, decode: (value: unknown) => T): readonly T[] => {
     if (!Array.isArray(value) || value.length > 256) { return refuse("invalid-release-manifest"); } return Object.freeze(value.map(decode));
   };
+  const operation = (value: unknown): ContributionOperation => {
+    if (!isContributionOperation(value)) return refuse("invalid-release-manifest");
+    return value;
+  };
   const requirement = (value: unknown): Requirement => {
     const row = object(value, ["id", "range"]); const required = text(row.range); range(required);
     return Object.freeze({ id: text(row.id), range: required });
@@ -59,7 +64,7 @@ export function readReleaseManifest(encoded: string, digest: string): Release {
       }),
       pointOffers: array(row.pointOffers, value => {
         const offer = object(value, ["point", "revision", "operations", "dataContract", "dataRevision"]);
-        return Object.freeze({ point: text(offer.point), revision: revision(offer.revision), operations: array(offer.operations, text),
+        return Object.freeze({ point: text(offer.point), revision: revision(offer.revision), operations: array(offer.operations, operation),
           dataContract: text(offer.dataContract), dataRevision: revision(offer.dataRevision) });
       }),
       pointRequirements: array(row.pointRequirements, value => {
@@ -70,7 +75,7 @@ export function readReleaseManifest(encoded: string, digest: string): Release {
         demand(typeof requirement.optional === "boolean", "invalid-release-manifest");
         return Object.freeze({ contributionId: text(requirement.contributionId), owner: owner.kind === "host" ? Object.freeze({ kind: "host" as const }) :
           Object.freeze({ kind: "plugin" as const, publisher: text(owner.publisher), id: text(owner.id) }),
-          point: text(requirement.point), revision: revision(requirement.revision), operation: text(requirement.operation),
+          point: text(requirement.point), revision: revision(requirement.revision), operation: operation(requirement.operation),
           dataContract: text(requirement.dataContract), dataRevision: revision(requirement.dataRevision), optional: requirement.optional === true });
       }), permissions: array(row.permissions, text) });
   } catch (cause) { if (cause instanceof Refusal) { throw cause; } return refuse("invalid-release-manifest"); }
@@ -159,6 +164,8 @@ function captured(input: PlannerInput): readonly Release[] {
   demand(new Set(input.plugins).size === input.plugins.length && !input.plugins.includes("@root"), "duplicate-plugin-identity");
   demand(new Set(input.capabilities.map(value => value.id)).size === input.capabilities.length, "ambiguous-provider", "Host capability");
   for (const point of sorted(input.points)) {
+    demand(Array.isArray(point.operations) && point.operations.length <= 256 &&
+      point.operations.every(isContributionOperation), "invalid-point-operations", point.id);
     demand(new Set(point.operations).size === point.operations.length, "ambiguous-provider", point.id, "operation");
     demand(Number.isSafeInteger(point.dataRevision) && point.dataRevision > 0 && typeof point.dataContract === "string" && point.dataContract.length > 0, "invalid-point-data-contract", point.id);
     demand(Number.isSafeInteger(point.revision) && point.revision > 0, "invalid-point-revision", point.id);

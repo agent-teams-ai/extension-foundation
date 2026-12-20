@@ -255,6 +255,9 @@ importers:
 
   packages/artifact-planner:
     dependencies:
+      '@extension-foundation/core':
+        specifier: workspace:*
+        version: link:../core
       semver:
         specifier: 'catalog:'
         version: 7.8.5

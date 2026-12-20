@@ -1,8 +1,8 @@
 import { equal, ok, deepEqual } from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type PlannerInput, type Release, type PointRequirement } from "../../../src/features/artifact-planning/index.ts";
-const offer = { point: "checks", revision: 1, operations: ["add"], dataContract: "check", dataRevision: 1 };
+import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type PlannerInput, type Release, type PointRequirement, type PointOffer } from "../../../src/features/artifact-planning/index.ts";
+const offer: PointOffer = { point: "checks", revision: 1, operations: ["add"], dataContract: "check", dataRevision: 1 };
 const requirement: PointRequirement = { contributionId: "check", owner: { kind: "plugin", publisher: "review-team", id: "review" }, point: "checks", revision: 1,
   operation: "add", dataContract: "check", dataRevision: 1, optional: false };
 function release(id: string, version: string, extra: Partial<Release> = {}): Release {
@@ -90,15 +90,15 @@ test("policy, host revision, exact prior and byte budget remain explicit", t => 
 });
 
 test("several exact data bindings at one point revision do not grant Cartesian operations", () => {
-  const count = { ...offer, operations: ["observe"], dataContract: "count" };
-  const countRequirement = { ...requirement, contributionId: "count", operation: "observe", dataContract: "count" };
+  const count: PointOffer = { ...offer, operations: ["observe"], dataContract: "count" };
+  const countRequirement: PointRequirement = { ...requirement, contributionId: "count", operation: "observe", dataContract: "count" };
   const both = release("consumer", "1.0.0", { pointRequirements: [requirement, countRequirement] });
   const provider = release("review", "1.0.0", { pointOffers: [offer, count] });
   equal(runtime.plan(input([both, provider])).status, "planned");
   const host = release("consumer", "1.0.0", { pointRequirements: [requirement, countRequirement].map(value => ({ ...value, owner: { kind: "host" } })) });
   const hostInput = { ...input([host]), points: [offer, count].map(value => ({ ...value, id: value.point })) };
   equal(runtime.plan(hostInput).status, "planned");
-  for (const invalid of [{ ...requirement, operation: "observe" }, { ...countRequirement, operation: "add" }]) {
+  for (const invalid of [{ ...requirement, operation: "observe" } satisfies PointRequirement, { ...countRequirement, operation: "add" } satisfies PointRequirement]) {
     equal(runtime.plan(input([release("consumer", "1.0.0", { pointRequirements: [invalid] }), provider])).status, "refused");
     equal(runtime.plan({ ...hostInput, releases: hostInput.releases, points: [offer, count].map(value => ({ ...value, id: value.point, operations: value.operations === count.operations ? ["add"] : ["observe"] })) }).status, "refused");
   }
@@ -259,4 +259,13 @@ test("replacing an optional provider with changed point support still requires e
   const rebound = runtime.plan({ ...next, changes: { ...next.changes, rebind: ["consumer"] } }); ok(rebound.status === "planned");
   equal(rebound.pointBindings.at(0)?.status, "absent"); equal(rebound.pointBindings.at(0)?.reason, "point-absent");
   deepEqual(rebound.delta, [{ id: "consumer", action: "rebind" }, { id: "review", action: "replace" }]);
+});
+
+test("malformed Host operation collections refuse before the solver", () => {
+  for (const operations of [undefined, null, 1, "add", {}, [1], [null], [""], ["execute"], Array.from({ length: 257 }, () => "add")]) {
+    // Deliberately exercise the untyped Host boundary with a plain record.
+    const point = { id: "checks", ...offer, operations } as PlannerInput["points"][number];
+    const result = runtime.plan({ ...input([consumer, old]), points: [point] });
+    ok(result.status === "refused"); equal(result.reason, "invalid-point-operations"); equal(result.turns, 0);
+  }
 });

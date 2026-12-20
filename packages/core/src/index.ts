@@ -1,3 +1,4 @@
+export { isContributionOperation } from "./features/contributions/index.ts";
 export { createPointContribution } from "./features/contributions/index.ts";
 export { contributionLimits, contributionsForBinding, matchPointContributions } from "./features/contributions/index.ts";
 export type {

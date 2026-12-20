@@ -152,7 +152,8 @@ No installed-package script downloads or builds a runtime artifact.
 
 SemVer is an ordinary exact production dependency because maintained source
 imports it. The public root also bundles it for direct browser portability.
-The installed-consumer check verifies the exact `semver@7.8.5` dependency closure;
+The installed-consumer check verifies the exact `semver@7.8.5` and same-candidate
+`@extension-foundation/core` dependency closure;
 it does not claim a package without runtime dependencies. Engineering Foundation,
 TypeScript, the bundler and process tooling are development dependencies only.
 
@@ -259,3 +260,12 @@ contract ID takes precedence over revisions offered by other operations.
 An unsupported revision on that operation yields `binding-absent`, even when
 another operation offers the requested revision. A contract ID offered only by
 another operation is forbidden, even when its revision also differs.
+
+Operation values use Core's public `ContributionOperation` type and
+`isContributionOperation` guard. Both release offer/requirement decoding and
+Host point admission reject values outside that shared vocabulary before the
+solver runs. Malformed Host operation collections refuse with
+`invalid-point-operations`. Core owns the vocabulary; the planner owns selection
+and never turns a recognized operation into permission to execute it.
+Independent packed consumers supply both matching Core and planner archives;
+qualification never resolves an older registry Core for this dependency.

@@ -1,3 +1,4 @@
+export { isContributionOperation } from "./point-contracts.ts";
 export { createPointContribution } from "./create-point-contribution.ts";
 export { contributionsForBinding, matchPointContributions } from "./match-point-contributions.ts";
 export { contributionLimits } from "./contracts.ts";

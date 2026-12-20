@@ -13,7 +13,7 @@ const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)
 const runtime = await createArtifactPlanner(Uint8Array.from(await readFile(new URL("../../../dist/solver.wasm", import.meta.url))));
 
 test("P8: contribution identities and provider coordinates keep the closed 256-character boundary", () => {
-  const fields = ["contributionId", "point", "operation", "dataContract", "publisher", "id"] as const;
+  const fields = ["contributionId", "point", "dataContract", "publisher", "id"] as const;
   for (const field of fields) {
     const build = (length: number): PointRequirement => field === "publisher" || field === "id"
       ? { ...requirement, owner: { kind: "plugin", publisher: "publisher", id: "provider", ...Object.fromEntries([[field, "x".repeat(length)]]) } }
@@ -21,6 +21,11 @@ test("P8: contribution identities and provider coordinates keep the closed 256-c
     const accepted = readReleaseManifest(encoded([build(256)]), digest);
     equal(accepted.pointRequirements.length, 1);
     throws(() => readReleaseManifest(encoded([build(257)]), digest), /invalid-release-manifest/u, field);
+  }
+  for (const length of [1, 256, 257]) {
+    const unknownOperation = JSON.stringify({ ...common, id: "consumer", pointOffers: [],
+      pointRequirements: [{ ...requirement, operation: "x".repeat(length) }] });
+    throws(() => readReleaseManifest(unknownOperation, digest), /invalid-release-manifest/u);
   }
 });
 
