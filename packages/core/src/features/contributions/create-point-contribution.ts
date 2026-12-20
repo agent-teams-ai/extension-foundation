@@ -1,7 +1,5 @@
 import type { OperationContract, OwnerExtensionPoint, PointContribution } from "./point-contracts.ts";
 
-type PayloadOf<Binding> = Binding extends OperationContract<infer Payload> ? Payload : never;
-
 /**
  * Build inert author metadata for one exact owner binding. This does not admit
  * data or authorize execution; receiving Hosts still validate the actual bytes.
@@ -13,8 +11,8 @@ export function createPointContribution<
 >(point: Point, binding: Binding, input: {
   readonly id: string;
   readonly required?: boolean;
-  readonly payload: NoInfer<PayloadOf<Binding>>;
-}): PointContribution<PayloadOf<Binding>> & {
+  readonly payload: NoInfer<Binding extends OperationContract<infer Payload> ? Payload : never>;
+}): PointContribution<Binding extends OperationContract<infer Payload> ? Payload : never> & {
   readonly extensionPoint: Readonly<Pick<Point, "id" | "revision">>;
   readonly contract: Readonly<Pick<Binding, "id" | "revision">>;
   readonly operation: Binding["operation"];
