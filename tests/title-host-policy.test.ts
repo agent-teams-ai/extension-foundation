@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createTitleHost, type TitleSelection, type TitleConsent } from "./fixtures/packaged-artifact/title-host-policy.ts";
-import { chainPoints, titleRuleBinding, titleRulePoint, headingBinding, headingPoint } from "./fixtures/packaged-artifact/title-rule-contract.ts";
+import { chainPoints, titleRuleBinding, titleRulePoint, headingBinding, headingPoint, headingMetadata } from "./fixtures/packaged-artifact/title-rule-contract.ts";
 
 function fixture() {
   let selection: TitleSelection = { planId: "TEST/plan", user: "TEST/user", workspace: "TEST/workspace", installation: "TEST/install",
@@ -76,4 +76,18 @@ test("published Title descriptors and nested contract and operation arrays are r
   assert.equal(Reflect.set(chainPoints.title.operations, 0, "replace"), false);
   assert.equal(titleRulePoint.contracts[0], titleRuleBinding);
   assert.deepEqual(chainPoints.title.operations, ["add"]);
+});
+
+
+test("heading metadata requires an own kind on a non-array object", () => {
+  assert.equal(headingMetadata({ kind: "heading-check" }), true);
+  const inherited: unknown = Object.assign(Object.create({ kind: "heading-check" }), { unrelated: true });
+  assert.equal(headingMetadata(inherited), false);
+  assert.equal(headingMetadata(Object.create({ kind: "heading-check" })), false);
+  const array: unknown[] = [];
+  Object.defineProperty(array, "kind", { value: "heading-check", enumerable: true });
+  assert.equal(headingMetadata(array), false);
+  assert.equal(headingMetadata({ kind: "heading-check", extra: true }), false);
+  const hiddenKind = Object.defineProperty({ unrelated: true }, "kind", { value: "heading-check" });
+  assert.equal(headingMetadata(hiddenKind), false);
 });

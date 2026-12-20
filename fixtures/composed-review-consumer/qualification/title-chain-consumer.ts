@@ -141,13 +141,21 @@ export async function observeIsolatedTitleChain(input: IsolatedTitleInputs) {
   // First prove the three-release external chain, then add the independently owned built-in consumer.
   const externalOwner = createProjectAuthority(externalOnly);
   const externalHost = createProjectTitleHost({ initial: externalOnly, authority: externalOwner.authority, ...makePorts(externalOwner) });
-  const externalRuntime = await externalHost.start();
-  for (const [title, expected] of [["[BUG] (UI) Empty title", []], ["[BUG] Empty title", ["BUG title needs a component"]], ["Empty title", []]] as const) {
-    const observed = await externalRuntime.invoke(title, new AbortController().signal);
-    assert.equal(observed.status, "returned");
-    if (observed.status === "returned") assert.deepEqual(observed.value, expected);
-  }
-  const externalCleanup = checkClose(await externalHost.close());
+  const externalCleanup = await (async () => {
+    let closeStarted = false;
+    try {
+      const externalRuntime = await externalHost.start();
+      for (const [title, expected] of [["[BUG] (UI) Empty title", []], ["[BUG] Empty title", ["BUG title needs a component"]], ["Empty title", []]] as const) {
+        const observed = await externalRuntime.invoke(title, new AbortController().signal);
+        assert.equal(observed.status, "returned");
+        if (observed.status === "returned") assert.deepEqual(observed.value, expected);
+      }
+      closeStarted = true;
+      return checkClose(await externalHost.close());
+    } finally {
+      if (!closeStarted) { closeStarted = true; checkClose(await externalHost.close()); }
+    }
+  })();
   const optionalOwner = createProjectAuthority(optional);
   const optionalHost = createProjectTitleHost({ initial: optional, authority: optionalOwner.authority, ...makePorts(optionalOwner) });
   const optionalRuntime = await optionalHost.start();

@@ -17,7 +17,7 @@ export const titleRuleMetadata = (value: unknown): value is TitleRuleMetadata =>
 export const titleRuleBinding = Object.freeze({ id: "test/title-rule", revision: 1, operation: "add", validate: titleRuleMetadata } as const);
 export const titleRulePoint = Object.freeze({ id: "test/title-rules", revision: 1, contracts: Object.freeze([titleRuleBinding]) } as const);
 export interface HeadingMetadata { readonly kind: "heading-check" }
-export const headingMetadata = (value: unknown): value is HeadingMetadata => value !== null && typeof value === "object" &&
-  Object.keys(value).length === 1 && "kind" in value && value.kind === "heading-check";
+export const headingMetadata = (value: unknown): value is HeadingMetadata => value !== null && typeof value === "object" && !Array.isArray(value) &&
+  Object.keys(value).join(",") === "kind" && Object.hasOwn(value, "kind") && "kind" in value && value.kind === "heading-check";
 export const headingBinding = Object.freeze({ id: "test/review-check", revision: 1, operation: "add", validate: headingMetadata } as const);
 export const headingPoint = Object.freeze({ id: "test/review-checks", revision: 1, contracts: Object.freeze([headingBinding]) } as const);
