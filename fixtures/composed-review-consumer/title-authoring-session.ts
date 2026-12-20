@@ -96,7 +96,7 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
       // Original publication receipts remain immutable even after catalog freshness changes.
       if (owner.authority.lookup(request).status === "known") return owner.authority.publish(request);
       const guard = commands.get("update:" + request.attemptId)?.publicationGuard;
-      if (guard === undefined || guard.snapshotRevision !== input.snapshotRevision()) {
+      if (closed || guard === undefined || guard.snapshotRevision !== input.snapshotRevision()) {
         approval = undefined;
         if (guard === undefined || !guard.invalidated) owner.invalidateBasis();
         if (guard !== undefined) guard.invalidated = true;
@@ -114,6 +114,7 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
   let approval: { readonly attemptId: string; readonly preview: TitleAuthoringApprovalPreview } | undefined;
   // Bounded transport replay only; LMU remains sole attempt/head owner.
   const commands = new Map<string, TitleAuthoringCommand>();
+  const activeCommands = new Set<Promise<TitleAuthoringResult>>();
   let closed = false;
   const scope = input.initial.installation.scope;
   const captureFile = async (path: string, kind: "source" | "metadata", limit: number) => {
@@ -218,7 +219,9 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
     const selected = await candidate;
     const selectedRule = selected.selected.find(value => value.release.id === "test.rule");
     if (selectedRule === undefined || !isDeepStrictEqual(declaration, selectedRule.declarations) ||
-        digest(selectedRule.artifact.readAsset("data/contributions.json")) !== metadataDigest) return refuse(request, "published-metadata-mismatch");
+        digest(selectedRule.artifact.readAsset("data/contributions.json")) !== metadataDigest) {
+      preparationInvalidated = true; approval = undefined; return refuse(request, "published-metadata-mismatch");
+    }
     if (!current(request)) return refuse(request, "stale-snapshot");
     if (preparedSnapshot !== undefined && preparedSnapshot !== request.snapshotRevision) { approval = undefined; return refuse(request, "stale-snapshot"); }
     preparedSelection = selected;
@@ -293,6 +296,7 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
       const commandId = request.action + ":" + request.operationId;
       const previous = commands.get(commandId);
       if (previous !== undefined) return previous.key === key ? previous.result : Promise.resolve(refuse(request, "operation-payload-mismatch"));
+      if (closed) return Promise.resolve(refuse(request, "session-closed"));
       if (commands.size >= 16) return Promise.resolve(refuse(request, "command-budget"));
       const result = perform(Object.freeze({ ...request })).catch(cause => {
         if (request.action === "update") approval = undefined;
@@ -304,6 +308,8 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
       });
       const command: TitleAuthoringCommand = { key, result };
       commands.set(commandId, command);
+      activeCommands.add(result);
+      void result.then(() => activeCommands.delete(result), () => activeCommands.delete(result));
       void result.then(receipt => { command.receipt = receipt; });
       return result;
     },
@@ -344,6 +350,7 @@ export async function createTitleAuthoringSession(input: TitleAuthoringSessionIn
     close: async () => {
       closed = true;
       approval = undefined;
+      await Promise.allSettled([...activeCommands]);
       const results = await Promise.allSettled([Promise.resolve().then(() => host.close()), ...trials.map(trial => Promise.resolve().then(() => trial.close()))]);
       const reports: { readonly owner: string; readonly complete: boolean; readonly settled: boolean; readonly debts: readonly unknown[];
         readonly projection: ProjectCleanupReport | undefined; readonly rejection: unknown }[] = results.map((result, index) => {

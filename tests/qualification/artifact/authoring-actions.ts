@@ -1,9 +1,10 @@
 import type { TitleAuthoringRequest, TitleAuthoringResult } from "../../fixtures/packaged-artifact/title-authoring-session.ts";
 import type { VerifiedWasmArtifact } from "@extension-foundation/node-artifact";
 import { createHash } from "node:crypto";
-import { lstat, readFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, open } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { createPointContribution, matchPointContributions, type OperationContract, type OwnerExtensionPoint } from "@extension-foundation/core";
+import { createPointContribution, isContributionOperation, matchPointContributions, type OperationContract, type OwnerExtensionPoint } from "@extension-foundation/core";
 
 /** Bounded, synthetic TEST facts for the existing authoring kit; no model or Host SDK. */
 export const titleAuthoringProfile = "title-rule-authoring-test-v1";
@@ -158,12 +159,25 @@ const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 const hash = (bytes: Uint8Array) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
 async function boundedFile(path: string) {
-  const info = await lstat(path);
-  if (!info.isFile() || info.size > 65_536) throw new Error("authoring.file-budget");
-  const bytes = await readFile(path);
-  if (bytes.length > 65_536) throw new Error("authoring.file-budget");
-  return bytes;
+  const expected = await lstat(path);
+  if (!expected.isFile() || expected.size > 65_536) throw new Error("authoring.file-budget");
+  const file = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const before = await file.stat();
+    if (!before.isFile() || before.size > 65_536 || before.dev !== expected.dev || before.ino !== expected.ino) {
+      throw new Error("authoring.file-budget");
+    }
+    const bytes = Buffer.alloc(65_537);
+    const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
+    const after = await file.stat();
+    if (bytesRead > 65_536 || bytesRead !== before.size || after.size !== before.size ||
+        after.dev !== before.dev || after.ino !== before.ino || after.mtimeMs !== before.mtimeMs || after.ctimeMs !== before.ctimeMs) {
+      throw new Error("authoring.file-budget");
+    }
+    return bytes.subarray(0, bytesRead);
+  } finally { await file.close(); }
 }
+
 function isSnapshot(value: unknown): value is AuthoringSnapshot {
   return object(value) && value.profile === titleAuthoringProfile && typeof value.scope === "string" &&
     typeof value.revision === "string" && value.source === "selected-release" && typeof value.complete === "boolean" &&
@@ -178,7 +192,7 @@ function isSnapshot(value: unknown): value is AuthoringSnapshot {
 /** The only executable input here is the hash-bound trusted contract module. */
 function isOperationBinding(value: unknown): value is OperationContract<unknown> {
   return object(value) && typeof value.id === "string" && typeof value.revision === "number" &&
-    (value.operation === "add" || value.operation === "observe" || value.operation === "decorate" || value.operation === "replace") &&
+    isContributionOperation(value.operation) &&
     typeof value.validate === "function";
 }
 function isOwnerPoint(value: unknown): value is OwnerExtensionPoint<unknown> {
@@ -207,6 +221,7 @@ function isTitleResult(value: unknown): value is TitleAuthoringResult {
   if (value.facts === undefined) return value.status === "refused" || value.status === "unknown";
   const facts = value.facts;
   if (!object(facts)) return false;
+  if (value.status !== "refused" && value.status !== "unknown" && facts.complete !== true) return false;
   if (value.status === "tried" && (facts.cleanup !== "complete" || !Array.isArray(facts.cases) || facts.cases.length !== 3)) return false;
   if (value.status === "previewed" && (facts.installation !== "not-applied" || facts.nativeExecution !== false)) return false;
   if (value.status === "updated" && (facts.publication !== "committed" || typeof facts.generationId !== "string")) return false;

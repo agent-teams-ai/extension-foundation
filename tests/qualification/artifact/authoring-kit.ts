@@ -1,3 +1,4 @@
+import { capturedTitleModules } from "./title-authoring-module-bundle.ts";
 import { titleRuntimeDigest, titleAuthoringProfile, titleSupplementFiles, type AuthoringSnapshot, type TitleSupplementManifest, type TitleExecutableBridgeFacts } from "./authoring-actions.ts";
 import assert from "node:assert/strict";
 import { constants } from "node:fs";
@@ -77,17 +78,25 @@ export async function createAuthoringKit(input: {
   const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
   await writeFile(manifestPath, JSON.stringify({ ...manifest, name: "review-authoring-kit", version: "0.0.0",
     packageManager: rootManifest.packageManager, scripts: { check: "node review-author.mjs", "native:install": "node install-native-tools.mjs" } }, null, 2));
+  // Capture trusted producer inputs once; lazy execution never reopens their packet pathnames.
+  const capturedContract = input.titleAuthoring === undefined ? undefined : Buffer.from((await runFile("tar",
+    ["-xOzf", input.titleAuthoring.contractArchive, "package/output/index.js"], { timeout: 30_000 })).stdout);
+  const capturedCoordinator = input.titleAuthoring?.executableBridge === undefined ? undefined
+    : await readFile(input.titleAuthoring.executableBridge.modulePath);
+  assert.ok(capturedContract === undefined || capturedContract.length <= 65_536);
+  assert.ok(capturedCoordinator === undefined || capturedCoordinator.length <= 65_536);
+  if (capturedCoordinator !== undefined) assert.equal(sha256(capturedCoordinator), input.titleAuthoring?.executableBridge?.facts.moduleDigest);
   for (const [source, output] of [
     [join(repository, "tests/qualification/artifact/authoring-kit-cli.ts"), "review-author.mjs"],
     [join(repository, "tests/qualification/artifact/install-native-tools.ts"), "install-native-tools.mjs"],
   ] as const) {
     await build({ absWorkingDir: repository, entryPoints: [source], outfile: join(kit, output), bundle: true,
       platform: "node", format: "esm", target: "node26.12", packages: "external", logLevel: "silent",
-      ...(output === "review-author.mjs" ? { banner: {
-        js: 'const loadTitleAuthorContract = () => import("./title-authoring/contract.mjs");\n' +
-          'const loadTitleTestCoordinator = () => import("./title-authoring/test-coordinator.mjs");\n' +
-          'const expectedTitleRuntimeDigest = ' + JSON.stringify(input.titleAuthoring?.executableBridge === undefined ? undefined : titleRuntimeDigest(input.titleAuthoring.executableBridge.facts)) + ';',
-      } } : {}) });
+      ...(output === "review-author.mjs" ? {
+        inject: ["title-authoring-loaders"], plugins: [capturedTitleModules(capturedContract, capturedCoordinator)],
+        banner: { js: 'const expectedTitleRuntimeDigest = ' + JSON.stringify(input.titleAuthoring?.executableBridge === undefined
+          ? undefined : titleRuntimeDigest(input.titleAuthoring.executableBridge.facts)) + ';' },
+      } : {}) });
   }
   await writeFile(join(kit, "run-host.mjs"), 'import assert from "node:assert/strict";\n' +
     'import { fileURLToPath } from "node:url";\n' +
@@ -224,11 +233,16 @@ export async function createTitleAuthorPackage(input: {
     ["tests/qualification/artifact/title-authoring-cli.ts", "tests/qualification/artifact/authoring-actions.ts"], true, true);
   const sourceSupplement = JSON.parse(await readFile(join(input.sourceKit, "title-authoring/supplement.json"), "utf8")) as TitleSupplementManifest;
   const expectedRuntime = sourceSupplement.runtime === undefined ? undefined : titleRuntimeDigest(sourceSupplement.runtime);
+  const capturedContract = await readFile(join(directory, "title-authoring/contract.mjs"));
+  assert.equal(sha256(capturedContract), sourceSupplement.files["contract.mjs"]);
+  const capturedCoordinator = sourceSupplement.runtime === undefined ? undefined
+    : await readFile(join(directory, "title-authoring/test-coordinator.mjs"));
+  if (capturedCoordinator !== undefined) assert.equal(sha256(capturedCoordinator), sourceSupplement.runtime?.moduleDigest);
+  assert.ok(capturedContract.length <= 65_536 && (capturedCoordinator === undefined || capturedCoordinator.length <= 65_536));
   await build({ absWorkingDir: producer, entryPoints: ["tests/qualification/artifact/title-authoring-cli.ts"],
     outfile: join(directory, "review-title-author.mjs"), bundle: true, platform: "node", format: "esm", target: "node26.12",
-    banner: { js: 'const loadTitleAuthorContract = () => import("./title-authoring/contract.mjs");\n' +
-      'const loadTitleTestCoordinator = () => import("./title-authoring/test-coordinator.mjs");\n' +
-      'const expectedTitleRuntimeDigest = ' + JSON.stringify(expectedRuntime) + ';' }, logLevel: "silent" });
+    inject: ["title-authoring-loaders"], plugins: [capturedTitleModules(capturedContract, capturedCoordinator)],
+    banner: { js: 'const expectedTitleRuntimeDigest = ' + JSON.stringify(expectedRuntime) + ';' }, logLevel: "silent" });
   const template = await readFile(input.watTemplate.sourcePath);
   assert.equal(sha256(template), input.watTemplate.digest);
   assert.ok(template.length <= 4096);

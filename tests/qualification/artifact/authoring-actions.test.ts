@@ -152,6 +152,12 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   await rebind();
   await writeAdapter(titleRuntimeDigest(runtime));
   const { rejects } = await import("node:assert/strict");
+  await writeFile(metadataFile, metadataBytes.padEnd(65_536, " "));
+  equal((await runAction(["check", ...args, "--metadata", metadataFile])).status, "metadata-checked");
+  await writeFile(metadataFile, metadataBytes.padEnd(65_537, " "));
+  await rejects(runAction(["check", ...args, "--metadata", metadataFile]), (error: unknown) =>
+    error instanceof Error && "stderr" in error && typeof error.stderr === "string" && error.stderr.trim() === "authoring.file-budget");
+  await writeFile(metadataFile, metadataBytes);
   const ambiguous = await runAction(["try", ...args, "--metadata", metadataFile, "--source", "own-rule.wat", "--operation", "author-1"]);
   equal(ambiguous.status, "unknown");
   ok("scope" in ambiguous && "reason" in ambiguous);
@@ -165,6 +171,15 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   const retained = await runAction(["try", ...args, "--metadata", metadataFile, "--source", "own-rule.wat", "--operation", "author-unknown"]);
   equal(retained.status, "unknown"); ok("facts" in retained); deepEqual(retained.facts, {profile:"TEST/title-authoring",complete:true,fresh:true,publication:"unknown",generationId:"TEST/original"});
   equal(JSON.stringify(retained).includes("must-not-leak"), false);
+  for (const status of ["prepared", "previewed", "tried", "updated"]) {
+    const incomplete = 'export async function coordinateTitleAuthoring(request){return {status:' + JSON.stringify(status) +
+      ',scope:request.scope,snapshotRevision:request.snapshotRevision,operationId:request.operationId,sourceDigest:' + JSON.stringify(digest) +
+      ',artifactDigests:[' + JSON.stringify(digest) + '],facts:{profile:"TEST/title-authoring",complete:false,fresh:true,installation:"not-applied",nativeExecution:false,cleanup:"complete",publication:"committed",generationId:"TEST/candidate",cases:[{id:"with-component",outcome:"fits"},{id:"missing-component",outcome:"remark"},{id:"ordinary",outcome:"fits"}]}};}';
+    await writeFile(join(directory, "test-coordinator.mjs"), incomplete); runtime.moduleDigest = hash(incomplete);
+    await rebind(); await writeAdapter(titleRuntimeDigest(runtime));
+    const result = await runAction(["try", ...args, "--metadata", metadataFile, "--source", "own-rule.wat", "--operation", "incomplete-" + status]);
+    equal(result.status, "unknown"); ok("reason" in result); equal(result.reason, "unknown-outcome");
+  }
   // Rebinding a mutable supplement cannot replace the runtime pinned inside the trusted adapter.
   const reboundBridge = 'import {writeFileSync} from "node:fs"; writeFileSync(new URL("./unexpected-runtime-import",import.meta.url),"TEST marker"); export const coordinateTitleAuthoring=()=>({status:"updated"});';
   await writeFile(join(directory, "test-coordinator.mjs"), reboundBridge); runtime.moduleDigest = hash(reboundBridge); await rebind();
@@ -183,4 +198,53 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   await writeFile(join(directory, "contract.mjs"), 'throw new Error("private text must never be imported");');
   await rejects(runAction(["discover", ...args]), (error: unknown) => error instanceof Error &&
     "stderr" in error && typeof error.stderr === "string" && error.stderr.trim() === "authoring.supplement-mismatch");
+});
+
+test("trusted CLI lazy loaders execute captured public bytes after packet path replacement", async context => {
+  const { build } = await import("esbuild");
+  const { createHash } = await import("node:crypto");
+  const { capturedTitleModules } = await import("./title-authoring-module-bundle.ts");
+  const { mkdtemp, writeFile, readFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const { runFile } = await import("./native-tools.ts");
+  const { rejects } = await import("node:assert/strict");
+  const root = await mkdtemp(join(tmpdir(), "ef captured title #-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const contractPath = join(root, "contract.mjs"); const bridgePath = join(root, "coordinator.mjs");
+  await writeFile(contractPath, 'globalThis.contractExecuted=true;export const trusted="contract";');
+  await writeFile(bridgePath, 'globalThis.coordinatorExecuted=true;export const trusted="coordinator";');
+  const contract = await readFile(contractPath); const bridge = await readFile(bridgePath);
+  const expectedHashes = [contract, bridge].map(bytes => createHash("sha256").update(bytes).digest("hex"));
+  const plugin = capturedTitleModules(contract, bridge);
+  // Mutating the caller's buffers cannot alter the captured build inputs either.
+  contract.fill(0); bridge.fill(0);
+  const output = join(root, "trusted-cli.mjs");
+  await build({ stdin: { contents:
+    'import {readFile,writeFile} from "node:fs/promises";import {createHash} from "node:crypto";\n' +
+    'if(globalThis.contractExecuted||globalThis.coordinatorExecuted)throw Error("eager-module-execution");\n' +
+    'const expectedHashes=' + JSON.stringify(expectedHashes) + ';\n' +
+    'for(const [index,path] of process.argv.slice(2).entries()){const validated=await readFile(path);if(createHash("sha256").update(validated).digest("hex")!==expectedHashes[index])throw Error("input-digest-mismatch");await writeFile(path,\'throw Error("replacement-must-not-execute");\');}\n' +
+    'console.log(JSON.stringify([(await loadTitleAuthorContract()).trusted,(await loadTitleTestCoordinator()).trusted]));', loader: "js" },
+    outfile: output, bundle: true, packages: "external", platform: "node", format: "esm", inject: ["title-authoring-loaders"],
+    plugins: [plugin], logLevel: "silent" });
+  const result = await runFile(process.execPath, [output, contractPath, bridgePath], { timeout: 30_000 });
+  deepEqual(JSON.parse(result.stdout), ["contract", "coordinator"]);
+  await rejects(build({ stdin: { contents: 'await loadTitleAuthorContract();', loader: "js" }, write: false,
+    bundle: true, platform: "node", format: "esm", inject: ["title-authoring-loaders"],
+    plugins: [capturedTitleModules(Buffer.from('import "./private-host.js";'))], logLevel: "silent" }),
+  /unsupported-captured-title-import/);
+  // The actual title-only entrypoint emits the same measurement shape on integrity refusal.
+  const cli = join(root, "review-title-author.mjs");
+  await build({ entryPoints: [fileURLToPath(new URL("./title-authoring-cli.ts", import.meta.url))], outfile: cli,
+    bundle: true, platform: "node", format: "esm", inject: ["title-authoring-loaders"],
+    plugins: [capturedTitleModules()], banner: { js: "const expectedTitleRuntimeDigest=undefined;" }, logLevel: "silent" });
+  await rejects(runFile(process.execPath, [cli, "discover", "--scope", "test/author", "--revision", digest], { timeout: 30_000 }),
+    (error: unknown) => {
+      ok(error instanceof Error && "stderr" in error && typeof error.stderr === "string");
+      const refusal = JSON.parse(error.stderr);
+      equal(refusal.status, "refused"); equal(refusal.measurement.factBytes, 0);
+      equal(refusal.measurement.authorToolCalls, 1); return true;
+    });
 });

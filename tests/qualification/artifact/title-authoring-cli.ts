@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTitleAuthoringAction } from "./authoring-actions.ts";
 
-// Fixed literal lazy imports are injected by the existing kit producer.
+// Lazy loaders for captured public module bytes are injected by the existing kit producer.
 declare const loadTitleAuthorContract: () => Promise<unknown>;
 declare const loadTitleTestCoordinator: () => Promise<unknown>;
 declare const expectedTitleRuntimeDigest: string | undefined;
@@ -20,6 +20,6 @@ try {
   process.exitCode = 1;
   console.error(JSON.stringify({ status: "refused", profile: "title-rule-authoring-test-v1",
     reason: "authoring-input-or-integrity-failed", measurement: {
-      authorToolCalls: 1, modelContextBytes: "not-observed", manualFixes: "not-observed",
+      authorToolCalls: 1, factBytes: 0, modelContextBytes: "not-observed", manualFixes: "not-observed",
     } }));
 }
