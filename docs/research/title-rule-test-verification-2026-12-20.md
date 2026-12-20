@@ -142,12 +142,11 @@ rejected as OOM evidence. Docker events are diagnostic only, with no alternate
 acceptance path. The full maintained RUN v3 execution passed, including physical
 cancellation and retained-obligation recovery without business retry.
 
-D5's primary maintained proof is now v3: the exact hash-bound harness still
+At the v3 checkpoint, D5's primary maintained proof was v3: the exact hash-bound harness still
 awaits the actual wrong native output and requires `output-contract` before
 writing the passed receipt. Source 19's successful functional campaign and its
-explicit v2 receipt binding remain unchanged historical evidence. A new CI run
-for v3 is pending; neither the two failed v2 package jobs nor the new pending
-jobs are relabeled successful. No manual full artifact campaign was repeated
+explicit v2 receipt binding remain unchanged historical evidence. New CI was pending at that checkpoint; successful Source 20 is retained
+below. The two failed v2 package jobs remain failures. No manual full artifact campaign was repeated
 for this proof-harness-only change.
 
 After that v3 snapshot, reviewed commit `4003a7d` refines only the predicate
@@ -158,8 +157,43 @@ deltas remain mandatory, and private cgroup, exact limit and exit 137 checks
 remain required. The main harness and observer script are unchanged. The final
 helper hash is `36fe97d50218222c450354c1d12d9a410d6a1b211c18ff3440658ccdf4ea5b38`;
 the retained v3 receipt truthfully binds its earlier `fe23f3c2…` helper snapshot,
-not this later helper. Fresh CI must produce the final receipt. This predicate
+not this later helper. Source 20 CI below now binds the final helper. This predicate
 refinement did not repeat the manual native or Source 19 functional campaign.
+
+## Current maintained proof: Source 20 CI
+
+The fresh [CI receipt](evidence/title-runtime-source20-ci-20261220.receipt.json)
+passed with all owned resources closed; SHA-256 is
+`116e8b9a3644cff3d0b9786df88a76f19cc29c70a4f93e2f1ae52ab86220ecb3`.
+Its [exact harness archive](evidence/title-runtime-source20-ci-20261220.harness.tar.gz)
+binds main `017be839…` and final helper `36fe97d5…`, checked against both actual
+receipt and archived source bytes. The [bounded qualification proof](evidence/title-runtime-source20-ci-20261220.qualification.json)
+retains five actual collector records and independently checked downloaded
+archive hashes, with raw kits, private configuration, credentials and nonces
+excluded.
+
+The authenticated [producer and collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50647770932)
+passed on `3eac727e88bfc14643551726e436159d105a3582`, jobs `156282157814` and
+`156290832578`. The proof binds 477 inputs at `f7898c72…` and workflow
+`9e89a613…`. Every collected archive digest matches actual downloaded bytes.
+Within CI the Node 26/Node 24 same-artifact comparison passed, including planner
+`603dd3f1…`; Source 19's manual planner `d2184b9c…` remains distinct.
+
+The actual private-cgroup 6 MiB case records `max: 0 → 37`, `oom: 0 → 1`,
+`oom_kill: 0 → 1` and exact limit 6,291,456. The allocation child exits 137;
+the observer captures AFTER and propagates 137 to the container. The 128 MiB
+positive allocation and actual SIGKILL-137 control have zero counter deltas;
+the latter is rejected as OOM evidence. The predicate permits a legitimate
+prior `max` reclaim count and requires its increase, not an initial zero.
+Initial `oom`/`oom_kill` remain zero with fresh deltas required. Daemon events
+are diagnostic only. The hash-bound wrong-output assertion passes as well.
+
+This closes the maintained-proof receipt gap, not the final delivery gate.
+At capture, final delivery CI, including refreshed admissions and Windows
+portable-path qualification, remained outstanding; the latest result is on
+[PR 113](https://github.com/agent-teams-ai/extension-foundation/pull/113). No
+manual native or 440-second artifact campaign was repeated. Source 19's
+functional observations and the earlier v3 receipt remain immutable history.
 
 ## Joined native chain receipt, snapshot 11
 
@@ -656,7 +690,7 @@ stays with the existing lanes and delivery plan, not a second registry.
 | D2 | RUN v2 compiler refuses file/env/network canaries and includes; the permitted native rule remains useful | RUN |
 | D3 | Actual backend gives uniform known-inaccessible/absent document refusal with zero reads; actor/scope owner controls use synthetic TEST inputs | HOST |
 | D4 | Actual native user/workspace/document/revision/revocation checks and browser stale-button controls prevent later reads and stale display | HOST |
-| D5 | RUN v3 hash-bound harness refuses actual wrong native output as output-contract; Source 19 actual Chromium rejects markup without added capabilities; v2 CI failure remains historical | RUN / HOST |
+| D5 | Source 20 successful CI receipt binds the final wrong-output/output-contract assertion; Source 19 Chromium rejects markup; v2 CI failure remains historical | RUN / HOST |
 | D6 | Source 19 parent read uses actual native operations; protected owner invocation refuses the author, child forwarding is unsupported, and nested effects are zero | CHAIN / HOST |
 | D7 | Chromium markup/text-command refusals and Source 19 own/foreign diagnostic scope/raw-error/receipt denials retain read-only bounded output | KIT / HOST |
 | D8 | Actual native owner-input controls suspend/lift without restored grant; administrator role does not grant personal document access | HOST |

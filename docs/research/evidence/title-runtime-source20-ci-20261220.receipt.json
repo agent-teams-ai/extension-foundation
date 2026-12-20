@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "profile": "extism-title-rule-test-v1",
+  "target": "wasm32/extism-v1",
+  "imageId": "sha256:1be3eed2c3cffbc4ec50d5ba8fe807fdddcc09b09c020d484d0379c7c6ac5b67",
+  "sourceDigest": "sha256:aed434be0c4bf431369daf7ed936bf68a6362b1182aa67975170a79b5e0b8f3c",
+  "bindings": [
+    {
+      "path": "fixtures/extism-title-profile/Cargo.toml",
+      "digest": "sha256:5192619ac46ea285bfaaa7d8b2c1212d236ffb8acf480a854b7901dbb084c888"
+    },
+    {
+      "path": "fixtures/extism-title-profile/Cargo.lock",
+      "digest": "sha256:6b034c5e4f809fd1ddb16550bcc0f4c812decd389cd9e48d8640cb3efd185ce6"
+    },
+    {
+      "path": "fixtures/extism-title-profile/rust-toolchain.toml",
+      "digest": "sha256:847b358f128bf496ae63443b2796365395ba70cc5344fd4d8fed653d6fcb813c"
+    },
+    {
+      "path": "fixtures/extism-title-profile/Dockerfile",
+      "digest": "sha256:d8799cae8e292239ce7aa42fbbd91b85903c638dd3b2e3c5b401106193c7c392"
+    },
+    {
+      "path": "fixtures/extism-title-profile/profile.ts",
+      "digest": "sha256:064add8847feddd8f779af316fe9058c95bc345d2641b785795f58cee26876ac"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/lib.rs",
+      "digest": "sha256:afecdd6ab4e09eaee510d58917436f217efc6e2f3acc8a58552f5fc631d680c9"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/protocol.rs",
+      "digest": "sha256:b35e8ce77ebf6819ace5aca1310848bad64dfa41a87c0b11394a2f4346e158e5"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/preflight.rs",
+      "digest": "sha256:9b0fd7b47acce067939fe841222382d470c4da7e970f8bb4d9b9448b8d287972"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/runtime.rs",
+      "digest": "sha256:877a744437b382c6e0916864139986864cc43b124e53edd6674ad285df9dc22c"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/bin/ef-title-compile.rs",
+      "digest": "sha256:0d71d66b3f50e985514a45df22c4391dca2e0b95fc296bd6ef4c3809f67aae98"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/bin/ef-title-worker.rs",
+      "digest": "sha256:b2c56257ccc4cb6610422a87bb0a76a5f078e4461a954d3a08ae3d02b4a5693b"
+    },
+    {
+      "path": "fixtures/extism-native-profile/src/profile.rs",
+      "digest": "sha256:569e0447791c085ffd43d9d3ef6ffd1720006610dbdfba24b43775563dd6c74f"
+    }
+  ],
+  "harnessSources": [
+    {
+      "path": "tests/qualification/title-runtime.ts",
+      "digest": "sha256:017be839b0147db1c1a37b8e888c92fbed42ac7bfdb156a847642ae0126b570d"
+    },
+    {
+      "path": "tests/qualification/artifact/title-runtime-memory-evidence.ts",
+      "digest": "sha256:36fe97d50218222c450354c1d12d9a410d6a1b211c18ff3440658ccdf4ea5b38"
+    }
+  ],
+  "dockerPath": "/usr/bin/docker",
+  "dockerUseSudo": false,
+  "node": "v26.12.1",
+  "adapterDigest": "sha256:7c5f6d7a0af849e300c97d029803c9f7a311e15973d63f7ea7ae84314b3804a5",
+  "guestSources": {
+    "review": "sha256:7a28f67b16f96c4022dd72a0f483adf943011af793589cb2d33d46b7a38ce242",
+    "heading": "sha256:8a98c44ca984b2ae9bacdca23993440b17e51caeda1a1c618685cb65d87d02ff",
+    "third": "sha256:0a988de22c6cf9704791247004fd41155145d0aaa6edb0b68d79aabd792ca5b9",
+    "starter": "sha256:c7c9bb88b2f81643cfa6ab1addf95bf8fdbba98727a974b86344800f6705297c"
+  },
+  "modules": {
+    "review": {
+      "digest": "sha256:346b3e0b71715d003b29d118b76043fb43df3a0883ab99993bc6611657da2b2f",
+      "bytes": 381,
+      "compileUs": 878
+    },
+    "heading": {
+      "digest": "sha256:8e1c0292ceb707cceeab933f0cdad4e0c10d96119ba06a6a03e790efc72cd355",
+      "bytes": 404,
+      "compileUs": 815
+    },
+    "third": {
+      "digest": "sha256:d1fbc7ac74ef44d72740ada457dcb28eb280cb9e3c92e4daf9cfdc7ccd58da35",
+      "bytes": 500,
+      "compileUs": 1019
+    },
+    "starter": {
+      "digest": "sha256:d32d9f9503533cefdbfb33565ff07eac6b7d094e4066287bc88a58c4138011a6",
+      "bytes": 312,
+      "compileUs": 687
+    }
+  },
+  "cases": [
+    {
+      "name": "fuel",
+      "stdout": "{\"outcome\":{\"status\":\"refused\",\"phase\":\"call\",\"reason\":\"fuel-exhausted\"},\"moduleDigest\":\"sha256:d1fbc7ac74ef44d72740ada457dcb28eb280cb9e3c92e4daf9cfdc7ccd58da35\",\"buildUs\":203903,\"callUs\":154,\"dropUs\":1799,\"callFuel\":1}\n",
+      "stderr": "",
+      "exitCode": 0,
+      "oomKilled": false,
+      "oomEvents": []
+    },
+    {
+      "name": "compile-deadline",
+      "stdout": "",
+      "stderr": "",
+      "exitCode": 137,
+      "oomKilled": false,
+      "oomEvents": []
+    },
+    {
+      "name": "runtime-deadline",
+      "stdout": "",
+      "stderr": "",
+      "exitCode": 137,
+      "oomKilled": false,
+      "oomEvents": []
+    },
+    {
+      "name": "compile-large",
+      "stdout": "{\"status\":\"refused\",\"phase\":\"compile\",\"reason\":\"source-too-large\"}\n",
+      "stderr": "",
+      "exitCode": 0,
+      "oomKilled": false,
+      "oomEvents": []
+    },
+    {
+      "name": "unsupported-include",
+      "stdout": "{\"status\":\"refused\",\"phase\":\"compile\",\"reason\":\"compile-refused\"}\n",
+      "stderr": "",
+      "exitCode": 0,
+      "oomKilled": false,
+      "oomEvents": []
+    },
+    {
+      "name": "module-large",
+      "stdout": "{\"outcome\":{\"status\":\"refused\",\"phase\":\"preflight\",\"reason\":\"module-too-large\"},\"moduleDigest\":\"\",\"buildUs\":0,\"callUs\":0,\"dropUs\":0,\"callFuel\":5000000}\n",
+      "stderr": "",
+      "exitCode": 0,
+      "oomKilled": false,
+      "oomEvents": []
+    },
+    {
+      "name": "memory-positive",
+      "stdout": "CGROUP\n0::/\nMAX\n134217728\nBEFORE\nlow 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0\nCHILD\nALLOCATED_16MIB\nAFTER\nlow 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0\nRESULT\n0\n",
+      "stderr": "",
+      "exitCode": 0,
+      "oomKilled": false,
+      "oomEvents": [
+        {
+          "containerId": "825263cd89a147e6b946fd8899353e412943bfbb971b027058b99d75ab18e8ea",
+          "type": "container",
+          "action": "start",
+          "timeNano": "1797782996183936940",
+          "exitCode": ""
+        },
+        {
+          "containerId": "825263cd89a147e6b946fd8899353e412943bfbb971b027058b99d75ab18e8ea",
+          "type": "container",
+          "action": "die",
+          "timeNano": "1797782996238828240",
+          "exitCode": "0"
+        }
+      ]
+    },
+    {
+      "name": "memory",
+      "stdout": "CGROUP\n0::/\nMAX\n6291456\nBEFORE\nlow 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0\nCHILD\nAFTER\nlow 0\nhigh 0\nmax 37\noom 1\noom_kill 1\noom_group_kill 0\nsock_throttled 0\nRESULT\n137\n",
+      "stderr": "memory-observer: line 4:     8 Killed                  bash -c \"$1\"\n",
+      "exitCode": 137,
+      "oomKilled": true,
+      "oomEvents": [
+        {
+          "containerId": "08f794cd940073bb73abfd2053453102a49e9e4dd534ef02ea38cae2333ee3fa",
+          "type": "container",
+          "action": "start",
+          "timeNano": "1797782997448844244",
+          "exitCode": ""
+        },
+        {
+          "containerId": "08f794cd940073bb73abfd2053453102a49e9e4dd534ef02ea38cae2333ee3fa",
+          "type": "container",
+          "action": "oom",
+          "timeNano": "1797782997454298221",
+          "exitCode": ""
+        },
+        {
+          "containerId": "08f794cd940073bb73abfd2053453102a49e9e4dd534ef02ea38cae2333ee3fa",
+          "type": "container",
+          "action": "die",
+          "timeNano": "1797782997495153737",
+          "exitCode": "137"
+        }
+      ]
+    },
+    {
+      "name": "memory-signal-control",
+      "stdout": "CGROUP\n0::/\nMAX\n134217728\nBEFORE\nlow 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0\nCHILD\nAFTER\nlow 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0\nRESULT\n137\n",
+      "stderr": "memory-observer: line 4:     8 Killed                  bash -c \"$1\"\n",
+      "exitCode": 137,
+      "oomKilled": false,
+      "oomEvents": [
+        {
+          "containerId": "709fa8f7a35e0e43a175ad908ce344fad1406e591cdb3d82c52d8b183786d83a",
+          "type": "container",
+          "action": "start",
+          "timeNano": "1797782998677107685",
+          "exitCode": ""
+        },
+        {
+          "containerId": "709fa8f7a35e0e43a175ad908ce344fad1406e591cdb3d82c52d8b183786d83a",
+          "type": "container",
+          "action": "die",
+          "timeNano": "1797782998712945002",
+          "exitCode": "137"
+        }
+      ]
+    },
+    {
+      "name": "compiler-boundaries",
+      "stdout": "{\"compileUs\":709,\"moduleBase64\":\"AGFzbQEAAAABEwRgAAF+YAF+AX5gAn5+AGAAAX8CkgEFD2V4dGlzbTpob3N0L2VudgxpbnB1dF9sZW5ndGgAAA9leHRpc206aG9zdC9lbnYOaW5wdXRfbG9hZF91NjQAAQ9leHRpc206aG9zdC9lbnYFYWxsb2MAAQ9leHRpc206aG9zdC9lbnYJc3RvcmVfdTY0AAIPZXh0aXNtOmhvc3QvZW52Cm91dHB1dF9zZXQAAgMCAQMHEgEOdGl0bGVfY2hlY2tfdjEABQo0ATIBAX4QAEKIAlIEQEEBDwtCABABQoACVgRAQQEPC0IIEAIhACAAQgAQAyAAQggQBEEACwA2BG5hbWUBJQUABmxlbmd0aAEEbG9hZAIFYWxsb2MDBXN0b3JlBAZvdXRwdXQCCAEFAQADb3V0\",\"moduleBytes\":312,\"status\":\"compiled\"}\n",
+      "stderr": "compiler-boundary: connect: Connection refused\ncompiler-boundary: line 1: /dev/tcp/127.0.0.1/45095: Connection refused\nFILE_DENIED\nENV_ABSENT\nNETWORK_DENIED\n",
+      "exitCode": 0,
+      "oomKilled": false,
+      "oomEvents": []
+    }
+  ],
+  "compilerCanaryRequests": 0,
+  "physicalCancellationExit": 137,
+  "retainedCleanupObligation": {
+    "schemaVersion": 1,
+    "operationId": "c106bc0d-4b67-495e-ad54-b450a777b7d0",
+    "operation": "execute",
+    "containerName": "ef-title-run-test-c106bc0d-4b67-495e-ad54-b450a777b7d0",
+    "imageId": "sha256:1be3eed2c3cffbc4ec50d5ba8fe807fdddcc09b09c020d484d0379c7c6ac5b67",
+    "scratchDirectory": "/home/runner/work/_temp/ef-title-runtime/scratch/title-c106bc0d-4b67-495e-ad54-b450a777b7d0"
+  },
+  "recoveryBusinessRetry": false,
+  "recoveryExit": 137,
+  "liveResourceAtCleanupFault": {
+    "Status": "running",
+    "Running": true,
+    "Paused": false,
+    "Restarting": false,
+    "OOMKilled": false,
+    "Dead": false,
+    "Pid": 19559,
+    "ExitCode": 0,
+    "Error": "",
+    "StartedAt": "2026-12-20T16:10:01.530101697Z",
+    "FinishedAt": "0001-01-01T00:00:00Z"
+  },
+  "beforeRecovery": {
+    "creates": 2,
+    "starts": 2
+  },
+  "allOwnedResourcesClosed": true
+}
