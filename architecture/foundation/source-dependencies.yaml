@@ -400,6 +400,11 @@ boundaries:
       - tests/admission-evidence-repository.test.ts
       - tests/source-boundary-fixture.ts
       - tests/fixtures/packaged-catalog
+      - tests/qualification/artifact/title-failure-evidence.ts
+      - tests/qualification/artifact/title-failure-evidence.test.ts
+      - tests/qualification/title-http-ui.test.ts
+      - tests/title-host-policy.test.ts
+      - tests/qualification/artifact/project-kit-type-probes.ts
     entrypoints:
       - tests/fixtures/packaged-artifact/title-kit-profile.ts
       - fixtures/extism-title-profile/profile.ts
@@ -452,6 +457,11 @@ boundaries:
       - tests/fixtures/packaged-artifact/author-conformance-consumer.ts
       - tests/fixtures/packaged-artifact/review-conformance.ts
       - tests/fixtures/packaged-artifact/authoring-kit-profile.ts
+      - tests/qualification/artifact/title-failure-evidence.ts
+      - tests/qualification/artifact/title-failure-evidence.test.ts
+      - tests/qualification/title-http-ui.test.ts
+      - tests/title-host-policy.test.ts
+      - tests/qualification/artifact/project-kit-type-probes.ts
     allow:
       boundaries:
         - repository.plugin-qualification
@@ -531,6 +541,7 @@ boundaries:
       - fixtures/composed-review-consumer/authoring-host.ts
       - fixtures/composed-review-consumer/chain-contract.ts
       - fixtures/composed-review-consumer/chain-consumer.ts
+      - fixtures/composed-review-consumer/qualification/title-authoring-http.ts
     allow:
       boundaries:
         - repository.tests
