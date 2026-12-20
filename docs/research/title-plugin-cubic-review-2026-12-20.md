@@ -82,14 +82,21 @@ Fresh joined verification remains pending; source fixes do not establish final E
 ## Focused evidence and scoped guarantees
 
 These are owning-lane observations at their listed checkpoints, not a final
-joined rerun. Source 21 at `30c9114` passed package builds, tooling and
+joined rerun. The manual Source 21 preflight at `30c9114` passed package builds, tooling and
 qualification typing, then failed CMS compilation on an unresolved LMU import
-in the shared-parent provider composition. No Source 21 E2E ran. The narrow
+in the shared-parent provider composition. No E2E ran in that manual attempt.
+Separately, the Source 21 [push producer run 50656318141](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50656318141)
+attempted the artifact E2E and failed its generic author/Host cold compilation:
+`chain-review-controls.ts` could not resolve its relative Wasm-consumer,
+authority and selection imports. That CI failure is retained separately; it
+is not a manual preflight result or a completed artifact campaign. The narrow
 consumer-owned port correction is `6854fe6`, with no compiler configuration
 change. Source 22 passed both CMS probes, then failed source dependencies on
 the old HTTP test runtime cycle. The HTTP test move into the composed fixture
-keeps the same CI/type coverage and has Root review GO; fresh Source 23 joined
-verification remains pending. Both original failures remain retained.
+keeps the same CI/type coverage and has Root review GO. Root reports that
+Source 23 preflight completed, but its result is not yet established here.
+Joined E2E remains blocked on the installed copy-layout correction; no fresh
+joined pass is claimed. The manual and CI failures remain retained.
 
 - Classifier `facffe7`: independent review GO; 48 classifier cases and one parser control passed.
 - Core/planner `8170646`: 19 focused tests, strict TypeScript 7.0.2 and 89 real Wasm cases. Owner receipt SHA-256 `eb05676575bc03adf47ce42af573fcb88df6ca792a5b009a337d2c4dd85198d4`.
