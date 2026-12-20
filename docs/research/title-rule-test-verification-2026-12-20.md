@@ -30,7 +30,8 @@ At this checkpoint:
   distinct receipts below. The later snapshot-13 artifact campaign completed
   the actual PostgreSQL, native, Chromium and legacy gates. A separate cold
   author then completed one public update after private owner approval.
-  The criterion matrix still names assertions those runs did not exercise.
+  Snapshot 15 also passed its named recovery and owner controls before a C6
+  plan failure stopped that enclosing run. The matrix retains the exact limits.
 - This candidate is not published and is not adopted by a production product.
   The consumer repository is `typescript-backend-template`; an installed
   candidate test is distinct from its permanent released dependency migration.
@@ -250,6 +251,68 @@ planner rows below also retain their narrower outstanding assertions. SCALE,
 production adoption, publication and permanent TEMPLATE migration are separate;
 this record does not close them by inference.
 
+## Follow-on controls, snapshot 15
+
+This campaign passed its named owner and recovery controls, then failed at C6's
+initial plan (`refused` instead of `planned`). Its original enclosing test
+remained failed after 243,432 ms; newer KIT D1/D9 checks were not reached.
+Snapshot 13 and the separate independent author evidence remain unchanged.
+
+The [controls archive](evidence/title-test-controls-snapshot15-20261220.tar.gz),
+[member index](evidence/title-test-controls-snapshot15-20261220.index.json) and
+[source manifest](evidence/title-test-controls-snapshot15-20261220.manifest.json)
+retain three exact reports and the original failed log. JSON and log contents
+were inspected; private configuration, raw kits, capabilities and nonces are
+excluded. No source commit was amended.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Archive | `cb35ed23cc206fb95e78148a98f38bff7231b5f15044c402ee2d1555e2ea4bd3` |
+| Manifest | `9be7f74aa7eb4b36e48bc9b3e5697b369040097f107f6bdf79fb3afdf3fd68af` |
+| Index | `16d13954900304cb929ecfc5fda07d8f56700cf8c37e8fbdeaa80b6f9cbc78c1` |
+| Recent history / recovery | `47a32e238de2a33c24efc36ee7dbc6a048f3862dc72fa98d176022b0386df6ee` |
+| R6 cleanup / restart | `71d5b86a75e1020926bbbeed9b3f7320438a2be005158151794d53609642eb4c` |
+| Native owner controls | `0aaec7d7480b68bca77481861d9251b102d9de493828f39836192b208456a57b` |
+| Failed campaign log | `59da7e41eb8e4082acec400943300c0c482044bbeac7393dee51df68a9ff4dbc` |
+
+The chain records 99 native guest calls: 16 for six owner-journey invocations,
+48 for twelve delivery-race invocations, plus the earlier lifecycle controls.
+Two current race displays survived; older delivery, changed user/workspace,
+document/revision, revoked then renewed consent, and actor ABA were suppressed.
+Budget refusal preceded reads. Admin suspend/lift did not restore consent; settings
+survived and a new synthetic installation ID rejected old consent. Cleanup was
+complete, settled and debt-free, with borrowed data preserved. These controlled
+pauses wrap real native results; they do not prove killing a still-running guest
+or a separate browser tab-switch case.
+
+R6 retained the original process's `title.cleanup-unknown` and ownership debt
+while its exact container was observed running. The original LMU report remains
+`complete: false`, `settled: false`. A different process recovered that obligation
+using the same PostgreSQL head and digest, with no business retry. Fresh
+confirmation preceded subsequent useful work. Recovery cleanup was complete,
+settled and debt-free; borrowed data survived. This does not rewrite the
+original failed report or claim an SDK patch. It supplies this actual debt and
+recovery case, not every possible hanging or failed-cleanup variant.
+
+R7 corrupt-candidate and incompatible-schema cases refused with zero
+preparations, native calls, title reads and effects, and no fallback. Their
+errors were `Invalid candidate description` and
+`Unsupported durable authority schema`. Both also retained unresolved store
+acquisition: `The PostgreSQL store still owns domain sessions`,
+`processLossRequired: true`, `cleanupComplete: false`. The wrapper observed
+SIGKILL of each exact owned worker, release of its flock, and unchanged injected
+storage and borrowed data. This is parser refusal plus observed process loss,
+**not graceful cleanup**, a repaired acquisition or an SDK change.
+
+R8 stopped after durable disable and before consent revoke. Cold reopen rejected
+the old click at disabled ingress with zero preparations, native calls, reads
+and effects. Saved consent stayed confirmed and unspent because admission never
+reached it. A new domain/installation rejected the old click as `stale-basis`,
+old consent as `consent-unavailable`, and changed authority/configuration as
+`stale-basis`, with zero native calls, reads and effects. **Physical deletion is
+not implemented.** This proves persisted ingress closure and identity separation,
+not a completed uninstall or successful C6 provider removal.
+
 ## Historical evidence remains separate
 
 The [historical RUN evidence archive](evidence/title-runtime-historical-20261220.tar.gz)
@@ -274,41 +337,41 @@ stays with the existing lanes and delivery plan, not a second registry.
 | P1 | Snapshot 13 selects and executes the signed three-publisher transitive chain on retained candidate archives; no production installation is claimed | PLAN / CHAIN |
 | P2 | Host/plugin ownership and incompatible pinned owner reject in focused checks; repeat on signed selected bytes | PLAN / CHAIN |
 | P3 | Alternative consumer requirements stay per version in focused planner tests; preserve discovery-order proof in installed run | PLAN / JOIN |
-| P4 | All required bindings constrain one selected owner version; installed multi-binding refusal/control pending | PLAN / JOIN |
+| P4 | Existing point-owners P1–P4 executable test covers reversed discovery, per-version multi-binding refusal and a provider satisfying every binding; final package-gate evidence is separate from the small signed Title profile | PLAN / JOIN |
 | P5 | Snapshot 13 preserves builtin-only sibling without external rule; all signed omission-reason/forbidden-operation combinations are not separately retained | PLAN / CHAIN |
 | P6 | Snapshot 13 signed artifacts and legacy preflight refusals execute with zero refusal effects; complete extra/missing/substituted signed-declaration campaign remains separate | JOIN / CHAIN |
 | P7 | Snapshot 13 reopens native title state in fresh processes and refuses an altered project plan; route/owner substitution remains bounded by named controls | PLAN / JOIN |
-| P8 | Existing inert/solver bounds retained; complete new-carrier exact-boundary/+1 installed receipt pending | PLAN / JOIN |
+| P8 | Existing point-budgets executable tests cover 256/257 requirements and exact 65,536 bytes/+1 with zero-turn refusal; retained installed SCALE receipt proves 200-root byte refusal, not 200-root support | PLAN / JOIN |
 | S1 | Snapshot 13 Chromium showed exact B plan/conditions, three completed trials and separate expected control before confirmation | HOST / KIT |
 | S2 | Snapshot 13 refuses preview/trial/owner-approval bypass; PG spent-consent controls and independent single approved update pass in their named scopes | HOST |
 | S3 | Snapshot 13 PG reservation SIGKILL/restart performs zero repeated updates; storage failure refuses before effects | HOST / LMU |
 | S4 | Snapshot 13 actual LMU publication, PG CAS/revocation and lost-ack readback execute; no single browser/database transaction is claimed | HOST / LMU |
 | S5 | Snapshot 13 Chromium adopts useful B from the actual backend without reload | HOST / CHAIN |
 | S6 | Snapshot 13 repeats native held A across B and full cleanup projections; physical controls remain the maintained RUN receipt | HOST / RUN |
-| S7 | Snapshot 13 proves revoked/disabled cold restart and browser hide without grant mutation; delete/reinstall helper execution remains pending | HOST |
+| S7 | Snapshot 15 passes admin denial without restored consent and new-ID owner inputs plus actual PG durable-disable/reopen; physical deletion remains unimplemented | HOST |
 | C1 | Snapshot 13 PG competing-tab policy makes one effect; stale author snapshot CAS rejects; two real browser installation races are not retained | HOST / LMU |
 | C2 | Snapshot 13 PG spent-consent/unknown-original controls prevent replay; full browser duplicate-apply race is not retained | HOST |
 | C3 | Snapshot 13 PG revoke-before-CAS rejects; post-commit revocation/cold restart read zero titles; native guest-boundary revoke passes | HOST / LMU |
 | C4 | Snapshot 13 actual held A crosses B, completes captured cohort and suppresses old display; old browser commands refuse before reads | HOST / RUN |
-| C5 | Snapshot 13 proves close/late-response suppression only; reordered same-revision/context/ABA helpers are wired in later source but not yet executed | HOST |
-| C6 | Snapshot 13 browser hide, required-provider refusal and independent builtin sibling pass; delete/reinstall helper execution remains pending | HOST / CHAIN |
-| D1 | Scripted and independent public authors require private owner approval; private working-field/foreign-draft request denials are not separately retained | KIT |
+| C5 | Snapshot 15 actual native owner controls pass reordered delivery and user/workspace/document/revision/grant/actor ABA suppression; separate tab-switch UI case is not claimed | HOST |
+| C6 | Earlier required-provider refusal/sibling/hide pass; Source 15 new provider-removal campaign stops at initial plan refusal, so its full C6 result remains pending | HOST / CHAIN |
+| D1 | Source 13 public author/owner approval evidence remains; Source 15 stops before newer private-field/foreign-draft denials, which remain execution pending | KIT |
 | D2 | Maintained compiler receipt proves file/env/network canary refusals and include refusal; no arbitrary dependency profile admitted | RUN |
 | D3 | Snapshot 13 other-user known/inaccessible and absent document requests return identical refusals with zero reads; broader scope cases remain policy-bounded | HOST |
-| D4 | Snapshot 13 one-click/one-field, stale command refusal, native receiver and PG revoked cold restart pass; C5 context races remain pending | HOST |
+| D4 | Snapshot 15 native owner delivery/context/revocation controls add to Source 13 browser one-field/read-zero refusals; pauses around actual results are not physical kill proof | HOST |
 | D5 | Maintained runtime, signed native artifacts and hostile markup refusal execute; malformed native-result/display combinations are not separately retained | RUN / HOST |
 | D6 | Snapshot 13 uses string-only native inputs and isolation; hostile parent/child privilege-transfer attempt is not separately retained | CHAIN / HOST |
 | D7 | Snapshot 13 real-browser markup/effect denial, zero text-dispatched commands, safe projection and handler removal pass; foreign audit access remains outside that panel proof | KIT / HOST |
-| D8 | Admin suspend/lift helpers are wired in later source; no retained executed result yet, and owner-only projection is not an administrative test | HOST |
-| D9 | Native isolation executes for named profile; joined unavailable-isolation refusal and zero fallback launches pending | RUN / HOST |
+| D8 | Snapshot 15 actual native owner-input campaign passes suspend/lift without restored consent; this is TEST policy input, not production administrator/audit integration | HOST |
+| D9 | Maintained isolation proof remains; Source 15 stops before newer unavailable-isolation/zero-fallback checks, still execution pending | RUN / HOST |
 | R1 | Snapshot 13 actual PG reservation interruption/restart and zero repeated updates pass; storage-failure policy controls remain separately bounded | HOST / LMU |
 | R2 | Snapshot 13 lost-ack canonical readback/process-death recovery pass; independent before-send/no-row transport loss is not separately identified | HOST / LMU |
 | R3 | Snapshot 13 separate native processes pass count/byte pressure, unknown old originals and stale/spent attempts with zero repeated effects; current head stays useful | HOST / LMU / KIT |
 | R4 | Snapshot 13 retained-byte new-generation rollback, stale snapshot CAS and old browser command refusal pass; failed B adoption is not separately retained | HOST |
 | R5 | Maintained physical cancellation and snapshot 13 owner cancellation bridge pass; bridge abort is observed between guests, not inferred from fetch abort | RUN / HOST |
-| R6 | Maintained container cleanup fault/recovery passes; LMU cleanup hangs, explicit debt and failures that disallow retry across process restart are not established by projection controls | RUN / HOST / LMU |
-| R7 | Snapshot 13 native title and PG rights/disabled cold restarts pass; deliberately corrupted/incompatible saved bytes/data remain unexecuted | HOST / LMU |
-| R8 | Snapshot 13 preserves revoked/disabled personal state across restart; actual delete interruption/new-installation protection remains unexecuted | HOST / LMU |
+| R6 | Snapshot 15 actual container debt survives process loss and recovers on same PG head without business retry; original incomplete report retained, not every failure variant | RUN / HOST / LMU |
+| R7 | Snapshot 15 parser refusal captures unresolved acquisition and cleanupComplete:false, exact owned SIGKILL/released flock/unchanged data; no graceful cleanup or SDK patch claim | HOST / LMU |
+| R8 | Snapshot 15 interrupted durable-disable and new installation identity refuse old access/consent; physical deletion remains unimplemented | HOST / LMU |
 
 The PostgreSQL policy control is
 [`personal-title-policy-controls.ts`](../../fixtures/composed-review-consumer/qualification/personal-title-policy-controls.ts).
