@@ -133,7 +133,7 @@ execution is inferred from archival verification.
 Source 25's canonical closed inventory contains 485 inputs, digest
 `sha256:4dfec8b4821cdba94425f7303858a9a993e9f0789aed6cf47f5e7edbbeafd998`.
 The retained index SHA-256 is
-`ddde83ca9e6ba1e914a38f4168b262805c6c930fdc57ef03148dc365024c3267`;
+`3b15b8a4dbcc7a698f3d791c5b607969e67cc620a8a229ffa3a18bc14caccbaf`;
 its 87-member bounded archive SHA-256 is
 `9d0f4c09cf973680581f7bb9eb5bef160f9daaa12e8545a2b41dfcb5f833f796`.
 These bind actual archive bytes and report pointers. Planner
