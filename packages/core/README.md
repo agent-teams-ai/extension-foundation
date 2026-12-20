@@ -225,8 +225,8 @@ const contribution = addHeading({ id: "title", payload: { text: "Review queue" }
 ```
 
 `PointContributionFor` also describes the exact serialized carrier. The authored
-payload retains its declared mutability. The matcher validates actual bytes at
-runtime and returns detached readonly snapshots. Broad descriptors lose exact
+input payload may be mutable. Construction captures a detached readonly snapshot;
+the matcher separately validates actual bytes at runtime. Broad descriptors lose exact
 type guarantees. Author construction grants no installation or execution rights.
 
 ### Adding an explicitly supported revision
@@ -414,9 +414,14 @@ Use `createPointContribution(point, binding, { id, payload, required? })` in the
 contract owner's named author constructors. The binding must be an exact member
 of the point's contracts. Payload types come from that binding; coordinates and
 `schemaVersion: 2` come from the owner descriptors. `required` defaults to `true`.
-The constructor copies only author fields and rejects an unlisted binding with
-`contribution.invalid-binding`. Extra input cannot override coordinates. It does
-not validate payload bytes, grant authority or replace Host admission.
+The constructor rejects an unlisted binding with `contribution.invalid-binding`.
+Unknown or reserved input keys, accessors, malformed fields and non-inert or
+oversized payloads fail with `contribution.invalid-input`. This also applies to
+extra keys supplied through a variable or a JavaScript caller. Accessors are
+never called. The complete result is detached and recursively frozen, with a
+readonly payload type; later source mutation cannot change it. The existing
+inert-metadata budgets include a single-entry carrier. Construction does not run
+the owner's semantic payload predicate, grant authority or replace Host admission.
 
 ```ts
 const declaration = createPointContribution(heading, heading.contracts[0], {

@@ -1,4 +1,4 @@
-import { deepEqual, throws } from "node:assert/strict";
+import { deepEqual, equal, throws } from "node:assert/strict";
 import test from "node:test";
 import { createPointContribution, matchPointContributions, type OwnerExtensionPoint,
   type PointContributionFor } from "../../../src/index.ts";
@@ -24,22 +24,77 @@ function typeProbes(): void {
   createPointContribution(point, { ...text, operation: "replace" }, { id: "wrong", payload: { text: "x" } });
   // @ts-expect-error wrong contract revision is not a member.
   createPointContribution(point, { ...text, revision: 2 }, { id: "wrong", payload: { text: "x" } });
+  // @ts-expect-error created payload is a readonly snapshot.
+  declaration.payload.text = "changed";
+  // @ts-expect-error group belongs to a feature-owned payload schema, not the generic author envelope.
+  createPointContribution(point, text, { id: "wrong", payload: { text: "x" }, group: "extra" });
+  // @ts-expect-error authors cannot supply point coordinates.
+  createPointContribution(point, text, { id: "wrong", payload: { text: "x" }, extensionPoint: { id: "foreign/point", revision: 1 } });
+  // @ts-expect-error authors cannot choose an operation outside their named binding.
+  createPointContribution(point, text, { id: "wrong", payload: { text: "x" }, operation: "replace" });
   // @ts-expect-error authors cannot supply coordinates.
   createPointContribution(point, text, { id: "wrong", payload: { text: "x" }, schemaVersion: 1 });
 }
 void typeProbes;
 
-test("author construction preserves exact coordinates and ignores extra input", () => {
-  const input = { id: "title", payload: { text: "Hello" }, schemaVersion: 1,
-    extensionPoint: { id: "foreign/point", revision: 99 }, contract: { id: "foreign/data", revision: 99 },
-    operation: "replace", executable: "untrusted.js" };
-  const result = createPointContribution(point, text, input);
+test("author construction preserves valid schema2 bytes and defaults required", () => {
+  const result = createPointContribution(point, text, { id: "title", payload: { text: "Hello" } });
   deepEqual(result, { schemaVersion: 2, id: "title", payload: { text: "Hello" }, required: true,
     extensionPoint: { id: "review/rules", revision: 3 }, contract: { id: "review/text", revision: 1 }, operation: "add" });
-  deepEqual(createPointContribution(point, count, { id: "counter", payload: { count: 1 }, required: false }).required, false);
-  deepEqual(matchPointContributions([result], [point]).ok, true);
+  equal(JSON.stringify(result), '{"schemaVersion":2,"id":"title","extensionPoint":{"id":"review/rules","revision":3},"contract":{"id":"review/text","revision":1},"operation":"add","required":true,"payload":{"text":"Hello"}}');
+  equal(createPointContribution(point, count, { id: "counter", payload: { count: 1 }, required: false }).required, false);
+  equal(matchPointContributions([result], [point]).ok, true);
   throws(() => Reflect.apply(createPointContribution, undefined,
-    [point, { ...text, operation: "replace" }, input]), /contribution.invalid-binding/u);
+    [point, { ...text, operation: "replace" }, { id: "title", payload: { text: "Hello" } }]), /contribution.invalid-binding/u);
+});
+
+test("unknown and reserved input fields refuse before payload access, including nonliteral input", () => {
+  let calls = 0;
+  for (const key of ["group", "schemaVersion", "extensionPoint", "operation", "contract", "publisher", "executable"]) {
+    const input = { id: "title", [key]: "extra", get payload() { calls += 1; return { text: "Hello" }; } };
+    throws(() => createPointContribution(point, text, input), /contribution.invalid-input/u);
+  }
+  const variable = { id: "title", payload: { text: "Hello" }, operation: "add" };
+  throws(() => createPointContribution(point, text, variable), /contribution.invalid-input/u);
+  equal(calls, 0);
+});
+
+test("author metadata is detached and recursively frozen, including mutable input arrays", () => {
+  const binding = { operation: "add", id: "review/options", revision: 1,
+    validate: (_value: unknown): _value is { labels: string[]; nested: { text: string } } => true } as const;
+  const owner = { id: "review/rules", revision: 1, contracts: [binding] } as const;
+  const source = { labels: ["initial"], nested: { text: "initial" } };
+  const row = createPointContribution(owner, binding, { id: "rule", payload: source });
+  if (false) {
+    // @ts-expect-error returned array metadata is readonly even when source arrays are mutable.
+    row.payload.labels.push("typed mutation");
+    // @ts-expect-error nested metadata properties are readonly.
+    row.payload.nested.text = "typed mutation";
+  }
+  source.labels.push("late"); source.nested.text = "late";
+  deepEqual(row.payload, { labels: ["initial"], nested: { text: "initial" } });
+  for (const value of [row, row.extensionPoint, row.contract, row.payload, row.payload.labels, row.payload.nested]) {
+    equal(Object.isFrozen(value), true);
+  }
+  throws(() => Object.assign(row.payload.labels, { 0: "rewrite" }), TypeError);
+});
+
+test("invalid author carriers and non-inert or oversized payloads fail without accessors", () => {
+  let calls = 0;
+  const getter = Object.defineProperty({}, "text", { enumerable: true, get() { calls += 1; return "Hello"; } });
+  const toJSON = { toJSON() { calls += 1; return "Hello"; } };
+  const hidden = Object.defineProperty({ id: "title", payload: {} }, "extra", { value: true });
+  const cycle: { self?: unknown } = {}; cycle.self = cycle;
+  let deep: unknown = null;
+  for (let index = 0; index < 16; index += 1) deep = [deep];
+  for (const input of [null, [], new Date(), {}, { id: "title" }, { id: "title", payload: {}, required: undefined },
+    { id: "title", payload: {}, required: null }, { id: "../invalid", payload: {} }, hidden,
+    { id: "title", payload: {}, [Symbol("extra")]: true },
+    Object.defineProperty({ id: "title" }, "payload", { enumerable: true, get() { calls += 1; return {}; } }),
+    ...[getter, toJSON, cycle, deep, undefined, () => true, "x".repeat(65_536), Array.from({ length: 2_048 }, () => false)]
+      .map(payload => ({ id: "title", payload })),
+  ]) throws(() => Reflect.apply(createPointContribution, undefined, [point, text, input]), /contribution.invalid-input/u);
+  equal(calls, 0);
 });
 
 test("obsolete and unknown carriers refuse before owner validators", () => {
