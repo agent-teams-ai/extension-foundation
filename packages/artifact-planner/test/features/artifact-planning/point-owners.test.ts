@@ -227,8 +227,8 @@ test("optional cross-operation compatibility follows contract identity before it
 
 test("malformed Host data contract refuses before the solver", () => {
   for (const dataContract of [undefined, null, 1, ""]) {
-    const point = { id: "checks", ...offer };
-    Reflect.set(point, "dataContract", dataContract);
+    // Deliberately cross the typed boundary to exercise malformed non-TypeScript input.
+    const point = { id: "checks", ...offer, dataContract } as PlannerInput["points"][number];
     const result = runtime.plan({ ...input([consumer, old]), points: [point] });
     ok(result.status === "refused"); equal(result.reason, "invalid-point-data-contract"); equal(result.turns, 0);
   }
