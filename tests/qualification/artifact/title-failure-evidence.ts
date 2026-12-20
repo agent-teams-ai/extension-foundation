@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { constants, type BigIntStats } from "node:fs";
+import { lstat, mkdir, open, readdir, writeFile } from "node:fs/promises";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
 
 // Closed paths owned by this TEST campaign. Never scan publisher directories,
 // databases, input configs, capability files, browser profiles or source trees.
@@ -24,10 +25,31 @@ function cleanupRecord(value: unknown, root: string) {
     || (value.operation !== "compile" && value.operation !== "execute") || typeof value.imageId !== "string" || !/^sha256:[a-f0-9]{64}$/u.test(value.imageId)
     || value.containerName !== `ef-title-run-test-${value.operationId}` || typeof value.scratchDirectory !== "string" || !isAbsolute(value.scratchDirectory)) return undefined;
   const scratch = relative(root, value.scratchDirectory);
-  if (scratch === ".." || scratch.startsWith(".." + sep) || isAbsolute(scratch) || !scratch.endsWith(`title-${value.operationId}`)) return undefined;
+  if (scratch === ".." || scratch.startsWith(".." + sep) || isAbsolute(scratch) || basename(scratch) !== `title-${value.operationId}`) return undefined;
   // Reconstruct exact allowlisted fields; unknown keys (including secrets) are never copied.
   return {schemaVersion: 1, operationId: value.operationId, operation: value.operation,
     containerName: value.containerName, imageId: value.imageId, scratchDirectory: value.scratchDirectory};
+}
+function sameFile(left: BigIntStats, right: BigIntStats): boolean {
+  return right.isFile() && !right.isSymbolicLink() && left.dev === right.dev && left.ino === right.ino
+    && left.size === right.size && left.nlink === right.nlink && left.mtimeNs === right.mtimeNs && left.ctimeNs === right.ctimeNs;
+}
+async function capturedJson(file: string): Promise<unknown> {
+  const before = await lstat(file, {bigint: true});
+  if (!before.isFile() || before.isSymbolicLink() || before.size > 4096n) return undefined;
+  // This is a trusted Host-owned TEST directory, not a guest-writable tree.
+  // Capture a bounded descriptor snapshot anyway; platforms without NOFOLLOW
+  // still verify the opened identity before reading any content.
+  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    if (!sameFile(before, await handle.stat({bigint: true}))) return undefined;
+    const bytes = Buffer.alloc(4097);
+    const {bytesRead} = await handle.read(bytes, 0, bytes.length, 0);
+    if (bytesRead > 4096 || bytesRead !== Number(before.size)
+      || !sameFile(before, await handle.stat({bigint: true}))
+      || !sameFile(before, await lstat(file, {bigint: true}))) return undefined;
+    return JSON.parse(bytes.subarray(0, bytesRead).toString("utf8"));
+  } finally { await handle.close(); }
 }
 /** Failure-only audit snapshot, not recovery or cleanup authority. */
 export async function retainTitleFailureEvidence(root: string, artifacts: string): Promise<string> {
@@ -43,9 +65,7 @@ export async function retainTitleFailureEvidence(root: string, artifacts: string
       if (!name.endsWith(".json") || !uuid.test(name.slice(0, -5))) { refused++; continue; }
       const file = join(root, child, name);
       try {
-        const stat = await lstat(file);
-        if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 4096) { refused++; continue; }
-        const record = cleanupRecord(JSON.parse(await readFile(file, "utf8")), root);
+        const record = cleanupRecord(await capturedJson(file), root);
         if (record === undefined || record.operationId !== name.slice(0, -5)) { refused++; continue; }
         records.push(record);
       } catch { refused++; }

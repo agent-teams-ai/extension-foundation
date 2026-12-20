@@ -46,6 +46,56 @@ matches the current closed source digest. A mutable tag is never the runtime
 identity. A failed or uncertain build must be reconciled from its retained
 attempt record before a fresh attempt.
 
+### Reconcile a failed or uncertain native build manually
+
+The focused command has no build-resume operation. Keep the original output
+root unchanged: its exclusive creation deliberately rejects running into an
+existing root. Use the same Docker endpoint, executable and sudo choice as the
+original attempt for these read-only checks (prefix Docker with `sudo -n` when
+that was the qualified choice):
+
+```sh
+failedRoot=/absolute/path/to/the/retained/root
+cat "$failedRoot/evidence/build-attempt.json"
+/usr/bin/docker buildx history ls --no-trunc --format json
+buildRef=the-exact-owned-build-record
+/usr/bin/docker buildx history inspect "$buildRef" --format json
+```
+
+Match that record to the retained root's `context` directory, Dockerfile and
+the generated tag in `build-attempt.json`, using the retained build output when
+available. Do not select another job's record. Require a terminal build status
+and completion time; a running issuer/build or an ambiguous/missing record
+remains unresolved. Do not start another build, stop another job, prune Docker
+storage or infer failure merely from a disconnected CLI. If this builder cannot
+provide the matching terminal record, keep the attempt unresolved for its owner.
+
+For a terminal record, inspect only the exact retained tag:
+
+```sh
+tag=the-exact-tag-from-build-attempt.json
+/usr/bin/docker image inspect "$tag" --format '{{.Id}} {{index .Config.Labels "agent-teams.title-native-source"}}'
+```
+
+A usable result must have an immutable image ID and the source label equal to
+the attempt's `sourceDigest`. Record that ID and the terminal build observation
+alongside the original evidence without overwriting it. Reuse that result by
+running the complete qualification in a new, nonexistent sibling root:
+
+```sh
+imageId=sha256:the-exact-inspected-image-id
+freshRoot="${failedRoot}-reconciled-$(date +%s)"
+EF_TITLE_RUNTIME_IMAGE="$imageId" EF_TITLE_RUNTIME_ROOT="$freshRoot" pnpm qualification:title-runtime:check
+```
+
+The command checks the image label against the current source closure again;
+it never pulls or accepts a mutable tag as runtime identity. This reruns the
+campaign, not an unfinished phase inside the failed root. If the terminal build
+failed and the exact tag is absent on a healthy daemon, retain that failed/no
+result observation before using a new root without `EF_TITLE_RUNTIME_IMAGE`.
+Transport failure, a mismatched label or an uncertain build is not permission to
+retry. Preserve the original failed root and any caller cleanup obligations.
+
 ## Author contract
 
 Profile `extism-title-rule-test-v1`; module target `wasm32/extism-v1`.
