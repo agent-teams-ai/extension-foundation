@@ -153,18 +153,49 @@ were cancelled and supply no successful qualification. Those observations
 remain distinct from the corrected source-checker result.
 
 The manual Source 29 campaign on exact
-`8abbbbbfb5ae85d48536c81c38747980926ff5f0` remains running independently at
-this checkpoint; no complete manual pass has been observed. Separately, its
+`8abbbbbfb5ae85d48536c81c38747980926ff5f0` was still running at the preceding
+ledger checkpoint; a complete manual pass had not yet been observed. Its separate
 [authenticated producer 50671308039](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50671308039),
 job `156355775167`, failed planner Chromium qualification with
 `portable-core-root-changed` at `browser.ts:41`. The old four-export Core root
-whitelist omitted the new `isContributionOperation` export. Core is correcting
-that exact test oracle; no SDK change is claimed for this correction.
+whitelist omitted the new `isContributionOperation` export. The subsequent
+exact test-oracle correction is recorded below; it does not change SDK bytes.
 
 The failed producer is not a passed authenticated qualification, and the
-independent running manual main flow cannot substitute for it. Final candidate
+independent manual main flow cannot substitute for it. Final candidate
 lineage and current PR checks must establish each actual outcome; focused
 checks and source commits are not substitutes.
+
+### Manual Source 29 completion and Source 30 delivery gates
+
+The manual Source 29 campaign on exact
+`8abbbbbfb5ae85d48536c81c38747980926ff5f0` subsequently completed with exit
+zero in 430,127.440387 ms. Independent Host audit gave GO to the stage-scoped
+mapping of all 38 criteria and the new Round 2 controls, including modeled
+conditions, receiver checks, refusal codes, external lifecycle and actual
+author-session controls for findings 82/86. These actual observations are
+separate from the earlier `515dd29` policy-port rehearsal.
+
+The shared title-chain driver aggregate is 121 native calls, including 64
+owner-control calls (16 journey plus 48 race controls). Separate authoring,
+history and cleanup drivers are excluded from that aggregate. Planner P1–P8,
+package qualification and signed Wasm-assets capture retain their separate
+receipts; the manual main campaign does not claim to rerun those suites.
+
+Browser oracle correction `7e09fdc08e75f70c58cfd02d6d958e19beb9de77` passed
+actual packed Chromium 158.0.8127.88 qualification, with two observed Worker
+closures and unchanged SDK archives. Receipt prefix `a06fdc49` and CMS/Root
+review GO bind this focused correction. The failed Source 29 producer remains
+a failed historical observation, not a passed CI run.
+
+Root subsequently recorded resolution of the 17 remaining reviewed Round 2
+threads: 63, 64, 65, 67, 69, 72, 73, 74, 75, 76, 80, 88, 89, 90, 92, 94 and 95.
+That review operation does not establish fresh final review state or admission.
+The separate [Source 30 authenticated producer 50672081476](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50672081476)
+is still running at this checkpoint; no future CI success is claimed. Final
+review state, current PR checks, exact candidate lineage and delivery gates
+remain required. No GitHub comment, resolution, push or publication is performed
+by this ledger update.
 
 ### Companion clarification for the historical Source 25 CI index
 
