@@ -104,7 +104,7 @@ test("author metadata reads use only guarded prototypes, unknown data and inert 
     'const descriptor = Object.getOwnPropertyDescriptor(input, "id"); const id: unknown = descriptor.value; if (typeof id !== "string") throw new Error("id");',
     'import { snapshotMetadata } from "./inert-metadata.ts"; const captured = snapshotMetadata(value); const row = captured[0];',
     'import { snapshotMetadata } from "./inert-metadata.ts"; const descriptor = Object.getOwnPropertyDescriptor(input, "payload"); const data: unknown = descriptor.value; const captured = snapshotMetadata([{ payload: data }]);',
-  ]) assert.deepEqual(analyzeSource("author.ts", source).errors, [], source);
+  ]) assert.deepEqual(analyzeSource("packages/core/src/features/contributions/author.ts", source).errors, [], source);
 });
 
 test("author metadata recognition does not admit prototype or indexed dispatch", () => {
@@ -150,5 +150,17 @@ test("author metadata recognition does not admit prototype or indexed dispatch",
     'import { snapshotMetadata } from "./inert-metadata.ts"; function read(snapshotMetadata: Function) { const captured = snapshotMetadata(value); return captured[0]; }',
     'import { snapshotMetadata } from "./inert-metadata.ts"; let captured = snapshotMetadata(value); captured = operations; captured[0]();',
     'import { snapshotMetadata } from "./inert-metadata.ts"; const captured = snapshotMetadata(value); function read(captured: unknown[]) { return captured[0]; }',
-  ]) assert.notEqual(analyzeSource("author.ts", source).errors.length, 0, source);
+  ]) assert.notEqual(analyzeSource("packages/core/src/features/contributions/author.ts", source).errors.length, 0, source);
+});
+
+test("inert helper exemptions require the canonical source graph target", () => {
+  const snapshot = 'import { snapshotMetadata } from "./inert-metadata.ts"; const captured = snapshotMetadata(value); const row = captured[0];';
+  const predicate = 'import { validId } from "./identity.ts"; const descriptor = Object.getOwnPropertyDescriptor(input, "id"); const id: unknown = descriptor.value; validId(id);';
+  for (const filename of ["author.ts", "packages/core/src/features/other/author.ts", "packages/other/src/features/contributions/author.ts"]) {
+    assert.notEqual(analyzeSource(filename, snapshot).errors.length, 0);
+    assert.notEqual(analyzeSource(filename, predicate).errors.length, 0);
+  }
+  for (const source of [snapshot, snapshot.replace("./inert-metadata.ts", "./inert-metadata.js"), predicate]) {
+    assert.deepEqual(analyzeSource("packages/core/src/features/contributions/author.ts", source).errors, []);
+  }
 });

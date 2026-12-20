@@ -1,4 +1,5 @@
 import { parseSync } from "oxc-parser";
+import { posix } from "node:path";
 
 const FORBIDDEN_RUNTIME_IDENTIFIERS = new Map([
   ["eval", "eval-based module loading"],
@@ -114,7 +115,7 @@ function assignedInspectionResult({ node, parent }) {
 // Known result calls and local alias escapes remain forbidden; this bounded
 // structural check does not claim interprocedural taint or hostile-code containment.
 // Reuse the existing parsed tree and walker instead of introducing a classifier.
-function inertInspectionNodes(program) {
+function inertInspectionNodes(program, filename) {
   const candidates = [];
   const parents = new Map();
   const unavailableGlobals = new Set();
@@ -154,9 +155,21 @@ function inertInspectionNodes(program) {
   });
   // Only the established inert copier's immutable local result supports a
   // numeric literal read. The import cannot be shadowed, aliased or reassigned.
+  // Its existing snapshotMetadata contract requires trusted decoded data and
+  // excludes candidate-created Proxy objects. This static recognition proves
+  // neither runtime input provenance nor hostile-code containment.
+  // The source graph supplies a repository-relative path. Resolve the edge,
+  // rather than granting meaning to a helper basename in an unrelated feature.
+  const importsCanonicalHelper = (statement, helper) => {
+    if (statement.type !== "ImportDeclaration" || statement.importKind === "type" ||
+        typeof statement.source?.value !== "string" || !statement.source.value.startsWith(".")) return false;
+    const target = posix.normalize(posix.join(posix.dirname(filename.replaceAll("\\", "/")), statement.source.value));
+    const typed = target.endsWith(".js") ? target.slice(0, -3) + ".ts" : target;
+    return typed === `packages/core/src/features/contributions/${helper}.ts`;
+  };
   const snapshotImports = new Set();
   for (const statement of program.body) {
-    if (statement.type !== "ImportDeclaration" || statement.source?.value !== "./inert-metadata.ts") continue;
+    if (!importsCanonicalHelper(statement, "inert-metadata")) continue;
     for (const specifier of statement.specifiers ?? []) {
       if (specifier.type === "ImportSpecifier" && specifier.imported?.name === "snapshotMetadata" && specifier.importKind !== "type") {
         snapshotImports.add(specifier.local.name);
@@ -241,9 +254,9 @@ function inertInspectionNodes(program) {
   }
   const dataPredicates = new Set();
   for (const statement of program.body) {
-    if (statement.type !== "ImportDeclaration" || statement.source?.value !== "./identity.ts") continue;
+    if (!importsCanonicalHelper(statement, "identity")) continue;
     for (const specifier of statement.specifiers ?? []) {
-      if (specifier.type === "ImportSpecifier" && ["validId", "validRevision"].includes(specifier.imported?.name)) {
+      if (specifier.type === "ImportSpecifier" && specifier.importKind !== "type" && ["validId", "validRevision"].includes(specifier.imported?.name)) {
         dataPredicates.add(specifier.local.name);
       }
     }
@@ -1211,7 +1224,7 @@ export function analyzeSource(filename, source) {
   const runtimeExportNames = [
     ...new Set(runtimeExportBindings.map((binding) => binding.exportedName)),
   ];
-  const inertInspections = inertInspectionNodes(result.program);
+  const inertInspections = inertInspectionNodes(result.program, filename);
   const dynamicModuleImports = [];
   walk(result.program, (node, parent) => {
     if (node.type === "ImportExpression") {
