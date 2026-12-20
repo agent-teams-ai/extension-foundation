@@ -1142,3 +1142,38 @@ moves from `d7cf0649…` to `483f7dd9…`. The resulting source digest is
 This changed inventory requires fresh Source 26 producer and collector evidence
 and normal admission. This correction checkpoint records no Source 26 CI
 completion; the earlier Source 25 indexes and their hash-bound bytes are preserved.
+
+## Authenticated Source 26 CI snapshot
+
+[Run 50664933253, attempt 1](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50664933253/attempts/1)
+succeeded on exact source `0f51ff507e4efdd5180c874a6b2985b850791dd0`.
+Producer `156335841796` and collector `156343058411` both completed successfully.
+The [Source 26 CI index](evidence/title-test-source26-ci-20261220.index.json)
+and [small archive](evidence/title-test-source26-ci-20261220.tar.gz) retain the
+five actual provider API responses, five original proof logs, collector log,
+actual native receipt and both signed Wasm reports. The established collector
+reproduces all five actual rows, bound to the 485-input digest `6d02a9b1…` and
+workflow `9e89a613…`. Original provider bytes remain unchanged.
+
+All five downloaded SDK archives compare byte-for-byte equal with the Source
+25 CI archives. The test-only correction leaves SDK, Host and native
+implementation sources unchanged. No new manual VM campaign was launched.
+Node 26 and Node 24 again used the same CI archive set, including planner
+`08570ee0…`; the manual planner `969bf987…` remains a separate qualified build.
+
+This job's actual Title runtime image is
+`sha256:f7f43ca77597c3bb66981740eb150dd79f59302137741f1ef666df2f780eb85b`.
+Its receipt has SHA-256
+`e947eb3da3a97e9c1d880f999cad82de1db82d6474994578d4065bf6bf403c7b`.
+Thirteen native and two harness bindings match immutable Source 26 Git blobs.
+Its source digest remains `ab58771d…` and adapter `7c5f6d7a…`; each CI job keeps
+its own image and receipt identities. Title RUN remains Node 26 evidence.
+Both signed Wasm reports bind the final Node artifact archive `f37d0a3c…`, the
+356-byte module identity, two detached assets and empty staging.
+
+This successful Source 26 snapshot remains historical evidence for its exact
+source. Subsequent review changes require fresh qualification of their final
+closed inventory. No application of the Source 26 admission candidate or
+completion of normal online admission and final PR checks is asserted here.
+Earlier Source 25 runtime observations and both retained Source 26 checkpoints
+remain separate, without rewriting their original bytes.
