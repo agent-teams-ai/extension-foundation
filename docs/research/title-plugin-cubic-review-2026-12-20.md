@@ -12,7 +12,7 @@ summary: Disposition of 62 review findings with source checkpoints, scoped guara
 
 ## Dispositions
 
-Fresh joined verification remains pending; source fixes do not establish final E2E, CI or publication. Numbers follow the original 62-finding order on [PR #113](https://github.com/agent-teams-ai/extension-foundation/pull/113). The final column summarizes the reviewed failure, not the fixed behavior. Fixed records a committed owner disposition; pending evidence rows await their frozen checkpoint. Scoped findings retain the narrower guarantees below.
+Fresh joined verification remains pending; source fixes do not establish final E2E, CI or publication. Numbers follow the original 62-finding order on [PR #113](https://github.com/agent-teams-ai/extension-foundation/pull/113). The final column summarizes the reviewed failure, not the fixed behavior. Fixed records a committed owner disposition; the seven historical evidence findings are now frozen at `0f03970`. Scoped findings retain the narrower guarantees below.
 
 | Finding / thread | Reviewed source | Reviewed issue / disposition |
 | --- | --- | --- |
@@ -22,17 +22,17 @@ Fresh joined verification remains pending; source fixes do not establish final E
 | 4 / `PRRT_kwDOT3iDsc7GtG_b` | [fixtures/composed-review-consumer/qualification/title-installation-removal.ts](../../fixtures/composed-review-consumer/qualification/title-installation-removal.ts) | Fixed — `a486d7a`. A partial installation leaves files without a record or removal obligation, making the directory uninspectable and unrecoverable while retries hit `EEXIST`. |
 | 5 / `PRRT_kwDOT3iDsc7GtG_e` | [tests/fixtures/packaged-artifact/title-authoring-session.ts](../../tests/fixtures/packaged-artifact/title-authoring-session.ts) | Fixed — `30c9114`. This DTO advertises `"unknown"` as a valid result, but the installed boundary validator rejects that status and discards the producer’s allowlisted unknown-publication facts. |
 | 6 / `PRRT_kwDOT3iDsc7GtG_g` | [tests/title-runtime-memory-evidence.test.ts](../../tests/title-runtime-memory-evidence.test.ts) | Fixed — `d2f273b`. This regression test is not included in any checked test command, so changes to `requireContainerOom` can break without this test running. |
-| 7 / `PRRT_kwDOT3iDsc7GtG_i` | [docs/research/evidence/title-test-campaign-snapshot19-20261220.index.json](../../docs/research/evidence/title-test-campaign-snapshot19-20261220.index.json) | Pending evidence freeze — planner consumers. This index references a source log that is not included in the repository or snapshot archive, so its SHA-256 and selected lines cannot be verified; lines 49–56 are absent even from the bundled 42-line summary. |
+| 7 / `PRRT_kwDOT3iDsc7GtG_i` | [docs/research/evidence/title-test-campaign-snapshot19-20261220.index.json](../../docs/research/evidence/title-test-campaign-snapshot19-20261220.index.json) | Fixed — `0f03970`. This index references a source log that is not included in the repository or snapshot archive, so its SHA-256 and selected lines cannot be verified; lines 49–56 are absent even from the bundled 42-line summary. |
 | 8 / `PRRT_kwDOT3iDsc7GtG_k` | [tests/fixtures/packaged-artifact/project-kit-profile.ts](../../tests/fixtures/packaged-artifact/project-kit-profile.ts) | Fixed — `1af0234`. This widening allows `ProjectKitEvidence` to compile with a project profile paired with the title LMU version, or vice versa. |
 | 9 / `PRRT_kwDOT3iDsc7GtG_n` | [tests/qualification/artifact/title-panel-qualification.ts](../../tests/qualification/artifact/title-panel-qualification.ts) | Fixed — `280f91a / 3cd7e0d`. Concurrent snapshots can overwrite a newer authority with an older read, causing later clicks to use a retired generation after an update. |
 | 10 / `PRRT_kwDOT3iDsc7GtG_q` | [fixtures/composed-review-consumer/chain-wasm-consumer.ts](../../fixtures/composed-review-consumer/chain-wasm-consumer.ts) | Fixed — `99e380c`. The returned selection retains caller-owned `basis.installation` and `basis.configuration` references. |
 | 11 / `PRRT_kwDOT3iDsc7GtG_t` | [tests/qualification/artifact/authoring-actions.ts](../../tests/qualification/artifact/authoring-actions.ts) | Fixed — `30c9114`. This accepts metadata with omitted optional contributions, so `check` reports success while the subsequent TEST preparation rejects the same declaration as invalid metadata. |
-| 12 / `PRRT_kwDOT3iDsc7GtG_z` | [docs/research/evidence/adr23-local-correction-20261220.json](../../docs/research/evidence/adr23-local-correction-20261220.json) | Pending evidence freeze — planner consumers. `candidate.path` names the corrected ADR while `candidate.sha256` and `candidate.immutableDigest` describe the withdrawn, uncommitted version. |
+| 12 / `PRRT_kwDOT3iDsc7GtG_z` | [docs/research/evidence/adr23-local-correction-20261220.json](../../docs/research/evidence/adr23-local-correction-20261220.json) | Fixed — `0f03970`. `candidate.path` names the corrected ADR while `candidate.sha256` and `candidate.immutableDigest` describe the withdrawn, uncommitted version. |
 | 13 / `PRRT_kwDOT3iDsc7GtG_-` | [fixtures/composed-review-consumer/title-host-lifecycle.ts](../../fixtures/composed-review-consumer/title-host-lifecycle.ts) | Fixed — `9492adb`. The serving-unavailable behavior is fabricated by this qualification helper instead of coming from the actual Host or serving port state, so the campaign does not verify that a committed B failure disables subsequent B commands before reads. |
 | 14 / `PRRT_kwDOT3iDsc7GtHAF` | [architecture/title-test-consumer-profile.json](../../architecture/title-test-consumer-profile.json) | Fixed — `2d48c4d`. The declared CMS enforcement command depends on `tsconfig.title-cms.json`, but this profile does not bind that file. |
-| 15 / `PRRT_kwDOT3iDsc7GtHAH` | [docs/research/evidence/title-cms-snapshot2-20261220.json](../../docs/research/evidence/title-cms-snapshot2-20261220.json) | Pending evidence freeze — planner consumers. This manifest references an untracked source archive that is not retained in the repository, so the recorded source digests cannot be independently verified or used to reproduce the claimed CMS snapshot. |
+| 15 / `PRRT_kwDOT3iDsc7GtHAH` | [docs/research/evidence/title-cms-snapshot2-20261220.json](../../docs/research/evidence/title-cms-snapshot2-20261220.json) | Fixed — `0f03970`. This manifest references an untracked source archive that is not retained in the repository, so the recorded source digests cannot be independently verified or used to reproduce the claimed CMS snapshot. |
 | 16 / `PRRT_kwDOT3iDsc7GtHAJ` | [packages/artifact-planner/src/features/artifact-planning/planner.ts](../../packages/artifact-planner/src/features/artifact-planning/planner.ts) | Fixed — `8170646`. The binding diff treats installation and removal as rebinding. |
-| 17 / `PRRT_kwDOT3iDsc7GtHAN` | [docs/research/evidence/title-test-controls-snapshot15-20261220.manifest.json](../../docs/research/evidence/title-test-controls-snapshot15-20261220.manifest.json) | Pending evidence freeze — planner consumers. This source manifest cannot be independently verified from the committed evidence: its hashes describe 13 historical file versions that are no longer present, while the three exact patch/archive inputs are not retained. |
+| 17 / `PRRT_kwDOT3iDsc7GtHAN` | [docs/research/evidence/title-test-controls-snapshot15-20261220.manifest.json](../../docs/research/evidence/title-test-controls-snapshot15-20261220.manifest.json) | Fixed — `0f03970`. This source manifest cannot be independently verified from the committed evidence: its hashes describe 13 historical file versions that are no longer present, while the three exact patch/archive inputs are not retained. |
 | 18 / `PRRT_kwDOT3iDsc7GtHAP` | [fixtures/composed-review-consumer/chain-consumer.ts](../../fixtures/composed-review-consumer/chain-consumer.ts) | Fixed — `99e380c`. These decoders silently replace malformed UTF-8, so a signed artifact can be admitted with release or contribution metadata different from its captured bytes. |
 | 19 / `PRRT_kwDOT3iDsc7GtHAR` | [fixtures/composed-review-consumer/title-authoring-session.ts](../../fixtures/composed-review-consumer/title-authoring-session.ts) | Fixed — `30c9114`. Fatal UTF-8 decode failures are returned as `unknown-outcome`, even though no publication or update effect was attempted. |
 | 20 / `PRRT_kwDOT3iDsc7GtHAS` | [fixtures/composed-review-consumer/qualification/title-provider-removal.ts](../../fixtures/composed-review-consumer/qualification/title-provider-removal.ts) | Fixed — `a486d7a`. Disabling the required owner does not close its live runtime, so the removed provider's old generation remains owned until the whole scenario finishes. |
@@ -47,7 +47,7 @@ Fresh joined verification remains pending; source fixes do not establish final E
 | 29 / `PRRT_kwDOT3iDsc7GtHAu` | [architecture/checks/plugin-qualification/input-map.ts](../../architecture/checks/plugin-qualification/input-map.ts) | Fixed — `599a427`. `title-runtime-memory-evidence.ts` is a direct input to the maintained native campaign, but it is missing from `titleNativeFiles`; changes to it therefore run the registry and desktop profiles unnecessarily. |
 | 30 / `PRRT_kwDOT3iDsc7GtHAw` | [tests/qualification/artifact/author-host.ts](../../tests/qualification/artifact/author-host.ts) | Fixed — `53d3f55`. Pass the live `registry` to both new title publication paths instead of the signed `base` fixture. |
 | 31 / `PRRT_kwDOT3iDsc7GtHAz` | [fixtures/composed-review-consumer/title-authoring-session.ts](../../fixtures/composed-review-consumer/title-authoring-session.ts) | Fixed — `30c9114`. A stale snapshot during publication permanently poisons this session because `candidate` retains its rejected promise. |
-| 32 / `PRRT_kwDOT3iDsc7GtHA0` | [docs/research/evidence/title-test-campaign-snapshot13-20261220.manifest.json](../../docs/research/evidence/title-test-campaign-snapshot13-20261220.manifest.json) | Pending evidence freeze — planner consumers. This manifest records hashes for source artifacts that are not retained in the repository, while its base commit is not part of the PR history. |
+| 32 / `PRRT_kwDOT3iDsc7GtHA0` | [docs/research/evidence/title-test-campaign-snapshot13-20261220.manifest.json](../../docs/research/evidence/title-test-campaign-snapshot13-20261220.manifest.json) | Fixed — `0f03970`. This manifest records hashes for source artifacts that are not retained in the repository, while its base commit is not part of the PR history. |
 | 33 / `PRRT_kwDOT3iDsc7GtHA1` | [fixtures/composed-review-consumer/title-panel.ts](../../fixtures/composed-review-consumer/title-panel.ts) | Fixed — `280f91a`. The panel rejects valid `TitleOutcome` remarks longer than 1,280 characters. |
 | 34 / `PRRT_kwDOT3iDsc7GtHA2` | [fixtures/composed-review-consumer/qualification/title-installation-removal.ts](../../fixtures/composed-review-consumer/qualification/title-installation-removal.ts) | Scoped — `a486d7a`: trusted private root and serialized writers; no arbitrary same-UID atomic unlink guarantee. The identity-bound check is not atomic with `unlink`, so a concurrent writer can replace the path after validation and recovery can delete the replacement. |
 | 35 / `PRRT_kwDOT3iDsc7GtHA3` | [packages/artifact-planner/test/features/artifact-planning/public-profile.test.ts](../../packages/artifact-planner/test/features/artifact-planning/public-profile.test.ts) | Fixed — `8170646`. This fixture replacement removes coverage for rejecting the legacy `extensions` manifest shape. |
@@ -59,7 +59,7 @@ Fresh joined verification remains pending; source fixes do not establish final E
 | 41 / `PRRT_kwDOT3iDsc7GtHBO` | [docs/architecture/plugin-delivery-plan.md](../../docs/architecture/plugin-delivery-plan.md) | Fixed — `04f729e`. This ledger marks cold restart and joined publication/recovery as outstanding, but the linked Source 19 verification record reports those controls passed. |
 | 42 / `PRRT_kwDOT3iDsc7GtHBP` | [fixtures/composed-review-consumer/project-host.ts](../../fixtures/composed-review-consumer/project-host.ts) | Fixed — `1af0234`. `readProjectCleanupReport` duplicates cleanup debts when a generation appears in both the runtime generation list and an attempt lifetime. |
 | 43 / `PRRT_kwDOT3iDsc7GtHBQ` | [fixtures/composed-review-consumer/qualification/title-authoring-driver.ts](../../fixtures/composed-review-consumer/qualification/title-authoring-driver.ts) | Fixed — `280f91a / 3cd7e0d`. This request reader corrupts valid UTF-8 when a multibyte character spans two HTTP chunks. |
-| 44 / `PRRT_kwDOT3iDsc7GtHBT` | [docs/research/evidence/title-template-candidate13-20261220.receipt.json](../../docs/research/evidence/title-template-candidate13-20261220.receipt.json) | Pending evidence freeze — planner consumers. This receipt does not bind the recorded command exits to the candidate that was tested: the input snapshots and source changes have no retained bytes or content digests. |
+| 44 / `PRRT_kwDOT3iDsc7GtHBT` | [docs/research/evidence/title-template-candidate13-20261220.receipt.json](../../docs/research/evidence/title-template-candidate13-20261220.receipt.json) | Fixed — `0f03970`. This receipt does not bind the recorded command exits to the candidate that was tested: the input snapshots and source changes have no retained bytes or content digests. |
 | 45 / `PRRT_kwDOT3iDsc7GtHBU` | [fixtures/composed-review-consumer/qualification/title-history.ts](../../fixtures/composed-review-consumer/qualification/title-history.ts) | Fixed — `1af0234`. A lock-descriptor/setup failure leaks the PostgreSQL store because it occurs before the `try/finally` that closes it. |
 | 46 / `PRRT_kwDOT3iDsc7GtHBW` | [fixtures/composed-review-consumer/title-host-journey.ts](../../fixtures/composed-review-consumer/title-host-journey.ts) | Fixed — `9492adb`. This assertion does not prove that owner settings survive the configuration changes above because `settings` is an immutable local snapshot disconnected from `desired` and every port. |
 | 47 / `PRRT_kwDOT3iDsc7GtHBX` | [fixtures/composed-review-consumer/title-host-journey.ts](../../fixtures/composed-review-consumer/title-host-journey.ts) | Fixed — `9492adb`. `hidden` never reaches a host or owner callback, so this toggle cannot exercise visibility behavior; the consent assertion is therefore tautological. |
@@ -77,16 +77,19 @@ Fresh joined verification remains pending; source fixes do not establish final E
 | 59 / `PRRT_kwDOT3iDsc7GtHB2` | [fixtures/composed-review-consumer/qualification/title-provider-removal.ts](../../fixtures/composed-review-consumer/qualification/title-provider-removal.ts) | Fixed — `a486d7a`. The neighbor preservation assertion is vacuous because the neighbor runs outside both LMU hosts. |
 | 60 / `PRRT_kwDOT3iDsc7Gtp7P` | [.github/workflows/package-conformance.yml](../../.github/workflows/package-conformance.yml) | Fixed — `d2f273b`. This receipt opt-in makes `packed.qualification.ts` retain failed title-chain inputs and cleanup journals, but the workflow never uploads that directory. |
 | 61 / `PRRT_kwDOT3iDsc7Gtp7U` | [tests/qualification/title-runtime.ts](../../tests/qualification/title-runtime.ts) | Scoped — `d2f273b`: fixed compiler/OS controls; canonical adapter separately tested in the same campaign. `specimen` adds a second Docker lifecycle implementation instead of using the canonical adapter path. |
-| 62 / `PRRT_kwDOT3iDsc7Gtp7W` | [docs/research/evidence/title-runtime-v2-ci-failure-20261220.summary.json](../../docs/research/evidence/title-runtime-v2-ci-failure-20261220.summary.json) | Pending evidence freeze — planner consumers. `watchSha256` is not independently verifiable because the hashed watcher output is neither retained nor referenced. |
+| 62 / `PRRT_kwDOT3iDsc7Gtp7W` | [docs/research/evidence/title-runtime-v2-ci-failure-20261220.summary.json](../../docs/research/evidence/title-runtime-v2-ci-failure-20261220.summary.json) | Fixed — `0f03970`. `watchSha256` is not independently verifiable because the hashed watcher output is neither retained nor referenced. |
 
 ## Focused evidence and scoped guarantees
 
 These are owning-lane observations at their listed checkpoints, not a final
 joined rerun. Source 21 at `30c9114` passed package builds, tooling and
 qualification typing, then failed CMS compilation on an unresolved LMU import
-in the shared-parent provider composition. No Source 21 E2E ran. That original
-failure remains retained; the consumer-owned port correction and a fresh
-Source 22 joined snapshot remain pending.
+in the shared-parent provider composition. No Source 21 E2E ran. The narrow
+consumer-owned port correction is `6854fe6`, with no compiler configuration
+change. Source 22 passed both CMS probes, then failed source dependencies on
+the old HTTP test runtime cycle. The HTTP test move into the composed fixture
+keeps the same CI/type coverage and has Root review GO; fresh Source 23 joined
+verification remains pending. Both original failures remain retained.
 
 - Classifier `facffe7`: independent review GO; 48 classifier cases and one parser control passed.
 - Core/planner `8170646`: 19 focused tests, strict TypeScript 7.0.2 and 89 real Wasm cases. Owner receipt SHA-256 `eb05676575bc03adf47ce42af573fcb88df6ca792a5b009a337d2c4dd85198d4`.
@@ -97,18 +100,29 @@ Source 22 joined snapshot remain pending.
 - Native selection `599a427`: the red control selected three profiles before the fix; two focused selection/shared-boundary tests passed afterwards.
 - Author `30c9114`: four focused portable controls passed; actual session controls are part of the fresh joined verification. Trusted CLI/archive provenance anchors the runtime pin; this is not a general OS sandbox claim.
 - API `9e666eb`: independent Core review GO and actual signed installed Wasm-assets capture evidence; final joined verification remains pending.
+- Historical retention `0f03970`: independent Host review GO; 25 archive
+  members, four Git bundles and 2,421 reconstructed source files replayed, with
+  all seven originals unchanged. The [retention index](evidence/title-historical-source-retention-20261220.index.json)
+  SHA-256 is `fbcaa558bde91a2a819edbf52887d6e38c3446a77a1131941b2cf01b8ff61a26`;
+  its [bounded source archive](evidence/title-historical-source-retention-20261220.tar.gz)
+  SHA-256 is `5ca370352f70d0c88e8016b074dba8f05569c35f16bd89811c886a133ffb7781`.
+  Findings 7/12 correct pointers, 15/17 retain exact Source 2/15 inputs, 32
+  retains exact Source 13 inputs while rejecting the ancestry premise, 44
+  retains template input/provenance bytes, 57 member identities and six exits,
+  and 62 retains the exact hashed watcher prefix. Archival validation does not
+  rerun or upgrade the historical campaigns.
 - Docs `04f729e`: lint and spelling passed; full `docs:protocol:check` completed with nine passing tests. Finding 53 is addressed by the current migration guide's contextual navigation note; bound historical TXT bytes are unchanged.
 
 For finding 32, ancestry verification rejects the non-ancestor-base premise;
-the missing retained-input part is valid. The evidence owner is retaining those
+the missing retained-input part is valid. The evidence owner retained those
 exact historical inputs rather than changing their hashes to current source.
-Pending evidence rows are not declared fixed before that checkpoint is frozen.
+The retained evidence checkpoint is now frozen at `0f03970`; no final joined
+execution is inferred from archival verification.
 
 ## Remaining joined verification
 
-Freeze the outstanding evidence checkpoint and retain exact source/archive
-identities, then execute the next joined native, signed, PostgreSQL, browser,
-author and installed-consumer verification and exact CI. A Source 19 pass,
+Retain the frozen source/archive identities, then execute fresh Source 23
+native, signed, PostgreSQL, browser, author and installed-consumer verification and exact CI. A Source 19 pass,
 focused owner receipt or reviewed patch cannot close that combined gate.
 No npm publication, stable SPI or production Host adoption is claimed. Revisit
 affected results when their bytes change. No historical hash or snapshot is
