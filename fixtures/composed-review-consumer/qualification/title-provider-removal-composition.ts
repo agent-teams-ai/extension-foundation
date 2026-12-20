@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { defineContract, declareModule, implement, input, type CapabilitiesOf, type Assembly, type SuccessfulComposition } from "@get-modular/assembly";
-import type { UpdateRuntime } from "live-module-updates";
 import { optional, required } from "@get-modular/core";
 import { checkNamespaces, checkWiring, type WiringOracle } from "@get-modular/conformance";
 export interface Provider { readonly check: (title: string, signal: AbortSignal) => Promise<string> }
 export interface Generation { readonly allowed: () => boolean; readonly read: () => void; readonly native: Provider["check"] }
 export interface Neighbor { readonly settings: Readonly<{neighbor:string; revision:string}>; readonly invoke: () => number; readonly recordConstruction: () => void }
-export interface DomainRuntime { readonly invoke: UpdateRuntime<readonly [string, AbortSignal], readonly string[]>["invoke"] }
+export type DomainInvocation = { readonly status: "returned"; readonly value: readonly string[] } | { readonly status: "refused" };
+export interface DomainRuntime { readonly invoke: (title: string, signal: AbortSignal) => Promise<DomainInvocation> }
 export const RequiredRuntime = defineContract<DomainRuntime>()({ id: "provider-removal/required-runtime", revision: 1 });
 export const OptionalRuntime = defineContract<DomainRuntime>()({ id: "provider-removal/optional-runtime", revision: 1 });
 export const Provider = defineContract<Provider>()({ id: "provider-removal/provider", revision: 1 });

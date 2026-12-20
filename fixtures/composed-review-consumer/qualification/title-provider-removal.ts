@@ -6,7 +6,7 @@ import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type
 import { createWasmArtifactVerifier, type VerifiedWasmArtifact } from "@extension-foundation/node-artifact";
 import { matchPointContributions } from "@extension-foundation/core";
 import { assemblyFor } from "@get-modular/assembly";
-import { prepareRequired, prepareOptionalPresent, prepareOptionalAbsent, prepareHost, runInputs, hostInputs, assertProviderRemovalWiring, type ProviderRemovalMap } from "./title-provider-removal-composition.js";
+import { prepareRequired, prepareOptionalPresent, prepareOptionalAbsent, prepareHost, runInputs, hostInputs, assertProviderRemovalWiring, type ProviderRemovalMap, type DomainRuntime } from "./title-provider-removal-composition.js";
 import type { CompatibilityPort, PreparationPort } from "live-module-updates";
 import { titleRulePoint, chainPoints } from "../chain-contract.js";
 import { captureProjectBasis } from "../project-selection.js";
@@ -150,9 +150,13 @@ export async function observeTitleProviderRemoval(input: TitleProviderRemovalInp
   try {
     const requiredRuntime = await requiredHost.start(); starts++;
     const optionalRuntime = await optionalHost.start(); starts++;
+    const domainPort = (runtime: typeof requiredRuntime): DomainRuntime => ({ invoke: async (title, signal) => {
+      const result = await runtime.invoke(title, signal);
+      return result.status === "returned" ? { status: "returned", value: result.value } : { status: "refused" };
+    } });
     const preparedHost = await prepareHost(api); assert.ok(preparedHost.status === "prepared");
     assertProviderRemovalWiring(preparedHost.composition, "neighbor");
-    const parentRun = await preparedHost.prepared.run({ inputs: hostInputs(neighborState, requiredRuntime, optionalRuntime) });
+    const parentRun = await preparedHost.prepared.run({ inputs: hostInputs(neighborState, domainPort(requiredRuntime), domainPort(optionalRuntime)) });
     assert.ok(parentRun.status === "succeeded");
     const neighbor = parentRun.roots.neighbor;
     const parentRoots = parentRun.roots;
