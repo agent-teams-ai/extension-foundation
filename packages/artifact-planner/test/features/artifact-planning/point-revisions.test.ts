@@ -5,11 +5,11 @@ import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type
 
 const oldDigest = `sha256:${"2".repeat(64)}`;
 const newDigest = `sha256:${"3".repeat(64)}`;
-const oldManifest = '{"publisher":"qualification","id":"review/old","version":"1.0.0","target":"node","requires":[],"host":[],"peers":[],"optional":[],"provides":[],"extensions":[{"point":"document/review","revision":1,"operation":"add"}],"permissions":[]}';
-const newManifest = '{"publisher":"qualification","id":"review/new","version":"1.0.0","target":"node","requires":[],"host":[],"peers":[],"optional":[],"provides":[],"extensions":[{"point":"document/review","revision":2,"operation":"replace"}],"permissions":[]}';
+const oldManifest = '{"publisher":"qualification","id":"review/old","version":"1.0.0","target":"node","requires":[],"host":[],"peers":[],"optional":[],"provides":[],"pointOffers":[],"pointRequirements":[{"owner":{"kind":"host"},"dataContract":"review","dataRevision":1,"optional":false,"point":"document/review","revision":1,"operation":"add"}],"permissions":[]}';
+const newManifest = '{"publisher":"qualification","id":"review/new","version":"1.0.0","target":"node","requires":[],"host":[],"peers":[],"optional":[],"provides":[],"pointOffers":[],"pointRequirements":[{"owner":{"kind":"host"},"dataContract":"review","dataRevision":1,"optional":false,"point":"document/review","revision":2,"operation":"replace"}],"permissions":[]}';
 const points: PlannerInput["points"] = [
-  { id: "document/review", revision: 2, operations: ["replace"] },
-  { id: "document/review", revision: 1, operations: ["add"] },
+  { id: "document/review", revision: 2, dataContract: "review", dataRevision: 1, operations: ["replace"] },
+  { id: "document/review", revision: 1, dataContract: "review", dataRevision: 1, operations: ["add"] },
 ];
 
 function input(): PlannerInput {
@@ -50,9 +50,9 @@ test("real WASM plans independently declared point revisions without changing ei
 test("a listed operation at another point revision cannot make the required release eligible", async () => {
   const runtime = await planner();
   for (const offered of [
-    [{ id: "document/review", revision: 1, operations: ["replace"] },
-      { id: "document/review", revision: 2, operations: ["add"] }],
-    [{ id: "document/review", revision: 3, operations: ["add", "replace"] }],
+    [{ id: "document/review", revision: 1, dataContract: "review", dataRevision: 1, operations: ["replace"] },
+      { id: "document/review", revision: 2, dataContract: "review", dataRevision: 1, operations: ["add"] }],
+    [{ id: "document/review", revision: 3, dataContract: "review", dataRevision: 1, operations: ["add", "replace"] }],
   ]) {
     const result = runtime.plan({ ...input(), points: offered });
     ok(result.status === "refused");
@@ -66,7 +66,7 @@ test("a listed operation at another point revision cannot make the required rele
 test("duplicate exact point identities refuse even when their operations differ", async () => {
   const runtime = await planner();
   for (const operations of [["add"], ["replace"]]) {
-    deepEqual(runtime.plan({ ...input(), points: [...points, { id: "document/review", revision: 1, operations }] }),
+    deepEqual(runtime.plan({ ...input(), points: [...points, { id: "document/review", revision: 1, dataContract: "review", dataRevision: 1, operations }] }),
       { status: "refused", reason: "ambiguous-provider", details: ["extension point"], turns: 0 });
   }
 });
@@ -74,7 +74,7 @@ test("duplicate exact point identities refuse even when their operations differ"
 test("Host point revisions must be positive safe integers", async () => {
   const runtime = await planner();
   for (const revision of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN, Number.POSITIVE_INFINITY]) {
-    deepEqual(runtime.plan({ ...input(), points: [{ id: "document/review", revision, operations: ["add"] }] }),
+    deepEqual(runtime.plan({ ...input(), points: [{ id: "document/review", revision, dataContract: "review", dataRevision: 1, operations: ["add"] }] }),
       { status: "refused", reason: "invalid-point-revision", details: ["document/review"], turns: 0 });
   }
 });

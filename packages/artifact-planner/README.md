@@ -65,7 +65,7 @@ changes. A prior lock also carries its exact policy identity. Unknown input or
 prior policy refuses with `unsupported-policy` before invoking the solver;
 there is no guessed schema migration.
 
-The supported policy is `extension.artifact-planning/v2`. It binds one version
+The supported policy is `extension.artifact-planning/v3`. It binds one version
 per plugin identity/target/scope, the exact locked PubGrub revision, SemVer 7.8.5
 and the adapter semantics into the canonical result. A successful result has
 frozen exact publisher/id/version/target/digest entries, explicit optional
@@ -103,19 +103,11 @@ Changing or removing a peer mapping against a prior lock uses the existing
 Required peer dependencies retain their separate explicit-root rule; an
 optional route may refer to an already selected transitive dependency.
 
-### Moving from the previous private policy
+### Retained optional routing
 
-Policy v1 preferred any matching Host inventory entry before inspecting the
-explicit peer map and represented both source kinds with one string. Policy
-v2 deliberately changes that behavior and the provider output above. Its
-canonical adapter is `extension-artifact-planner-v2`. The Rust solver ABI,
-release manifest, SemVer pin and capability versions are unchanged.
-
-Both a v1 input and a v1 prior lock refuse with `unsupported-policy` before
-solving. Build a new v2 input from current owner facts, explicitly review the
-selected routes and permitted changes, and admit the new exact result. Do not
-relabel retained v1 locks or infer a migration from the package version.
-Historical private archives retain their original policy and evidence.
+Policy v3 retains the explicit peer-first optional capability routing of v2.
+The exact owner-bound point migration is described below. Earlier policy
+identities are refused rather than silently upgraded.
 
 ### Captured manifests and execution boundaries
 
@@ -189,3 +181,42 @@ artifact verifier before a current-authority useful effect.
 Historical spike receipts do not qualify this new package identity. The
 package's own successful producer and authenticated source/artifact evidence,
 all required CI and protected review remain the delivery criteria.
+
+## Owner-bound point planning (policy v3)
+
+Policy `extension.artifact-planning/v3` replaces the v2 Host union lookup with
+release-specific point offers and requirements. `pointOffers` contain
+`{ point, revision, operations, dataContract, dataRevision }`. `pointRequirements`
+contain `{ owner, point, revision, operation, dataContract, dataRevision, optional }`;
+`owner` is `{ kind: "host" }` or `{ kind: "plugin", publisher, id }`.
+Host `points` retain `id` and also require `dataContract` and `dataRevision`.
+The packaging owner derives requirements from the exact bound contributions;
+the planner never guesses ownership from a point name. Publisher namespace
+admission remains with the authenticated metadata owner.
+
+For example, an old manifest used `extensions: [{ point: "checks", revision: 1,
+operation: "add" }]`. Its provable interpretation is a Host requirement only.
+Repackage it as `pointOffers: []` and `pointRequirements: [{ owner: { kind:
+"host" }, point: "checks", revision: 1, operation: "add", dataContract: "check",
+dataRevision: 1, optional: false }]`, after confirming the data contract.
+A plugin requirement instead names its authenticated publisher and artifact ID.
+Legacy manifest fields are rejected; retained historical bytes stay unchanged.
+
+Each mandatory plugin requirement becomes a dependency of that exact consumer
+candidate in the existing solver. All requirements intersect on one provider
+release, including its publisher, target and data tuple. Existing `requires`
+ranges further restrict that choice. An unselected consumer candidate imposes
+no constraint. Optional requirements never install or constrain a provider;
+a missing provider or exact point revision yields an `absent` binding. A present
+point with incompatible operation/data, or a wrong publisher, refuses with
+`incompatible-point-binding`. Missing mandatory compatibility is `unsatisfiable`.
+
+Successful results include frozen `pointBindings` with the exact `consumer`,
+`requirement`, optional plugin `provider`, and `bound`/`absent` status; these are
+also in the canonical result. A v3 prior lock must retain these rows. A changed
+binding requires `changes.rebind` for the consumer and produces a `rebind` delta.
+Both v1/v2 inputs and prior locks refuse with `unsupported-policy` before solving.
+Rebuild from current verified facts and review the complete plan; relabeling an
+old lock is not migration. The solver bytes and contribution `schemaVersion: 2`
+are unchanged. Integration readers must migrate their closed manifests, Host
+point inventories, canonical result readers and retained prior locks together.

@@ -1,7 +1,13 @@
 /** Private finite snapshot model; authenticated metadata is supplied by the existing Host owner. */
 export interface Requirement { readonly id: string; readonly range: string }
 export interface Capability { readonly id: string; readonly version: string }
-export interface Extension { readonly point: string; readonly revision: number; readonly operation: string }
+export interface PointOffer { readonly point: string; readonly revision: number; readonly operations: readonly string[];
+  readonly dataContract: string; readonly dataRevision: number }
+export interface PointRequirement { readonly owner: { readonly kind: "host" } | { readonly kind: "plugin"; readonly publisher: string; readonly id: string };
+  readonly point: string; readonly revision: number; readonly operation: string; readonly dataContract: string;
+  readonly dataRevision: number; readonly optional: boolean }
+export interface PointBinding { readonly consumer: LockEntry; readonly requirement: PointRequirement;
+  readonly provider?: LockEntry; readonly status: "bound" | "absent" }
 export interface Release {
   readonly publisher: string;
   readonly id: string;
@@ -13,12 +19,13 @@ export interface Release {
   readonly peers: readonly Requirement[];
   readonly optional: readonly Requirement[];
   readonly provides: readonly Capability[];
-  readonly extensions: readonly Extension[];
+  readonly pointOffers: readonly PointOffer[];
+  readonly pointRequirements: readonly PointRequirement[];
   readonly permissions: readonly string[];
 }
 export interface LockEntry { readonly publisher: string; readonly id: string; readonly version: string; readonly target: string; readonly digest: string }
 export interface PriorLock { readonly policy: string; readonly target: string; readonly scope: string; readonly entries: readonly LockEntry[];
-  readonly peerBindings?: Readonly<Record<string, readonly string[]>> }
+  readonly peerBindings?: Readonly<Record<string, readonly string[]>>; readonly pointBindings: readonly PointBinding[] }
 export interface PlannerInput {
   readonly policy: string;
   readonly snapshot: string;
@@ -38,7 +45,7 @@ export interface PlannerInput {
   /** Explicit peer routes also select optional providers; an unavailable route never falls back to Host. */
   readonly peerBindings: Readonly<Record<string, readonly string[]>>;
   /** Distinct exact id/revision tuples may coexist; operations belong only to their listed tuple. */
-  readonly points: readonly { readonly id: string; readonly revision: number; readonly operations: readonly string[] }[];
+  readonly points: readonly { readonly id: string; readonly revision: number; readonly operations: readonly string[]; readonly dataContract: string; readonly dataRevision: number }[];
   readonly denied: readonly string[];
   readonly prior?: PriorLock;
   readonly changes: { readonly add: readonly string[]; readonly remove: readonly string[]; readonly replace: readonly string[]; readonly rebind?: readonly string[] };
@@ -50,6 +57,6 @@ export interface OptionalBinding { readonly owner: string; readonly capability: 
   readonly status: "bound" | "absent" | "incompatible" | "denied" }
 export type PlanResult =
   | { readonly status: "planned"; readonly canonical: string; readonly entries: readonly LockEntry[];
-      readonly optional: readonly OptionalBinding[]; readonly delta: readonly { readonly id: string; readonly action: "add" | "remove" | "replace" | "rebind" }[];
+      readonly optional: readonly OptionalBinding[]; readonly pointBindings: readonly PointBinding[]; readonly delta: readonly { readonly id: string; readonly action: "add" | "remove" | "replace" | "rebind" }[];
       readonly turns: number }
   | { readonly status: "refused"; readonly reason: string; readonly details: readonly string[]; readonly turns: number };

@@ -4,13 +4,13 @@ import { test } from "node:test";
 import { createArtifactPlanner, artifactPlannerPolicy, readReleaseManifest, type PlannerInput } from "../../../src/features/artifact-planning/index.ts";
 
 const encoded = JSON.stringify({ publisher: "qualification", id: "example/feature", version: "1.0.0", target: "node",
-  requires: [], host: [], peers: [], optional: [], provides: [], extensions: [], permissions: ["requested/read"] });
+  requires: [], host: [], peers: [], optional: [], provides: [], pointOffers: [], pointRequirements: [], permissions: ["requested/read"] });
 const digest = `sha256:${"1".repeat(64)}`;
 
 test("captured release data has a closed bounded schema and a separate digest", () => {
   deepEqual(readReleaseManifest(encoded, digest), {
     publisher: "qualification", id: "example/feature", version: "1.0.0", target: "node", digest,
-    requires: [], host: [], peers: [], optional: [], provides: [], extensions: [], permissions: ["requested/read"],
+    requires: [], host: [], peers: [], optional: [], provides: [], pointOffers: [], pointRequirements: [], permissions: ["requested/read"],
   });
   equal(Object.isFrozen(readReleaseManifest(encoded, digest)), true);
   equal(Object.isFrozen(readReleaseManifest(encoded, digest).requires), true);
@@ -39,7 +39,7 @@ test("real bundled WASM creates a frozen exact lock and rejects unknown policy",
   deepEqual(planner.plan({ ...input, policy: "unknown/v1" }), {
     status: "refused", reason: "unsupported-policy", details: ["input"], turns: 0,
   });
-  deepEqual(planner.plan({ ...input, prior: { policy: "unknown/v1", target: "node", scope: "test/host", entries: [] } }), {
+  deepEqual(planner.plan({ ...input, prior: { policy: "unknown/v1", target: "node", scope: "test/host", entries: [], pointBindings: [] } }), {
     status: "refused", reason: "unsupported-policy", details: ["prior"], turns: 0,
   });
   await rejects(createArtifactPlanner(new Uint8Array([0])), WebAssembly.CompileError);
