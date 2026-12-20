@@ -402,7 +402,6 @@ boundaries:
       - tests/fixtures/packaged-catalog
       - tests/qualification/artifact/title-failure-evidence.ts
       - tests/qualification/artifact/title-failure-evidence.test.ts
-      - tests/qualification/title-http-ui.test.ts
       - tests/title-host-policy.test.ts
       - tests/qualification/artifact/project-kit-type-probes.ts
     entrypoints:
@@ -459,7 +458,6 @@ boundaries:
       - tests/fixtures/packaged-artifact/authoring-kit-profile.ts
       - tests/qualification/artifact/title-failure-evidence.ts
       - tests/qualification/artifact/title-failure-evidence.test.ts
-      - tests/qualification/title-http-ui.test.ts
       - tests/title-host-policy.test.ts
       - tests/qualification/artifact/project-kit-type-probes.ts
     allow:
@@ -542,6 +540,7 @@ boundaries:
       - fixtures/composed-review-consumer/chain-contract.ts
       - fixtures/composed-review-consumer/chain-consumer.ts
       - fixtures/composed-review-consumer/qualification/title-authoring-http.ts
+      - fixtures/composed-review-consumer/qualification/title-authoring-http.test.ts
     allow:
       boundaries:
         - repository.tests
