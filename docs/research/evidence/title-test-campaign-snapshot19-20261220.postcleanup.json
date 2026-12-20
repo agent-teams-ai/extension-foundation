@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-20T15:18:18.235103+00:00",
+  "machineId": "d856d40da5ad4e23b4f67773e5942842",
+  "campaignConsumerRoot": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/ef-artifact-consumer-OrQQya",
+  "campaignConsumerRootExists": false,
+  "dockerLabel": "agent-teams.test=ef-title-run-20261220",
+  "scope": "current named TEST profile inventory; broader than Source19",
+  "containerNames": [],
+  "containerCount": 0,
+  "source19SettledRecordCensus": "not-collected-parent-removed",
+  "pendingAndStagingCounts": "not-observed; parent absence is not a zero-count census"
+}

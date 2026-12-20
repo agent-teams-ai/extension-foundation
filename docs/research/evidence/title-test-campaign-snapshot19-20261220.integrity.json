@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "scope": "independent local receipt/source/archive binding checks; no E2E rerun",
+  "qualificationCommit": "8a82b6c564a6b8c6010d8a3addcfea8e8245c4ec",
+  "archives": {
+    "@extension-foundation/core": "39e750d9c20fc7afa195085ba2eef176ec4a4f917c91f6d5882beefcada8c4b4",
+    "@extension-foundation/node-artifact": "097cb1499190bab6fb59cba56df3716f49341ab36f0290e73abd191e125d8997",
+    "@extension-foundation/artifact-planner": "d2184b9c0627fb507111b732a6e33d54f1d9439186dcb3500fdbdce79b692135",
+    "live-module-updates": "d871f414d3ea140a7066a918b9e7f0cae469362ffde96a7a672ad624dda024ad"
+  },
+  "runtimeReceiptSha256": "f6ca270099ea0f3c8e281a7bac4aa1758f843641a25add29ccdacf15e2fab8d0",
+  "ownedSourceHashes": {
+    "tests/fixtures/packaged-artifact/title-host-policy.ts": "e8e186662c88ebf82a03d868eeacb672e363196865626b699d7f17d058edc0c5",
+    "fixtures/composed-review-consumer/title-host-journey.ts": "16dfc26885b707d6a4e01c397aa89573c6edf813d79281daaaa33e9efaed2ca0",
+    "fixtures/composed-review-consumer/title-host-lifecycle.ts": "7765135552016bd6ebe7f91c46306dfb5a908af3572352a818a7d07dad6658e5"
+  },
+  "nativeCalls": 121,
+  "coldCompilerInputs": 447,
+  "noProducerCompilerImports": true,
+  "postcleanupSha256": "c9cf3c4c607dc0855326b24446767352efbc2ec7287ee0d25a319c39c2039b86",
+  "settledRecordCensus": "not-collected; successful consumer removed",
+  "physicalInventoryScope": "current named TEST profile inventory; broader than Source19"
+}

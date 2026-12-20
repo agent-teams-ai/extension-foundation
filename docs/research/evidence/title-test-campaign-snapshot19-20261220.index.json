@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "campaign": "snapshot19",
+  "qualificationCommit": "8a82b6c",
+  "scope": "six exact report exports and bounded literal successful-check log excerpt",
+  "sourceLog": {
+    "path": "logs/artifact-packed-snapshot19.log",
+    "sha256": "096ae45cfef12df5b5f1b861fddd83f98c6fe40c23e704837465da043deab7cb",
+    "selectedLines": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56
+    ]
+  },
+  "inspection": {
+    "jsonParsed": 6,
+    "credentialBearingKeys": 0,
+    "privateKeyOrBearerPatterns": 0,
+    "excluded": [
+      "raw-kit",
+      "private-configuration",
+      "capability",
+      "nonce",
+      "public-bridge"
+    ]
+  },
+  "members": [
+    {
+      "path": "artifacts-snapshot19/authoring-kit-producer.json",
+      "bytes": 564,
+      "sha256": "2b9b77eddac5ce12846eb180e76d8357823dfc9998ade45c943da25c3dca5030"
+    },
+    {
+      "path": "artifacts-snapshot19/candidate-author-journey.json",
+      "bytes": 900551,
+      "sha256": "cd247a6b0671cd434fc2ee705a6a19ba8c13c11cf5fdda4f94084450e304848e"
+    },
+    {
+      "path": "artifacts-snapshot19/isolated-title-journey.json",
+      "bytes": 688840,
+      "sha256": "db83111da19580ff2e838d77b0559e569aea94caae972b95245e157d5d53ee4f"
+    },
+    {
+      "path": "artifacts-snapshot19/project-review-journey.json",
+      "bytes": 128285,
+      "sha256": "827fb54c44852fd80e6f891168d8c40a9021c76cd999b6908ca25e58e1cb5980"
+    },
+    {
+      "path": "artifacts-snapshot19/title-r6-cleanup-restart.json",
+      "bytes": 3688,
+      "sha256": "9568d0f5fb76ec023b296a85526065260cf0b9b8f6507d37858b48b8270df205"
+    },
+    {
+      "path": "artifacts-snapshot19/title-recent-history.json",
+      "bytes": 211168,
+      "sha256": "2777906204c77856546f5eae009577fa2b0b041445b76cd430944dd6736f90bb"
+    },
+    {
+      "path": "logs/artifact-packed-snapshot19-summary.log",
+      "bytes": 2100,
+      "sha256": "eb9226e19af03723c2e8d3d29071381a1fada2f61be8221e084071409db2bf30"
+    }
+  ]
+}

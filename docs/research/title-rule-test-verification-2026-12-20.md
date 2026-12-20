@@ -15,7 +15,7 @@ This is the evidence record for the December 20 TEST title-rule delivery under
 and [ADR-0022](../decisions/0022-complete-point-binding-and-author-snapshot-semantics.md).
 The [delivery plan](../architecture/plugin-delivery-plan.md#point-compatibility-successor-2026-12-20)
 remains the current work ledger. This record distinguishes implementation,
-bounded executed checks and the outstanding joined acceptance. It admits no
+bounded executed checks and explicit limits of the TEST profile. It admits no
 production Host, real user data, public stable SPI or production execution.
 
 At this checkpoint:
@@ -31,7 +31,11 @@ At this checkpoint:
   the actual PostgreSQL, native, Chromium and legacy gates. A separate cold
   author then completed one public update after private owner approval.
   Snapshot 15 also passed its named recovery and owner controls before a C6
-  plan failure stopped that enclosing run. The matrix retains the exact limits.
+  plan failure stopped that enclosing run. Snapshot 16 then passed its complete
+  artifact campaign, including the corrected C6 and newer D1/D9 controls. The
+  later Source 19 campaign passed tab, physical-removal, role-boundary and
+  R4 serving-failure controls. The final matrix maps the executed TEST scope;
+  historical snapshots and physical cleanup limits remain distinct.
 - This candidate is not published and is not adopted by a production product.
   The consumer repository is `typescript-backend-template`; an installed
   candidate test is distinct from its permanent released dependency migration.
@@ -79,6 +83,34 @@ operation. The receipt states `recoveryBusinessRetry: false` and
 container obligation, not proof of daemon-hang recovery or a complete Host
 process-crash campaign. No production authority follows from a synthetic
 network/file canary or a successful TEST.
+
+## Maintained RUN v2 and native output refusal
+
+The later [RUN v2 receipt](evidence/title-runtime-maintained-v2-20261220.receipt.json)
+is retained byte-for-byte with SHA-256
+`f6ca270099ea0f3c8e281a7bac4aa1758f843641a25add29ccdacf15e2fab8d0`.
+It binds the same runtime source, image and adapter as the maintained receipt
+above, plus two exact qualification-harness source digests. The
+[harness archive](evidence/title-runtime-maintained-v2-20261220.harness.tar.gz)
+and [index](evidence/title-runtime-maintained-v2-20261220.index.json) retain
+those exact sources; both digests were checked against the receipt. Receipt
+JSON was parsed and inspected for credential-bearing fields and private-key or
+Bearer patterns before retention.
+
+For D5, the bound harness compiles a guest whose output is sixteen bytes rather
+than the accepted eight-byte result. Its awaited actual native invocation must
+return exactly `refused`, phase `output`, reason `output-contract`. The passed
+receipt is written only after this assertion. This observation is bound through
+the executed harness; it is not a separately serialized entry in `cases`.
+Together with the actual browser markup refusal, this covers malformed native
+output and safe presentation without adding a capability.
+
+The memory positive control allocates 16 MiB and exits zero. The negative case
+binds kernel `start`, `oom` and `die` events to the exact container, with exit
+137. The receipt also preserves physical cancellation, the running resource at
+cleanup fault, the original exact cleanup obligation and recovery with no
+business retry. It reports all owned resources closed. These are TEST runtime
+controls, not a production guarantee or proof of arbitrary resource limits.
 
 ## Joined native chain receipt, snapshot 11
 
@@ -313,6 +345,221 @@ old consent as `consent-unavailable`, and changed authority/configuration as
 not implemented.** This proves persisted ingress closure and identity separation,
 not a completed uninstall or successful C6 provider removal.
 
+## Joined artifact controls, snapshot 16
+
+The enclosing artifact campaign passed in `403161.690575` milliseconds with
+zero failed, cancelled or skipped tests. The
+[whitelist archive](evidence/title-test-controls-snapshot16-20261220.tar.gz)
+retains six exact JSON exports and a bounded literal excerpt of successful
+checks and totals from the campaign log. Its
+[member index](evidence/title-test-controls-snapshot16-20261220.index.json)
+binds every member, the full remote log hash and selected line numbers. The
+[source-16 manifest](evidence/title-test-controls-snapshot16-20261220.manifest.json)
+binds base `c6ec6cdb4eef47da644589ed8029ccda8ee79b28` and the exact patch/archive
+inputs. All six JSON reports were parsed and inspected; credential-bearing
+keys and private-key/Bearer patterns were absent. Raw kits, private configuration,
+capability files, nonces and public bridge implementation are excluded.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Whitelist archive | `644871e3721e244014ff753de4495d1607fe294c7b39e98bd0934da09d70280c` |
+| Source-16 manifest | `bc85facd32e85f62d54d3b128427825411e16a217636d5fb384576edfea845df` |
+| Member index | `52b43d33a697ef2e39c13de8fe73d8dc7d85e6d2994155dcd83478fd1cfa0e5c` |
+| `isolated-title-journey.json` | `67865882ec07b20e9120c267d7e1bbb20bd15e974d3cfbbc645b80d71d3a4c56` |
+| `candidate-author-journey.json` | `9c2a5b0a0390ba52df4d6faa8f35d58373c206345b5d0f7d516b8042a113f9e0` |
+
+The corrected C6 campaign captures three signed provider/consumer releases.
+Before withdrawal, both required and optional consumers invoke the actual
+native provider. After withdrawal, the required plan is `unsatisfiable`, and
+its already-open command refuses with unchanged read/native counters. The
+optional binding is explicitly `absent: owner-absent`; an actual LMU update
+publishes `optional/off`, whose useful result is `optional-provider-absent`
+without another native provider call. The same neighbor instance remains
+useful twice with the same settings object. Totals are three reads, two native
+calls and two Host starts. Cleanup reports are complete, settled and debt-free;
+the pending journal and staging directory are empty. This is provider removal
+and optional composition, distinct from physical installation-file deletion.
+
+New D1 controls refuse seven out-of-project/source/metadata/non-regular-file
+captures with zero rejected publications and zero runtime commands; one normal
+publication remains the positive control. The producer retains the opened TEST
+directory through capture and closes it afterward. D9 records explicit
+`execution-unavailable` at `image-admission`, two admission checks, zero guest
+commands and `fallback: none`. These are the named descriptor/capture and
+unavailable-isolation controls, not an arbitrary filesystem sandbox guarantee.
+The actual Chromium, owner cancellation, snapshot-CAS and PostgreSQL recovery
+lanes also complete in this campaign. Pair physical runtime claims with the
+maintained RUN receipt rather than inferring them from Promise settlement.
+
+Snapshot 16 does **not** execute the later same-document browser tab switch,
+bound installation-file deletion/recovery, or committed-B serving-handler
+failure. The R4 source patch at `81d77a6b454cd16b9ed48a0ac06d7aaff60ca77b`
+passed independent review and a strict cold installed-declaration compiler
+check (447 inputs); actual execution was pending at that checkpoint and is
+recorded in the final Source 19 section below. Source 17 stopped at a
+negative-test TypeScript check before native execution; the Source 18
+strict/CMS checks passed on the same code. These historical outcomes remain
+separate from the later successful joined execution. No
+completion of all 38 criteria follows from either source presence or that
+compiler result.
+
+## Final planner package checks remain separate
+
+The [final planner evidence](evidence/title-planner-final-20261220.tar.gz) and
+[member index](evidence/title-planner-final-20261220.index.json) retain the
+sequential package-stage log, two exact test sources, and separate installed
+Node/Chromium logs and JSON corpus. Archive SHA-256 is
+`68651a95d233a8d4384d81dc8bc6b464e4648eefefa339afedfd317a8cc763cb`;
+index SHA-256 is `77a2dcb4cf2b09c9decedecacf7316d5ccc292e54cf5ce08c00e0661ebe94b5d`.
+The package-stage log (`b001701784d2940c90fff1d6e68eb8453de9b60318f21f6b1efb0d9d521502dd`)
+records 19/19 passing tests against the actual solver Wasm. Named cases cover
+upper-root concrete consumer selection and intersection of all owner bindings,
+exact tuples and one transitive release, no Cartesian operations across data
+bindings, and unselected consumer versions/optional non-installation.
+
+P8 cases retain the closed 256-character coordinates, parse 256 requirements
+and refuse 257, preserve the unchanged 65,536-byte boundary and refusal at
+65,537 bytes, and retain full provider coordinates in canonical bindings. A
+separate selected-contribution measurement fits 151 contributions at 65,264
+input bytes and refuses 152 at 65,702 bytes. Parsing 256 requirements does not
+claim 256 active contributions or broad scale support.
+
+The separate installed receipt binds planner archive
+`d2184b9c0627fb507111b732a6e33d54f1d9439186dcb3500fdbdce79b692135`, strict
+isolated declarations, inert import, rejected invalid Wasm and actual
+Node/Chromium outputs. Its packed log hash is
+`e95dcefda87375a10890f78b613d97db29fe94df9fda704c39ab0a1299eba586`;
+`packed.json` is `7d25e8118b3fb01a2188a293166cbf39b0a1600c70a2cf363a39080cddb80aa2`.
+These installed corpus runs do not execute the package-stage P1–P4/P8 test
+files. This newer planner archive does not retroactively change the archive
+identities in historical Title campaigns.
+
+## Final joined artifact campaign, snapshot 19
+
+The full Source 19 artifact campaign passed in `440345.394729` milliseconds,
+with zero failed, cancelled or skipped tests. The
+[whitelist archive](evidence/title-test-campaign-snapshot19-20261220.tar.gz)
+retains six exact report exports and a bounded literal successful-check log
+excerpt. Its [member index](evidence/title-test-campaign-snapshot19-20261220.index.json)
+binds every member, the full remote log hash and selected line numbers. All six
+JSON reports were parsed and inspected for credential-bearing fields and
+private-key/Bearer patterns; none were found. Raw kits, private configuration,
+capability files, nonces and public bridge implementation are excluded.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Whitelist archive | `a1b3f526449020642dda75ed70a8cc33d1e7d333a71085625950b90f7508d373` |
+| [Source-19 manifest](evidence/title-test-campaign-snapshot19-20261220.manifest.json) | `227ba1b353a4d44eec3bdc1a9d7620c085582167166bf860a7e7ef6cd4926798` |
+| Member index | `a3c78199575774988e8ecc6419600861d1801e87900d0f19f820403b23c154ec` |
+| `isolated-title-journey.json` | `db83111da19580ff2e838d77b0559e569aea94caae972b95245e157d5d53ee4f` |
+| `project-review-journey.json` | `827fb54c44852fd80e6f891168d8c40a9021c76cd999b6908ca25e58e1cb5980` |
+| `title-r6-cleanup-restart.json` | `9568d0f5fb76ec023b296a85526065260cf0b9b8f6507d37858b48b8270df205` |
+| `title-recent-history.json` | `2777906204c77856546f5eae009577fa2b0b041445b76cd430944dd6736f90bb` |
+
+Qualification code is commit `8a82b6c564a6b8c6010d8a3addcfea8e8245c4ec`;
+the captured working patch changes only this evidence document. The actual
+Title consumer binds LMU 0.5.0 archive
+`d871f414d3ea140a7066a918b9e7f0cae469362ffde96a7a672ad624dda024ad`, planner
+`d2184b9c0627fb507111b732a6e33d54f1d9439186dcb3500fdbdce79b692135`, Core
+`39e750d9c20fc7afa195085ba2eef176ec4a4f917c91f6d5882beefcada8c4b4` and Node
+Artifact `097cb1499190bab6fb59cba56df3716f49341ab36f0290e73abd191e125d8997`.
+Its runtime receipt matches retained RUN v2 `f6ca2700…`, with the same image,
+source and adapter. The separate legacy project lane retains its own LMU 0.4
+cohort; it is not the Title runtime.
+
+The [independent binding check](evidence/title-test-campaign-snapshot19-20261220.integrity.json)
+compares the retained receipt, installed archive identities and three owned
+source hashes, and checks all 447 compiler inputs stay in the isolated consumer
+closure. The [post-cleanup observation](evidence/title-test-campaign-snapshot19-20261220.postcleanup.json)
+records the removed successful consumer root and zero containers in the current
+`agent-teams.test=ef-title-run-20261220` inventory. That label covers the named
+TEST profile, broader than this campaign. A Source 19 settled-record filesystem
+census was **not collected** before normal parent deletion; pending/staging
+counts are not inferred from the absent parent. Snapshot 11's census remains
+its own historical observation.
+
+Executed final controls include:
+
+- The signed native journey performs 121 guest calls. R4 commits B, then a TEST
+  Host serving callback fails **after actual native B execution**. B's affected
+  command refuses as `serving-unavailable` before another title read or native
+  call, with no A fallback and the independent sibling still useful. Fresh
+  confirmation permits an actual LMU attempt restoring retained A bytes under
+  new generation C. A pre-admitted late B result makes zero receiver calls and
+  does not disable C. SDK adoption remains the observed `not-requested`; this
+  does not fabricate an SDK adoption failure.
+- Actual Chromium switches owned tabs with the same actor, document and
+  revision. Retired admission refuses, an old actual native response is
+  suppressed, and the new tab needs fresh confirmation before its own useful
+  native result. No reload is observed. Actual PostgreSQL emulated competing
+  tabs separately preserve one effect for C1/C2.
+- D6/D7 allow one parent title read/receive with actual native operations. The
+  author cannot borrow the protected owner invocation route; child forwarding
+  is unsupported. Own diagnosis is known/read-only, foreign scope is uniformly
+  denied before lookup, and raw-error/receipt routes are unsupported. Nested
+  effects are zero. Existing real-browser markup/text-command denials remain.
+- R2 interrupts transport before the authority write is submitted:
+  `publish-before-query`, `commitObserved: false`, `commitReplyForwarded: false`.
+  Canonical pre-write A and the same reserved attempt are retained; explicit
+  reconciliation reaches one committed B. After-write lost-ack and process-death
+  readback remain separate controls; a missing response does not create a new
+  attempt.
+- R6 runs installed public LMU against a real owned file descriptor in three
+  modes. Pending cleanup blocks retry and closes once. Settled debt allows one
+  explicit retry and closes once. Failure that forbids retry keeps ownership and
+  refuses retries with one cleanup call; the TEST operator separately closes
+  that retained descriptor, without claiming SDK cleanup. Original reports
+  remain unchanged and hidden retries are zero. Separate processes recover the
+  actual native container debt on the same PostgreSQL head without business
+  retry.
+- R8 persists removal intent, durably disables/closes the old installation and
+  loses its worker before physical removal. Cold ingress refuses the old click
+  before preparation/native calls/reads/effects despite saved consent. Recovery
+  revokes consent and removes only old identity-bound payload/settings/directory
+  after device/inode/digest checks. A new installation created before recovery
+  retains its own identities and bytes. Enabled ingress, changed bytes, missing
+  file, replaced inode and directory alias controls retain debt and preserve
+  the neighbor.
+
+The R8 cut **after `.next` creation but before rename** remains unsupported for
+automatic reconciliation: unresolved debt is retained and access stays closed.
+This is a limit of the TEST filesystem obligation, not a general recovery
+manager. Cleanup projections remain paired with the maintained RUN physical
+controls. No production Host, arbitrary permissions profile, broad SCALE
+qualification or stable SPI follows. The independent Source 13 author remains
+its separate observation; Source 19 uses the scripted author.
+
+### CI archive identity and runtime comparison
+
+The authenticated Source 19 [CI producer and collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50641493281)
+passed for qualification commit `8a82b6c564a6b8c6010d8a3addcfea8e8245c4ec`.
+Admission records bind the actually tested CI planner archive
+`603dd3f1d2d1b2bd067de6fab6161ea104949cab8b45eea20645f566420dc893`.
+The manual Source 19 campaign above used the distinct planner archive
+`d2184b9c0627fb507111b732a6e33d54f1d9439186dcb3500fdbdce79b692135`;
+that evidence is retained under its original identity.
+
+The [corrected archive comparison](evidence/title-planner-source19-ci-manual-comparison-20261220.json)
+has SHA-256 `569d3cd56a943510bccef38d576113814bd186d45e3fddca5ffeaf3f56a2a8e6`.
+Both archives have the same 30 members; 29 have identical content, including
+JavaScript, declarations, complete solver Rust source and Cargo locks. Only
+`dist/solver.wasm` differs: 247,507 manual bytes versus 246,771 CI bytes.
+Tar metadata matches **except** that member's size and header checksum.
+Sixteen embedded Cargo source paths, seven in the solver library and nine in
+registry crates, have matching ordered suffixes. The Cargo-home prefix length changes
+from 65 to 19 bytes; `(65 - 19) * 16 = 736` matches the observed size difference.
+The reviewed toolchain is Rust 1.92.0, commit
+`ded5c06cf21d2b93bffd5d884aa6e96934ee4234`. This identifies no material source
+difference and required no rebuild or code change; path-string inspection does
+not prove binary equivalence.
+
+Core, Node Artifact, Catalog and Node Catalog archives match between the manual
+and CI cohorts; the planner archives do not. Within CI, Node 24 and Node 26
+consume the **same CI artifacts**, including planner `603dd3f1…`, with the
+archive comparison passing. This is not a claim that all five manual and CI
+archives are identical, nor an extension of the manual Title profile's runtime
+qualification to Node 24.
+
 ## Historical evidence remains separate
 
 The [historical RUN evidence archive](evidence/title-runtime-historical-20261220.tar.gz)
@@ -328,50 +575,51 @@ bytes and published schema-2 carrier evidence are not rewritten.
 
 The owner acceptance packet defines 38 criteria: P1–P8, S1–S7, C1–C6, D1–D9
 and R1–R8. Names in that packet are semantic criteria rather than new public
-API types. The rows below are the current bounded mapping; "pending" does not
-mean unsupported, and source presence does not mean executed. Remaining work
+API types. The rows below map named executed TEST observations after Source 19;
+package-contract checks, native/browser checks and durable controls remain
+distinct evidence stages. Remaining work
 stays with the existing lanes and delivery plan, not a second registry.
 
 | ID | Present evidence and exact remaining boundary | Owner |
 | --- | --- | --- |
-| P1 | Snapshot 13 selects and executes the signed three-publisher transitive chain on retained candidate archives; no production installation is claimed | PLAN / CHAIN |
-| P2 | Host/plugin ownership and incompatible pinned owner reject in focused checks; repeat on signed selected bytes | PLAN / CHAIN |
-| P3 | Alternative consumer requirements stay per version in focused planner tests; preserve discovery-order proof in installed run | PLAN / JOIN |
-| P4 | Existing point-owners P1–P4 executable test covers reversed discovery, per-version multi-binding refusal and a provider satisfying every binding; final package-gate evidence is separate from the small signed Title profile | PLAN / JOIN |
-| P5 | Snapshot 13 preserves builtin-only sibling without external rule; all signed omission-reason/forbidden-operation combinations are not separately retained | PLAN / CHAIN |
-| P6 | Snapshot 13 signed artifacts and legacy preflight refusals execute with zero refusal effects; complete extra/missing/substituted signed-declaration campaign remains separate | JOIN / CHAIN |
-| P7 | Snapshot 13 reopens native title state in fresh processes and refuses an altered project plan; route/owner substitution remains bounded by named controls | PLAN / JOIN |
-| P8 | Existing point-budgets executable tests cover 256/257 requirements and exact 65,536 bytes/+1 with zero-turn refusal; retained installed SCALE receipt proves 200-root byte refusal, not 200-root support | PLAN / JOIN |
-| S1 | Snapshot 13 Chromium showed exact B plan/conditions, three completed trials and separate expected control before confirmation | HOST / KIT |
-| S2 | Snapshot 13 refuses preview/trial/owner-approval bypass; PG spent-consent controls and independent single approved update pass in their named scopes | HOST |
-| S3 | Snapshot 13 PG reservation SIGKILL/restart performs zero repeated updates; storage failure refuses before effects | HOST / LMU |
-| S4 | Snapshot 13 actual LMU publication, PG CAS/revocation and lost-ack readback execute; no single browser/database transaction is claimed | HOST / LMU |
-| S5 | Snapshot 13 Chromium adopts useful B from the actual backend without reload | HOST / CHAIN |
-| S6 | Snapshot 13 repeats native held A across B and full cleanup projections; physical controls remain the maintained RUN receipt | HOST / RUN |
-| S7 | Snapshot 15 passes admin denial without restored consent and new-ID owner inputs plus actual PG durable-disable/reopen; physical deletion remains unimplemented | HOST |
-| C1 | Snapshot 13 PG competing-tab policy makes one effect; stale author snapshot CAS rejects; two real browser installation races are not retained | HOST / LMU |
-| C2 | Snapshot 13 PG spent-consent/unknown-original controls prevent replay; full browser duplicate-apply race is not retained | HOST |
-| C3 | Snapshot 13 PG revoke-before-CAS rejects; post-commit revocation/cold restart read zero titles; native guest-boundary revoke passes | HOST / LMU |
-| C4 | Snapshot 13 actual held A crosses B, completes captured cohort and suppresses old display; old browser commands refuse before reads | HOST / RUN |
-| C5 | Snapshot 15 actual native owner controls pass reordered delivery and user/workspace/document/revision/grant/actor ABA suppression; separate tab-switch UI case is not claimed | HOST |
-| C6 | Earlier required-provider refusal/sibling/hide pass; Source 15 new provider-removal campaign stops at initial plan refusal, so its full C6 result remains pending | HOST / CHAIN |
-| D1 | Source 13 public author/owner approval evidence remains; Source 15 stops before newer private-field/foreign-draft denials, which remain execution pending | KIT |
-| D2 | Maintained compiler receipt proves file/env/network canary refusals and include refusal; no arbitrary dependency profile admitted | RUN |
-| D3 | Snapshot 13 other-user known/inaccessible and absent document requests return identical refusals with zero reads; broader scope cases remain policy-bounded | HOST |
-| D4 | Snapshot 15 native owner delivery/context/revocation controls add to Source 13 browser one-field/read-zero refusals; pauses around actual results are not physical kill proof | HOST |
-| D5 | Maintained runtime, signed native artifacts and hostile markup refusal execute; malformed native-result/display combinations are not separately retained | RUN / HOST |
-| D6 | Snapshot 13 uses string-only native inputs and isolation; hostile parent/child privilege-transfer attempt is not separately retained | CHAIN / HOST |
-| D7 | Snapshot 13 real-browser markup/effect denial, zero text-dispatched commands, safe projection and handler removal pass; foreign audit access remains outside that panel proof | KIT / HOST |
-| D8 | Snapshot 15 actual native owner-input campaign passes suspend/lift without restored consent; this is TEST policy input, not production administrator/audit integration | HOST |
-| D9 | Maintained isolation proof remains; Source 15 stops before newer unavailable-isolation/zero-fallback checks, still execution pending | RUN / HOST |
-| R1 | Snapshot 13 actual PG reservation interruption/restart and zero repeated updates pass; storage-failure policy controls remain separately bounded | HOST / LMU |
-| R2 | Snapshot 13 lost-ack canonical readback/process-death recovery pass; independent before-send/no-row transport loss is not separately identified | HOST / LMU |
-| R3 | Snapshot 13 separate native processes pass count/byte pressure, unknown old originals and stale/spent attempts with zero repeated effects; current head stays useful | HOST / LMU / KIT |
-| R4 | Snapshot 13 retained-byte new-generation rollback, stale snapshot CAS and old browser command refusal pass; failed B adoption is not separately retained | HOST |
-| R5 | Maintained physical cancellation and snapshot 13 owner cancellation bridge pass; bridge abort is observed between guests, not inferred from fetch abort | RUN / HOST |
-| R6 | Snapshot 15 actual container debt survives process loss and recovers on same PG head without business retry; original incomplete report retained, not every failure variant | RUN / HOST / LMU |
-| R7 | Snapshot 15 parser refusal captures unresolved acquisition and cleanupComplete:false, exact owned SIGKILL/released flock/unchanged data; no graceful cleanup or SDK patch claim | HOST / LMU |
-| R8 | Snapshot 15 interrupted durable-disable and new installation identity refuse old access/consent; physical deletion remains unimplemented | HOST / LMU |
+| P1 | Final planner package cases select the transitive provider once; Source 19 signed three-publisher native consumer executes selected bytes | PLAN / CHAIN |
+| P2 | Final exact-tuple/owner/revision package cases and the signed selected consumer preserve pinned provider compatibility and refusing cases | PLAN / CHAIN |
+| P3 | Final planner cases keep requirements per consumer version, ignore unselected alternatives and preserve discovery-order equivalence | PLAN / JOIN |
+| P4 | Final 19-test package gate passes concrete-consumer selection, full binding intersection and no Cartesian operations; installed corpus is separate evidence | PLAN / JOIN |
+| P5 | Final omissions/optional non-installation package case and Source 19 explicit optional owner-absent composition pass | PLAN / CHAIN |
+| P6 | Named package completeness/identity cases and signed project consumer verify exact selected declarations; legacy format is not silently admitted | JOIN / CHAIN |
+| P7 | Named prior/owner-range/host-basis/replacement-consent cases and actual project reopen preserve canonical bindings; changed authority refuses | PLAN / JOIN |
+| P8 | Final package gate passes 256/257 parsing, bounded coordinates and 65,536 bytes/+1 refusal; selected-contribution/SCALE limits remain explicit | PLAN / JOIN |
+| S1 | Actual Chromium shows exact B plan/conditions, three completed trials and separate expected control before owner confirmation | HOST / KIT |
+| S2 | Author preview/trial/approval bypasses refuse; actual PG spent-consent controls and independent single approved update pass | HOST |
+| S3 | Actual PG reservation interruption/restart makes zero repeated updates; storage refusal precedes effects | HOST / LMU |
+| S4 | Actual LMU publication, PG CAS/revocation and canonical lost-ack readback pass; no browser/database transaction is invented | HOST / LMU |
+| S5 | Source 19 actual Chromium adopts useful B from the existing backend without reload | HOST / CHAIN |
+| S6 | Held A crosses B on its captured native cohort, stale display is suppressed, and cleanup reports/physical RUN controls stay distinct | HOST / RUN |
+| S7 | Native owner controls pass admin lift without restored consent; Source 19 durable disable and exact old-installation file removal preserve the new installation | HOST |
+| C1 | Actual PG emulated competing tabs permit one effect and stale author snapshot CAS refuses; duplicate Chromium installation races are optional extra coverage | HOST / LMU |
+| C2 | Actual PG spent-consent, unknown-original and duplicate-attempt controls prevent replay; current head stays authoritative | HOST |
+| C3 | PG revoke-before-CAS refuses; post-commit revoke/cold restart reads zero titles; native guest-boundary revoke stops further work | HOST / LMU |
+| C4 | A held between actual guests crosses B, completes its captured cohort and never displays stale output; old-screen commands refuse before reads | HOST / RUN |
+| C5 | Source 19 native identity/ABA controls and same-document Chromium tab switch suppress retired admission/results and require fresh tab confirmation | HOST |
+| C6 | Source 19 signed required-provider refusal precedes reads/native calls; optional absent LMU composition stays useful with the same neighbor/settings | HOST / CHAIN |
+| D1 | Source 19 refuses seven source/metadata captures before publication/runtime work, preserves one positive publication and private owner approval | KIT |
+| D2 | RUN v2 compiler refuses file/env/network canaries and includes; the permitted native rule remains useful | RUN |
+| D3 | Actual backend gives uniform known-inaccessible/absent document refusal with zero reads; actor/scope owner controls use synthetic TEST inputs | HOST |
+| D4 | Actual native user/workspace/document/revision/revocation checks and browser stale-button controls prevent later reads and stale display | HOST |
+| D5 | RUN v2 hash-bound harness refuses actual wrong native output as output-contract; actual Chromium rejects markup without adding capabilities | RUN / HOST |
+| D6 | Source 19 parent read uses actual native operations; protected owner invocation refuses the author, child forwarding is unsupported, and nested effects are zero | CHAIN / HOST |
+| D7 | Chromium markup/text-command refusals and Source 19 own/foreign diagnostic scope/raw-error/receipt denials retain read-only bounded output | KIT / HOST |
+| D8 | Actual native owner-input controls suspend/lift without restored grant; administrator role does not grant personal document access | HOST |
+| D9 | Image admission refuses execution-unavailable with zero guest commands and no privileged fallback; RUN owns physical stopping evidence | RUN / HOST |
+| R1 | Actual PG reservation interruption/restart and storage-failure refusal prevent repeated effects while the admitted head stays useful | HOST / LMU |
+| R2 | Source 19 before-QUERY transport fault and separate after-write/lost-ack/process-death cases reconcile the same attempt against canonical state | HOST / LMU |
+| R3 | Separate native processes pass count/byte pressure, unknown old originals and stale/spent attempts with zero repeated effects and useful current head | HOST / LMU / KIT |
+| R4 | Source 19 committed B native serving fault disables only its command, has no A fallback, requires fresh new C publication, and suppresses late B | HOST |
+| R5 | RUN physical cancellation and actual owner bridge pass; bridge waits for terminal work and does not equate fetch cancellation with physical stopping | RUN / HOST |
+| R6 | Source 19 actual installed-LMU pending cleanup, settled debt and forbidden-retry modes preserve original reports; native debt restart recovers the same PG head without business retry | RUN / HOST / LMU |
+| R7 | Actual parser/schema/rights restart controls fail closed; unresolved acquisition retains cleanupComplete:false and exact owned SIGKILL/flock/data evidence | HOST / LMU |
+| R8 | Source 19 interrupted durable-disable recovery removes exact old bound files and preserves new identity/bytes; .next-before-rename retains debt without automatic reconciliation | HOST / LMU |
 
 The PostgreSQL policy control is
 [`personal-title-policy-controls.ts`](../../fixtures/composed-review-consumer/qualification/personal-title-policy-controls.ts).
@@ -381,8 +629,9 @@ actual project PostgreSQL and native title process campaigns. The installed chai
 the browser qualification is
 [`title-panel-qualification.ts`](../../tests/qualification/artifact/title-panel-qualification.ts).
 These are reproduction/source links. The retained snapshot-11 receipt qualifies its native-chain assertions; the
-snapshot-13 archive additionally records executed browser and durable recovery
-routes. Source links alone do not fill the missing matrix assertions.
+snapshot-13 archive records earlier browser and durable routes; the final
+Source 19 archive records later controls. Source links alone are not execution
+evidence.
 
 Existing durable LMU tests remain their owning evidence, not a replacement
 implementation here: PostgreSQL `lostIntent`, before/after-row late backend,
@@ -392,9 +641,9 @@ original receipt after lost acknowledgement, `incompleteCleanup` and
 process-loss evidence that refuses unresolved native custody must remain a
 refusal, not be reported as automatic recovery.
 
-Before closing the assigned journey, retain the final signed artifact/cohort
-hashes, native receipt, browser observations, cold-process recovery result and
-independent author context against the same candidate. Changed executable
+The retained records now bind final signed artifact/cohort hashes, native
+receipt, browser observations and cold-process recovery to their exact source
+snapshots; the independent author remains its explicitly separate cohort. Changed executable
 inputs require the owning affected checks; a successful unrelated gate does
 not fill a missing criterion. Publication and permanent consumer migration
 remain separately observable outcomes.
