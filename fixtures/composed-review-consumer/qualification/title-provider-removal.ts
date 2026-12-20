@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type PlannerInput, type Release } from "@extension-foundation/artifact-planner";
@@ -52,7 +52,7 @@ export async function observeTitleProviderRemoval(input: TitleProviderRemovalInp
   }
   assert.equal(captured.length, 3);
   const planner = await createArtifactPlanner(Uint8Array.from(await readFile(import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm").replace("file://", ""))));
-  const plan = (role: "required" | "optional", enabled: boolean) => {
+  const plan = (role: "required" | "optional", enabled: boolean, prior?: PlannerInput["prior"]) => {
     // The Host removes disabled releases from its eligible inventory; signed bytes stay captured.
     const eligible = captured.filter(value => enabled || value.release.id !== providerId);
     const input: PlannerInput = { policy: artifactPlannerPolicy, snapshot: digest(JSON.stringify([enabled, captured.map(value => value.manifest)])),
@@ -60,14 +60,22 @@ export async function observeTitleProviderRemoval(input: TitleProviderRemovalInp
       manifests: Object.fromEntries(captured.map(value => [value.release.digest, value.manifest])), scope: "example/publishing", target: "wasm32/extism-v1",
       expectedRevision: "1", hostRevision: "1", roots: [{ id: "test.provider-removal-" + role, range: "^1.0.0" }, ...(enabled ? [{ id: providerId, range: "^1.0.0" }] : [])],
       bundles: [], capabilities: [], peerBindings: {}, points: [], denied: [],
-      changes: { add: [], remove: enabled ? [] : [providerId], replace: [] },
+      ...(prior === undefined ? {} : { prior }),
+      changes: { add: prior === undefined ? ["test.provider-removal-" + role, ...(enabled ? [providerId] : [])] : [],
+        remove: enabled ? [] : [providerId], replace: [], rebind: enabled ? [] : ["test.provider-removal-" + role] },
       limits: { bytes: 65536, candidates: 8, packages: 8, edges: 16, depth: 8, turns: 512, diagnostics: 16 } };
     return planner.plan(input);
   };
   const requiredBefore = plan("required", true), optionalBefore = plan("optional", true);
-  const requiredAfter = plan("required", false), optionalAfter = plan("optional", false);
-  assert.equal(requiredBefore.status, "planned"); assert.equal(optionalBefore.status, "planned");
-  assert.equal(requiredAfter.status, "refused"); assert.equal(optionalAfter.status, "planned");
+  await writeFile(join(input.cleanupJournalRoot, "provider-initial-plans.json"), JSON.stringify({ requiredBefore, optionalBefore }), {flag:"wx",mode:0o600});
+  assert.ok(requiredBefore.status === "planned", JSON.stringify(requiredBefore));
+  assert.ok(optionalBefore.status === "planned", JSON.stringify(optionalBefore));
+  const prior = (planned: typeof requiredBefore): NonNullable<PlannerInput["prior"]> => ({ policy: artifactPlannerPolicy,
+    target:"wasm32/extism-v1",scope:"example/publishing",entries:planned.entries,pointBindings:planned.pointBindings,peerBindings:{} });
+  const requiredAfter = plan("required", false, prior(requiredBefore)), optionalAfter = plan("optional", false, prior(optionalBefore));
+  await writeFile(join(input.cleanupJournalRoot, "provider-removal-plans.json"), JSON.stringify({ requiredAfter, optionalAfter }), {flag:"wx",mode:0o600});
+  assert.ok(requiredAfter.status === "refused" && requiredAfter.reason === "unsatisfiable", JSON.stringify(requiredAfter));
+  assert.equal(optionalAfter.status, "planned", JSON.stringify(optionalAfter));
   if (optionalAfter.status !== "planned") throw new Error("optional-provider-removal-refused");
   assert.equal(optionalAfter.pointBindings[0]?.status, "absent");
   const provider = captured.find(value => value.release.id === providerId); assert.ok(provider !== undefined);
