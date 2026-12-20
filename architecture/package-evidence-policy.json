@@ -17,7 +17,7 @@
       "implementationId": "extension.core.contributions",
       "conformanceSha256": "sha256:71c04590e6dbaf12956556f8d78465488a343013293c693343581c94303d3e55",
       "artifactName": "extension-foundation-core-0.1.0.tgz",
-      "artifactSha256": "sha256:39e750d9c20fc7afa195085ba2eef176ec4a4f917c91f6d5882beefcada8c4b4",
+      "artifactSha256": "sha256:92e2f1317955e05b12471e6f7a24b258a525c22f20662f69ae8a39e1c77ca06e",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
@@ -114,9 +114,9 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.signed-artifact-host",
       "implementationId": "extension.node-artifact.verified-artifact",
-      "conformanceSha256": "sha256:54b9a82ee96122175e62d190a406060f7c228860deef0825c8c3ecec92a53ee0",
+      "conformanceSha256": "sha256:bf3779734656b486d8364d71bab8326e3357a747128349c38c9c11435d5706a8",
       "artifactName": "extension-foundation-node-artifact-0.1.0.tgz",
-      "artifactSha256": "sha256:097cb1499190bab6fb59cba56df3716f49341ab36f0290e73abd191e125d8997",
+      "artifactSha256": "sha256:f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
@@ -213,7 +213,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.portable-catalog",
       "implementationId": "extension.catalog.catalog-resolution",
-      "conformanceSha256": "sha256:313eb30b9ae05cff75ebf7f0101d28ede66e8508322b61377ff9129c9268c647",
+      "conformanceSha256": "sha256:c6c999e702c5e27b69e5ff9f4899742de27c3aef0179ce6add1d2f8289f75d6c",
       "artifactName": "extension-foundation-catalog-0.1.0.tgz",
       "artifactSha256": "sha256:b3c8a656679ffaa51fb436e4c0b3eb5ff194a1d9c5e8b7883dfee017e821e5b4",
       "sourceInputs": {
@@ -312,7 +312,7 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.strict-tuf-catalog",
       "implementationId": "extension.node-catalog.verified-catalog",
-      "conformanceSha256": "sha256:45d561f1ed8a1e5b01f2c2c9dbd7418191d9391000bc2e492fbae43542d13f92",
+      "conformanceSha256": "sha256:fed7f48b8f5a46e1686cfd5ce317bbafd9b7719d51f7f0316afc7fa8eed174a1",
       "artifactName": "extension-foundation-node-catalog-0.1.0.tgz",
       "artifactSha256": "sha256:001f57755fc89279847bf5a0f9748551336995d1b652cc8277fffe735a796720",
       "sourceInputs": {
@@ -411,9 +411,9 @@
       "conformanceVersion": "0.1.0",
       "consumerId": "qualification.node-chromium-artifact-planner",
       "implementationId": "extension.artifact-planner.artifact-planning",
-      "conformanceSha256": "sha256:94916b4c1b60a700e0d5d7a7886f24627a5334424ba5755e5502e2f58d458231",
+      "conformanceSha256": "sha256:ebf24ca08da6fbb22fee694ff2205f594c8cb42b133c9ddc0c3def2488b9752c",
       "artifactName": "extension-foundation-artifact-planner-0.1.0.tgz",
-      "artifactSha256": "sha256:603dd3f1d2d1b2bd067de6fab6161ea104949cab8b45eea20645f566420dc893",
+      "artifactSha256": "sha256:08570ee0d48174861a72fa656185c47f1cb8edd791f5f4c31616a4b87f9d133d",
       "sourceInputs": {
         "roots": [
           "architecture/checks",
