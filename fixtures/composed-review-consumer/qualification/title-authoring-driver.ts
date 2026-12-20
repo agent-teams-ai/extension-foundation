@@ -433,6 +433,26 @@ export async function observeTitleAuthoringBoundaryControls(input: Parameters<ty
       assert.equal(publications, 0); assert.equal(runtimeCommands, 0); assert.deepEqual(session.readActualHead(), head);
       refusals.push(result.reason);
     }
+    const { writeFile, unlink } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    const badSource = "invalid-utf8-rule.wat", badMetadata = "invalid-utf8-declarations.json";
+    await writeFile(join(input.authorRoot, badSource), Uint8Array.of(0xff), { flag: "wx" });
+    try {
+      await writeFile(join(input.authorRoot, badMetadata), Uint8Array.of(0xff), { flag: "wx" });
+      try {
+        for (const [sourcePath, metadataPath, reason] of [[badSource, paths.localMetadata, "invalid-source-encoding"],
+          [paths.localSource, badMetadata, "invalid-metadata-encoding"]] as const) {
+          const request = { action: "prepare" as const, sourcePath, metadataPath, scope: "example/publishing",
+            snapshotRevision: input.snapshotRevision(), operationId: "encoding/" + reason };
+          const result = await session.coordinate(request);
+          assert.equal(result.status, "refused"); assert.equal(result.reason, reason);
+          assert.deepEqual(await session.coordinate(request), result, "Input refusal is deterministic and retained");
+          assert.equal(publications, 0); assert.equal(runtimeCommands, 0);
+          assert.equal(session.inspect().preparationInvalidated, false); assert.deepEqual(session.readActualHead(), head);
+          refusals.push(reason);
+        }
+      } finally { await unlink(join(input.authorRoot, badMetadata)); }
+    } finally { await unlink(join(input.authorRoot, badSource)); }
     rejectedPublications = publications;
     const accepted = await session.coordinate({ action: "prepare", sourcePath: paths.localSource, metadataPath: paths.localMetadata,
       scope: "example/publishing", snapshotRevision: input.snapshotRevision(), operationId: "confinement/normal" });
@@ -461,8 +481,52 @@ export async function observeTitleAuthoringBoundaryControls(input: Parameters<ty
     assert.ok(observedCommands.length >= 2 && observedCommands.every(args => args[0] === "image" && args[1] === "inspect" && args.at(-1) === absentImage),
       "Unavailable admission must not reach container/guest commands or another image");
   } finally { cleanup = await unavailable.close(); assert.equal(cleanup.complete, true); assert.equal(cleanup.settled, true); assert.deepEqual(cleanup.debts, []); }
-  return Object.freeze({ profile: "TEST/title-authoring-boundary-controls", confinement: { refusals, rejectedPublications, normalPublications: publications, rejectedRuntimeCommands: 0, directoryLifetime: "opened-before-endpoint-closed-after-captures" },
+  const preparationInvalidation = await observeTitleAuthoringPreparationInvalidation(input, paths);
+  return Object.freeze({ profile: "TEST/title-authoring-boundary-controls", preparationInvalidation, confinement: { refusals, rejectedPublications, normalPublications: publications, rejectedRuntimeCommands: 0, directoryLifetime: "opened-before-endpoint-closed-after-captures" },
     roles, unavailable: { availability, admissionCommands: observedCommands.length, guestCommands: observedCommands.filter(args => args[0] !== "image" || args[1] !== "inspect").length, fallback: "none", cleanup } });
+}
+
+/** A successful publisher response followed by stale freshness cannot silently retry publication. */
+export async function observeTitleAuthoringPreparationInvalidation(input: Parameters<typeof openTitleAuthoringDriver>[0], paths: {
+  readonly localSource: string; readonly localMetadata: string;
+}) {
+  let revision = input.snapshotRevision();
+  let publications = 0;
+  const nativeOperations: string[] = [];
+  const session = await openTitleAuthoringDriver({ ...input, snapshotRevision: () => revision,
+    runtime: { ...input.runtime, recordCleanupObligation: async obligation => {
+      nativeOperations.push(obligation.operationId); await input.runtime.recordCleanupObligation(obligation);
+    } },
+    publishSource: async captured => {
+      publications++;
+      const artifacts = await input.publishSource(captured);
+      revision = `sha256:${createHash("sha256").update(revision + "/after-publication").digest("hex")}`;
+      return artifacts;
+    } });
+  try {
+    const initial = session.readActualHead();
+    const before = await session.invokeActive(initial.head.generationId, "[BUG] Empty title", new AbortController().signal);
+    assert.equal(before.status, "returned");
+    const request = { action: "prepare" as const, sourcePath: paths.localSource, metadataPath: paths.localMetadata,
+      scope: "example/publishing", snapshotRevision: revision, operationId: "preparation-invalidation/original" };
+    const original = await session.coordinate(request);
+    assert.equal(original.status, "refused"); assert.equal(original.reason, "stale-snapshot");
+    assert.equal(publications, 1); assert.equal(session.inspect().preparationInvalidated, true);
+    assert.deepEqual(session.inspectOperation("prepare", request.operationId, request.scope), { status: "known", receipt: original });
+    assert.deepEqual(await session.coordinate(request), original);
+    const next = await session.coordinate({ ...request, snapshotRevision: revision, operationId: "preparation-invalidation/next" });
+    assert.equal(next.status, "refused"); assert.equal(next.reason, "preparation-invalidated");
+    assert.equal(publications, 1, "No second publisher invocation after a successful response became stale");
+    assert.deepEqual(session.readActualHead(), initial);
+    const after = await session.invokeActive(initial.head.generationId, "[BUG] Empty title", new AbortController().signal);
+    assert.equal(after.status, "returned");
+    if (before.status === "returned" && after.status === "returned") assert.deepEqual(after.value, before.value);
+    return Object.freeze({ profile: "TEST/title-preparation-invalidation", original: original.reason, next: next.reason,
+      publications, nativeOperations: Object.freeze([...nativeOperations]), previousGeneration: "actual-native-invocation-still-returned", originalReceipt: "retained" });
+  } finally {
+    const cleanup = await session.close();
+    assert.equal(cleanup.complete, true); assert.equal(cleanup.settled, true); assert.deepEqual(cleanup.debts, []);
+  }
 }
 
 /** Actual authority/request ports: graph dependencies and borrowed consent never grant a child a data route. */
