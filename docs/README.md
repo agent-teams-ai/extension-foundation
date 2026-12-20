@@ -160,6 +160,8 @@ remain explicit open decisions. The consumer-owned adoption authority is
 
 ## Current migration and TEST qualification
 
+- [Title plugin Cubic review, 2026-12-20](research/title-plugin-cubic-review-2026-12-20.md)
+
 - [Point compatibility migration](architecture/point-compatibility-migration.md)
 - [Title rule TEST verification, 2026-12-20](research/title-rule-test-verification-2026-12-20.md)
 

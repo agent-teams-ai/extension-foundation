@@ -28,9 +28,9 @@ This ledger describes bounded TEST evidence, not completed production adoption.
 | --- | --- | --- |
 | Core/planner migration and API governance | Implemented; accepted exact API approvals; focused tests and remote 290-case qualification passed | Final installed candidate integration and required final checks |
 | Packed Core | Five strict installed consumers and retained published schema-2 replay passed | Preserve exact final archive/cohort lineage |
-| Native title profile | Maintained receipt passed, with source/image/adapter identities retained | Join exact selected signed bytes to GM/LMU and browser |
+| Native title profile | Source 19 manual TEST evidence joined selected signed bytes, GM/LMU and browser with maintained native identities | Fresh joined verification after review fixes and exact final archive/CI lineage |
 | Personal PostgreSQL policy | Source 19 passed durable trial/consent/reservation, no-replay, cold-process restart and joined publication/recovery controls in the linked TEST verification record | Preserve exact final archive/cohort lineage; production adoption remains separate |
-| Author kit and browser panel | Implemented reproduction routes | Independent author context and joined real-browser journey pending |
+| Author kit and browser panel | Source 19 manual TEST evidence records independent author context and the joined real-browser journey | Fresh joined verification after review fixes; no final review or production claim |
 | Release and permanent consumers | Not published; no production adoption | Separate release checks and permanent dependency migration, including `typescript-backend-template` |
 
 This delivery targets the complete user journey in a TEST Host with emulated
