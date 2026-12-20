@@ -964,6 +964,7 @@ boundaries:
       boundaries:
         - package.extension.core
       packages:
+        - "@extension-foundation/core"
         - semver
       builtins: []
       runtimeReferences: []
@@ -976,7 +977,8 @@ boundaries:
       boundaries:
         - package.extension.artifact-planner.feature.artifact-planning
         - package.extension.core
-      packages: []
+      packages:
+        - "@extension-foundation/core"
       builtins:
         - node:assert/strict
         - node:test
