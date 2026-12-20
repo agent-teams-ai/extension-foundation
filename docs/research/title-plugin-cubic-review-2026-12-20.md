@@ -3,7 +3,7 @@ id: research.title-plugin-cubic-review-2026-12-20
 type: research
 status: active
 owner: architecture
-summary: Disposition of 62 review findings with source checkpoints, scoped guarantees and pending joined verification.
+summary: Disposition of 62 review findings with source checkpoints, scoped guarantees, manual verification and remaining delivery gates.
 ---
 
 # Title plugin Cubic review, 2026-12-20
@@ -12,7 +12,7 @@ summary: Disposition of 62 review findings with source checkpoints, scoped guara
 
 ## Dispositions
 
-Fresh joined verification remains pending; source fixes do not establish final E2E, CI or publication. Numbers follow the original 62-finding order on [PR #113](https://github.com/agent-teams-ai/extension-foundation/pull/113). The final column summarizes the reviewed failure, not the fixed behavior. Fixed records a committed owner disposition; the seven historical evidence findings are now frozen at `0f03970`. Scoped findings retain the narrower guarantees below.
+The post-review Source 25 manual joined campaign passed on `143dfc64f818b80111375ad8f8c3380c10281f29`; CI, admission, merge and publication remain separate gates. Numbers follow the original 62-finding order on [PR #113](https://github.com/agent-teams-ai/extension-foundation/pull/113). The final column summarizes the reviewed failure, not the fixed behavior. Fixed records a committed owner disposition; the seven historical evidence findings are now frozen at `0f03970`. Scoped findings retain the narrower guarantees below.
 
 | Finding / thread | Reviewed source | Reviewed issue / disposition |
 | --- | --- | --- |
@@ -81,32 +81,34 @@ Fresh joined verification remains pending; source fixes do not establish final E
 
 ## Focused evidence and scoped guarantees
 
-These are owning-lane observations at their listed checkpoints, not a final
-joined rerun. The manual Source 21 preflight at `30c9114` passed package builds, tooling and
-qualification typing, then failed CMS compilation on an unresolved LMU import
-in the shared-parent provider composition. No E2E ran in that manual attempt.
-Separately, the Source 21 [push producer run 50656318141](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50656318141)
-attempted the artifact E2E and failed its generic author/Host cold compilation:
-`chain-review-controls.ts` could not resolve its relative Wasm-consumer,
-authority and selection imports. That CI failure is retained separately; it
-is not a manual preflight result or a completed artifact campaign. The narrow
-consumer-owned port correction is `6854fe6`, with no compiler configuration
-change. Source 22 passed both CMS probes, then failed source dependencies on
-the old HTTP test runtime cycle. The HTTP test move into the composed fixture
-keeps the same CI/type coverage and has Root review GO. Root reports that
-Source 23 preflight completed, but its result is not yet established here.
-Joined E2E remains blocked on the installed copy-layout correction; no fresh
-joined pass is claimed. The manual and CI failures remain retained.
+Focused observations below retain their original source checkpoints. The
+[Source 25 verification record](title-rule-test-verification-2026-12-20.md#post-review-source-25-installed-test-campaign)
+and [canonical retained index](evidence/title-test-post-review-snapshot25-20261220.index.json)
+record the actual manual campaign on `143dfc64f818b80111375ad8f8c3380c10281f29`:
+449,727.924734 ms for the main test, 449,732.745524 ms overall, following strict
+preflight with 299 qualification tests and two CMS cases. Independent Host
+review mapped all 38 criteria to their named stages. This is scoped manual
+source evidence, not an assertion that every stage was rerun in that one test.
+
+Historical failures remain separate: manual Source 21 stopped at CMS before
+E2E, while its [CI producer 50656318141](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50656318141)
+attempted artifact E2E and failed copied author/Host relative imports. Source
+22 failed source dependencies after passing CMS. Source 23 passed preflight;
+no Source 23 E2E is claimed. Source 24's manual campaign failed its custody
+control; its separate [CI run 50657679293](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50657679293)
+succeeded on historical `7ecf5779…` source. Neither result substitutes for
+Source 25 evidence or admission. The verification record retains the fixes
+and exact failure contexts without relabeling them as passes.
 
 - Classifier `facffe7`: independent review GO; 48 classifier cases and one parser control passed.
 - Core/planner `8170646`: 19 focused tests, strict TypeScript 7.0.2 and 89 real Wasm cases. Owner receipt SHA-256 `eb05676575bc03adf47ce42af573fcb88df6ca792a5b009a337d2c4dd85198d4`.
 - Chain `99e380c`: actual installed signed controls, nested basis snapshots and stale-ID refusal with zero admission/VM calls. Owner report SHA-256 `83f0b4543110dbf35612f2949da1d9c0c58df23572b3afc5b6d7f4a51cc1df65`.
-- CMS `2d48c4d`: 107 focused cases passed. `4e7c316` wires the additional owned sources and test roster; final joined execution remains pending.
+- CMS `2d48c4d`: 107 focused cases passed. `4e7c316` wires the additional owned sources and test roster; Source 25 subsequently passed both CMS cases.
 - Removal `a486d7a`: owner strict compilation, CMS and actual removal/fault controls passed. Finding 34 assumes a trusted private same-UID root, external locking and in-process writer exclusion. It does not promise an atomic Node unlink primitive or protection from adversarial same-UID path replacement after identity inspection.
 - Native `d2f273b`: maintained adapter/RUN receipt SHA-256 `065ab89f08c78f53f1e880d3d9f991bd0e9b2615d273b397df37ada1d4c8c43b`; image `sha256:6806c1143d5e048513e96f7d031142d341a5c669ebc9f5606ba17040929f9154`. Finding 61 retains fixed raw-container compiler/OS controls because the canonical adapter accepts neither arbitrary commands nor custom limits. They share finite command, cleanup-obligation and reconciliation contracts. The same campaign separately exercises actual adapter compilation/invocation, physical cancellation, cleanup-unknown recovery and a healthy next call. Raw controls do not substitute for adapter evidence.
 - Native selection `599a427`: the red control selected three profiles before the fix; two focused selection/shared-boundary tests passed afterwards.
-- Author `30c9114`: four focused portable controls passed; actual session controls are part of the fresh joined verification. Trusted CLI/archive provenance anchors the runtime pin; this is not a general OS sandbox claim.
-- API `9e666eb`: independent Core review GO and actual signed installed Wasm-assets capture evidence; final joined verification remains pending.
+- Author `30c9114`: four focused portable controls passed; Source 25 subsequently passed the actual session controls. Trusted CLI/archive provenance anchors the runtime pin; this is not a general OS sandbox claim.
+- API `9e666eb`: independent Core review GO and actual signed installed Wasm-assets capture evidence at its original checkpoint; final-archive CI qualification remains separate.
 - Historical retention `0f03970`: independent Host review GO; 25 archive
   members, four Git bundles and 2,421 reconstructed source files replayed, with
   all seven originals unchanged. The [retention index](evidence/title-historical-source-retention-20261220.index.json)
@@ -126,11 +128,30 @@ exact historical inputs rather than changing their hashes to current source.
 The retained evidence checkpoint is now frozen at `0f03970`; no final joined
 execution is inferred from archival verification.
 
-## Remaining joined verification
+## Frozen evidence and remaining delivery gates
 
-Retain the frozen source/archive identities, then execute fresh Source 23
-native, signed, PostgreSQL, browser, author and installed-consumer verification and exact CI. A Source 19 pass,
-focused owner receipt or reviewed patch cannot close that combined gate.
-No npm publication, stable SPI or production Host adoption is claimed. Revisit
-affected results when their bytes change. No historical hash or snapshot is
-repaired to match newer source. No GitHub thread is resolved by this ledger.
+Source 25's canonical closed inventory contains 485 inputs, digest
+`sha256:4dfec8b4821cdba94425f7303858a9a993e9f0789aed6cf47f5e7edbbeafd998`.
+The retained index SHA-256 is
+`ddde83ca9e6ba1e914a38f4168b262805c6c930fdc57ef03148dc365024c3267`;
+its 87-member bounded archive SHA-256 is
+`9d0f4c09cf973680581f7bb9eb5bef160f9daaa12e8545a2b41dfcb5f833f796`.
+These bind actual archive bytes and report pointers. Planner
+P1–P8 retain their separate owner receipt `eb056765…`; the Source 25 artifact
+campaign does not claim to rerun that suite. The signed Wasm-assets receipt
+`c7e48ae8…` used the older Node archive `097cb149…`; historical CI Source 24
+qualification is also separate. Neither is a Source 25 final-archive CI claim.
+
+Root recorded resolution, after review GO, of the remaining findings
+2, 7, 12, 15, 17, 31, 32, 34, 44, 53, 57, 61 and 62 at `143dfc64…`.
+No comments accompanied that operation. This document itself performs no
+GitHub comment or resolution action and preserves the scoped dispositions.
+
+[Source 25 producer 50659807558](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50659807558)
+is a separate CI observation. Merge and admission decisions must use
+[PR #113's current checks](https://github.com/agent-teams-ai/extension-foundation/pull/113/checks)
+and exact candidate provenance; this ledger does not predict their outcome.
+These documentation-only updates are outside the 485 closed source inputs and
+do not claim a new functional campaign. No npm publication, stable SPI or
+production Host adoption is claimed. Revisit affected results when their
+qualified bytes change; historical hashes and snapshots remain unchanged.
