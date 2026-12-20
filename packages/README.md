@@ -679,10 +679,22 @@ An incomplete snapshot does not establish absence. The contract-only archive
 and typed starter in `title-authoring/` let an author work without Host sources.
 When an existing setting suffices, discovery recommends configuring that rule.
 
-`check` validates the actual metadata bytes with the delivered owner's trusted
-schema and reports their digest. It leaves the archive unverified and execution
-unchecked. Full archive preview, isolated try and update require the qualified
-same-target verified artifact adapter; the preparatory tool reports them as
-unavailable. These deterministic operations make no model inference or
-independent-agent acceptance claim. Final author acceptance uses the frozen kit,
-three synthetic BUG-title examples and an independent cold writer.
+`create --input <author-input.json>` uses the named owner binding to emit metadata.
+`check` validates those actual bytes and reports their digest. When a separate
+qualified TEST endpoint is supplied, `check --source <rule.wat> --operation <id>`
+explicitly prepares a signed candidate. `preview`, `try` and `update` then address
+that same candidate; preview performs no compilation or invocation. `explain`
+maps scoped refusal codes to repair instructions. Unconfigured preparatory kits
+report executable actions as unavailable.
+
+Executable title authoring emits a separate `title-author-facing.tgz` containing
+public contract material, a harmless WAT starter, a thin generated CLI and the
+hash-bound finite TEST endpoint. It includes neither Host TypeScript sources nor
+the legacy runtime. The independently installed runtime retains its exact LMU
+0.4 cohort. The CLI is built against the actual candidate Core archive.
+
+Tool output records author tool calls and fact bytes. Model context size and
+manual fixes are recorded by the independent trial operator. These deterministic
+operations make no model inference or independent-agent acceptance claim. Final
+acceptance uses frozen archive bytes, three synthetic BUG-title examples and an
+independent cold writer.

@@ -1,8 +1,9 @@
+import type { TitleAuthoringRequest, TitleAuthoringResult } from "../../fixtures/packaged-artifact/title-authoring-session.ts";
 import type { VerifiedWasmArtifact } from "@extension-foundation/node-artifact";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { matchPointContributions, type OwnerExtensionPoint } from "@extension-foundation/core";
+import { createPointContribution, matchPointContributions, type OperationContract, type OwnerExtensionPoint } from "@extension-foundation/core";
 
 /** Bounded, synthetic TEST facts for the existing authoring kit; no model or Host SDK. */
 export const titleAuthoringProfile = "title-rule-authoring-test-v1";
@@ -36,7 +37,9 @@ export interface AuthoringReadRequest {
 }
 export type AuthoringReason = "scope-denied" | "stale-snapshot" | "incomplete-snapshot" |
   "point-unavailable" | "revision-incompatible" | "target-incompatible" | "execution-unavailable" |
-  "invalid-metadata" | "unknown-outcome";
+  "invalid-metadata" | "unknown-outcome" | "candidate-not-prepared" | "published-metadata-mismatch" |
+  "candidate-bytes-changed" | "cleanup-unknown" | "operation-payload-mismatch" | "session-closed" |
+  "execution-refused" | "update-refused" | "explanation-unavailable";
 const actions: Readonly<Record<AuthoringReason, string>> = {
   "scope-denied": "Request TEST access from the scope owner.",
   "stale-snapshot": "Read a fresh snapshot and repeat preview from its revision.",
@@ -47,6 +50,15 @@ const actions: Readonly<Record<AuthoringReason, string>> = {
   "execution-unavailable": "Wait for the qualified TEST runtime and its exact image identity.",
   "invalid-metadata": "Correct your declaration using the selected owner's contract constructor.",
   "unknown-outcome": "Inspect the original operation receipt; do not repeat the action.",
+  "candidate-not-prepared": "Run check with your source and metadata before preview.",
+  "published-metadata-mismatch": "Use the exact declared metadata of the signed candidate, then prepare it again.",
+  "candidate-bytes-changed": "Prepare changed bytes as a new candidate in a fresh TEST session.",
+  "cleanup-unknown": "Inspect the original cleanup obligation; do not repeat work or cleanup.",
+  "operation-payload-mismatch": "Inspect the original receipt; use a new operation ID for a changed request.",
+  "session-closed": "Open a new authorized TEST session and refresh its snapshot.",
+  "execution-refused": "Inspect the runtime refusal; it is not a rule result.",
+  "update-refused": "Inspect the original LMU attempt and refresh the current basis before another update.",
+  "explanation-unavailable": "Ask the owning TEST tool for this reason's contract; no repair is inferred.",
 };
 
 /** Only allowlisted reasons and remediation leave this boundary; raw logs never enter it. */
@@ -119,10 +131,19 @@ export function previewAuthoringCandidate(snapshot: AuthoringSnapshot, request: 
 }
 
 export const titleSupplementFiles = ["contract.tgz", "contract.mjs", "contract.d.ts", "snapshot.json", "starter.ts", "README.md"] as const;
+export interface TitleExecutableBridgeFacts {
+  readonly profile: "title-rule-test-coordinator-v1";
+  readonly lmuVersion: string;
+  readonly projectKitDigest: string;
+  readonly imageId: string;
+  readonly adapterDigest: string;
+  readonly moduleDigest: string;
+}
 export interface TitleSupplementManifest {
   readonly profile: typeof titleAuthoringProfile;
   readonly parentKitDigest: string;
   readonly files: Readonly<Record<(typeof titleSupplementFiles)[number], string>>;
+  readonly runtime?: TitleExecutableBridgeFacts;
 }
 
 
@@ -148,22 +169,73 @@ function isSnapshot(value: unknown): value is AuthoringSnapshot {
 }
 
 /** The only executable input here is the hash-bound trusted contract module. */
+function isOperationBinding(value: unknown): value is OperationContract<unknown> {
+  return object(value) && typeof value.id === "string" && typeof value.revision === "number" &&
+    (value.operation === "add" || value.operation === "observe" || value.operation === "decorate" || value.operation === "replace") &&
+    typeof value.validate === "function";
+}
 function isOwnerPoint(value: unknown): value is OwnerExtensionPoint<unknown> {
   return object(value) && typeof value.id === "string" && typeof value.revision === "number" &&
-    Array.isArray(value.contracts) && value.contracts.every((binding: unknown) => object(binding) &&
-      typeof binding.id === "string" && typeof binding.revision === "number" &&
-      (binding.operation === "add" || binding.operation === "observe" || binding.operation === "decorate" || binding.operation === "replace") && typeof binding.validate === "function");
+    Array.isArray(value.contracts) && value.contracts.every(isOperationBinding);
+}
+function isAuthorInput(value: unknown): value is { readonly id: string; readonly payload: unknown; readonly required?: boolean } {
+  return object(value) && typeof value.id === "string" && Object.hasOwn(value, "payload") &&
+    (!Object.hasOwn(value, "required") || typeof value.required === "boolean");
+}
+function isRuntimeFacts(value: unknown): value is TitleExecutableBridgeFacts {
+  const sha = (entry: unknown) => typeof entry === "string" && /^sha256:[a-f0-9]{64}$/u.test(entry);
+  return object(value) && value.profile === "title-rule-test-coordinator-v1" && typeof value.lmuVersion === "string" &&
+    /^0\.4\.\d+$/u.test(value.lmuVersion) && sha(value.projectKitDigest) && sha(value.imageId) && sha(value.adapterDigest) && sha(value.moduleDigest);
+}
+function isTitleResult(value: unknown): value is TitleAuthoringResult {
+  if (!object(value) || typeof value.status !== "string" || !["prepared", "previewed", "tried", "updated", "refused"].includes(value.status) ||
+      typeof value.scope !== "string" || typeof value.snapshotRevision !== "string" || typeof value.operationId !== "string") return false;
+  const sha = (entry: unknown) => typeof entry === "string" && /^sha256:[a-f0-9]{64}$/u.test(entry);
+  if (value.sourceDigest !== undefined && !sha(value.sourceDigest)) return false;
+  if (value.artifactDigests !== undefined && (!Array.isArray(value.artifactDigests) ||
+      value.artifactDigests.length > 64 || !value.artifactDigests.every(sha))) return false;
+  if (value.status !== "refused" && (value.sourceDigest === undefined || !Array.isArray(value.artifactDigests) ||
+      value.artifactDigests.length < 1)) return false;
+  if (value.reason !== undefined && (typeof value.reason !== "string" || !/^[a-z][a-z0-9-]{0,95}$/u.test(value.reason))) return false;
+  if (value.facts === undefined) return value.status === "refused";
+  const facts = value.facts;
+  if (!object(facts)) return false;
+  if (value.status === "tried" && (facts.cleanup !== "complete" || !Array.isArray(facts.cases) || facts.cases.length !== 3)) return false;
+  if (value.status === "previewed" && (facts.installation !== "not-applied" || facts.nativeExecution !== false)) return false;
+  if (value.status === "updated" && (facts.publication !== "committed" || typeof facts.generationId !== "string")) return false;
+  if (Array.isArray(facts.cases) && new Set(facts.cases.map((entry: unknown) => object(entry) ? entry.id : undefined)).size !== facts.cases.length) return false;
+  return object(facts) && facts.profile === "TEST/title-authoring" && typeof facts.complete === "boolean" && typeof facts.fresh === "boolean" &&
+    (facts.installation === undefined || facts.installation === "not-applied") &&
+    (facts.nativeExecution === undefined || facts.nativeExecution === false) &&
+    (facts.cleanup === undefined || facts.cleanup === "complete") &&
+    (facts.publication === undefined || facts.publication === "committed" || facts.publication === "rejected" || facts.publication === "refused" || facts.publication === "unknown") &&
+    (facts.generationId === undefined || typeof facts.generationId === "string" && /^[A-Za-z0-9/_.:-]{1,128}$/u.test(facts.generationId)) &&
+    (facts.cases === undefined || Array.isArray(facts.cases) && facts.cases.length <= 3 && facts.cases.every((entry: unknown) => object(entry) &&
+      (entry.id === "with-component" || entry.id === "missing-component" || entry.id === "ordinary") && (entry.outcome === "fits" || entry.outcome === "remark")));
+}
+function projectTitleResult(value: TitleAuthoringResult): TitleAuthoringResult {
+  const facts = value.facts;
+  return Object.freeze({ status: value.status, scope: value.scope, snapshotRevision: value.snapshotRevision, operationId: value.operationId,
+    ...(value.sourceDigest === undefined ? {} : { sourceDigest: value.sourceDigest }),
+    ...(value.artifactDigests === undefined ? {} : { artifactDigests: Object.freeze([...value.artifactDigests]) }),
+    ...(value.reason === undefined ? {} : { reason: value.reason }),
+    ...(facts === undefined ? {} : { facts: Object.freeze({ profile: facts.profile, complete: facts.complete, fresh: facts.fresh,
+      ...(facts.installation === undefined ? {} : { installation: facts.installation }), ...(facts.nativeExecution === undefined ? {} : { nativeExecution: facts.nativeExecution }),
+      ...(facts.cases === undefined ? {} : { cases: Object.freeze(facts.cases.map(entry => Object.freeze({ id: entry.id, outcome: entry.outcome }))) }),
+      ...(facts.cleanup === undefined ? {} : { cleanup: facts.cleanup }), ...(facts.publication === undefined ? {} : { publication: facts.publication }),
+      ...(facts.generationId === undefined ? {} : { generationId: facts.generationId }) }) }),
+  });
 }
 
 /** Maintained TypeScript entry, bundled into the existing kit's generated CLI. */
 export async function runTitleAuthoringAction(root: string, args: readonly string[],
-  loadTrustedContract: () => Promise<unknown>) {
+  loadTrustedContract: () => Promise<unknown>, loadExecutableBridge?: () => Promise<unknown>) {
   const action = args[0];
-  if (!["discover", "describe", "check", "preview", "try", "update"].includes(action ?? "")) throw new Error("authoring.usage");
+  if (!["discover", "describe", "create", "check", "preview", "try", "explain", "update"].includes(action ?? "")) throw new Error("authoring.usage");
   const flags = new Map<string, string>();
   for (let index = 1; index < args.length; index += 2) {
     const name = args[index]; const value = args[index + 1];
-    if (name === undefined || value === undefined || !["--scope", "--revision", "--point", "--metadata"].includes(name) || flags.has(name)) {
+    if (name === undefined || value === undefined || !["--scope", "--revision", "--point", "--metadata", "--input", "--source", "--operation", "--reason"].includes(name) || flags.has(name)) {
       throw new Error("authoring.usage");
     }
     flags.set(name, value);
@@ -189,19 +261,79 @@ export async function runTitleAuthoringAction(root: string, args: readonly strin
   if (facts.status !== "known" || action === "discover") return facts;
   if (action === "describe") return { ...facts, contract: { file: "title-authoring/contract.d.ts", digest: manifest.files["contract.d.ts"] },
     guide: "title-authoring/README.md" };
-  if (action === "preview" || action === "try" || action === "update") return explainAuthoringRefusal("execution-unavailable", "runtime");
+  if (action === "explain") {
+    const rawReason = flags.get("--reason");
+    const coreReasons: Readonly<Record<string, AuthoringReason>> = {
+      "unknown-required-point": "point-unavailable", "unsupported-required-point-revision": "revision-incompatible",
+      "unsupported-required-revision": "revision-incompatible", "invalid-contribution-payload": "invalid-metadata",
+      "invalid-contribution-carrier": "invalid-metadata", "unsupported-point-operation": "invalid-metadata",
+      "unsupported-operation-contract": "invalid-metadata", "unknown-required-contract": "revision-incompatible",
+    };
+    const reason = rawReason === undefined ? undefined : coreReasons[rawReason] ?? rawReason;
+    const known = (value: string): value is AuthoringReason => Object.hasOwn(actions, value);
+    if (reason === undefined) throw new Error("authoring.usage");
+    if (!known(reason)) return { ...explainAuthoringRefusal("explanation-unavailable", "host"), scope, revision };
+    const owner = ["execution-unavailable", "execution-refused", "cleanup-unknown"].includes(reason) ? "runtime"
+      : ["point-unavailable", "revision-incompatible", "invalid-metadata"].includes(reason) ? "contract" : "host";
+    return { ...explainAuthoringRefusal(reason, owner),
+      scope, revision, ...(rawReason === reason ? {} : { cause: rawReason }) };
+  }
+  if (action === "create" && facts.recommendation === "configure-existing-rule") return {
+    status: "configuration-suggested", scope, revision, next: "Configure the existing rule; no plugin source was created.",
+  };
+  const contract = await loadTrustedContract();
+  if (!object(contract) || !isOwnerPoint(contract.titleRulePoint) || !isOperationBinding(contract.titleRuleBinding)) {
+    throw new Error("authoring.contract-shape");
+  }
+  const titleRulePoint = contract.titleRulePoint;
+  const titleRuleBinding = contract.titleRuleBinding;
+  if (!titleRulePoint.contracts.some(binding => binding.id === titleRuleBinding.id && binding.revision === titleRuleBinding.revision &&
+      binding.operation === titleRuleBinding.operation)) throw new Error("authoring.contract-shape");
+  const ownerFacts = facts.points.filter(point => point.id === titleRulePoint.id && point.revision === titleRulePoint.revision &&
+    point.dataContract === titleRuleBinding.id && point.dataRevision === titleRuleBinding.revision && point.operation === titleRuleBinding.operation);
+  if (ownerFacts.length !== 1) return explainAuthoringRefusal("revision-incompatible", "contract");
+  const ownerFact = ownerFacts[0];
+  if (ownerFact === undefined) throw new Error("authoring.contract-shape");
+  const effectivePoint = { id: titleRulePoint.id, revision: titleRulePoint.revision, contracts: [titleRuleBinding] };
+  if (action === "create") {
+    const inputPath = flags.get("--input");
+    if (inputPath === undefined) throw new Error("authoring.usage");
+    const input: unknown = JSON.parse((await boundedFile(resolve(inputPath))).toString("utf8"));
+    if (!isAuthorInput(input)) throw new Error("authoring.invalid-input");
+    const metadata = [createPointContribution(titleRulePoint, titleRuleBinding, input)];
+    const checked = matchPointContributions(metadata, [effectivePoint]);
+    return checked.ok ? { status: "created", scope, revision, metadata, metadataDigest: hash(Buffer.from(JSON.stringify(metadata))) }
+      : { status: "refused", scope, revision, owner: "contract", reason: checked.reason };
+  }
   const metadataPath = flags.get("--metadata");
   if (metadataPath === undefined) throw new Error("authoring.usage");
   const bytes = await boundedFile(resolve(metadataPath));
   const metadata: unknown = JSON.parse(bytes.toString("utf8"));
-  // Only the delivered, hash-bound owner contract is imported, never candidate code.
-  const contract = await loadTrustedContract();
-  if (!object(contract) || !isOwnerPoint(contract.titleRulePoint)) throw new Error("authoring.contract-shape");
-  const titleRulePoint = contract.titleRulePoint;
-  const ownerFact = facts.points.find(point => point.id === titleRulePoint.id && point.revision === titleRulePoint.revision);
-  if (ownerFact === undefined) return explainAuthoringRefusal("revision-incompatible", "contract");
-  const admission = matchPointContributions(metadata, [titleRulePoint]);
+  const admission = matchPointContributions(metadata, [effectivePoint]);
   const accepted = admission.ok && admission.selected.length === 1;
+  const sourcePath = flags.get("--source");
+  if (accepted && (action !== "check" || sourcePath !== undefined)) {
+    const operationId = flags.get("--operation");
+    if (sourcePath === undefined || operationId === undefined || !/^[A-Za-z0-9/_-]{1,96}$/u.test(operationId)) throw new Error("authoring.usage");
+    if (!isRuntimeFacts(manifest.runtime) || loadExecutableBridge === undefined) return explainAuthoringRefusal("execution-unavailable", "runtime");
+    if (ownerFact.target !== "wasm32/extism-v1") return explainAuthoringRefusal("target-incompatible", "host");
+    if (hash(await boundedFile(join(directory, "test-coordinator.mjs"))) !== manifest.runtime.moduleDigest) throw new Error("authoring.supplement-mismatch");
+    let executableBridge: unknown;
+    try { executableBridge = await loadExecutableBridge(); }
+    catch { return explainAuthoringRefusal("execution-unavailable", "runtime"); }
+    if (!object(executableBridge) || typeof executableBridge.coordinateTitleAuthoring !== "function") throw new Error("authoring.bridge-shape");
+    const request: TitleAuthoringRequest = { action: action === "check" ? "prepare" : action === "preview" ? "preview" : action === "try" ? "try" : "update",
+      scope, snapshotRevision: revision, operationId, sourcePath, metadataPath };
+    const unknownOutcome = () => Object.freeze({ status: "unknown" as const, scope, snapshotRevision: revision, operationId,
+      reason: "unknown-outcome", next: actions["unknown-outcome"] });
+    let result: unknown;
+    try { result = await executableBridge.coordinateTitleAuthoring(request); }
+    catch { return unknownOutcome(); }
+    if (!isTitleResult(result) || result.scope !== scope || result.snapshotRevision !== revision || result.operationId !== operationId) return unknownOutcome();
+    const projected = projectTitleResult(result);
+    return projected.facts?.publication === "unknown" ? Object.freeze({ ...projected, status: "unknown" as const,
+      reason: "unknown-outcome", next: actions["unknown-outcome"] }) : projected;
+  }
   return { status: accepted ? "metadata-checked" : "refused", scope, revision,
     metadataDigest: hash(bytes), execution: "not-checked", archive: "not-verified",
     ...(accepted ? {} : { owner: "contract", reason: admission.ok ? "title-rule-missing" : admission.reason,

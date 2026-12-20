@@ -1,11 +1,11 @@
-import { titleAuthoringProfile, titleSupplementFiles, type AuthoringSnapshot, type TitleSupplementManifest } from "./authoring-actions.ts";
+import { titleAuthoringProfile, titleSupplementFiles, type AuthoringSnapshot, type TitleSupplementManifest, type TitleExecutableBridgeFacts } from "./authoring-actions.ts";
 import assert from "node:assert/strict";
 import { constants } from "node:fs";
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { build } from "esbuild";
 import { installCatalogConsumer } from "../catalog/install-consumer.ts";
-import { adapterName, contractName, pack, writeProject, type Pnpm } from "./author-project.ts";
+import { adapterName, compile, contractName, pack, writeProject, type Pnpm } from "./author-project.ts";
 import { runFile, sha256 } from "./native-tools.ts";
 import { copyProjectKit, type ProjectKit } from "./project-packet.ts";
 import { qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
@@ -19,9 +19,13 @@ export async function createAuthoringKit(input: {
   readonly adapterArchive: string; readonly referenceAuthorArchive: string; readonly declarations: Uint8Array;
   readonly composedHost: string; readonly lmuArchive: string;
   readonly project: ProjectKit;
-  readonly titleAuthoring?: { readonly snapshot: AuthoringSnapshot; readonly contractArchive: string };
+  readonly titleAuthoring?: { readonly snapshot: AuthoringSnapshot; readonly contractArchive: string;
+    readonly executableBridge?: { readonly modulePath: string; readonly facts: TitleExecutableBridgeFacts };
+    readonly watTemplate?: { readonly sourcePath: string; readonly digest: string } };
 }) {
   const { repository, temporary, pnpm } = input;
+  assert.ok(input.titleAuthoring?.executableBridge === undefined || input.titleAuthoring.watTemplate !== undefined,
+    "An executable title author profile requires its qualified WAT starter");
   const kit = join(temporary, "review-authoring-kit");
   const producer = join(temporary, "review-authoring-host-producer");
   const peers: Record<string, string> = { ...authoringFixturePeers };
@@ -74,7 +78,8 @@ export async function createAuthoringKit(input: {
     await build({ absWorkingDir: repository, entryPoints: [source], outfile: join(kit, output), bundle: true,
       platform: "node", format: "esm", target: "node26.12", packages: "external", logLevel: "silent",
       ...(output === "review-author.mjs" ? { banner: {
-        js: 'const loadTitleAuthorContract = () => import("./title-authoring/contract.mjs");',
+        js: 'const loadTitleAuthorContract = () => import("./title-authoring/contract.mjs");\n' +
+          'const loadTitleTestCoordinator = () => import("./title-authoring/test-coordinator.mjs");',
       } } : {}) });
   }
   await writeFile(join(kit, "run-host.mjs"), 'import assert from "node:assert/strict";\n' +
@@ -112,15 +117,21 @@ export async function createAuthoringKit(input: {
     "-C", kit, "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "review-author.mjs", "run-host.mjs",
     "install-native-tools.mjs", "kit.json", "contributions.json", "archives", "starter", "project", "README.md", "LICENSE",
     ...(input.titleAuthoring === undefined ? [] : ["title-authoring"])], { timeout: 30_000 });
+  const titleAuthorPackage = input.titleAuthoring?.executableBridge === undefined ? undefined : await createTitleAuthorPackage({
+    repository, temporary, pnpm, sourceKit: kit, coreArchive: input.coreArchive, artifactArchive: input.artifactArchive,
+    ...(input.titleAuthoring.watTemplate === undefined ? {} : { watTemplate: input.titleAuthoring.watTemplate }),
+  });
   return { archive, digest: sha256(await readFile(archive)), hostArchive: archiveFacts[authoringHostName]!,
     manifest: sha256(await readFile(join(kit, "kit.json"))), lock: sha256(await readFile(join(kit, "pnpm-lock.yaml"))),
-    toolchain: facts.toolchain, ...(titleSupplement === undefined ? {} : { titleAuthoring: titleSupplement }) };
+    toolchain: facts.toolchain, ...(titleSupplement === undefined ? {} : { titleAuthoring: { ...titleSupplement,
+      ...(titleAuthorPackage === undefined ? {} : { authorPackage: titleAuthorPackage }) } }) };
 }
 
 
 /** Optional TEST supplement; the ordinary kit route and semantic profile remain independent. */
 async function writeTitleAuthoringSupplement(kit: string, input: {
   readonly snapshot: AuthoringSnapshot; readonly contractArchive: string;
+  readonly executableBridge?: { readonly modulePath: string; readonly facts: TitleExecutableBridgeFacts };
 }) {
   const contractDigest = sha256(await readFile(input.contractArchive));
   assert.ok(input.snapshot.points.every(point => point.contractDigest === contractDigest),
@@ -142,19 +153,91 @@ async function writeTitleAuthoringSupplement(kit: string, input: {
     '# Title-rule author TEST supplement\n\n' +
     'Install contract.tgz into your own project. It contains types and trusted metadata descriptors, no Host implementation.\n' +
     'Read snapshot.json for exact scope, selected publisher/release, target and revision. An incomplete snapshot does not establish absence.\n' +
-    'From the parent kit directory run `node review-author.mjs --title-profile discover --scope <scope> --revision <snapshot-revision>`.\n' +
-    'Use `describe` for contract references or `check --metadata <your-metadata.json>` for bounded inert declaration checking.\n' +
-    'Start with starter.ts. Implement a warning for [BUG] without a parenthesized component.\n' +
+    'From the title-only package run `node review-title-author.mjs discover --scope <scope> --revision <snapshot-revision>`.\n' +
+    'The parent kit also exposes these commands through `node review-author.mjs --title-profile <action>`.\n' +
+    'Use `describe` for exact public contract references and `create --input <author-input.json>` to construct metadata without hand-written coordinates.\n' +
+    'An author input is {"id":"test/bug-component","payload":{"label":"Component","message":"BUG title needs a component"}}.\n' +
+    'Save the returned metadata array as declarations.json. `check --metadata declarations.json` performs inert schema validation.\n' +
+    '`check --metadata declarations.json --source rule.wat --operation <id>` explicitly prepares and signs a TEST candidate through the separate runtime endpoint.\n' +
+    '`preview`, `try` and `update` reuse that prepared candidate with the same scope, revision, operation, source and metadata flags. Preview never compiles or invokes it.\n' +
+    'Use `explain --reason <reason-code>` for scoped repair instructions. Never repeat an operation after an unknown outcome.\n' +
+    'For wasm32/extism-v1, copy starter.wat to rule.wat and implement the warning. The TS starter documents semantic and metadata types.\n' +
     'Synthetic acceptance: `[BUG] (UI) Empty title` passes; `[BUG] Empty title` warns; `Empty title` passes.\n' +
-    'Build metadata with Core createPointContribution(titleRulePoint, titleRuleBinding, {id,payload:{label:"Component",message:"Add a component name"}}).\n' +
+    'Build metadata with Core createPointContribution(titleRulePoint, titleRuleBinding, {id,payload:{label:"Component",message:"BUG title needs a component"}}).\n' +
     'Metadata validation does not prove a package signature, selected graph, permission or execution.\n' +
-    'The current supplement supports scoped discovery, contract reference and metadata check only. Archive preview, try and update need a qualified same-target runtime.\n', { flag: "wx" });
+    'Executable actions require the separately installed 0.4 TEST runtime and its hash-bound endpoint; the legacy kit runtime is not used.\n' +
+    'Tool output measures author tool calls and fact bytes. Model context size and manual fixes are measured by the independent trial operator, never inferred by the tool.\n', { flag: "wx" });
+  if (input.executableBridge !== undefined) {
+    assert.match(input.executableBridge.facts.lmuVersion, /^0\.4\.\d+$/u, "Title TEST execution must retain its separate 0.4 runtime cohort");
+    const module = await readFile(input.executableBridge.modulePath);
+    assert.equal(sha256(module), input.executableBridge.facts.moduleDigest);
+    assert.ok(module.length <= 65_536);
+    await writeFile(join(directory, "test-coordinator.mjs"), module, { flag: "wx" });
+  }
   const files = Object.fromEntries(await Promise.all(titleSupplementFiles.map(async file =>
     [file, sha256(await readFile(join(directory, file)))]))) as TitleSupplementManifest["files"];
   const manifest: TitleSupplementManifest = { profile: titleAuthoringProfile,
-    parentKitDigest: sha256(await readFile(join(kit, "kit.json"))), files };
+    parentKitDigest: sha256(await readFile(join(kit, "kit.json"))), files,
+    ...(input.executableBridge === undefined ? {} : { runtime: input.executableBridge.facts }) };
   const manifestBytes = JSON.stringify(manifest, null, 2);
   await writeFile(join(directory, "supplement.json"), manifestBytes, { flag: "wx" });
   return { profile: titleAuthoringProfile, contractDigest, manifest: sha256(Buffer.from(manifestBytes)),
     parentKitDigest: manifest.parentKitDigest };
+}
+
+
+/** Cold author delivery contains public material and a finite endpoint, never either Host's sources or runtime closure. */
+async function createTitleAuthorPackage(input: {
+  readonly repository: string; readonly temporary: string; readonly pnpm: Pnpm; readonly sourceKit: string;
+  readonly coreArchive: string; readonly artifactArchive: string;
+  readonly watTemplate?: { readonly sourcePath: string; readonly digest: string };
+}) {
+  assert.ok(input.watTemplate, "An executable author profile requires the qualified public WAT template");
+  const directory = join(input.temporary, "title-author-facing");
+  const producer = join(input.temporary, "title-author-cli-producer");
+  await mkdir(directory);
+  await cp(join(input.sourceKit, "title-authoring"), join(directory, "title-authoring"), { recursive: true, errorOnExist: true });
+  const nodeTypes = JSON.parse(await readFile(join(input.repository, "node_modules/@types/node/package.json"), "utf8")) as { version: string };
+  await writeProject(producer, "@ef-qualification/title-author-cli-producer", {
+    "@extension-foundation/core": `file:${input.coreArchive}`,
+    "@extension-foundation/node-artifact": `file:${input.artifactArchive}`, "@types/node": nodeTypes.version,
+  });
+  const maintainedSources = ["tests/qualification/artifact/authoring-actions.ts", "tests/qualification/artifact/title-authoring-cli.ts",
+    "tests/fixtures/packaged-artifact/title-authoring-session.ts"] as const;
+  for (const file of maintainedSources) {
+    const destination = join(producer, file);
+    await mkdir(join(destination, ".."), { recursive: true });
+    await copyFile(join(input.repository, file), destination);
+  }
+  await input.pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], producer);
+  await input.pnpm(["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], producer);
+  const compilerInputs = await compile(join(input.repository, "node_modules/typescript/bin/tsc"), producer,
+    ["tests/qualification/artifact/title-authoring-cli.ts", "tests/qualification/artifact/authoring-actions.ts"], true, true);
+  await build({ absWorkingDir: producer, entryPoints: ["tests/qualification/artifact/title-authoring-cli.ts"],
+    outfile: join(directory, "review-title-author.mjs"), bundle: true, platform: "node", format: "esm", target: "node26.12",
+    banner: { js: 'const loadTitleAuthorContract = () => import("./title-authoring/contract.mjs");\n' +
+      'const loadTitleTestCoordinator = () => import("./title-authoring/test-coordinator.mjs");' }, logLevel: "silent" });
+  const template = await readFile(input.watTemplate.sourcePath);
+  assert.equal(sha256(template), input.watTemplate.digest);
+  assert.ok(template.length <= 4096);
+  await writeFile(join(directory, "starter.wat"), template, { flag: "wx" });
+  await writeFile(join(directory, "package.json"), JSON.stringify({ name: "@ef-qualification/title-authoring-test", version: "0.0.0",
+    private: true, type: "module", scripts: { tool: "node review-title-author.mjs" } }, null, 2), { flag: "wx" });
+  await copyFile(join(directory, "title-authoring/README.md"), join(directory, "README.md"));
+  await copyFile(join(input.repository, "LICENSE"), join(directory, "LICENSE"));
+  const publicFiles = ["package.json", "review-title-author.mjs", "README.md", "LICENSE", "starter.wat"];
+  const files = Object.fromEntries(await Promise.all(publicFiles.map(async file => [file, sha256(await readFile(join(directory, file)))])));
+  const provenance = { profile: "title-author-facing-test-v1", sourceKitManifest: sha256(await readFile(join(input.sourceKit, "kit.json"))),
+    coreArchive: sha256(await readFile(input.coreArchive)), files,
+    sourceDigests: Object.fromEntries(await Promise.all(maintainedSources.map(async file => [file, sha256(await readFile(join(producer, file)))]))) };
+  await writeFile(join(directory, "kit.json"), JSON.stringify(provenance, null, 2), { flag: "wx" });
+  const manifestPath = join(directory, "title-authoring/supplement.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as TitleSupplementManifest;
+  await writeFile(manifestPath, JSON.stringify({ ...manifest, parentKitDigest: sha256(await readFile(join(directory, "kit.json"))) }, null, 2));
+  await rm(producer, { recursive: true });
+  const archive = join(input.temporary, "title-author-facing.tgz");
+  await runFile("tar", ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "-czf", archive,
+    "-C", directory, ...publicFiles, "kit.json", "title-authoring"], { timeout: 30_000 });
+  return { archive, digest: sha256(await readFile(archive)), manifest: sha256(await readFile(manifestPath)),
+    coreArchive: provenance.coreArchive, watTemplate: input.watTemplate.digest, compilerInputs };
 }

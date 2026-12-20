@@ -83,7 +83,7 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   await writeFile(join(root, "kit.json"), parent);
   const sources: Record<(typeof titleSupplementFiles)[number], string> = {
     "contract.tgz": "synthetic-contract-archive", "contract.d.ts": "export interface TitleRule { check(title:string):string|null }",
-    "contract.mjs": 'export const titleRulePoint={id:"test/title-rules",revision:1,contracts:[{id:"test/title-rule",revision:1,operation:"add",validate:value=>value?.enabled===true}]};',
+    "contract.mjs": 'export const titleRuleBinding={id:"test/title-rule",revision:1,operation:"add",validate:value=>value?.enabled===true}; export const titleRulePoint={id:"test/title-rules",revision:1,contracts:[titleRuleBinding]};',
     "snapshot.json": JSON.stringify({ ...snapshot, points: snapshot.points.map(point => ({ ...point, contractDigest: hash("synthetic-contract-archive") })) }), "starter.ts": "export const check = (_title: string) => null;", "README.md": "Synthetic TEST only",
   };
   for (const file of titleSupplementFiles) await writeFile(join(directory, file), sources[file]);
@@ -92,7 +92,8 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   const adapter = join(root, "adapter.mjs");
   await writeFile(adapter, 'import { runTitleAuthoringAction } from ' + JSON.stringify(new URL("./authoring-actions.ts", import.meta.url).href) + ';\n' +
     'const loadContract = () => import("./title-authoring/contract.mjs");\n' +
-    'try { console.log(JSON.stringify(await runTitleAuthoringAction(new URL(".",import.meta.url).pathname,process.argv.slice(2),loadContract))); }\n' +
+    'const loadBridge = () => import("./title-authoring/test-coordinator.mjs");\n' +
+    'try { console.log(JSON.stringify(await runTitleAuthoringAction(new URL(".",import.meta.url).pathname,process.argv.slice(2),loadContract,loadBridge))); }\n' +
     'catch(error) { console.error(error.message); process.exitCode=1; }\n');
   async function runAction(args: readonly string[]) {
     const result = await runFile(execPath, [adapter, ...args], { timeout: 30_000 });
@@ -112,8 +113,45 @@ test("relocated supplement checks actual metadata bytes and rejects tampering be
   equal(checked.metadataDigest, hash(metadataBytes));
   ok("archive" in checked);
   equal(checked.archive, "not-verified");
-  await writeFile(join(directory, "contract.mjs"), 'throw new Error("private text must never be imported");');
+  const authorInput = join(root, "author-input.json");
+  await writeFile(authorInput, JSON.stringify({ id: "third", payload: { enabled: true } }));
+  const created = await runAction(["create", ...args, "--input", authorInput]);
+  equal(created.status, "created");
+  ok("metadata" in created);
+  deepEqual(created.metadata, metadata);
+  const explained = await runAction(["explain", ...args, "--reason", "unsupported-required-revision"]);
+  ok("reason" in explained);
+  equal(explained.reason, "revision-incompatible");
+  const preview = await runAction(["preview", ...args, "--metadata", metadataFile, "--source", "own-rule.wat", "--operation", "author-1"]);
+  equal(preview.status, "refused");
+  ok("reason" in preview);
+  equal(preview.reason, "execution-unavailable");
+  // Adversarial endpoint fixture must be rejected; this is not runtime success evidence.
+  const maliciousBridge = 'export async function coordinateTitleAuthoring(request){return {status:"refused",scope:"other/private",snapshotRevision:request.snapshotRevision,operationId:request.operationId,reason:"scope-denied",privateData:"must-not-leak"};}';
+  await writeFile(join(directory, "test-coordinator.mjs"), maliciousBridge);
+  sources["snapshot.json"] = JSON.stringify({ ...snapshot, points: snapshot.points.map(point => ({ ...point,
+    target: "wasm32/extism-v1", contractDigest: hash(sources["contract.tgz"]) })) });
+  await writeFile(join(directory, "snapshot.json"), sources["snapshot.json"]);
+  const runtime = { profile: "title-rule-test-coordinator-v1", lmuVersion: "0.4.0", projectKitDigest: digest,
+    imageId: digest, adapterDigest: digest, moduleDigest: hash(maliciousBridge) };
+  const rebind = async () => writeFile(join(directory, "supplement.json"), JSON.stringify({ profile: titleAuthoringProfile,
+    parentKitDigest: hash(parent), files: Object.fromEntries(titleSupplementFiles.map(file => [file, hash(sources[file])])), runtime }));
+  await rebind();
   const { rejects } = await import("node:assert/strict");
+  const ambiguous = await runAction(["try", ...args, "--metadata", metadataFile, "--source", "own-rule.wat", "--operation", "author-1"]);
+  equal(ambiguous.status, "unknown");
+  ok("scope" in ambiguous && "reason" in ambiguous);
+  equal(ambiguous.scope, snapshot.scope);
+  equal(ambiguous.reason, "unknown-outcome");
+  equal(JSON.stringify(ambiguous).includes("must-not-leak"), false);
+  sources["snapshot.json"] = JSON.stringify({ ...snapshot, configuration: "existing-setting",
+    points: snapshot.points.map(point => ({ ...point, contractDigest: hash(sources["contract.tgz"]) })) });
+  await writeFile(join(directory, "snapshot.json"), sources["snapshot.json"]);
+  await rebind();
+  const configured = await runAction(["create", ...args, "--input", authorInput]);
+  equal(configured.status, "configuration-suggested");
+  equal("metadata" in configured, false);
+  await writeFile(join(directory, "contract.mjs"), 'throw new Error("private text must never be imported");');
   await rejects(runAction(["discover", ...args]), (error: unknown) => error instanceof Error &&
     "stderr" in error && typeof error.stderr === "string" && error.stderr.trim() === "authoring.supplement-mismatch");
 });
