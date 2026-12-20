@@ -13,6 +13,7 @@ export interface AuthoringPointFact {
   readonly dataContract: string;
   readonly dataRevision: number;
   readonly publisher: string;
+  readonly ownerPluginId: string;
   readonly releaseDigest: string;
   readonly target: string;
   readonly purpose: "review-check" | "title-rule";
@@ -64,7 +65,7 @@ export function readAuthoringFacts(snapshot: AuthoringSnapshot, request: Authori
   const revision = (value: number) => Number.isSafeInteger(value) && value > 0;
   if (snapshot.points.length > 64 || !text(snapshot.scope) || !digest(snapshot.revision) ||
       snapshot.points.some(point => !text(point.id) || !text(point.dataContract) || !text(point.publisher) ||
-        !text(point.target) || !digest(point.releaseDigest) || !digest(point.contractDigest) ||
+        !text(point.ownerPluginId) || !text(point.target) || !digest(point.releaseDigest) || !digest(point.contractDigest) ||
         !revision(point.revision) || !revision(point.dataRevision))) throw new Error("authoring.snapshot-budget");
   const selected = snapshot.points.filter(point => request.operation === "discover"
     ? point.purpose === "title-rule" : point.id === request.point);
@@ -76,7 +77,7 @@ export function readAuthoringFacts(snapshot: AuthoringSnapshot, request: Authori
     points: Object.freeze(selected.map(point => Object.freeze({
       id: point.id, revision: point.revision, operation: point.operation,
       dataContract: point.dataContract, dataRevision: point.dataRevision,
-      publisher: point.publisher, releaseDigest: point.releaseDigest, target: point.target,
+      publisher: point.publisher, ownerPluginId: point.ownerPluginId, releaseDigest: point.releaseDigest, target: point.target,
       purpose: point.purpose, contractDigest: point.contractDigest,
     }))) });
 }
@@ -110,6 +111,9 @@ export function previewAuthoringCandidate(snapshot: AuthoringSnapshot, request: 
   if (!/^sha256:[a-f0-9]{64}$/u.test(request.artifactDigest)) throw new Error("authoring.invalid-artifact-digest");
   return Object.freeze({ status: "previewed" as const, scope: known.scope, revision: known.revision,
     artifactDigest: request.artifactDigest, ownerRelease: point.releaseDigest, target: point.target,
+    contributionId: row.id, point: Object.freeze({ id: point.id, revision: point.revision }),
+    contract: Object.freeze({ id: point.dataContract, revision: point.dataRevision }), operation: row.operation,
+    owner: Object.freeze({ publisher: point.publisher, pluginId: point.ownerPluginId, digest: point.releaseDigest }),
     metadata: "admitted" as const, execution: "not-checked" as const, installation: "not-applied" as const,
     next: "try-in-qualified-test" as const });
 }
@@ -139,7 +143,7 @@ function isSnapshot(value: unknown): value is AuthoringSnapshot {
     Array.isArray(value.points) && value.points.every((point: unknown) => object(point) &&
       typeof point.id === "string" && typeof point.revision === "number" && point.operation === "add" &&
       typeof point.dataContract === "string" && typeof point.dataRevision === "number" && typeof point.publisher === "string" &&
-      typeof point.releaseDigest === "string" && typeof point.target === "string" &&
+      typeof point.ownerPluginId === "string" && typeof point.releaseDigest === "string" && typeof point.target === "string" &&
       (point.purpose === "review-check" || point.purpose === "title-rule") && typeof point.contractDigest === "string");
 }
 

@@ -12,7 +12,7 @@ const owner = { id: "test/title-rules", revision: 1, contracts: [{ id: "test/tit
 const snapshot: AuthoringSnapshot = { profile: titleAuthoringProfile, scope: "test/author", revision: digest,
   source: "selected-release", complete: true, configuration: "new-rule-required", points: [{
     id: "test/title-rules", revision: 1, operation: "add", dataContract: "test/title-rule", dataRevision: 1,
-    publisher: "publisher/heading-test", releaseDigest: digest, target: "node/test", purpose: "title-rule", contractDigest: digest,
+    publisher: "publisher/heading-test", ownerPluginId: "test.heading", releaseDigest: digest, target: "node/test", purpose: "title-rule", contractDigest: digest,
   }] };
 const request = { scope: "test/author", revision: digest, point: "test/title-rules", pointRevision: 1,
   contractRevision: 1, releaseDigest: digest, target: "node/test", artifactDigest: digest };
@@ -36,6 +36,10 @@ test("preview uses actual Core admission, binds selected-owner facts and runs no
   const preview = previewAuthoringCandidate(snapshot, request, metadata, [owner]);
   equal(preview.status, "previewed");
   if (preview.status !== "previewed") return;
+  equal(preview.contributionId, "third");
+  deepEqual(preview.owner, { publisher: "publisher/heading-test", pluginId: "test.heading", digest });
+  deepEqual(preview.point, { id: "test/title-rules", revision: 1 });
+  deepEqual(preview.contract, { id: "test/title-rule", revision: 1 });
   equal(preview.execution, "not-checked");
   equal(preview.installation, "not-applied");
   for (const patch of [{ pointRevision: 2 }, { contractRevision: 2 }, { releaseDigest: "sha256:" + "b".repeat(64) }]) {
