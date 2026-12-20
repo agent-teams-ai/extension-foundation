@@ -913,3 +913,42 @@ original outcomes remain explicit. No SDK source or immutable decision was
 changed for this footer, and no qualification was rerun. The required live
 `GITHUB_TOKEN` gate remains CI's responsibility for the reviewed candidate;
 these retained receipts do not bypass it or establish final release readiness.
+
+## Historical source retention and corrected lookups
+
+The [historical retention index](evidence/title-historical-source-retention-20261220.index.json)
+and its [bounded source archive](evidence/title-historical-source-retention-20261220.tar.gz)
+close the retention and lookup gaps in review findings 7, 12, 15, 17, 32, 44
+and 62. The index records the original seven evidence files and their unchanged
+hashes. It adds explicit corrections without rewriting those files or accepted
+ADR bytes. This is historical source inspection, with no new qualification run.
+
+Snapshots 2, 13 and 15 retain their exact tracked patches, update bundles and
+untracked source archives. A small bootstrap bundle retains their historical
+bases relative to the immutable public EF base `da5a3d6`. Reconstruction checked
+772, 816 and 833 source files respectively, including every declared untracked
+leaf: 40, 80 and 97. The index records each complete inventory and digest.
+Snapshot 13 base `1ddb5d1` is an ancestor of the recorded integration revision;
+the review's contrary ancestry premise is rejected. Retaining the bootstrap
+bundle also preserves reconstruction independently of later branch cleanup.
+
+Finding 7 now points to the already retained 42-line literal excerpt in the
+snapshot 19 archive. Its lines 1–42 correspond to original log lines 9–42 and
+49–56; the full raw log remains outside this retained set. Finding 12 points
+the historical candidate hashes to the archived premature ADR candidate and
+separately identifies the current accepted ADR. Neither decision's bytes change.
+
+The template candidate 13 inputs, actual provenance, runner and original exit
+files are retained with an inventory of all 57 candidate kit members. The raw
+kit remains excluded. Its archive digest and per-member digests bind the
+historical candidate without implying permanent template adoption. The original
+failed complete check and first live command remain failures; only the recorded
+unchanged rename retry and built live route passed.
+
+Finding 62 retains the exact 147,571-byte watcher prefix whose SHA-256 is
+`f294e3fb483084d1cec44166a575ff3bb01bd8b2f505ae9e1d0d4c0d1cdf51b8`.
+It was recovered at a line boundary from the same observer log after later
+output had been appended. It is neither a replacement watcher nor a rerun.
+Private runtime configuration, credentials and native staging are excluded.
+These corrections do not qualify the current source or replace authenticated
+CI package evidence.
