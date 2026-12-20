@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, writeFile, rm, open, lstat } from "n
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { requireContainerOom, type ContainerOomEvent } from "./artifact/title-runtime-memory-evidence.ts";
+import { memoryObserverScript, readLocalMemoryObservation, requireLocalMemoryOutcome, type ContainerOomEvent } from "./artifact/title-runtime-memory-evidence.ts";
 import { runFile, sha256 } from "./artifact/native-tools.ts";
 import { compileTitleRule, executeTitleRule, reconcileTitleCleanup, TitleRuntimeError,
   type TitleCleanupObligation, type TitleTestRuntime } from "../fixtures/packaged-artifact/title-test-runtime-adapter.ts";
@@ -118,18 +118,20 @@ async function specimen(name: string, inputs: Readonly<Record<string, Uint8Array
     await docker(["create", "--name", o.containerName, "--label", "agent-teams.test=ef-title-run-20261220", "--pull", "never", "--network", "none", "--read-only",
       "--user", "65534:65534", "--cap-drop", "ALL", "--security-opt", "no-new-privileges=true", "--memory", memory, "--memory-swap", memory,
       "--cpus", "1", "--pids-limit", "16", "--ulimit", "cpu=3:3", "--ulimit", "core=0:0", "--ulimit", "nofile=64:64",
+      ...(name.startsWith("memory") ? ["--cgroupns", "private"] : []),
       "--tmpfs", "/tmp:rw,noexec,nosuid,size=1048576", ...mounts, imageId, ...command]);
     await docker(["start", o.containerName]);
     const exitCode = Number((await docker(["wait", o.containerName])).stdout.trim());
     const captured = await docker(["logs", o.containerName]);
-    const inspected = JSON.parse((await docker(["inspect", o.containerName])).stdout) as {Id: string; State: {Running: boolean; Status: string; ExitCode: number; OOMKilled: boolean; StartedAt: string; FinishedAt: string}; HostConfig: {Memory: number; MemorySwap: number; NanoCpus: number; PidsLimit: number; ReadonlyRootfs: boolean; NetworkMode: string}}[];
+    const inspected = JSON.parse((await docker(["inspect", o.containerName])).stdout) as {Id: string; State: {Running: boolean; Status: string; ExitCode: number; OOMKilled: boolean; StartedAt: string; FinishedAt: string}; HostConfig: {Memory: number; MemorySwap: number; NanoCpus: number; PidsLimit: number; ReadonlyRootfs: boolean; NetworkMode: string; CgroupnsMode: string}}[];
     const d = inspected[0]; assert.ok(d !== undefined && inspected.length === 1);
     assert.equal(d.State.Running, false); assert.equal(d.State.Status, "exited"); assert.equal(d.State.ExitCode, exitCode);
     assert.equal(d.HostConfig.Memory, (memory === "6m" ? 6 : 128) * 1024 * 1024);
     assert.equal(d.HostConfig.MemorySwap, d.HostConfig.Memory); assert.equal(d.HostConfig.NanoCpus, 1000000000);
     assert.equal(d.HostConfig.PidsLimit, 16); assert.equal(d.HostConfig.ReadonlyRootfs, true); assert.equal(d.HostConfig.NetworkMode, "none");
     let oomEvents: readonly ContainerOomEvent[] = [];
-    if (name === "memory") {
+    if (name.startsWith("memory")) {
+      assert.equal(d.HostConfig.CgroupnsMode, "private");
       const until = new Date(Date.parse(d.State.FinishedAt) + 1000).toISOString();
       const observed = await docker(["events", "--since", d.State.StartedAt, "--until", until,
         "--filter", `container=${d.Id}`, "--format",
@@ -138,7 +140,6 @@ async function specimen(name: string, inputs: Readonly<Record<string, Uint8Array
       oomEvents = observed.stdout.trim() === "" ? [] : observed.stdout.trim().split(/\r?\n/u).map(line => JSON.parse(line) as ContainerOomEvent);
     }
     await writeFile(join(root, "evidence", `${name}.json`), JSON.stringify({obligation: o, captured, inspected, oomEvents}, null, 2));
-    if (name === "memory") requireContainerOom(oomEvents, d.Id, d.State.StartedAt, d.State.FinishedAt);
     const result = {name, ...captured, exitCode, oomKilled: d.State.OOMKilled, oomEvents}; cases.push(result); return result;
   } finally { await reconcileTitleCleanup(context, o); }
 }
@@ -161,10 +162,18 @@ const wrongOutputSource = starter.replace("(call $alloc (i64.const 8))", "(call 
 assert.notEqual(wrongOutputSource, starter);
 assert.deepEqual(await executeTitleRule(context, await compileTitleRule(context, wrongOutputSource), "Empty title"), {status: "refused", phase: "output", reason: "output-contract"});
 const allocation = 'printf -v payload "%16777216s" " "; test "${#payload}" = 16777216 && printf "ALLOCATED_16MIB\\n"';
-const memoryPositive = await specimen("memory-positive", {}, [...timeout, "bash", "-c", allocation]);
-assert.equal(memoryPositive.exitCode, 0); assert.equal(memoryPositive.stdout, "ALLOCATED_16MIB\n");
-const exhausted = await specimen("memory", {}, [...timeout, "bash", "-c", allocation], "6m");
-assert.equal(exhausted.exitCode, 137); // Exact per-container kernel OOM event is required above; init-only flag is diagnostic.
+const memoryCommand = (child: string) => [...timeout, "bash", "-c", memoryObserverScript, "memory-observer", child];
+const memoryPositive = await specimen("memory-positive", {}, memoryCommand(allocation));
+requireLocalMemoryOutcome(readLocalMemoryObservation(memoryPositive.stdout), 128 * 1024 * 1024, memoryPositive.exitCode, "allocated");
+const exhausted = await specimen("memory", {}, memoryCommand(allocation), "6m");
+requireLocalMemoryOutcome(readLocalMemoryObservation(exhausted.stdout), 6 * 1024 * 1024, exhausted.exitCode, "oom");
+// Actual signal-only negative control: exit137 must not be classified as OOM.
+const signalled = await specimen("memory-signal-control", {}, memoryCommand('kill -KILL "$$"'));
+assert.equal(signalled.exitCode, 137);
+const signalObservation = readLocalMemoryObservation(signalled.stdout);
+assert.equal(signalObservation.childExit, 137);
+for (const key of ["max", "oom", "oom_kill"]) assert.equal(signalObservation.after[key], "0");
+assert.throws(() => requireLocalMemoryOutcome(signalObservation, 128 * 1024 * 1024, signalled.exitCode, "oom"));
 assert.deepEqual(await executeTitleRule(context, modules.third, "Empty title"), {status: "returned", result: "fits"});
 
 // D2: exact synthetic Host-only file/env, real local HTTP positive, then zero

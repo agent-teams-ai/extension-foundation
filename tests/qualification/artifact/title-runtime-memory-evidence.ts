@@ -7,36 +7,54 @@ export interface ContainerOomEvent {
   readonly timeNano: string;
   readonly exitCode: string;
 }
-function nanoseconds(value: string): bigint {
-  const parts = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?Z$/u.exec(value);
-  assert.ok(parts !== null && parts[1] !== undefined, "Invalid container lifetime timestamp");
-  const milliseconds = Date.parse(parts[1] + "Z");
-  assert.ok(Number.isSafeInteger(milliseconds));
-  return BigInt(milliseconds) * 1000000n + BigInt((parts[2] ?? "").padEnd(9, "0"));
+// Trusted finite observer, not guest code. Shell builtins retain the local
+// kernel counters while the allocation child exits, before Docker removes the
+// cgroup. No privilege or cgroup write is needed.
+export const memoryObserverScript = `printf 'CGROUP\\n'; while IFS= read -r line; do printf '%s\\n' "$line"; done < /proc/self/cgroup
+printf 'MAX\\n'; while IFS= read -r line; do printf '%s\\n' "$line"; done < /sys/fs/cgroup/memory.max
+printf 'BEFORE\\n'; while IFS= read -r line; do printf '%s\\n' "$line"; done < /sys/fs/cgroup/memory.events.local
+printf 'CHILD\\n'; bash -c "$1"; result=$?
+printf 'AFTER\\n'; while IFS= read -r line; do printf '%s\\n' "$line"; done < /sys/fs/cgroup/memory.events.local
+printf 'RESULT\\n%s\\n' "$result"; exit "$result"`;
+
+export interface LocalMemoryObservation {
+  readonly cgroup: string;
+  readonly limit: string;
+  readonly before: Readonly<Record<string, string>>;
+  readonly after: Readonly<Record<string, string>>;
+  readonly childOutput: string;
+  readonly childExit: number;
 }
-/** A signal exit or Docker's init-only OOM flag alone cannot establish child OOM. */
-export function requireContainerOom(events: readonly ContainerOomEvent[], containerId: string, startedAt: string, finishedAt: string): void {
-  const start = nanoseconds(startedAt), finish = nanoseconds(finishedAt);
-  assert.ok(finish >= start);
-  for (const event of events) {
-    assert.equal(event.containerId, containerId, "Memory event belongs to another container");
-    assert.equal(event.type, "container");
-    assert.match(event.timeNano, /^\d+$/u);
+function counters(text: string): Readonly<Record<string, string>> {
+  const result: Record<string, string> = {};
+  for (const line of text.trim().split("\n")) {
+    const match = /^([a-z_]+) (\d+)$/u.exec(line);
+    assert.ok(match !== null && match[1] !== undefined && match[2] !== undefined, "Malformed kernel counter");
+    assert.equal(result[match[1]], undefined, "Duplicate kernel counter");
+    result[match[1]] = match[2];
   }
-  const starts = events.filter(event => event.action === "start");
-  const deaths = events.filter(event => event.action === "die");
-  const ooms = events.filter(event => event.action === "oom");
-  assert.equal(starts.length, 1, "Require the unique daemon start event");
-  assert.equal(deaths.length, 1, "Require the unique daemon die event");
-  assert.ok(ooms.length > 0, "Memory refusal requires an observed container OOM event");
-  const opened = starts[0], closed = deaths[0];
-  assert.ok(opened !== undefined && closed !== undefined);
-  assert.equal(closed.exitCode, "137");
-  const openedAt = BigInt(opened.timeNano), closedAt = BigInt(closed.timeNano);
-  // Event timestamps denote daemon emission, not kernel process exit time.
-  assert.ok(openedAt >= start && closedAt >= finish && closedAt >= openedAt);
-  for (const event of ooms) {
-    const time = BigInt(event.timeNano);
-    assert.ok(time >= openedAt && time <= closedAt, "OOM event falls outside the unique daemon start/die interval");
+  for (const key of ["max", "oom", "oom_kill"]) assert.ok(result[key] !== undefined, `Missing kernel counter ${key}`);
+  return result;
+}
+export function readLocalMemoryObservation(stdout: string): LocalMemoryObservation {
+  const match = /^CGROUP\n([^\n]+)\nMAX\n(\d+)\nBEFORE\n([\s\S]*?)CHILD\n([\s\S]*?)AFTER\n([\s\S]*?)RESULT\n(\d+)\n$/u.exec(stdout);
+  assert.ok(match !== null && match.length === 7, "Incomplete local kernel memory observation");
+  const [, cgroup, limit, before, childOutput, after, exit] = match;
+  assert.ok(cgroup !== undefined && limit !== undefined && before !== undefined && childOutput !== undefined && after !== undefined && exit !== undefined);
+  return {cgroup, limit, before: counters(before), after: counters(after), childOutput, childExit: Number(exit)};
+}
+/** Mandatory local kernel evidence: signal137 or a daemon event alone is insufficient. */
+export function requireLocalMemoryOutcome(observation: LocalMemoryObservation, expectedLimit: number, exitCode: number, outcome: "allocated" | "oom"): void {
+  assert.equal(observation.cgroup, "0::/", "Require the container's private cgroup-v2 root");
+  assert.equal(observation.limit, String(expectedLimit));
+  assert.equal(observation.childExit, exitCode);
+  for (const key of ["max", "oom", "oom_kill"]) {
+    const before = observation.before[key], after = observation.after[key];
+    assert.ok(before !== undefined && after !== undefined);
+    assert.equal(BigInt(before), 0n, "Fresh owned cgroup must have no prior memory fault");
+    if (outcome === "oom") assert.ok(BigInt(after) > BigInt(before), `Memory refusal requires increased local kernel ${key}`);
+    else assert.equal(after, before, "Positive allocation must not cause a kernel memory fault");
   }
+  assert.equal(exitCode, outcome === "oom" ? 137 : 0);
+  assert.equal(observation.childOutput, outcome === "oom" ? "" : "ALLOCATED_16MIB\n");
 }

@@ -181,6 +181,7 @@ jobs:
         if: github.event_name == 'push'
         run: node architecture/checks/admission-evidence/emit-proof.ts extension.artifact-planner
       - name: Retain the exact independently tested package archives
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qualified-extension-packages
