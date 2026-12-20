@@ -62,7 +62,7 @@ export async function qualifyCatalogArtifact(
   await mkdir(archives);
   const retained = env.EF_CATALOG_INPUT_ARCHIVE_DIR ?? env.EF_QUALIFICATION_ARTIFACT_DIR;
   const extraArchives: Record<string, string> = {};
-  for (const name of ["catalog", "node-catalog", "artifact-planner"]) {
+  for (const name of ["core", "catalog", "node-catalog", "artifact-planner"]) {
     const archiveName = qualifiedArchiveName(`packages/${name}`);
     if (retained === undefined) await pnpm(["--dir", "packages/" + name, "pack", "--pack-destination", archives], repository);
     else {
@@ -83,7 +83,7 @@ export async function qualifyCatalogArtifact(
   const compile = await runFile(execPath, [join(repository, "node_modules/typescript/bin/tsc"),
     "--project", "tsconfig.json", "--listFiles", "--pretty", "false"], { cwd: directory, timeout: 60_000 });
   const files = compile.stdout.trim().split(/\r?\n/u);
-  for (const name of ["catalog", "node-catalog", "artifact-planner", "node-artifact"]) {
+  for (const name of ["core", "catalog", "node-catalog", "artifact-planner", "node-artifact"]) {
     assert.ok(files.some(file => file.includes("@extension-foundation" + sep + name + sep) && file.endsWith("index.d.ts")));
     assert.ok(files.every(file => !file.includes(sep + "packages" + sep + name + sep + "src" + sep)));
   }
