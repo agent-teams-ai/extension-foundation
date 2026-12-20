@@ -30,6 +30,7 @@ const registryFiles = new Set(
 // campaign; this classification makes no production runtime or isolation claim.
 const titleNativeFiles = new Set([
   "tests/qualification/title-runtime.ts",
+  "tests/qualification/artifact/title-runtime-memory-evidence.ts",
   "tests/qualification/artifact/title-authoring-cli.ts",
   "tests/qualification/artifact/title-authoring-qualification.ts",
   "tests/qualification/artifact/authoring-actions.ts",

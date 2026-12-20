@@ -52,6 +52,7 @@ test("maintained title TEST carrier, adapter, author input and chain select nati
     "fixtures/extism-title-profile/src/runtime.rs", "fixtures/extism-title-profile/Cargo.lock",
     "fixtures/extism-title-profile/Dockerfile", "fixtures/extism-title-profile/README.md",
     "tests/qualification/title-runtime.ts", "tests/qualification/artifact/title-authoring-cli.ts",
+    "tests/qualification/artifact/title-runtime-memory-evidence.ts",
     "tests/qualification/artifact/title-authoring-qualification.ts", "tests/qualification/artifact/authoring-actions.ts",
     "tests/qualification/artifact/authoring-actions.test.ts", "tests/qualification/artifact/chain-wasm-qualification.ts",
     "tests/fixtures/packaged-artifact/title-rule-wasm-source.ts", "tests/fixtures/packaged-artifact/title-rule-contract.ts",
