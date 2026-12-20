@@ -11,7 +11,7 @@ import { sameProjectCandidate, createProjectAuthority } from "../project-authori
 import { createProjectTitleHost, readProjectCleanupReport } from "../project-host.js";
 import { observeTitleHostJourney, observeTitleHostRaces } from "../title-host-journey.js";
 import type { TitleGeneration } from "../title-host.js";
-import { observeTitleHostLifecycle } from "../title-host-lifecycle.js";
+import { observeTitleHostLifecycle, observeTitleHostServingFailure } from "../title-host-lifecycle.js";
 import { executeTitleRule, type TitleTestRuntime, type TitleCleanupObligation } from "../../../tests/fixtures/packaged-artifact/title-test-runtime-adapter.js";
 import type { IsolatedTitleInputs, SerializedTitleArtifact } from "../../../tests/fixtures/packaged-artifact/title-chain-inputs.js";
 export type { IsolatedTitleInputs } from "../../../tests/fixtures/packaged-artifact/title-chain-inputs.js";
@@ -102,10 +102,15 @@ export async function observeIsolatedTitleChain(input: IsolatedTitleInputs) {
   const controlBasis = captureProjectBasis({ ...installation, domainId: "TEST/personal-owner-controls", installationId: "TEST/installation-owner-controls" },
     { desiredRevision: "TEST/controls-desired-1", configurationRevision: "TEST/controls-config-1" });
   const controlSelection = await select(input.initial, "TEST/title-owner-controls", true, controlBasis);
+  const servingBasis = captureProjectBasis({ ...installation, domainId: "TEST/title-serving-recovery", installationId: "TEST/installation-serving-recovery" },
+    { desiredRevision: "TEST/serving-desired-1", configurationRevision: "TEST/serving-config-1" });
+  const servingInitial = await select(input.initial, "TEST/title-serving-A", true, servingBasis);
+  const servingReplacement = await select(input.replacement, "TEST/title-serving-B", true, servingBasis);
+  const servingRollback = await select(input.initial, "TEST/title-serving-C", true, servingBasis);
   assert.equal(nativeCalls, 0);
   assert.deepEqual(initial.plan.entries.map(value => value.id).sort(), ["test.heading", "test.review", "test.rule"]);
   assert.deepEqual(optional.plan.entries.map(value => value.id).sort(), ["test.heading", "test.review"]);
-  const selections = [externalOnly, initial, replacement, rollback, optional, controlSelection];
+  const selections = [externalOnly, initial, replacement, rollback, optional, controlSelection, servingInitial, servingReplacement, servingRollback];
   const resolve = (description: TitleChainSelection["candidate"]["description"]) => selections.find(value => sameProjectCandidate(value.candidate.description, description));
   const makePorts = (owner: ReturnType<typeof createProjectAuthority>, hooks: {
     readonly afterGuest: (candidate: TitleChainSelection["candidate"]["description"], index: number) => Promise<void>;
@@ -194,12 +199,15 @@ export async function observeIsolatedTitleChain(input: IsolatedTitleInputs) {
         await assert.rejects(select(input.initial.filter(value => value.trustedPublisher.id !== "publisher/heading-test"), "TEST/title-missing"),
           /title-plan-refused:unsatisfiable/u);
       } });
+    const servingFailure = await observeTitleHostServingFailure({ initial: consent(servingInitial), replacement: consent(servingReplacement),
+      rollback: consent(servingRollback), makePorts, sibling, expectedSibling: [], expectedFinding: "BUG title needs a component",
+      assertBorrowedData: async () => { assert.deepEqual(await readFile(input.borrowedDataPath), borrowed); } });
     assert.deepEqual(await readdir(join(input.cleanupJournalRoot, "pending")), []);
     optionalCloseStarted = true;
     const optionalCleanup = checkClose(await optionalHost.close());
     const observed = { profile: "TEST/isolated-three-publisher-title-chain", target: "wasm32/extism-v1", nativeCalls,
       executedModuleDigests: [...moduleDigests].sort(), initialArtifacts: initial.plan.entries, replacementArtifacts: replacement.plan.entries,
-      optionalArtifacts: optional.plan.entries, conformance, lifecycle, ownerControls,
+      optionalArtifacts: optional.plan.entries, conformance, lifecycle, ownerControls, servingFailure,
       cleanup: { denied: deniedCleanup, external: externalCleanup, optional: optionalCleanup } };
     await writeFile(input.reportPath, JSON.stringify(observed, null, 2), { flag: "wx" });
     return observed;
