@@ -1,3 +1,4 @@
+import type { VerifiedWasmArtifact } from "@extension-foundation/node-artifact";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -191,4 +192,37 @@ export async function runTitleAuthoringAction(root: string, args: readonly strin
     metadataDigest: hash(bytes), execution: "not-checked", archive: "not-verified",
     ...(accepted ? {} : { owner: "contract", reason: admission.ok ? "title-rule-missing" : admission.reason,
       next: "Correct your declaration using the exact delivered contract." }) };
+}
+
+
+/**
+ * Target-specific preview from the actual verifier's detached signed asset.
+ * The caller retains artifact capture and runtime/effect admission ownership.
+ * No module bytes are compiled or executed during this operation.
+ */
+export function previewVerifiedTitleArtifact(snapshot: AuthoringSnapshot, request: {
+  readonly scope: string; readonly revision: string; readonly point: string;
+  readonly pointRevision: number; readonly contractRevision: number; readonly releaseDigest: string;
+}, captured: Pick<VerifiedWasmArtifact, "facts"> & { readonly readAsset: (path: string) => Uint8Array },
+owners: readonly OwnerExtensionPoint<unknown>[]) {
+  const readable = readAuthoringFacts(snapshot, { scope: request.scope, revision: request.revision,
+    operation: "describe", point: request.point });
+  if (readable.status !== "known") return readable;
+  if (captured.facts.scope !== request.scope) return explainAuthoringRefusal("scope-denied", "host");
+  if (!("captureProfile" in captured.facts) || captured.facts.captureProfile !== "wasm-module-assets-v1" ||
+      captured.facts.target !== "wasm32/extism-v1") return explainAuthoringRefusal("target-incompatible", "host");
+  let labels: Uint8Array;
+  let metadata: unknown;
+  try {
+    labels = captured.readAsset("data/labels.json");
+    if (labels.length > 65_536) return explainAuthoringRefusal("invalid-metadata", "contract");
+    metadata = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(labels));
+  } catch {
+    return explainAuthoringRefusal("invalid-metadata", "contract");
+  }
+  const result = previewAuthoringCandidate(snapshot, { ...request, target: captured.facts.target,
+    artifactDigest: captured.facts.digest }, metadata, owners);
+  return result.status === "previewed" ? Object.freeze({ ...result,
+    metadataDigest: hash(labels), publisher: captured.facts.publisher,
+    signatureProfile: captured.facts.signatureProfile, archive: "verified-capture" as const }) : result;
 }
