@@ -112,6 +112,55 @@ cleanup fault, the original exact cleanup obligation and recovery with no
 business retry. It reports all owned resources closed. These are TEST runtime
 controls, not a production guarantee or proof of arbitrary resource limits.
 
+## Maintained RUN v3 and failed v2 CI observation
+
+The [RUN v3 receipt](evidence/title-runtime-maintained-v3-20261220.receipt.json)
+has SHA-256 `866f1466ecb03d555501fde04fa1e76d0d9a0ec4f7c2601144bb6c2fb85e2fda`.
+Its [harness archive](evidence/title-runtime-maintained-v3-20261220.harness.tar.gz)
+and [index](evidence/title-runtime-maintained-v3-20261220.index.json) retain
+both exact source files, checked against the receipt's hashes. The receipt was
+parsed and inspected for credential-bearing fields and private-key/Bearer
+patterns; none were found. The runtime image, native source, adapter and memory
+limits remain unchanged; the proof harness is commit
+`92a8e7e3428fa84cce237aebaa7568999505ef5c`.
+
+The [bounded v2 CI failure summary](evidence/title-runtime-v2-ci-failure-20261220.summary.json)
+retains exact assertion lines and the two failed package-conformance job
+statuses at `ab89fcf5afa7bdc59468983a725c3aafc6a8274b`. Both plugin-native jobs
+passed. The v2 assertion required a retrospective container OOM event. The
+failed package jobs produced no artifacts, so the exact missing-event cause
+is **unknown**; this record does not infer an OOM, missing kernel enforcement,
+or daemon fault from that assertion failure.
+
+V3 instead requires private cgroup-v2 local kernel observations around the
+allocation child. At 6 MiB, `memory.max` is 6,291,456, local `max`, `oom` and
+`oom_kill` counters increase, and the child exits 137. The observer captures
+AFTER counters before propagating that status; the container also exits 137.
+The 128 MiB positive case allocates 16 MiB with zero counter changes. A real
+SIGKILL control also exits 137 but has zero kernel counter changes and is
+rejected as OOM evidence. Docker events are diagnostic only, with no alternate
+acceptance path. The full maintained RUN v3 execution passed, including physical
+cancellation and retained-obligation recovery without business retry.
+
+D5's primary maintained proof is now v3: the exact hash-bound harness still
+awaits the actual wrong native output and requires `output-contract` before
+writing the passed receipt. Source 19's successful functional campaign and its
+explicit v2 receipt binding remain unchanged historical evidence. A new CI run
+for v3 is pending; neither the two failed v2 package jobs nor the new pending
+jobs are relabeled successful. No manual full artifact campaign was repeated
+for this proof-harness-only change.
+
+After that v3 snapshot, reviewed commit `4003a7d` refines only the predicate
+and unit cases: a legitimate nonzero `BEFORE.max` reclaim baseline is allowed,
+but `AFTER.max` must increase. The baseline `max` control accepts 5 to 35 and
+rejects 5 to 5. Initial `oom`/`oom_kill` counters must still be zero, their fresh
+deltas remain mandatory, and private cgroup, exact limit and exit 137 checks
+remain required. The main harness and observer script are unchanged. The final
+helper hash is `36fe97d50218222c450354c1d12d9a410d6a1b211c18ff3440658ccdf4ea5b38`;
+the retained v3 receipt truthfully binds its earlier `fe23f3c2…` helper snapshot,
+not this later helper. Fresh CI must produce the final receipt. This predicate
+refinement did not repeat the manual native or Source 19 functional campaign.
+
 ## Joined native chain receipt, snapshot 11
 
 The retained [native-chain receipt](evidence/title-native-chain-snapshot11-20261220.receipt.json)
@@ -607,7 +656,7 @@ stays with the existing lanes and delivery plan, not a second registry.
 | D2 | RUN v2 compiler refuses file/env/network canaries and includes; the permitted native rule remains useful | RUN |
 | D3 | Actual backend gives uniform known-inaccessible/absent document refusal with zero reads; actor/scope owner controls use synthetic TEST inputs | HOST |
 | D4 | Actual native user/workspace/document/revision/revocation checks and browser stale-button controls prevent later reads and stale display | HOST |
-| D5 | RUN v2 hash-bound harness refuses actual wrong native output as output-contract; actual Chromium rejects markup without adding capabilities | RUN / HOST |
+| D5 | RUN v3 hash-bound harness refuses actual wrong native output as output-contract; Source 19 actual Chromium rejects markup without added capabilities; v2 CI failure remains historical | RUN / HOST |
 | D6 | Source 19 parent read uses actual native operations; protected owner invocation refuses the author, child forwarding is unsupported, and nested effects are zero | CHAIN / HOST |
 | D7 | Chromium markup/text-command refusals and Source 19 own/foreign diagnostic scope/raw-error/receipt denials retain read-only bounded output | KIT / HOST |
 | D8 | Actual native owner-input controls suspend/lift without restored grant; administrator role does not grant personal document access | HOST |
