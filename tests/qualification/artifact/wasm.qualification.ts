@@ -120,6 +120,15 @@ test("an installed verified Wasm artifact reaches the finite native executor wit
   refusals.push({ name: "wasm-as-esm", request: { ...good.request, expected: { ...good.request.expected, target: "node/linux/x64" } },
     code: "artifact.manifest", verifier: "esm" });
 
+  const assetFiles = [{ path: "data/release.json", content: '{"schemaVersion":1,"release":"TEST/signed-assets"}' },
+    { path: "data/contributions.json", content: '{"schemaVersion":2,"contributions":[]}' }];
+  const release = assetFiles[0]; const contributions = assetFiles[1]; assert.ok(release && contributions);
+  const assetRequest = await registry.publishWasm("wasm-signed-assets", sum.bytes, {}, undefined,
+    { releaseManifest: release.content, contributions: contributions.content, binding: good.request.expected });
+  const signedAssets: WasmCaptureInputs["signedAssets"] = { request: assetRequest, moduleDigest: sum.digest, byteLength: sum.bytes.length,
+    files: assetFiles.map(file => ({ ...file, digest: sha256(file.content) })) };
+  refusals.push({ name: "signed-assets-require-opt-in", request: assetRequest, code: "artifact.manifest", verifier: "wasm" });
+
   const consumer = join(temporary, "consumer");
   const stagingRoot = join(temporary, "staging");
   await mkdir(consumer);
@@ -128,7 +137,7 @@ test("an installed verified Wasm artifact reaches the finite native executor wit
   assert.ok(object(types) && typeof types.version === "string");
   await installConsumer(repository, consumer, archive, types.version, join(temporary, "cold-metadata"), pnpm);
   await copyFile(join(repository, "tests/fixtures/packaged-artifact/wasm-consumer.ts"), join(consumer, "wasm-consumer.ts"));
-  const input: WasmCaptureInputs = { tools: { oras: tools.oras, cosign: tools.cosign }, stagingRoot, candidates, refusals };
+  const input: WasmCaptureInputs = { tools: { oras: tools.oras, cosign: tools.cosign }, stagingRoot, candidates, refusals, signedAssets };
   await writeFile(join(consumer, "input.json"), JSON.stringify(input));
   await writeFile(join(consumer, "tsconfig.json"), JSON.stringify({ compilerOptions: {
     target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2024"], types: ["node"],
@@ -149,6 +158,10 @@ test("an installed verified Wasm artifact reaches the finite native executor wit
   assert.deepEqual(observed.refusals, refusals.map(value => ({ name: value.name, code: value.code })));
   assert.equal(observed.detachedCopies, names.length);
   assert.equal(observed.stagingEmpty, true);
+  assert.deepEqual(observed.assetCapture, { artifactDigest: assetRequest.digest, captureProfile: "wasm-module-assets-v1",
+    moduleDigest: sum.digest, files: [{ path: "entry.wasm", kind: "module", digest: sum.digest, size: sum.bytes.length },
+      ...signedAssets.files.map(file => ({ path: file.path, kind: "asset", digest: file.digest, size: Buffer.byteLength(file.content) }))],
+    detachedAssets: 2, stagingEmpty: true });
   assert.ok((await realpath(fileURLToPath(observed.publicEntry))).startsWith(join(consumer, "node_modules") + sep));
   assert.deepEqual(observed.captures.map(value => value.name).sort(), [...names].sort());
   for (const item of observed.captures) {
@@ -169,7 +182,7 @@ test("an installed verified Wasm artifact reaches the finite native executor wit
     nativeExecutableDigest: executableDigest, corpusManifestDigest: manifestDigest,
     consumerLockDigest: sha256(await readFile(join(consumer, "pnpm-lock.yaml"))),
     signedModules: observed.captures.map(value => ({ name: value.name, artifactDigest: value.facts.digest, moduleDigest: value.moduleDigest })),
-    captureRefusals: observed.refusals, detachedCopies: observed.detachedCopies, native,
+    captureRefusals: observed.refusals, signedAssetCapture: observed.assetCapture, detachedCopies: observed.detachedCopies, native,
     registryTerminatedBeforeNative: true };
   await writeFile(join(output, "wasm-native-journey.json"), JSON.stringify(evidence, null, 2) + "\n");
   console.log(JSON.stringify({ profile: evidence.profile, archiveDigest, nativeExecutableDigest: executableDigest,
