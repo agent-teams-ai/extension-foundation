@@ -315,17 +315,18 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
 }
 
 /** Test-only, separate signed Review domain; no production recovery implementation. */
-type AckPhase = "ack-update" | "ack-restart" | "ack-crash-update" | "ack-crash-restart" |
+type AckPhase = "ack-before-update" | "ack-update" | "ack-restart" | "ack-crash-update" | "ack-crash-restart" |
   "personal-reserve-crash" | "personal-reserve-restart" | "personal-revoke-before" | "personal-revoke-after" | "personal-revoke-restart";
 
 async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) {
+  const beforeWrite = phase === "ack-before-update";
   const crash = phase === "ack-crash-update" || phase === "ack-crash-restart";
   const reservationOnly = phase === "personal-reserve-crash" || phase === "personal-reserve-restart";
   const grantControl = phase.startsWith("personal-revoke-");
-  const updating = phase === "ack-update" || phase === "ack-crash-update" || phase === "personal-reserve-crash" ||
+  const updating = beforeWrite || phase === "ack-update" || phase === "ack-crash-update" || phase === "personal-reserve-crash" ||
     phase === "personal-revoke-before" || phase === "personal-revoke-after";
   const domain = grantControl ? phase === "personal-revoke-before" ? "personal-before" : "personal-after" :
-    reservationOnly ? "personal-reserve" : crash ? "ack-crash" : "ack";
+    reservationOnly ? "personal-reserve" : beforeWrite ? "ack-before" : crash ? "ack-crash" : "ack";
   const planner = await createArtifactPlanner(Uint8Array.from(await readFile(fileURLToPath(
     import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")))));
   const verifier = createNodeArtifactVerifier({ tools: input.fixture.tools, stagingRoot: input.fixture.stagingRoot });
@@ -351,6 +352,7 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
   let session: Awaited<ReturnType<NonNullable<typeof store>["open"]>> | undefined;
   let fault: Promise<PostgresFaultObservation> | undefined;
   let faultObservation: PostgresFaultObservation | undefined;
+  let beforeAuthorityWrite: { readonly canonicalBefore: unknown; readonly originalBefore: unknown; readonly originalAfter: unknown; readonly headAfter: unknown } | undefined;
   let firstPublicationRemainsUnknown = false;
   let uncertainReplayVerified = false;
   let receiverCalls = 0;
@@ -402,7 +404,7 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
         }
         if (grantControl) return;
         assert.ok(proxy && fault === undefined);
-        fault = proxy.arm("publish-commit");
+        fault = proxy.arm(beforeWrite ? "publish-before-query" : "publish-commit");
       } });
     const attached = await owner.attach({ ...ports, limits });
     if (phase === "personal-revoke-restart") {
@@ -549,7 +551,7 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
       assert.equal(first.status, "unknown");
       assert.ok(fault);
       faultObservation = await fault;
-      assert.deepEqual(faultObservation, { fault: "publish-commit", commitObserved: true, commitReplyForwarded: false });
+      assert.deepEqual(faultObservation, { fault: beforeWrite ? "publish-before-query" : "publish-commit", commitObserved: !beforeWrite, commitReplyForwarded: false });
       const waiting = owner.inspect();
       assert.equal(waiting.serving, false);
       assert.equal(waiting.uncertainMutations, 1);
@@ -567,7 +569,35 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
         ...request.candidate, generationId: "multi-ack-refused" } }),
       { status: "refused", reason: "attempt-payload-mismatch" });
       uncertainReplayVerified = true;
-      // Actual independent durable read through the public original lookup, before reconciliation.
+      if (beforeWrite) {
+        assert.ok(proxy !== undefined);
+        const { createProcessExecutor } = await import("node-or-bun");
+        const { createNodeProcessAdapter } = await import("node-or-bun/node");
+        const finite = createProcessExecutor(createNodeProcessAdapter());
+        const sql = async (command: string) => {
+          const result = await finite.run({ command: join(input.postgresBin,"psql"), args: ["--no-psqlrc","--no-password","--quiet","--tuples-only","--no-align",
+            "--host",input.socket,"--username","ef_owner","--dbname","postgres","--set","ON_ERROR_STOP=1","--command",command],
+            cwd:input.root,timeoutMs:15000,maxCaptureBytesTotal:131072,strictUtf8:true });
+          assert.equal(result.exitCode,0); assert.equal(result.signal,null); assert.equal(result.stderr,""); return result.stdout.trim();
+        };
+        const canonicalBefore: unknown = JSON.parse(await sql("SELECT document::text FROM lmu_authority_domains_v1 WHERE domain_id = 'project/review-ack-before'"));
+        assert.ok(canonicalBefore !== null && typeof canonicalBefore === "object" && "head" in canonicalBefore);
+        assert.deepEqual(canonicalBefore.head, initialHead, "Dropped authority UPDATE has not switched A");
+        const originalBefore = await owner.original(attemptId);
+        assert.ok(originalBefore.status === "known" && originalBefore.disposition === "reserved" && originalBefore.receipt === undefined);
+        assert.deepEqual(originalBefore.request.candidate, request.candidate);
+        const recovered = await owner.reconcile();
+        const originalAfter = await owner.original(attemptId);
+        assert.ok(originalAfter.status === "known" && originalAfter.receipt?.status === "committed");
+        assert.deepEqual(originalAfter.request, originalBefore.request);
+        assert.equal(recovered.serving,true); assert.equal(recovered.uncertainMutations,0);
+        assert.deepEqual(recovered.head, originalAfter.receipt.head);
+        assert.equal(recovered.head.generationId, b.candidate.description.generationId);
+        assert.equal(observations.evaluations,2); assert.equal(records.length,2);
+        beforeAuthorityWrite = { canonicalBefore, originalBefore, originalAfter, headAfter: recovered.head };
+        await writeFile(join(input.root,"ack-before-authority-write.json"),JSON.stringify(beforeAuthorityWrite),{flag:"wx",mode:0o600});
+      }
+      // Read the canonical original publicly; after-write cases have not reconciled yet.
       const known = await owner.original(attemptId);
       assert.ok(known.status === "known" && known.receipt?.status === "committed");
       assert.equal(known.disposition, "completed");
@@ -679,7 +709,7 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
     assert.equal(await borrowed.readFile("utf8"), "borrowed project data");
     return { domain, phase, pid: process.pid, personal: { consentId, record: await personal.inspect(consentId),
       trialProfile: "existing-signed-review-owner-policy-TEST", lmu: "existing-postgres-authority" }, head: state.head, candidate: state.candidate,
-      history: state.history, ownerEpoch: state.ownerEpoch, original, result, faultObservation,
+      history: state.history, ownerEpoch: state.ownerEpoch, original, result, faultObservation, beforeAuthorityWrite,
       firstPublicationRemainsUnknown, uncertainReplayVerified, retainedACompleted, evaluations: observations.evaluations, receiverCalls, effects: observations.effects,
       released: records.length };
   } finally {
@@ -924,11 +954,11 @@ if (command === "install") {
   const phase = process.argv[4];
   assert.ok(phase === "personal-reserve-crash" || phase === "personal-reserve-restart");
   console.log(JSON.stringify(await observeLostAcknowledgement(input, phase)));
-} else if (command === "ack" || command === "ack-crash") {
+} else if (command === "ack" || command === "ack-crash" || command === "ack-before") {
   const phase = process.argv[4];
-  assert.ok(command === "ack" ? phase === "ack-update" || phase === "ack-restart" :
+  assert.ok(command === "ack-before" ? phase === "ack-before-update" : command === "ack" ? phase === "ack-update" || phase === "ack-restart" :
     phase === "ack-crash-update" || phase === "ack-crash-restart");
-  assert.ok(phase === "ack-update" || phase === "ack-restart" || phase === "ack-crash-update" || phase === "ack-crash-restart");
+  assert.ok(phase === "ack-before-update" || phase === "ack-update" || phase === "ack-restart" || phase === "ack-crash-update" || phase === "ack-crash-restart");
   console.log(JSON.stringify(await observeLostAcknowledgement(input, phase)));
 } else {
   const phase = process.argv[4];

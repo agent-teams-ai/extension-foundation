@@ -71,11 +71,11 @@ async function installDurableProject(repository: string, directory: string, pnpm
   await pnpm(["install", "--frozen-lockfile", ...common], directory);
   assert.deepEqual(await readFile(lockPath), lockBytes);
   const worker = join(directory, "qualification", "project-postgres.ts");
-  // Retain the exact LMU-owned TEST helper, not a new PostgreSQL protocol implementation.
+  // Retain the LMU-owned TEST helper plus one narrow local before-query transport drop.
   // Source: agent-teams-ai/live-module-updates@1bdad4636500efd4adad0270d6f1aa18494dfab2
-  // tests/module/postgres-host-proxy.ts (Apache-2.0).
+  // tests/module/postgres-host-proxy.ts (Apache-2.0); upstream base sha256:0135084a6629000db2e2587dfe300031f7ed3789b915e79da6bc5b4d57644431.
   const proxySource = await readFile(join(repository, "tests/qualification/artifact/lmu-postgres-host-proxy.ts"));
-  assert.equal(sha256(proxySource), "sha256:0135084a6629000db2e2587dfe300031f7ed3789b915e79da6bc5b4d57644431");
+  assert.equal(sha256(proxySource), "sha256:b01454352967a23bb34061342571f38d45fcb6279c516429667152f71ef871de");
   await writeFile(join(directory, "qualification", "lmu-postgres-host-proxy.ts"), proxySource, { flag: "wx" });
   const workerSource = await readFile(join(repository, "fixtures/composed-review-consumer/qualification/project-postgres.ts"), "utf8");
   const originalImport = "../../../tests/qualification/artifact/lmu-postgres-host-proxy.js";
@@ -176,7 +176,7 @@ export async function qualifyDurableProject(input: {
   const worker = join(directory, "qualification-output/qualification/project-postgres.js");
   const borrowed = join(root, "borrowed.txt");
   await writeFile(borrowed, "borrowed project data", { flag: "wx" });
-  for (const name of ["review", "quota", "ack", "ack-crash", "personal-reserve", "personal-before", "personal-after", "shared-review", "shared-quota"]) await writeFile(join(root, name + ".lock"), "", { flag: "wx", mode: 0o600 });
+  for (const name of ["review", "quota", "ack", "ack-before", "ack-crash", "personal-reserve", "personal-before", "personal-after", "shared-review", "shared-quota"]) await writeFile(join(root, name + ".lock"), "", { flag: "wx", mode: 0o600 });
   return withPostgres(input.bin, cluster, async socket => {
     const bytes = JSON.stringify({ fixture: { ...input.requests, stagingRoot, directory: root }, root, socket, postgresBin: input.bin });
     await writeFile(path, bytes, { flag: "wx", mode: 0o600 });
@@ -184,7 +184,7 @@ export async function qualifyDurableProject(input: {
     const personalPolicy = object(object(JSON.parse(initialized.stdout)).personalPolicy);
     assert.equal(personalPolicy.effects, 1);
     assert.equal(personalPolicy.storageFailureNoEffect, true);
-    type Domain = "review" | "quota" | "ack" | "ack-crash" | "personal-reserve" | "personal-before" | "personal-after" | "shared";
+    type Domain = "review" | "quota" | "ack" | "ack-before" | "ack-crash" | "personal-reserve" | "personal-before" | "personal-after" | "shared";
     const lockArgs = (name: string) => ["--no-fork", "--nonblock", "--conflict-exit-code=73", join(root, name + ".lock")];
     // Both stable native locks are inherited by the same exec'd test process.
     const launch = (domain: Domain, phase: string) => runFile("flock", [
@@ -293,8 +293,8 @@ export async function qualifyDurableProject(input: {
     const disabled = await run("review", "verify-disabled");
     const ackUpdate = await run("ack", "ack-update");
     // Observe the actual canonical database independently of LMU and its local fault fixture.
-    const canonicalAck = async (domain: "ack" | "ack-crash" | "shared-review" | "shared-quota") => {
-      const domainId = { ack: "project/review-ack", "ack-crash": "project/review-ack-crash",
+    const canonicalAck = async (domain: "ack" | "ack-before" | "ack-crash" | "shared-review" | "shared-quota") => {
+      const domainId = { ack: "project/review-ack", "ack-before": "project/review-ack-before", "ack-crash": "project/review-ack-crash",
         "shared-review": "project/shared-review", "shared-quota": "project/shared-quota" }[domain];
       const result = await runFile(join(input.bin, "psql"), ["--no-psqlrc", "--no-password", "--quiet",
         "--tuples-only", "--no-align", "--host", socket, "--username", "ef_owner", "--dbname", "postgres",
@@ -315,6 +315,14 @@ export async function qualifyDurableProject(input: {
       assert.deepEqual(original.receipt, publicOriginal.receipt);
     };
     verifyCanonicalAck(await canonicalAck("ack"), ackUpdate);
+    const ackBefore = await run("ack-before", "ack-before-update");
+    verifyCanonicalAck(await canonicalAck("ack-before"), ackBefore);
+    assert.deepEqual(ackBefore.faultObservation,{fault:"publish-before-query",commitObserved:false,commitReplyForwarded:false});
+    const beforeWrite = object(ackBefore.beforeAuthorityWrite);
+    assert.equal(object(beforeWrite.originalBefore).disposition,"reserved");
+    assert.deepEqual(object(beforeWrite.originalAfter).request,object(beforeWrite.originalBefore).request);
+    assert.equal(ackBefore.evaluations,2); assert.equal(ackBefore.released,2); assert.equal(ackBefore.effects,1);
+    assert.equal(ackBefore.uncertainReplayVerified,true); assert.equal(ackBefore.firstPublicationRemainsUnknown,true);
     const ackRestart = await run("ack", "ack-restart");
     verifyCanonicalAck(await canonicalAck("ack"), ackRestart);
     assert.deepEqual(ackUpdate.faultObservation,
@@ -550,7 +558,7 @@ export async function qualifyDurableProject(input: {
       crash: { pid, signal: "SIGKILL", before: reserved, after: restarted.interrupted, originalHead: crash.head,
         priorEpoch: crash.ownerEpoch, recoveredEpoch: restarted.ownerEpoch, processExited: true,
         observedOwnedMarkers: generations, candidateNotEvaluated: true, receiverCalls: crash.receiverCalls, fixtureMarkersRemoved: true },
-      acknowledgement: { update: ackUpdate, restart: ackRestart, canonicalReadbackVerified: true,
+      acknowledgement: { beforeWrite: ackBefore, update: ackUpdate, restart: ackRestart, canonicalReadbackVerified: true,
         processDeath: { before: ackCrash, after: ackCrashRestart, signal: "SIGKILL", fixtureMarkersRemoved: true } },
       partialSharedRollout: { partial, missing: absent, resumed, verified: finalShared,
         signal: "SIGKILL", canonicalReadbackVerified: true, fixtureMarkersRemoved: true },
