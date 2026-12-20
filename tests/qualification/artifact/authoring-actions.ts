@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+import { lstat, readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { matchPointContributions, type OwnerExtensionPoint } from "@extension-foundation/core";
 
 /** Bounded, synthetic TEST facts for the existing authoring kit; no model or Host SDK. */
@@ -108,4 +112,83 @@ export function previewAuthoringCandidate(snapshot: AuthoringSnapshot, request: 
     artifactDigest: request.artifactDigest, ownerRelease: point.releaseDigest, target: point.target,
     metadata: "admitted" as const, execution: "not-checked" as const, installation: "not-applied" as const,
     next: "try-in-qualified-test" as const });
+}
+
+export const titleSupplementFiles = ["contract.tgz", "contract.mjs", "contract.d.ts", "snapshot.json", "starter.ts", "README.md"] as const;
+export interface TitleSupplementManifest {
+  readonly profile: typeof titleAuthoringProfile;
+  readonly parentKitDigest: string;
+  readonly files: Readonly<Record<(typeof titleSupplementFiles)[number], string>>;
+}
+
+
+const object = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+const hash = (bytes: Uint8Array) => "sha256:" + createHash("sha256").update(bytes).digest("hex");
+async function boundedFile(path: string) {
+  const info = await lstat(path);
+  if (!info.isFile() || info.size > 65_536) throw new Error("authoring.file-budget");
+  const bytes = await readFile(path);
+  if (bytes.length > 65_536) throw new Error("authoring.file-budget");
+  return bytes;
+}
+function isSnapshot(value: unknown): value is AuthoringSnapshot {
+  return object(value) && value.profile === titleAuthoringProfile && typeof value.scope === "string" &&
+    typeof value.revision === "string" && value.source === "selected-release" && typeof value.complete === "boolean" &&
+    (value.configuration === "existing-setting" || value.configuration === "new-rule-required") &&
+    Array.isArray(value.points) && value.points.every((point: unknown) => object(point) &&
+      typeof point.id === "string" && typeof point.revision === "number" && point.operation === "add" &&
+      typeof point.dataContract === "string" && typeof point.dataRevision === "number" && typeof point.publisher === "string" &&
+      typeof point.releaseDigest === "string" && typeof point.target === "string" &&
+      (point.purpose === "review-check" || point.purpose === "title-rule") && typeof point.contractDigest === "string");
+}
+
+/** Maintained TypeScript entry, bundled into the existing kit's generated CLI. */
+export async function runTitleAuthoringAction(root: string, args: readonly string[]) {
+  const action = args[0];
+  if (!["discover", "describe", "check", "preview", "try", "update"].includes(action ?? "")) throw new Error("authoring.usage");
+  const flags = new Map<string, string>();
+  for (let index = 1; index < args.length; index += 2) {
+    const name = args[index]; const value = args[index + 1];
+    if (name === undefined || value === undefined || !["--scope", "--revision", "--point", "--metadata"].includes(name) || flags.has(name)) {
+      throw new Error("authoring.usage");
+    }
+    flags.set(name, value);
+  }
+  const scope = flags.get("--scope"); const revision = flags.get("--revision");
+  if (scope === undefined || revision === undefined) throw new Error("authoring.usage");
+  const directory = join(root, "title-authoring");
+  const manifest: unknown = JSON.parse((await boundedFile(join(directory, "supplement.json"))).toString("utf8"));
+  if (!object(manifest) || manifest.profile !== titleAuthoringProfile || !object(manifest.files) ||
+      manifest.parentKitDigest !== hash(await boundedFile(join(root, "kit.json"))) ||
+      Object.keys(manifest.files).sort().join(",") !== [...titleSupplementFiles].sort().join(",")) throw new Error("authoring.supplement-mismatch");
+  const supplementFiles = manifest.files;
+  for (const file of titleSupplementFiles) {
+    if (hash(await boundedFile(join(directory, file))) !== manifest.files[file]) throw new Error("authoring.supplement-mismatch");
+  }
+  const snapshot: unknown = JSON.parse((await boundedFile(join(directory, "snapshot.json"))).toString("utf8"));
+  if (!isSnapshot(snapshot) || snapshot.points.some(point => point.contractDigest !== supplementFiles["contract.tgz"])) {
+    throw new Error("authoring.snapshot-invalid");
+  }
+  const requestedPoint = flags.get("--point");
+  const facts = readAuthoringFacts(snapshot, { scope, revision, operation: action === "discover" ? "discover" : "describe",
+    ...(requestedPoint === undefined ? { point: "test/title-rules" } : { point: requestedPoint }) });
+  if (facts.status !== "known" || action === "discover") return facts;
+  if (action === "describe") return { ...facts, contract: { file: "title-authoring/contract.d.ts", digest: manifest.files["contract.d.ts"] },
+    guide: "title-authoring/README.md" };
+  if (action === "preview" || action === "try" || action === "update") return explainAuthoringRefusal("execution-unavailable", "runtime");
+  const metadataPath = flags.get("--metadata");
+  if (metadataPath === undefined) throw new Error("authoring.usage");
+  const bytes = await boundedFile(resolve(metadataPath));
+  const metadata: unknown = JSON.parse(bytes.toString("utf8"));
+  // Only the delivered, hash-bound owner contract is imported, never candidate code.
+  const contract: { readonly titleRulePoint: OwnerExtensionPoint<unknown> } = await import(pathToFileURL(join(directory, "contract.mjs")).href);
+  const ownerFact = facts.points.find(point => point.id === contract.titleRulePoint.id && point.revision === contract.titleRulePoint.revision);
+  if (ownerFact === undefined) return explainAuthoringRefusal("revision-incompatible", "contract");
+  const admission = matchPointContributions(metadata, [contract.titleRulePoint]);
+  const accepted = admission.ok && admission.selected.length === 1;
+  return { status: accepted ? "metadata-checked" : "refused", scope, revision,
+    metadataDigest: hash(bytes), execution: "not-checked", archive: "not-verified",
+    ...(accepted ? {} : { owner: "contract", reason: admission.ok ? "title-rule-missing" : admission.reason,
+      next: "Correct your declaration using the exact delivered contract." }) };
 }

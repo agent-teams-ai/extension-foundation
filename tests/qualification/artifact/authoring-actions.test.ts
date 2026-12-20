@@ -61,3 +61,40 @@ test("unknown outcome instructs receipt inspection and exposes only allowlisted 
     next: "Inspect the original operation receipt; do not repeat the action.",
   });
 });
+
+test("relocated supplement checks actual metadata bytes and rejects tampering before contract import", async context => {
+  const { createHash } = await import("node:crypto");
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { runTitleAuthoringAction, titleSupplementFiles } = await import("./authoring-actions.ts");
+  const root = await mkdtemp(join(tmpdir(), "ef-title-kit-test-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const directory = join(root, "title-authoring");
+  await mkdir(directory);
+  const hash = (value: string) => "sha256:" + createHash("sha256").update(value).digest("hex");
+  const parent = "{}";
+  await writeFile(join(root, "kit.json"), parent);
+  const sources: Record<(typeof titleSupplementFiles)[number], string> = {
+    "contract.tgz": "synthetic-contract-archive", "contract.d.ts": "export interface TitleRule { check(title:string):string|null }",
+    "contract.mjs": 'export const titleRulePoint={id:"test/title-rules",revision:1,contracts:[{id:"test/title-rule",revision:1,operation:"add",validate:value=>value?.enabled===true}]};',
+    "snapshot.json": JSON.stringify({ ...snapshot, points: snapshot.points.map(point => ({ ...point, contractDigest: hash("synthetic-contract-archive") })) }), "starter.ts": "export const check = (_title: string) => null;", "README.md": "Synthetic TEST only",
+  };
+  for (const file of titleSupplementFiles) await writeFile(join(directory, file), sources[file]);
+  await writeFile(join(directory, "supplement.json"), JSON.stringify({ profile: titleAuthoringProfile,
+    parentKitDigest: hash(parent), files: Object.fromEntries(titleSupplementFiles.map(file => [file, hash(sources[file])])) }));
+  const args = ["--scope", snapshot.scope, "--revision", snapshot.revision];
+  const discovered = await runTitleAuthoringAction(root, ["discover", ...args]);
+  equal(discovered.status, "known");
+  const metadataFile = join(root, "author-metadata.json");
+  const metadataBytes = JSON.stringify(metadata);
+  await writeFile(metadataFile, metadataBytes);
+  const checked = await runTitleAuthoringAction(root, ["check", ...args, "--metadata", metadataFile]);
+  equal(checked.status, "metadata-checked");
+  if (!("metadataDigest" in checked)) throw new Error("missing actual metadata digest");
+  equal(checked.metadataDigest, hash(metadataBytes));
+  equal(checked.archive, "not-verified");
+  await writeFile(join(directory, "contract.mjs"), 'throw new Error("private text must never be imported");');
+  const { rejects } = await import("node:assert/strict");
+  await rejects(runTitleAuthoringAction(root, ["discover", ...args]), /authoring.supplement-mismatch/u);
+});

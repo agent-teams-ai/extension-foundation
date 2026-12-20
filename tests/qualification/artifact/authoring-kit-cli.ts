@@ -1,3 +1,4 @@
+import { runTitleAuthoringAction } from "./authoring-actions.ts";
 import assert from "node:assert/strict";
 import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -222,7 +223,17 @@ async function main() {
   }
 }
 
-if (import.meta.main) await main().catch(() => {
+if (import.meta.main && argv[2] === "--title-profile") {
+  await runTitleAuthoringAction(dirname(fileURLToPath(import.meta.url)), argv.slice(3))
+    .then(result => {
+      console.log(JSON.stringify(result));
+      if (result.status === "refused") process.exitCode = 1;
+    })
+    .catch(() => {
+      process.exitCode = 1;
+      console.error(JSON.stringify({ status: "refused", profile: "title-rule-authoring-test-v1", reason: "authoring-input-or-integrity-failed" }));
+    });
+} else if (import.meta.main) await main().catch(() => {
   process.exitCode = 1;
   console.error(JSON.stringify({ status: "failed", profile: authoringKitProfile, phase: "cleanup",
     reason: "cleanup-failed", action: authoringAction("cleanup-failed") }));

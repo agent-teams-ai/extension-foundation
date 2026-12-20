@@ -1,3 +1,4 @@
+import { titleAuthoringProfile, titleSupplementFiles, type AuthoringSnapshot, type TitleSupplementManifest } from "./authoring-actions.ts";
 import assert from "node:assert/strict";
 import { constants } from "node:fs";
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -18,6 +19,7 @@ export async function createAuthoringKit(input: {
   readonly adapterArchive: string; readonly referenceAuthorArchive: string; readonly declarations: Uint8Array;
   readonly composedHost: string; readonly lmuArchive: string;
   readonly project: ProjectKit;
+  readonly titleAuthoring?: { readonly snapshot: AuthoringSnapshot; readonly contractArchive: string };
 }) {
   const { repository, temporary, pnpm } = input;
   const kit = join(temporary, "review-authoring-kit");
@@ -100,11 +102,56 @@ export async function createAuthoringKit(input: {
     declarations: sha256(input.declarations), files, project: input.project.facts, toolchain: { node: process.version, pnpm: rootManifest.packageManager,
       typescript: await versionOf("typescript"), esbuild: await versionOf("esbuild") } };
   await writeFile(join(kit, "kit.json"), JSON.stringify(facts, null, 2));
+  const titleSupplement = input.titleAuthoring === undefined ? undefined
+    : await writeTitleAuthoringSupplement(kit, input.titleAuthoring);
   const archive = join(temporary, authoringKitFile);
   await runFile("tar", ["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "-czf", archive,
     "-C", kit, "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "review-author.mjs", "run-host.mjs",
-    "install-native-tools.mjs", "kit.json", "contributions.json", "archives", "starter", "project", "README.md", "LICENSE"], { timeout: 30_000 });
+    "install-native-tools.mjs", "kit.json", "contributions.json", "archives", "starter", "project", "README.md", "LICENSE",
+    ...(input.titleAuthoring === undefined ? [] : ["title-authoring"])], { timeout: 30_000 });
   return { archive, digest: sha256(await readFile(archive)), hostArchive: archiveFacts[authoringHostName]!,
     manifest: sha256(await readFile(join(kit, "kit.json"))), lock: sha256(await readFile(join(kit, "pnpm-lock.yaml"))),
-    toolchain: facts.toolchain };
+    toolchain: facts.toolchain, ...(titleSupplement === undefined ? {} : { titleAuthoring: titleSupplement }) };
+}
+
+
+/** Optional TEST supplement; the ordinary kit route and semantic profile remain independent. */
+async function writeTitleAuthoringSupplement(kit: string, input: {
+  readonly snapshot: AuthoringSnapshot; readonly contractArchive: string;
+}) {
+  const contractDigest = sha256(await readFile(input.contractArchive));
+  assert.ok(input.snapshot.points.every(point => point.contractDigest === contractDigest),
+    "The selected point facts must bind the actual standalone contract archive");
+  const directory = join(kit, "title-authoring");
+  await mkdir(directory);
+  await copyFile(input.contractArchive, join(directory, "contract.tgz"), constants.COPYFILE_EXCL);
+  for (const [member, file] of [["package/output/index.js", "contract.mjs"], ["package/output/index.d.ts", "contract.d.ts"]] as const) {
+    const extracted = await runFile("tar", ["-xOzf", input.contractArchive, member], { timeout: 30_000 });
+    assert.ok(Buffer.byteLength(extracted.stdout) <= 65_536, "The public contract exceeds the supplement budget");
+    await writeFile(join(directory, file), extracted.stdout, { flag: "wx" });
+  }
+  await writeFile(join(directory, "snapshot.json"), JSON.stringify(input.snapshot), { flag: "wx" });
+  await writeFile(join(directory, "starter.ts"),
+    'import type { TitleRule } from "@ef-qualification/title-rule-contract";\n' +
+    '// Implement only your rule. The Host supplies synthetic TEST titles.\n' +
+    'export const check: TitleRule["check"] = (_title) => null;\n', { flag: "wx" });
+  await writeFile(join(directory, "README.md"),
+    '# Title-rule author TEST supplement\n\n' +
+    'Install contract.tgz into your own project. It contains types and trusted metadata descriptors, no Host implementation.\n' +
+    'Read snapshot.json for exact scope, selected publisher/release, target and revision. An incomplete snapshot does not establish absence.\n' +
+    'From the parent kit directory run `node review-author.mjs --title-profile discover --scope <scope> --revision <snapshot-revision>`.\n' +
+    'Use `describe` for contract references or `check --metadata <your-metadata.json>` for bounded inert declaration checking.\n' +
+    'Start with starter.ts. Implement a warning for [BUG] without a parenthesized component.\n' +
+    'Synthetic acceptance: `[BUG] (UI) Empty title` passes; `[BUG] Empty title` warns; `Empty title` passes.\n' +
+    'Build metadata with Core createPointContribution(titleRulePoint, titleRuleBinding, {id,payload:{kind:"bug-component"}}).\n' +
+    'Metadata validation does not prove a package signature, selected graph, permission or execution.\n' +
+    'The current supplement supports scoped discovery, contract reference and metadata check only. Archive preview, try and update need a qualified same-target runtime.\n', { flag: "wx" });
+  const files = Object.fromEntries(await Promise.all(titleSupplementFiles.map(async file =>
+    [file, sha256(await readFile(join(directory, file)))]))) as TitleSupplementManifest["files"];
+  const manifest: TitleSupplementManifest = { profile: titleAuthoringProfile,
+    parentKitDigest: sha256(await readFile(join(kit, "kit.json"))), files };
+  const manifestBytes = JSON.stringify(manifest, null, 2);
+  await writeFile(join(directory, "supplement.json"), manifestBytes, { flag: "wx" });
+  return { profile: titleAuthoringProfile, contractDigest, manifest: sha256(Buffer.from(manifestBytes)),
+    parentKitDigest: manifest.parentKitDigest };
 }

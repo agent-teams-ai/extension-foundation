@@ -658,3 +658,31 @@ cross-consumer conformance, and an accepted extraction decision.
 Do not add placeholder packages or empty DDD layers. Use the deterministic
 scaffolding plan, review, apply, and recovery workflow documented in the
 architecture overview.
+
+### Optional title-rule TEST author supplement
+
+A producer may pass an explicit `titleAuthoring` snapshot and the standalone
+CHAIN contract archive to the existing authoring-kit builder. The supplement
+binds its files and exact contract archive to the parent kit manifest. The
+ordinary review authoring profile retains its own semantics.
+
+From the generated kit directory, use:
+
+```sh
+node review-author.mjs --title-profile discover --scope <test-scope> --revision <snapshot-digest>
+node review-author.mjs --title-profile describe --scope <test-scope> --revision <snapshot-digest>
+node review-author.mjs --title-profile check --scope <test-scope> --revision <snapshot-digest> --metadata <declarations.json>
+```
+
+Discovery returns bounded selected-release facts, including target and freshness.
+An incomplete snapshot does not establish absence. The contract-only archive
+and typed starter in `title-authoring/` let an author work without Host sources.
+When an existing setting suffices, discovery recommends configuring that rule.
+
+`check` validates the actual metadata bytes with the delivered owner's trusted
+schema and reports their digest. It leaves the archive unverified and execution
+unchecked. Full archive preview, isolated try and update require the qualified
+same-target verified artifact adapter; the preparatory tool reports them as
+unavailable. These deterministic operations make no model inference or
+independent-agent acceptance claim. Final author acceptance uses the frozen kit,
+three synthetic BUG-title examples and an independent cold writer.
