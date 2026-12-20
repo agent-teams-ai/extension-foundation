@@ -187,7 +187,7 @@ all required CI and protected review remain the delivery criteria.
 Policy `extension.artifact-planning/v3` replaces the v2 Host union lookup with
 release-specific point offers and requirements. `pointOffers` contain
 `{ point, revision, operations, dataContract, dataRevision }`. `pointRequirements`
-contain `{ owner, point, revision, operation, dataContract, dataRevision, optional }`;
+contain `{ contributionId, owner, point, revision, operation, dataContract, dataRevision, optional }`;
 `owner` is `{ kind: "host" }` or `{ kind: "plugin", publisher, id }`.
 Host `points` retain `id` and also require `dataContract` and `dataRevision`.
 The packaging owner derives requirements from the exact bound contributions;
@@ -196,7 +196,7 @@ admission remains with the authenticated metadata owner.
 
 For example, an old manifest used `extensions: [{ point: "checks", revision: 1,
 operation: "add" }]`. Its provable interpretation is a Host requirement only.
-Repackage it as `pointOffers: []` and `pointRequirements: [{ owner: { kind:
+Repackage it as `pointOffers: []` and `pointRequirements: [{ contributionId: "check", owner: { kind:
 "host" }, point: "checks", revision: 1, operation: "add", dataContract: "check",
 dataRevision: 1, optional: false }]`, after confirming the data contract.
 A plugin requirement instead names its authenticated publisher and artifact ID.
@@ -206,15 +206,19 @@ Each mandatory plugin requirement becomes a dependency of that exact consumer
 candidate in the existing solver. All requirements intersect on one provider
 release, including its publisher, target and data tuple. Existing `requires`
 ranges further restrict that choice. An unselected consumer candidate imposes
-no constraint. Optional requirements never install or constrain a provider;
-a missing provider or exact point revision yields an `absent` binding. A present
-point with incompatible operation/data, or a wrong publisher, refuses with
-`incompatible-point-binding`. Missing mandatory compatibility is `unsatisfiable`.
+no constraint. Every mandatory plugin owner must have exactly one explicit
+`requires` range for that ID, or planning refuses with `missing-owner-range`.
+An explicitly supplied `*` is a range; none is inferred. Optional requirements never install or constrain a provider;
+a missing provider or exact point revision yields an `absent` binding. An absent data binding for a supported operation yields `binding-absent`.
+An unavailable operation or a known data tuple offered only for another operation,
+or a wrong publisher, refuses with `incompatible-point-binding`. Missing mandatory compatibility is `unsatisfiable`.
 
 Successful results include frozen `pointBindings` with the exact `consumer`,
-`requirement`, optional plugin `provider`, and `bound`/`absent` status; these are
-also in the canonical result. A v3 prior lock must retain these rows. A changed
-binding requires `changes.rebind` for the consumer and produces a `rebind` delta.
+`requirement`, plugin `provider` whenever selected, and `bound`/`absent` status; these are
+also in the canonical result. A v3 prior lock must retain these rows. A changed owner route, contribution binding tuple or bound/absent status requires
+`changes.rebind` for the consumer and produces a `rebind` delta. Exact artifact
+version/digest changes obey `changes.replace` without requiring a redundant
+rebind; publisher identity cannot be replaced under an existing installation.
 Both v1/v2 inputs and prior locks refuse with `unsupported-policy` before solving.
 Rebuild from current verified facts and review the complete plan; relabeling an
 old lock is not migration. The solver bytes and contribution `schemaVersion: 2`
@@ -231,3 +235,21 @@ solving. When the exact historical release remains in the finite window, its
 requirements and bound provider offers must also agree. Historical facts outside
 that window remain the Host's authenticated retained-evidence responsibility.
 Equivalent object key order does not require renewed binding consent.
+
+Each requirement has the signed declaration's unique `contributionId`; duplicate
+IDs within one release refuse. Every absent row requires `reason` equal to
+`owner-absent`, `point-absent` or `binding-absent`; bound rows forbid a reason.
+Plugin omission rows retain their exact selected provider when one exists.
+Host rows retain `hostRevision` directly, including omissions. An unchanged
+`expectedRevision` refuses a changed Host snapshot; a deliberate fresh replan
+records the new revision without claiming an artifact replacement or route change.
+The Host still binds consent and activation to that complete new plan.
+
+A plugin ID has one publisher across the entire finite candidate universe.
+Namespace ambiguity refuses with `ambiguous-publisher`; publisher changes against
+a prior installation refuse with `publisher-change-forbidden`, even with replace
+permission. Within a consumer, the same point/revision cannot name different
+owners, including an absent optional owner (`ambiguous-point-owner`). These checks
+precede the solver. Prior bindings and omissions remain closed and exact, including
+contribution IDs, reasons and Host revisions; previous unreleased v3 shapes are
+not silently completed with guessed fields.

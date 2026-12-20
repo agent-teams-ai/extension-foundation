@@ -4,10 +4,10 @@ import { test } from "node:test";
 import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type PlannerInput, type Release, type PointRequirement } from "../../../src/index.ts";
 import { plan } from "../../../src/features/artifact-planning/planner.ts";
 const offer = { point: "checks", revision: 1, operations: ["add"], dataContract: "check", dataRevision: 1 };
-const requirement: PointRequirement = { owner: { kind: "plugin", publisher: "review-team", id: "review" }, point: "checks", revision: 1,
+const requirement: PointRequirement = { contributionId: "check", owner: { kind: "plugin", publisher: "review-team", id: "review" }, point: "checks", revision: 1,
   operation: "add", dataContract: "check", dataRevision: 1, optional: false };
 function release(id: string, version: string, extra: Partial<Release> = {}): Release {
-  return { publisher: "review-team", id, version, target: "node", digest: "", requires: [], host: [], peers: [], optional: [], provides: [],
+  return { publisher: "review-team", id, version, target: "node", digest: "", requires: extra.pointRequirements?.some(value => !value.optional && value.owner.kind === "plugin") ? [{ id: "review", range: ">=1.0.0 <4.0.0" }] : [], host: [], peers: [], optional: [], provides: [],
     pointOffers: [], pointRequirements: [], permissions: [], ...extra };
 }
 function input(values: readonly Release[]): PlannerInput {
@@ -46,10 +46,10 @@ test("selected owner must offer the exact tuple; transitive selection uses one r
     release("review", "1.0.0", { pointOffers: [{ ...offer, operations: ["replace"] }] })]) {
     equal(runtime.plan(input([consumer, bad])).status, "refused");
   }
-  equal(runtime.plan(input([release("consumer", "1.0.0", { pointRequirements: [requirement, { ...requirement, revision: 2 }] }), old, newer])).status, "refused");
+  equal(runtime.plan(input([release("consumer", "1.0.0", { pointRequirements: [requirement, { ...requirement, contributionId: "revision-two", revision: 2 }] }), old, newer])).status, "refused");
 });
 test("unselected consumer versions do not constrain provider and optional never installs", () => {
-  const alternative = release("consumer", "2.0.0", { pointRequirements: [{ ...requirement, revision: 2 }] });
+  const alternative = release("consumer", "2.0.0", { pointRequirements: [{ ...requirement, contributionId: "revision-two", revision: 2 }] });
   for (const version of ["1.0.0", "2.0.0"]) {
     const request = input([consumer, alternative, old, newer]);
     const result = runtime.plan({ ...request, roots: [{ id: "consumer", range: version }] }); ok(result.status === "planned");
@@ -89,7 +89,7 @@ test("policy, host revision, exact prior and byte budget remain explicit", t => 
 
 test("several exact data bindings at one point revision do not grant Cartesian operations", () => {
   const count = { ...offer, operations: ["observe"], dataContract: "count" };
-  const countRequirement = { ...requirement, operation: "observe", dataContract: "count" };
+  const countRequirement = { ...requirement, contributionId: "count", operation: "observe", dataContract: "count" };
   const both = release("consumer", "1.0.0", { pointRequirements: [requirement, countRequirement] });
   const provider = release("review", "1.0.0", { pointOffers: [offer, count] });
   equal(runtime.plan(input([both, provider])).status, "planned");
@@ -132,4 +132,72 @@ test("prior bindings reject malformed or stale coordinates and retain exact equi
   const denied = runtime.plan(next); ok(denied.status === "refused"); equal(denied.reason, "change-set-exceeded");
   const permitted = runtime.plan({ ...next, changes: { ...next.changes, rebind: ["consumer"] } });
   ok(permitted.status === "planned"); deepEqual(permitted.delta, [{ id: "consumer", action: "rebind" }, { id: "review", action: "add" }]);
+});
+
+test("P1-P4: upper root resolves the concrete consumer version and intersects all owner bindings", () => {
+  const c2 = release("consumer", "2.0.0", { pointRequirements: [{ ...requirement, revision: 2 }] });
+  const upper = (version: string) => release("upper", "1.0.0", { requires: [{ id: "consumer", range: version }] });
+  for (const reversed of [false, true]) {
+    for (const version of ["1.0.0", "2.0.0"]) {
+      const values = [upper(version), consumer, c2, old, newer];
+      const request = input(reversed ? values.reverse() : values);
+      const selected = runtime.plan({ ...request, roots: [{ id: "upper", range: "1.0.0" }], changes: { ...request.changes, add: [...request.changes.add, "upper"] } });
+      ok(selected.status === "planned"); equal(selected.entries.find(value => value.id === "review")?.version, version);
+    }
+  }
+  const pair = release("consumer", "1.0.0", { pointRequirements: [requirement, { ...requirement, contributionId: "second", revision: 2 }] });
+  equal(runtime.plan(input([pair, old, newer])).status, "refused");
+  const third = release("review", "3.0.0", { pointOffers: [offer, { ...offer, revision: 2 }] });
+  const selected = runtime.plan(input([pair, old, newer, third])); ok(selected.status === "planned");
+  equal(selected.entries.find(value => value.id === "review")?.version, "3.0.0");
+});
+
+test("P5: omissions retain contribution identity, reason and the selected provider without installing one", () => {
+  const optional = release("consumer", "1.0.0", { pointRequirements: [{ ...requirement, optional: true }] });
+  const absent = runtime.plan(input([optional, old])); ok(absent.status === "planned");
+  equal(absent.pointBindings[0]?.status, "absent"); equal(absent.pointBindings[0]?.reason, "owner-absent");
+  equal(absent.pointBindings[0]?.requirement.contributionId, "check"); equal(absent.pointBindings[0]?.provider, undefined);
+  for (const [provider, reason] of [
+    [newer, "point-absent"],
+    [release("review", "1.0.0", { pointOffers: [{ ...offer, dataRevision: 2 }] }), "binding-absent"],
+  ] as const) {
+    const request = input([optional, provider]);
+    const selected = runtime.plan({ ...request, roots: [...request.roots, { id: "review", range: "*" }] });
+    ok(selected.status === "planned"); equal(selected.pointBindings[0]?.reason, reason);
+    equal(selected.pointBindings[0]?.provider?.digest, selected.entries.find(value => value.id === "review")?.digest);
+    const prior = { policy: artifactPlannerPolicy, scope: request.scope, target: request.target, entries: selected.entries, pointBindings: selected.pointBindings };
+    equal(runtime.plan({ ...request, roots: [...request.roots, { id: "review", range: "*" }], prior }).status, "planned");
+    for (const tampered of [prior.pointBindings.map(value => ({ ...value, reason: "owner-absent" })), [...prior.pointBindings, ...prior.pointBindings]]) {
+      const malformed: PlannerInput = JSON.parse(JSON.stringify({ ...request, prior: { ...prior, pointBindings: tampered } }));
+      const refused = plan(malformed, { solve: () => { throw new Error("unexpected-solver"); }, memoryBytes: () => 0, calls: () => 0 });
+      ok(refused.status === "refused"); equal(refused.reason, "invalid-prior-point-bindings");
+    }
+  }
+});
+
+test("P6-P7: identities, explicit owner ranges, host basis and replacement consent stay distinct", () => {
+  for (const [request, reason] of [
+    [input([release("consumer", "1.0.0", { requires: [], pointRequirements: [requirement] }), old]), "missing-owner-range"],
+    [input([release("consumer", "1.0.0", { pointRequirements: [requirement, requirement] }), old]), "duplicate-contribution-id"],
+    [input([consumer, old, release("review", "2.0.0", { publisher: "foreign" })]), "ambiguous-publisher"],
+    [input([release("consumer", "1.0.0", { pointRequirements: [requirement, { ...requirement, contributionId: "foreign", optional: true, owner: { kind: "host" } }] }), old]), "ambiguous-point-owner"],
+  ] as const) {
+    const refused = plan(request, { solve: () => { throw new Error("unexpected-solver"); }, memoryBytes: () => 0, calls: () => 0 });
+    ok(refused.status === "refused"); equal(refused.reason, reason);
+  }
+  const request = input([consumer, old]); const selected = runtime.plan(request); ok(selected.status === "planned");
+  const prior = { policy: artifactPlannerPolicy, scope: request.scope, target: request.target, entries: selected.entries, pointBindings: selected.pointBindings };
+  const replaced = input([consumer, release("review", "2.0.0", { pointOffers: [offer] })]);
+  const noConsent = runtime.plan({ ...replaced, prior }); ok(noConsent.status === "refused");
+  const replacement = runtime.plan({ ...replaced, prior, changes: { ...replaced.changes, replace: ["review", "consumer"] } });
+  ok(replacement.status === "planned"); deepEqual(replacement.delta, [{ id: "review", action: "replace" }]);
+  const impostor = input([consumer, release("review", "2.0.0", { publisher: "foreign", pointOffers: [offer] })]);
+  const forbidden = runtime.plan({ ...impostor, prior, changes: { ...impostor.changes, replace: ["review"] } });
+  ok(forbidden.status === "refused"); equal(forbidden.reason, "publisher-change-forbidden");
+  const host = release("consumer", "1.0.0", { pointRequirements: [{ ...requirement, owner: { kind: "host" } }] });
+  const hostInput = { ...input([host]), points: [{ id: offer.point, ...offer }] };
+  const initial = runtime.plan(hostInput); ok(initial.status === "planned"); equal(initial.pointBindings[0]?.hostRevision, "1");
+  const oldBasis = runtime.plan({ ...hostInput, hostRevision: "2" }); ok(oldBasis.status === "refused"); equal(oldBasis.reason, "stale-host-revision");
+  const fresh = runtime.plan({ ...hostInput, hostRevision: "2", expectedRevision: "2", prior: { ...prior, entries: initial.entries, pointBindings: initial.pointBindings } });
+  ok(fresh.status === "planned"); equal(fresh.pointBindings[0]?.hostRevision, "2"); deepEqual(fresh.delta, []);
 });

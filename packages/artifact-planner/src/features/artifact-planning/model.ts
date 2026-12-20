@@ -3,11 +3,14 @@ export interface Requirement { readonly id: string; readonly range: string }
 export interface Capability { readonly id: string; readonly version: string }
 export interface PointOffer { readonly point: string; readonly revision: number; readonly operations: readonly string[];
   readonly dataContract: string; readonly dataRevision: number }
-export interface PointRequirement { readonly owner: { readonly kind: "host" } | { readonly kind: "plugin"; readonly publisher: string; readonly id: string };
+export interface PointRequirement { readonly contributionId: string; readonly owner: { readonly kind: "host" } | { readonly kind: "plugin"; readonly publisher: string; readonly id: string };
   readonly point: string; readonly revision: number; readonly operation: string; readonly dataContract: string;
   readonly dataRevision: number; readonly optional: boolean }
-export interface PointBinding { readonly consumer: LockEntry; readonly requirement: PointRequirement;
-  readonly provider?: LockEntry; readonly status: "bound" | "absent" }
+export type PointBinding = {
+  readonly consumer: LockEntry; readonly requirement: PointRequirement;
+  readonly provider?: LockEntry; readonly hostRevision?: string;
+} & ({ readonly status: "bound"; readonly reason?: never }
+  | { readonly status: "absent"; readonly reason: "owner-absent" | "point-absent" | "binding-absent" });
 export interface Release {
   readonly publisher: string;
   readonly id: string;

@@ -5,8 +5,8 @@ import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type
 
 const oldDigest = `sha256:${"2".repeat(64)}`;
 const newDigest = `sha256:${"3".repeat(64)}`;
-const oldManifest = '{"publisher":"qualification","id":"review/old","version":"1.0.0","target":"node","requires":[],"host":[],"peers":[],"optional":[],"provides":[],"pointOffers":[],"pointRequirements":[{"owner":{"kind":"host"},"dataContract":"review","dataRevision":1,"optional":false,"point":"document/review","revision":1,"operation":"add"}],"permissions":[]}';
-const newManifest = '{"publisher":"qualification","id":"review/new","version":"1.0.0","target":"node","requires":[],"host":[],"peers":[],"optional":[],"provides":[],"pointOffers":[],"pointRequirements":[{"owner":{"kind":"host"},"dataContract":"review","dataRevision":1,"optional":false,"point":"document/review","revision":2,"operation":"replace"}],"permissions":[]}';
+const oldManifest = '{"publisher":"qualification","id":"review/old","version":"1.0.0","target":"node","requires":[],"host":[],"peers":[],"optional":[],"provides":[],"pointOffers":[],"pointRequirements":[{"contributionId":"check","owner":{"kind":"host"},"dataContract":"review","dataRevision":1,"optional":false,"point":"document/review","revision":1,"operation":"add"}],"permissions":[]}';
+const newManifest = '{"publisher":"qualification","id":"review/new","version":"1.0.0","target":"node","requires":[],"host":[],"peers":[],"optional":[],"provides":[],"pointOffers":[],"pointRequirements":[{"contributionId":"check","owner":{"kind":"host"},"dataContract":"review","dataRevision":1,"optional":false,"point":"document/review","revision":2,"operation":"replace"}],"permissions":[]}';
 const points: PlannerInput["points"] = [
   { id: "document/review", revision: 2, dataContract: "review", dataRevision: 1, operations: ["replace"] },
   { id: "document/review", revision: 1, dataContract: "review", dataRevision: 1, operations: ["add"] },
