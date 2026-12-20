@@ -674,7 +674,8 @@ node review-author.mjs --title-profile describe --scope <test-scope> --revision 
 node review-author.mjs --title-profile check --scope <test-scope> --revision <snapshot-digest> --metadata <declarations.json>
 ```
 
-Discovery returns bounded selected-release facts, including target and freshness.
+Discovery returns bounded selected-release facts, including target and the matched
+snapshot revision. A requested revision mismatch refuses; there is no `fresh` field.
 An incomplete snapshot does not establish absence. The contract-only archive
 and typed starter in `title-authoring/` let an author work without Host sources.
 When an existing setting suffices, discovery recommends configuring that rule.
@@ -693,8 +694,13 @@ hash-bound finite TEST endpoint. It includes neither Host TypeScript sources nor
 the legacy runtime. The independently installed runtime retains the exact LMU cohort recorded in its
 endpoint facts. The CLI is built against the actual candidate Core archive.
 
-Tool output records author tool calls and fact bytes. Model context size and
-manual fixes are recorded by the independent trial operator. These deterministic
+The `review-author.mjs --title-profile` commands above return action facts
+without a measurement object. The separate title-only `review-title-author.mjs`
+wraps normal results
+with per-invocation `measurement.authorToolCalls: 1` and `measurement.factBytes`.
+These are not independent-agent totals. Overall tool calls, fact bytes, model
+context size and manual fixes are recorded separately by the trial operator.
+These deterministic
 operations make no model inference or independent-agent acceptance claim. Final
 acceptance uses frozen archive bytes, three synthetic BUG-title examples and an
 independent cold writer.

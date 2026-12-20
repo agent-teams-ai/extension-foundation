@@ -3,12 +3,12 @@ id: research.title-plugin-cubic-review-2026-12-20
 type: research
 status: active
 owner: architecture
-summary: Disposition of 62 review findings with source checkpoints, scoped guarantees, manual verification and remaining delivery gates.
+summary: Disposition of 95 review findings with source checkpoints, scoped guarantees, manual verification and remaining delivery gates.
 ---
 
 # Title plugin Cubic review, 2026-12-20
 
-<!-- cspell:words PRRT EEXIST pubgrub multibyte uninspectable -->
+<!-- cspell:words PRRT EEXIST pubgrub multibyte uninspectable Nodef -->
 
 ## Dispositions
 
@@ -78,6 +78,67 @@ The post-review Source 25 manual joined campaign passed on `143dfc64f818b8011137
 | 60 / `PRRT_kwDOT3iDsc7Gtp7P` | [.github/workflows/package-conformance.yml](../../.github/workflows/package-conformance.yml) | Fixed — `d2f273b`. This receipt opt-in makes `packed.qualification.ts` retain failed title-chain inputs and cleanup journals, but the workflow never uploads that directory. |
 | 61 / `PRRT_kwDOT3iDsc7Gtp7U` | [tests/qualification/title-runtime.ts](../../tests/qualification/title-runtime.ts) | Scoped — `d2f273b`: fixed compiler/OS controls; canonical adapter separately tested in the same campaign. `specimen` adds a second Docker lifecycle implementation instead of using the canonical adapter path. |
 | 62 / `PRRT_kwDOT3iDsc7Gtp7W` | [docs/research/evidence/title-runtime-v2-ci-failure-20261220.summary.json](../../docs/research/evidence/title-runtime-v2-ci-failure-20261220.summary.json) | Fixed — `0f03970`. `watchSha256` is not independently verifiable because the hashed watcher output is neither retained nor referenced. |
+
+## Round 2: Source 26 findings 63–95
+
+Rows preserve the second review order. They do not inherit Source 25 qualification.
+Unconfirmed owner dispositions remain pending; no new joined E2E or CI is claimed.
+
+| Finding / thread | Reviewed source | Disposition and reviewed issue |
+| --- | --- | --- |
+| 63 / `PRRT_kwDOT3iDsc7Gu1gU` | [tests/qualification/artifact/title-failure-evidence.test.ts](../../tests/qualification/artifact/title-failure-evidence.test.ts) | Fixed — `98145b4` (Root review GO; strict types and three focused tests passed). Reviewed issue: This test creates a file symlink unconditionally, so the Windows qualification job can fail before exercising the implementation. |
+| 64 / `PRRT_kwDOT3iDsc7Gu1gW` | [tests/qualification/artifact/title-failure-evidence.ts](../../tests/qualification/artifact/title-failure-evidence.ts) | Fixed — `98145b4` (Root review GO; strict types and three focused tests passed). Reviewed issue: The symlink check is vulnerable to a replacement race because `readFile(file, ...)` follows the path after `lstat` has returned. |
+| 65 / `PRRT_kwDOT3iDsc7Gu1gX` | [tests/qualification/artifact/authoring-actions.ts](../../tests/qualification/artifact/authoring-actions.ts) | Implemented; author owner focused tests and review pending, not committed. Reviewed issue: The hash-bound file check is vulnerable to a pathname race: a file can be replaced after `lstat` and before `readFile`, and the generated loader later imports that unchecked replacement. |
+| 66 / `PRRT_kwDOT3iDsc7Gu1gZ` | [architecture/checks/source-safety.mjs](../../architecture/checks/source-safety.mjs) | Fixed — `cfe4457` (Foundation owner checkpoint). Reviewed issue: These exemptions trust an unresolved relative module name rather than the canonical helper implementation. |
+| 67 / `PRRT_kwDOT3iDsc7Gu1gb` | [architecture/checks/source-safety.mjs](../../architecture/checks/source-safety.mjs) | Scoped — `cfe4457`: structural source classification, not a runtime safety proof for arbitrary hostile metadata objects or proxies. Reviewed issue: This allowance trusts `snapshotMetadata` without validating its argument, so a candidate-created Proxy can execute traps during the copier’s reflective reads while the source-safety gate treats the result as inert. |
+| 68 / `PRRT_kwDOT3iDsc7Gu1gc` | [fixtures/extism-title-profile/README.md](../../fixtures/extism-title-profile/README.md) | Fixed — `98145b4` (Root review GO; strict types and three focused tests passed). Reviewed issue: The focused command cannot reconcile a failed or uncertain build from its retained attempt record before retrying. |
+| 69 / `PRRT_kwDOT3iDsc7Gu1gd` | [packages/README.md](../../packages/README.md) | Addressed in this documentation update; Root review GO. Reviewed issue: The title-profile tool output does not record author-tool-call or fact-byte measurements as documented; its `--title-profile` path serializes the result without a measurement object. |
+| 70 / `PRRT_kwDOT3iDsc7Gu1gk` | [fixtures/composed-review-consumer/qualification/title-chain-consumer.ts](../../fixtures/composed-review-consumer/qualification/title-chain-consumer.ts) | Pending owner disposition. Reviewed issue: The external host is not protected by a `finally`, so a native invocation or assertion failure in the external-only campaign bypasses `externalHost.close()` and can leave LMU ownership and cleanup debt behind. |
+| 71 / `PRRT_kwDOT3iDsc7Gu1gl` | [fixtures/pubgrub-wasm-spike/ts/corpus.ts](../../fixtures/pubgrub-wasm-spike/ts/corpus.ts) | Implemented; focused owner tests passed, pending review/commit. Reviewed issue: This new owner-point scenario does not verify the point contract it introduces; the required `T` dependency alone satisfies the expected entry list. |
+| 72 / `PRRT_kwDOT3iDsc7Gu1gn` | [packages/artifact-planner/src/features/artifact-planning/planner.ts](../../packages/artifact-planner/src/features/artifact-planning/planner.ts) | Implemented; focused owner tests passed, pending review/commit. Reviewed issue: Validate the host operation collection before constructing the `Set`; malformed point inventories currently escape `plan` as an exception rather than producing a bounded refusal.. |
+| 73 / `PRRT_kwDOT3iDsc7Gu1gq` | [tests/qualification/artifact/title-authoring-cli.ts](../../tests/qualification/artifact/title-authoring-cli.ts) | Implemented; author owner focused tests and review pending, not committed. Reviewed issue: The integrity/input refusal path omits `measurement.factBytes`, although every normal tool result and the authoring guide promise this measurement. |
+| 74 / `PRRT_kwDOT3iDsc7Gu1gs` | [tests/qualification/artifact/title-failure-evidence.test.ts](../../tests/qualification/artifact/title-failure-evidence.test.ts) | Fixed — `98145b4` (Root review GO; strict types and three focused tests passed). Reviewed issue: This fixture never exercises the claimed bound because it has only three entries. |
+| 75 / `PRRT_kwDOT3iDsc7Gu1gt` | [tests/qualification/artifact/title-failure-evidence.ts](../../tests/qualification/artifact/title-failure-evidence.ts) | Fixed — `98145b4` (Root review GO; strict types and three focused tests passed). Reviewed issue: The scratch-directory check validates only a string suffix, so a directory such as `not-title-${value.operationId}` is accepted and emitted as trusted cleanup evidence. |
+| 76 / `PRRT_kwDOT3iDsc7Gu1gv` | [tests/qualification/artifact/authoring-actions.ts](../../tests/qualification/artifact/authoring-actions.ts) | Implemented; author owner focused tests and review pending, not committed. Reviewed issue: The result guard allows an incomplete successful outcome to be reported as an update. |
+| 77 / `PRRT_kwDOT3iDsc7Gu1gw` | [architecture/checks/plugin-qualification/input-map.ts](../../architecture/checks/plugin-qualification/input-map.ts) | Pending owner disposition. Reviewed issue: `titleNativeFiles` omits the maintained title entrypoint tests, so changes to either test select every profile instead of only the native title campaign. |
+| 78 / `PRRT_kwDOT3iDsc7Gu1gx` | [fixtures/composed-review-consumer/qualification/title-authoring-driver.ts](../../fixtures/composed-review-consumer/qualification/title-authoring-driver.ts) | Fixed — `23df9c2` (cold-author owner checkpoint). Reviewed issue: `createTitleAuthoringRuntime` silently ignores `runFile`'s command argument, so a caller can request one executable while the adapter runs the configured Docker binary. |
+| 79 / `PRRT_kwDOT3iDsc7Gu1gy` | [fixtures/composed-review-consumer/qualification/title-provider-removal.ts](../../fixtures/composed-review-consumer/qualification/title-provider-removal.ts) | Focused owner tests passed; pending Root independent review/commit. Reviewed issue: The live-removal proof is disconnected from the planner result: `/off` selects `prepareOptionalAbsent` regardless of `optionalAfter.pointBindings`, so a regression in planner-to-runtime binding propagation could still pass this qualification. |
+| 80 / `PRRT_kwDOT3iDsc7Gu1gz` | [packages/artifact-planner/src/features/artifact-planning/planner.ts](../../packages/artifact-planner/src/features/artifact-planning/planner.ts) | Canonical Core operation guard and coupled planner dependency under implementation; fresh package/joined qualification required. Reviewed issue: The v3 manifest parser accepts arbitrary operation names, so a release can plan a point contract outside Core’s four supported operations. |
+| 81 / `PRRT_kwDOT3iDsc7Gu1g0` | [architecture/checks/plugin-qualification/input-map.ts](../../architecture/checks/plugin-qualification/input-map.ts) | Pending owner disposition. Reviewed issue: The C6 provider-removal inputs are missing from `titleNativeFiles`, so changing any of them falls through to the conservative all-profile selection. |
+| 82 / `PRRT_kwDOT3iDsc7Gu1g2` | [fixtures/composed-review-consumer/title-authoring-session.ts](../../fixtures/composed-review-consumer/title-authoring-session.ts) | Implemented; author owner focused tests and review pending, not committed. Reviewed issue: `published-metadata-mismatch` is a failed preparation, but this branch leaves `preparationInvalidated` false. |
+| 83 / `PRRT_kwDOT3iDsc7Gu1g5` | [fixtures/composed-review-consumer/title-host-journey.ts](../../fixtures/composed-review-consumer/title-host-journey.ts) | Pending owner disposition. Reviewed issue: `refusalsBeforeRead` mixes refusal codes with scenario names, making the qualification report ambiguous and impossible to consume as outcome codes. |
+| 84 / `PRRT_kwDOT3iDsc7Gu1g7` | [fixtures/composed-review-consumer/title-host-journey.ts](../../fixtures/composed-review-consumer/title-host-journey.ts) | Pending owner disposition. Reviewed issue: These controls do not exercise the conditions they report: a binding bug for audience, recipient, profile, or destination could pass unchanged. |
+| 85 / `PRRT_kwDOT3iDsc7Gu1g-` | [fixtures/composed-review-consumer/title-host-journey.ts](../../fixtures/composed-review-consumer/title-host-journey.ts) | Pending owner disposition. Reviewed issue: This emulated owner receiver does not independently validate the captured user, workspace, document, or revision before recording a display. |
+| 86 / `PRRT_kwDOT3iDsc7Gu1hB` | [fixtures/composed-review-consumer/title-authoring-session.ts](../../fixtures/composed-review-consumer/title-authoring-session.ts) | Implemented; author owner focused tests and review pending, not committed. Reviewed issue: `session.close()` does not wait for in-flight `coordinate()` commands, so direct callers can close the host and author directory while publication or trial work is still running. |
+| 87 / `PRRT_kwDOT3iDsc7Gu1hG` | [fixtures/composed-review-consumer/qualification/title-provider-removal.ts](../../fixtures/composed-review-consumer/qualification/title-provider-removal.ts) | Focused owner tests passed; pending Root independent review/commit. Reviewed issue: This provider-removal qualification unconditionally admits every candidate, so it cannot catch stale, foreign, or mismatched candidates before preparation. |
+| 88 / `PRRT_kwDOT3iDsc7Gu1hJ` | [packages/artifact-planner/README.md](../../packages/artifact-planner/README.md) | Addressed in this documentation update; Root review GO. Reviewed issue: The v3 identity is a four-field tuple, but the following sentence still describes duplicates as a “pair.” Rename it to “complete tuple” so readers do not reject valid rows that share point and revision but use different data contracts.. |
+| 89 / `PRRT_kwDOT3iDsc7Gu1hO` | [packages/README.md](../../packages/README.md) | Addressed in this documentation update; Root review GO. Reviewed issue: Discovery does not return a freshness fact as documented; it returns the matched revision and rejects mismatches. |
+| 90 / `PRRT_kwDOT3iDsc7Gu1hR` | [docs/research/evidence/title-test-source25-ci-20261220.index.json](../../docs/research/evidence/title-test-source25-ci-20261220.index.json) | Companion clarification Root-reviewed; bound index/raw logs unchanged. Reviewed issue: This check summary is malformed as `Nodef37,356-byte`, obscuring whether `f37` is a digest or part of the text. |
+| 91 / `PRRT_kwDOT3iDsc7Gu1hT` | [fixtures/composed-review-consumer/chain-review-controls.ts](../../fixtures/composed-review-consumer/chain-review-controls.ts) | Pending owner disposition. Reviewed issue: Add this helper to the maintained `titleNativeFiles` input map; otherwise every edit to this title-only qualification control unnecessarily runs the registry and desktop qualification profiles.. |
+| 92 / `PRRT_kwDOT3iDsc7Gu1hW` | [tests/fixtures/packaged-artifact/title-rule-contract.ts](../../tests/fixtures/packaged-artifact/title-rule-contract.ts) | Pending owner disposition. Reviewed issue: `headingMetadata` accepts objects whose `kind` comes from the prototype, so callers using this exported public validator can admit malformed metadata. |
+| 93 / `PRRT_kwDOT3iDsc7Gu1ha` | [docs/architecture/feature-module-standard-profile.md](../../docs/architecture/feature-module-standard-profile.md) | Filename correction Root-reviewed; handed to the consumer documentation owner for its commit. Reviewed issue: This names a nonexistent evidence file, so readers cannot locate the snapshot-2 test output. |
+| 94 / `PRRT_kwDOT3iDsc7Gu1hg` | [tests/qualification/artifact/authoring-kit-cli.ts](../../tests/qualification/artifact/authoring-kit-cli.ts) | Fixed — `23df9c2` (cold-author owner checkpoint). Reviewed issue: The new `--title-profile` mode is absent from the CLI’s `--help` output. |
+| 95 / `PRRT_kwDOT3iDsc7Gu1hm` | [docs/research/evidence/title-test-source25-ci-20261220.index.json](../../docs/research/evidence/title-test-source25-ci-20261220.index.json) | Companion clarification Root-reviewed; bound index/raw logs unchanged. Reviewed issue: `logs/collector.raw` contains `GITHUB_TOKEN`, but this index records zero credential patterns. |
+
+### Companion clarification for the historical Source 25 CI index
+
+The [bound CI index](evidence/title-test-source25-ci-20261220.index.json)
+SHA-256 remains `4cf75389a12a82a187dc005902f0a81975fcc45fd9ce47f1f5b85793686e8e93`.
+Its [archive](evidence/title-test-source25-ci-20261220.tar.gz) SHA-256 remains
+`b9a4110b2f56c84e9ebb9965e3ec0b0139c911a710e53886ae6888e690c1afef`.
+For finding 90, the compressed historical phrase `Nodef37,356-byte` means:
+final Node artifact archive, 356-byte module, two detached assets and empty
+staging. This companion clarifies readability without changing hash-bound text.
+
+For finding 95, a read-only recount of the unchanged 14-member archive found
+one literal `GITHUB_TOKEN` variable-name marker and one masked assignment marker
+(`GITHUB_TOKEN: ***`), both in `logs/collector.raw`. The name and mask are not
+credential values. `credentialPatterns: 0` records zero matches to the original
+inspection recognizer: private-key headers, long bearer tokens and two GitHub
+token formats. Recounting with that same recognizer also returned zero. It does
+not mean zero credential-related variable names or prove absence of every secret
+class. No unmasked credential value is exposed by this marker; no raw log or
+bound index is redacted or rewritten for this clarification.
 
 ## Focused evidence and scoped guarantees
 

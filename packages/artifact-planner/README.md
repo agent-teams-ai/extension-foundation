@@ -1,5 +1,7 @@
 # Artifact planner
 
+<!-- cspell:words rustup -->
+
 `@extension-foundation/artifact-planner` turns a finite authenticated release
 snapshot into an exact artifact lock or an explicit refusal. It is a provisional
 `0.x` ordinary library under
@@ -121,7 +123,7 @@ execution authority or inherit grants along dependency edges.
 
 The Host may list several exact revisions of one extension point. Each
 `id`/`revision`/`dataContract`/`dataRevision` tuple is unique and its operations apply only to that tuple;
-support at another revision is never inherited. A duplicate complete pair
+support at another revision is never inherited. A duplicate complete tuple
 refuses with `ambiguous-provider`, and a revision that is not a positive safe
 integer refuses with `invalid-point-revision`, before the solver runs.
 
