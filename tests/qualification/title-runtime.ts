@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, writeFile, rm, open, lstat } from "n
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { requireContainerOom, type ContainerOomEvent } from "./artifact/title-runtime-memory-evidence.ts";
 import { runFile, sha256 } from "./artifact/native-tools.ts";
 import { compileTitleRule, executeTitleRule, reconcileTitleCleanup, TitleRuntimeError,
   type TitleCleanupObligation, type TitleTestRuntime } from "../fixtures/packaged-artifact/title-test-runtime-adapter.ts";
@@ -16,6 +17,8 @@ import { reviewTitleWat, headingTitleWat, thirdTitleWat } from "../fixtures/pack
 assert.equal(process.platform, "linux");
 assert.equal(process.arch, "x64");
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const harnessSources = await Promise.all(["tests/qualification/title-runtime.ts", "tests/qualification/artifact/title-runtime-memory-evidence.ts"]
+  .map(async path => ({path, digest: sha256(await readFile(join(repository, path)))})));
 const requestedRoot = process.env.EF_TITLE_RUNTIME_ROOT;
 if (requestedRoot !== undefined) assert.ok(isAbsolute(requestedRoot));
 const root = requestedRoot ?? await mkdtemp(join(tmpdir(), "ef-title-runtime-TEST-"));
@@ -94,7 +97,7 @@ await assert.rejects(executeTitleRule(context, modules.third, "a".repeat(257)), 
 await assert.rejects(executeTitleRule(context, {...modules.third, digest: `sha256:${"0".repeat(64)}`}, "Empty title"),
   (e: unknown) => e instanceof TitleRuntimeError && e.reason === "module-digest-mismatch");
 
-type CapturedCase = {readonly name: string; readonly stdout: string; readonly stderr: string; readonly exitCode: number; readonly oomKilled: boolean};
+type CapturedCase = {readonly name: string; readonly stdout: string; readonly stderr: string; readonly exitCode: number; readonly oomKilled: boolean; readonly oomEvents: readonly ContainerOomEvent[]};
 const cases: CapturedCase[] = [];
 /** Fixed conformance specimens use the same public cleanup obligation and owner,
  * including before-effects durable ACK; no second cleanup implementation. */
@@ -119,14 +122,24 @@ async function specimen(name: string, inputs: Readonly<Record<string, Uint8Array
     await docker(["start", o.containerName]);
     const exitCode = Number((await docker(["wait", o.containerName])).stdout.trim());
     const captured = await docker(["logs", o.containerName]);
-    const inspected = JSON.parse((await docker(["inspect", o.containerName])).stdout) as {State: {Running: boolean; Status: string; ExitCode: number; OOMKilled: boolean}; HostConfig: {Memory: number; MemorySwap: number; NanoCpus: number; PidsLimit: number; ReadonlyRootfs: boolean; NetworkMode: string}}[];
+    const inspected = JSON.parse((await docker(["inspect", o.containerName])).stdout) as {Id: string; State: {Running: boolean; Status: string; ExitCode: number; OOMKilled: boolean; StartedAt: string; FinishedAt: string}; HostConfig: {Memory: number; MemorySwap: number; NanoCpus: number; PidsLimit: number; ReadonlyRootfs: boolean; NetworkMode: string}}[];
     const d = inspected[0]; assert.ok(d !== undefined && inspected.length === 1);
     assert.equal(d.State.Running, false); assert.equal(d.State.Status, "exited"); assert.equal(d.State.ExitCode, exitCode);
     assert.equal(d.HostConfig.Memory, (memory === "6m" ? 6 : 128) * 1024 * 1024);
     assert.equal(d.HostConfig.MemorySwap, d.HostConfig.Memory); assert.equal(d.HostConfig.NanoCpus, 1000000000);
     assert.equal(d.HostConfig.PidsLimit, 16); assert.equal(d.HostConfig.ReadonlyRootfs, true); assert.equal(d.HostConfig.NetworkMode, "none");
-    await writeFile(join(root, "evidence", `${name}.json`), JSON.stringify({obligation: o, captured, inspected}, null, 2));
-    const result = {name, ...captured, exitCode, oomKilled: d.State.OOMKilled}; cases.push(result); return result;
+    let oomEvents: readonly ContainerOomEvent[] = [];
+    if (name === "memory") {
+      const until = new Date(Date.parse(d.State.FinishedAt) + 1000).toISOString();
+      const observed = await docker(["events", "--since", d.State.StartedAt, "--until", until,
+        "--filter", `container=${d.Id}`, "--format",
+        '{"containerId":"{{.Actor.ID}}","type":"{{.Type}}","action":"{{.Action}}","timeNano":"{{.TimeNano}}","exitCode":"{{index .Actor.Attributes "exitCode"}}"}']);
+      assert.equal(observed.stderr, "");
+      oomEvents = observed.stdout.trim() === "" ? [] : observed.stdout.trim().split(/\r?\n/u).map(line => JSON.parse(line) as ContainerOomEvent);
+    }
+    await writeFile(join(root, "evidence", `${name}.json`), JSON.stringify({obligation: o, captured, inspected, oomEvents}, null, 2));
+    if (name === "memory") requireContainerOom(oomEvents, d.Id, d.State.StartedAt, d.State.FinishedAt);
+    const result = {name, ...captured, exitCode, oomKilled: d.State.OOMKilled, oomEvents}; cases.push(result); return result;
   } finally { await reconcileTitleCleanup(context, o); }
 }
 const timeout = ["timeout", "--signal=KILL", "5"];
@@ -147,8 +160,11 @@ const wrongOutputSource = starter.replace("(call $alloc (i64.const 8))", "(call 
   .replace("(call $output (local.get $out) (i64.const 8))", "(call $output (local.get $out) (i64.const 16))");
 assert.notEqual(wrongOutputSource, starter);
 assert.deepEqual(await executeTitleRule(context, await compileTitleRule(context, wrongOutputSource), "Empty title"), {status: "refused", phase: "output", reason: "output-contract"});
-const exhausted = await specimen("memory", {}, [...timeout, "bash", "-c", 'printf -v payload "%16777216s" " "; test "${#payload}" = 16777216'], "6m");
-assert.equal(exhausted.exitCode, 137); assert.equal(exhausted.oomKilled, true);
+const allocation = 'printf -v payload "%16777216s" " "; test "${#payload}" = 16777216 && printf "ALLOCATED_16MIB\\n"';
+const memoryPositive = await specimen("memory-positive", {}, [...timeout, "bash", "-c", allocation]);
+assert.equal(memoryPositive.exitCode, 0); assert.equal(memoryPositive.stdout, "ALLOCATED_16MIB\n");
+const exhausted = await specimen("memory", {}, [...timeout, "bash", "-c", allocation], "6m");
+assert.equal(exhausted.exitCode, 137); // Exact per-container kernel OOM event is required above; init-only flag is diagnostic.
 assert.deepEqual(await executeTitleRule(context, modules.third, "Empty title"), {status: "returned", result: "fits"});
 
 // D2: exact synthetic Host-only file/env, real local HTTP positive, then zero
@@ -210,7 +226,7 @@ assert.deepEqual({creates, starts}, beforeRecovery);
 assert.deepEqual(await readdir(join(root, "journal")), []);
 assert.deepEqual(await executeTitleRule(context, modules.third, "Empty title"), {status: "returned", result: "fits"});
 assert.deepEqual(await readdir(join(root, "scratch")), []); assert.deepEqual(await readdir(join(root, "journal")), []);
-const receipt = {schemaVersion: 1, status: "passed", profile: titleRuntimeProfile.id, target: titleRuntimeProfile.target, imageId, sourceDigest, bindings, dockerPath, dockerUseSudo: useSudo === "1",
+const receipt = {schemaVersion: 1, status: "passed", profile: titleRuntimeProfile.id, target: titleRuntimeProfile.target, imageId, sourceDigest, bindings, harnessSources, dockerPath, dockerUseSudo: useSudo === "1",
   node: process.version, adapterDigest: sha256(await readFile(join(repository, "tests/fixtures/packaged-artifact/title-test-runtime-adapter.ts"))),
   guestSources: Object.fromEntries(Object.entries(roles).map(([name, source]) => [name, sha256(source)])),
   modules: Object.fromEntries(Object.entries(modules).map(([name, module]) => [name, {digest: module.digest, bytes: module.bytes.length, compileUs: module.compileUs}])),
