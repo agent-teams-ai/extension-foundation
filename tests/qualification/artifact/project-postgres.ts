@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { appendFile, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, sep } from "node:path";
 import { env, execPath } from "node:process";
 import { parse, stringify } from "yaml";
@@ -16,6 +16,8 @@ const object = (value: unknown): Record<string, unknown> => {
 type PeerLock = { readonly source: string; readonly profile: string; readonly packages: Readonly<Record<string, string>>;
   readonly snapshots: Readonly<Record<string, unknown>>; readonly overrides: Readonly<Record<string, string>> };
 const peers = { "@mikro-orm/core": "7.2.13", "@mikro-orm/postgresql": "7.2.13" };
+// Qualification-only finite psql transport. Ordinary project/author packets do not acquire this tool.
+const finiteTool = { key: "node-or-bun@0.3.0", integrity: "sha512-S+HwdxiTCU2dgWsaMcR4OrJHch13POOW0i0rVYA31UqquNKN7YUoO6HMK1JLPQP9W77bMkLnEPy1ffv+1L9EAw==" };
 
 /** Keep the ordinary project packet unchanged; qualify a separate optional peer installation. */
 async function installDurableProject(repository: string, directory: string, pnpm: Pnpm, project: ProjectKit) {
@@ -28,7 +30,8 @@ async function installDurableProject(repository: string, directory: string, pnpm
   const lockPath = join(directory, "pnpm-lock.yaml");
   const original = object(parse(await readFile(lockPath, "utf8")));
   const manifest = object(JSON.parse(await readFile(manifestPath, "utf8")));
-  await writeFile(manifestPath, JSON.stringify({ ...manifest, dependencies: { ...object(manifest.dependencies), ...peers } }, null, 2));
+  await writeFile(manifestPath, JSON.stringify({ ...manifest, dependencies: { ...object(manifest.dependencies), ...peers },
+    devDependencies: { ...object(manifest.devDependencies ?? {}), "node-or-bun": "0.3.0" } }, null, 2));
   const workspace = object(parse(await readFile(workspacePath, "utf8")));
   await writeFile(workspacePath, stringify({ ...workspace, overrides: { ...object(workspace.overrides), ...approved.overrides } }));
   const common = ["--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"];
@@ -40,7 +43,8 @@ async function installDurableProject(repository: string, directory: string, pnpm
   assert.equal(lock.patchedDependencies, undefined, "The public SQL cohort is unpatched");
   const packages = object(lock.packages);
   const oldPackages = object(original.packages);
-  assert.deepEqual(Object.keys(packages).sort(), [...new Set([...Object.keys(oldPackages), ...Object.keys(approved.packages)])].sort());
+  assert.deepEqual(Object.keys(packages).sort(), [...new Set([...Object.keys(oldPackages), ...Object.keys(approved.packages), finiteTool.key])].sort());
+  assert.deepEqual(object(object(packages[finiteTool.key]).resolution), { integrity: finiteTool.integrity });
   for (const [key, value] of Object.entries(oldPackages)) assert.deepEqual(packages[key], value);
   for (const [key, integrity] of Object.entries(approved.packages))
     assert.deepEqual(object(object(packages[key]).resolution), { integrity });
@@ -60,7 +64,8 @@ async function installDurableProject(repository: string, directory: string, pnpm
     "@mikro-orm/core": "7.2.13", "@mikro-orm/postgresql": "7.2.13(@mikro-orm/core@7.2.13)",
   }, "Exact LMU SQL peer context: " + JSON.stringify({ key: lmuKey, snapshot: lmuSnapshot }));
   assert.deepEqual(Object.keys(snapshots).sort(), [...new Set([...Object.keys(oldSnapshots).filter(key => key !== priorLmu),
-    lmuKey, ...Object.keys(approved.snapshots)])].sort());
+    lmuKey, ...Object.keys(approved.snapshots), finiteTool.key])].sort());
+  assert.deepEqual(snapshots[finiteTool.key], {});
   for (const [key, value] of Object.entries(oldSnapshots)) if (key !== priorLmu) assert.deepEqual(snapshots[key], value);
   for (const [key, value] of Object.entries(approved.snapshots)) assert.deepEqual(snapshots[key], value);
   await pnpm(["install", "--frozen-lockfile", ...common], directory);
@@ -76,25 +81,50 @@ async function installDurableProject(repository: string, directory: string, pnpm
   const originalImport = "../../../tests/qualification/artifact/lmu-postgres-host-proxy.js";
   assert.equal(workerSource.split(originalImport).length, 2);
   await writeFile(worker, workerSource.replace(originalImport, "./lmu-postgres-host-proxy.js"), { flag: "wx" });
+  await copyFile(join(repository, "fixtures/composed-review-consumer/qualification/personal-title-policy.ts"),
+    join(directory, "qualification/personal-title-policy.ts"));
+  await copyFile(join(repository, "fixtures/composed-review-consumer/qualification/personal-title-policy-controls.ts"),
+    join(directory, "qualification/personal-title-policy-controls.ts"));
+  await copyFile(join(repository, "fixtures/composed-review-consumer/qualification/project-cleanup-controls.ts"),
+    join(directory, "qualification/project-cleanup-controls.ts"));
   await writeFile(join(directory, "qualification", "tsconfig.postgres.json"), JSON.stringify({
     extends: "./tsconfig.json", files: ["project-postgres.ts", "project-consumer.ts", "project-entry.ts", "project-controls.ts"],
   }));
   const compiler = join(directory, "node_modules/typescript/bin/tsc");
   const compiled = await runFile(execPath, [compiler, "--project", "qualification/tsconfig.postgres.json", "--listFiles", "--pretty", "false"],
-    { cwd: directory, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
+    { cwd: directory, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 }).catch(async (cause: unknown) => {
+      const artifacts = env.EF_QUALIFICATION_ARTIFACT_DIR;
+      if (artifacts !== undefined && isAbsolute(artifacts)) {
+        await mkdir(artifacts, { recursive: true });
+        const failure = cause !== null && typeof cause === "object" ? cause : {};
+        const bounded = (key: "stdout" | "stderr") => {
+          const value: unknown = Reflect.get(failure, key);
+          return typeof value === "string" ? value.slice(0, 65536).replaceAll(directory, "<installed-project>").replaceAll(repository, "<producer>") : "";
+        };
+        const sourceHashes = Object.fromEntries(await Promise.all(["project-postgres.ts", "personal-title-policy.ts", "personal-title-policy-controls.ts", "project-cleanup-controls.ts"]
+          .map(async file => [file, sha256(await readFile(join(directory, "qualification", file)))])));
+        await writeFile(join(artifacts, "durable-project-typecheck-failure.json"), JSON.stringify({ phase: "installed-durable-project-typecheck",
+          sourceHashes, manifest: sha256(await readFile(manifestPath)), lock: sha256(lockBytes), stdout: bounded("stdout"), stderr: bounded("stderr") }), { mode: 0o600 });
+      }
+      throw cause;
+    });
   assert.ok(compiled.stdout.trim().split(/\r?\n/u).every(file => file.startsWith(directory + sep)),
     "Durable qualification uses installed declarations without producer source fallback");
   return { approvedSource: approved.source, approvedLock: sha256(approvedBytes), lock: sha256(lockBytes),
-    worker: sha256(await readFile(worker)), ackFaultFixture: sha256(proxySource), compiler: sha256(await readFile(compiler)) };
+    worker: sha256(await readFile(worker)), ackFaultFixture: sha256(proxySource), compiler: sha256(await readFile(compiler)),
+    personalPolicySource: sha256(await readFile(join(directory, "qualification/personal-title-policy.ts"))),
+    cleanupControls: sha256(await readFile(join(directory, "qualification/project-cleanup-controls.ts"))),
+    personalControls: sha256(await readFile(join(directory, "qualification/personal-title-policy-controls.ts"))) };
 }
 
 /** Private socket-only PostgreSQL cluster: explicit start/stop owns this daemon. */
-async function withPostgres<T>(bin: string, root: string, run: (socket: string) => Promise<T>): Promise<T> {
+export async function withPostgres<T>(bin: string, root: string, run: (socket: string) => Promise<T>): Promise<T> {
   assert.ok(isAbsolute(bin));
   const directory = await realpath(root);
   const data = join(directory, "data");
-  const socket = join(directory, "socket");
-  await mkdir(socket, { mode: 0o700 });
+  // PostgreSQL's Unix socket pathname has a small platform limit. Caller scratch
+  // paths hold the durable diagnostics; only this private endpoint lives in /tmp.
+  const socket = await mkdtemp("/tmp/ef-pg-");
   const environment = { ...Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("PG"))),
     PGCONNECT_TIMEOUT: "5", LC_ALL: "C" };
   const command = (name: string, args: readonly string[]) => runFile(join(bin, name), args,
@@ -102,13 +132,15 @@ async function withPostgres<T>(bin: string, root: string, run: (socket: string) 
   // pg_ctl is the native supervisor of an intentionally surviving process, not a finite text workload.
   const control = (args: readonly string[]) => runNativeFile(join(bin, "pg_ctl"), args,
     { env: environment, timeout: 30_000, maxBuffer: 1024 * 1024, encoding: "utf8" });
-  for (const name of ["postgres", "initdb", "pg_ctl", "psql"])
-    assert.match((await command(name, ["--version"])).stdout, /\(PostgreSQL\) 19\.0(?:\s|$)/u);
-  await command("initdb", ["--pgdata", data, "--username", "ef_owner", "--auth-local=trust", "--auth-host=reject", "--encoding=UTF8", "--no-locale"]);
-  await appendFile(join(data, "postgresql.conf"), "\nlisten_addresses = ''\nunix_socket_directories = '" +
-    socket.replaceAll("'", "''") + "'\nunix_socket_permissions = 0700\nfsync = on\nfull_page_writes = on\nsynchronous_commit = on\n");
   let startAttempted = false;
   try {
+    await writeFile(join(directory, "socket-path.json"), JSON.stringify({ socket, data,
+      log: join(directory, "server.log") }) + "\n", { flag: "wx", mode: 0o600 });
+    for (const name of ["postgres", "initdb", "pg_ctl", "psql"])
+      assert.match((await command(name, ["--version"])).stdout, /\(PostgreSQL\) 19\.0(?:\s|$)/u);
+    await command("initdb", ["--pgdata", data, "--username", "ef_owner", "--auth-local=trust", "--auth-host=reject", "--encoding=UTF8", "--no-locale"]);
+    await appendFile(join(data, "postgresql.conf"), "\nlisten_addresses = ''\nunix_socket_directories = '" +
+      socket.replaceAll("'", "''") + "'\nunix_socket_permissions = 0700\nfsync = on\nfull_page_writes = on\nsynchronous_commit = on\n");
     startAttempted = true;
     await control(["start", "--pgdata", data, "--log", join(directory, "server.log"), "--wait", "--timeout=20"]);
     const native = await command("psql", ["--no-psqlrc", "--no-password", "--quiet", "--tuples-only", "--no-align",
@@ -118,12 +150,15 @@ async function withPostgres<T>(bin: string, root: string, run: (socket: string) 
     return await run(socket);
   } finally {
     if (startAttempted) {
-      const status = await control(["status", "--pgdata", data]).then(() => "running", (cause: unknown) => {
+      const status = () => control(["status", "--pgdata", data]).then(() => "running", (cause: unknown) => {
         if (cause instanceof Error && "code" in cause && cause.code === 3) return "stopped";
         throw cause;
       });
-      if (status === "running") await control(["stop", "--pgdata", data, "--mode=fast", "--wait", "--timeout=20"]);
+      if (await status() === "running") await control(["stop", "--pgdata", data, "--mode=fast", "--wait", "--timeout=20"]);
+      // A failed/uncertain stop must retain the endpoint for diagnosis/recovery.
+      assert.equal(await status(), "stopped", "Private PostgreSQL shutdown must be confirmed before socket cleanup");
     }
+    await rm(socket, { recursive: true });
   }
 }
 
@@ -141,12 +176,15 @@ export async function qualifyDurableProject(input: {
   const worker = join(directory, "qualification-output/qualification/project-postgres.js");
   const borrowed = join(root, "borrowed.txt");
   await writeFile(borrowed, "borrowed project data", { flag: "wx" });
-  for (const name of ["review", "quota", "ack", "ack-crash", "shared-review", "shared-quota"]) await writeFile(join(root, name + ".lock"), "", { flag: "wx", mode: 0o600 });
+  for (const name of ["review", "quota", "ack", "ack-crash", "personal-reserve", "personal-before", "personal-after", "shared-review", "shared-quota"]) await writeFile(join(root, name + ".lock"), "", { flag: "wx", mode: 0o600 });
   return withPostgres(input.bin, cluster, async socket => {
-    const bytes = JSON.stringify({ fixture: { ...input.requests, stagingRoot, directory: root }, root, socket });
+    const bytes = JSON.stringify({ fixture: { ...input.requests, stagingRoot, directory: root }, root, socket, postgresBin: input.bin });
     await writeFile(path, bytes, { flag: "wx", mode: 0o600 });
-    await runFile(execPath, [worker, path, "install"], { cwd: directory, timeout: 60_000 });
-    type Domain = "review" | "quota" | "ack" | "ack-crash" | "shared";
+    const initialized = await runFile(execPath, [worker, path, "install"], { cwd: directory, timeout: 60_000 });
+    const personalPolicy = object(object(JSON.parse(initialized.stdout)).personalPolicy);
+    assert.equal(personalPolicy.effects, 1);
+    assert.equal(personalPolicy.storageFailureNoEffect, true);
+    type Domain = "review" | "quota" | "ack" | "ack-crash" | "personal-reserve" | "personal-before" | "personal-after" | "shared";
     const lockArgs = (name: string) => ["--no-fork", "--nonblock", "--conflict-exit-code=73", join(root, name + ".lock")];
     // Both stable native locks are inherited by the same exec'd test process.
     const launch = (domain: Domain, phase: string) => runFile("flock", [
@@ -167,6 +205,45 @@ export async function qualifyDurableProject(input: {
       assert.ok(typeof observed.pid === "number" && Number.isSafeInteger(observed.pid));
       return observed;
     }
+    await assert.rejects(launch("personal-reserve", "personal-reserve-crash"), (error: unknown) => {
+      assert.ok(error instanceof Error && "signal" in error && error.signal === "SIGKILL");
+      return true;
+    });
+    const personalCrashPath = join(root, "personal-reservation-crash.json");
+    const personalCrash = object(JSON.parse(await readFile(personalCrashPath, "utf8")));
+    assert.ok(typeof personalCrash.pid === "number");
+    assert.throws(() => process.kill(personalCrash.pid as number, 0), { code: "ESRCH" });
+    const personalRestart = await run("personal-reserve", "personal-reserve-restart");
+    assert.notEqual(personalRestart.pid, personalCrash.pid);
+    assert.deepEqual(personalRestart.personal, personalCrash.personal);
+    assert.deepEqual(personalRestart.candidate, personalCrash.candidate);
+    assert.deepEqual(personalRestart.original, { status: "unknown" });
+    assert.equal(personalRestart.restartedUpdates, 0);
+    assert.equal(personalRestart.effects, 0);
+    assert.equal(object(personalRestart.history).attempts, 0);
+    assert.ok(typeof personalCrash.scratch === "string");
+    assert.match(personalCrash.scratch, /^generation-[a-zA-Z0-9]{6}$/u);
+    const personalScratch = join(root, personalCrash.scratch);
+    assert.ok(Array.isArray(personalCrash.owned) && personalCrash.owned.length === 1);
+    const personalMarker = object(personalCrash.owned[0]);
+    assert.ok(typeof personalMarker.name === "string");
+    assert.match(personalMarker.name, /^[a-f0-9]{64}\.txt$/u);
+    assert.deepEqual(await readdir(personalScratch), [personalMarker.name]);
+    assert.equal(await readFile(join(personalScratch, personalMarker.name), "utf8"), personalMarker.generationId);
+    await rm(personalScratch, { recursive: true }); await rm(personalCrashPath);
+    const personalBefore = await run("personal-before", "personal-revoke-before");
+    assert.equal(personalBefore.publication, "rejected");
+    const personalAfter = await run("personal-after", "personal-revoke-after");
+    assert.equal(personalAfter.publication, "committed");
+    for (const control of [personalBefore, personalAfter]) {
+      assert.equal(control.disabled, true); assert.equal(control.titleReads, 0);
+      assert.equal(control.effects, 0); assert.equal(control.receiverCalls, 0);
+    }
+    const personalDisabled = await run("personal-after", "personal-revoke-restart");
+    assert.notEqual(personalDisabled.pid, personalAfter.pid);
+    assert.deepEqual(personalDisabled.original, personalAfter.original);
+    assert.deepEqual(personalDisabled.personal, personalAfter.personal);
+    assert.equal(personalDisabled.evaluations, 0); assert.equal(personalDisabled.disabled, true);
     const quota = await run("quota", "seed");
     const seed = await run("review", "seed");
     const missing = await run("review", "missing");
@@ -245,6 +322,7 @@ export async function qualifyDurableProject(input: {
     assert.equal(ackUpdate.firstPublicationRemainsUnknown, true);
     assert.equal(ackUpdate.uncertainReplayVerified, true);
     assert.deepEqual(ackRestart.original, ackUpdate.original);
+    assert.deepEqual(ackRestart.personal, ackUpdate.personal, "Cold process retains the exact personal consent/attempt basis");
     assert.deepEqual(ackRestart.head, ackUpdate.head);
     assert.deepEqual(ackRestart.history, ackUpdate.history);
     assert.deepEqual(ackRestart.result, ackUpdate.result);
@@ -465,7 +543,9 @@ export async function qualifyDurableProject(input: {
     assert.equal(await readFile(borrowed, "utf8"), "borrowed project data");
     assert.equal(await readFile(path, "utf8"), bytes, "The immutable fixture configuration was not rewritten during restart");
     assert.deepEqual(await readdir(stagingRoot), []);
-    return { profile: "installed-lmu-postgres-multi-domain-v5", postgres: "19.0", node: process.version, ...install,
+    return { profile: "installed-lmu-postgres-multi-domain-v5", postgres: "19.0", node: process.version, ...install, personalPolicy,
+      personalReservationInterruption: { before: personalCrash, after: personalRestart, signal: "SIGKILL", noRepeatedUpdate: true },
+      personalRevocation: { beforeCas: personalBefore, afterCas: personalAfter, coldRestart: personalDisabled },
       fixture: "sha256:" + createHash("sha256").update(bytes).digest("hex"), rows,
       crash: { pid, signal: "SIGKILL", before: reserved, after: restarted.interrupted, originalHead: crash.head,
         priorEpoch: crash.ownerEpoch, recoveredEpoch: restarted.ownerEpoch, processExited: true,

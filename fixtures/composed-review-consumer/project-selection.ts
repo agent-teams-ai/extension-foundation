@@ -7,7 +7,7 @@ import { projectReviewArtifactBinding, projectReviewCapability, projectReviewCom
   type ProjectInventoryRequest, type ProjectMultiSelectionRequest, type ProjectPlanningInput, type ProjectQuotaCandidate,
   type ProjectQuotaSelection, type ProjectReviewCandidate, type ProjectSelectedArtifact, type ProjectSelection,
   type ProjectSelectionRequest } from "./project-contracts.js";
-import { projectQuotaConfiguration, projectQuotaExtensions, projectReviewConfiguration, projectReviewExtensions, projectReviewOnlyExtensions, readProjectReviewMetadata } from "./project-metadata.js";
+import { projectContributionRequirements, projectQuotaConfiguration, projectQuotaExtensions, projectReviewConfiguration, projectReviewExtensions, projectReviewOnlyExtensions, readProjectReviewMetadata } from "./project-metadata.js";
 import { reviewSettings } from "./project-review-contract.js";
 
 const digest = (encoded: string): string => "sha256:" + createHash("sha256").update(encoded).digest("hex");
@@ -24,6 +24,10 @@ function capturePlan(plan: Extract<PlanResult, { readonly status: "planned" }>):
   return Object.freeze({ status: plan.status, canonical: plan.canonical, turns: plan.turns,
     entries: Object.freeze(plan.entries.map(entry => Object.freeze({ publisher: entry.publisher, id: entry.id,
       version: entry.version, target: entry.target, digest: entry.digest }))),
+    pointBindings: Object.freeze(plan.pointBindings.map(binding => Object.freeze({ ...binding,
+      consumer: Object.freeze({ ...binding.consumer }), requirement: Object.freeze({ ...binding.requirement,
+        owner: Object.freeze({ ...binding.requirement.owner }) }),
+      ...(binding.provider === undefined ? {} : { provider: Object.freeze({ ...binding.provider }) }) }))),
     optional: Object.freeze(plan.optional.map(binding => Object.freeze({ owner: binding.owner, capability: binding.capability,
       status: binding.status, ...(binding.provider === undefined ? {} : { provider: Object.freeze({ ...binding.provider }) }) }))),
     delta: Object.freeze(plan.delta.map(change => Object.freeze({ id: change.id, action: change.action }))) });
@@ -105,6 +109,21 @@ async function selectProjectInventory(input: ProjectInventoryRequest, basis: Pic
   }
   if (captures.size !== approved.size) throw new Error("incomplete-project-candidate-inventory");
   const captured = [...captures.values()];
+  // IDs are solver names. This Host admits exactly one authenticated publisher per name.
+  const publishers = new Map<string, string>();
+  for (const value of captured) {
+    const previous = publishers.get(value.release.id);
+    if (previous !== undefined && previous !== value.release.publisher) throw new Error("project-publisher-namespace-collision");
+    publishers.set(value.release.id, value.release.publisher);
+    const metadata = readProjectReviewMetadata(value.artifact, value.release.id);
+    const requirements = projectContributionRequirements(metadata.encodedContributions);
+    const key = (requirement: { readonly contributionId: string; readonly owner: unknown; readonly point: string; readonly revision: number;
+      readonly operation: string; readonly dataContract: string; readonly dataRevision: number; readonly optional: boolean }) =>
+      JSON.stringify([requirement.contributionId, requirement.owner, requirement.point, requirement.revision, requirement.operation,
+        requirement.dataContract, requirement.dataRevision, requirement.optional]);
+    if (JSON.stringify(value.release.pointRequirements.map(key).sort()) !== JSON.stringify(requirements.map(key).sort()))
+      throw new Error("project-contribution-metadata-mismatch");
+  }
   assertCurrent();
   const planned = plan({ ...planning, policy: artifactPlannerPolicy, scope: basis.installation.scope,
     target: basis.installation.target, expectedRevision: basis.basisId, hostRevision: basis.basisId,
@@ -132,7 +151,7 @@ function projection(plan: ProjectSelection["plan"], selected: readonly Captured[
 function requireInertBase(dependency: Captured) {
   const inert = readProjectReviewMetadata(dependency.artifact, dependency.release.id);
   if (!supportedRequirements(dependency.release) || inert.requiredDigest !== null || inert.encodedContributions !== "[]" ||
-      dependency.release.requires.length !== 0 || dependency.release.extensions.length !== 0) {
+      dependency.release.requires.length !== 0 || dependency.release.pointOffers.length !== 0 || dependency.release.pointRequirements.length !== 0) {
     throw new Error("unsupported-project-artifact-only-profile");
   }
 }
@@ -146,9 +165,11 @@ function requireProviderDependency(provider: Captured, dependency: Captured | un
 }
 
 function requireExtensions(provider: Captured, extensions: typeof projectReviewExtensions) {
-  if (!supportedRequirements(provider.release) || provider.release.extensions.length !== extensions.length ||
-      extensions.some(expected => !provider.release.extensions.some(actual =>
-        actual.point === expected.point && actual.revision === expected.revision && actual.operation === expected.operation))) {
+  if (!supportedRequirements(provider.release) || provider.release.pointOffers.length !== 0 || provider.release.pointRequirements.length !== extensions.length ||
+      extensions.some(expected => !provider.release.pointRequirements.some(actual =>
+        actual.contributionId === expected.contributionId && actual.point === expected.point && actual.revision === expected.revision && actual.operation === expected.operation &&
+        actual.owner.kind === "host" && actual.dataContract === expected.dataContract &&
+        actual.dataRevision === expected.dataRevision && actual.optional === expected.optional))) {
     throw new Error("unsupported-project-review-profile");
   }
 }

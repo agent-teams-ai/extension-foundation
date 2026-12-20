@@ -76,6 +76,7 @@ export const qualificationPackages = [
     stepName: "Catalog conformance proof",
     conformanceInputs: { roots: ["tests/fixtures/packaged-catalog", "tests/qualification/catalog"], files: ["tests/qualification/artifact/native-tools.ts",
       "tests/fixtures/packaged-artifact/authoring-kit-profile.ts",
+      "tests/fixtures/packaged-artifact/project-kit-profile.ts", "tests/fixtures/packaged-artifact/title-kit-profile.ts",
       "fixtures/pubgrub-wasm-spike/ts/portable-browser.ts", "fixtures/pubgrub-wasm-spike/ts/portable-consumer.ts",
       "fixtures/pubgrub-wasm-spike/ts/browser.ts", "fixtures/pubgrub-wasm-spike/ts/qualify.ts",
       "fixtures/pubgrub-wasm-spike/package.json", "fixtures/pubgrub-wasm-spike/tsconfig.json", "pnpm-lock.yaml"] },
@@ -85,7 +86,8 @@ export const qualificationPackages = [
     implementationId: "extension.node-catalog.verified-catalog", conformanceVersion: "0.1.0",
     stepName: "Node catalog conformance proof",
     conformanceInputs: { roots: ["tests/fixtures/packaged-catalog", "tests/qualification/catalog"], files: ["tests/qualification/artifact/native-tools.ts",
-      "tests/fixtures/packaged-artifact/authoring-kit-profile.ts"] },
+      "tests/fixtures/packaged-artifact/authoring-kit-profile.ts",
+      "tests/fixtures/packaged-artifact/project-kit-profile.ts", "tests/fixtures/packaged-artifact/title-kit-profile.ts"] },
   },
   {
     packageId: "extension.artifact-planner", packageRoot: "packages/artifact-planner", consumerId: "qualification.node-chromium-artifact-planner",

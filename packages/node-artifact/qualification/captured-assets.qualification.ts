@@ -3,9 +3,9 @@ import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { ArtifactError } from "../../../src/features/verified-artifact/contracts.ts";
-import { readCapturedAsset } from "../../../src/features/verified-artifact/evaluate.ts";
-import { assertStagingEntries, captureStaged, stageFile, withStaging } from "../../../src/features/verified-artifact/staging.ts";
+import { ArtifactError } from "../src/features/verified-artifact/contracts.ts";
+import { readCapturedAsset } from "../src/features/verified-artifact/evaluate.ts";
+import { assertStagingEntries, captureStaged, stageFile, withStaging } from "../src/features/verified-artifact/staging.ts";
 
 test("inert captured metadata remains detached after staging cleanup", async context => {
   const root = await mkdtemp(join(tmpdir(), "ef-inert-metadata-"));

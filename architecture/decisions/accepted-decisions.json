@@ -101,6 +101,21 @@
       "id": "ADR-0020",
       "path": "docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md",
       "immutableDigest": "sha256:1ba0e02264de1c2a7249c9579fbd6a86364cec5844bcf2b9c089d8f4f5ec847f"
+    },
+    {
+      "id": "ADR-0021",
+      "path": "docs/decisions/0021-release-bound-point-compatibility-and-core-api-migration.md",
+      "immutableDigest": "sha256:6e6886bd97a3fc107d5ef678c697f0b2ed04bef48b84b5f74846bd894078d5a5"
+    },
+    {
+      "id": "ADR-0022",
+      "path": "docs/decisions/0022-complete-point-binding-and-author-snapshot-semantics.md",
+      "immutableDigest": "sha256:bcdb7a784abdd9b3c917f94d9db6d5f16771d9adc851f716c85d7e7ffcb34319"
+    },
+    {
+      "id": "ADR-0023",
+      "path": "docs/decisions/0023-title-test-cohort-with-durable-recent-history.md",
+      "immutableDigest": "sha256:2936ae9276ab4f7ed22e78c280e296a52a325bb93d369d1c3c6fb3dd5b3301c4"
     }
   ]
 }

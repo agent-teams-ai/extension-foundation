@@ -30,7 +30,7 @@ for (const [name, value] of Object.entries({ matchPointContributions: core.match
 
 // 2. Catalog: one authority publishes one exact release for this Host target.
 const manifest = JSON.stringify({ publisher: "publisher/registry-check", id: "extension.heading", version: "1.0.0",
-  target, requires: [], host: [], peers: [], optional: [], provides: [], extensions: [], permissions: [] });
+  target, requires: [], host: [], peers: [], optional: [], provides: [], pointOffers: [], pointRequirements: [], permissions: [] });
 const releaseDigest = sha256(new TextEncoder().encode(manifest));
 const source = { authorityId: "authority.registry-check", metadataUrl: "https://catalog.example/metadata",
   targetsUrl: "https://catalog.example/targets", bootstrapRootDigest: `sha256:${"1".repeat(64)}` };

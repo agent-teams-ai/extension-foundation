@@ -11,11 +11,16 @@ import { captureProjectBasis, createProjectQuotaPorts, createProjectReviewPorts,
   createNativeReviewBudget, invocationBarriers, type NativeReviewRecord, type ProjectReviewEnvironment, type ProjectSelection, type ProjectQuotaSelection } from "./project-entry.js";
 import { createSharedDependencySelection, selectMultiProjectCandidates, type ProjectReviewInputs } from "./project-consumer.js";
 import { startPostgresHostProxy, type PostgresFaultObservation } from "../../../tests/qualification/artifact/lmu-postgres-host-proxy.js";
+import { createPersonalTitlePolicy, type PersonalTitleBasis } from "./personal-title-policy.js";
+import { createProjectAuthority, createProjectReviewHost, readProjectCleanupReport } from "./project-entry.js";
+import { observePersonalTitlePolicyControls } from "./personal-title-policy-controls.js";
+import { assertProjectCleanupProjection } from "./project-cleanup-controls.js";
 
 interface DurableInput {
   readonly fixture: ProjectReviewInputs;
   readonly socket: string;
   readonly root: string;
+  readonly postgresBin: string;
 }
 type Phase = "seed" | "missing" | "crash-before" | "restart" | "verify-rollback" | "verify-disabled";
 const interruptedAttempt = "durable-interrupted-rollback";
@@ -310,12 +315,17 @@ async function observe(input: DurableInput, domain: "review" | "quota", phase: P
 }
 
 /** Test-only, separate signed Review domain; no production recovery implementation. */
-type AckPhase = "ack-update" | "ack-restart" | "ack-crash-update" | "ack-crash-restart";
+type AckPhase = "ack-update" | "ack-restart" | "ack-crash-update" | "ack-crash-restart" |
+  "personal-reserve-crash" | "personal-reserve-restart" | "personal-revoke-before" | "personal-revoke-after" | "personal-revoke-restart";
 
 async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) {
   const crash = phase === "ack-crash-update" || phase === "ack-crash-restart";
-  const updating = phase === "ack-update" || phase === "ack-crash-update";
-  const domain = crash ? "ack-crash" : "ack";
+  const reservationOnly = phase === "personal-reserve-crash" || phase === "personal-reserve-restart";
+  const grantControl = phase.startsWith("personal-revoke-");
+  const updating = phase === "ack-update" || phase === "ack-crash-update" || phase === "personal-reserve-crash" ||
+    phase === "personal-revoke-before" || phase === "personal-revoke-after";
+  const domain = grantControl ? phase === "personal-revoke-before" ? "personal-before" : "personal-after" :
+    reservationOnly ? "personal-reserve" : crash ? "ack-crash" : "ack";
   const planner = await createArtifactPlanner(Uint8Array.from(await readFile(fileURLToPath(
     import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")))));
   const verifier = createNodeArtifactVerifier({ tools: input.fixture.tools, stagingRoot: input.fixture.stagingRoot });
@@ -345,11 +355,18 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
   let uncertainReplayVerified = false;
   let receiverCalls = 0;
   let granted = false;
-  let desired = updating ? a.basisId : b.basisId;
+  let desired = updating || reservationOnly ? a.basisId : b.basisId;
+  const personalBasis: PersonalTitleBasis = Object.freeze({ user: "TEST/user", workspace: "TEST/workspace",
+    installation: b.installation.installationId, domainId: b.installation.domainId, artifacts: Object.freeze(b.plan.entries.map(entry => entry.digest)),
+    policyRevision: "TEST/personal-policy-1", configurationRevision: b.configuration.configurationRevision,
+    authorityRevision: "TEST/personal-grant-1", permission: "personal-title/button/self", candidate: b.candidate.description });
+  const consentId = domain + "/personal-consent";
+  const personal = createPersonalTitlePolicy({ socket: input.socket, bin: input.postgresBin, current: () => personalBasis });
+  await personal.install();
   try {
     // The upstream TEST fixture only connects to this disposable cluster's Unix socket.
     // The restart phase uses the normal direct connection, without any fault fixture.
-    if (updating) proxy = await startPostgresHostProxy(input.socket);
+    if (updating && !grantControl) proxy = await startPostgresHostProxy(input.socket);
     store = await openPostgresAuthorityStore({ host: proxy?.host ?? input.socket,
       ...(proxy === undefined ? {} : { port: proxy.port }), database: "postgres", user: "ef_owner" });
     const path = join(input.root, domain + ".lock");
@@ -371,20 +388,88 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
         if (!updating || record.generationId !== b.candidate.description.generationId) return;
         // LMU has already durably reserved this attempt. Arm only now, not on acquisition or reservation.
         const reserved = await owner.original(attemptId);
+        assert.equal((await personal.inspect(consentId))?.attempt, attemptId, "Personal reservation is durable before candidate acquisition");
         assert.ok(reserved.status === "known");
         assert.equal(reserved.disposition, "reserved");
         assert.equal(reserved.receipt, undefined);
         assert.deepEqual(reserved.request.candidate, b.candidate.description);
+        if (phase === "personal-revoke-before") {
+          // Revocation is durable while preparation is paused. The actual LMU
+          // conditional publication must reject its now-invalid captured basis.
+          await personal.revoke(consentId);
+          assert.equal(await owner.invalidateBasis(), "applied");
+          return;
+        }
+        if (grantControl) return;
         assert.ok(proxy && fault === undefined);
         fault = proxy.arm("publish-commit");
       } });
     const attached = await owner.attach({ ...ports, limits });
+    if (phase === "personal-revoke-restart") {
+      assert.deepEqual(attached, { status: "disabled" });
+      assert.equal((await personal.inspect(consentId))?.revoked, true);
+      assert.equal(records.length, 0); assert.equal(observations.evaluations, 0);
+      const original = await owner.original(attemptId);
+      assert.ok(original.status === "known" && original.receipt?.status === "committed");
+      const state = owner.inspect();
+      assert.equal((await owner.close()).complete, true); session = undefined;
+      return { domain, phase, pid: process.pid, disabled: true, personal: await personal.inspect(consentId),
+        original, candidate: state.candidate, evaluations: 0, effects: 0 };
+    }
     assert.ok(attached.status === "attached");
     const runtime = attached.runtime;
     if (updating) {
+      assert.equal(await personal.confirm(consentId, personalBasis), false, "Consent requires a successful same-byte trial");
+      const trialDirectory = await mkdtemp(join(input.root, "personal-trial-"));
+      const trialRecords: NativeReviewRecord[] = [];
+      const trialOwner = createProjectAuthority(b);
+      const trialPorts = createProjectReviewPorts(description => sameProjectCandidate(description, b.candidate.description) ? b : undefined,
+        { isCurrent: trialOwner.isCurrent, receive: () => false }, { directory: trialDirectory, borrowed,
+          records: trialRecords, observations: { evaluations: 0, effects: 0 }, budget: createNativeReviewBudget(1), beforeInvoke: barriers.beforeInvoke });
+      const trialHost = createProjectReviewHost({ initial: b, authority: trialOwner.authority, ...trialPorts });
+      try {
+        assert.equal(await personal.trial(consentId, personalBasis, async () => {
+          const trialRuntime = await trialHost.start();
+          const result = await trialRuntime.invoke({ title: "123456789" });
+          assert.deepEqual(result, { status: "returned", generationId: b.candidate.description.generationId,
+            value: { finding: "Title length 9 exceeds 5", published: false } });
+          const cleanup = readProjectCleanupReport(await trialHost.close());
+          return { successful: true, cleanupComplete: cleanup.complete && cleanup.settled && cleanup.debts.length === 0 };
+        }), true);
+        for (const record of trialRecords) { assert.equal(record.file.fd, -1); assert.equal(record.releases, 1); }
+      } finally { await trialHost.close(); await rm(trialDirectory, { recursive: true }); }
+      assert.equal(await personal.confirm(consentId, personalBasis), true);
+    } else {
+      // A different exec'd process reads the durable trial/consent/attempt tuple.
+      assert.equal((await personal.inspect(consentId))?.attempt, attemptId);
+      let restartedUpdates = 0;
+      const replay = await personal.begin(consentId, attemptId, personalBasis, {
+        start: () => { restartedUpdates++; return runtime.startUpdate({ attemptId, candidate: b.candidate.description }); },
+        original: id => owner.original(id), reconcile: () => owner.reconcile(),
+      });
+      assert.equal(replay.status, "observed"); assert.equal(restartedUpdates, 0);
+      assert.deepEqual(await personal.begin(consentId, attemptId + "-second", personalBasis, {
+        start: () => { restartedUpdates++; }, original: id => owner.original(id), reconcile: () => owner.reconcile(),
+      }), { status: "refused", reason: "consent-already-used" });
+      assert.equal(restartedUpdates, 0);
+      if (reservationOnly) {
+        assert.ok(replay.status === "observed");
+        assert.deepEqual(replay.original, { status: "unknown" });
+        assert.deepEqual(owner.inspect().candidate, a.candidate.description);
+        assert.equal(owner.inspect().history.attempts, 0);
+        assert.deepEqual(records.map(record => record.generationId), [a.candidate.description.generationId]);
+        const state = owner.inspect();
+        assert.equal((await owner.close()).complete, true); session = undefined;
+        for (const record of records) { assert.equal(record.file.fd, -1); assert.equal(record.releases, 1); }
+        return { domain, phase, pid: process.pid, personal: await personal.inspect(consentId),
+          original: replay.original, candidate: state.candidate, history: state.history, evaluations: observations.evaluations,
+          effects: observations.effects, restartedUpdates, released: records.length };
+      }
+    }
+    if (updating) {
       assert.deepEqual(await runtime.invoke({ title: "123456789" }),
         { status: "returned", generationId: "multi-A", value: { finding: null, published: false } });
-      if (!crash) {
+      if (!crash && !grantControl) {
         // Only the surviving-process schedule can promise uninterrupted admitted work.
         const gate = barriers.arm("multi-A");
         const outcome = runtime.invoke({ title: "x".repeat(90), publish: true });
@@ -395,7 +480,70 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
       assert.equal(await owner.invalidateBasis(), "applied");
       desired = b.basisId;
       const request = { attemptId, candidate: b.candidate.description };
-      const update = start(runtime, request.attemptId, request.candidate);
+      if (reservationOnly) {
+        const reserved = await personal.begin(consentId, attemptId, personalBasis, {
+          start: async () => {
+            const personalRecord = await personal.inspect(consentId);
+            assert.equal(personalRecord?.attempt, attemptId);
+            assert.deepEqual(await owner.original(attemptId), { status: "unknown" });
+            assert.equal(owner.inspect().history.attempts, 0);
+            assert.deepEqual(records.map(record => record.generationId), [a.candidate.description.generationId]);
+            await writeFile(join(input.root, "personal-reservation-crash.json"), JSON.stringify({
+              domain, phase, pid: process.pid, personal: personalRecord, scratch: basename(scratch),
+              owned: records.map(record => ({ name: basename(record.path), generationId: record.generationId })),
+              candidate: owner.inspect().candidate, history: owner.inspect().history,
+            }), { flag: "wx", mode: 0o600 });
+            process.kill(process.pid, "SIGKILL");
+            await new Promise<never>(() => {});
+          }, original: id => owner.original(id), reconcile: () => owner.reconcile(),
+        });
+        assert.ok(reserved.status === "started");
+        await reserved.result;
+        throw new Error("personal-reservation-worker-did-not-crash");
+      }
+      const reservedPersonal = await personal.begin(consentId, attemptId, personalBasis, {
+        start: () => start(runtime, request.attemptId, request.candidate),
+        original: id => owner.original(id), reconcile: () => owner.reconcile(),
+      });
+      assert.ok(reservedPersonal.status === "started");
+      assert.equal((await personal.inspect(consentId))?.attempt, attemptId, "Durable reservation precedes all LMU effects");
+      const update = reservedPersonal.result;
+      if (grantControl) {
+        const publication = await update.firstPublication;
+        assert.equal(publication.status, phase === "personal-revoke-before" ? "rejected" : "committed");
+        if (phase === "personal-revoke-before") {
+          assert.ok(publication.status === "rejected");
+          assert.equal(publication.receipt.reason, "stale-basis");
+          assert.deepEqual(owner.inspect().candidate, a.candidate.description);
+        }
+        else assert.deepEqual(owner.inspect().candidate, b.candidate.description);
+        // Persist disabled ingress before returning revocation; a crash cannot
+        // recreate admission from the still-present consent record.
+        assert.equal(await owner.setEnabled(false), "applied");
+        await personal.revoke(consentId);
+        assert.equal((await update.completion).publication.status, publication.status);
+        let titleReads = 0;
+        const readTitle = () => { titleReads++; return "private TEST title"; };
+        const grant = await personal.inspect(consentId);
+        if (grant !== undefined && !grant.revoked && owner.inspect().enabled) await runtime.invoke({ title: readTitle(), publish: true });
+        assert.equal(titleReads, 0, "Revoked personal admission refuses before the owner reads a title");
+        assert.equal((await runtime.invoke({ title: "must-not-execute", publish: true })).status, "refused");
+        const state = owner.inspect();
+        const original = await owner.original(attemptId);
+        assert.equal((await owner.close()).complete, true); session = undefined;
+        for (const record of records) { assert.equal(record.file.fd, -1); assert.equal(record.releases, 1); }
+        return { domain, phase, pid: process.pid, personal: await personal.inspect(consentId), original,
+          publication: publication.status, candidate: state.candidate, disabled: true, titleReads,
+          evaluations: observations.evaluations, effects: observations.effects, receiverCalls };
+      }
+      let secondEffects = 0;
+      assert.deepEqual(await personal.begin(consentId, attemptId + "-competing-tab", personalBasis, {
+        start: () => { secondEffects++; }, original: id => owner.original(id), reconcile: () => owner.reconcile(),
+      }), { status: "refused", reason: "consent-already-used" });
+      assert.deepEqual(await personal.begin(consentId, attemptId, { ...personalBasis, installation: "TEST/other-installation" }, {
+        start: () => { secondEffects++; }, original: id => owner.original(id), reconcile: () => owner.reconcile(),
+      }), { status: "refused", reason: "stale-basis" });
+      assert.equal(secondEffects, 0);
       originalUpdate = update;
       const first = await update.firstPublication;
       assert.equal(first.status, "unknown");
@@ -453,7 +601,13 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
         await new Promise<never>(() => {});
         throw new Error("post-commit-crash-worker-did-not-exit");
       }
-      const recovered = await owner.reconcile();
+      const recoveredPersonal = await personal.begin(consentId, attemptId, personalBasis, {
+        start: () => { throw new Error("personal-recovery-must-not-start-update"); },
+        original: id => owner.original(id), reconcile: () => owner.reconcile(),
+      });
+      assert.ok(recoveredPersonal.status === "observed");
+      assert.deepEqual(recoveredPersonal.original, known);
+      const recovered = owner.inspect();
       assert.equal(recovered.serving, true);
       assert.equal(recovered.uncertainMutations, 0);
       assert.deepEqual(recovered.head, known.receipt.head);
@@ -523,7 +677,8 @@ async function observeLostAcknowledgement(input: DurableInput, phase: AckPhase) 
     }
     assert.equal(budget.observed.held, 0);
     assert.equal(await borrowed.readFile("utf8"), "borrowed project data");
-    return { domain, phase, pid: process.pid, head: state.head, candidate: state.candidate,
+    return { domain, phase, pid: process.pid, personal: { consentId, record: await personal.inspect(consentId),
+      trialProfile: "existing-signed-review-owner-policy-TEST", lmu: "existing-postgres-authority" }, head: state.head, candidate: state.candidate,
       history: state.history, ownerEpoch: state.ownerEpoch, original, result, faultObservation,
       firstPublicationRemainsUnknown, uncertainReplayVerified, retainedACompleted, evaluations: observations.evaluations, receiverCalls, effects: observations.effects,
       released: records.length };
@@ -755,11 +910,20 @@ const command = process.argv[3];
 if (command === "install") {
   const store = await openPostgresAuthorityStore({ host: input.socket, database: "postgres", user: "ef_owner" });
   try { await store.install(); } finally { await store.close(); }
-  console.log(JSON.stringify({ installed: true, pid: process.pid }));
+  const personalPolicy = await observePersonalTitlePolicyControls(input.socket, input.postgresBin);
+  console.log(JSON.stringify({ installed: true, pid: process.pid, personalPolicy, cleanupProjection: assertProjectCleanupProjection() }));
 } else if (command === "shared") {
   const phase = process.argv[4];
   assert.ok(phase === "partial" || phase === "missing" || phase === "resume" || phase === "verify");
   console.log(JSON.stringify(await observePartialSharedRollout(input, phase)));
+} else if (command === "personal-before" || command === "personal-after") {
+  const phase = process.argv[4];
+  assert.ok(phase === "personal-revoke-before" || phase === "personal-revoke-after" || phase === "personal-revoke-restart");
+  console.log(JSON.stringify(await observeLostAcknowledgement(input, phase)));
+} else if (command === "personal-reserve") {
+  const phase = process.argv[4];
+  assert.ok(phase === "personal-reserve-crash" || phase === "personal-reserve-restart");
+  console.log(JSON.stringify(await observeLostAcknowledgement(input, phase)));
 } else if (command === "ack" || command === "ack-crash") {
   const phase = process.argv[4];
   assert.ok(command === "ack" ? phase === "ack-update" || phase === "ack-restart" :

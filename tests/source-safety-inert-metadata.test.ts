@@ -19,12 +19,11 @@ test("the existing classifier admits direct inert inspection without granting re
   for (const relativePath of [
     "packages/core/src/features/contributions/contracts.ts",
     "packages/core/src/features/contributions/inert-metadata.ts",
-    "packages/core/src/features/contributions/match-contributions.ts",
     "packages/core/src/features/contributions/identity.ts",
     "packages/core/src/features/contributions/match-point-contributions.ts",
     "packages/core/src/features/contributions/point-contracts.ts",
     "packages/core/src/features/contributions/index.ts",
-    "packages/core/test/features/contributions/match.test.ts",
+    "packages/core/src/features/contributions/create-point-contribution.ts",
     "packages/core/test/features/contributions/carrier.test.ts",
     "packages/core/test/features/contributions/points.test.ts",
   ]) {
@@ -96,4 +95,39 @@ test("the inert-data allowance preserves loader, constructor and computed-dispat
       assert.match(analyzeSource("inspection.ts", `export const result = ${expression};`).errors.join("\n"), expected);
     });
   }
+});
+
+
+test("author metadata reads use only guarded prototypes, unknown data and inert array snapshots", () => {
+  for (const source of [
+    'const prototype: unknown = Object.getPrototypeOf(input); if (prototype !== Object.prototype && prototype !== null) throw new Error("prototype");',
+    'const descriptor = Object.getOwnPropertyDescriptor(input, "id"); const id: unknown = descriptor.value; if (typeof id !== "string") throw new Error("id");',
+    'import { snapshotMetadata } from "./inert-metadata.ts"; const captured = snapshotMetadata(value); const row = captured[0];',
+  ]) assert.deepEqual(analyzeSource("author.ts", source).errors, [], source);
+});
+
+test("author metadata recognition does not admit prototype or indexed dispatch", () => {
+  for (const source of [
+    'const prototype = Object.getPrototypeOf(input); Object.prototype.operation();',
+    'const prototype = Object.getPrototypeOf(input); export const result = Object.prototype;',
+    'const prototype = Object.getPrototypeOf(input); const Object = replacement; prototype === Object.prototype;',
+    'const descriptor = Object.getOwnPropertyDescriptor(input, "id"); const f = descriptor.value;',
+    'const descriptor = Object.getOwnPropertyDescriptor(input, "id"); const f: unknown = descriptor.value; (f as Function)();',
+    'const descriptor = Object.getOwnPropertyDescriptor(input, "id"); const f: unknown = descriptor.value; values.map(f);',
+    'const descriptor = Object.getOwnPropertyDescriptor(input, "payload"); const data: unknown = descriptor.value; values.map((data as { callback: Callable }).callback);',
+    'const descriptor = Object.getOwnPropertyDescriptor(input, "payload"); const data: unknown = descriptor.value; values.map((data as { nested: { callback: Callable } }).nested.callback);',
+    'import { validId } from "./identity.ts"; function read(validId: Function) { const descriptor = Object.getOwnPropertyDescriptor(input, "id"); const id: unknown = descriptor.value; validId(id); }',
+    'const descriptor = Object.getOwnPropertyDescriptor(input, "id"); const f: unknown = descriptor.value; const next: unknown = f; (next as Callable)();',
+    'const descriptor = Object.getOwnPropertyDescriptor(input, "id"); const f: unknown = descriptor.value; new (f as Callable)();',
+    'const descriptor = Object.getOwnPropertyDescriptor(input, "id"); const f: unknown = descriptor.value; (f as Callable)`source`;',
+    'const captured = operation(value); const row = captured[0];',
+    'import { snapshotMetadata } from "./other.ts"; const captured = snapshotMetadata(value); const row = captured[0];',
+    'import { snapshotMetadata } from "./inert-metadata.ts"; const captured = snapshotMetadata(value); captured[0]();',
+    'import { snapshotMetadata } from "./inert-metadata.ts"; const captured = snapshotMetadata(value); const f = captured[0]; f();',
+    'import { snapshotMetadata } from "./inert-metadata.ts"; const captured = snapshotMetadata(value); const row = captured[key];',
+    'import { snapshotMetadata } from "./inert-metadata.ts"; const captured = snapshotMetadata(value); captured[0] = operation;',
+    'import { snapshotMetadata } from "./inert-metadata.ts"; function read(snapshotMetadata: Function) { const captured = snapshotMetadata(value); return captured[0]; }',
+    'import { snapshotMetadata } from "./inert-metadata.ts"; let captured = snapshotMetadata(value); captured = operations; captured[0]();',
+    'import { snapshotMetadata } from "./inert-metadata.ts"; const captured = snapshotMetadata(value); function read(captured: unknown[]) { return captured[0]; }',
+  ]) assert.notEqual(analyzeSource("author.ts", source).errors.length, 0, source);
 });

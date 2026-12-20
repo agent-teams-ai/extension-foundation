@@ -7,6 +7,8 @@ import { authoringFixturePeers, authoringFoundationPeers, authoringHostName, aut
 import { qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
 import { projectKitProfile, projectLmuVersion } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
 
+import { titleKitProfile, titleLmuVersion } from "../../fixtures/packaged-artifact/title-kit-profile.ts";
+
 const object = (value: unknown): Record<string, unknown> => {
   assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
   return value as Record<string, unknown>;
@@ -16,11 +18,11 @@ const snapshotContent = (value: unknown): Record<string, unknown> => {
   return content; // Dependency edges are exact; direct TEST tools need not be optional.
 };
 
-async function assertRetainedLmu(repository: string, archive: string, project: boolean): Promise<string> {
+async function assertRetainedLmu(repository: string, archive: string, project: boolean, title: boolean): Promise<string> {
   const provenance = object(JSON.parse(await readFile(join(repository,
-    "tests/fixtures/packaged-artifact/vendor", project ? "lmu-project-provenance.json" : "lmu-provenance.json"), "utf8")));
+    "tests/fixtures/packaged-artifact/vendor", title ? "lmu-title-provenance.json" : project ? "lmu-project-provenance.json" : "lmu-provenance.json"), "utf8")));
   assert.equal(provenance.package, "live-module-updates");
-  assert.equal(provenance.version, project ? projectLmuVersion : "0.2.0");
+  assert.equal(provenance.version, title ? titleLmuVersion : project ? projectLmuVersion : "0.2.0");
   const bytes = await readFile(archive);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), provenance.sha256,
     "The LMU archive must be the retained owner-approved artifact");
@@ -35,7 +37,8 @@ export async function installCatalogConsumer(
   repository: string, directory: string, archives: Readonly<Record<string, string>>,
   pnpm: (args: readonly string[], cwd: string) => Promise<void>, withTufTests: boolean,
   cacheDirectory = join(directory, "cold-metadata"),
-  developmentProfile?: typeof authoringKitProfile | typeof projectKitProfile,
+  developmentProfile?: typeof authoringKitProfile | typeof projectKitProfile | typeof titleKitProfile,
+  qualification?: { readonly titleConformance: true },
 ): Promise<void> {
   const approved = object(parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")));
   const approvedPackages = object(approved.packages);
@@ -47,8 +50,10 @@ export async function installCatalogConsumer(
   const pending: string[] = [];
   const tools = withTufTests ? ["@tufjs/canonical-json", "@tufjs/models", "node-or-bun", "@types/node"] : [];
   const lmuArchive = archives["live-module-updates"];
-  const project = developmentProfile === projectKitProfile;
-  const retainedLmuIntegrity = lmuArchive === undefined ? undefined : await assertRetainedLmu(repository, lmuArchive, project);
+  const title = developmentProfile === titleKitProfile;
+  const project = developmentProfile === projectKitProfile || title;
+  assert.ok(qualification === undefined || title, "Title conformance belongs only to its explicit TEST project profile");
+  const retainedLmuIntegrity = lmuArchive === undefined ? undefined : await assertRetainedLmu(repository, lmuArchive, project, title);
   if (lmuArchive !== undefined) {
     for (const name of ["@ef-qualification/document-review-contract", "@extension-foundation/core",
       "@extension-foundation/node-artifact"]) {
@@ -65,6 +70,7 @@ export async function installCatalogConsumer(
     assert.ok(!archives[authoringHostName] && !archives["@ef-qualification/candidate-admission"],
       "The editable project has no compiled TEST Host or admission dependency");
     tools.push("typescript");
+    if (qualification?.titleConformance === true) tools.push("node-or-bun", "@get-modular/conformance", "@get-modular/resources");
   }
   if (archives["@extension-foundation/node-catalog"]) {
     tools.push("tuf-js");
@@ -183,14 +189,16 @@ export async function installCatalogConsumer(
     } else if (name === "live-module-updates") {
       assert.equal(object(object(packages[key]).resolution).integrity, retainedLmuIntegrity,
         "The resolved LMU archive must retain the preflight-approved bytes");
-      assert.equal(object(packages[key]).version, project ? projectLmuVersion : "0.2.0");
+      assert.equal(object(packages[key]).version, title ? titleLmuVersion : project ? projectLmuVersion : "0.2.0");
       const peers = project
-        ? { "@get-modular/resources": "^0.2.2", "@mikro-orm/core": "7.2.13", "@mikro-orm/postgresql": "7.2.13" }
+        ? { "@get-modular/resources": title ? "0.2.3" : "^0.2.2", "@mikro-orm/core": title ? "7.2.14" : "7.2.13", "@mikro-orm/postgresql": title ? "7.2.14" : "7.2.13" }
         : { "@get-modular/resources": "^0.2.2" };
       assert.deepEqual(object(packages[key]).peerDependencies, peers);
       assert.deepEqual(object(packages[key]).peerDependenciesMeta,
         Object.fromEntries(Object.keys(peers).map(peer => [peer, { optional: true }])));
-      assert.deepEqual(snapshots[resolved], {}, "The selected LMU root has no runtime dependency or Resources peer");
+      assert.deepEqual(snapshots[resolved], title
+        ? { optionalDependencies: { "@get-modular/resources": String(object(rootTools["@get-modular/resources"]).version) } }
+        : {}, "Only the explicit Title TEST cohort selects the Resources peer");
     } else if (name === "@ef-qualification/candidate-admission") {
       const peers = ["@ef-qualification/document-review-contract", "@extension-foundation/core"];
       assert.deepEqual(object(packages[key]).peerDependencies, { "@ef-qualification/document-review-contract": "0.0.0",

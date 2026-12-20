@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "classification": "passive C6 TEST CMS gate; no native execution or production adoption",
+  "observedAt": "2026-12-20T13:56:04.467669+00:00",
+  "command": "pnpm qualification:title-cms:check",
+  "runtime": "v26.12.1",
+  "platform": "darwin-arm64",
+  "compiler": "7.0.2",
+  "packageManager": "11.20.0",
+  "exitCode": 0,
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0
+  },
+  "c6": {
+    "profiles": 4,
+    "smokeAttempts": [
+      5,
+      5,
+      3,
+      3
+    ],
+    "contractCases": 4,
+    "isolatedEntries": 4,
+    "requiredAbsent": "assembly.prepare.unresolved-binding",
+    "optionalRowAbsent": "assembly.prepare.unresolved-binding",
+    "bindingMutant": "conformance.wiring.mismatch",
+    "namespaceMutant": "conformance.namespaces.violation"
+  },
+  "sourceInputs": [
+    {
+      "path": "fixtures/composed-review-consumer/qualification/title-provider-removal-composition.ts",
+      "sha256": "cc50caf1d1e2d684e748db8ac775fc16f35d50eb0543852702f8f5e240ba0ecf"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/title-provider-removal-conformance.ts",
+      "sha256": "ea9956c1324e732d2155b5a307de7506593bed757668ae65f4c89a928017d585"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/title-cms.test.ts",
+      "sha256": "e100a3934fc90d842b577ff3159075919db4eedfcfec2e893b7e21ce6ca7632c"
+    },
+    {
+      "path": "architecture/title-test-consumer-profile.json",
+      "sha256": "2e31e23e3c32cf40db9a46799392a440c22a9fa00e78f4233d922b123ba53ff4"
+    },
+    {
+      "path": "tsconfig.title-cms.json",
+      "sha256": "0eb8ccf4d142bf172b935d251fb7e3328fa61773ba0dd624a3b581db34818b99"
+    }
+  ],
+  "priorAttempt": "Focused compilation passed but all four C6 preparations rejected uppercase owner.path TEST as identity.invalid; changed to lowercase test and reran the affected passive gate.",
+  "limits": [
+    "Native signed C6 campaign is a separate pending qualification.",
+    "No Root ef-source edits or broad native campaign was run for this check."
+  ]
+}

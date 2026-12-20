@@ -126,7 +126,7 @@ try {
     'Object.defineProperty(WebAssembly, "compile", { configurable: true, writable: true, value: originalCompile });',
     'globalThis.fetch = originalFetch;',
     'assert.deepEqual(Object.keys(api).sort(), ["artifactPlannerPolicy", "createArtifactPlanner", "readReleaseManifest"]);',
-    'assert.equal(api.artifactPlannerPolicy, "extension.artifact-planning/v2");',
+    'assert.equal(api.artifactPlannerPolicy, "extension.artifact-planning/v3");',
     'await assert.rejects(api.createArtifactPlanner(new Uint8Array([0])), WebAssembly.CompileError);',
     'const { runNode } = await import("./packed-node.js");',
     'await runNode(api, new URL(import.meta.resolve("@extension-foundation/artifact-planner/solver.wasm")), () => import("@extension-foundation/artifact-planner/dist/features/artifact-planning/engine.js"));',

@@ -1,4 +1,4 @@
-import { matchContributions, matchPointContributions, type OwnerContract } from "@extension-foundation/core";
+import { matchPointContributions, type OwnerContract } from "@extension-foundation/core";
 
 interface Capacity { readonly slots: number }
 const capacity = (value: unknown): value is Capacity =>
@@ -31,31 +31,25 @@ export function observe() {
     { validate: closure, accepted: 5, rejected: 7 },
     { validate: bound, accepted: 4, rejected: 5 },
   ];
-  const v1: number[] = [];
-  const v2: number[] = [];
+  const accepted: number[] = [];
   const refusals: string[] = [];
   for (const item of cases) {
     const contract = { id: "scheduler/capacity", revision: 1, validate: item.validate };
-    const legacy = { id: "queue/capacity", contract: contract.id, revision: 1, required: true,
-      payload: { slots: item.accepted } };
     const point = { id: "scheduler/admission", revision: 1,
       contracts: [{ ...contract, operation: "add" as const }] };
-    const modern = { schemaVersion: 2 as const, id: legacy.id,
+    const modern = { schemaVersion: 2 as const, id: "queue/capacity",
       extensionPoint: { id: point.id, revision: point.revision },
       contract: { id: contract.id, revision: contract.revision }, operation: "add" as const,
-      required: true, payload: legacy.payload };
-    const oldResult = matchContributions([legacy], [contract]);
+      required: true, payload: { slots: item.accepted } };
     const pointResult = matchPointContributions([modern], [point]);
-    if (!oldResult.ok || !pointResult.ok) throw new Error("Installed owner callable must accept its declared capacity");
-    v1.push(oldResult.selected[0]!.payload.slots - 3);
-    v2.push(pointResult.selected[0]!.payload.slots - 3);
+    if (!pointResult.ok) throw new Error("Installed owner callable must accept its declared capacity");
+    accepted.push(pointResult.selected[0]!.payload.slots - 3);
     for (const refused of [
-      matchContributions([{ ...legacy, payload: { slots: item.rejected } }], [contract]),
       matchPointContributions([{ ...modern, payload: { slots: item.rejected } }], [point]),
     ]) {
       if (refused.ok) throw new Error("Installed owner callable must enforce its own capacity");
       refusals.push(refused.reason);
     }
   }
-  return { v1, v2, receivers, refusals, boundCalls: boundOwner.calls };
+  return { accepted, receivers, refusals, boundCalls: boundOwner.calls };
 }

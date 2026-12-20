@@ -41,6 +41,12 @@ export async function createAuthoringKit(input: {
   for (const name of ["fixtures", "tests"]) {
     await cp(join(input.composedHost, "output", name), join(producer, "output", name), { recursive: true, errorOnExist: true });
   }
+  // The legacy Host retains the complete type-only ProjectKitEvidence closure.
+  // These constants select no Title runtime archive or optional SQL dependency.
+  for (const name of ["project-kit-profile", "title-kit-profile"]) {
+    for (const extension of ["js", "d.ts"]) assert.ok((await readFile(join(producer, "output", "tests", "fixtures",
+      "packaged-artifact", `${name}.${extension}`))).length > 0, "Missing retained profile leaf: " + name);
+  }
   const publicEntry = 'export { observeExternalAuthors } from "./tests/fixtures/packaged-artifact/author-conformance-consumer.js";\n' +
     'export { ReviewContractCaseError, reviewCaseNames } from "./tests/fixtures/packaged-artifact/review-conformance.js";\n' +
     'export { observeComposedReview } from "./fixtures/composed-review-consumer/index.js";\n' +
@@ -129,7 +135,7 @@ export async function createAuthoringKit(input: {
 
 
 /** Optional TEST supplement; the ordinary kit route and semantic profile remain independent. */
-async function writeTitleAuthoringSupplement(kit: string, input: {
+export async function writeTitleAuthoringSupplement(kit: string, input: {
   readonly snapshot: AuthoringSnapshot; readonly contractArchive: string;
   readonly executableBridge?: { readonly modulePath: string; readonly facts: TitleExecutableBridgeFacts };
 }) {
@@ -159,16 +165,17 @@ async function writeTitleAuthoringSupplement(kit: string, input: {
     'An author input is {"id":"test/bug-component","payload":{"label":"Component","message":"BUG title needs a component"}}.\n' +
     'Save the returned metadata array as declarations.json. `check --metadata declarations.json` performs inert schema validation.\n' +
     '`check --metadata declarations.json --source rule.wat --operation <id>` explicitly prepares and signs a TEST candidate through the separate runtime endpoint.\n' +
+    'Linux TEST file access accepts direct-child regular, single-link files in the trusted author root only. Nested paths, symlinks and hard links are unsupported. The Host pins the author directory before publishing the endpoint and retains that handle until all captures close.\n' +
     '`preview`, `try` and `update` reuse that prepared candidate with the same scope, revision, operation, source and metadata flags. Preview never compiles or invokes it.\n' +
     'Use `explain --reason <reason-code>` for scoped repair instructions. Never repeat an operation after an unknown outcome.\n' +
     'For wasm32/extism-v1, copy starter.wat to rule.wat and implement the warning. The TS starter documents semantic and metadata types.\n' +
     'Synthetic acceptance: `[BUG] (UI) Empty title` passes; `[BUG] Empty title` warns; `Empty title` passes.\n' +
     'Build metadata with Core createPointContribution(titleRulePoint, titleRuleBinding, {id,payload:{label:"Component",message:"BUG title needs a component"}}).\n' +
     'Metadata validation does not prove a package signature, selected graph, permission or execution.\n' +
-    'Executable actions require the separately installed 0.4 TEST runtime and its hash-bound endpoint; the legacy kit runtime is not used.\n' +
+    'Executable actions require the separately installed TEST runtime recorded in supplement.json; the legacy kit runtime is not used.\n' +
     'Tool output measures author tool calls and fact bytes. Model context size and manual fixes are measured by the independent trial operator, never inferred by the tool.\n', { flag: "wx" });
   if (input.executableBridge !== undefined) {
-    assert.match(input.executableBridge.facts.lmuVersion, /^0\.4\.\d+$/u, "Title TEST execution must retain its separate 0.4 runtime cohort");
+    assert.ok(input.executableBridge.facts.lmuVersion === "0.4.0" || input.executableBridge.facts.lmuVersion === "0.5.0", "Title TEST execution must retain one explicitly qualified closed runtime cohort");
     const module = await readFile(input.executableBridge.modulePath);
     assert.equal(sha256(module), input.executableBridge.facts.moduleDigest);
     assert.ok(module.length <= 65_536);
@@ -187,7 +194,7 @@ async function writeTitleAuthoringSupplement(kit: string, input: {
 
 
 /** Cold author delivery contains public material and a finite endpoint, never either Host's sources or runtime closure. */
-async function createTitleAuthorPackage(input: {
+export async function createTitleAuthorPackage(input: {
   readonly repository: string; readonly temporary: string; readonly pnpm: Pnpm; readonly sourceKit: string;
   readonly coreArchive: string; readonly artifactArchive: string;
   readonly watTemplate?: { readonly sourcePath: string; readonly digest: string };
@@ -203,7 +210,8 @@ async function createTitleAuthorPackage(input: {
     "@extension-foundation/node-artifact": `file:${input.artifactArchive}`, "@types/node": nodeTypes.version,
   });
   const maintainedSources = ["tests/qualification/artifact/authoring-actions.ts", "tests/qualification/artifact/title-authoring-cli.ts",
-    "tests/fixtures/packaged-artifact/title-authoring-session.ts"] as const;
+    "tests/fixtures/packaged-artifact/title-authoring-session.ts", "tests/fixtures/packaged-artifact/title-host-policy.ts",
+    "tests/fixtures/packaged-artifact/title-chain-inputs.ts"] as const;
   for (const file of maintainedSources) {
     const destination = join(producer, file);
     await mkdir(join(destination, ".."), { recursive: true });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchContributions, type OwnerContract } from "./contribution-compatibility.ts";
+import { matchPointContributions, type OwnerContract, type OwnerExtensionPoint } from "./contribution-compatibility.ts";
 
 interface TextPayload { readonly text: string }
 interface RangePayload { readonly lower: number; readonly upper: number }
@@ -17,17 +17,32 @@ const rangeOwner: OwnerContract<RangePayload> = {
   validate: (value): value is RangePayload => object(value) && Object.keys(value).length === 2 &&
     typeof value["lower"] === "number" && typeof value["upper"] === "number" && value["lower"] <= value["upper"],
 };
-const owners: readonly OwnerContract<Payload>[] = [textOwner, rangeOwner];
+const point = (owner: OwnerContract<Payload>): OwnerExtensionPoint<Payload> => ({
+  id: owner.id + "-point", revision: 1, contracts: [{ ...owner, operation: "add" }],
+});
+const owners = [point(textOwner), point(rangeOwner)];
 const textEntry = (id = "document/title") => ({
-  id, contract: textOwner.id, revision: 1, required: true, payload: { text: "hello" },
+  schemaVersion: 2, id, extensionPoint: { id: textOwner.id + "-point", revision: 1 },
+  contract: { id: textOwner.id, revision: 1 }, operation: "add", required: true, payload: { text: "hello" },
 });
 const rangeEntry = () => ({
-  id: "review/limits", contract: rangeOwner.id, revision: 3, required: true, payload: { lower: 2, upper: 8 },
+  schemaVersion: 2, id: "review/limits", extensionPoint: { id: rangeOwner.id + "-point", revision: 1 },
+  contract: { id: rangeOwner.id, revision: 3 }, operation: "add", required: true, payload: { lower: 2, upper: 8 },
 });
+
+function assertRefusal(actual: ReturnType<typeof matchPointContributions>, expected: { ok: false; reason: string }): void {
+  assert.equal(actual.ok, false);
+  if (actual.ok) return;
+  assert.equal(actual.reason, expected.reason);
+  if (actual.contribution) {
+    assert.deepEqual(Object.keys(actual.contribution).sort(), ["contract", "extensionPoint", "id", "operation"]);
+    assert.equal(Object.isFrozen(actual.contribution), true);
+  }
+}
 
 test("owner-defined contracts preserve typed payloads and declared order without category dispatch", () => {
   const inputs = [rangeEntry(), textEntry()];
-  const result = matchContributions(inputs, owners);
+  const result = matchPointContributions(inputs, owners);
   assert.equal(result.ok, true);
   if (!result.ok) return;
   assert.deepEqual(result.selected.map(entry => entry.id), ["review/limits", "document/title"]);
@@ -36,22 +51,22 @@ test("owner-defined contracts preserve typed payloads and declared order without
   assert.deepEqual(result.omitted, []);
   const selected = result.selected[0]!;
   // @ts-expect-error selected metadata cannot be rewritten by a consumer.
-  if (false) selected.revision = 99;
+  if (false) selected.contract.revision = 99;
   // @ts-expect-error a union of owner payloads is not an arbitrary TextPayload.
   const textOnly: TextPayload = selected.payload;
   void textOnly;
 });
 
 test("required unknown and mismatched contracts reject while optional omissions are explicit", () => {
-  const unknown = { ...textEntry("unknown/feature"), contract: "another/feature" };
-  const mismatched = { ...rangeEntry(), revision: 4 };
-  assert.deepEqual(matchContributions([textEntry(), unknown], owners), { ok: false, reason: "unknown-required-contract" });
-  assert.deepEqual(matchContributions([textEntry(), mismatched], owners), { ok: false, reason: "unsupported-required-revision" });
+  const unknown = { ...textEntry("unknown/feature"), contract: { id: "another/feature", revision: 1 } };
+  const mismatched = { ...rangeEntry(), contract: { id: rangeOwner.id, revision: 4 } };
+  assertRefusal(matchPointContributions([textEntry(), unknown], owners), { ok: false, reason: "unknown-required-contract" });
+  assertRefusal(matchPointContributions([textEntry(), mismatched], owners), { ok: false, reason: "unsupported-required-revision" });
   let validatorCalls = 0;
-  const watched: readonly OwnerContract<Payload>[] = owners.map(owner => ({ ...owner,
-    validate: (payload): payload is Payload => { validatorCalls += 1; return owner.validate(payload); },
-  }));
-  const result = matchContributions([
+  const watched = owners.map(owner => ({ ...owner, contracts: owner.contracts.map(binding => ({ ...binding,
+    validate: (payload: unknown): payload is Payload => { validatorCalls += 1; return binding.validate(payload); },
+  })) }));
+  const result = matchPointContributions([
     { ...unknown, required: false, payload: { arbitrary: ["unknown", 42] } },
     textEntry(),
     { ...mismatched, required: false },
@@ -61,19 +76,19 @@ test("required unknown and mismatched contracts reject while optional omissions 
   assert.equal(validatorCalls, 1, "unsupported optional payloads must not reach an owner validator");
   assert.deepEqual(result.selected.map(entry => entry.id), ["document/title"]);
   assert.deepEqual(result.omitted, [
-    { id: "unknown/feature", contract: "another/feature", revision: 1, reason: "unknown-contract" },
-    { id: "review/limits", contract: "example/range", revision: 4, reason: "unsupported-revision" },
+    { id: "unknown/feature", extensionPoint: { id: "example/text-point", revision: 1 }, contract: { id: "another/feature", revision: 1 }, operation: "add", reason: "unknown-contract" },
+    { id: "review/limits", extensionPoint: { id: "example/range-point", revision: 1 }, contract: { id: "example/range", revision: 4 }, operation: "add", reason: "unsupported-revision" },
   ]);
 });
 
 test("optional support never masks invalid envelopes, known payloads or duplicate identities", () => {
   const invalid = { ...textEntry(), required: false, payload: { text: 17 } };
-  assert.deepEqual(matchContributions([invalid], owners), { ok: false, reason: "invalid-contribution-payload" });
-  const unknown = { ...textEntry(), contract: "another/feature", required: false };
-  assert.deepEqual(matchContributions([textEntry(), unknown], owners), { ok: false, reason: "duplicate-contribution-identity" });
-  for (const patch of [{ required: "false" }, { revision: 0 }, { revision: 1.5 }, { contract: "unnamespaced" },
+  assertRefusal(matchPointContributions([invalid], owners), { ok: false, reason: "invalid-contribution-payload" });
+  const unknown = { ...textEntry(), contract: { id: "another/feature", revision: 1 }, required: false };
+  assertRefusal(matchPointContributions([textEntry(), unknown], owners), { ok: false, reason: "duplicate-contribution-identity" });
+  for (const patch of [{ required: "false" }, { contract: { id: textOwner.id, revision: 0 } }, { contract: { id: textOwner.id, revision: 1.5 } }, { contract: "unnamespaced" },
     { id: "../escape" }, { executable: "candidate.js" }, { validate: () => true }]) {
-    assert.deepEqual(matchContributions([{ ...unknown, ...patch }], owners), { ok: false, reason: "invalid-contribution-carrier" });
+    assertRefusal(matchPointContributions([{ ...unknown, ...patch }], owners), { ok: false, reason: "invalid-contribution-carrier" });
   }
 });
 
@@ -84,26 +99,27 @@ test("bounded inert carrier rejects accessors, executable values, cycles and ove
   cycle["self"] = cycle;
   for (const value of [payload, cycle, new Date(), { text: () => "executable" }, { text: "x".repeat(65_537) },
     { text: Number.POSITIVE_INFINITY }, { text: new Array(2_049).fill(0) }]) {
-    assert.deepEqual(matchContributions([{ ...textEntry(), payload: value }], owners),
+    assertRefusal(matchPointContributions([{ ...textEntry(), payload: value }], owners),
       { ok: false, reason: "invalid-contribution-carrier" });
   }
   assert.equal(reads, 0, "snapshot must not invoke metadata accessors");
   const many = Array.from({ length: 65 }, (_, index) => textEntry(`item/${index}`));
-  assert.deepEqual(matchContributions(many, owners), { ok: false, reason: "invalid-contribution-carrier" });
+  assertRefusal(matchPointContributions(many, owners), { ok: false, reason: "invalid-contribution-carrier" });
 });
 
 test("validated descriptors and the selected owner revision survive caller mutation", () => {
   const input = textEntry();
   const owner = { ...textOwner };
-  const result = matchContributions([input], [owner]);
+  const result = matchPointContributions([input], [point(owner)]);
   assert.equal(result.ok, true);
   if (!result.ok) return;
   input.payload.text = "changed";
-  input.contract = "another/feature";
-  input.revision = 20;
+  input.contract.id = "another/feature";
+  input.contract.revision = 20;
   owner.id = "another/owner";
   owner.revision = 21;
-  assert.deepEqual(result.selected[0], { id: "document/title", contract: "example/text", revision: 1,
+  assert.deepEqual(result.selected[0], { schemaVersion: 2, id: "document/title", extensionPoint: { id: "example/text-point", revision: 1 },
+    contract: { id: "example/text", revision: 1 }, operation: "add",
     required: true, payload: { text: "hello" } });
   assert.equal(Object.isFrozen(result.selected[0]!.payload), true);
   assert.equal(Object.isFrozen(result.selected[0]), true);
@@ -115,21 +131,21 @@ test("all trusted owner bindings are captured before validators and malformed va
   const first: OwnerContract<Payload> = { ...textOwner,
     validate: (payload): payload is Payload => { second.revision = 99; return textOwner.validate(payload); },
   };
-  const result = matchContributions([textEntry(), rangeEntry()], [first, second]);
+  const result = matchPointContributions([textEntry(), rangeEntry()], [point(first), point(second)]);
   assert.equal(result.ok, true, "an earlier validator cannot substitute the captured owner table");
   for (const validate of [() => { throw new Error("owner failed"); }, () => "yes", () => ({ ok: true }), () => undefined]) {
     const invalidOwner = { ...textOwner };
     Reflect.set(invalidOwner, "validate", validate);
-    assert.deepEqual(matchContributions([textEntry()], [invalidOwner]), { ok: false, reason: "invalid-owner-validator" });
+    assertRefusal(matchPointContributions([textEntry()], [point(invalidOwner)]), { ok: false, reason: "invalid-owner-validator" });
   }
-  assert.deepEqual(matchContributions([textEntry()], [textOwner, textOwner]), { ok: false, reason: "invalid-owner-contracts" });
+  assertRefusal(matchPointContributions([textEntry()], [point(textOwner), point(textOwner)]), { ok: false, reason: "invalid-owner-points" });
 });
 
 test("a late failure cannot expose an accepted prefix to candidate execution", () => {
   let evaluations = 0;
   const effects: string[] = [];
   function host(input: unknown): void {
-    const admitted = matchContributions(input, owners);
+    const admitted = matchPointContributions(input, owners);
     if (!admitted.ok) return;
     for (const { id } of admitted.selected) { evaluations += 1; effects.push(id); }
   }

@@ -37,7 +37,7 @@ export function artifactEnvironment(environment: NodeJS.ProcessEnv = process.env
 
 /** The same real ORAS/Cosign publisher for Distribution, GHCR and Harbor. */
 export async function createArtifactPublisher(
-  directory: string, tools: Pick<Awaited<ReturnType<typeof selectedTools>>, "oras" | "cosign">, registry: PublicationRegistry,
+  directory: string, tools: Pick<Awaited<ReturnType<typeof selectedTools>>, "oras" | "cosign">, registry: PublicationRegistry, publisherId = "publisher/fixture",
 ) {
   const { repository, transport, registryConfig } = registry;
   const environment = artifactEnvironment(registry.environment);
@@ -49,7 +49,7 @@ export async function createArtifactPublisher(
   await chmod(`${keyPrefix}.key`, 0o600);
   await runFile(tools.cosign.path, ["signing-config", "create", "--out", signing], options);
   const publicKeyPem = await readFile(`${keyPrefix}.pub`, "utf8");
-  const trustedPublisher = { id: "publisher/fixture", publicKeyPem,
+  const trustedPublisher = { id: publisherId, publicKeyPem,
     keyDigest: sha256(createPublicKey(publicKeyPem).export({ type: "spki", format: "der" })) };
   const expected = { target: `node/${platform}/${arch}`, scope: "example/publishing", contract: "document/export", revision: 3, loader: "document-export-v3" };
   const flags = [...(transport === "loopback-http" ? ["--plain-http"] : []),
@@ -103,16 +103,22 @@ export async function createArtifactPublisher(
     return finishPublication(name, candidate, expected, rewriteManifest);
   };
   const publishWasm = async (name: string, bytes: Uint8Array, annotations: Readonly<Record<string, string>> = {},
-    rewriteManifest?: (source: string) => string): Promise<SignedFixture> => {
+    rewriteManifest?: (source: string) => string, assets?: { readonly releaseManifest: string; readonly contributions: string; readonly binding: SignedFixture["expected"] }): Promise<SignedFixture> => {
     const candidate = join(directory, name);
     await mkdir(candidate);
+    if (assets !== undefined) {
+      await mkdir(join(candidate, "data"));
+      await writeFile(join(candidate, "data/release.json"), assets.releaseManifest);
+      await writeFile(join(candidate, "data/contributions.json"), assets.contributions);
+    }
     await writeFile(join(candidate, "entry.wasm"), bytes);
-    const expected: SignedFixture["expected"] = { target: "wasm32/extism-v1", scope: "example/publishing",
+    const expected: SignedFixture["expected"] = assets?.binding ?? { target: "wasm32/extism-v1", scope: "example/publishing",
       contract: "compute/u32-sum", revision: 1, loader: "extism-u32-sum-v1" };
     const metadata = metadataFor(expected, "entry.wasm", annotations);
     await runFile(tools.oras.path, ["push", ...flags, "--artifact-type", "application/vnd.extension-foundation.wasm-bundle.v1",
       ...Object.entries(metadata).flatMap(([key, value]) => ["--annotation", `${key}=${value}`]),
-      `${repository}:${name}`, "entry.wasm:application/wasm"], { ...options, cwd: candidate });
+      `${repository}:${name}`, "entry.wasm:application/wasm",
+      ...(assets === undefined ? [] : ["data/release.json:application/octet-stream", "data/contributions.json:application/octet-stream"])], { ...options, cwd: candidate });
     return finishPublication(name, candidate, expected, rewriteManifest);
   };
   return { publish, publishWasm };

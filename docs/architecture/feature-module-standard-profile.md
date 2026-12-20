@@ -237,6 +237,190 @@ digest is `33b41d5babf0a431c97e8e596a56e6ec1557ba1a0b26d39bf23e13d9a19e1fbd`.
 The added optional dynamic Host lifecycle candidate is outside this consumer
 scope. The reviewed CMS pin above remains unchanged.
 
+## CMS review successor, 2026-12-20
+
+The current upstream review candidate is Get Modular commit
+[`276c5d68330c85a8217bea8ed3b2565c5915d5cc`](https://github.com/agent-teams-ai/get-modular/blob/276c5d68330c85a8217bea8ed3b2565c5915d5cc/docs/architecture/common-assembly.md#consumer-module-standard),
+path `docs/architecture/common-assembly.md`, anchor `consumer-module-standard`,
+complete-document SHA-256
+`c54d74ee921f892c0982c7551402e4dcc9b17b5ec10e0d8e5ea191b8756df7e3`.
+The [retained non-authoritative review packet](../research/evidence/cms-review-20261220.tar.gz)
+contains the complete candidate, digest-matching historical document and current
+`packages/lifecycle-kernel/README.md` (SHA-256
+`666ceada72139a12f1b1de47a3160fd79ef3f1c7664a065cb04d5ea538bb30d4`).
+This dated review succeeds the earlier delta assessment. The current Title TEST
+composition selects this exact pin in `architecture/title-test-consumer-profile.json`; the earlier pin above remains historical
+evidence for the unchanged production-library assessment. Accepted ADR bytes
+remain unchanged. The scoped mapping below selects the new TEST contract.
+The passive gate passed in the frozen-install snapshot-2 campaign; native
+execution qualification remains separate.
+
+The complete-document comparison against `2d018192` reviewed these changes:
+
+| Upstream delta | Applicability and disposition |
+| --- | --- |
+| Descriptor-owned IDs/revisions, `declareModule`, `implement`, input entries, static groups and profile completion | Existing Review fixtures already use descriptors and entries. CHAIN must preserve one GM graph, immutable ordered `many()` rows, explicit absent optional rows and independently checked roots/providers. Artifact installation dependencies do not become runtime slot edges. |
+| Resources, per-run inputs, instance lifetime and subscriber-owned observation | Ordinary Promise module cleanup belongs to module scopes; native Effect construction uses its own Scope. Existing Review native custody must retain acquired resources across calls and finalizers. No observation package or parallel cleanup owner is introduced by this review. |
+| Conformance kit, provider oracle, namespace checks, module layout and size limits | Existing `assertReviewWiring` is a hand-authored three-row oracle, not proof of the current complete CMS conformance surface. The flat TEST fixture and co-located project declarations are classified as existing non-adopted qualification code; production FMS roots remain unchanged. |
+| Complete contract unions/maps and contract package revision policy | Each new chain contract retains exact owner identity and revision. Separate descriptor bases must preserve disagreements; no local map framework or compatibility shim is justified. |
+| Native Effect construction | Relevant to existing `@get-modular/effect` TEST composition. Promise `smoke`/`isolate` cannot be claimed as native Effect qualification. Preserve native errors, borrowed-input ownership and original finalizer evidence. |
+| Optional dynamic lifecycle kernel and public-release admission | Reviewed, not newly adopted. Kernel bookkeeping does not grant plugin authority or prove physical release. LMU retains update orchestration; the TEST Host retains admission, authorization, resource custody and cleanup. No production dynamic scope is admitted. |
+| Published FMS v1.1 and evolving upstream examples/adoption references | Informational for this unchanged FMS v1 production scope; this review does not adopt nested production features or another consumer's qualification. |
+
+The narrow reusable option is the existing GM declaration, preparation and
+conformance mechanism, owned by Get Modular. Consumer composition depends on its
+public roots; EF artifact policy remains independent of GM. LMU owns complete
+update operations, and the project-owned adapter maps verified artifact facts to
+its literal declarations and effect authority. Reusing these boundaries adds
+zero shared runtime LOC in this review. A local resolver, lifecycle manager or
+new universal checker would duplicate existing ownership and is rejected.
+
+The existing `pnpm qualification:artifact-packed:check` campaign compiles and
+executes the independently installed composed Review TEST Host; it remains the
+runtime evidence route, not a CMS adoption command. Production
+`pnpm architecture:feature-module-profile` and its rejecting regression suite
+continue to enforce the unchanged five-package FMS profile. Neither command is
+renamed or represented as complete TEST CMS enforcement.
+
+### Exact Title TEST scope
+
+The new scope is only the passive Promise graph in
+`fixtures/composed-review-consumer/chain-wasm-composition.ts`, with three literal
+profiles: `test/wasm-title-external`, `test/wasm-title-with-builtin` and
+`test/wasm-title-builtin`. The module list of each profile is static. Cached
+preparations hold no call state; each run supplies separate Review, Heading and,
+where selected, Third guest inputs. Guest invocations carry neither cleanup nor
+grant authority. `wasm/base`, `wasm/rule`, `wasm/builtin`, `wasm/heading` and
+`wasm/aggregate` are the finite implementation identities; role input declarations
+are `wasm/review-guest`, `wasm/heading-guest` and `wasm/third-guest`.
+
+| Local path | Classification and owner |
+| --- | --- |
+| `chain-wasm-composition.ts` | TEST outer composition adapter: descriptors, declarations, entries, explicit ordered rows, profile variants and independent qualification oracle |
+| `chain-wasm-conformance.ts`, `qualification/title-cms.test.ts` | Passive CMS gate: supplied-API root smoke tests, module isolation, rule contract suite and rejecting graph/oracle cases |
+| `chain-contract.ts`, `chain-wasm-source.ts` | TEST-only facades to the existing owner contracts and guest-source fixtures; no runtime registry |
+| `chain-wasm-consumer.ts` | TEST artifact-to-composition/LMU adapter: verified selected bytes and live authority are supplied by their existing owners |
+| `title-host.ts` | Feature-local personal-panel adapter with narrow owner ports, latest-result cancellation and authority rechecks; not an independently selected module |
+| `title-host-journey.ts`, `title-host-lifecycle.ts`, `qualification/title-chain-consumer.ts` | TEST assertions and orchestration; the lifecycle journey uses the existing LMU owner and actual executor ports |
+| Title facade in `project-host.ts` | Feature-local delegate to existing LMU bootstrap/custody; no second lifecycle owner |
+| `chain-composition.ts`, `chain-consumer.ts` | Ancillary Node TEST probe, explicitly not adopted by this Wasm graph profile and not production evidence |
+
+This is an exact TEST layout mapping: the composition and test assertions share
+flat fixture files rather than production `features/*/composition` and mirrored
+test roots. It is not a production layout exemption, a legacy grandfather list or
+a directory-wide adoption. The unchanged production FMS profile still governs
+all five packages. A new production capability cannot inherit this TEST mapping.
+No Promise construction resources are acquired by these factories, so no module
+resources scope or native Effect construction is selected for this graph. LMU
+owns generation holds and update coordination; RUN owns each real native guest
+and physical release. The existing native Effect Review/Quota fixtures retain
+their separate evidence and are not qualified again here.
+
+`assertTitleChainConformance()` in the composition fixture uses the public GM
+`checkWiring` and `checkNamespaces` over each exact selected inventory, including
+inputs. Its independent oracle pins capabilities/providers, roots and every
+non-completed ordered row; expected values do not come from the plan. A valid
+reversed-order graph must fail `conformance.wiring.mismatch`; wrong owner
+namespace must fail `conformance.namespaces.violation`; the genuine reciprocal
+graph must fail `graph.cycle` with zero factories. The installed
+`qualification/title-chain-consumer.ts` calls this function before the actual
+Wasm journey through `tests/qualification/artifact/chain-wasm-qualification.ts`.
+The existing `pnpm qualification:artifact-packed:check` remains the native
+campaign entrypoint. Its actual Title path must prove the external-only chain,
+then the built-in rule, external omission, required-provider removal before
+execution and an unaffected independent sibling. Source presence alone does not
+prove those assertions ran.
+
+`pnpm qualification:title-cms:check` compiles the exact passive test entry through
+`tsconfig.title-cms.json` and runs its emitted Node test. Both `check` and
+`check:fast` execute it. `assertTitleCmsConformance()` smoke-tests all three roots
+with failure and abort at each module, isolates the rule entries and checks the
+same owner contract against its fake, built-in and external rule implementations. The test
+requires 11, 9 and 9 smoke attempts, six contract cases and the exact namespace,
+ordered-row and cycle rejection codes. Harmless typed input fakes stand in for
+native executors; this gate does not launch guests or prove physical cleanup.
+The existing profile checker separately binds the TEST profile, exact reviewed
+pin and retained evidence bytes, compatible development cohort, the real command
+leaf and both command chains, and each governed source entrypoint. Its rejecting
+tests refuse drifted pins/scope/evidence, missing/no-op commands and lost coverage.
+
+The frozen-install snapshot-2 campaign passed the passive CMS test after all five
+package builds and TypeScript checks. Its retained
+[execution log](../research/evidence/title-cms-snapshot2-20261220.txt) has SHA-256
+`a13fe3c4272ceb62efaac0e0b44e27961f1c5246938f2d96acd567841e39aefa`;
+the [source manifest](../research/evidence/title-cms-snapshot2-20261220.json) has
+SHA-256 `12d0918097abe76a678b560d306459ad5315670fcf9a2bd003f762ca9adeb96f`.
+The campaign used base `a6be88304441131ad73fe8363c3a72dc90a323ab` and tracked
+patch SHA-256 `bfa1ec6642d14b411ebf4b7b53facd2c9048457d60ca0155f102989a1c1c6ca4`.
+Its `title-cms-snapshot2.log` reports one passing Node test, including the six
+contract cases. This executes the current TEST graph's smoke, isolation, contract,
+namespace and wiring checks; it does not execute or qualify native guests.
+The initial shared source-gate run rejected overlapping parent/child governed
+roots. The correction keeps the parent fixture inventory and requires each of
+the three exact scoped files to remain covered at a path-segment boundary, with
+coverage by exactly one development boundary and its explicit entrypoint. Pin, scope and command
+assertions stay unchanged.
+
+Final integration retains the exact source snapshot, compatible GM/conformance
+cohort, lock/package/archive digests and gate receipts together. The scoped passive
+TEST adoption and native artifact campaign are distinct: only the latter can
+establish native selection, execution, resource limits and physical cleanup.
+A future production adoption additionally needs its own
+accepted local decision, topology inventory and fast/full consumer gate rejecting
+pin drift, missing/no-op commands, unknown boundaries and stale exceptions.
+No current shared runtime semantics change, so no canonical GM guidance or
+accepted ADR is rewritten by this scoped TEST mapping.
+
+### Required/optional provider removal: bounded C6 TEST extension
+
+The C6 fixture adds a meaningful composition boundary. It extends the same
+reviewed CMS pin `276c5d68330c85a8217bea8ed3b2565c5915d5cc` and retained complete
+document digest above; upstream guidance and the reviewed delta are unchanged.
+`architecture/title-test-consumer-profile.json` lists the exact new scope:
+
+| File in `fixtures/composed-review-consumer/qualification/` | Scoped role |
+| --- | --- |
+| `title-provider-removal-composition.ts` | Pure outer composition adapter: static distinct required/optional consumers, provider and neighbor entries, declared per-run inputs and explicit optional rows |
+| `title-provider-removal-conformance.ts` | Passive supplied-Assembly smoke, isolation and independent binding/namespace rejection checks |
+| `title-provider-removal.ts` | Existing TEST Host adapter: verified signed metadata, planner eligibility, actual native invocation and the existing LMU lifecycle owners |
+
+The accepted successful TEST variants are
+`test/provider-removal-required`, `test/provider-removal-optional-present`,
+`test/provider-removal-optional-absent` and `test/provider-removal-neighbor`.
+A missing required provider is a rejecting probe, not another successful profile.
+Required and optional declarations have distinct implementation identities.
+Optional presence and absence are explicit binding rows; neither availability
+nor authority is discovered through a registry. Native invocation and live Host
+checks enter through declared narrow run inputs. The independent oracle pins
+providers, roots and explicit rows against the exact declarations, including
+input entries. The flat TEST layout mapping applies only to these listed files;
+it neither adopts the whole fixture directory nor creates a production exception.
+
+The narrow shared option is the existing GM Assembly and Conformance public
+mechanism: static declarations and input records flow inward to owned factories,
+while artifact admission, provider eligibility, invocation authority and physical
+cleanup stay in the TEST Host/RUN owners. This requires no shared runtime LOC or
+new resolver, lifecycle manager or stable SPI. Product policy stays outside GM;
+no canonical standard example or immutable ADR needs rewriting. R6/R7 helpers
+that call the existing Host factory remain feature-local TEST orchestration,
+rather than additional graph nodes.
+
+The existing `qualification:title-cms:check` entrypoint executes the C6
+conformance assertion through `qualification/title-cms.test.ts`, alongside the
+original Title graph. Both fast and full gates retain that command. Its concrete
+profile checker binds the added files and profile IDs and rejects their removal,
+pin drift and missing/no-op command paths. The passive test uses harmless input
+ports: four roots require 5/5/3/3 smoke attempts, four Provider contract cases,
+module isolation and exact required-absence, optional-row, binding and namespace
+refusals. Source presence or a successful profile check is not native C6 evidence.
+The actual signed provider removal campaign remains in the full installed
+artifact route after the history controls, with fresh selected metadata and the
+actual runtime. The affected passive gate passed strict compilation and both Node tests on
+Node 26.12.1; the [scoped receipt](../research/evidence/title-c6-cms-20261220.receipt.json)
+retains its exact source hashes and the earlier uppercase-owner refusal.
+C6 native acceptance remains pending its exact-source receipt; earlier Title
+and snapshot-2 receipts do not qualify this newly added graph.
+
 ## Related decisions
 
 [ADR-0015](../decisions/0015-authorize-get-modular-semantic-extraction.md) preserves

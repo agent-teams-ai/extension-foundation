@@ -35,7 +35,10 @@ async function pnpm(args: readonly string[], cwd: string): Promise<void> {
   await runFile(execPath, [executable, ...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
 }
 
-test("packed Node artifact consumer verifies a real signed OCI closure before typed authorized evaluation", { timeout: 300_000 }, async context => {
+test("packed Node artifact consumer verifies a real signed OCI closure before typed authorized evaluation", {
+  // Baseline durable PostgreSQL and restart controls also need the full finite campaign budget.
+  timeout: 900_000,
+}, async context => {
   assert.equal(platform, "linux", "Native qualification selects Linux x64; this campaign must not silently skip");
   assert.equal(arch, "x64", "Native qualification selects Linux x64; this campaign must not silently skip");
   assert.ok(env.EF_ARTIFACT_TOOLS_DIR, "Install the selected native releases and set EF_ARTIFACT_TOOLS_DIR");
@@ -51,9 +54,14 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   // whose verified pnpm content store contains the pinned runtime dependency.
   const temporary = await mkdtemp(join(dirname(repository), "ef-artifact-consumer-"));
   let closeRegistry: (() => Promise<void>) | undefined;
+  let campaignCompleted = false;
   context.after(async () => {
     try { await closeRegistry?.(); }
-    finally { await rm(temporary, { recursive: true, force: true }); }
+    finally {
+      if (env.EF_TITLE_TEST_RUNTIME_RECEIPT !== undefined && !campaignCompleted) {
+        context.diagnostic(`Retained failed TEST inputs and native cleanup journals: ${temporary}`);
+      } else await rm(temporary, { recursive: true, force: true });
+    }
   });
   const archives = join(temporary, "archives");
   await mkdir(archives);
@@ -248,4 +256,5 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
   }
   context.diagnostic(`captured-content transfer ${JSON.stringify(transfer)}`);
   context.diagnostic(`node-artifact archive ${archiveDigest}; TypeScript ${metadata.version}; ORAS ${releases.oras.version}; Cosign ${releases.cosign.version}; Distribution ${releases.registry.version}; ${failures.length} genuine signed/transport rejection cases passed`);
+  campaignCompleted = true;
 });

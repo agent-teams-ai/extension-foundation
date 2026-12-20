@@ -231,8 +231,9 @@ function pointOutcome(offers: readonly PointOffer[], requirement: PointRequireme
   if (points.length === 0) return "point-absent";
   if (!points.some(value => value.operations.includes(requirement.operation))) return "forbidden-operation";
   if (points.some(value => supports(value, requirement))) return undefined;
-  // A known data tuple offered only for another operation is a forbidden route.
-  if (points.some(value => value.dataContract === requirement.dataContract && value.dataRevision === requirement.dataRevision)) return "forbidden-operation";
+  // Core distinguishes an unsupported revision on this operation from a contract ID owned only by another operation.
+  if (points.some(value => value.operations.includes(requirement.operation) && value.dataContract === requirement.dataContract)) return "binding-absent";
+  if (points.some(value => value.dataContract === requirement.dataContract)) return "forbidden-operation";
   return "binding-absent";
 }
 function eligibility(release: Release, input: PlannerInput, explicit: ReadonlySet<string>,

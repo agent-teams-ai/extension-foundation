@@ -1,8 +1,7 @@
 import { equal, ok, deepEqual } from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type PlannerInput, type Release, type PointRequirement } from "../../../src/index.ts";
-import { plan } from "../../../src/features/artifact-planning/planner.ts";
+import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type PlannerInput, type Release, type PointRequirement } from "../../../src/features/artifact-planning/index.ts";
 const offer = { point: "checks", revision: 1, operations: ["add"], dataContract: "check", dataRevision: 1 };
 const requirement: PointRequirement = { contributionId: "check", owner: { kind: "plugin", publisher: "review-team", id: "review" }, point: "checks", revision: 1,
   operation: "add", dataContract: "check", dataRevision: 1, optional: false };
@@ -118,7 +117,7 @@ test("prior bindings reject malformed or stale coordinates and retain exact equi
   for (const row of malformed) {
     // JSON simulates the untrusted stored boundary without weakening production types.
     const changed: PlannerInput = JSON.parse(JSON.stringify({ ...request, prior: { ...prior, pointBindings: [row] } }));
-    const probe = plan(changed, { solve: () => { throw new Error("unexpected-solver-invocation"); }, memoryBytes: () => 0, calls: () => 0 });
+    const probe = runtime.plan(changed);
     ok(probe.status === "refused"); equal(probe.reason, "invalid-prior-point-bindings");
     const refused = runtime.plan(changed); ok(refused.status === "refused"); equal(refused.reason, "invalid-prior-point-bindings"); equal(refused.turns, 0);
   }
@@ -169,7 +168,7 @@ test("P5: omissions retain contribution identity, reason and the selected provid
     equal(runtime.plan({ ...request, roots: [...request.roots, { id: "review", range: "*" }], prior }).status, "planned");
     for (const tampered of [prior.pointBindings.map(value => ({ ...value, reason: "owner-absent" })), [...prior.pointBindings, ...prior.pointBindings]]) {
       const malformed: PlannerInput = JSON.parse(JSON.stringify({ ...request, prior: { ...prior, pointBindings: tampered } }));
-      const refused = plan(malformed, { solve: () => { throw new Error("unexpected-solver"); }, memoryBytes: () => 0, calls: () => 0 });
+      const refused = runtime.plan(malformed);
       ok(refused.status === "refused"); equal(refused.reason, "invalid-prior-point-bindings");
     }
   }
@@ -182,8 +181,8 @@ test("P6-P7: identities, explicit owner ranges, host basis and replacement conse
     [input([consumer, old, release("review", "2.0.0", { publisher: "foreign" })]), "ambiguous-publisher"],
     [input([release("consumer", "1.0.0", { pointRequirements: [requirement, { ...requirement, contributionId: "foreign", optional: true, owner: { kind: "host" } }] }), old]), "ambiguous-point-owner"],
   ] as const) {
-    const refused = plan(request, { solve: () => { throw new Error("unexpected-solver"); }, memoryBytes: () => 0, calls: () => 0 });
-    ok(refused.status === "refused"); equal(refused.reason, reason);
+    const refused = runtime.plan(request);
+    ok(refused.status === "refused"); equal(refused.reason, reason); equal(refused.turns, 0);
   }
   const request = input([consumer, old]); const selected = runtime.plan(request); ok(selected.status === "planned");
   const prior = { policy: artifactPlannerPolicy, scope: request.scope, target: request.target, entries: selected.entries, pointBindings: selected.pointBindings };
@@ -200,4 +199,25 @@ test("P6-P7: identities, explicit owner ranges, host basis and replacement conse
   const oldBasis = runtime.plan({ ...hostInput, hostRevision: "2" }); ok(oldBasis.status === "refused"); equal(oldBasis.reason, "stale-host-revision");
   const fresh = runtime.plan({ ...hostInput, hostRevision: "2", expectedRevision: "2", prior: { ...prior, entries: initial.entries, pointBindings: initial.pointBindings } });
   ok(fresh.status === "planned"); equal(fresh.pointBindings[0]?.hostRevision, "2"); deepEqual(fresh.delta, []);
+});
+
+test("optional cross-operation compatibility follows contract identity before its revision", () => {
+  const wanted = { ...requirement, optional: true, dataRevision: 2 };
+  for (const owner of ["host", "plugin"] as const) {
+    for (const [offers, forbidden] of [
+      [[{ ...offer, dataContract: "other" }, { ...offer, operations: ["observe"] }], true],
+      [[offer, { ...offer, dataRevision: 2, operations: ["observe"] }], false],
+    ] as const) {
+      const requirements = [{ ...wanted, owner: owner === "host" ? { kind: "host" as const } : wanted.owner }];
+      const request = input([release("consumer", "1.0.0", { pointRequirements: requirements }),
+        release("review", "1.0.0", { pointOffers: offers })]);
+      const result = runtime.plan({ ...request, roots: [...request.roots, { id: "review", range: "1.0.0" }],
+        points: owner === "host" ? offers.map(value => ({ ...value, id: value.point })) : [] });
+      if (forbidden) {
+        ok(result.status === "refused"); equal(result.reason, owner === "host" ? "unsatisfiable" : "incompatible-point-binding");
+      } else {
+        ok(result.status === "planned"); equal(result.pointBindings[0]?.status, "absent"); equal(result.pointBindings[0]?.reason, "binding-absent");
+      }
+    }
+  }
 });

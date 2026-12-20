@@ -139,6 +139,15 @@ export async function observe(input: JoinedInputs) {
     }
     assertCatalogCandidateCaptures(candidates,
       captures.map(value => ({ artifact: value.artifact.facts, release: value.release })), input.scope);
+    const publishers = new Map<string, string>();
+    for (const captured of captures) {
+      const previousPublisher = publishers.get(captured.release.id);
+      if (previousPublisher !== undefined && previousPublisher !== captured.release.publisher) {
+        assert.deepEqual(witness, { evaluations: [], dependencyCalls: [], effects: 0 });
+        return { status: "refused", phase, reason: "publisher-namespace-collision", ...observations() };
+      }
+      publishers.set(captured.release.id, captured.release.publisher);
+    }
     projection = { snapshot: candidates.facts.checkpoint.contentDigest, window: candidates.window.id,
       target: candidates.window.target, complete: candidates.window.complete,
       plugins: candidates.window.plugins.map(query => query.extensionId), scope: input.scope };
@@ -149,7 +158,7 @@ export async function observe(input: JoinedInputs) {
       manifests: Object.fromEntries(captures.map(value => [value.artifact.facts.digest, value.manifest])),
       expectedRevision: "host.fixture.1", hostRevision: "host.fixture.1",
       roots: input.roots, bundles: [], capabilities: [], peerBindings: {},
-      points: [{ id: "catalog/quote", revision: 1, operations: ["add"] }], denied: [],
+      points: [{ id: "catalog/quote", revision: 1, operations: ["add"], dataContract: "catalog/quote-options", dataRevision: 1 }], denied: [],
       changes: { add: ["extension.a", "extension.b", "extension.d"], remove: [], replace: [] },
       limits: { bytes: 65_536, candidates: 16, packages: 16, edges: 32, depth: 16, turns: input.turns ?? 512, diagnostics: 16 },
     };
@@ -162,7 +171,7 @@ export async function observe(input: JoinedInputs) {
     assert.deepEqual(witness, { evaluations: [], dependencyCalls: [], effects: 0 }, "Catalog, capture and planning do not evaluate code or grant effects");
     const selected = planned.entries.map(entry => {
       const captured = captures.find(value => value.artifact.facts.digest === entry.digest);
-      assert.ok(captured && captured.release.id === entry.id && captured.release.version === entry.version);
+      assert.ok(captured && captured.release.publisher === entry.publisher && captured.release.id === entry.id && captured.release.version === entry.version && captured.release.target === entry.target);
       return captured;
     });
     phase = "invocation";

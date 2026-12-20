@@ -47,6 +47,29 @@ test("shared input proof selects exact native, registry and Desktop boundaries",
   assert.equal(docs.native.reason, "not-affected");
 });
 
+test("maintained title TEST carrier, adapter, author input and chain select native only", () => {
+  for (const path of [
+    "fixtures/extism-title-profile/src/runtime.rs", "fixtures/extism-title-profile/Cargo.lock",
+    "fixtures/extism-title-profile/Dockerfile", "fixtures/extism-title-profile/README.md",
+    "tests/qualification/title-runtime.ts", "tests/qualification/artifact/title-authoring-cli.ts",
+    "tests/qualification/artifact/title-authoring-qualification.ts", "tests/qualification/artifact/authoring-actions.ts",
+    "tests/qualification/artifact/authoring-actions.test.ts", "tests/qualification/artifact/chain-wasm-qualification.ts",
+    "tests/fixtures/packaged-artifact/title-rule-wasm-source.ts", "tests/fixtures/packaged-artifact/title-rule-contract.ts",
+    "tests/fixtures/packaged-artifact/title-test-runtime-adapter.ts", "tests/fixtures/packaged-artifact/title-author-starter.wat",
+    "tests/fixtures/packaged-artifact/title-chain-inputs.ts", "tests/fixtures/packaged-artifact/title-authoring-session.ts",
+    "fixtures/composed-review-consumer/chain-wasm-source.ts", "fixtures/composed-review-consumer/chain-wasm-composition.ts",
+    "fixtures/composed-review-consumer/chain-wasm-conformance.ts", "fixtures/composed-review-consumer/chain-wasm-consumer.ts",
+    "fixtures/composed-review-consumer/qualification/title-chain-consumer.ts",
+  ]) {
+    const before = [...initial, leaf(path)];
+    const after = before.map(value => value.path === path ? leaf(path, "2".repeat(40)) : value);
+    assert.deepEqual(flags(selectProfiles(before, after)), [true, false, false], path);
+  }
+  const unknown = "tests/fixtures/packaged-artifact/title-unclassified.ts";
+  assert.deepEqual(flags(selectProfiles([...initial, leaf(unknown)], [...initial, leaf(unknown, "2".repeat(40))])),
+    [true, true, true], "Similar names do not bypass the conservative fallback");
+});
+
 test("same-content renames, additions, deletions, chmod and unsupported trees select all", () => {
   const withoutDocs = initial.filter(input => input.path !== "README.md");
   const renamed = initial.map(input => input.path === "README.md" ? { ...input, path: "docs/README.md" } : input);

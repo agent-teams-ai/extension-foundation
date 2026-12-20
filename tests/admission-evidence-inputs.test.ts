@@ -105,3 +105,26 @@ test("inventory refuses traversal, absent sources, overlap and source symlinks",
     await rm(outside, { recursive: true, force: true });
   }
 });
+
+test("all catalog and artifact proofs bind both ProjectKitEvidence type leaves", async () => {
+  const leaves = ["tests/fixtures/packaged-artifact/project-kit-profile.ts", "tests/fixtures/packaged-artifact/title-kit-profile.ts"];
+  for (const id of ["extension.catalog", "extension.node-catalog", "extension.node-artifact"]) {
+    const profile = qualificationPackages.find(value => value.packageId === id);
+    assert.ok(profile);
+    const root = await mkdtemp(join(tmpdir(), "ef-profile-inputs-"));
+    try {
+      for (const path of profile.conformanceInputs.roots) await mkdir(join(root, path), { recursive: true });
+      for (const path of [...profile.conformanceInputs.files, ...leaves]) {
+        await mkdir(dirname(join(root, path)), { recursive: true });
+        await writeFile(join(root, path), "original type leaf\n");
+      }
+      const initial = digestSourceInputs(await readSourceInputs(root, profile.conformanceInputs));
+      for (const leaf of leaves) {
+        await writeFile(join(root, leaf), "changed type contract\n");
+        assert.notEqual(digestSourceInputs(await readSourceInputs(root, profile.conformanceInputs)), initial,
+          id + " must reject evidence after its type closure changes: " + leaf);
+        await writeFile(join(root, leaf), "original type leaf\n");
+      }
+    } finally { await rm(root, { recursive: true, force: true }); }
+  }
+});

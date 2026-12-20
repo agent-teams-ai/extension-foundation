@@ -210,7 +210,7 @@ no constraint. Every mandatory plugin owner must have exactly one explicit
 `requires` range for that ID, or planning refuses with `missing-owner-range`.
 An explicitly supplied `*` is a range; none is inferred. Optional requirements never install or constrain a provider;
 a missing provider or exact point revision yields an `absent` binding. An absent data binding for a supported operation yields `binding-absent`.
-An unavailable operation or a known data tuple offered only for another operation,
+An unavailable operation or a contract ID offered only for another operation,
 or a wrong publisher, refuses with `incompatible-point-binding`. Missing mandatory compatibility is `unsatisfiable`.
 
 Successful results include frozen `pointBindings` with the exact `consumer`,
@@ -253,3 +253,9 @@ owners, including an absent optional owner (`ambiguous-point-owner`). These chec
 precede the solver. Prior bindings and omissions remain closed and exact, including
 contribution IDs, reasons and Host revisions; previous unreleased v3 shapes are
 not silently completed with guessed fields.
+
+For optional data compatibility, the requested operation's support for the
+contract ID takes precedence over revisions offered by other operations.
+An unsupported revision on that operation yields `binding-absent`, even when
+another operation offers the requested revision. A contract ID offered only by
+another operation is forbidden, even when its revision also differs.

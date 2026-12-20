@@ -1,0 +1,10 @@
+{
+  "path": "/srv/workers/manual-tests/ef-plugin-20261220-01a292bb/chain-node24-snapshot13/source/tests/qualification/artifact/packed.qualification.ts",
+  "beforeDigest": "8da2efcf65ecc1b00ca7ec3469bcf654da7f5044d107aba37f9a92462643568a",
+  "afterDigest": "d95a029df8ea95387b261103ae010c5e0b53dd9090708cb31354fcb5392e9689",
+  "change": {
+    "before": "  timeout: env.EF_TITLE_TEST_RUNTIME_RECEIPT === undefined ? 300_000 : 900_000,",
+    "after": "  // Baseline durable PostgreSQL and restart controls also need the full finite campaign budget.\n  timeout: 900_000,"
+  },
+  "reason": "Expanded baseline durable PostgreSQL and R3 restart controls exceeded the old300s campaign budget; finite child deadlines and assertions unchanged"
+}

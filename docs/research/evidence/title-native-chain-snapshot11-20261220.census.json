@@ -1,0 +1,155 @@
+{
+  "profile": "TEST/title-chain-post-run-census-v1",
+  "observedAt": "2026-12-20T12:32:27.488752+00:00",
+  "journeySha256": "bf8769c8c913fef988d0e4abf298388ad9505c5e82f26cc54b00eca71aa02318",
+  "snapshotManifestSha256": "9d1ad30b9c24a83a35d5612283d32406c0f930ec05b7068b6be31a7d7d8e0490",
+  "counts": {
+    "isolated-title-journal/pending": 0,
+    "isolated-title-journal/settled": 35,
+    "isolated-title-native": 0,
+    "isolated-title-staging": 0
+  },
+  "settledRecords": [
+    {
+      "file": "015f0acf-3c21-4543-87fc-54282462ee39.json",
+      "sha256": "7e2934c2ae6e0ddc98146a81bd5e6f727c3d3c7f07d97368e2d0635becec9b2f"
+    },
+    {
+      "file": "1469a337-6e92-4fb9-b892-6ab1a74e517a.json",
+      "sha256": "d45f95da56b7ab43d22a18ffd9e1fe0cbe7632d4df079b117f0873ec98e73a0d"
+    },
+    {
+      "file": "14c027db-03ad-46f0-9588-18797fd2b548.json",
+      "sha256": "8b16bdc3b3138828708c2298c5beb3993713121cac379e5ab6ef5b89a2c3d0e3"
+    },
+    {
+      "file": "207b25fc-d926-41e4-ad8c-ba105dadca09.json",
+      "sha256": "58c7b415ffc57d19df4ac4ff1a9b8b0c6d2aad9927153a1c63cc630d297184e0"
+    },
+    {
+      "file": "225819dd-3a76-4c84-bf8c-6604bfba4bb6.json",
+      "sha256": "726a0e9c5b2430f1e33b40f3795ee70e881e75040ed406eac5ee428e2e815417"
+    },
+    {
+      "file": "27d7c778-a28a-4d20-9b8a-b3cfc7ce560e.json",
+      "sha256": "b64a56e898b69c4ed1d3eef9e254a7edec3b10806c90eeb24a60438318530569"
+    },
+    {
+      "file": "29f7bd42-8427-4751-b553-2f6c06d4d732.json",
+      "sha256": "c0870a9496867e5648ee5a114b153aa7b8b468b50b50eec43831e174fb1a3c03"
+    },
+    {
+      "file": "2d20dfe9-682b-4c00-b828-67e0edc3dd74.json",
+      "sha256": "54effac2b35aac709f1ba8adc5b0b3ec20b336ce18ed2b4920a06de31bc73932"
+    },
+    {
+      "file": "2eb4ff32-f5d7-47d4-a234-bdfc04718bf1.json",
+      "sha256": "4373be68027939343ae50c8e51bc7cbb80333a2a9276ade978dedacf91a2cf18"
+    },
+    {
+      "file": "34eff46f-2fdb-4743-8485-df87c06e3fe1.json",
+      "sha256": "03b336bf9b8a144f74ae6baad0d4f95abbb89ed80d5e44ee00230e03c4d80b80"
+    },
+    {
+      "file": "35318ac4-04e6-45ca-9c0d-034cb8ab3933.json",
+      "sha256": "cc37770ea89743418d2a34bdf333549c80b83eb93aae2c3b4f60094c730118ab"
+    },
+    {
+      "file": "42691569-c9af-4816-8bab-da171702ca08.json",
+      "sha256": "4bf2b971ce4a6bcfe03d12403524309240cc28fe230427efa17ea568bdcc46c2"
+    },
+    {
+      "file": "42defa9d-e759-4574-898c-ee274c5c25c1.json",
+      "sha256": "8d8ef57ee4d3f6f51265d18309b856be0f8f89b288366f1f50b6a5b745bf205e"
+    },
+    {
+      "file": "44f91c91-0e93-4f7b-a837-883cd74e17f6.json",
+      "sha256": "8d893c6e8b7c5a7dfba1e55322f597f3c557a9cfb85bf2cd109fb40714d913a9"
+    },
+    {
+      "file": "623c1487-23f6-4fad-9913-70a1846d3223.json",
+      "sha256": "7ec684dc5c25fd0cfa27bbb692fefa08fba4b9590687e909661f40f7245714ed"
+    },
+    {
+      "file": "6260e981-42d5-467a-a8db-7e6e41114871.json",
+      "sha256": "65f0343ed9008cd242aa2835b71195ecd9dcee702992ac633a592f94d90e3a4b"
+    },
+    {
+      "file": "63173bb4-f5e2-48e5-be67-7b6af8a8f834.json",
+      "sha256": "28a9b0db9b6ed4c26d57b03d632cfaa0b6d12be4d97a6709e038b3bc1d60a79e"
+    },
+    {
+      "file": "85b08f63-9f3d-48cd-810b-07c577fe7c29.json",
+      "sha256": "0230a0a7bb53b3bf90b96715cc027a6106d9ccda33610151c1074d0ef5fe62cd"
+    },
+    {
+      "file": "862f9960-2265-45c6-9579-0bf8d4090ac6.json",
+      "sha256": "e2d8aac0591afc2bece7d147726683d5d9aa77c041a37c1ec54a181c40e588de"
+    },
+    {
+      "file": "86ae7b4a-25c6-4fd4-ad4e-c4012f9a5246.json",
+      "sha256": "543a3ea6c257eb2a180066b59e2339a17576c6dbdc24aafa7f07da1520767bf4"
+    },
+    {
+      "file": "8e77e62b-2f7b-4e12-aa83-c30606ad470d.json",
+      "sha256": "05e379f266fef705c0f288d19f213c94a2b9be44964cabe11cdef199258c33db"
+    },
+    {
+      "file": "92bc883a-96a5-4f7a-9b71-01a2dd450c2c.json",
+      "sha256": "1eaf4cd88afe8a3f8f1a345046b58919b8af9fdf5e5a26607ca4e7f31ed9d4a2"
+    },
+    {
+      "file": "9ac46a26-72ce-43f6-88e2-a762a2a7008a.json",
+      "sha256": "45f9ba1e04edbcea5ce7dc71c94482f0c94446cfe3425cc414d4fa146be9e433"
+    },
+    {
+      "file": "a02e4304-e7c5-44ea-b863-009b49aa0e1e.json",
+      "sha256": "1c5a4d477c97673a49e80ed08bae64c7226347c9dcd15adcba777878be7cf431"
+    },
+    {
+      "file": "b66957b9-c335-4af2-9682-93d9d7719601.json",
+      "sha256": "cbaee63351ab10729a82621af9522d42605cfc4c597760e6857ee254b2092082"
+    },
+    {
+      "file": "be98a36b-8cc5-49fb-86dd-652bcc38b445.json",
+      "sha256": "b8318784965e4e67f2b27d5222b71430ba56f48ec3c82da40c8bc15dff232cb2"
+    },
+    {
+      "file": "c092c2f5-1aa8-4168-abd4-0b925e5148bc.json",
+      "sha256": "0cdf6c1c439b7bc774fc9ef27b4a0ed2c3ca3c0e33027f51cf44c0509e78a82b"
+    },
+    {
+      "file": "cc8b7042-772c-4e17-9c23-d4598e9bc379.json",
+      "sha256": "4da8891c0d397515194962f0e179c912d61a57b3b4d6984ab2b64edb79330e27"
+    },
+    {
+      "file": "ccd1adfd-8654-436a-928c-6c831a66b01e.json",
+      "sha256": "603fcd924f624d8666276be4c35b53aa2fc373253cc47d704e0f476ad8b384e6"
+    },
+    {
+      "file": "d38796dc-bbb0-4d76-b8c1-011da2a4e841.json",
+      "sha256": "4286147ca02e00c864cd138cf7f6e300455ba521337abdd906784cffbea43b63"
+    },
+    {
+      "file": "d8150252-5639-42e1-9872-bbc34a0c3342.json",
+      "sha256": "f30a8ed927f7f1bf142238da13190321d27b3756e75f074cf24028a262fb21a0"
+    },
+    {
+      "file": "e118ef5d-0217-4359-a9b2-85837a5a1255.json",
+      "sha256": "1146db6bfc3514b800798391dcf7aebbf487e132846ad381d2ea8e26ea4e0e1f"
+    },
+    {
+      "file": "e8de88e7-8f2f-41e2-af45-8976721ac621.json",
+      "sha256": "1aaddf153c5e45159f15b18fcae8e4a3b8acce9f8ac37c2e91d2eb4cc37c808f"
+    },
+    {
+      "file": "ea6a1ca7-4b81-4773-89bd-aec3558dae04.json",
+      "sha256": "bb4a3bc78490eff01b68cdc64512c717976a3a9fe74e232dacdda98d3f417a82"
+    },
+    {
+      "file": "ec3235d5-f2ea-4ced-b6c3-fccd954bf232.json",
+      "sha256": "57b15f65f92e03787f430c36f475c88dff2e3a797b20eeecfd13dfc8e0ddf4a0"
+    }
+  ],
+  "physicalRuntimeQualification": "separate-maintained-RUN-receipt"
+}

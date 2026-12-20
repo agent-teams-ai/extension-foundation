@@ -690,8 +690,8 @@ report executable actions as unavailable.
 Executable title authoring emits a separate `title-author-facing.tgz` containing
 public contract material, a harmless WAT starter, a thin generated CLI and the
 hash-bound finite TEST endpoint. It includes neither Host TypeScript sources nor
-the legacy runtime. The independently installed runtime retains its exact LMU
-0.4 cohort. The CLI is built against the actual candidate Core archive.
+the legacy runtime. The independently installed runtime retains the exact LMU cohort recorded in its
+endpoint facts. The CLI is built against the actual candidate Core archive.
 
 Tool output records author tool calls and fact bytes. Model context size and
 manual fixes are recorded by the independent trial operator. These deterministic

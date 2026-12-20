@@ -163,3 +163,7 @@ remain explicit open decisions. The consumer-owned adoption authority is
 [Central source-pinned research dossier](https://github.com/agent-teams-ai/engineering-research/blob/bac02d07ee3bce3a0b4b2efd318ce0510c9597e7/docs/competitors/competitor-watchlist.md#paradev-targeted-source-audit-2026-12-02) (PD-13/14/15). Study discoverable CLI/SDK/MCP/skill interfaces and provider adapters. Compare the existing extension installation, authorization, compatibility and executable-trust contracts; do not infer a trustworthy marketplace or hot-update mechanism from package examples.
 
 Reference only: inspected source and documented claims, no executed competitor benchmark or adoption. Reconcile current owner evidence, existing contracts and counterexamples before considering a change; no new implementation is authorized by this link.
+
+- [Point compatibility migration](architecture/point-compatibility-migration.md)
+
+- [Title rule TEST verification, 2026-12-20](research/title-rule-test-verification-2026-12-20.md)

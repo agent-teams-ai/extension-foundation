@@ -152,6 +152,51 @@ function inertInspectionNodes(program) {
       candidates.push({ member, call: node });
     }
   });
+  // Only the established inert copier's immutable local result supports a
+  // numeric literal read. The import cannot be shadowed, aliased or reassigned.
+  const snapshotImports = new Set();
+  for (const statement of program.body) {
+    if (statement.type !== "ImportDeclaration" || statement.source?.value !== "./inert-metadata.ts") continue;
+    for (const specifier of statement.specifiers ?? []) {
+      if (specifier.type === "ImportSpecifier" && specifier.imported?.name === "snapshotMetadata" && specifier.importKind !== "type") {
+        snapshotImports.add(specifier.local.name);
+      }
+    }
+  }
+  const unavailableSnapshots = new Set();
+  const snapshotDeclarations = new Map();
+  const shadowedSnapshotLocals = new Set();
+  walk(program, (node, parent) => {
+    if (node.type === "Identifier" && snapshotImports.has(node.name) &&
+        !(parent?.type === "ImportSpecifier" || parent?.type === "CallExpression" && parent.callee === node)) {
+      unavailableSnapshots.add(node.name);
+    }
+    if (["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"].includes(node.type)) {
+      for (const parameter of node.params ?? []) addPatternBindings(parameter, shadowedSnapshotLocals);
+    }
+    if (node.type === "CatchClause") addPatternBindings(node.param, shadowedSnapshotLocals);
+    if (node.type === "VariableDeclarator" && node.id?.type !== "Identifier") addPatternBindings(node.id, shadowedSnapshotLocals);
+    if (node.type === "VariableDeclarator" && node.id?.type === "Identifier") {
+      const declarations = snapshotDeclarations.get(node.id.name) ?? [];
+      declarations.push(node);
+      snapshotDeclarations.set(node.id.name, declarations);
+    }
+  });
+  const snapshots = new Set();
+  for (const [name, declarations] of snapshotDeclarations) {
+    const node = declarations[0];
+    if (declarations.length === 1 && !shadowedSnapshotLocals.has(name) && parents.get(node)?.kind === "const" && node.init?.type === "CallExpression" &&
+        node.init.callee?.type === "Identifier" && snapshotImports.has(node.init.callee.name) &&
+        !unavailableSnapshots.has(node.init.callee.name)) snapshots.add(name);
+  }
+  walk(program, (node, parent) => {
+    if (node.type !== "MemberExpression" || !node.computed || node.object?.type !== "Identifier" || !snapshots.has(node.object.name) ||
+        node.property?.type !== "Literal" || !Number.isSafeInteger(node.property.value) || node.property.value < 0) return;
+    // Mutations are not inert reads, even when the actual copier freezes data.
+    if ((parent?.type === "AssignmentExpression" && parent.left === node) || parent?.type === "UpdateExpression" ||
+        parent?.type === "UnaryExpression" && parent.operator === "delete") return;
+    candidates.push({ member: node, call: node });
+  });
   const unsafeResults = new Set();
   const resultBindings = new Map();
   for (const { member, call } of candidates) {
@@ -170,11 +215,49 @@ function inertInspectionNodes(program) {
       }
     }
   }
+  // Follow local value aliases conservatively, including TypeScript wrappers.
+  // Only explicit unknown-data locals may retain an inspected value. Other
+  // alias creation still refuses, and derived values cannot become code.
+  const retainedDataAliases = new Set();
+  let aliasesChanged = true;
+  while (aliasesChanged) {
+    aliasesChanged = false;
+    walk(program, (node) => {
+      if (node.type !== "Identifier" || !resultBindings.has(node.name)) return;
+      const position = inspectionResultPosition(node, parents);
+      const binding = assignedInspectionResult(position);
+      if (binding === undefined) return;
+      if (binding.type !== "Identifier" || binding.typeAnnotation?.typeAnnotation?.type !== "TSUnknownKeyword") {
+        for (const member of resultBindings.get(node.name)) unsafeResults.add(member);
+        return;
+      }
+      retainedDataAliases.add(binding.name);
+      const members = resultBindings.get(binding.name) ?? new Set();
+      for (const member of resultBindings.get(node.name)) {
+        if (!members.has(member)) { members.add(member); aliasesChanged = true; }
+      }
+      resultBindings.set(binding.name, members);
+    });
+  }
+  const dataPredicates = new Set();
+  for (const statement of program.body) {
+    if (statement.type !== "ImportDeclaration" || statement.source?.value !== "./identity.ts") continue;
+    for (const specifier of statement.specifiers ?? []) {
+      if (specifier.type === "ImportSpecifier" && ["validId", "validRevision"].includes(specifier.imported?.name)) {
+        dataPredicates.add(specifier.local.name);
+      }
+    }
+  }
+  walk(program, (node, parent) => {
+    if (node.type === "Identifier" && dataPredicates.has(node.name) &&
+        !(parent?.type === "ImportSpecifier" || parent?.type === "CallExpression" && parent.callee === node)) dataPredicates.delete(node.name);
+  });
   walk(program, (node) => {
     if (node.type !== "Identifier" || !resultBindings.has(node.name)) return;
     const position = inspectionResultPosition(node, parents);
-    // Reject alias creation itself rather than implementing a data-flow engine.
-    if (invokedInspectionResult(position) || assignedInspectionResult(position) !== undefined) {
+    const callbackEscape = retainedDataAliases.has(node.name) && position.parent?.type === "CallExpression" && position.parent.arguments.includes(position.node) &&
+      !(position.parent.callee?.type === "Identifier" && dataPredicates.has(position.parent.callee.name));
+    if (invokedInspectionResult(position) || callbackEscape) {
       for (const member of resultBindings.get(node.name)) unsafeResults.add(member);
     }
   });
@@ -185,6 +268,18 @@ function inertInspectionNodes(program) {
       permitted.add(member.object);
     }
   }
+  walk(program, (node, parent) => {
+    // Comparing the captured prototype to the unmodified intrinsic is inert;
+    // exposing or dispatching through Object.prototype stays forbidden.
+    if (node.type !== "MemberExpression" || node.computed || node.object?.name !== "Object" ||
+        node.property?.name !== "prototype" || unavailableGlobals.has("Object") ||
+        parent?.type !== "BinaryExpression" || !["===", "!=="].includes(parent.operator)) return;
+    const other = parent.left === node ? parent.right : parent.left;
+    const origins = other?.type === "Identifier" ? resultBindings.get(other.name) : undefined;
+    if (origins?.size > 0 && [...origins].every(member => member.property.name === "getPrototypeOf" && permitted.has(member))) {
+      permitted.add(node);
+    }
+  });
   return permitted;
 }
 
@@ -1117,7 +1212,7 @@ export function analyzeSource(filename, source) {
         errors.add(label);
       }
     }
-    if (node.computed === true) {
+    if (node.computed === true && !inertInspections.has(node)) {
       errors.add(COMPUTED_RUNTIME_PROPERTY_ACCESS);
     }
   });

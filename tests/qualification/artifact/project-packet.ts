@@ -5,7 +5,9 @@ import { dirname, join, sep } from "node:path";
 import { execPath } from "node:process";
 import { contractName } from "./author-project.ts";
 import { runFile } from "./native-tools.ts";
-import { projectLmuVersion, type ProjectKitEvidence } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
+import { projectKitProfile, projectLmuVersion, type ProjectKitEvidence } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
+
+import { titleKitProfile, titleLmuVersion } from "../../fixtures/packaged-artifact/title-kit-profile.ts";
 
 const runtimeNames = [contractName, "@extension-foundation/core", "@extension-foundation/node-artifact",
   "@extension-foundation/artifact-planner", "@get-modular/core", "@get-modular/assembly", "@get-modular/effect", "effect", "live-module-updates"] as const;
@@ -16,12 +18,13 @@ export interface ProjectKit {
 }
 
 /** Normal project compiler: all library declarations resolve inside this installation. */
-export async function checkInstalledProject(directory: string) {
+export async function checkInstalledProject(directory: string, profile: ProjectKitEvidence["profile"] = projectKitProfile) {
   const compiler = join(directory, "node_modules/typescript/bin/tsc");
   const installed = join(directory, "node_modules") + sep;
   assert.ok((await realpath(compiler)).startsWith(installed));
   const lmu = JSON.parse(await readFile(join(directory, "node_modules/live-module-updates/package.json"), "utf8")) as { version: string };
-  assert.equal(lmu.version, projectLmuVersion);
+  assert.ok(profile === projectKitProfile || profile === titleKitProfile);
+  assert.equal(lmu.version, profile === titleKitProfile ? titleLmuVersion : projectLmuVersion);
   const result = await runFile(execPath, [compiler, "--project", "tsconfig.json", "--listFiles", "--pretty", "false"],
     { cwd: directory, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
   const files = result.stdout.trim().split(/\r?\n/u);
@@ -29,7 +32,11 @@ export async function checkInstalledProject(directory: string) {
   for (const name of runtimeNames) assert.ok(files.some(file => file.startsWith(installed) &&
     file.includes(name.replaceAll("/", sep)) && file.endsWith(".d.ts")), "Missing installed declaration: " + name);
   const lock = await readFile(join(directory, "pnpm-lock.yaml"), "utf8");
-  for (const forbidden of ["review-authoring-host", "candidate-admission", "@mikro-orm/core", "@mikro-orm/postgresql", "@get-modular/resources"])
+  const manifest = JSON.parse(await readFile(join(directory, "package.json"), "utf8")) as { devDependencies?: Readonly<Record<string, string>> };
+  const titleConformance = profile === titleKitProfile && manifest.devDependencies?.["@get-modular/conformance"] === "0.5.3" &&
+    manifest.devDependencies?.["@get-modular/resources"] === "0.2.3";
+  for (const forbidden of ["review-authoring-host", "candidate-admission", "@mikro-orm/core", "@mikro-orm/postgresql",
+    ...(titleConformance ? [] : ["@get-modular/resources"])])
     assert.ok(!lock.includes(forbidden + "@") && !lock.includes("  '" + forbidden + "@"), "Unexpected selected dependency: " + forbidden);
   return files;
 }

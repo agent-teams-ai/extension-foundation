@@ -185,7 +185,7 @@ function isAuthorInput(value: unknown): value is { readonly id: string; readonly
 function isRuntimeFacts(value: unknown): value is TitleExecutableBridgeFacts {
   const sha = (entry: unknown) => typeof entry === "string" && /^sha256:[a-f0-9]{64}$/u.test(entry);
   return object(value) && value.profile === "title-rule-test-coordinator-v1" && typeof value.lmuVersion === "string" &&
-    /^0\.4\.\d+$/u.test(value.lmuVersion) && sha(value.projectKitDigest) && sha(value.imageId) && sha(value.adapterDigest) && sha(value.moduleDigest);
+    (value.lmuVersion === "0.4.0" || value.lmuVersion === "0.5.0") && sha(value.projectKitDigest) && sha(value.imageId) && sha(value.adapterDigest) && sha(value.moduleDigest);
 }
 function isTitleResult(value: unknown): value is TitleAuthoringResult {
   if (!object(value) || typeof value.status !== "string" || !["prepared", "previewed", "tried", "updated", "refused"].includes(value.status) ||

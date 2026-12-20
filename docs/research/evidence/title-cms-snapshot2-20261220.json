@@ -1,0 +1,217 @@
+{
+  "head": "a6be88304441131ad73fe8363c3a72dc90a323ab",
+  "untracked": [
+    {
+      "path": ".changeset/exact-point-compatibility.md",
+      "sha256": "30b715c9d9a813a615e093f4a2b894940c74aae66ddbe7f2fb0495136d90771c",
+      "bytes": 1373
+    },
+    {
+      "path": "architecture/title-test-consumer-profile.json",
+      "sha256": "2f9b9eabc77d7fbc9eaa93e1474958c6634034d90797a40822611b8421801fb4",
+      "bytes": 1382
+    },
+    {
+      "path": "docs/architecture/point-compatibility-migration.md",
+      "sha256": "91ba37f20df9e866cfb8ace41a4f9224654eb31cad96ef396e24eb38e9bdc04b",
+      "bytes": 8487
+    },
+    {
+      "path": "docs/decisions/0021-release-bound-point-compatibility-and-core-api-migration.md",
+      "sha256": "d92e9ddc35c536956d595ec6b25581c148dbc015a3523af524aeaa24686e2682",
+      "bytes": 9391
+    },
+    {
+      "path": "docs/decisions/0022-complete-point-binding-and-author-snapshot-semantics.md",
+      "sha256": "e9728ba004a35ef4dbe473ce11f9f36f1ded9fb08e6c3eb5286ab0ba2ac6d623",
+      "bytes": 8598
+    },
+    {
+      "path": "docs/research/evidence/cms-review-20261220.tar.gz",
+      "sha256": "5f2386303fb5487b62a706481d9db3d43bb8ad51f49e202288e5746d0d13958a",
+      "bytes": 37024
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-composition.ts",
+      "sha256": "4f3a83c2f5517cd89a440cb44ce4b916d4f773efeae77c6a3cb292866384c4a4",
+      "bytes": 5769
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-consumer.ts",
+      "sha256": "370ede4c49ad24413bcf26926a2ec22e7f7d3ab07c859770375a46f1047b7cc1",
+      "bytes": 7699
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-contract.ts",
+      "sha256": "fcf020568207651e588f8cb128677c514433804a60708870f3063572bc228289",
+      "bytes": 79
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-wasm-composition.ts",
+      "sha256": "60b6006cb4faa8d13afc57823a66980e9510a5514f3e0635aab76ae8ff8fa884",
+      "bytes": 14809
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-wasm-conformance.ts",
+      "sha256": "a6404337296423d9bdf8bf4d489a17f24a32d6b61c1f50d9996cfcf5340bff4d",
+      "bytes": 5328
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-wasm-consumer.ts",
+      "sha256": "f44dad7aed16066a2b5a680d9d70657411eede1dab5ec3eddb854ffef1cd2f93",
+      "bytes": 15761
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-wasm-source.ts",
+      "sha256": "5c7d42c446f90612d08b6b40a7e579eebad4c856148a370c207ec4e7b795271e",
+      "bytes": 82
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/title-authoring-driver.ts",
+      "sha256": "5216dc1187f65507b3340d09d1a165431d3e7d6e00cd3616a96a4b7251bd7e0f",
+      "bytes": 10791
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/title-chain-consumer.ts",
+      "sha256": "082817ba0eb969681bb2575537853f50641d0b48613f86caff9e0fb6612440fd",
+      "bytes": 12268
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/title-cms.test.ts",
+      "sha256": "0d9cb61405fc788bb058aa7930433ab54e07d4207842cdff0997dea61193b6af",
+      "bytes": 708
+    },
+    {
+      "path": "fixtures/composed-review-consumer/title-authoring-session.ts",
+      "sha256": "0aa46eeb9c51655cba3b4b5a2cbe60cb8207b6c29999b6ae2e218bb2185e1e24",
+      "bytes": 11110
+    },
+    {
+      "path": "fixtures/composed-review-consumer/title-host-journey.ts",
+      "sha256": "a2cf0e97927702533bd5a41eb730c3ace6104f3719fe845fbfaeefc75bc79d66",
+      "bytes": 9811
+    },
+    {
+      "path": "fixtures/composed-review-consumer/title-host-lifecycle.ts",
+      "sha256": "debb7cffffa289fc461e2a6e1b3f18808d73f5f85cf205c23502a5cebc6098d6",
+      "bytes": 11557
+    },
+    {
+      "path": "fixtures/composed-review-consumer/title-host.ts",
+      "sha256": "55c2dd7678aeed86f0feb4d40fe044b42382f2e97095d9da1ebf0b6f7e69d5c6",
+      "bytes": 7956
+    },
+    {
+      "path": "fixtures/composed-review-consumer/title-panel.ts",
+      "sha256": "f74b3c368b4bf87050b2c09b23bfb10967343902899d19a1c3b3aa9bb93d2695",
+      "bytes": 7536
+    },
+    {
+      "path": "fixtures/pubgrub-wasm-spike/ts/title-panel-driver.ts",
+      "sha256": "956b7c3b62428b350451f74ea50c01ec699935b0896173be163b2c5ded78bdc3",
+      "bytes": 7106
+    },
+    {
+      "path": "packages/node-artifact/qualification/captured-assets.qualification.ts",
+      "sha256": "2f1bacfb55dce5719cf6173db3e55ce24ab0edfc94887008677ce860c7d432e6",
+      "bytes": 2726
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/candidate-envelope-contract.ts",
+      "sha256": "125f1ab2b4e7932dd5c038c26ce00d05d9788759c31affa5bdd1aac69319ffc9",
+      "bytes": 235
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-authoring-session.ts",
+      "sha256": "863f2157fb99b3f83ee595a50181ff50b340761bbb132031a50fcdff8d5a43b1",
+      "bytes": 1170
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-chain-inputs.ts",
+      "sha256": "4e740e18ed275c8b7c337e9e6a4e5f029f3fe6d70120dfb649de62239e8f9fa0",
+      "bytes": 990
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-rule-contract.ts",
+      "sha256": "1fb9c89120f0bc7382e5cfb9140a16fe7a06bdbfa060bfcfc3b6a6b8df44b583",
+      "bytes": 2103
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-rule-wasm-source.ts",
+      "sha256": "0ad9019c869766e03d6bc61a71129e651a621660769bd4b3363d9309092643b2",
+      "bytes": 5132
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-test-runtime-adapter.ts",
+      "sha256": "7c5f6d7a0af849e300c97d029803c9f7a311e15973d63f7ea7ae84314b3804a5",
+      "bytes": 12858
+    },
+    {
+      "path": "tests/fixtures/packaged-core/PUBLISHED-CORE.md",
+      "sha256": "2086e0538719cc64dd6dc967f7612861908fc707b700ebbeeb6553fb356f617c",
+      "bytes": 788
+    },
+    {
+      "path": "tests/fixtures/packaged-core/core-0.1.0.tgz",
+      "sha256": "de82b924a1ef6fb5909023d556adc1d10c79132c3744b801a38e7a4c7f5be815",
+      "bytes": 20867
+    },
+    {
+      "path": "tests/qualification/artifact/chain-publication.ts",
+      "sha256": "f79e40fcb2add9323b5fd179d6490a915ea4fbc6fa7688726f55c9a09279787c",
+      "bytes": 7782
+    },
+    {
+      "path": "tests/qualification/artifact/chain-qualification.ts",
+      "sha256": "b2467e7206d589daaa1f0b0b1e38d97f252820f914f5a88b771d6d5cea4124b8",
+      "bytes": 1769
+    },
+    {
+      "path": "tests/qualification/artifact/chain-wasm-qualification.ts",
+      "sha256": "bd9ea59d8ba956616ba0955fa8d68735edde4003ba6cab72c004730954269bd7",
+      "bytes": 4250
+    },
+    {
+      "path": "tests/qualification/artifact/title-authoring-qualification.ts",
+      "sha256": "862635f0558e60c0f54c3a92602d79335b462dad253f362f8abb64806b52851f",
+      "bytes": 10588
+    },
+    {
+      "path": "tests/qualification/candidate-envelope-contract.ts",
+      "sha256": "8767cd77d4d772f20cbefbfb3bc2b34f54d6df2a525a9ddee8a403a1cee0a9b9",
+      "bytes": 223
+    },
+    {
+      "path": "tests/qualification/candidate-envelope-semantics.test.ts",
+      "sha256": "dc5f6430eb973ef8a878a60e87636563c65dd5a9e24b95fa71f14d5dd8a8f601",
+      "bytes": 7919
+    },
+    {
+      "path": "tests/qualification/candidate-envelope.test.ts",
+      "sha256": "fae11f0fcad6551e6efce7f12120ced33a8aa98a5f019b617a6a1c4e139527fe",
+      "bytes": 13380
+    },
+    {
+      "path": "tests/qualification/candidate-envelope.ts",
+      "sha256": "49dda99452159f996f1d8ceebd2406db920c43f0f5077da2338a3d33c177a581",
+      "bytes": 2438
+    },
+    {
+      "path": "tsconfig.title-cms.json",
+      "sha256": "0eb8ccf4d142bf172b935d251fb7e3328fa61773ba0dd624a3b581db34818b99",
+      "bytes": 522
+    }
+  ],
+  "ef-plugin-join-working2-20261220.patch": {
+    "sha256": "bfa1ec6642d14b411ebf4b7b53facd2c9048457d60ca0155f102989a1c1c6ca4",
+    "bytes": 192724
+  },
+  "ef-plugin-join-update2-20261220.bundle": {
+    "sha256": "9dc34e620a964a7edfbec66705e3a548d9e413bfcdccea694931ce6826678803",
+    "bytes": 13724
+  },
+  "ef-plugin-join-untracked2-20261220.tar.gz": {
+    "sha256": "cc9a1754d1002fac447eae702b02431a9b45242dceeeb510161fa337f723b540",
+    "bytes": 123087
+  }
+}

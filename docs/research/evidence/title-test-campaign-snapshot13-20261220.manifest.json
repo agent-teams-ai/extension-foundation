@@ -1,0 +1,337 @@
+{
+  "head": "1ddb5d1b4808fef462b8efaa8f512f42092102ce",
+  "untracked": [
+    {
+      "path": ".changeset/exact-point-compatibility.md",
+      "sha256": "30b715c9d9a813a615e093f4a2b894940c74aae66ddbe7f2fb0495136d90771c"
+    },
+    {
+      "path": "architecture/title-test-consumer-profile.json",
+      "sha256": "2f9b9eabc77d7fbc9eaa93e1474958c6634034d90797a40822611b8421801fb4"
+    },
+    {
+      "path": "docs/architecture/point-compatibility-migration.md",
+      "sha256": "91ba37f20df9e866cfb8ace41a4f9224654eb31cad96ef396e24eb38e9bdc04b"
+    },
+    {
+      "path": "docs/decisions/0021-release-bound-point-compatibility-and-core-api-migration.md",
+      "sha256": "d92e9ddc35c536956d595ec6b25581c148dbc015a3523af524aeaa24686e2682"
+    },
+    {
+      "path": "docs/decisions/0022-complete-point-binding-and-author-snapshot-semantics.md",
+      "sha256": "d4f66855fd242be344e3c20babfc9cc0539eac7ecb8749eaebbadb5442bf2ee0"
+    },
+    {
+      "path": "docs/decisions/0023-title-test-cohort-with-durable-recent-history.md",
+      "sha256": "ad1e3ac17ab073f22704c24b89c31adf0b8da0b834b5da74fe79b557d907e636"
+    },
+    {
+      "path": "docs/research/evidence/adr23-local-correction-20261220.json",
+      "sha256": "687d6a5005aab6bd514a80495ceda8b1cf68dfcf5397469129a44663e64fa7f5"
+    },
+    {
+      "path": "docs/research/evidence/adr23-premature-local-baseline-20261220.json",
+      "sha256": "0c2f7f4f165686c484cc00c575329861dba911915f09e8faeb9cb270cce82976"
+    },
+    {
+      "path": "docs/research/evidence/adr23-premature-local-candidate-20261220.md.txt",
+      "sha256": "4cf892e6f7cbc6d35846aa206c646088411018017647c21d18e0081f6696cd0d"
+    },
+    {
+      "path": "docs/research/evidence/cms-review-20261220.tar.gz",
+      "sha256": "5f2386303fb5487b62a706481d9db3d43bb8ad51f49e202288e5746d0d13958a"
+    },
+    {
+      "path": "docs/research/evidence/title-cms-snapshot2-20261220.json",
+      "sha256": "12d0918097abe76a678b560d306459ad5315670fcf9a2bd003f762ca9adeb96f"
+    },
+    {
+      "path": "docs/research/evidence/title-cms-snapshot2-20261220.txt",
+      "sha256": "a13fe3c4272ceb62efaac0e0b44e27961f1c5246938f2d96acd567841e39aefa"
+    },
+    {
+      "path": "docs/research/evidence/title-native-chain-snapshot11-20261220.census.json",
+      "sha256": "5259608c83bdf603ffc930f62da988175f2d624c8c2682496ddf7a70755ab6b4"
+    },
+    {
+      "path": "docs/research/evidence/title-native-chain-snapshot11-20261220.manifest.json",
+      "sha256": "9d1ad30b9c24a83a35d5612283d32406c0f930ec05b7068b6be31a7d7d8e0490"
+    },
+    {
+      "path": "docs/research/evidence/title-native-chain-snapshot11-20261220.receipt.json",
+      "sha256": "bf8769c8c913fef988d0e4abf298388ad9505c5e82f26cc54b00eca71aa02318"
+    },
+    {
+      "path": "docs/research/evidence/title-runtime-historical-20261220.tar.gz",
+      "sha256": "3992b792e4552f601fc67e62d20aadb35c49c5fe005df85e227e08e98e60dc5f"
+    },
+    {
+      "path": "docs/research/evidence/title-runtime-maintained-20261220.receipt.json",
+      "sha256": "e19b2fad98b236438cdd75f401dfe5e24add35bcaea67f71acd7963a04b16aff"
+    },
+    {
+      "path": "docs/research/evidence/title-scale-bounds-20261220.receipt.json",
+      "sha256": "297952adb52d1f123b1b1954b2e960011a9623bba00a52c62c139006173fd8e2"
+    },
+    {
+      "path": "docs/research/evidence/title-scale-bounds-20261220.tar.gz",
+      "sha256": "e7a8ee9f9c626c9f65b709e710b36672ba68359166af97125eb8a19e04143b39"
+    },
+    {
+      "path": "docs/research/title-rule-test-verification-2026-12-20.md",
+      "sha256": "5cc67342ae28b07d903a7c342311f5e8314c2dc00e8dc2119b1bb285ec36f0ac"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-composition.ts",
+      "sha256": "4f3a83c2f5517cd89a440cb44ce4b916d4f773efeae77c6a3cb292866384c4a4"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-consumer.ts",
+      "sha256": "370ede4c49ad24413bcf26926a2ec22e7f7d3ab07c859770375a46f1047b7cc1"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-contract.ts",
+      "sha256": "fcf020568207651e588f8cb128677c514433804a60708870f3063572bc228289"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-wasm-composition.ts",
+      "sha256": "60b6006cb4faa8d13afc57823a66980e9510a5514f3e0635aab76ae8ff8fa884"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-wasm-conformance.ts",
+      "sha256": "a6404337296423d9bdf8bf4d489a17f24a32d6b61c1f50d9996cfcf5340bff4d"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-wasm-consumer.ts",
+      "sha256": "f44dad7aed16066a2b5a680d9d70657411eede1dab5ec3eddb854ffef1cd2f93"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/chain-wasm-source.ts",
+      "sha256": "5c7d42c446f90612d08b6b40a7e579eebad4c856148a370c207ec4e7b795271e"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/personal-title-policy-controls.ts",
+      "sha256": "4e68255758836493212e42b26a28e75782df1d24461a267a364902cef59d0a42"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/personal-title-policy.ts",
+      "sha256": "827e431199a869a2a4907004d6e4bb549e2173700b857e61832cd009b42577cb"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/project-cleanup-controls.ts",
+      "sha256": "03d7080842e871a092031d75329013aef2f5d6eebbb953125911f9200d414def"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/title-authoring-driver.ts",
+      "sha256": "fbdc65b91a27e3379335ca1f317c3bee90f9361317c51c1778e39fe7d5a0e69a"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/title-chain-consumer.ts",
+      "sha256": "44b7770806179fd3c2a14dde0a83087d5a62226e47ae7e8017588bc126fc742e"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/title-cms.test.ts",
+      "sha256": "0d9cb61405fc788bb058aa7930433ab54e07d4207842cdff0997dea61193b6af"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/qualification/title-history.ts",
+      "sha256": "9bf222f2143c87c77b188ded1cbb2b6f46b675993260c0a08760a82bf27b6a24"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/title-authoring-session.ts",
+      "sha256": "ce8976817280f20e5edc40ad6763ff15318da5bc1a40791d7b885925ca6f1f0d"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/title-host-journey.ts",
+      "sha256": "16dfc26885b707d6a4e01c397aa89573c6edf813d79281daaaa33e9efaed2ca0"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/title-host-lifecycle.ts",
+      "sha256": "993e55860bd448fd3ab0b4144879e20f1d1e95bbc4c8a9d1af29af2dc20a228c"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/title-host.ts",
+      "sha256": "db4fe47b5385c695bb834bf67cc86ed7d2b1df2338edc6c5cbfbf4b283b04e3e"
+    },
+    {
+      "path": "fixtures/composed-review-consumer/title-panel.ts",
+      "sha256": "22bb44fd3803f1ebb05a88c66fb672258297f17ee442030824cffbdfb559bfb7"
+    },
+    {
+      "path": "fixtures/extism-title-profile/Cargo.lock",
+      "sha256": "6b034c5e4f809fd1ddb16550bcc0f4c812decd389cd9e48d8640cb3efd185ce6"
+    },
+    {
+      "path": "fixtures/extism-title-profile/Cargo.toml",
+      "sha256": "5192619ac46ea285bfaaa7d8b2c1212d236ffb8acf480a854b7901dbb084c888"
+    },
+    {
+      "path": "fixtures/extism-title-profile/Dockerfile",
+      "sha256": "d8799cae8e292239ce7aa42fbbd91b85903c638dd3b2e3c5b401106193c7c392"
+    },
+    {
+      "path": "fixtures/extism-title-profile/README.md",
+      "sha256": "56f886f4d5cdda0fc6e9e7493d0562f6c1fb97fd9d662b32428edad8ba7279df"
+    },
+    {
+      "path": "fixtures/extism-title-profile/profile.ts",
+      "sha256": "064add8847feddd8f779af316fe9058c95bc345d2641b785795f58cee26876ac"
+    },
+    {
+      "path": "fixtures/extism-title-profile/rust-toolchain.toml",
+      "sha256": "847b358f128bf496ae63443b2796365395ba70cc5344fd4d8fed653d6fcb813c"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/bin/ef-title-compile.rs",
+      "sha256": "0d71d66b3f50e985514a45df22c4391dca2e0b95fc296bd6ef4c3809f67aae98"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/bin/ef-title-worker.rs",
+      "sha256": "b2c56257ccc4cb6610422a87bb0a76a5f078e4461a954d3a08ae3d02b4a5693b"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/lib.rs",
+      "sha256": "afecdd6ab4e09eaee510d58917436f217efc6e2f3acc8a58552f5fc631d680c9"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/preflight.rs",
+      "sha256": "9b0fd7b47acce067939fe841222382d470c4da7e970f8bb4d9b9448b8d287972"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/protocol.rs",
+      "sha256": "b35e8ce77ebf6819ace5aca1310848bad64dfa41a87c0b11394a2f4346e158e5"
+    },
+    {
+      "path": "fixtures/extism-title-profile/src/runtime.rs",
+      "sha256": "877a744437b382c6e0916864139986864cc43b124e53edd6674ad285df9dc22c"
+    },
+    {
+      "path": "packages/node-artifact/qualification/captured-assets.qualification.ts",
+      "sha256": "2f1bacfb55dce5719cf6173db3e55ce24ab0edfc94887008677ce860c7d432e6"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/candidate-envelope-contract.ts",
+      "sha256": "125f1ab2b4e7932dd5c038c26ce00d05d9788759c31affa5bdd1aac69319ffc9"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-authoring-session.ts",
+      "sha256": "4fb0a12025130146262f4e1c715bd01b9b16feb69ad6595d3b77692a3c488cd4"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-chain-inputs.ts",
+      "sha256": "9728a5b792300a75adf5fdb5f686cf72d93a33f23334db26fe5397b79792ce27"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-host-policy.ts",
+      "sha256": "e8e186662c88ebf82a03d868eeacb672e363196865626b699d7f17d058edc0c5"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-kit-profile.ts",
+      "sha256": "39446651e3271881fe43e65b1b8d0fb14dab966288a89a8c66471ba8b29328fb"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-rule-contract.ts",
+      "sha256": "1fb9c89120f0bc7382e5cfb9140a16fe7a06bdbfa060bfcfc3b6a6b8df44b583"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-rule-wasm-source.ts",
+      "sha256": "0ad9019c869766e03d6bc61a71129e651a621660769bd4b3363d9309092643b2"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/title-test-runtime-adapter.ts",
+      "sha256": "7c5f6d7a0af849e300c97d029803c9f7a311e15973d63f7ea7ae84314b3804a5"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/vendor/live-module-updates-0.5.0.tgz",
+      "sha256": "d871f414d3ea140a7066a918b9e7f0cae469362ffde96a7a672ad624dda024ad"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/vendor/lmu-title-postgres-peer-lock.json",
+      "sha256": "88b1753cbc6be0a8591824ed7ab05a036b76a52a5cef3fa49989288cc8b5c859"
+    },
+    {
+      "path": "tests/fixtures/packaged-artifact/vendor/lmu-title-provenance.json",
+      "sha256": "7df59d8126cd3a8d7e2f0e6e23e374076e09c91927cdf59020da6843a9026fa4"
+    },
+    {
+      "path": "tests/fixtures/packaged-core/PUBLISHED-CORE.md",
+      "sha256": "2086e0538719cc64dd6dc967f7612861908fc707b700ebbeeb6553fb356f617c"
+    },
+    {
+      "path": "tests/fixtures/packaged-core/core-0.1.0.tgz",
+      "sha256": "de82b924a1ef6fb5909023d556adc1d10c79132c3744b801a38e7a4c7f5be815"
+    },
+    {
+      "path": "tests/qualification/artifact/chain-publication.ts",
+      "sha256": "63ee90efa3cf48edb1cc7864def6c03cc54f490cfb2661476a1af7042e751a14"
+    },
+    {
+      "path": "tests/qualification/artifact/chain-qualification.ts",
+      "sha256": "b2467e7206d589daaa1f0b0b1e38d97f252820f914f5a88b771d6d5cea4124b8"
+    },
+    {
+      "path": "tests/qualification/artifact/chain-wasm-qualification.ts",
+      "sha256": "8798102d60e2f633419cc9b4c20fdb5c6bd3dd38ca1a422c548cc552f88d3ed6"
+    },
+    {
+      "path": "tests/qualification/artifact/title-authoring-qualification.ts",
+      "sha256": "1817db823458bf6ff61ad8e1ba499f1358462627e5c50d217c0870283be017f7"
+    },
+    {
+      "path": "tests/qualification/artifact/title-cold-author.ts",
+      "sha256": "c9b7472c4fa5b66107fe11f60cfa45dce9dc1b330c894747a01fdcf30e476b7e"
+    },
+    {
+      "path": "tests/qualification/artifact/title-history-qualification.ts",
+      "sha256": "0d05fdbcc2d00870174c8657187caa33eae5902eadde2d3cdac93b2f6f447229"
+    },
+    {
+      "path": "tests/qualification/artifact/title-kit-postgres.ts",
+      "sha256": "4e4690bae9b52d53c83e57f45e8f7f7ee6f8ecbd64197b239aaf333890016526"
+    },
+    {
+      "path": "tests/qualification/artifact/title-panel-driver.ts",
+      "sha256": "09107ce163a429b349608eeb138e72d57551c1b26b946263a0192b9ff5021c78"
+    },
+    {
+      "path": "tests/qualification/artifact/title-panel-qualification.ts",
+      "sha256": "eca2fe7e1b51a4cb6340b6cac09a7646e76dd1bcc5f643a1de496423dc9c2381"
+    },
+    {
+      "path": "tests/qualification/candidate-envelope-contract.ts",
+      "sha256": "8767cd77d4d772f20cbefbfb3bc2b34f54d6df2a525a9ddee8a403a1cee0a9b9"
+    },
+    {
+      "path": "tests/qualification/candidate-envelope-semantics.test.ts",
+      "sha256": "dc5f6430eb973ef8a878a60e87636563c65dd5a9e24b95fa71f14d5dd8a8f601"
+    },
+    {
+      "path": "tests/qualification/candidate-envelope.test.ts",
+      "sha256": "fae11f0fcad6551e6efce7f12120ced33a8aa98a5f019b617a6a1c4e139527fe"
+    },
+    {
+      "path": "tests/qualification/candidate-envelope.ts",
+      "sha256": "49dda99452159f996f1d8ceebd2406db920c43f0f5077da2338a3d33c177a581"
+    },
+    {
+      "path": "tests/qualification/title-runtime.ts",
+      "sha256": "efe3ceb2610f050e998f1f72f3023fdac2671802a381593619f626fd90f7bd3b"
+    },
+    {
+      "path": "tsconfig.title-cms.json",
+      "sha256": "0eb8ccf4d142bf172b935d251fb7e3328fa61773ba0dd624a3b581db34818b99"
+    }
+  ],
+  "ef-plugin-join-working13-20261220.patch": {
+    "sha256": "fdc0e0f2a1b5cec244b688c241100345ba622a69e32653449cad6cbf98027379",
+    "bytes": 324532
+  },
+  "ef-plugin-join-update13-20261220.bundle": {
+    "sha256": "482b122b4f1b75a85c8f9d6feeec82eb62e59d23db9df060d6329818cc83b948",
+    "bytes": 4438
+  },
+  "ef-plugin-join-untracked13-20261220.tar.gz": {
+    "sha256": "408ec39d2dc643653d53880388aaaeb20793bdc5fc914995b5881dc5de7e1f58",
+    "bytes": 601235
+  }
+}

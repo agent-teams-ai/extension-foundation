@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -76,6 +77,53 @@ const LEAVES = {
   "evidence:custody:test":
     "agent-teams-node-test --contract architecture/foundation/required-node-tests.json -- tests/evidence-custody.test.mjs",
 };
+
+export const TITLE_PROFILE_PATH = "architecture/title-test-consumer-profile.json";
+// The exact reviewed TEST slice is intentionally independent of production FMS adoption.
+const TITLE_PROFILE = {
+  "schemaVersion": 1,
+  "classification": "TEST-only",
+  "owner": "architecture",
+  "standard": {
+    "repository": "agent-teams-ai/get-modular",
+    "revision": "276c5d68330c85a8217bea8ed3b2565c5915d5cc",
+    "path": "docs/architecture/common-assembly.md",
+    "anchor": "consumer-module-standard",
+    "sha256": "c54d74ee921f892c0982c7551402e4dcc9b17b5ec10e0d8e5ea191b8756df7e3"
+  },
+  "evidence": {
+    "path": "docs/research/evidence/cms-review-20261220.tar.gz",
+    "sha256": "5f2386303fb5487b62a706481d9db3d43bb8ad51f49e202288e5746d0d13958a"
+  },
+  "profileDocument": "docs/architecture/feature-module-standard-profile.md",
+  "profiles": [
+    "test/wasm-title-external",
+    "test/wasm-title-with-builtin",
+    "test/wasm-title-builtin",
+    "test/provider-removal-required",
+    "test/provider-removal-optional-present",
+    "test/provider-removal-optional-absent",
+    "test/provider-removal-neighbor"
+  ],
+  "scope": {
+    "composition": "fixtures/composed-review-consumer/chain-wasm-composition.ts",
+    "conformance": "fixtures/composed-review-consumer/chain-wasm-conformance.ts",
+    "test": "fixtures/composed-review-consumer/qualification/title-cms.test.ts",
+    "providerRemovalComposition": "fixtures/composed-review-consumer/qualification/title-provider-removal-composition.ts",
+    "providerRemovalConformance": "fixtures/composed-review-consumer/qualification/title-provider-removal-conformance.ts",
+    "providerRemovalHost": "fixtures/composed-review-consumer/qualification/title-provider-removal.ts"
+  },
+  "layout": "flat-TEST-composition-and-test-mapping-no-production-exemption",
+  "runtimeQualification": "separate-native-artifact-packed-campaign",
+  "cohort": {
+    "@get-modular/core": "0.8.0",
+    "@get-modular/assembly": "0.8.0",
+    "@get-modular/conformance": "0.5.3",
+    "@get-modular/resources": "0.2.3"
+  },
+  "enforcement": "qualification:title-cms:check"
+};
+export const TITLE_CMS_COMMAND = "tsc --project tsconfig.title-cms.json && node --test .cache/title-cms/fixtures/composed-review-consumer/qualification/title-cms.test.js";
 
 const PACKAGES = [
   { id: "extension.core", role: "foundation-component", path: "packages/core", packageName: "@extension-foundation/core", features: ["contributions"] },
@@ -209,6 +257,43 @@ export function validateFeatureModuleProfile(input: ProfileInput): void {
   governedProduction(sourcePolicy);
 }
 
+interface TitleProfileInput {
+  readonly profile: unknown;
+  readonly manifest: unknown;
+  readonly sourcePolicy: unknown;
+  readonly evidenceSha256: string;
+  readonly workspace: unknown;
+}
+
+export function validateTitleTestProfile(input: TitleProfileInput): void {
+  requireEqual(input.profile, TITLE_PROFILE, "Title TEST profile pin/scope/evidence");
+  requireEqual(input.evidenceSha256, TITLE_PROFILE.evidence.sha256, "Title TEST evidence bytes");
+  const manifest = object(input.manifest, "Title manifest");
+  const scripts = object(manifest.scripts, "Title scripts");
+  requireEqual(scripts[TITLE_PROFILE.enforcement], TITLE_CMS_COMMAND, "Title TEST command");
+  for (const name of ["check", "check:fast"]) {
+    requireChain(scripts[name], [TITLE_PROFILE.enforcement], `Title ${name}`);
+  }
+  const development = object(manifest.devDependencies, "Title development cohort");
+  const catalog = object(object(input.workspace, "Title workspace").catalog, "Title catalog");
+  for (const [name, version] of Object.entries(TITLE_PROFILE.cohort)) {
+    requireEqual(development[name], "catalog:", `Title TEST cohort reference ${name}`);
+    requireEqual(catalog[name], version, `Title TEST cohort ${name}`);
+  }
+  const policy = object(input.sourcePolicy, "Title source policy");
+  const roots = list(policy.governedRoots, "Title governed roots");
+  const boundaries = list(policy.boundaries, "Title boundaries").map(value => object(value, "Title boundary"));
+  for (const path of Object.values(TITLE_PROFILE.scope)) {
+    requireCondition(roots.some(root => typeof root === "string" && (path === root || path.startsWith(`${root}/`))),
+      `${path} must remain covered by a Title governed root`);
+    const matches = boundaries.filter(boundary => list(boundary.roots, "Title roots")
+      .some(root => typeof root === "string" && (path === root || path.startsWith(`${root}/`))));
+    const match = matches.at(0);
+    requireCondition(matches.length === 1 && match !== undefined && match.dependencyMode === "development" &&
+      list(match.entrypoints, "Title entrypoints").includes(path), `${path} must remain a governed Title TEST entrypoint`);
+  }
+}
+
 export async function checkFeatureModuleProfile(root: string): Promise<void> {
   const read = (path: string) => readFile(join(root, path), "utf8");
   const [profile, manifest, catalog, document, index, navigation, sourcePolicy, workflow] =
@@ -232,14 +317,18 @@ export async function checkFeatureModuleProfile(root: string): Promise<void> {
     sourcePolicy: parseYaml(sourcePolicy),
     workflow: parseYaml(workflow),
   });
-  await Promise.all(AUTHORITIES.map(read));
+  const titleProfile = parseStrictJson(await read(TITLE_PROFILE_PATH));
+  const evidence = await readFile(join(root, TITLE_PROFILE.evidence.path));
+  validateTitleTestProfile({ profile: titleProfile, manifest: parseStrictJson(manifest), sourcePolicy: parseYaml(sourcePolicy),
+    evidenceSha256: createHash("sha256").update(evidence).digest("hex"), workspace: parseYaml(await read("pnpm-workspace.yaml")) });
+  await Promise.all([...AUTHORITIES, ...Object.values(TITLE_PROFILE.scope)].map(read));
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     await checkFeatureModuleProfile(fileURLToPath(new URL("../..", import.meta.url)));
     console.log(
-      "Feature Module Standard profile passed (five provisional packages; structural scope only).",
+      "Feature Module Standard profile passed (five provisional packages; scoped Title TEST CMS pins and command paths).",
     );
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

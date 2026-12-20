@@ -12,7 +12,9 @@ packages:
     nonTypeExports: []
     tsconfigPath: packages/core/tsconfig.json
     releasedBaselinePath: architecture/public-api/core.json
-    approvedBreakingChanges: []
+    approvedBreakingChanges:
+      - fingerprint: "sha256:c04627ad480fdb79b4fc6807eb1efd649446f0d7d36d108b7ddb6daf4f7ca27a"
+        decisionId: ADR-0022
   - packageName: "@extension-foundation/node-artifact"
     packageRoot: packages/node-artifact
     manifestPath: packages/node-artifact/package.json
@@ -22,7 +24,9 @@ packages:
     nonTypeExports: []
     tsconfigPath: packages/node-artifact/tsconfig.json
     releasedBaselinePath: architecture/public-api/node-artifact.json
-    approvedBreakingChanges: []
+    approvedBreakingChanges:
+      - fingerprint: "sha256:9c35dfa6e1f090b87511883fca3c2693d4a7073950316ae47a2cee8e1306b06f"
+        decisionId: ADR-0021
   - packageName: "@extension-foundation/catalog"
     packageRoot: packages/catalog
     manifestPath: packages/catalog/package.json
@@ -54,4 +58,6 @@ packages:
         kind: runtime
     tsconfigPath: packages/artifact-planner/tsconfig.json
     releasedBaselinePath: architecture/public-api/artifact-planner.json
-    approvedBreakingChanges: []
+    approvedBreakingChanges:
+      - fingerprint: "sha256:e8959e5885f1e20d5ab55f83c585116540b7502cc8b96e4e35abc06fc7bc71b0"
+        decisionId: ADR-0022

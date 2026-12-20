@@ -1,0 +1,11 @@
+{
+  "package": "live-module-updates",
+  "version": "0.5.0",
+  "registryTarball": "https://registry.npmjs.org/live-module-updates/-/live-module-updates-0.5.0.tgz",
+  "sha256": "d871f414d3ea140a7066a918b9e7f0cae469362ffde96a7a672ad624dda024ad",
+  "integrity": "sha512-E5DqDoSQ3Qddn990kpY8bva/skhj2mS10pT2MfEFTMrilXxXa70iSFGyHjkPhu2eksvoxmeKWOonQzC/ls/Gsw==",
+  "bytes": 55448,
+  "sourceCommit": "52f3f7f323575d3974137f156b23b34e5d63bfde",
+  "releaseRun": "https://github.com/agent-teams-ai/live-module-updates/actions/runs/49307751613/attempts/1",
+  "profile": "title-rule-integration-v1; TEST-only fresh schema-2 history; separate from default project 0.4"
+}

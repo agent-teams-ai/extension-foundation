@@ -13,6 +13,8 @@ import {
   PROFILE_DOCUMENT,
   PROFILE_PATH,
   validateFeatureModuleProfile,
+  validateTitleTestProfile,
+  TITLE_PROFILE_PATH,
 } from "../architecture/checks/feature-module-standard-profile.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -158,12 +160,63 @@ test("production scope cannot lose coverage or invert either pure policy", async
   });
 });
 
+test("Title TEST profile rejects stale pins, scope, evidence and no-op paths", async context => {
+  const title = { profile: JSON.parse(await read(TITLE_PROFILE_PATH)), manifest: structuredClone(input.manifest),
+    sourcePolicy: structuredClone(input.sourcePolicy), workspace: parseYaml(await read("pnpm-workspace.yaml")), evidenceSha256: "5f2386303fb5487b62a706481d9db3d43bb8ad51f49e202288e5746d0d13958a" };
+  validateTitleTestProfile(title);
+  const mutations: readonly (readonly [string, (value: typeof title) => void])[] = [
+    ["moving pin", value => { objectAt(value, "profile", "standard").revision = "main"; }],
+    ["old pin", value => { objectAt(value, "profile", "standard").revision = "2d0181928915e3f35de9a453d5548219a64a1ae6"; }],
+    ["scope", value => { objectAt(value, "profile", "scope").composition = "fixtures"; }],
+    ["C6 static profile removed", value => { arrayAt(value, "profile", "profiles").pop(); }],
+    ["C6 source scope removed", value => { delete objectAt(value, "profile", "scope").providerRemovalComposition; }],
+    ["layout", value => { object(value.profile).layout = "all-fixtures-adopted"; }],
+    ["evidence pin", value => { objectAt(value, "profile", "evidence").sha256 = "a".repeat(64); }],
+    ["evidence bytes", value => { value.evidenceSha256 = "a".repeat(64); }],
+    ["no-op leaf", value => { objectAt(value, "manifest", "scripts")["qualification:title-cms:check"] = "node -e ''"; }],
+    ["missing leaf", value => { delete objectAt(value, "manifest", "scripts")["qualification:title-cms:check"]; }],
+    ["removed full path", value => { objectAt(value, "manifest", "scripts").check = "pnpm architecture:check"; }],
+    ["removed fast path", value => { objectAt(value, "manifest", "scripts")["check:fast"] = "pnpm architecture:check:fast"; }],
+    ["cohort", value => { objectAt(value, "manifest", "devDependencies")["@get-modular/conformance"] = "latest"; }],
+    ["catalog cohort", value => { objectAt(value, "workspace", "catalog")["@get-modular/conformance"] = "0.1.0"; }],
+    ["source roots", value => { object(value.sourcePolicy).governedRoots = []; }],
+    ["source root prefix collision", value => {
+      object(value.sourcePolicy).governedRoots = ["fixtures/composed-review-consumer-other"];
+    }],
+    ["source boundary prefix collision", value => {
+      const boundary = arrayAt(value, "sourcePolicy", "boundaries").map(object)
+        .find(item => item.id === "repository.composed-review-consumer");
+      assert.ok(boundary);
+      boundary.roots = ["fixtures/composed-review-consumer-other"];
+    }],
+    ["source entrypoint", value => {
+      const path = "fixtures/composed-review-consumer/chain-wasm-conformance.ts";
+      const boundary = arrayAt(value, "sourcePolicy", "boundaries").map(object)
+        .find(item => arrayAt(item, "roots").some(root => typeof root === "string" && (path === root || path.startsWith(`${root}/`))));
+      assert.ok(boundary);
+      boundary.entrypoints = arrayAt(boundary, "entrypoints").filter(item => item !== path);
+    }],
+  ];
+  for (const [name, mutate] of mutations) await context.test(name, () => {
+    const candidate = structuredClone(title); mutate(candidate);
+    assert.throws(() => validateTitleTestProfile(candidate), /FMS profile:/u);
+  });
+});
+
 test("filesystem check fails closed for absent files and ambiguous JSON", async () => {
   const fixture = await mkdtemp(join(tmpdir(), "ext-fo-fms-"));
   try {
     await assert.rejects(checkFeatureModuleProfile(fixture), /ENOENT/u);
     const paths = [
       PROFILE_PATH,
+      TITLE_PROFILE_PATH,
+      "pnpm-workspace.yaml",
+      "fixtures/composed-review-consumer/chain-wasm-composition.ts",
+      "fixtures/composed-review-consumer/chain-wasm-conformance.ts",
+      "fixtures/composed-review-consumer/qualification/title-cms.test.ts",
+      "fixtures/composed-review-consumer/qualification/title-provider-removal-composition.ts",
+      "fixtures/composed-review-consumer/qualification/title-provider-removal-conformance.ts",
+      "fixtures/composed-review-consumer/qualification/title-provider-removal.ts",
       PROFILE_DOCUMENT,
       "package.json",
       "architecture/package-catalog.json",
@@ -177,6 +230,9 @@ test("filesystem check fails closed for absent files and ambiguous JSON", async 
       await mkdir(dirname(join(fixture, path)), { recursive: true });
       await writeFile(join(fixture, path), await read(path));
     }
+    const evidencePath = "docs/research/evidence/cms-review-20261220.tar.gz";
+    await mkdir(dirname(join(fixture, evidencePath)), { recursive: true });
+    await writeFile(join(fixture, evidencePath), await readFile(join(root, evidencePath)));
     await checkFeatureModuleProfile(fixture);
     await writeFile(join(fixture, PROFILE_PATH), '{"status":"pre-production","status":"active"}');
     await assert.rejects(checkFeatureModuleProfile(fixture), /DUPLICATE_JSON_KEY/u);

@@ -33,7 +33,7 @@ async function publishModule(registry: Registry, name: string, id: string, versi
   const manifest = JSON.stringify({ publisher: "publisher/fixture", id: manifestId, version, target,
     requires: dependencyRange === undefined ? [] : [{ id: "extension.d", range: dependencyRange }],
     host: [], peers: [], optional: [], provides: [],
-    extensions: id === "extension.d" ? [] : [{ point: "catalog/quote", revision: 1, operation: "add" }], permissions: [] });
+    pointOffers: [], pointRequirements: id === "extension.d" ? [] : [{ contributionId: "catalog/quote", owner: { kind: "host" }, point: "catalog/quote", revision: 1, operation: "add", dataContract: "catalog/quote-options", dataRevision: 1, optional: false }], permissions: [] });
   const published = await registry.publish(name, source, {
     "dev.extension-foundation.scope": scope, "dev.extension-foundation.contract": "catalog/diamond",
     "dev.extension-foundation.revision": "1", "dev.extension-foundation.loader": "catalog-diamond-v1",
@@ -241,7 +241,7 @@ export async function qualifyCatalogArtifact(
       assert.equal(result.status, "used");
       assert.equal(result.authorityId, source.authorityId);
       assert.equal(result.catalogDigest, sha256(publication.catalogBytes));
-      assert.equal(result.plannerPolicy, "extension.artifact-planning/v2");
+      assert.equal(result.plannerPolicy, "extension.artifact-planning/v3");
       assert.deepEqual(result.projection, { snapshot: sha256(publication.catalogBytes), window: selected.window.id,
         target: selected.window.target, complete: selected.window.complete,
         plugins: selected.window.plugins.map(query => query.extensionId), scope });

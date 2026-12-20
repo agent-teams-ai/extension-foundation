@@ -39,8 +39,9 @@ export async function captureWasm(input: WasmCaptureInputs) {
   const captures = [];
   for (const candidate of input.candidates) {
     const artifact = await wasm.verify(request(candidate.request));
-    assert.deepEqual(Object.keys(artifact).sort(), ["copyModule", "facts"]);
+    assert.deepEqual(Object.keys(artifact).sort(), ["copyModule", "facts", "readAsset"]);
     assert.equal(artifact.facts.executableProfile, "wasm-module-v1");
+    assert.equal(artifact.facts.captureProfile, "wasm-module-v1");
     assert.equal(artifact.facts.digest, candidate.request.digest);
     assert.equal(artifact.facts.target, candidate.request.expected.target);
     assert.equal(artifact.facts.scope, candidate.request.expected.scope);

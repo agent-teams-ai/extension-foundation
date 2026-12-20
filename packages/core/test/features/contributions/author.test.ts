@@ -1,7 +1,7 @@
 import { deepEqual, equal, throws } from "node:assert/strict";
 import test from "node:test";
 import { createPointContribution, matchPointContributions, type OwnerExtensionPoint,
-  type PointContributionFor } from "../../../src/index.ts";
+  type PointContributionFor } from "../../../src/features/contributions/index.ts";
 
 const text = { operation: "add", id: "review/text", revision: 1,
   validate: (value: unknown): value is { text: string } => typeof value === "object" &&

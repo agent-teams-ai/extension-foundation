@@ -47,7 +47,7 @@ export function createProjectAuthority(initial: ProjectAuthoritySelection, optio
     if (!Number.isSafeInteger(epoch + 1)) throw new Error("project-authority-epoch-exhausted");
     epoch++;
   };
-  const authority: UpdateAuthority = Object.freeze({
+  const authority = Object.freeze({
     read: () => ({ domainId: installation.domainId, head: { ...head }, basis: basis() }),
     publish: (input: PublicationRequest): PublicationResult => {
       const request = captureRequest(input);
@@ -77,7 +77,7 @@ export function createProjectAuthority(initial: ProjectAuthoritySelection, optio
       return receipt !== undefined && sameRequest(receipt.request, request)
         ? { status: "known" as const, receipt } : { status: "unknown" as const };
     },
-  });
+  }) satisfies UpdateAuthority;
   return Object.freeze({
     authority,
     desiredBasis: (): ProjectBasis => desired,
@@ -89,6 +89,8 @@ export function createProjectAuthority(initial: ProjectAuthoritySelection, optio
       }
       if (next.basisId !== desired.basisId) { advance(); desired = next; }
     },
+    /** Invalidate publication baselines without revoking the current generation's execution rights. */
+    invalidateBasis: () => { advance(); },
     setEnabled: (value: boolean) => { if (enabled !== value) { advance(); enabled = value; } },
     isCurrent: (basisId: string) => enabled && desired.basisId === basisId,
     isActiveCandidate: (candidate: CandidateDescription) => enabled && sameProjectCandidate(current, candidate),

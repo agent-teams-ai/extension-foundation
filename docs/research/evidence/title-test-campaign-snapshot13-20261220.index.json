@@ -1,0 +1,116 @@
+{
+  "profile": "TEST/title-evidence-whitelist-v1",
+  "archive": {
+    "file": "title-test-campaign-snapshot13-20261220.tar.gz",
+    "sha256": "d8a6faf829676e9d52614a858b1b2627e942d730d1020ba2e9bef3700cada161",
+    "members": 19
+  },
+  "sourceManifest": {
+    "file": "title-test-campaign-snapshot13-20261220.manifest.json",
+    "sha256": "390e030035029031ba7465870052825ea82714f2781048cc37a9d52c0df7f966"
+  },
+  "members": [
+    {
+      "path": "artifacts-snapshot13/authoring-kit-producer.json",
+      "bytes": 564,
+      "sha256": "49299c120440d00b9acf50c68058917e61a8cdfa5e3947ef2edc4496dc4379dc"
+    },
+    {
+      "path": "artifacts-snapshot13/candidate-author-journey.json",
+      "bytes": 645201,
+      "sha256": "807014634b8f4525eed46c9bd7fa22f16d24ef8cc0b5a7e80ef63a53e56edd22"
+    },
+    {
+      "path": "artifacts-snapshot13/isolated-title-journey.json",
+      "bytes": 448211,
+      "sha256": "e223cdfa806764a20751a066a305bcce9c9e87d1316eecef4dcbff6484c408a1"
+    },
+    {
+      "path": "artifacts-snapshot13/project-review-journey.json",
+      "bytes": 118648,
+      "sha256": "24f6dd0216b1ab38bc05621a64a72c9bb70e6248bfc30f463b08559fcd65126f"
+    },
+    {
+      "path": "artifacts-snapshot13/title-recent-history.json",
+      "bytes": 200250,
+      "sha256": "8a6f192ba3bac15318d34e8c57b25769c3748116cf1525c77198af8a31459d7d"
+    },
+    {
+      "path": "cold-author-independent-02/author/commands.jsonl",
+      "bytes": 2339,
+      "sha256": "f4662119d64854c6407c8a0e52f2ad77e158ada88ca776ae86469cc89bd4d43b"
+    },
+    {
+      "path": "cold-author-independent-02/author/declarations.json",
+      "bytes": 258,
+      "sha256": "a80a7ff30422ca2ebd18080f06b9b6ae6dd65b783cb7b53d7814d2dc651f4f2a"
+    },
+    {
+      "path": "cold-author-independent-02/author/measurements.json",
+      "bytes": 2082,
+      "sha256": "83d9b901325afe92436d09cf0f0e29f89efe039bee4d27047f25069ddc492713"
+    },
+    {
+      "path": "cold-author-independent-02/author/rule.wat",
+      "bytes": 2965,
+      "sha256": "3d9fff520f90ea4f2c75581c078f77e18e6b8b4f22d200f1b2e9cc41613bb2e6"
+    },
+    {
+      "path": "cold-author-independent-02/author/update.stdout",
+      "bytes": 835,
+      "sha256": "3ba869a1ae1bfd821165e772dff14642584f8f0ce917c3f3d80b06e291558a75"
+    },
+    {
+      "path": "cold-author-independent-02/evidence/cleanup.json",
+      "bytes": 8528,
+      "sha256": "fcaecdc2e0dad7ad062f2bcc29637e688e66f685ca4b4bd49b14cca0f063310d"
+    },
+    {
+      "path": "cold-author-independent-02/evidence/owner-approval.json",
+      "bytes": 318,
+      "sha256": "947f306ddd45ac4babf12af8a2376ca4b81712334c5d17009fe76c2e7ac5701b"
+    },
+    {
+      "path": "cold-author-independent-02/evidence/owner-observation-1.json",
+      "bytes": 1847,
+      "sha256": "398f827fb6513f80bd1ce509a900df15e8dae58b14918bfa6c5f72cdd3139878"
+    },
+    {
+      "path": "cold-author-independent-02/evidence/owner-observation-2.json",
+      "bytes": 2014,
+      "sha256": "d1be720f4adf8fd2e0172745f64a57375668faf3742213d974526713adbb9c0e"
+    },
+    {
+      "path": "cold-author-independent-02/evidence/owner-observation-3.json",
+      "bytes": 2038,
+      "sha256": "41db4d3d8f2ab425578cdd30f50036eb29ce71e678d512c68dabd5b020ea68c8"
+    },
+    {
+      "path": "cold-author-independent-02/evidence/owner-observation-4.json",
+      "bytes": 2003,
+      "sha256": "00e0d0e334c7ef9f71a59b7561bcde150dbe588f99d52ab738ce4f1892240813"
+    },
+    {
+      "path": "cold-author-independent-02/evidence/owner-observation-5.json",
+      "bytes": 2041,
+      "sha256": "e8bf6fc17c40849db94f915e604bf8fec93af0d88d616a2f03ed947ed3ddc190"
+    },
+    {
+      "path": "cold-author-independent-02/evidence/owner-observation-6.json",
+      "bytes": 2013,
+      "sha256": "f14ae53fee7fccc542fd1c1725687dfc60a64fea92bb3ff102e7b84d345f9b84"
+    },
+    {
+      "path": "cold-author-independent-02/evidence/ready.json",
+      "bytes": 684,
+      "sha256": "5b357b7f72f799c2ead6a29ac98e6ff07daf56a6d74c02bfddd19ede51c2744f"
+    }
+  ],
+  "excluded": [
+    "public bridge implementation",
+    "capability and private driver configuration",
+    "nonces and authorization values",
+    "raw author kit archive"
+  ],
+  "inspection": "All whitelisted JSON/JSONL parsed; no private-key/Bearer credential patterns or credential-bearing keys found. capabilityOmissions and modelTokens are non-secret report fields."
+}

@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { execPath } from "node:process";
 import type { NodeArtifactTools } from "@extension-foundation/node-artifact";
+import type { TitleAuthoringApprovalPreview } from "../../fixtures/packaged-artifact/title-authoring-session.ts";
 import type { SerializedTitleArtifact } from "../../fixtures/packaged-artifact/title-chain-inputs.ts";
 import { titleRulePoint, titleRuleBinding } from "../../fixtures/packaged-artifact/title-rule-contract.ts";
 import { thirdTitleWat } from "../../fixtures/packaged-artifact/title-rule-wasm-source.ts";
@@ -10,7 +11,7 @@ import type { createAuthoringKit } from "./authoring-kit.ts";
 import type { ProjectKit } from "./project-packet.ts";
 import type { QualifiedTitleRuntime } from "./chain-wasm-qualification.ts";
 import { packTitleContract, type publishWasmTitleChain } from "./chain-publication.ts";
-import { installTitleAuthoringDriver, openTitleAuthoringPublisher, startTitleAuthoringDriver } from "./title-authoring-qualification.ts";
+import { installTitleAuthoringDriver, openTitleAuthoringPublisher, startTitleAuthoringDriver, qualifyTitleAuthoringSnapshotRace, qualifyTitleAuthoringCancellation, qualifyTitleAuthoringBoundaryControls } from "./title-authoring-qualification.ts";
 import { qualifyTitlePanel } from "./title-panel-qualification.ts";
 import { runFile, sha256 } from "./native-tools.ts";
 import type { Pnpm } from "./author-project.ts";
@@ -45,11 +46,21 @@ export async function openTitleKitQualification(input: {
   const scope = heading.expected.scope;
   const revision = sha256(JSON.stringify({ profile: "TEST/title-authoring", scope, contractDigest,
     artifacts: titleTest.initial.map(artifact => artifact.digest) }));
+  const baselineModule = titleTest.runtime.modules.third;
+  assert.ok(baselineModule !== undefined);
+  let authoredModuleDigest: string | undefined;
+  let publication: Parameters<typeof qualifyTitleAuthoringSnapshotRace>[2]["publication"] | undefined;
   const installed = await installTitleAuthoringDriver(repository, titleTest.project.directory);
   const publisher = await openTitleAuthoringPublisher({ scope, snapshotRevision: () => revision, publish: async captured => {
     const next = await titleTest.replaceThird(captured.source, "1.2.0", captured.metadata);
+    assert.notEqual(next.moduleDigest, baselineModule.digest, "B must change executable bytes");
+    authoredModuleDigest = next.moduleDigest;
     assert.equal(next.artifact.trustedPublisher.keyDigest, titleTest.initial.find(value => value.trustedPublisher.id === "publisher/rule-test")?.trustedPublisher.keyDigest);
-    return titleTest.initial.map(artifact => artifact.trustedPublisher.id === "publisher/rule-test" ? next.artifact : artifact);
+    const artifacts = titleTest.initial.map(artifact => artifact.trustedPublisher.id === "publisher/rule-test" ? next.artifact : artifact);
+    publication = Object.freeze({ captured: Object.freeze({ ...captured }), artifacts: Object.freeze(artifacts.map(artifact =>
+      Object.freeze({ ...artifact, signatureBytes: Object.freeze([...artifact.signatureBytes]),
+        trustedPublisher: Object.freeze({ ...artifact.trustedPublisher }), expected: Object.freeze({ ...artifact.expected }) }))) });
+    return publication.artifacts;
   } });
   let driver: Awaited<ReturnType<typeof startTitleAuthoringDriver>>;
   try {
@@ -58,6 +69,7 @@ export async function openTitleKitQualification(input: {
       dockerPath: titleTest.runtime.dockerPath, dockerUseSudo: titleTest.runtime.dockerUseSudo,
       snapshotRevision: revision, publisher });
   } catch (cause) { await publisher.close(); throw cause; }
+  try {
   const starterPath = join(repository, "tests/fixtures/packaged-artifact/title-author-starter.wat");
   const titleAuthoring: TitleOptions = {
     contractArchive, snapshot: { profile: "title-rule-authoring-test-v1", scope, revision, source: "selected-release",
@@ -74,6 +86,8 @@ export async function openTitleKitQualification(input: {
   const close = () => closing ??= (async () => {
     let cleanup: Awaited<ReturnType<typeof driver.close>>;
     try { cleanup = await driver.close(); } finally { await publisher.close(); }
+    await writeFile(join(root, "title-kit-cleanup.json"), JSON.stringify(cleanup === undefined
+      ? { status: "not-observed", publisher: "closed" } : { status: "observed", driver: cleanup, publisher: "closed" }, null, 2), { flag: "wx" });
     assert.ok(cleanup !== undefined, "Physical child exit alone is not a retained cleanup report");
     assert.equal(cleanup.cleanup.complete, true); assert.equal(cleanup.cleanup.settled, true); assert.deepEqual(cleanup.cleanup.debts, []);
     await titleTest.compiler.assertClosed();
@@ -82,13 +96,37 @@ export async function openTitleKitQualification(input: {
     assert.deepEqual(await readdir(stagingRoot), []);
     return { status: "closed", driver: cleanup, publisher: "closed", nativeJournal: "empty", scratch: "empty" };
   })();
-  return Object.freeze({ titleAuthoring, close, qualify: (kit: AuthorKit) => qualifyDeliveredTitleKit({ repository, root, authorRoot, scope, revision, driver, installed, contractDigest }, kit) });
+  return Object.freeze({ titleAuthoring, close, qualify: (kit: AuthorKit) => qualifyDeliveredTitleKit({ repository, root, authorRoot, scope, revision, driver, installed, contractDigest, baselineModuleDigest: baselineModule.digest, authoredModuleDigest: () => authoredModuleDigest,
+    cancellation: () => qualifyTitleAuthoringCancellation(titleTest.project.directory, join(root, "owner-cancellation"), {
+      initial: titleTest.initial, tools: input.tools, imageId: titleTest.runtime.imageId,
+      dockerPath: titleTest.runtime.dockerPath, dockerUseSudo: titleTest.runtime.dockerUseSudo,
+      snapshotRevision: revision, publisher }),
+    boundaries: async () => {
+      assert.ok(publication !== undefined);
+      return qualifyTitleAuthoringBoundaryControls(titleTest.project.directory, join(root, "author-boundaries"), {
+        initial: titleTest.initial, publication, tools: input.tools, imageId: titleTest.runtime.imageId,
+        dockerPath: titleTest.runtime.dockerPath, dockerUseSudo: titleTest.runtime.dockerUseSudo });
+    },
+    snapshotRace: async () => {
+      assert.ok(publication !== undefined);
+      return qualifyTitleAuthoringSnapshotRace(titleTest.project.directory, join(root, "snapshot-race"), {
+        initial: titleTest.initial, publication, tools: input.tools, imageId: titleTest.runtime.imageId,
+        dockerPath: titleTest.runtime.dockerPath, dockerUseSudo: titleTest.runtime.dockerUseSudo });
+    } }, kit) });
+  } catch (cause) {
+    try { await driver.close(); } finally { await publisher.close(); }
+    throw cause;
+  }
 }
 
 async function qualifyDeliveredTitleKit(input: {
   readonly repository: string; readonly root: string; readonly authorRoot: string; readonly scope: string; readonly revision: string;
   readonly driver: Awaited<ReturnType<typeof startTitleAuthoringDriver>>;
   readonly installed: Awaited<ReturnType<typeof installTitleAuthoringDriver>>; readonly contractDigest: string;
+  readonly baselineModuleDigest: string; readonly authoredModuleDigest: () => string | undefined;
+  readonly snapshotRace: () => Promise<Awaited<ReturnType<typeof qualifyTitleAuthoringSnapshotRace>>>;
+  readonly cancellation: () => Promise<Awaited<ReturnType<typeof qualifyTitleAuthoringCancellation>>>;
+  readonly boundaries: () => Promise<Awaited<ReturnType<typeof qualifyTitleAuthoringBoundaryControls>>>;
 }, kit: AuthorKit) {
   const { repository, root, authorRoot, scope, revision, driver } = input;
   const packet = kit.titleAuthoring?.authorPackage;
@@ -103,7 +141,12 @@ async function qualifyDeliveredTitleKit(input: {
   const sourcePath = join(authorRoot, "rule.wat");
   const metadataPath = join(authorRoot, "declarations.json");
   const inputPath = join(authorRoot, "author-input.json");
-  await writeFile(sourcePath, thirdTitleWat, { flag: "wx" });
+  const condition = "(if (i64.gt_u (local.get $p) (i64.const 7))";
+  assert.equal(thirdTitleWat.split(condition).length, 2);
+  const authoredSource = thirdTitleWat.replace(condition, "(if (i64.gt_u (local.get $p) (i64.const 8))");
+  const additionalInput = "[BUG] (A) Empty title";
+  const logicDescription = "Component names must occupy at least two UTF-8 bytes inside parentheses.";
+  await writeFile(sourcePath, authoredSource, { flag: "wx" });
   await writeFile(inputPath, JSON.stringify({ id: "test/bug-component", payload: { label: "Component", message: "Add a component name" } }), { flag: "wx" });
   const commands: { action: string; exit: number; outputBytes: number }[] = [];
   async function tool(action: string, flags: readonly string[] = [], expectedExit = 0) {
@@ -128,29 +171,71 @@ async function qualifyDeliveredTitleKit(input: {
   await writeFile(metadataPath, JSON.stringify(created.metadata), { flag: "wx" });
   const checked = await tool("check", ["--metadata", metadataPath]); assert.equal(checked.status, "metadata-checked");
   const prepared = await tool("check", common); assert.equal(prepared.status, "prepared");
-  assert.equal(prepared.sourceDigest, sha256(Buffer.from(thirdTitleWat)));
+  assert.equal(prepared.sourceDigest, sha256(Buffer.from(authoredSource)));
+  assert.ok(input.authoredModuleDigest() !== undefined);
+  assert.notEqual(input.authoredModuleDigest(), input.baselineModuleDigest);
   const beforePremature = await driver.ownerHead();
+  const initialNativeControl = await driver.ownerInvoke(beforePremature.head.generationId, additionalInput, new AbortController().signal);
+  assert.equal(initialNativeControl.status, "returned");
+  assert.ok("value" in initialNativeControl);
+  assert.deepEqual(initialNativeControl.value, []);
   const premature = await tool("update", [...common.slice(0, -1), "early-precondition-update"], 1);
-  assert.equal(premature.status, "refused"); assert.deepEqual(await driver.ownerHead(), beforePremature);
+  assert.equal(premature.status, "refused"); assert.equal(premature.reason, "preview-required"); assert.deepEqual(await driver.ownerHead(), beforePremature);
   const preview = await tool("preview", common); assert.equal(preview.status, "previewed");
   assert.ok(record(preview.facts)); assert.equal(preview.facts.nativeExecution, false); assert.equal(preview.facts.installation, "not-applied");
   const previewOnly = await tool("update", [...common.slice(0, -1), "preview-only-update"], 1);
-  assert.equal(previewOnly.status, "refused"); assert.deepEqual(await driver.ownerHead(), beforePremature);
+  assert.equal(previewOnly.status, "refused"); assert.equal(previewOnly.reason, "successful-trial-required"); assert.deepEqual(await driver.ownerHead(), beforePremature);
   const trial = await tool("try", common); assert.equal(trial.status, "tried"); assert.ok(record(trial.facts));
   assert.deepEqual(trial.facts.cases, [{ id: "with-component", outcome: "fits" }, { id: "missing-component", outcome: "remark" }, { id: "ordinary", outcome: "fits" }]);
   assert.equal(trial.facts.cleanup, "complete");
+  const noOwner = await tool("update", [...common.slice(0, -1), "trial-without-owner"], 1);
+  assert.equal(noOwner.status, "refused"); assert.equal(noOwner.reason, "owner-confirmation-required");
+  assert.deepEqual(await driver.ownerHead(), beforePremature);
   const explanation = await tool("explain", ["--reason", "unsupported-required-revision"], 1);
   assert.equal(explanation.reason, "revision-incompatible");
+  let ownerPreview: TitleAuthoringApprovalPreview | undefined;
+  let replacementNativeControl: Awaited<ReturnType<typeof driver.ownerInvoke>> | undefined;
+  const examples = { "with-component": "[BUG] (UI) Empty title", "missing-component": "[BUG] Empty title", ordinary: "Empty title" } as const;
   const panel = await qualifyTitlePanel(repository, join(root, "panel"), { readAuthority: driver.ownerHead,
-    invoke: driver.ownerInvoke, updateRule: async () => {
+    invoke: driver.ownerInvoke,
+    readPreparedUpdate: async () => {
+      const staged = await driver.ownerPrepared();
+      assert.equal(staged.status, "known"); assert.ok("preview" in staged);
+      ownerPreview = staged.preview;
+      assert.equal(ownerPreview.sourceDigest, prepared.sourceDigest);
+      assert.deepEqual(ownerPreview.artifactDigests, prepared.artifactDigests);
+      return { candidate: ownerPreview.candidate, artifacts: ownerPreview.artifactDigests,
+        configurationRevision: ownerPreview.configurationRevision, plan: ownerPreview.plan,
+        examples: ownerPreview.cases.map(value => ({ input: examples[value.id], outcome: value.outcome })),
+        additionalControl: { input: additionalInput, before: "fits", expectedAfter: "remark", description: logicDescription } };
+    },
+    approvePrepared: async () => {
+      assert.ok(ownerPreview !== undefined);
+      const approved = await driver.ownerApprovePrepared("title-author-qualification", ownerPreview);
+      assert.equal(approved.status, "approved");
+    },
+    updateRule: async () => {
       const updated = await tool("update", common); assert.equal(updated.status, "updated");
       assert.deepEqual(updated.artifactDigests, prepared.artifactDigests);
       assert.equal(updated.sourceDigest, prepared.sourceDigest);
+      const active = await driver.ownerHead();
+      replacementNativeControl = await driver.ownerInvoke(active.head.generationId, additionalInput, new AbortController().signal);
+      assert.equal(replacementNativeControl.status, "returned");
+      assert.ok("value" in replacementNativeControl);
+      assert.deepEqual(replacementNativeControl.value, ["Add a component name"]);
     } }, { initial: "BUG title needs a component", replacement: "Add a component name" });
   assert.equal(sha256(await readFile(sourcePath)), prepared.sourceDigest);
+  assert.ok(replacementNativeControl !== undefined);
+  const snapshotRace = await input.snapshotRace();
+  const cancellation = await input.cancellation();
+  const boundaries = await input.boundaries();
   const report = { profile: "TEST/title-authoring-seven-actions", author: "scripted-qualification", independentWriter: "pending",
     archive: packet.digest, contract: input.contractDigest, driverModule: input.installed.moduleDigest,
     sourceDigest: prepared.sourceDigest, metadataDigest: checked.metadataDigest, artifactDigests: prepared.artifactDigests,
+    snapshotRace, cancellation, boundaries,
+    logicChange: { description: logicDescription, input: additionalInput, initial: initialNativeControl,
+      replacement: replacementNativeControl, baselineModuleDigest: input.baselineModuleDigest,
+      authoredModuleDigest: input.authoredModuleDigest(), sourceDigest: sha256(Buffer.from(authoredSource)) },
     commands, contextBytes: "not-observed", manualFixes: "not-observed", panel };
   await writeFile(join(root, "title-kit-evidence.json"), JSON.stringify(report, null, 2), { flag: "wx" });
   return report;

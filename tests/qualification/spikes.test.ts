@@ -19,7 +19,7 @@ import { Context } from "@deepseek-ai/cordis";
 import fc from "fast-check";
 
 import { preflightBundle, type CandidateBundle, type CandidateContribution, type HostAdmissionEvidence } from "./contribution-admission-candidate.ts";
-import { matchContributions, type OwnerContract } from "./contribution-compatibility.ts";
+import { matchPointContributions, type OwnerContract } from "./contribution-compatibility.ts";
 
 import {
   compileGraph,
@@ -4940,11 +4940,13 @@ test("packed toy package exercises an isolated consumer without Foundation, Cord
     },
   };
   const declarations = (candidate: CandidateBundle) => candidate.contributions.map(payload => ({
-    id: payload.id, contract: sequenceContract.id, revision: 1, required: true, payload,
+    schemaVersion: 2, id: payload.id, extensionPoint: { id: "qualification/review", revision: 1 },
+    contract: { id: sequenceContract.id, revision: 1 }, operation: "add", required: true, payload,
   }));
   const installSelected = async (path: string, candidate: CandidateBundle, authority: HostAdmissionEvidence,
     metadata: unknown = declarations(candidate)) => {
-    const compatible = matchContributions(metadata, [sequenceContract]);
+    const compatible = matchPointContributions<CandidateContribution>(metadata, [{ id: "qualification/review", revision: 1,
+      contracts: [{ ...sequenceContract, operation: "add" }] }]);
     if (!compatible.ok) return compatible;
     const observed = digest(await readFile(path));
     const selected = preflightBundle({ ...candidate, contributions: compatible.selected.map(entry => entry.payload) }, {
@@ -4974,14 +4976,16 @@ test("packed toy package exercises an isolated consumer without Foundation, Cord
   }
   const supported = declarations(bundle)[0]!;
   for (const [metadata, reason] of [
-    [[supported, { ...supported, id: "other/feature", contract: "other/unknown" }], "unknown-required-contract"],
-    [[{ ...supported, revision: 2 }], "unsupported-required-revision"],
+    [[supported, { ...supported, id: "other/feature", contract: { id: "other/unknown", revision: 1 } }], "unknown-required-contract"],
+    [[{ ...supported, contract: { ...supported.contract, revision: 2 } }], "unsupported-required-revision"],
     [[supported, { ...supported, id: "later/invalid", payload: { ...supported.payload, port: "foreign-port" } }],
       "invalid-contribution-payload"],
     [[{ ...supported, required: false, payload: {} }], "invalid-contribution-payload"],
     [[supported, { ...supported, required: false }], "duplicate-contribution-identity"],
   ] as const) {
-    assert.deepEqual(await installSelected(archive, bundle, hostEvidence, metadata), { ok: false, reason });
+    const refused = await installSelected(archive, bundle, hostEvidence, metadata);
+    assert.equal(refused.ok, false);
+    if (!refused.ok) assert.equal(refused.reason, reason);
     await assert.rejects(access(installedRoot), { code: "ENOENT" });
     await assert.rejects(access(join(root, "owner-review-sequence.json")), { code: "ENOENT" });
     assert.equal(installAttempts, 0);
@@ -4989,10 +4993,10 @@ test("packed toy package exercises an isolated consumer without Foundation, Cord
   }
   const beforeAccepted = contractValidations;
   assert.deepEqual(await installSelected(archive, bundle, hostEvidence, [
-    { id: "optional/preview", contract: "other/preview", revision: 1, required: false, payload: { unknown: true } },
+    { ...supported, id: "optional/preview", contract: { id: "other/preview", revision: 1 }, required: false, payload: { unknown: true } },
     supported,
   ]), { ok: true, selected: bundle.contributions, omitted: [
-    { id: "optional/preview", contract: "other/preview", revision: 1, reason: "unknown-contract" },
+    { id: "optional/preview", extensionPoint: supported.extensionPoint, contract: { id: "other/preview", revision: 1 }, operation: "add", reason: "unknown-contract" },
   ] });
   assert.equal(contractValidations - beforeAccepted, 1, "omitted optional code has no validation or evaluation");
   assert.equal(installAttempts, 1);
