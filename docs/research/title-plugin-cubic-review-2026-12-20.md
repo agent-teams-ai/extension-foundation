@@ -94,8 +94,8 @@ Unconfirmed owner dispositions remain pending; no new joined E2E or CI is claime
 | 68 / `PRRT_kwDOT3iDsc7Gu1gc` | [fixtures/extism-title-profile/README.md](../../fixtures/extism-title-profile/README.md) | Fixed — `98145b4` (Root review GO; strict types and three focused tests passed). Reviewed issue: The focused command cannot reconcile a failed or uncertain build from its retained attempt record before retrying. |
 | 69 / `PRRT_kwDOT3iDsc7Gu1gd` | [packages/README.md](../../packages/README.md) | Fixed — `503cbfb`. Reviewed issue: The title-profile tool output does not record author-tool-call or fact-byte measurements as documented; its `--title-profile` path serializes the result without a measurement object. |
 | 70 / `PRRT_kwDOT3iDsc7Gu1gk` | [fixtures/composed-review-consumer/qualification/title-chain-consumer.ts](../../fixtures/composed-review-consumer/qualification/title-chain-consumer.ts) | Fixed — `515dd29`. Reviewed issue: The external host is not protected by a `finally`, so a native invocation or assertion failure in the external-only campaign bypasses `externalHost.close()` and can leave LMU ownership and cleanup debt behind. |
-| 71 / `PRRT_kwDOT3iDsc7Gu1gl` | [fixtures/pubgrub-wasm-spike/ts/corpus.ts](../../fixtures/pubgrub-wasm-spike/ts/corpus.ts) | Implemented; focused owner tests passed, pending review/commit. Reviewed issue: This new owner-point scenario does not verify the point contract it introduces; the required `T` dependency alone satisfies the expected entry list. |
-| 72 / `PRRT_kwDOT3iDsc7Gu1gn` | [packages/artifact-planner/src/features/artifact-planning/planner.ts](../../packages/artifact-planner/src/features/artifact-planning/planner.ts) | Implemented; focused owner tests passed, pending review/commit. Reviewed issue: Validate the host operation collection before constructing the `Set`; malformed point inventories currently escape `plan` as an exception rather than producing a bounded refusal. |
+| 71 / `PRRT_kwDOT3iDsc7Gu1gl` | [fixtures/pubgrub-wasm-spike/ts/corpus.ts](../../fixtures/pubgrub-wasm-spike/ts/corpus.ts) | Fixed — `b8c2666` (CMS and Root review GO); fresh joined/authenticated qualification remains separate. Reviewed issue: This new owner-point scenario does not verify the point contract it introduces; the required `T` dependency alone satisfies the expected entry list. |
+| 72 / `PRRT_kwDOT3iDsc7Gu1gn` | [packages/artifact-planner/src/features/artifact-planning/planner.ts](../../packages/artifact-planner/src/features/artifact-planning/planner.ts) | Fixed — `b8c2666` (CMS and Root review GO); fresh joined/authenticated qualification remains separate. Reviewed issue: Validate the host operation collection before constructing the `Set`; malformed point inventories currently escape `plan` as an exception rather than producing a bounded refusal. |
 | 73 / `PRRT_kwDOT3iDsc7Gu1gq` | [tests/qualification/artifact/title-authoring-cli.ts](../../tests/qualification/artifact/title-authoring-cli.ts) | Fixed — `0b53f1e`. Reviewed issue: The integrity/input refusal path omits `measurement.factBytes`, although every normal tool result and the authoring guide promise this measurement. |
 | 74 / `PRRT_kwDOT3iDsc7Gu1gs` | [tests/qualification/artifact/title-failure-evidence.test.ts](../../tests/qualification/artifact/title-failure-evidence.test.ts) | Fixed — `98145b4` (Root review GO; strict types and three focused tests passed). Reviewed issue: This fixture never exercises the claimed bound because it has only three entries. |
 | 75 / `PRRT_kwDOT3iDsc7Gu1gt` | [tests/qualification/artifact/title-failure-evidence.ts](../../tests/qualification/artifact/title-failure-evidence.ts) | Fixed — `98145b4` (Root review GO; strict types and three focused tests passed). Reviewed issue: The scratch-directory check validates only a string suffix, so a directory such as `not-title-${value.operationId}` is accepted and emitted as trusted cleanup evidence. |
@@ -103,7 +103,7 @@ Unconfirmed owner dispositions remain pending; no new joined E2E or CI is claime
 | 77 / `PRRT_kwDOT3iDsc7Gu1gw` | [architecture/checks/plugin-qualification/input-map.ts](../../architecture/checks/plugin-qualification/input-map.ts) | Fixed — `1306a09`. Reviewed issue: `titleNativeFiles` omits the maintained title entrypoint tests, so changes to either test select every profile instead of only the native title campaign. |
 | 78 / `PRRT_kwDOT3iDsc7Gu1gx` | [fixtures/composed-review-consumer/qualification/title-authoring-driver.ts](../../fixtures/composed-review-consumer/qualification/title-authoring-driver.ts) | Fixed — `23df9c2` (cold-author owner checkpoint). Reviewed issue: `createTitleAuthoringRuntime` silently ignores `runFile`'s command argument, so a caller can request one executable while the adapter runs the configured Docker binary. |
 | 79 / `PRRT_kwDOT3iDsc7Gu1gy` | [fixtures/composed-review-consumer/qualification/title-provider-removal.ts](../../fixtures/composed-review-consumer/qualification/title-provider-removal.ts) | Fixed — `e4aa79c`. Reviewed issue: The live-removal proof is disconnected from the planner result: `/off` selects `prepareOptionalAbsent` regardless of `optionalAfter.pointBindings`, so a regression in planner-to-runtime binding propagation could still pass this qualification. |
-| 80 / `PRRT_kwDOT3iDsc7Gu1gz` | [packages/artifact-planner/src/features/artifact-planning/planner.ts](../../packages/artifact-planner/src/features/artifact-planning/planner.ts) | Canonical Core operation guard and coupled planner dependency under implementation; fresh package/joined qualification required. Reviewed issue: The v3 manifest parser accepts arbitrary operation names, so a release can plan a point contract outside Core’s four supported operations. |
+| 80 / `PRRT_kwDOT3iDsc7Gu1gz` | [packages/artifact-planner/src/features/artifact-planning/planner.ts](../../packages/artifact-planner/src/features/artifact-planning/planner.ts) | Fixed — `b8c2666` (CMS and Root review GO); fresh joined/authenticated qualification remains separate. Reviewed issue: The v3 manifest parser accepts arbitrary operation names, so a release can plan a point contract outside Core’s four supported operations. |
 | 81 / `PRRT_kwDOT3iDsc7Gu1g0` | [architecture/checks/plugin-qualification/input-map.ts](../../architecture/checks/plugin-qualification/input-map.ts) | Fixed — `1306a09`. Reviewed issue: The C6 provider-removal inputs are missing from `titleNativeFiles`, so changing any of them falls through to the conservative all-profile selection. |
 | 82 / `PRRT_kwDOT3iDsc7Gu1g2` | [fixtures/composed-review-consumer/title-authoring-session.ts](../../fixtures/composed-review-consumer/title-authoring-session.ts) | Fixed — `0b53f1e / a82cc75`. Reviewed issue: `published-metadata-mismatch` is a failed preparation, but this branch leaves `preparationInvalidated` false. |
 | 83 / `PRRT_kwDOT3iDsc7Gu1g5` | [fixtures/composed-review-consumer/title-host-journey.ts](../../fixtures/composed-review-consumer/title-host-journey.ts) | Fixed — `515dd29`. Reviewed issue: `refusalsBeforeRead` mixes refusal codes with scenario names, making the qualification report ambiguous and impossible to consume as outcome codes. |
@@ -132,17 +132,39 @@ and thin author IPC bytes, not broader same-UID isolation. The `a82cc75` driver
 adds actual signed-session controls for findings 82/86; that source checkpoint
 alone is not an executed joined result.
 
-Findings 71/72 retain focused owner checks but await the combined Core/planner
-commit. Finding 80 changes the canonical operation guard and planner runtime/type
-dependency and therefore requires fresh coupled packed-archive qualification.
-The provider owner reported strict 472-input compilation and actual planner/LMU
-passive route and compatibility controls passed for `e4aa79c`; those controls
-perform no native invocation or signature verification.
+Findings 71/72/80 are committed in `b8c266645d9d320f05df44a846f659e3e0e66d3a`
+after CMS and Root review GO. The focused coupled packed-Core receipt has
+SHA-256 `4c3c712197bcdfefee8b1fe1101ba481e89d9f426e86f8fefe4300ec20140be1`:
+29 Core tests, 24 planner tests, strict installed consumption, NodeNext/Bundler
+negative probes and 89 Node Wasm corpus cases passed. The public Core operation
+guard and planner runtime/type dependency change both package archives; older
+Source 25 manual evidence and retained Source 26 CI do not qualify these bytes.
 
-Source 27 joined/native qualification remains explicitly pending. Earlier Source
-25 manual evidence and retained Source 26 CI do not qualify the new Round 2
-bytes. No final CI, broad isolation or publication claim follows from the
-individual source checkpoints or focused owner checks.
+Caller correction `83084c16` includes Core in the joined planner archive cohort.
+Minimal source-policy correction `8abbbbbfb` declares that existing package
+edge, with CMS review GO and actual local/remote source-checker success (exit
+zero). The provider owner separately reported strict 472-input compilation and
+actual planner/LMU passive route/compatibility controls for `e4aa79c`; those
+controls perform no native invocation or signature verification.
+
+The Source 27 full campaign was not started. Source 28 passed typing, builds
+and CMS, then failed on two forbidden-package diagnostics; obsolete push runs
+were cancelled and supply no successful qualification. Those observations
+remain distinct from the corrected source-checker result.
+
+The manual Source 29 campaign on exact
+`8abbbbbfb5ae85d48536c81c38747980926ff5f0` remains running independently at
+this checkpoint; no complete manual pass has been observed. Separately, its
+[authenticated producer 50671308039](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50671308039),
+job `156355775167`, failed planner Chromium qualification with
+`portable-core-root-changed` at `browser.ts:41`. The old four-export Core root
+whitelist omitted the new `isContributionOperation` export. Core is correcting
+that exact test oracle; no SDK change is claimed for this correction.
+
+The failed producer is not a passed authenticated qualification, and the
+independent running manual main flow cannot substitute for it. Final candidate
+lineage and current PR checks must establish each actual outcome; focused
+checks and source commits are not substitutes.
 
 ### Companion clarification for the historical Source 25 CI index
 
