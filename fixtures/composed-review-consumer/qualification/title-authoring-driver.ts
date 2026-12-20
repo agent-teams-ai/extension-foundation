@@ -246,7 +246,8 @@ export async function createTitleAuthoringRuntime(input: { readonly scratchRoot:
   };
   const sync = async (kind: "pending" | "settled") => { const directory = await open(join(input.cleanupJournalRoot, kind), "r"); try { await directory.sync(); } finally { await directory.close(); } };
   return { scratchRoot: input.scratchRoot, imageId: input.imageId, dockerPath: input.dockerPath,
-    runFile: async (_command, args, options) => {
+    runFile: async (command, args, options) => {
+      if (command !== input.dockerPath) throw new Error("title-native-command-mismatch");
       const result = await finite.run({ command: input.dockerUseSudo ? "/usr/bin/sudo" : input.dockerPath, args: input.dockerUseSudo ? ["-n", input.dockerPath, ...args] : [...args], cwd: options.cwd,
         timeoutMs: options.timeout, maxCaptureBytesTotal: options.maxBuffer, strictUtf8: true });
       if (result.exitCode !== 0 || result.signal !== null) throw new Error("title-native-command-failed");
@@ -462,6 +463,9 @@ export async function observeTitleAuthoringBoundaryControls(input: Parameters<ty
     const cleanup = await session.close(); assert.equal(cleanup.complete, true); assert.equal(cleanup.settled, true); assert.deepEqual(cleanup.debts, []);
     assert.equal(session.inspect().authorDirectory, "closed"); assert.equal(session.inspect().activeCaptures, 0);
   }
+  await assert.rejects(input.runtime.runFile("TEST/unconfigured-docker-command", [],
+    { cwd: input.runtime.scratchRoot, timeout: 15000, maxBuffer: 4096 }), /title-native-command-mismatch/u,
+    "A caller-selected command must be refused before the configured process executes");
   assert.equal((await readTitleRuntimeAvailability(input.runtime)).status, "available", "Control must establish actual Docker/pinned-image access");
   const absentImage = `sha256:${"0".repeat(64)}` as const;
   const images = await input.runtime.runFile(input.runtime.dockerPath, ["image", "ls", "--no-trunc", "--quiet"],

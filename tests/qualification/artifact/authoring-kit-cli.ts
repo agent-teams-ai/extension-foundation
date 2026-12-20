@@ -28,7 +28,10 @@ const usage = "node review-author.mjs --source <project/src> --output <new-resul
 function options() {
   const args = argv.slice(2);
   if (args.length === 1 && args[0] === "--help") {
-    console.log(usage + "\nStrict installed-contract check, local TypeScript bundle, pack, signed install, live replacement and orderly restart.\n" +
+    console.log(usage + "\n" +
+      "node review-author.mjs --title-profile <discover|describe|create|check|preview|try|update|explain> --scope <scope> --revision <snapshot-revision> [action flags]\n" +
+      "Title profile discovers selected title-rule contracts and creates metadata. check --source prepares a TEST candidate; preview, try and update reuse it.\n" +
+      "Strict installed-contract check, local TypeScript bundle, pack, signed install, live replacement and orderly restart.\n" +
       "Use a source folder with index.ts and local .ts helpers (32 files / 512 KiB). User package/build scripts are not used. Select the explicit strip-ansi-v1 dependency profile for its reviewed npm closure.");
     return undefined;
   }
