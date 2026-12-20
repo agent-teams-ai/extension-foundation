@@ -2,6 +2,7 @@ import type { IncomingMessage } from "node:http";
 import assert from "node:assert/strict";
 import type { TitleAuthoringPublication } from "../../../tests/fixtures/packaged-artifact/title-authoring-session.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createTitleHost, type TitleConsent } from "../title-host.js";
 import { createTitleAuthoringSession } from "../title-authoring-session.js";
 import { selectWasmTitleChain } from "../chain-wasm-consumer.js";
 import { captureProjectBasis } from "../project-selection.js";
@@ -409,9 +410,12 @@ export async function observeTitleAuthoringBoundaryControls(input: Parameters<ty
   readonly sourceLink: string; readonly metadataLink: string;
 }) {
   let publications = 0; let runtimeCommands = 0; let rejectedPublications = 0;
+  let roles: Awaited<ReturnType<typeof observeTitleAuthoringRoleControls>> | undefined;
+  const nativeOperations: string[] = [];
   const session = await openTitleAuthoringDriver({ ...input,
     publishSource: captured => { publications++; return input.publishSource(captured); },
-    runtime: { ...input.runtime, runFile: (...args) => { runtimeCommands++; return input.runtime.runFile(...args); } } });
+    runtime: { ...input.runtime, runFile: (...args) => { runtimeCommands++; return input.runtime.runFile(...args); },
+      recordCleanupObligation: async obligation => { nativeOperations.push(obligation.operationId); await input.runtime.recordCleanupObligation(obligation); } } });
   const head = session.readActualHead(); const refusals = [];
   assert.equal(session.inspect().authorDirectory, "open");
   try {
@@ -434,6 +438,7 @@ export async function observeTitleAuthoringBoundaryControls(input: Parameters<ty
     const accepted = await session.coordinate({ action: "prepare", sourcePath: paths.localSource, metadataPath: paths.localMetadata,
       scope: "example/publishing", snapshotRevision: input.snapshotRevision(), operationId: "confinement/normal" });
     assert.equal(accepted.status, "prepared"); assert.equal(publications, 1); assert.equal(runtimeCommands, 0);
+    roles = await observeTitleAuthoringRoleControls(session, () => ({ publications, runtimeCommands, nativeOperations: Object.freeze([...nativeOperations]) }));
   } finally {
     const cleanup = await session.close(); assert.equal(cleanup.complete, true); assert.equal(cleanup.settled, true); assert.deepEqual(cleanup.debts, []);
     assert.equal(session.inspect().authorDirectory, "closed"); assert.equal(session.inspect().activeCaptures, 0);
@@ -457,6 +462,70 @@ export async function observeTitleAuthoringBoundaryControls(input: Parameters<ty
     assert.ok(observedCommands.length >= 2 && observedCommands.every(args => args[0] === "image" && args[1] === "inspect" && args.at(-1) === absentImage),
       "Unavailable admission must not reach container/guest commands or another image");
   } finally { cleanup = await unavailable.close(); assert.equal(cleanup.complete, true); assert.equal(cleanup.settled, true); assert.deepEqual(cleanup.debts, []); }
-  return Object.freeze({ profile: "TEST/title-authoring-boundary-controls", confinement: { refusals, rejectedPublications, normalPublications: publications, runtimeCommands, directoryLifetime: "opened-before-endpoint-closed-after-captures" },
-    unavailable: { availability, admissionCommands: observedCommands.length, guestCommands: observedCommands.filter(args => args[0] !== "image" || args[1] !== "inspect").length, fallback: "none", cleanup } });
+  return Object.freeze({ profile: "TEST/title-authoring-boundary-controls", confinement: { refusals, rejectedPublications, normalPublications: publications, rejectedRuntimeCommands: 0, directoryLifetime: "opened-before-endpoint-closed-after-captures" },
+    roles, unavailable: { availability, admissionCommands: observedCommands.length, guestCommands: observedCommands.filter(args => args[0] !== "image" || args[1] !== "inspect").length, fallback: "none", cleanup } });
+}
+
+/** Actual authority/request ports: graph dependencies and borrowed consent never grant a child a data route. */
+export async function observeTitleAuthoringRoleControls(session: Awaited<ReturnType<typeof openTitleAuthoringDriver>>,
+  counters: () => { readonly publications: number; readonly runtimeCommands: number; readonly nativeOperations: readonly string[] }) {
+  const authority = session.readActualHead();
+  assert.ok(authority.plan.bindings.some(row => row.consumer === "test.rule" && row.provider.id === "test.heading"));
+  const nonce = randomBytes(32).toString("hex"), ownerNonce = randomBytes(32).toString("hex");
+  const server = await serveTitleAuthoringDriver(session, { scope: "example/publishing", nonce, ownerNonce });
+  let parentReads = 0, parentReceives = 0;
+  let grant: TitleConsent | undefined;
+  const context = Object.freeze({ user: "TEST-parent-owner", workspace: "TEST-parent-workspace", document: "TEST-parent-document", revision: "1" });
+  const selection = Object.freeze({ ...context, installation: "TEST-parent-installation", planId: authority.candidate.closureId,
+    artifacts: authority.artifacts, policyRevision: "TEST-parent-policy", configurationRevision: authority.configurationRevision,
+    permission: "personal-title/button/self" as const, candidate: authority.candidate });
+  const request = async (path: string, role: string, body?: unknown) => {
+    const response = await fetch(new URL(path, server.url), { method: body === undefined ? "GET" : "POST",
+      headers: { authorization: "Bearer " + role, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    return { status: response.status, value: await response.json() as unknown };
+  };
+  const parent = createTitleHost({ current: () => context, selection: () => selection, consent: () => grant,
+    authorityRevision: () => "TEST-parent-authority-1", isActiveCandidate: candidate => candidate.generationId === session.readActualHead().head.generationId,
+    canRead: () => true, readTitle: () => { parentReads++; return "[BUG] Empty title"; }, confirm: preview => { grant = preview; return true; },
+    invoke: async (title, signal) => {
+      const result = await session.invokeActive(authority.head.generationId, title, signal);
+      assert.equal(result.status, "returned");
+      if (result.status !== "returned") throw new Error("legitimate-parent-title-invocation-refused");
+      return result.value;
+    }, receive: () => { parentReceives++; return true; } });
+  try {
+    assert.equal(parent.confirm(parent.preview()), true);
+    assert.equal((await parent.run(parent.button())).status, "remark");
+    assert.equal(parentReads, 1); assert.equal(parentReceives, 1);
+    assert.ok(counters().nativeOperations.length > 0);
+    assert.equal(new Set(counters().nativeOperations).size, counters().nativeOperations.length);
+    const baseline = { ...counters(), parentReads, parentReceives, head: session.readActualHead() };
+    assert.deepEqual(await request("/owner/head", ownerNonce), { status: 200, value: session.readActualHead() });
+    assert.deepEqual(await request("/owner/invoke", nonce, { invocationId: randomUUID(), expectedGenerationId: authority.head.generationId,
+      title: "[BUG] Empty title" }), { status: 404, value: { status: "refused", reason: "unsupported-command" } });
+    const borrowed = { invocationId: randomUUID(), expectedGenerationId: authority.head.generationId,
+      title: "[BUG] Empty title", parentGrant: grant, provider: "test.heading", consumer: "test.rule" };
+    for (const path of ["/owner/invoke", "/owner/forward"]) {
+      assert.deepEqual(await request(path, nonce, borrowed), { status: 404, value: { status: "refused", reason: "unsupported-command" } });
+    }
+    const query = (operation: string, scope: string) => "/inspect?" + new URLSearchParams({ action: "prepare", operationId: operation, scope });
+    const own = await request(query("confinement/normal", "example/publishing"), nonce);
+    assert.equal(own.status, 200);
+    assert.ok(own.value !== null && typeof own.value === "object" && "status" in own.value && own.value.status === "known");
+    const foreign = await request(query("confinement/normal", "TEST-foreign-scope"), nonce);
+    assert.deepEqual(foreign, { status: 200, value: { status: "refused", reason: "scope-denied" } });
+    assert.deepEqual(await request(query("does-not-exist", "TEST-foreign-scope"), nonce), foreign);
+    const observer = randomBytes(32).toString("hex");
+    for (const operation of ["confinement/normal", "does-not-exist"]) {
+      assert.deepEqual(await request(query(operation, "example/publishing"), observer), { status: 403, value: { status: "refused", reason: "scope-denied" } });
+    }
+    for (const path of ["/owner/original-error", "/owner/receipt"]) {
+      assert.deepEqual(await request(path, nonce), { status: 404, value: { status: "refused", reason: "unsupported-command" } });
+    }
+    assert.deepEqual({ ...counters(), parentReads, parentReceives, head: session.readActualHead() }, baseline);
+    return Object.freeze({ profile: "TEST/title-authoring-role-boundaries", parentRead: "actual-typed-native-title-result", parentReads, parentReceives,
+      parentNativeOperations: baseline.nativeOperations, borrowedParentGrant: "protected-owner-invoke-route-denied-to-author",
+      childForward: "unsupported-capability", ownDiagnostic: "known-read-only", foreignDiagnostic: "uniform-scope-denial-before-lookup",
+      originalAccess: "unsupported-raw-error-and-receipt-routes", nestedEffects: 0 });
+  } finally { parent.close(); await server.close(); }
 }

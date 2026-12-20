@@ -434,6 +434,11 @@ await writeFile(input.reportPath,JSON.stringify(observed),{flag:"wx"});console.l
   const executed = await runFile(execPath, ["title-authoring-output/qualification/title-boundary-entry.js"], { cwd: host, timeout: 600_000, maxBuffer: 131072 });
   assert.equal(executed.stderr, ""); const observed: unknown = JSON.parse(executed.stdout);
   assert.deepEqual(await readdir(scratchRoot), []); assert.deepEqual(await readdir(stagingRoot), []);
-  assert.deepEqual(await readdir(join(cleanupJournalRoot, "pending")), []); assert.deepEqual(await readdir(join(cleanupJournalRoot, "settled")), []);
+  assert.deepEqual(await readdir(join(cleanupJournalRoot, "pending")), []); assert.ok(observed !== null && typeof observed === "object" && "roles" in observed && observed.roles !== null && typeof observed.roles === "object" &&
+    "parentNativeOperations" in observed.roles && Array.isArray(observed.roles.parentNativeOperations) && observed.roles.parentNativeOperations.length > 0 &&
+    observed.roles.parentNativeOperations.every(id => typeof id === "string" && /^[a-f0-9-]{36}$/u.test(id)));
+  assert.equal(new Set(observed.roles.parentNativeOperations).size, observed.roles.parentNativeOperations.length);
+  assert.deepEqual((await readdir(join(cleanupJournalRoot, "settled"))).sort(),
+    observed.roles.parentNativeOperations.map(id => id + ".json").sort(), "Exactly the observed legitimate parent operations settled; denied requests add none");
   return { observed, compilerInputs, reportDigest: sha256(await readFile(config.reportPath)) };
 }
