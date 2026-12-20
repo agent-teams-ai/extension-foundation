@@ -4,7 +4,7 @@ export const artifactType = "application/vnd.extension-foundation.esm-bundle.v1"
 export const wasmArtifactType = "application/vnd.extension-foundation.wasm-bundle.v1";
 export const annotationPrefix = "dev.extension-foundation.";
 export const limits = Object.freeze({ manifest: 256 * 1024, bundle: 256 * 1024, file: 4 * 1024 * 1024, total: 8 * 1024 * 1024, files: 16, wasm: 65_536 });
-export type ExecutableProfile = "self-contained-esm-v1" | "wasm-module-v1";
+export type ExecutableProfile = "self-contained-esm-v1" | "wasm-module-v1" | "wasm-module-assets-v1";
 
 export interface Descriptor {
   readonly digest: Sha256;
@@ -63,10 +63,10 @@ export function inspectManifest(
   value: unknown, expected: ArtifactRequest["expected"], publisher: string,
   profile: ExecutableProfile = "self-contained-esm-v1",
 ): ArtifactManifest {
-  const wasm = profile === "wasm-module-v1";
+  const wasm = profile !== "self-contained-esm-v1";
   if (!isRecord(value) || value.schemaVersion !== 2 || value.mediaType !== "application/vnd.oci.image.manifest.v1+json"
       || value.artifactType !== (wasm ? wasmArtifactType : artifactType) || !isRecord(value.annotations) || !Array.isArray(value.layers)
-      || value.layers.length < 1 || value.layers.length > (wasm ? 1 : limits.files) || value.subject !== undefined) {
+      || value.layers.length < 1 || value.layers.length > (profile === "wasm-module-v1" ? 1 : limits.files) || value.subject !== undefined) {
     throw new ArtifactError("artifact.manifest", "Unsupported OCI manifest/profile");
   }
   const annotations = new Map(Object.entries(value.annotations));
