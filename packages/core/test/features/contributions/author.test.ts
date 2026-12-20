@@ -44,14 +44,14 @@ test("author construction preserves valid schema2 bytes and defaults required", 
   equal(JSON.stringify(result), '{"schemaVersion":2,"id":"title","extensionPoint":{"id":"review/rules","revision":3},"contract":{"id":"review/text","revision":1},"operation":"add","required":true,"payload":{"text":"Hello"}}');
   equal(createPointContribution(point, count, { id: "counter", payload: { count: 1 }, required: false }).required, false);
   equal(matchPointContributions([result], [point]).ok, true);
-  throws(() => Reflect.apply(createPointContribution, undefined,
-    [point, { ...text, operation: "replace" }, { id: "title", payload: { text: "Hello" } }]), /contribution.invalid-binding/u);
+  throws(() => createPointContribution(point, { ...text, operation: "replace" } as never,
+    { id: "title", payload: { text: "Hello" } }), /contribution.invalid-binding/u);
 });
 
 test("unknown and reserved input fields refuse before payload access, including nonliteral input", () => {
   let calls = 0;
   for (const key of ["group", "schemaVersion", "extensionPoint", "operation", "contract", "publisher", "executable"]) {
-    const input = { id: "title", [key]: "extra", get payload() { calls += 1; return { text: "Hello" }; } };
+    const input = { ...Object.fromEntries([[key, "extra"]]), id: "title", get payload() { calls += 1; return { text: "Hello" }; } };
     throws(() => createPointContribution(point, text, input), /contribution.invalid-input/u);
   }
   const variable = { id: "title", payload: { text: "Hello" }, operation: "add" };
@@ -89,11 +89,11 @@ test("invalid author carriers and non-inert or oversized payloads fail without a
   for (let index = 0; index < 16; index += 1) deep = [deep];
   for (const input of [null, [], new Date(), {}, { id: "title" }, { id: "title", payload: {}, required: undefined },
     { id: "title", payload: {}, required: null }, { id: "../invalid", payload: {} }, hidden,
-    { id: "title", payload: {}, [Symbol("extra")]: true },
+    { id: "title", payload: {}, ...Object.fromEntries([[Symbol("extra"), true]]) },
     Object.defineProperty({ id: "title" }, "payload", { enumerable: true, get() { calls += 1; return {}; } }),
     ...[getter, toJSON, cycle, deep, undefined, () => true, "x".repeat(65_536), Array.from({ length: 2_048 }, () => false)]
       .map(payload => ({ id: "title", payload })),
-  ]) throws(() => Reflect.apply(createPointContribution, undefined, [point, text, input]), /contribution.invalid-input/u);
+  ]) throws(() => createPointContribution(point, text, input as never), /contribution.invalid-input/u);
   equal(calls, 0);
 });
 

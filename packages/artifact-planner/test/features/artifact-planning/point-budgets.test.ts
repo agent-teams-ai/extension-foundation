@@ -16,8 +16,8 @@ test("P8: contribution identities and provider coordinates keep the closed 256-c
   const fields = ["contributionId", "point", "operation", "dataContract", "publisher", "id"] as const;
   for (const field of fields) {
     const build = (length: number): PointRequirement => field === "publisher" || field === "id"
-      ? { ...requirement, owner: { kind: "plugin", publisher: "publisher", id: "provider", [field]: "x".repeat(length) } }
-      : { ...requirement, [field]: "x".repeat(length) };
+      ? { ...requirement, owner: { kind: "plugin", publisher: "publisher", id: "provider", ...Object.fromEntries([[field, "x".repeat(length)]]) } }
+      : { ...requirement, ...Object.fromEntries([[field, "x".repeat(length)]]) };
     const accepted = readReleaseManifest(encoded([build(256)]), digest);
     equal(accepted.pointRequirements.length, 1);
     throws(() => readReleaseManifest(encoded([build(257)]), digest), /invalid-release-manifest/u, field);
@@ -50,7 +50,7 @@ function profile(count: number): PlannerInput {
   const provider = JSON.stringify({ ...common, id: "provider", pointOffers: [{ point: "checks", revision: 1, operations: ["add"], dataContract: "rule", dataRevision: 1 }], pointRequirements: [] });
   return { policy: artifactPlannerPolicy, snapshot: "test/budget", window: "finite", complete: true,
     plugins: ["consumer", "provider"], releases: [readReleaseManifest(consumer, digest), readReleaseManifest(provider, providerDigest)],
-    manifests: { [digest]: consumer, [providerDigest]: provider }, scope: "test", target: "node", hostRevision: "host/1", expectedRevision: "host/1",
+    manifests: Object.fromEntries([[digest, consumer], [providerDigest, provider]]), scope: "test", target: "node", hostRevision: "host/1", expectedRevision: "host/1",
     roots: [{ id: "consumer", range: "1.0.0" }, { id: "provider", range: "1.0.0" }], bundles: [], capabilities: [], peerBindings: {}, points: [], denied: [],
     changes: { add: ["consumer", "provider"], remove: [], replace: [] },
     limits: { bytes: 65_536, candidates: 2, packages: 2, edges: 256, depth: 2, turns: 100, diagnostics: 16 } };
@@ -77,7 +77,7 @@ test("P8 and bounded profile: actual selections and omissions fit the unchanged 
   equal(bytes(exact), 65_536); equal(runtime.plan(exact).status, "planned");
   const oneByte = runtime.plan({ ...exact, snapshot: exact.snapshot + "x" }); ok(oneByte.status === "refused");
   equal(oneByte.reason, "budget-exhausted"); deepEqual(oneByte.details, ["bytes"]); equal(oneByte.turns, 0);
-  context.diagnostic(`TEST only: ${count} contributions, ${selected.entries.length} selected releases, input ${bytes(request)} bytes, consumer manifest ${new TextEncoder().encode(request.manifests[digest]).byteLength} bytes, canonical ${new TextEncoder().encode(selected.canonical).byteLength} bytes; contribution ${count + 1} requires ${bytes(profile(count + 1))} input bytes and refuses at unchanged 65536-byte ceiling. No broad scale claim.`);
+  context.diagnostic(`TEST only: ${count} contributions, ${selected.entries.length} selected releases, input ${bytes(request)} bytes, consumer manifest ${new TextEncoder().encode(new Map(Object.entries(request.manifests)).get(digest)!).byteLength} bytes, canonical ${new TextEncoder().encode(selected.canonical).byteLength} bytes; contribution ${count + 1} requires ${bytes(profile(count + 1))} input bytes and refuses at unchanged 65536-byte ceiling. No broad scale claim.`);
 });
 
 test("P8: selected provider identity retains its full bounded coordinates in canonical bindings", () => {
@@ -88,12 +88,12 @@ test("P8: selected provider identity retains its full bounded coordinates in can
     const provider = JSON.stringify({ ...common, id, publisher, pointOffers: [{ point: "checks", revision: 1, operations: ["add"], dataContract: "rule", dataRevision: 1 }], pointRequirements: [] });
     const base = profile(1);
     return { ...base, plugins: ["consumer", id], roots: [{ id: "consumer", range: "1.0.0" }, { id, range: "1.0.0" }],
-      releases: [readReleaseManifest(consumer, digest), readReleaseManifest(provider, providerDigest)], manifests: { [digest]: consumer, [providerDigest]: provider },
+      releases: [readReleaseManifest(consumer, digest), readReleaseManifest(provider, providerDigest)], manifests: Object.fromEntries([[digest, consumer], [providerDigest, provider]]),
       changes: { ...base.changes, add: ["consumer", id] } };
   };
   const accepted = runtime.plan(build(128)); ok(accepted.status === "planned");
-  const provider = accepted.pointBindings[0]?.provider; equal(provider?.id.length, 128); equal(provider?.publisher.length, 256);
-  deepEqual(JSON.parse(accepted.canonical).pointBindings[0].provider, provider);
+  const provider = accepted.pointBindings.at(0)?.provider; equal(provider?.id.length, 128); equal(provider?.publisher.length, 256);
+  deepEqual(JSON.parse(accepted.canonical).pointBindings.at(0).provider, provider);
   const refused = runtime.plan(build(129)); ok(refused.status === "refused");
   equal(refused.reason, "invalid-release-identity"); equal(refused.turns, 0);
 });

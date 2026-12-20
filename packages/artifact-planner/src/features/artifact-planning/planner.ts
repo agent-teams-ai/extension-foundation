@@ -94,7 +94,8 @@ function validatePriorBindings(input: PlannerInput): void {
     if (!Array.isArray(prior.pointBindings)) return invalid();
     const entryKey = (value: LockEntry): string => {
       const row = record(value);
-      if (Object.keys(row).length !== 5 || !["publisher", "id", "version", "target", "digest"].every(key => typeof row[key] === "string")) return invalid();
+      if (Object.keys(row).length !== 5 || typeof row.publisher !== "string" || typeof row.id !== "string" ||
+          typeof row.version !== "string" || typeof row.target !== "string" || typeof row.digest !== "string") return invalid();
       if (!value.publisher || !value.id || valid(value.version) === null || value.target !== prior.target || !/^sha256:[0-9a-f]{64}$/u.test(value.digest)) return invalid();
       return JSON.stringify([value.publisher, value.id, value.version, value.target, value.digest]);
     };
@@ -107,7 +108,7 @@ function validatePriorBindings(input: PlannerInput): void {
       if (entryKey(binding.consumer) !== entries.get(binding.consumer.id)) return invalid();
       // Reuse the closed requirement decoder rather than accepting a second stored schema.
       const requirement = readReleaseManifest(JSON.stringify({ publisher: "prior", id: "prior", version: "1.0.0", target: prior.target,
-        requires: [], host: [], peers: [], optional: [], provides: [], pointOffers: [], pointRequirements: [binding.requirement], permissions: [] }), `sha256:${"0".repeat(64)}`).pointRequirements[0];
+        requires: [], host: [], peers: [], optional: [], provides: [], pointOffers: [], pointRequirements: [binding.requirement], permissions: [] }), `sha256:${"0".repeat(64)}`).pointRequirements.at(0);
       if (requirement === undefined || !["bound", "absent"].includes(binding.status)) return invalid();
       const identity = JSON.stringify([binding.consumer.id, requirement.contributionId]);
       if (contributions.has(identity)) return invalid();

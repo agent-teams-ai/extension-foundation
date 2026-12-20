@@ -163,12 +163,12 @@ test("Wasm assets require an explicit bounded capture profile and cannot admit e
   throws(() => inspectManifest(input, selected, "publisher/example", "wasm-module-v1"),
     (error: unknown) => error instanceof ArtifactError && error.code === "artifact.manifest");
   for (const layers of [
-    [input.layers[0], layer("large.json", 4 * 1024 * 1024 + 1)],
-    [input.layers[0], layer("a.json", 4 * 1024 * 1024), layer("b.json", 4 * 1024 * 1024)],
-    [input.layers[0], ...Array.from({ length: 16 }, (_, i) => layer(`metadata/${i}.json`, 1))],
+    [input.layers.at(0), layer("large.json", 4 * 1024 * 1024 + 1)],
+    [input.layers.at(0), layer("a.json", 4 * 1024 * 1024), layer("b.json", 4 * 1024 * 1024)],
+    [input.layers.at(0), ...Array.from({ length: 16 }, (_, i) => layer(`metadata/${i}.json`, 1))],
     [layer("entry.wasm", 65_537, "application/wasm")],
-    [input.layers[0], layer("another.wasm", 1, "application/wasm")],
-    ...["extra.js", "extra.mjs", "extra.cjs", "extra.wasm", "extra.node"].map(path => [input.layers[0], layer(path, 1)]),
+    [input.layers.at(0), layer("another.wasm", 1, "application/wasm")],
+    ...["extra.js", "extra.mjs", "extra.cjs", "extra.wasm", "extra.node"].map(path => [input.layers.at(0), layer(path, 1)]),
   ]) throws(() => inspect({ ...input, layers }), (error: unknown) => error instanceof ArtifactError && error.code === "artifact.manifest");
-  equal(inspect({ ...input, layers: [input.layers[0], layer("at-limit.json", 4 * 1024 * 1024)] }).files.length, 2);
+  equal(inspect({ ...input, layers: [input.layers.at(0), layer("at-limit.json", 4 * 1024 * 1024)] }).files.length, 2);
 });
