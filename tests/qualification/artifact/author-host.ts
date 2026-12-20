@@ -286,7 +286,8 @@ export async function qualifyIndependentAuthor(
   } else plannerArchive = join(env.EF_CATALOG_INPUT_ARCHIVE_DIR ?? dirname(retainedCore), qualifiedArchiveName("packages/artifact-planner"));
   const chainDirectory = join(temporary, "title-chain-publishers");
   await mkdir(chainDirectory);
-  const chain = await publishTitleChain(chainDirectory, artifactTools, base);
+  const publicationRegistry = { ...base, ...(registry.https === undefined ? {} : { caFile: registry.https.caFile }) };
+  const chain = await publishTitleChain(chainDirectory, artifactTools, publicationRegistry);
   const composed = await qualifyComposedReview(repository, temporary, pnpm, artifactArchive, typesVersion,
     { contractArchive, adapterArchive, coreArchive, plannerArchive,
       lmuArchive: join(fixtures, "vendor", "live-module-updates-0.2.0.tgz") },
@@ -302,7 +303,7 @@ export async function qualifyIndependentAuthor(
   await mkdir(projectNative);
   const projectJourney = await runProjectReview(project.directory, { ...projectRequests, tools: artifactTools }, projectStaging, projectNative);
   const titleTest = env.EF_TITLE_TEST_RUNTIME_RECEIPT === undefined ? undefined : await qualifyIsolatedTitleProfile({
-    repository, temporary, pnpm, tools: artifactTools, registry: base, runtimeReceipt: env.EF_TITLE_TEST_RUNTIME_RECEIPT,
+    repository, temporary, pnpm, tools: artifactTools, registry: publicationRegistry, runtimeReceipt: env.EF_TITLE_TEST_RUNTIME_RECEIPT,
     archives: { [contractName]: contractArchive, "@extension-foundation/core": coreArchive,
       "@extension-foundation/node-artifact": artifactArchive, "@extension-foundation/artifact-planner": plannerArchive,
       "live-module-updates": join(fixtures, "vendor", projectLmuArchive) },
