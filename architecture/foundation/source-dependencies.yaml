@@ -401,6 +401,7 @@ boundaries:
       - tests/source-boundary-fixture.ts
       - tests/fixtures/packaged-catalog
       - tests/qualification/artifact/title-failure-evidence.ts
+      - tests/qualification/artifact/title-authoring-module-bundle.ts
       - tests/qualification/artifact/title-failure-evidence.test.ts
       - tests/title-host-policy.test.ts
       - tests/qualification/artifact/project-kit-type-probes.ts
@@ -457,6 +458,7 @@ boundaries:
       - tests/fixtures/packaged-artifact/review-conformance.ts
       - tests/fixtures/packaged-artifact/authoring-kit-profile.ts
       - tests/qualification/artifact/title-failure-evidence.ts
+      - tests/qualification/artifact/title-authoring-module-bundle.ts
       - tests/qualification/artifact/title-failure-evidence.test.ts
       - tests/title-host-policy.test.ts
       - tests/qualification/artifact/project-kit-type-probes.ts
