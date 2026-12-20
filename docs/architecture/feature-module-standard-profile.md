@@ -352,7 +352,7 @@ the [source manifest](../research/evidence/title-cms-snapshot2-20261220.json) ha
 SHA-256 `12d0918097abe76a678b560d306459ad5315670fcf9a2bd003f762ca9adeb96f`.
 The campaign used base `a6be88304441131ad73fe8363c3a72dc90a323ab` and tracked
 patch SHA-256 `bfa1ec6642d14b411ebf4b7b53facd2c9048457d60ca0155f102989a1c1c6ca4`.
-Its `title-cms-snapshot2.log` reports one passing Node test, including the six
+Its `title-cms-snapshot2-20261220.txt` reports one passing Node test, including the six
 contract cases. This executes the current TEST graph's smoke, isolation, contract,
 namespace and wiring checks; it does not execute or qualify native guests.
 The initial shared source-gate run rejected overlapping parent/child governed
@@ -395,6 +395,12 @@ counters and retained root references distinguish unaffected parent roots from
 the optional domain's replaced generation. The required domain is closed and
 drained immediately after disable; an independent standalone counter is not
 neighbor-isolation evidence.
+Each runtime selection captures the actual planner canonical plan, selected
+entries and exact point row in its candidate closure. Preparation chooses the
+required/bound/absent graph from that captured row, never a generation label.
+The existing project ports guard the selected descriptor, domain and current
+basis before opening preparation; stale, foreign and mismatched probes must
+leave preparation, reads and native calls unchanged.
 Optional presence and absence are explicit binding rows; neither availability
 nor authority is discovered through a registry. Native invocation and live Host
 checks enter through declared narrow run inputs. The independent oracle pins

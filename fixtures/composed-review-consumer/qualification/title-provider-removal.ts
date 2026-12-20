@@ -2,15 +2,16 @@ import assert from "node:assert/strict";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type PlannerInput, type Release } from "@extension-foundation/artifact-planner";
+import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type PlannerInput, type Release, type PlanResult, type LockEntry } from "@extension-foundation/artifact-planner";
 import { createWasmArtifactVerifier, type VerifiedWasmArtifact } from "@extension-foundation/node-artifact";
 import { matchPointContributions } from "@extension-foundation/core";
 import { assemblyFor } from "@get-modular/assembly";
 import { prepareRequired, prepareOptionalPresent, prepareOptionalAbsent, prepareHost, runInputs, hostInputs, assertProviderRemovalWiring, type ProviderRemovalMap, type DomainRuntime } from "./title-provider-removal-composition.js";
-import type { CompatibilityPort, PreparationPort } from "live-module-updates";
+import type { CandidateDescription } from "live-module-updates";
 import { titleRulePoint, chainPoints } from "../chain-contract.js";
 import { captureProjectBasis } from "../project-selection.js";
-import { createProjectAuthority } from "../project-authority.js";
+import { createProjectPorts } from "../project-preparation.js";
+import { createProjectAuthority, sameProjectCandidate } from "../project-authority.js";
 import { createProjectTitleHost, readProjectCleanupReport } from "../project-host.js";
 import type { TitleProviderRemovalInputs } from "../../../tests/fixtures/packaged-artifact/title-chain-inputs.js";
 import { executeTitleRule } from "../../../tests/fixtures/packaged-artifact/title-test-runtime-adapter.js";
@@ -18,6 +19,42 @@ import { createTitleAuthoringRuntime } from "./title-authoring-driver.js";
 
 const digest = (bytes: Uint8Array | string): `sha256:${string}` => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 const providerId = "test.provider-removal-provider";
+type Planned = Extract<PlanResult, { readonly status: "planned" }>;
+const coordinate = (entry: LockEntry) => JSON.stringify([entry.publisher, entry.id, entry.version, entry.target, entry.digest]);
+
+/** Capture the actual selected closure and point row; generation labels have no routing meaning. */
+export function captureProviderRemovalSelection(role: "required" | "optional", planned: Planned, inventory: readonly Release[]) {
+  const entries = Object.freeze(planned.entries.map(entry => Object.freeze({ ...entry })));
+  for (const entry of entries) assert.ok(inventory.some(release => coordinate(release) === coordinate(entry)), "provider-plan-unmapped-entry");
+  assert.equal(planned.pointBindings.length, 1);
+  const row = planned.pointBindings[0]; assert.ok(row !== undefined);
+  const binding = Object.freeze({ ...row, consumer: Object.freeze({ ...row.consumer }),
+    requirement: Object.freeze({ ...row.requirement, owner: Object.freeze({ ...row.requirement.owner }) }),
+    ...(row.provider === undefined ? {} : { provider: Object.freeze({ ...row.provider }) }) });
+  const consumer = inventory.find(release => release.id === "test.provider-removal-" + role);
+  assert.ok(consumer !== undefined); assert.equal(coordinate(binding.consumer), coordinate(consumer));
+  assert.ok(entries.some(entry => coordinate(entry) === coordinate(consumer)));
+  assert.deepEqual(binding.requirement, consumer.pointRequirements[0]);
+  assert.equal(consumer.pointRequirements.length, 1);
+  if (binding.status === "bound") {
+    assert.ok(binding.provider !== undefined && binding.provider.id === providerId);
+    assert.ok(entries.some(entry => coordinate(entry) === coordinate(binding.provider!)), "provider-plan-unselected-binding");
+    assert.equal(entries.length, 2, "provider-plan-unexpected-closure");
+  } else {
+    assert.equal(role, "optional"); assert.equal(binding.status, "absent"); assert.equal(binding.reason, "owner-absent");
+    assert.equal(binding.provider, undefined); assert.equal(entries.length, 1, "provider-plan-unexpected-closure");
+  }
+  const basis = captureProjectBasis({ domainId: "TEST/provider-" + role, installationId: "TEST/provider-" + role,
+    scope: "example/publishing", target: "wasm32/extism-v1" },
+    { desiredRevision: digest(planned.canonical), configurationRevision: digest(planned.canonical) });
+  const plan = Object.freeze({ canonical: planned.canonical, entries, binding });
+  const closureId = digest(JSON.stringify([role, basis.basisId, plan]));
+  return Object.freeze({ ...basis, role, plan,
+    variant: role === "required" ? "required" as const : binding.status === "bound" ? "optional-present" as const : "optional-absent" as const,
+    candidate: Object.freeze({ description: Object.freeze({ generationId: role + "/" + closureId, closureId,
+      contract: Object.freeze({ id: "TEST/provider-removal", revision: "1" }), profile: "cooperative-operation-v1" as const }) }) });
+}
+
 /** Same signed provider disappears from two live consumer domains; no alternate builtin installation. */
 export async function observeTitleProviderRemoval(input: TitleProviderRemovalInputs) {
   const runtime = await createTitleAuthoringRuntime(input);
@@ -110,46 +147,83 @@ export async function observeTitleProviderRemoval(input: TitleProviderRemovalInp
   const optionalDeclarations = captured.find(value => value.release.id.endsWith("optional"))?.declarations;
   const absentMetadata = matchPointContributions(optionalDeclarations, []);
   assert.ok(absentMetadata.ok && absentMetadata.selected.length === 0 && absentMetadata.omitted.length === 1);
-  const basis = (role: string, revision: string) => captureProjectBasis({ domainId: "TEST/provider-" + role,
-    installationId: "TEST/provider-" + role, scope: "example/publishing", target: "wasm32/extism-v1" },
-    { desiredRevision: revision, configurationRevision: revision });
-  const selection = (role: string, enabled: boolean) => ({ ...basis(role, enabled ? "on" : "off"), candidate: { description: {
-    generationId: role + (enabled ? "/on" : "/off"), closureId: digest(JSON.stringify([role, enabled])),
-    contract: { id: "TEST/provider-removal", revision: "1" }, profile: "cooperative-operation-v1" as const } } });
-  const requiredSelection = selection("required", true), optionalSelection = selection("optional", true), absentSelection = selection("optional", false);
+  const inventory = captured.map(value => value.release);
+  const requiredSelection = captureProviderRemovalSelection("required", requiredBefore, inventory);
+  const optionalSelection = captureProviderRemovalSelection("optional", optionalBefore, inventory);
+  const absentSelection = captureProviderRemovalSelection("optional", optionalAfter, inventory);
+  assert.throws(() => captureProviderRemovalSelection("optional", { ...optionalAfter,
+    pointBindings: optionalBefore.pointBindings }, inventory), /provider-plan-unselected-binding/u);
+  assert.throws(() => captureProviderRemovalSelection("optional", { ...optionalAfter,
+    entries: [...optionalAfter.entries, lock(provider.release)] }, inventory), /provider-plan-unexpected-closure/u);
   const requiredOwner = createProjectAuthority(requiredSelection), optionalOwner = createProjectAuthority(optionalSelection);
-  const ports = (role: "required" | "optional", authority: typeof requiredOwner) => {
-    const compatibility: CompatibilityPort = { check: () => ({ status: "compatible" }) };
-    const preparation: PreparationPort<readonly [string, AbortSignal], readonly string[]> = { open: context => {
+  const preparationRoutes: unknown[] = [];
+  let preparations = 0;
+  const ports = (role: "required" | "optional", authority: typeof requiredOwner) => createProjectPorts<
+    typeof requiredSelection, readonly [string, AbortSignal], readonly string[]>(
+    candidate => [requiredSelection, optionalSelection, absentSelection].find(selection => selection.role === role &&
+      sameProjectCandidate(selection.candidate.description, candidate)), authority.isCurrent,
+    selection => { assert.equal(selection.candidate.description.closureId, digest(JSON.stringify([role, selection.basisId, selection.plan]))); },
+    selection => {
+      preparations++;
       let closed = false;
-      const present = !context.request.candidate.generationId.endsWith("/off");
       return { prepare: async () => {
-        const prepared = await (role === "required" ? prepareRequired(api) : present ? prepareOptionalPresent(api) : prepareOptionalAbsent(api));
+        const prepared = await (selection.variant === "required" ? prepareRequired(api) :
+          selection.variant === "optional-present" ? prepareOptionalPresent(api) : prepareOptionalAbsent(api));
         assert.ok(prepared.status === "prepared");
-        assertProviderRemovalWiring(prepared.composition, role === "required" ? "required" : present ? "optional-present" : "optional-absent");
+        assertProviderRemovalWiring(prepared.composition, selection.variant);
         const run = await prepared.prepared.run({ inputs: runInputs({
-          allowed: () => !closed && authority.isActiveCandidate(context.request.candidate) && (role !== "required" || providerEnabled),
+          allowed: () => !closed && authority.isActiveCandidate(selection.candidate.description) && (role !== "required" || providerEnabled),
           read: () => { reads++; },
           native: async (title, signal) => {
-            assert.ok(providerEnabled); nativeCalls++;
-            const bytes = provider.artifact.copyModule();
+            assert.ok(providerEnabled && selection.plan.binding.status === "bound" && selection.plan.binding.provider !== undefined);
+            const entry = selection.plan.binding.provider;
+            const selectedProvider = captured.find(value => coordinate(value.release) === coordinate(entry));
+            assert.ok(selectedProvider !== undefined);
+            nativeCalls++;
+            const bytes = selectedProvider.artifact.copyModule();
             const result = await executeTitleRule(runtime, { bytes, digest: digest(bytes) }, title, signal);
             if (result.status !== "returned") throw new Error("provider-native-refused");
             return result.result;
           },
         }) });
         assert.ok(run.status === "succeeded");
+        preparationRoutes.push({ candidate: selection.candidate.description, plan: selection.plan, variant: selection.variant });
         return { invoke: async (_invocation, title, signal) => run.roots.consumer(title, signal) };
+      // These GM products are passive borrowed ports: AssemblyOutcome has no
+      // close API. LMU leases drain calls; executeTitleRule owns per-call native cleanup.
       }, close: async () => { closed = true; return { complete: true, settled: true, debts: [] }; } };
-    } };
-    return { compatibility, preparation };
-  };
-  const requiredHost = createProjectTitleHost({ initial: requiredSelection, authority: requiredOwner.authority, ...ports("required", requiredOwner) });
-  const optionalHost = createProjectTitleHost({ initial: optionalSelection, authority: optionalOwner.authority, ...ports("optional", optionalOwner) });
+    });
+  const requiredPorts = ports("required", requiredOwner), optionalPorts = ports("optional", optionalOwner);
+  const requiredHost = createProjectTitleHost({ initial: requiredSelection, authority: requiredOwner.authority, ...requiredPorts });
+  const optionalHost = createProjectTitleHost({ initial: optionalSelection, authority: optionalOwner.authority, ...optionalPorts });
   let requiredCloseStarted = false;
   try {
     const requiredRuntime = await requiredHost.start(); starts++;
     const optionalRuntime = await optionalHost.start(); starts++;
+    const compatibilityRefusals: unknown[] = [];
+    const baseline = optionalOwner.authority.read();
+    const beforeRefusals = { preparations, reads, nativeCalls };
+    const stale = optionalPorts.compatibility.check({ candidate: absentSelection.candidate.description, current: baseline });
+    assert.deepEqual(stale, { status: "refused", reason: "stale-project-basis" });
+    const foreignDomain = optionalPorts.compatibility.check({ candidate: optionalSelection.candidate.description,
+      current: { ...baseline, domainId: "TEST/foreign-provider-domain" } });
+    assert.deepEqual(foreignDomain, { status: "refused", reason: "project-domain-mismatch" });
+    compatibilityRefusals.push({ kind: "stale-selected-basis", outcome: stale }, { kind: "foreign-domain", outcome: foreignDomain });
+    const candidate = optionalSelection.candidate.description;
+    const invalidCandidates: readonly (readonly [string, CandidateDescription])[] = [
+      ["foreign-generation", { ...candidate, generationId: "TEST/provider-foreign" }],
+      ["mismatched-closure", { ...candidate, generationId: "TEST/provider-closure", closureId: digest("foreign-closure") }],
+      ["mismatched-contract", { ...candidate, generationId: "TEST/provider-contract", contract: { id: "TEST/foreign-contract", revision: "1" } }],
+    ];
+    for (const [kind, invalid] of invalidCandidates) {
+      const started = optionalRuntime.startUpdate({ attemptId: "reject-provider-" + kind, candidate: invalid });
+      assert.ok(started.status === "started");
+      const rejected = await started.handle.completion;
+      assert.deepEqual(rejected.planning, { status: "refused", reason: "unselected-project-candidate" });
+      assert.deepEqual(rejected.preparation, { status: "not-started" });
+      compatibilityRefusals.push({ kind, planning: rejected.planning, preparation: rejected.preparation });
+    }
+    assert.deepEqual({ preparations, reads, nativeCalls }, beforeRefusals);
     const domainPort = (runtime: typeof requiredRuntime): DomainRuntime => ({ invoke: async (title, signal) => {
       const result = await runtime.invoke(title, signal);
       return result.status === "returned" ? { status: "returned", value: result.value } : { status: "refused" };
@@ -176,12 +250,17 @@ export async function observeTitleProviderRemoval(input: TitleProviderRemovalInp
     assert.deepEqual({ reads, nativeCalls }, before);
     const update = optionalRuntime.startUpdate({ attemptId: "remove-shared-provider", candidate: absentSelection.candidate.description });
     assert.equal(update.status, "started"); if (update.status !== "started") throw new Error("optional-update-not-started");
-    assert.equal((await update.handle.firstPublication).status, "committed");
+    const publication = await update.handle.firstPublication;
+    assert.equal(publication.status, "committed");
+    if (publication.status !== "committed") throw new Error("optional-publication-not-committed");
+    assert.deepEqual(publication.receipt.request.candidate, absentSelection.candidate.description);
+    assert.ok(optionalOwner.isActiveCandidate(absentSelection.candidate.description));
+    assert.deepEqual(preparationRoutes.at(-1), { candidate: absentSelection.candidate.description, plan: absentSelection.plan, variant: "optional-absent" });
     const optionalResult = await parentRoots.optional.invoke("Empty title", new AbortController().signal);
     assert.equal(optionalResult.status, "returned");
     if (optionalResult.status === "returned") assert.deepEqual(optionalResult.value, ["optional-provider-absent"]);
     assert.equal(nativeCalls, before.nativeCalls); assert.equal(neighbor.invoke(), 2); assert.equal(neighbor.settings, settings); assert.equal(starts, 2); assert.equal(neighbor, parentRun.roots.neighbor); assert.equal(parentRun.roots, parentRoots); assert.equal(neighborState.constructions, 1);
-    return { requiredAfter, optionalBinding: optionalAfter.pointBindings, reads, nativeCalls, starts, neighbor: neighborState.count, neighborConstructions: neighborState.constructions, sharedParentComposition: true, requiredRemovalCleanup, settings, optionalResult };
+    return { requiredAfter, optionalBinding: optionalAfter.pointBindings, reads, nativeCalls, starts, neighbor: neighborState.count, neighborConstructions: neighborState.constructions, sharedParentComposition: true, requiredRemovalCleanup, preparations, preparationRoutes, compatibilityRefusals, settings, optionalResult };
   } finally {
     for (const host of requiredCloseStarted ? [optionalHost] : [requiredHost, optionalHost]) {
       const report = readProjectCleanupReport(await host.close()); assert.equal(report.complete, true); assert.equal(report.settled, true); assert.deepEqual(report.debts, []);

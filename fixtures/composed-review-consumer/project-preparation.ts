@@ -12,8 +12,8 @@ export type ProjectReviewEnvironment = Omit<ReviewEnvironment, "mayEvaluate" | "
   readonly beforeNativeClose?: (this: void, record: NativeReviewRecord) => Promise<void>;
 };
 
-/** Common selected-descriptor and current-basis guard for these two literal graphs. */
-function createProjectPorts<S extends ProjectAuthoritySelection, Args extends readonly unknown[], Result>(
+/** Common selected-descriptor and current-basis guard for the literal project graphs. */
+export function createProjectPorts<S extends ProjectAuthoritySelection, Args extends readonly unknown[], Result>(
   resolveSelection: (this: void, description: CandidateDescription) => S | undefined,
   isCurrent: ProjectReviewOwnerPorts["isCurrent"],
   validate: (this: void, selection: S) => void,
