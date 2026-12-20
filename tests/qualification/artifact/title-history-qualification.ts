@@ -114,7 +114,8 @@ export async function qualifyTitleRecentHistory(input: {
     };
     const document = await canonical("TEST/title-recent-history");
     assert.equal(document.schemaVersion, 2); assert.deepEqual(document.head, seed.head); assert.deepEqual(document.candidate, seed.candidate);
-    assert.ok(Array.isArray(document.originals) && document.originals.length <= 3);
+    assert.ok(Array.isArray(document.originals));
+    assert.equal(document.originals.length, 3, "Six count-pressure updates must retain the exact recent-history budget");
     const first = object(seed.first);
     assert.ok(document.originals.every(row => object(object(row).request).attemptId !== first.attemptId));
     const restarted = await run("restart");

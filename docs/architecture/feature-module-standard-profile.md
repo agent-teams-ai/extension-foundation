@@ -389,6 +389,12 @@ The accepted successful TEST variants are
 `test/provider-removal-optional-absent` and `test/provider-removal-neighbor`.
 A missing required provider is a rejecting probe, not another successful profile.
 Required and optional declarations have distinct implementation identities.
+The neighbor profile is the shared parent composition: its three roots are the
+neighbor and declared narrow invocation ports for both LMU domains. Construction
+counters and retained root references distinguish unaffected parent roots from
+the optional domain's replaced generation. The required domain is closed and
+drained immediately after disable; an independent standalone counter is not
+neighbor-isolation evidence.
 Optional presence and absence are explicit binding rows; neither availability
 nor authority is discovered through a registry. Native invocation and live Host
 checks enter through declared narrow run inputs. The independent oracle pins
@@ -404,20 +410,28 @@ new resolver, lifecycle manager or stable SPI. Product policy stays outside GM;
 no canonical standard example or immutable ADR needs rewriting. R6/R7 helpers
 that call the existing Host factory remain feature-local TEST orchestration,
 rather than additional graph nodes.
+The synthetic installation-file helper has the same feature-local status. It
+operates in a trusted, private, same-UID TEST root under the Host's flock and
+rejects overlapping in-process writers. Inode checks diagnose existing custody
+faults; they do not make Node's path-based unlink atomic against an uncooperative
+same-UID writer. Partial installation failures roll back only inode-tracked
+files created by that call; unknown custody retains debt. No crash during
+installation or arbitrary-root filesystem guarantee follows from these controls.
 
 The existing `qualification:title-cms:check` entrypoint executes the C6
 conformance assertion through `qualification/title-cms.test.ts`, alongside the
 original Title graph. Both fast and full gates retain that command. Its concrete
 profile checker binds the added files and profile IDs and rejects their removal,
 pin drift and missing/no-op command paths. The passive test uses harmless input
-ports: four roots require 5/5/3/3 smoke attempts, four Provider contract cases,
+ports: the four profiles require 5/5/3/7 smoke attempts, four Provider contract cases,
 module isolation and exact required-absence, optional-row, binding and namespace
 refusals. Source presence or a successful profile check is not native C6 evidence.
 The actual signed provider removal campaign remains in the full installed
 artifact route after the history controls, with fresh selected metadata and the
 actual runtime. The affected passive gate passed strict compilation and both Node tests on
 Node 26.12.1; the [scoped receipt](../research/evidence/title-c6-cms-20261220.receipt.json)
-retains its exact source hashes and the earlier uppercase-owner refusal.
+retains its exact earlier source hashes, 5/5/3/3 standalone-neighbor attempts and
+the uppercase-owner refusal; it does not qualify the newer shared parent shape.
 C6 native acceptance remains pending its exact-source receipt; earlier Title
 and snapshot-2 receipts do not qualify this newly added graph.
 

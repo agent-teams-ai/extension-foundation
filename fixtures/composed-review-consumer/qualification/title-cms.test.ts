@@ -17,7 +17,7 @@ test("Title TEST CMS roots pass smoke, isolation, contract and rejecting wiring 
 test("C6 required and optional provider TEST graphs pass current CMS controls", async () => {
   const result = await assertProviderRemovalCmsConformance();
   assert.equal(result.roots, 4);
-  assert.deepEqual(result.smokeAttempts, [5, 5, 3, 3]);
+  assert.deepEqual(result.smokeAttempts, [5, 5, 3, 7]);
   assert.equal(result.contractCases, 4);
   assert.equal(result.requiredAbsent, "assembly.prepare.unresolved-binding");
   assert.equal(result.optionalRowAbsent, "assembly.prepare.unresolved-binding");

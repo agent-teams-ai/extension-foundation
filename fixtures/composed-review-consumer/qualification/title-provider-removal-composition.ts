@@ -1,17 +1,27 @@
 import assert from "node:assert/strict";
 import { defineContract, declareModule, implement, input, type CapabilitiesOf, type Assembly, type SuccessfulComposition } from "@get-modular/assembly";
+import type { UpdateRuntime } from "live-module-updates";
 import { optional, required } from "@get-modular/core";
 import { checkNamespaces, checkWiring, type WiringOracle } from "@get-modular/conformance";
 export interface Provider { readonly check: (title: string, signal: AbortSignal) => Promise<string> }
 export interface Generation { readonly allowed: () => boolean; readonly read: () => void; readonly native: Provider["check"] }
-export interface Neighbor { readonly settings: Readonly<{neighbor:string; revision:string}>; readonly invoke: () => number }
+export interface Neighbor { readonly settings: Readonly<{neighbor:string; revision:string}>; readonly invoke: () => number; readonly recordConstruction: () => void }
+export interface DomainRuntime { readonly invoke: UpdateRuntime<readonly [string, AbortSignal], readonly string[]>["invoke"] }
+export const RequiredRuntime = defineContract<DomainRuntime>()({ id: "provider-removal/required-runtime", revision: 1 });
+export const OptionalRuntime = defineContract<DomainRuntime>()({ id: "provider-removal/optional-runtime", revision: 1 });
 export const Provider = defineContract<Provider>()({ id: "provider-removal/provider", revision: 1 });
 export const Generation = defineContract<Generation>()({ id: "provider-removal/generation", revision: 1 });
 export const Neighbor = defineContract<Neighbor>()({ id: "provider-removal/neighbor-state", revision: 1 });
-export interface ProviderRemovalMap extends CapabilitiesOf<typeof Provider>, CapabilitiesOf<typeof Generation>, CapabilitiesOf<typeof Neighbor> {}
+export interface ProviderRemovalMap extends CapabilitiesOf<typeof Provider>, CapabilitiesOf<typeof Generation>, CapabilitiesOf<typeof Neighbor>, CapabilitiesOf<typeof RequiredRuntime>, CapabilitiesOf<typeof OptionalRuntime> {}
 const owner = { authority: "provider-removal", path: ["test"] } as const;
 const generationInput = input<ProviderRemovalMap>()(declareModule({ moduleId: "provider-removal/generation-input", implementationId: "provider-removal/generation-input", owner, provides: [Generation.provide()], slots: [] }));
 const neighborInput = input<ProviderRemovalMap>()(declareModule({ moduleId: "provider-removal/neighbor-input", implementationId: "provider-removal/neighbor-input", owner, provides: [Neighbor.provide()], slots: [] }));
+const requiredRuntimeInput = input<ProviderRemovalMap>()(declareModule({ moduleId: "provider-removal/required-runtime-input", implementationId: "provider-removal/required-runtime-input", owner, provides: [RequiredRuntime.provide()], slots: [] }));
+const optionalRuntimeInput = input<ProviderRemovalMap>()(declareModule({ moduleId: "provider-removal/optional-runtime-input", implementationId: "provider-removal/optional-runtime-input", owner, provides: [OptionalRuntime.provide()], slots: [] }));
+const requiredDomain = implement<ProviderRemovalMap>()(declareModule({ moduleId: "provider-removal/required-domain", implementationId: "provider-removal/required-domain", owner,
+  provides: [], slots: [RequiredRuntime.slot("runtime", required())] }), async ({ runtime }) => ({ instance: runtime, capabilities: {} }));
+const optionalDomain = implement<ProviderRemovalMap>()(declareModule({ moduleId: "provider-removal/optional-domain", implementationId: "provider-removal/optional-domain", owner,
+  provides: [], slots: [OptionalRuntime.slot("runtime", required())] }), async ({ runtime }) => ({ instance: runtime, capabilities: {} }));
 const provider = implement<ProviderRemovalMap>()(declareModule({ moduleId: "provider-removal/provider", implementationId: "provider-removal/provider", owner,
   provides: [Provider.provide()], slots: [Generation.slot("generation", required())] }), async ({ generation }) => {
   const port: Provider = { check: (title, signal) => { assert.ok(generation.allowed()); return generation.native(title, signal); } };
@@ -26,24 +36,27 @@ const optionalConsumer = implement<ProviderRemovalMap>()(declareModule({ moduleI
   instance: async (title: string, signal: AbortSignal) => { assert.ok(generation.allowed()); generation.read(); return Object.freeze([provider === undefined ? "optional-provider-absent" : await provider.check(title, signal)]); }, capabilities: {},
 }));
 const neighbor = implement<ProviderRemovalMap>()(declareModule({ moduleId: "provider-removal/neighbor", implementationId: "provider-removal/neighbor", owner,
-  provides: [], slots: [Neighbor.slot("state", required())] }), async ({ state }) => ({ instance: state, capabilities: {} }));
-export const entries = { provider, requiredConsumer, optionalConsumer, neighbor, generationInput, neighborInput } as const;
+  provides: [], slots: [Neighbor.slot("state", required())] }), async ({ state }) => { state.recordConstruction(); return { instance: state, capabilities: {} }; });
+export const entries = { provider, requiredConsumer, optionalConsumer, neighbor, generationInput, neighborInput, requiredRuntimeInput, optionalRuntimeInput, requiredDomain, optionalDomain } as const;
 export const runInputs = (generation: Generation) => ({ generation: { [Generation.id]: generation } });
-export const neighborInputs = (state: Neighbor) => ({ neighbor: { [Neighbor.id]: state } });
+export const hostInputs = (state: Neighbor, required: DomainRuntime, optional: DomainRuntime) => ({ neighbor: { [Neighbor.id]: state }, requiredRuntime: { [RequiredRuntime.id]: required }, optionalRuntime: { [OptionalRuntime.id]: optional } });
 export const prepareRequired = (api: Assembly<ProviderRemovalMap>) => api.prepare({ profileId: "test/provider-removal-required", modules: [provider, requiredConsumer], roots: { consumer: requiredConsumer }, inputs: { generation: generationInput },
   bindings: [{ consumerImplementationId: "provider-removal/required", slotId: "provider", providerImplementationIds: ["provider-removal/provider"] }] });
 export const prepareOptionalPresent = (api: Assembly<ProviderRemovalMap>) => api.prepare({ profileId: "test/provider-removal-optional-present", modules: [provider, optionalConsumer], roots: { consumer: optionalConsumer }, inputs: { generation: generationInput },
   bindings: [{ consumerImplementationId: "provider-removal/optional", slotId: "provider", providerImplementationIds: ["provider-removal/provider"] }] });
 export const prepareOptionalAbsent = (api: Assembly<ProviderRemovalMap>) => api.prepare({ profileId: "test/provider-removal-optional-absent", modules: [optionalConsumer], roots: { consumer: optionalConsumer }, inputs: { generation: generationInput },
   bindings: [{ consumerImplementationId: "provider-removal/optional", slotId: "provider", providerImplementationIds: [] }] });
-export const prepareNeighbor = (api: Assembly<ProviderRemovalMap>) => api.prepare({ profileId: "test/provider-removal-neighbor", modules: [neighbor], roots: { neighbor }, inputs: { neighbor: neighborInput } });
+export const prepareHost = (api: Assembly<ProviderRemovalMap>) => api.prepare({ profileId: "test/provider-removal-neighbor", modules: [neighbor, requiredDomain, optionalDomain], roots: { neighbor, required: requiredDomain, optional: optionalDomain }, inputs: { neighbor: neighborInput, requiredRuntime: requiredRuntimeInput, optionalRuntime: optionalRuntimeInput } });
 export const prepareRequiredAbsent = (api: Assembly<ProviderRemovalMap>) => api.prepare({ profileId: "test/provider-removal-required-absent", modules: [requiredConsumer], roots: { consumer: requiredConsumer }, inputs: { generation: generationInput } });
 export type ProviderRemovalVariant = "required" | "optional-present" | "optional-absent" | "neighbor";
 export function assertProviderRemovalWiring(composition: SuccessfulComposition, variant: ProviderRemovalVariant) {
   if (variant === "neighbor") {
-    const declarations = [neighbor.declaration, neighborInput.declaration];
+    const declarations = [neighbor.declaration, neighborInput.declaration, requiredDomain.declaration, optionalDomain.declaration, requiredRuntimeInput.declaration, optionalRuntimeInput.declaration];
     checkNamespaces({ namespace: "provider-removal", declarations });
-    checkWiring(composition, [{providers:{"provider-removal/neighbor-state":"provider-removal/neighbor-input"},roots:["provider-removal/neighbor"],rows:[{consumer:"provider-removal/neighbor",slot:"state",providers:["provider-removal/neighbor-input"]}]}],{declarations});
+    checkWiring(composition, [{providers:{"provider-removal/neighbor-state":"provider-removal/neighbor-input", "provider-removal/required-runtime":"provider-removal/required-runtime-input", "provider-removal/optional-runtime":"provider-removal/optional-runtime-input"},roots:["provider-removal/neighbor","provider-removal/required-domain","provider-removal/optional-domain"],rows:[
+      {consumer:"provider-removal/neighbor",slot:"state",providers:["provider-removal/neighbor-input"]},
+      {consumer:"provider-removal/required-domain",slot:"runtime",providers:["provider-removal/required-runtime-input"]},
+      {consumer:"provider-removal/optional-domain",slot:"runtime",providers:["provider-removal/optional-runtime-input"]}]}],{declarations});
     return;
   }
   const consumer = variant === "required" ? "provider-removal/required" : "provider-removal/optional";

@@ -89,11 +89,12 @@ export async function qualifyTitleCleanupRestart(input: {
       const recovered = JSON.parse(await readFile(join(root,"recovered-evidence.json"),"utf8")) as unknown;
       const cleanupModes: unknown = JSON.parse(await readFile(join(root, "cleanup-modes.json"), "utf8"));
       const evidence = {schemaVersion:1,original,recovered,cleanupModes};
-      assert.ok(Buffer.byteLength(JSON.stringify(evidence),"utf8") <= 65536,"R6 audit export must stay bounded");
+      const auditBytes = JSON.stringify(evidence);
+      assert.ok(Buffer.byteLength(auditBytes,"utf8") <= 65536,"R6 audit export must stay bounded");
       const artifactDirectory = env.EF_QUALIFICATION_ARTIFACT_DIR;
       if(artifactDirectory !== undefined) {
         assert.ok(isAbsolute(artifactDirectory)); await mkdir(artifactDirectory,{recursive:true});
-        await writeFile(join(artifactDirectory,"title-r6-cleanup-restart.json"),JSON.stringify(evidence,null,2),{flag:"wx",mode:0o600});
+        await writeFile(join(artifactDirectory,"title-r6-cleanup-restart.json"),auditBytes,{flag:"wx",mode:0o600});
       }
       return {status: "passed", faultPid: first.pid, recoveryPid: second.pid,
         originalDigest: sha256(await readFile(join(root, "original-lmu-debt.json"))), reportDigest: sha256(await readFile(join(root, "recovered.json"))), evidence, root};

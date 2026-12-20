@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { assemblyFor, declareModule } from "@get-modular/assembly";
 import { checkNamespaces, contractSuite, isolate, runContractSuite, smoke, type ContractSubject } from "@get-modular/conformance";
-import { Provider, entries, prepareRequired, prepareOptionalPresent, prepareOptionalAbsent, prepareNeighbor, prepareRequiredAbsent,
-  runInputs, neighborInputs, assertProviderRemovalWiring, type Generation, type Neighbor, type ProviderRemovalMap } from "./title-provider-removal-composition.js";
+import { Provider, entries, prepareRequired, prepareOptionalPresent, prepareOptionalAbsent, prepareHost, prepareRequiredAbsent,
+  runInputs, hostInputs, assertProviderRemovalWiring, type Generation, type Neighbor, type ProviderRemovalMap } from "./title-provider-removal-composition.js";
 
 const hasCode = (code: string) => (cause: unknown) => cause !== null && typeof cause === "object" && "code" in cause && cause.code === code;
 const native: Provider["check"] = async title => {
@@ -21,9 +21,9 @@ export async function assertProviderRemovalCmsConformance() {
   let reads = 0;
   const generation: Generation = { allowed: () => true, read: () => { reads++; }, native };
   let neighborCalls = 0;
-  const state: Neighbor = { settings: Object.freeze({ neighbor: "kept", revision: "TEST/1" }), invoke: () => ++neighborCalls };
+  const state: Neighbor = { settings: Object.freeze({ neighbor: "kept", revision: "TEST/1" }), invoke: () => ++neighborCalls, recordConstruction: () => {} };
   const api = assemblyFor<ProviderRemovalMap>();
-  const preparations = [await prepareRequired(api), await prepareOptionalPresent(api), await prepareOptionalAbsent(api), await prepareNeighbor(api)];
+  const preparations = [await prepareRequired(api), await prepareOptionalPresent(api), await prepareOptionalAbsent(api), await prepareHost(api)];
   const variants = ["required", "optional-present", "optional-absent", "neighbor"] as const;
   for (const [index, prepared] of preparations.entries()) {
     assert.equal(prepared.status, "prepared");
@@ -34,9 +34,9 @@ export async function assertProviderRemovalCmsConformance() {
     await smoke({ api, compose: prepareRequired, inputs: runInputs(generation) }),
     await smoke({ api, compose: prepareOptionalPresent, inputs: runInputs(generation) }),
     await smoke({ api, compose: prepareOptionalAbsent, inputs: runInputs(generation) }),
-    await smoke({ api, compose: prepareNeighbor, inputs: neighborInputs(state) }),
+    await smoke({ api, compose: prepareHost, inputs: hostInputs(state, { invoke: async () => ({ status: "returned", generationId: "TEST/required", value: [] }) }, { invoke: async () => ({ status: "returned", generationId: "TEST/optional", value: [] }) }) }),
   ];
-  assert.deepEqual(attempts.map(steps => steps.length), [5, 5, 3, 3]);
+  assert.deepEqual(attempts.map(steps => steps.length), [5, 5, 3, 7]);
   assert.ok(attempts.every(steps => steps.every(step => step.report.complete)));
   assert.equal(reads, 0, "construction must not invoke consumer commands");
   assert.equal(neighborCalls, 0);

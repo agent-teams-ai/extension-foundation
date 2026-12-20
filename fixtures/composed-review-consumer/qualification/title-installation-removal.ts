@@ -3,7 +3,10 @@ import { createHash } from "node:crypto";
 import { lstat, mkdir, open, readFile, readdir, realpath, rename, rmdir, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
-/** Only this disposable TEST's two synthetic installation files are owned here. */
+/** Private trusted TEST root, one writer under the qualification's external flock.
+ * Inode checks diagnose custody faults; Node unlink is not atomic against an
+ * uncooperative concurrent same-UID writer. This is not an arbitrary-root API.
+ */
 export interface SyntheticTitleInstallation { readonly installation: string; readonly domainId: string }
 const names = ["payload.bin", "settings.json"] as const;
 type Name = typeof names[number];
@@ -26,14 +29,24 @@ const syncDirectory = async (path: string) => { const fd = await open(path, "r")
 const create = async (path: string, bytes: string | Uint8Array) => {
   const fd = await open(path, "wx", 0o600); try { await fd.writeFile(bytes); await fd.sync(); } finally { await fd.close(); }
 };
+const writers = new Set<string>();
+async function writeOwned<T>(root: string, value: SyntheticTitleInstallation, run: () => Promise<T>) {
+  const owner = resolve(root) + "/" + key(value);
+  assert.equal(writers.has(owner), false, "removal.concurrent-writer");
+  writers.add(owner); try { return await run(); } finally { writers.delete(owner); }
+}
+async function trustedDirectory(path: string) {
+  const info = await lstat(path);
+  assert.ok(info.isDirectory() && info.uid === process.getuid?.() && (info.mode & 0o022) === 0, "removal.untrusted-root");
+}
 async function paths(root: string, value: SyntheticTitleInstallation) {
   assert.ok(value.installation.startsWith("TEST/") && value.domainId.startsWith("TEST/"), "removal.not-test-identity");
-  const base = await realpath(root); assert.equal(base, resolve(root), "removal.root-alias");
+  const base = await realpath(root); assert.equal(base, resolve(root), "removal.root-alias"); await trustedDirectory(base);
   const installations = join(base, "title-installations"), records = join(base, "title-installation-records"), obligations = join(base, "title-removal-obligations");
   for (const path of [installations, records, obligations]) {
     try { await mkdir(path, { mode: 0o700 }); await syncDirectory(base); }
     catch (cause) { if (!(cause instanceof Error && "code" in cause && cause.code === "EEXIST")) throw cause; }
-    await identity(path, "directory"); assert.equal(await realpath(path), path, "removal.parent-alias");
+    await identity(path, "directory"); await trustedDirectory(path); assert.equal(await realpath(path), path, "removal.parent-alias");
   }
   return { base, installations, records, obligations, directory: join(installations, key(value)),
     record: join(records, key(value) + ".json"), obligation: join(obligations, key(value) + ".json") };
@@ -49,26 +62,61 @@ async function persist(path: string, directory: string, value: SyntheticTitleRem
 }
 
 /** Actual private files; no shared artifact, native resource or user document enters custody. */
-export async function installSyntheticTitleFiles(root: string, value: SyntheticTitleInstallation) {
+export function installSyntheticTitleFiles(root: string, value: SyntheticTitleInstallation, hooks?: { readonly afterFirstFile: () => Promise<void> }) {
+  const captured = Object.freeze({ installation: value.installation, domainId: value.domainId });
+  const capturedHooks = hooks === undefined ? undefined : Object.freeze({ afterFirstFile: hooks.afterFirstFile });
+  return writeOwned(root, captured, () => installOwned(root, captured, capturedHooks));
+}
+async function installOwned(root: string, value: SyntheticTitleInstallation, hooks?: { readonly afterFirstFile: () => Promise<void> }) {
   const path = await paths(root, value);
   for (const prior of [path.record, path.obligation]) {
     let exists = true; try { await lstat(prior); } catch (cause) { if (!absent(cause)) throw cause; exists = false; }
     assert.equal(exists, false, "removal.installation-identity-already-used");
   }
-  await mkdir(path.directory, { mode: 0o700 }); await syncDirectory(path.installations);
-  const files = { "payload.bin": Buffer.from("TEST synthetic title payload " + value.installation),
-    "settings.json": Buffer.from(JSON.stringify({ installation: value.installation, domainId: value.domainId, label: "Synthetic personal Title" })) };
-  const facts = {} as { [K in Name]: FileFact };
-  for (const name of names) { await create(join(path.directory, name), files[name]);
-    facts[name] = { ...await identity(join(path.directory, name), "file"), sha256: hash(files[name]) }; }
-  await syncDirectory(path.directory);
-  const record: Record = { ...value, root: await identity(path.base, "directory"), directory: await identity(path.directory, "directory"), files: facts };
-  await create(path.record, JSON.stringify(record)); await syncDirectory(path.records);
-  return { record, directory: path.directory, obligationPath: path.obligation };
+  await mkdir(path.directory, { mode: 0o700 });
+  const directory = await identity(path.directory, "directory");
+  const created: { readonly path: string; readonly identity: Identity }[] = [];
+  const createOwned = async (target: string, bytes: string | Uint8Array) => {
+    const fd = await open(target, "wx", 0o600);
+    try {
+      const stat = await fd.stat({ bigint: true });
+      created.push({ path: target, identity: { device: stat.dev.toString(), inode: stat.ino.toString() } });
+      await fd.writeFile(bytes); await fd.sync();
+    } finally { await fd.close(); }
+  };
+  try {
+    await syncDirectory(path.installations);
+    const files = { "payload.bin": Buffer.from("TEST synthetic title payload " + value.installation),
+      "settings.json": Buffer.from(JSON.stringify({ installation: value.installation, domainId: value.domainId, label: "Synthetic personal Title" })) };
+    const facts = {} as { [K in Name]: FileFact };
+    for (const name of names) {
+      await createOwned(join(path.directory, name), files[name]);
+      facts[name] = { ...await identity(join(path.directory, name), "file"), sha256: hash(files[name]) };
+      if (name === "payload.bin") await hooks?.afterFirstFile();
+    }
+    await syncDirectory(path.directory);
+    const record: Record = { ...value, root: await identity(path.base, "directory"), directory, files: facts };
+    await createOwned(path.record, JSON.stringify(record)); await syncDirectory(path.records);
+    return { record, directory: path.directory, obligationPath: path.obligation };
+  } catch (cause) {
+    try {
+      for (const file of created.toReversed()) {
+        assert.deepEqual(await identity(file.path, "file"), file.identity, "removal.install-rollback-identity-debt");
+        await unlink(file.path);
+      }
+      assert.deepEqual(await identity(path.directory, "directory"), directory, "removal.install-rollback-directory-debt");
+      await rmdir(path.directory); await syncDirectory(path.installations); await syncDirectory(path.records);
+    } catch (cleanup) { throw new AggregateError([cause, cleanup], "Synthetic installation failed; rollback retains custody debt"); }
+    throw cause;
+  }
 }
 
 /** Durable intent precedes disable and every physical request. No LMU head is stored here. */
-export async function requestSyntheticTitleRemoval(root: string, value: SyntheticTitleInstallation) {
+export function requestSyntheticTitleRemoval(root: string, value: SyntheticTitleInstallation) {
+  const captured = Object.freeze({ installation: value.installation, domainId: value.domainId });
+  return writeOwned(root, captured, () => requestOwned(root, captured));
+}
+async function requestOwned(root: string, value: SyntheticTitleInstallation) {
   const path = await paths(root, value); const record = await readRecord(path.record, value);
   assert.deepEqual(await identity(path.base, "directory"), record.root); assert.deepEqual(await identity(path.directory, "directory"), record.directory);
   const obligation: SyntheticTitleRemovalObligation = { record, files: { "payload.bin": "present", "settings.json": "present" }, directoryRemovalRequested: false, complete: false };
@@ -84,7 +132,11 @@ export async function inspectSyntheticTitleFiles(root: string, value: SyntheticT
 }
 
 /** After actual LMU disable/close; ambiguity preserves an unresolved obligation. */
-export async function recoverSyntheticTitleRemoval(root: string, value: SyntheticTitleInstallation, disabled: boolean) {
+export function recoverSyntheticTitleRemoval(root: string, value: SyntheticTitleInstallation, disabled: boolean) {
+  const captured = Object.freeze({ installation: value.installation, domainId: value.domainId });
+  return writeOwned(root, captured, () => recoverOwned(root, captured, disabled));
+}
+async function recoverOwned(root: string, value: SyntheticTitleInstallation, disabled: boolean) {
   assert.equal(disabled, true, "removal.enabled-ingress"); const path = await paths(root, value); const record = await readRecord(path.record, value);
   await identity(path.obligation, "file"); const obligation = JSON.parse(await readFile(path.obligation, "utf8")) as SyntheticTitleRemovalObligation;
   assert.deepEqual(obligation.record, record, "removal.changed-obligation"); assert.deepEqual(Object.keys(obligation.files).sort(), [...names].sort());

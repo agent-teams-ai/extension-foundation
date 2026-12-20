@@ -6,7 +6,7 @@ import { artifactPlannerPolicy, createArtifactPlanner, readReleaseManifest, type
 import { createWasmArtifactVerifier, type VerifiedWasmArtifact } from "@extension-foundation/node-artifact";
 import { matchPointContributions } from "@extension-foundation/core";
 import { assemblyFor } from "@get-modular/assembly";
-import { prepareRequired, prepareOptionalPresent, prepareOptionalAbsent, prepareNeighbor, runInputs, neighborInputs, assertProviderRemovalWiring, type ProviderRemovalMap } from "./title-provider-removal-composition.js";
+import { prepareRequired, prepareOptionalPresent, prepareOptionalAbsent, prepareHost, runInputs, hostInputs, assertProviderRemovalWiring, type ProviderRemovalMap } from "./title-provider-removal-composition.js";
 import type { CompatibilityPort, PreparationPort } from "live-module-updates";
 import { titleRulePoint, chainPoints } from "../chain-contract.js";
 import { captureProjectBasis } from "../project-selection.js";
@@ -105,11 +105,8 @@ export async function observeTitleProviderRemoval(input: TitleProviderRemovalInp
   let providerEnabled = true, reads = 0, nativeCalls = 0, starts = 0;
   const settings = Object.freeze({ neighbor: "kept", revision: "TEST/settings-1" });
   const api = assemblyFor<ProviderRemovalMap>();
-  const neighborPrepared = await prepareNeighbor(api); assert.ok(neighborPrepared.status === "prepared");
-  assertProviderRemovalWiring(neighborPrepared.composition, "neighbor");
-  const neighborState = { settings, count: 0, invoke: () => ++neighborState.count };
-  const neighborRun = await neighborPrepared.prepared.run({ inputs: neighborInputs(neighborState) }); assert.ok(neighborRun.status === "succeeded");
-  const neighbor = neighborRun.roots.neighbor;
+  const neighborState = { settings, count: 0, constructions: 0, invoke: () => ++neighborState.count,
+    recordConstruction: () => { neighborState.constructions++; } };
   const optionalDeclarations = captured.find(value => value.release.id.endsWith("optional"))?.declarations;
   const absentMetadata = matchPointContributions(optionalDeclarations, []);
   assert.ok(absentMetadata.ok && absentMetadata.selected.length === 0 && absentMetadata.omitted.length === 1);
@@ -149,28 +146,40 @@ export async function observeTitleProviderRemoval(input: TitleProviderRemovalInp
   };
   const requiredHost = createProjectTitleHost({ initial: requiredSelection, authority: requiredOwner.authority, ...ports("required", requiredOwner) });
   const optionalHost = createProjectTitleHost({ initial: optionalSelection, authority: optionalOwner.authority, ...ports("optional", optionalOwner) });
+  let requiredCloseStarted = false;
   try {
     const requiredRuntime = await requiredHost.start(); starts++;
     const optionalRuntime = await optionalHost.start(); starts++;
-    assert.equal((await requiredRuntime.invoke("Empty title", new AbortController().signal)).status, "returned");
-    assert.equal((await optionalRuntime.invoke("Empty title", new AbortController().signal)).status, "returned");
+    const preparedHost = await prepareHost(api); assert.ok(preparedHost.status === "prepared");
+    assertProviderRemovalWiring(preparedHost.composition, "neighbor");
+    const parentRun = await preparedHost.prepared.run({ inputs: hostInputs(neighborState, requiredRuntime, optionalRuntime) });
+    assert.ok(parentRun.status === "succeeded");
+    const neighbor = parentRun.roots.neighbor;
+    const parentRoots = parentRun.roots;
+    assert.equal(neighborState.constructions, 1);
+    assert.equal((await parentRoots.required.invoke("Empty title", new AbortController().signal)).status, "returned");
+    assert.equal((await parentRoots.optional.invoke("Empty title", new AbortController().signal)).status, "returned");
     assert.equal(neighbor.invoke(), 1);
-    providerEnabled = false; requiredOwner.setEnabled(false); optionalOwner.setDesired(absentSelection);
+    providerEnabled = false; requiredOwner.setEnabled(false);
+    requiredCloseStarted = true;
+    const requiredRemovalCleanup = readProjectCleanupReport(await requiredHost.close());
+    assert.ok(requiredRemovalCleanup.complete && requiredRemovalCleanup.settled && requiredRemovalCleanup.debts.length === 0);
+    optionalOwner.setDesired(absentSelection);
     const before = { reads, nativeCalls };
-    const blocked = await requiredRuntime.invoke("Empty title", new AbortController().signal)
+    const blocked = await parentRoots.required.invoke("Empty title", new AbortController().signal)
       .then(result => result.status === "returned" ? "unexpected-return" : result.status, () => "refused");
     assert.notEqual(blocked, "unexpected-return");
     assert.deepEqual({ reads, nativeCalls }, before);
     const update = optionalRuntime.startUpdate({ attemptId: "remove-shared-provider", candidate: absentSelection.candidate.description });
     assert.equal(update.status, "started"); if (update.status !== "started") throw new Error("optional-update-not-started");
     assert.equal((await update.handle.firstPublication).status, "committed");
-    const optionalResult = await optionalRuntime.invoke("Empty title", new AbortController().signal);
+    const optionalResult = await parentRoots.optional.invoke("Empty title", new AbortController().signal);
     assert.equal(optionalResult.status, "returned");
     if (optionalResult.status === "returned") assert.deepEqual(optionalResult.value, ["optional-provider-absent"]);
-    assert.equal(nativeCalls, before.nativeCalls); assert.equal(neighbor.invoke(), 2); assert.equal(neighbor.settings, settings); assert.equal(starts, 2); assert.equal(neighbor, neighborRun.roots.neighbor);
-    return { requiredAfter, optionalBinding: optionalAfter.pointBindings, reads, nativeCalls, starts, neighbor: neighborState.count, settings, optionalResult };
+    assert.equal(nativeCalls, before.nativeCalls); assert.equal(neighbor.invoke(), 2); assert.equal(neighbor.settings, settings); assert.equal(starts, 2); assert.equal(neighbor, parentRun.roots.neighbor); assert.equal(parentRun.roots, parentRoots); assert.equal(neighborState.constructions, 1);
+    return { requiredAfter, optionalBinding: optionalAfter.pointBindings, reads, nativeCalls, starts, neighbor: neighborState.count, neighborConstructions: neighborState.constructions, sharedParentComposition: true, requiredRemovalCleanup, settings, optionalResult };
   } finally {
-    for (const host of [requiredHost, optionalHost]) {
+    for (const host of requiredCloseStarted ? [optionalHost] : [requiredHost, optionalHost]) {
       const report = readProjectCleanupReport(await host.close()); assert.equal(report.complete, true); assert.equal(report.settled, true); assert.deepEqual(report.debts, []);
     }
     assert.deepEqual(await readdir(input.scratchRoot), []); assert.deepEqual(await readdir(join(input.cleanupJournalRoot, "pending")), []);
