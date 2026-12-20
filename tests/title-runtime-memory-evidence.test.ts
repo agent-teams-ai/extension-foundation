@@ -9,6 +9,9 @@ const observed = (after = counters(35, 1, 1), output = "", exit = 137, limit = 6
 test("memory refusal requires local kernel limit, OOM and kill deltas", () => {
   const evidence = readLocalMemoryObservation(observed());
   requireLocalMemoryOutcome(evidence, 6291456, 137, "oom");
+  const reclaimedBeforeAllocation = {...evidence, before: countersRecord(5, 0, 0)};
+  requireLocalMemoryOutcome(reclaimedBeforeAllocation, 6291456, 137, "oom");
+  assert.throws(() => requireLocalMemoryOutcome({...reclaimedBeforeAllocation, after: countersRecord(5, 1, 1)}, 6291456, 137, "oom"));
   for (const after of [counters(0, 0, 0), counters(35, 0, 1), counters(35, 1, 0), counters(0, 1, 1)]) {
     assert.throws(() => requireLocalMemoryOutcome(readLocalMemoryObservation(observed(after)), 6291456, 137, "oom"));
   }

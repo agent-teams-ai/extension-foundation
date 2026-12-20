@@ -51,7 +51,9 @@ export function requireLocalMemoryOutcome(observation: LocalMemoryObservation, e
   for (const key of ["max", "oom", "oom_kill"]) {
     const before = observation.before[key], after = observation.after[key];
     assert.ok(before !== undefined && after !== undefined);
-    assert.equal(BigInt(before), 0n, "Fresh owned cgroup must have no prior memory fault");
+    // max also counts successful reclaim, so initialization may already have
+    // raised it without an OOM. Prior OOM/kill events remain forbidden.
+    if (key !== "max") assert.equal(BigInt(before), 0n, "Fresh owned cgroup must have no prior OOM or kill");
     if (outcome === "oom") assert.ok(BigInt(after) > BigInt(before), `Memory refusal requires increased local kernel ${key}`);
     else assert.equal(after, before, "Positive allocation must not cause a kernel memory fault");
   }
