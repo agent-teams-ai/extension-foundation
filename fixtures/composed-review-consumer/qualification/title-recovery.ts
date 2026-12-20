@@ -11,6 +11,8 @@ import { createTitleAuthoringRuntime } from "./title-authoring-driver.js";
 import { executeTitleRule } from "../../../tests/fixtures/packaged-artifact/title-test-runtime-adapter.js";
 import { createPersonalTitlePolicy, type PersonalTitleBasis } from "./personal-title-policy.js";
 import type { IsolatedTitleInputs } from "../../../tests/fixtures/packaged-artifact/title-chain-inputs.js";
+import { installSyntheticTitleFiles, inspectSyntheticTitleFiles, requestSyntheticTitleRemoval, recoverSyntheticTitleRemoval } from "./title-installation-removal.js";
+import { assertSyntheticTitleRemovalControls } from "./title-installation-removal-controls.js";
 
 export type TitleRecoveryPhase = "recovery-seed" | "recovery-restart" | "recovery-fresh" | "recovery-corrupt" | "recovery-incompatible";
 export interface TitleRecoveryInput { readonly title: IsolatedTitleInputs; readonly socket: string; readonly bin: string; readonly root: string }
@@ -45,7 +47,7 @@ export async function openTitleRecoveryOwner(input: TitleRecoveryInput, request:
   }
 }
 
-/** Private TEST recovery controls. Removal stops at durable disable: it does not claim physical deletion. */
+/** Private TEST recovery controls; physical removal owns only synthetic installation files. */
 export async function observeTitleRecovery(input: TitleRecoveryInput, phase: TitleRecoveryPhase, fd: number) {
   const domain = domainFor(phase);
   const fresh = phase === "recovery-fresh";
@@ -116,8 +118,11 @@ export async function observeTitleRecovery(input: TitleRecoveryInput, phase: Tit
       permission: "personal-title/button/self", candidate: description(selected.candidate.description) };
     const policy = createPersonalTitlePolicy({ socket: input.socket, bin: input.bin, current: () => current });
     await policy.install();
+    const fileIdentity = { installation: installation.installationId, domainId: domain };
+    if (phase === "recovery-seed" || fresh) await installSyntheticTitleFiles(input.root, fileIdentity);
     if (phase === "recovery-seed") {
       assert.ok(attached.status === "attached");
+      const removalControls = await assertSyntheticTitleRemovalControls(join(input.root, "removal-negative-controls"));
       const consent = "TEST/title-recovery-old/consent";
       const trialAuthority = createProjectAuthority(selected);
       const trialPorts = createTitleChainPorts(candidate => sameProjectCandidate(candidate, selected.candidate.description) ? selected : undefined,
@@ -137,18 +142,20 @@ export async function observeTitleRecovery(input: TitleRecoveryInput, phase: Tit
       const saved: SavedClick = { basis: current, intent: session.createIntent(description(selected.candidate.description)), consent };
       const file = await open(checkpoint, "wx", 0o600);
       try { await file.writeFile(JSON.stringify(saved)); await file.sync(); } finally { await file.close(); }
-      // First real removal step: persist disabled ingress, then interrupt before
-      // revoking/deleting anything. Cold recovery must preserve this restriction.
+      const removal = await requestSyntheticTitleRemoval(input.root, fileIdentity);
+      // Record removal before the durable disable; interrupt before any unlink.
       assert.equal(await session.setEnabled(false), "applied");
       assert.equal(session.inspect().enabled, false);
       assert.equal((await policy.inspect(consent))?.revoked, false);
       assert.equal((await session.close()).complete, true); owner = undefined;
       return { phase, pid: process.pid, domain, installation: installation.installationId,
-        interruptedAfter: "durable-disable-before-consent-revoke", physicalDeletion: "not-implemented", preparations, nativeCalls, titleReads, effects, cleanupComplete: true };
+        interruptedAfter: "durable-disable-before-physical-removal", processLossRequired: true, physicalDeletion: "pending", removal, removalControls,
+        preparations, nativeCalls, titleReads, effects, cleanupComplete: true };
     }
     const saved = JSON.parse(await readFile(checkpoint, "utf8")) as SavedClick;
     const before = { preparations, nativeCalls, titleReads, effects, head: session.inspect().head };
     const refusals: unknown[] = [];
+    let physicalRemoval: unknown;
     const start = () => { effects++; throw new Error("Forbidden recovery effect"); };
     if (!fresh) {
       assert.equal(session.inspect().enabled, false);
@@ -162,6 +169,20 @@ export async function observeTitleRecovery(input: TitleRecoveryInput, phase: Tit
       assert.deepEqual(click, { status: "refused", reason: "installation-disabled" });
       refusals.push({ case: "interrupted-removal-old-click", outcome: click, attached, consent });
       assert.equal(preparations, 0);
+      const nextIdentity = { installation: "TEST/title-recovery-installation-new", domainId: "TEST/title-recovery-new" };
+      const nextBefore = await inspectSyntheticTitleFiles(input.root, nextIdentity);
+      await policy.revoke(saved.consent);
+      assert.equal((await policy.inspect(saved.consent))?.revoked, true);
+      assert.equal((await session.close()).complete, true); owner = undefined;
+      const removed = await recoverSyntheticTitleRemoval(input.root, fileIdentity, !session.inspect().enabled);
+      assert.equal(removed.complete, true);
+      await assert.rejects(inspectSyntheticTitleFiles(input.root, fileIdentity), { code: "ENOENT" });
+      await assert.rejects(installSyntheticTitleFiles(input.root, fileIdentity), /removal.installation-identity-already-used/u);
+      await assert.rejects(inspectSyntheticTitleFiles(input.root, fileIdentity), { code: "ENOENT" });
+      assert.deepEqual(await inspectSyntheticTitleFiles(input.root, nextIdentity), nextBefore);
+      physicalRemoval = { removed, newInstallationPreserved: nextBefore, physicalAbsenceConfirmed: true,
+        interruptionBoundary: "after durable disable and before physical removal",
+        unsupportedCut: "interruption after .next creation and before rename preserves unresolved debt; no automatic reconciliation" };
     } else {
       assert.ok(attached.status === "attached");
       assert.notEqual(current.installation, saved.basis.installation); assert.notEqual(current.domainId, saved.basis.domainId);
@@ -185,10 +206,10 @@ export async function observeTitleRecovery(input: TitleRecoveryInput, phase: Tit
     assert.equal(nativeCalls, before.nativeCalls); assert.equal(titleReads, before.titleReads); assert.equal(effects, 0);
     assert.equal(preparations, before.preparations); assert.deepEqual(session.inspect().head, before.head);
     assert.equal((await policy.inspect(saved.consent))?.attempt, null);
-    assert.equal((await session.close()).complete, true); owner = undefined;
+    if (owner !== undefined) { assert.equal((await session.close()).complete, true); owner = undefined; }
     return { phase, pid: process.pid, domain, installation: installation.installationId,
       oldClickDenied: true, oldConsentAdmission: fresh ? "refused" : "not-reached-disabled-ingress", savedConsentRemainsUnspent: true,
-      refusals, preparations, nativeCalls, titleReads, effects, cleanupComplete: true };
+      refusals, physicalRemoval, preparations, nativeCalls, titleReads, effects, cleanupComplete: true };
   } catch (cause) {
     failed = true; primaryFailure = cause; throw cause;
   } finally {

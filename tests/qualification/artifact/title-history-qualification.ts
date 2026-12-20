@@ -30,7 +30,7 @@ export async function qualifyTitleRecentHistory(input: {
   assert.equal(sha256(adapter), input.reviewedAdapter.digest);
   await writeFile(join(host, "qualification/run-title-adapter.ts"), adapter, { flag: "wx" });
   const driver = await installTitleAuthoringDriver(input.repository, host);
-  for (const file of ["personal-title-policy.ts", "title-history.ts", "title-recovery.ts", "project-cleanup-controls.ts"]) {
+  for (const file of ["personal-title-policy.ts", "title-history.ts", "title-recovery.ts", "title-installation-removal.ts", "title-installation-removal-controls.ts", "project-cleanup-controls.ts"]) {
     const source = await readFile(join(input.repository, "fixtures/composed-review-consumer/qualification", file), "utf8");
     await writeFile(join(host, "qualification", file), source
       .replaceAll('"../../../tests/fixtures/packaged-artifact/title-test-runtime-adapter.js"', '"./run-title-adapter.js"')
@@ -72,11 +72,13 @@ export async function qualifyTitleRecentHistory(input: {
       const lock = phase.startsWith("recovery-") ? "title-recovery" : phase === "byte-calibrate" ? "title-byte-probe" : phase.startsWith("byte-") ? "title-byte-check" : "title-history";
       const command = () => runFile("flock", ["--no-fork", "--nonblock", "--conflict-exit-code=73", join(root, lock + ".lock"),
         execPath, "title-history-output/qualification/title-history.js", path, phase], { cwd: host, timeout: 600_000, maxBuffer: 1024 * 1024 });
-      if (phase === "recovery-corrupt" || phase === "recovery-incompatible") {
+      if (phase === "recovery-seed" || phase === "recovery-corrupt" || phase === "recovery-incompatible") {
         await assert.rejects(command(), (cause: unknown) => cause instanceof Error && "signal" in cause && cause.signal === "SIGKILL");
         const value = object(JSON.parse(await readFile(join(root, phase + "-process-loss.json"), "utf8")));
-        assert.equal(value.phase, phase); assert.equal(value.processLossRequired, true); assert.equal(value.cleanupComplete, false);
-        assert.equal(value.closeError, "The PostgreSQL store still owns domain sessions");
+        assert.equal(value.phase, phase); assert.equal(value.processLossRequired, true);
+        assert.equal(value.cleanupComplete, phase === "recovery-seed");
+        if (phase !== "recovery-seed") assert.equal(value.closeError, "The PostgreSQL store still owns domain sessions");
+        else { assert.equal(value.physicalDeletion, "pending"); assert.equal(value.interruptedAfter, "durable-disable-before-physical-removal"); }
         assert.ok(typeof value.pid === "number" && Number.isSafeInteger(value.pid));
         assert.throws(() => process.kill(value.pid as number, 0), { code: "ESRCH" });
         await runFile("flock", ["--no-fork", "--nonblock", "--conflict-exit-code=73", join(root, lock + ".lock"), execPath, "--eval", ""],
@@ -154,12 +156,13 @@ export async function qualifyTitleRecentHistory(input: {
     const recoverySeed = await run("recovery-seed");
     const disabledBefore = await canonical("TEST/title-recovery-old");
     assert.equal(disabledBefore.enabled, false);
+    // New installation is independent even while the exact old deletion remains pending.
+    const recoveryFresh = await run("recovery-fresh");
     const recoveryRestart = await run("recovery-restart");
     assert.notEqual(recoverySeed.pid, recoveryRestart.pid);
     const disabledAfter = await canonical("TEST/title-recovery-old");
     for (const key of ["schemaVersion", "domainId", "incarnation", "intentNamespace", "initial", "history", "candidate", "head", "enabled", "originals"])
       assert.deepEqual(disabledAfter[key], disabledBefore[key], "Cold ownership acquisition must preserve " + key);
-    const recoveryFresh = await run("recovery-fresh");
     assert.notEqual(recoveryRestart.pid, recoveryFresh.pid);
     assert.notEqual(recoverySeed.installation, recoveryFresh.installation);
     assert.notEqual(recoverySeed.domain, recoveryFresh.domain);
@@ -183,8 +186,9 @@ export async function qualifyTitleRecentHistory(input: {
       assert.deepEqual(await canonical(domain), injected, "Failed open cannot reset/regrant corrupted state");
       storageFaults.push({ kind, before, injected, observed });
     }
+    assert.ok(recoveryRestart.physicalRemoval !== undefined);
     const recovery = { seed: recoverySeed, restarted: recoveryRestart, fresh: recoveryFresh, storageFaults,
-      physicalDeletion: "not-implemented; durable-disable interrupted before consent revoke" };
+      physicalDeletion: "exact old synthetic payload/settings removed after interrupted disable; new installation preserved" };
     assert.deepEqual(await readFile(input.title.borrowedDataPath), borrowed);
     assert.equal(await readFile(inputsPath, "utf8"), bytes);
     assert.deepEqual(await readdir(join(title.cleanupJournalRoot, "pending")), []);
@@ -193,6 +197,7 @@ export async function qualifyTitleRecentHistory(input: {
       workerDigest: sha256(await readFile(join(host, "qualification/title-history.ts"))),
       policyDigest: sha256(await readFile(join(host, "qualification/personal-title-policy.ts"))),
       recoveryDigest: sha256(await readFile(join(host, "qualification/title-recovery.ts"))),
+      removalDigest: sha256(await readFile(join(host, "qualification/title-installation-removal.ts"))),
       borrowedPreserved: true, nativeObligationsEmpty: true };
     if (env.EF_QUALIFICATION_ARTIFACT_DIR !== undefined && isAbsolute(env.EF_QUALIFICATION_ARTIFACT_DIR)) {
       await mkdir(env.EF_QUALIFICATION_ARTIFACT_DIR, { recursive: true });
