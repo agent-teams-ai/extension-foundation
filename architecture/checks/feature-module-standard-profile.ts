@@ -121,7 +121,11 @@ const TITLE_PROFILE = {
     "@get-modular/conformance": "0.5.3",
     "@get-modular/resources": "0.2.3"
   },
-  "enforcement": "qualification:title-cms:check"
+  "enforcement": "qualification:title-cms:check",
+  "enforcementConfiguration": {
+    "path": "tsconfig.title-cms.json",
+    "sha256": "0eb8ccf4d142bf172b935d251fb7e3328fa61773ba0dd624a3b581db34818b99"
+  }
 };
 export const TITLE_CMS_COMMAND = "tsc --project tsconfig.title-cms.json && node --test .cache/title-cms/fixtures/composed-review-consumer/qualification/title-cms.test.js";
 
@@ -262,12 +266,14 @@ interface TitleProfileInput {
   readonly manifest: unknown;
   readonly sourcePolicy: unknown;
   readonly evidenceSha256: string;
+  readonly enforcementConfigurationSha256: string;
   readonly workspace: unknown;
 }
 
 export function validateTitleTestProfile(input: TitleProfileInput): void {
   requireEqual(input.profile, TITLE_PROFILE, "Title TEST profile pin/scope/evidence");
   requireEqual(input.evidenceSha256, TITLE_PROFILE.evidence.sha256, "Title TEST evidence bytes");
+  requireEqual(input.enforcementConfigurationSha256, TITLE_PROFILE.enforcementConfiguration.sha256, "Title TEST compiler configuration bytes");
   const manifest = object(input.manifest, "Title manifest");
   const scripts = object(manifest.scripts, "Title scripts");
   requireEqual(scripts[TITLE_PROFILE.enforcement], TITLE_CMS_COMMAND, "Title TEST command");
@@ -320,6 +326,7 @@ export async function checkFeatureModuleProfile(root: string): Promise<void> {
   const titleProfile = parseStrictJson(await read(TITLE_PROFILE_PATH));
   const evidence = await readFile(join(root, TITLE_PROFILE.evidence.path));
   validateTitleTestProfile({ profile: titleProfile, manifest: parseStrictJson(manifest), sourcePolicy: parseYaml(sourcePolicy),
+    enforcementConfigurationSha256: createHash("sha256").update(await readFile(join(root, TITLE_PROFILE.enforcementConfiguration.path))).digest("hex"),
     evidenceSha256: createHash("sha256").update(evidence).digest("hex"), workspace: parseYaml(await read("pnpm-workspace.yaml")) });
   await Promise.all([...AUTHORITIES, ...Object.values(TITLE_PROFILE.scope)].map(read));
 }

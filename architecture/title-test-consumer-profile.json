@@ -39,5 +39,9 @@
     "@get-modular/conformance": "0.5.3",
     "@get-modular/resources": "0.2.3"
   },
-  "enforcement": "qualification:title-cms:check"
+  "enforcement": "qualification:title-cms:check",
+  "enforcementConfiguration": {
+    "path": "tsconfig.title-cms.json",
+    "sha256": "0eb8ccf4d142bf172b935d251fb7e3328fa61773ba0dd624a3b581db34818b99"
+  }
 }

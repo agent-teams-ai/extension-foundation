@@ -162,11 +162,14 @@ test("production scope cannot lose coverage or invert either pure policy", async
 
 test("Title TEST profile rejects stale pins, scope, evidence and no-op paths", async context => {
   const title = { profile: JSON.parse(await read(TITLE_PROFILE_PATH)), manifest: structuredClone(input.manifest),
+    enforcementConfigurationSha256: "0eb8ccf4d142bf172b935d251fb7e3328fa61773ba0dd624a3b581db34818b99",
     sourcePolicy: structuredClone(input.sourcePolicy), workspace: parseYaml(await read("pnpm-workspace.yaml")), evidenceSha256: "5f2386303fb5487b62a706481d9db3d43bb8ad51f49e202288e5746d0d13958a" };
   validateTitleTestProfile(title);
   const mutations: readonly (readonly [string, (value: typeof title) => void])[] = [
     ["moving pin", value => { objectAt(value, "profile", "standard").revision = "main"; }],
     ["old pin", value => { objectAt(value, "profile", "standard").revision = "2d0181928915e3f35de9a453d5548219a64a1ae6"; }],
+    ["compiler configuration path", value => { objectAt(value, "profile", "enforcementConfiguration").path = "tsconfig.json"; }],
+    ["compiler configuration bytes", value => { value.enforcementConfigurationSha256 = "a".repeat(64); }],
     ["scope", value => { objectAt(value, "profile", "scope").composition = "fixtures"; }],
     ["C6 static profile removed", value => { arrayAt(value, "profile", "profiles").pop(); }],
     ["C6 source scope removed", value => { delete objectAt(value, "profile", "scope").providerRemovalComposition; }],
@@ -210,6 +213,7 @@ test("filesystem check fails closed for absent files and ambiguous JSON", async 
     const paths = [
       PROFILE_PATH,
       TITLE_PROFILE_PATH,
+      "tsconfig.title-cms.json",
       "pnpm-workspace.yaml",
       "fixtures/composed-review-consumer/chain-wasm-composition.ts",
       "fixtures/composed-review-consumer/chain-wasm-conformance.ts",
@@ -234,6 +238,9 @@ test("filesystem check fails closed for absent files and ambiguous JSON", async 
     await mkdir(dirname(join(fixture, evidencePath)), { recursive: true });
     await writeFile(join(fixture, evidencePath), await readFile(join(root, evidencePath)));
     await checkFeatureModuleProfile(fixture);
+    await writeFile(join(fixture, "tsconfig.title-cms.json"), '{"compilerOptions":{"noEmit":true}}');
+    await assert.rejects(checkFeatureModuleProfile(fixture), /compiler configuration bytes/u);
+    await writeFile(join(fixture, "tsconfig.title-cms.json"), await read("tsconfig.title-cms.json"));
     await writeFile(join(fixture, PROFILE_PATH), '{"status":"pre-production","status":"active"}');
     await assert.rejects(checkFeatureModuleProfile(fixture), /DUPLICATE_JSON_KEY/u);
     await writeFile(join(fixture, PROFILE_PATH), await read(PROFILE_PATH));

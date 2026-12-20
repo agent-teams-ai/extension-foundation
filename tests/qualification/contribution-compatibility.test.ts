@@ -30,14 +30,12 @@ const rangeEntry = () => ({
   contract: { id: rangeOwner.id, revision: 3 }, operation: "add", required: true, payload: { lower: 2, upper: 8 },
 });
 
-function assertRefusal(actual: ReturnType<typeof matchPointContributions>, expected: { ok: false; reason: string }): void {
-  assert.equal(actual.ok, false);
-  if (actual.ok) return;
-  assert.equal(actual.reason, expected.reason);
-  if (actual.contribution) {
-    assert.deepEqual(Object.keys(actual.contribution).sort(), ["contract", "extensionPoint", "id", "operation"]);
-    assert.equal(Object.isFrozen(actual.contribution), true);
-  }
+function assertRefusal(actual: ReturnType<typeof matchPointContributions>, expected: { ok: false; reason: string },
+  entry?: Pick<ReturnType<typeof textEntry>, "id" | "extensionPoint" | "contract" | "operation">): void {
+  assert.deepEqual(actual, entry === undefined ? expected : { ...expected, contribution: {
+    id: entry.id, extensionPoint: entry.extensionPoint, contract: entry.contract, operation: entry.operation,
+  } });
+  if (!actual.ok && actual.contribution) assert.equal(Object.isFrozen(actual.contribution), true);
 }
 
 test("owner-defined contracts preserve typed payloads and declared order without category dispatch", () => {
@@ -60,8 +58,8 @@ test("owner-defined contracts preserve typed payloads and declared order without
 test("required unknown and mismatched contracts reject while optional omissions are explicit", () => {
   const unknown = { ...textEntry("unknown/feature"), contract: { id: "another/feature", revision: 1 } };
   const mismatched = { ...rangeEntry(), contract: { id: rangeOwner.id, revision: 4 } };
-  assertRefusal(matchPointContributions([textEntry(), unknown], owners), { ok: false, reason: "unknown-required-contract" });
-  assertRefusal(matchPointContributions([textEntry(), mismatched], owners), { ok: false, reason: "unsupported-required-revision" });
+  assertRefusal(matchPointContributions([textEntry(), unknown], owners), { ok: false, reason: "unknown-required-contract" }, unknown);
+  assertRefusal(matchPointContributions([textEntry(), mismatched], owners), { ok: false, reason: "unsupported-required-revision" }, mismatched);
   let validatorCalls = 0;
   const watched = owners.map(owner => ({ ...owner, contracts: owner.contracts.map(binding => ({ ...binding,
     validate: (payload: unknown): payload is Payload => { validatorCalls += 1; return binding.validate(payload); },
@@ -83,7 +81,7 @@ test("required unknown and mismatched contracts reject while optional omissions 
 
 test("optional support never masks invalid envelopes, known payloads or duplicate identities", () => {
   const invalid = { ...textEntry(), required: false, payload: { text: 17 } };
-  assertRefusal(matchPointContributions([invalid], owners), { ok: false, reason: "invalid-contribution-payload" });
+  assertRefusal(matchPointContributions([invalid], owners), { ok: false, reason: "invalid-contribution-payload" }, invalid);
   const unknown = { ...textEntry(), contract: { id: "another/feature", revision: 1 }, required: false };
   assertRefusal(matchPointContributions([textEntry(), unknown], owners), { ok: false, reason: "duplicate-contribution-identity" });
   for (const patch of [{ required: "false" }, { contract: { id: textOwner.id, revision: 0 } }, { contract: { id: textOwner.id, revision: 1.5 } }, { contract: "unnamespaced" },
@@ -114,6 +112,8 @@ test("validated descriptors and the selected owner revision survive caller mutat
   assert.equal(result.ok, true);
   if (!result.ok) return;
   input.payload.text = "changed";
+  input.extensionPoint.id = "another/point";
+  input.extensionPoint.revision = 22;
   input.contract.id = "another/feature";
   input.contract.revision = 20;
   owner.id = "another/owner";
@@ -136,7 +136,7 @@ test("all trusted owner bindings are captured before validators and malformed va
   for (const validate of [() => { throw new Error("owner failed"); }, () => "yes", () => ({ ok: true }), () => undefined]) {
     const invalidOwner = { ...textOwner };
     Reflect.set(invalidOwner, "validate", validate);
-    assertRefusal(matchPointContributions([textEntry()], [point(invalidOwner)]), { ok: false, reason: "invalid-owner-validator" });
+    assertRefusal(matchPointContributions([textEntry()], [point(invalidOwner)]), { ok: false, reason: "invalid-owner-validator" }, textEntry());
   }
   assertRefusal(matchPointContributions([textEntry()], [point(textOwner), point(textOwner)]), { ok: false, reason: "invalid-owner-points" });
 });

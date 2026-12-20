@@ -4984,8 +4984,11 @@ test("packed toy package exercises an isolated consumer without Foundation, Cord
     [[supported, { ...supported, required: false }], "duplicate-contribution-identity"],
   ] as const) {
     const refused = await installSelected(archive, bundle, hostEvidence, metadata);
-    assert.equal(refused.ok, false);
-    if (!refused.ok) assert.equal(refused.reason, reason);
+    const failedEntry = reason === "unknown-required-contract" || reason === "invalid-contribution-payload" ? metadata.at(-1)! : metadata[0]!;
+    assert.deepEqual(refused, reason === "duplicate-contribution-identity" ? { ok: false, reason } : {
+      ok: false, reason, contribution: { id: failedEntry.id, extensionPoint: failedEntry.extensionPoint,
+        contract: failedEntry.contract, operation: failedEntry.operation },
+    });
     await assert.rejects(access(installedRoot), { code: "ENOENT" });
     await assert.rejects(access(join(root, "owner-review-sequence.json")), { code: "ENOENT" });
     assert.equal(installAttempts, 0);
