@@ -170,7 +170,9 @@ checks and source commits are not substitutes.
 
 The manual Source 29 campaign on exact
 `8abbbbbfb5ae85d48536c81c38747980926ff5f0` subsequently completed with exit
-zero in 430,127.440387 ms. Independent Host audit gave GO to the stage-scoped
+zero: 430,123.121204 ms for the main test and 430,127.440387 ms for its
+Node process. These exclude preflight, packing and 13 preceding baselines.
+Independent Host audit gave GO to the stage-scoped
 mapping of all 38 criteria and the new Round 2 controls, including modeled
 conditions, receiver checks, refusal codes, external lifecycle and actual
 author-session controls for findings 82/86. These actual observations are
@@ -192,10 +194,47 @@ Root subsequently recorded resolution of the 17 remaining reviewed Round 2
 threads: 63, 64, 65, 67, 69, 72, 73, 74, 75, 76, 80, 88, 89, 90, 92, 94 and 95.
 That review operation does not establish fresh final review state or admission.
 The separate [Source 30 authenticated producer 50672081476](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50672081476)
-is still running at this checkpoint; no future CI success is claimed. Final
+was still running at that historical checkpoint. Its observed completion is
+recorded below. Final
 review state, current PR checks, exact candidate lineage and delivery gates
 remain required. No GitHub comment, resolution, push or publication is performed
 by this ledger update.
+
+### Observed Source 30 authenticated completion and metadata refresh
+
+[Source 30 run 50672081476, attempt 1](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50672081476)
+subsequently completed successfully on exact
+`7e09fdc08e75f70c58cfd02d6d958e19beb9de77`: producer job `156358188510`
+and collector job `156364930524` both succeeded. Root observed watcher exit
+zero and confirmed the result through a fresh provider API read. Five package
+proofs and actual SDK archive manifests were checked, including the planner's
+matching tested Core closure; no old npm Core fallback or equality to older
+manual/CI archive bytes is assumed.
+
+The actual closed inventory contains 486 inputs, digest
+`sha256:531ff7054630ae9ce4321764ef563380d699e748c7033edd6af594c233b5e92c`;
+the workflow digest is
+`sha256:9e89a613141dac248fa6f74e767bf54acb0a631792cfd386603cad60104b469d`.
+Independent Root/CMS review gave GO to the metadata candidate receipt SHA-256
+`9e047830f52bd033798c76a3c5f5ee23ab92497ac86d4ad000afd764a8a1da48`
+and six-file patch SHA-256
+`3860837117e8aee414711812f302b2362de72ac4e379bfb9a6088d621e934c41`.
+Root applied exactly those six metadata updates in `a5f0169` with owner identity
+and normal hooks. This does not establish the subsequent normal online
+admission check or current PR CI; those remain separate pending gates.
+
+The separate manual Source 29 evidence is frozen in `c88e493`:
+[manual index](evidence/title-test-post-review-snapshot29-20261220.index.json)
+SHA-256 `4998cd9ae76c65d5135640c562247f89c2c63950b46713f1aa173d576137acee`;
+[manual archive](evidence/title-test-post-review-snapshot29-20261220.tar.gz)
+SHA-256 `f348273433d31033c28efee95b864c806480f60ad9b6fb30c72d77b4e4c9b8dc`.
+That checkpoint preserves its then-pending CI scope; it is not rewritten to
+claim the later authenticated result. The separate Source 30 [canonical CI index](evidence/title-test-source30-ci-20261220.index.json)
+SHA-256 is `9351ea51e98e081d4bc17834bfc3a5af04b5d5473ca73a028c4584e4a6541191`;
+its [14-member archive](evidence/title-test-source30-ci-20261220.tar.gz)
+SHA-256 is `1c98bb5d1f5f0daf9929c2cf682fc7dcc2b8d0f26bd7f43392b2cd47d7823b04`. Current PR checks and candidate provenance, rather than a
+prediction in this ledger, govern remaining admission and merge decisions.
+No future CI success, merge, push, publication or production adoption is claimed.
 
 ### Companion clarification for the historical Source 25 CI index
 
