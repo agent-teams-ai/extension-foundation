@@ -486,8 +486,105 @@ export async function observeTitleAuthoringBoundaryControls(input: Parameters<ty
       "Unavailable admission must not reach container/guest commands or another image");
   } finally { cleanup = await unavailable.close(); assert.equal(cleanup.complete, true); assert.equal(cleanup.settled, true); assert.deepEqual(cleanup.debts, []); }
   const preparationInvalidation = await observeTitleAuthoringPreparationInvalidation(input, paths);
-  return Object.freeze({ profile: "TEST/title-authoring-boundary-controls", preparationInvalidation, confinement: { refusals, rejectedPublications, normalPublications: publications, rejectedRuntimeCommands: 0, directoryLifetime: "opened-before-endpoint-closed-after-captures" },
+  const publishedMetadataMismatch = await observeTitlePublishedMetadataMismatch(input, paths);
+  const closePublishRace = await observeTitleAuthoringClosePublishRace(input, paths);
+  return Object.freeze({ profile: "TEST/title-authoring-boundary-controls", preparationInvalidation, publishedMetadataMismatch, closePublishRace, confinement: { refusals, rejectedPublications, normalPublications: publications, rejectedRuntimeCommands: 0, directoryLifetime: "opened-before-endpoint-closed-after-captures" },
     roles, unavailable: { availability, admissionCommands: observedCommands.length, guestCommands: observedCommands.filter(args => args[0] !== "image" || args[1] !== "inspect").length, fallback: "none", cleanup } });
+}
+
+/** A typed publisher fault returns real signed bytes for different valid author metadata. */
+export async function observeTitlePublishedMetadataMismatch(input: Parameters<typeof openTitleAuthoringDriver>[0], paths: {
+  readonly localSource: string; readonly localMetadata: string;
+}) {
+  const { readFile, writeFile, unlink } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const metadata = await readFile(join(input.authorRoot, paths.localMetadata), "utf8");
+  const alternative = JSON.parse(metadata) as { payload: { label: string } }[];
+  assert.equal(alternative.length, 1); alternative[0]!.payload.label = "Different component";
+  const alternateMetadata = JSON.stringify(alternative);
+  assert.notEqual(alternateMetadata, metadata);
+  const leaf = "published-metadata-mismatch.json";
+  let leafCreated = false;
+  let publications = 0;
+  const session = await openTitleAuthoringDriver({ ...input, publishSource: async captured => {
+    publications++;
+    // The fixture publisher signs its original metadata. The author requested
+    // another valid declaration, so selection must reject the actual mismatch.
+    return input.publishSource({ ...captured, metadata,
+      metadataDigest: `sha256:${createHash("sha256").update(metadata).digest("hex")}` });
+  } });
+  try {
+    await writeFile(join(input.authorRoot, leaf), alternateMetadata, { flag: "wx", mode: 0o600 }); leafCreated = true;
+    const head = session.readActualHead();
+    const request = { action: "prepare" as const, sourcePath: paths.localSource, metadataPath: leaf,
+      scope: "example/publishing", snapshotRevision: input.snapshotRevision(), operationId: "metadata-mismatch/original" };
+    const original = await session.coordinate(request);
+    assert.equal(original.status, "refused"); assert.equal(original.reason, "published-metadata-mismatch");
+    assert.equal(publications, 1); assert.equal(session.inspect().preparationInvalidated, true);
+    assert.deepEqual(await session.coordinate(request), original);
+    assert.deepEqual(session.inspectOperation("prepare", request.operationId, request.scope), { status: "known", receipt: original });
+    const next = await session.coordinate({ ...request, metadataPath: paths.localMetadata, operationId: "metadata-mismatch/next" });
+    assert.equal(next.status, "refused"); assert.equal(next.reason, "preparation-invalidated");
+    assert.equal(publications, 1); assert.deepEqual(session.readActualHead(), head);
+    return Object.freeze({ profile: "TEST/title-published-metadata-mismatch", original: original.reason,
+      next: next.reason, publications, originalReceipt: "retained", head: "unchanged" });
+  } finally {
+    try {
+      const cleanup = await session.close();
+      assert.equal(cleanup.complete, true); assert.equal(cleanup.settled, true); assert.deepEqual(cleanup.debts, []);
+    } finally { if (leafCreated) await unlink(join(input.authorRoot, leaf)); }
+  }
+}
+
+/** Closing must drain an admitted publisher response before retiring the actual Host/directory. */
+export async function observeTitleAuthoringClosePublishRace(input: Parameters<typeof openTitleAuthoringDriver>[0], paths: {
+  readonly localSource: string; readonly localMetadata: string;
+}) {
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  let publications = 0;
+  const session = await openTitleAuthoringDriver({ ...input, publishSource: async captured => {
+    publications++;
+    const artifacts = await input.publishSource(captured);
+    entered.resolve(); await release.promise; return artifacts;
+  } });
+  const head = session.readActualHead();
+  const request = { action: "prepare" as const, sourcePath: paths.localSource, metadataPath: paths.localMetadata,
+    scope: "example/publishing", snapshotRevision: input.snapshotRevision(), operationId: "close-publish/original" };
+  const order: string[] = [];
+  const preparing = session.coordinate(request).then(result => { order.push("coordinate"); return result; });
+  let closing: ReturnType<typeof session.close> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([entered.promise, preparing.then(() => { throw new Error("prepare-ended-before-publisher-barrier"); }),
+      new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error("publisher-barrier-timeout")), 60_000); })]);
+    if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
+    closing = session.close().then(result => { order.push("close"); return result; });
+    assert.equal(session.inspect().closed, true);
+    const next = await session.coordinate({ ...request, operationId: "close-publish/next" });
+    assert.equal(next.status, "refused"); assert.equal(next.reason, "session-closed");
+    assert.equal(publications, 1);
+    assert.deepEqual(session.inspectOperation("prepare", request.operationId, request.scope), { status: "pending" });
+    await Promise.race([closing.then(() => { throw new Error("close-completed-before-admitted-publisher-settled"); }), delay(100)]);
+    assert.equal(session.inspect().authorDirectory, "open");
+    assert.deepEqual(session.readActualHead(), head);
+    release.resolve();
+    const original = await preparing;
+    assert.equal(original.status, "refused"); assert.equal(original.reason, "stale-snapshot");
+    const cleanup = await closing;
+    assert.deepEqual(order, ["coordinate", "close"]);
+    assert.equal(cleanup.complete, true); assert.equal(cleanup.settled, true); assert.deepEqual(cleanup.debts, []);
+    assert.equal(session.inspect().authorDirectory, "closed");
+    assert.deepEqual(await session.coordinate(request), original);
+    assert.deepEqual(session.inspectOperation("prepare", request.operationId, request.scope), { status: "known", receipt: original });
+    assert.equal(publications, 1); assert.deepEqual(session.readActualHead(), head);
+    return Object.freeze({ profile: "TEST/title-close-publisher-drain", original: original.reason, next: next.reason,
+      publications, order: Object.freeze([...order]), heldClose: "pending-until-publisher-settled", originalReceipt: "retained", cleanup });
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    release.resolve(); await preparing;
+    if (closing !== undefined) await closing; else await session.close();
+  }
 }
 
 /** A successful publisher response followed by stale freshness cannot silently retry publication. */
