@@ -39,8 +39,9 @@ async function copyConsumerSources(repository: string, host: string, inputs: Com
   const bridges = join(host, "tests", "fixtures", "packaged-artifact");
   await mkdir(composed, { recursive: true });
   await mkdir(bridges, { recursive: true });
-  // The retained 0.2 cohort stays separate from the editable 0.4 project source packet.
-  const files = (await readdir(join(repository, relative))).filter(name => name.endsWith(".ts") && !name.startsWith("project-") && !name.startsWith("chain-wasm-") && !name.startsWith("title-")).sort();
+  // The retained 0.2 cohort stays separate from the editable project and Title source packets.
+  const files = (await readdir(join(repository, relative))).filter(name => name.endsWith(".ts") && !name.startsWith("project-") &&
+    !name.startsWith("chain-wasm-") && name !== "chain-review-controls.ts" && !name.startsWith("title-")).sort();
   assert.ok(files.includes("index.ts") && files.includes("preparation.ts") && files.includes("journey.ts"));
   for (const name of files) await copyFile(join(repository, relative, name), join(composed, name));
   await copyFile(join(fixture, "consumer.ts"), join(bridges, "consumer.ts"));
