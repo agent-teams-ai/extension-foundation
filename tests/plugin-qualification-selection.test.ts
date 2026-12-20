@@ -71,6 +71,24 @@ test("maintained title TEST carrier, adapter, author input and chain select nati
     [true, true, true], "Similar names do not bypass the conservative fallback");
 });
 
+for (const path of [
+  "tests/title-host-policy.test.ts",
+  "tests/title-runtime-memory-evidence.test.ts",
+  "tests/qualification/artifact/title-provider-removal.ts",
+  "fixtures/composed-review-consumer/qualification/title-provider-removal.ts",
+  "fixtures/composed-review-consumer/qualification/title-provider-removal-composition.ts",
+  "fixtures/composed-review-consumer/chain-review-controls.ts",
+]) {
+  test("newly classified Title input selects native only: " + path, () => {
+    const before = [...initial, leaf(path)];
+    const after = before.map(value => value.path === path ? leaf(path, "2".repeat(40)) : value);
+    assert.deepEqual(flags(selectProfiles(before, after)), [true, false, false]);
+    const neighbor = path.replace(/\.ts$/u, ".unclassified.ts");
+    assert.deepEqual(flags(selectProfiles([...initial, leaf(neighbor)], [...initial, leaf(neighbor, "2".repeat(40))])),
+      [true, true, true], "Similar unclassified paths must preserve the conservative fallback");
+  });
+}
+
 test("same-content renames, additions, deletions, chmod and unsupported trees select all", () => {
   const withoutDocs = initial.filter(input => input.path !== "README.md");
   const renamed = initial.map(input => input.path === "README.md" ? { ...input, path: "docs/README.md" } : input);

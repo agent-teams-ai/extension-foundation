@@ -29,6 +29,12 @@ const registryFiles = new Set(
 // Exact maintained title-rule TEST execution inputs. These select the finite native
 // campaign; this classification makes no production runtime or isolation claim.
 const titleNativeFiles = new Set([
+  "tests/title-host-policy.test.ts",
+  "tests/title-runtime-memory-evidence.test.ts",
+  "tests/qualification/artifact/title-provider-removal.ts",
+  "fixtures/composed-review-consumer/qualification/title-provider-removal.ts",
+  "fixtures/composed-review-consumer/qualification/title-provider-removal-composition.ts",
+  "fixtures/composed-review-consumer/chain-review-controls.ts",
   "tests/qualification/title-runtime.ts",
   "tests/qualification/artifact/title-runtime-memory-evidence.ts",
   "tests/qualification/artifact/title-authoring-cli.ts",
