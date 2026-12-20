@@ -1,0 +1,756 @@
+{
+  "schemaVersion": 1,
+  "scope": "Historical failed observations and actual Source25 manual installed TEST campaign retention. Original evidence and accepted ADR bytes remain unchanged. No CI proof/admission refresh, publication or production adoption is asserted.",
+  "sourceRevision": "143dfc64f818b80111375ad8f8c3380c10281f29",
+  "sourceInputsCount": 485,
+  "sourceInputsSha256": "sha256:4dfec8b4821cdba94425f7303858a9a993e9f0789aed6cf47f5e7edbbeafd998",
+  "workflowSha256": "sha256:9e89a613141dac248fa6f74e767bf54acb0a631792cfd386603cad60104b469d",
+  "archive": {
+    "path": "docs/research/evidence/title-test-post-review-snapshot25-20261220.tar.gz",
+    "bytes": 3566318,
+    "sha256": "9d0f4c09cf973680581f7bb9eb5bef160f9daaa12e8545a2b41dfcb5f833f796",
+    "members": [
+      {
+        "path": "artifacts-snapshot25/authoring-kit-producer.json",
+        "bytes": 564,
+        "sha256": "3013ed7ac13bb481d24a34ee8d657076b34c8b84e04f99c95c42c66040db6e69"
+      },
+      {
+        "path": "artifacts-snapshot25/candidate-author-journey.json",
+        "bytes": 903126,
+        "sha256": "0201d5b7dd83ec705e73a3faf8d2021259603e4dcdf92c4e592b504114b8e0b7"
+      },
+      {
+        "path": "artifacts-snapshot25/catalog-artifact-journey.json",
+        "bytes": 54990,
+        "sha256": "ea6b9687745420b9774d43f36ac3f2f788b085fe863dd16940d34ac4321836af"
+      },
+      {
+        "path": "artifacts-snapshot25/composed-review-journey.json",
+        "bytes": 59006,
+        "sha256": "74ff69573dae4e7e0f6b2d2ff3969a72b0e7340f2b3f0ac25dfb39a2ed307588"
+      },
+      {
+        "path": "artifacts-snapshot25/isolated-title-journey.json",
+        "bytes": 691362,
+        "sha256": "0b4dae6e4780005d898661f73af48ee0a6facd3bf4169b7043f01c8827c2290f"
+      },
+      {
+        "path": "artifacts-snapshot25/project-review-journey.json",
+        "bytes": 128250,
+        "sha256": "63bcb113385ad55d63091c78bd078a13ee9b44b4980bd5c32beedbf4d678d210"
+      },
+      {
+        "path": "artifacts-snapshot25/title-r6-cleanup-restart.json",
+        "bytes": 2720,
+        "sha256": "0955ccfa1b429d0ae38eb0b2131c0d811efbc41fb3a672a4dc382c5d55ecc01c"
+      },
+      {
+        "path": "artifacts-snapshot25/title-recent-history.json",
+        "bytes": 211622,
+        "sha256": "b715d1261619de550f92cd7cc82d0bc166109dc39bc8fa5765c2179dc82423f4"
+      },
+      {
+        "path": "inputs/ef-plugin-join-snapshot21-20261220.json",
+        "bytes": 607,
+        "sha256": "f3d18909e8d015042803479c04f17a075d48d8e521191cd09e99e62d3ed3996f"
+      },
+      {
+        "path": "inputs/ef-plugin-join-snapshot22-20261220.json",
+        "bytes": 605,
+        "sha256": "d3f4551223c61dae5c51f7e5621c70293eb5a58f398ae7a6adaa87153748dbea"
+      },
+      {
+        "path": "inputs/ef-plugin-join-snapshot23-20261220.json",
+        "bytes": 608,
+        "sha256": "cd0cf62b3deb4a1b88fefd69b5a5f52466c2c0df096cfba1513e092f4d6f3e5f"
+      },
+      {
+        "path": "inputs/ef-plugin-join-snapshot24-20261220.json",
+        "bytes": 605,
+        "sha256": "aa0e8296808031eef85ecb71cf46635baeb623da650edbde97818c7872e3ecee"
+      },
+      {
+        "path": "inputs/ef-plugin-join-snapshot25-20261220.json",
+        "bytes": 605,
+        "sha256": "7df251c6887f5f2a642b45aba8383f0e62c673041dee427a929d7bc442b9d8c9"
+      },
+      {
+        "path": "inputs/ef-plugin-join-untracked21-20261220.tar.gz",
+        "bytes": 85,
+        "sha256": "c34ebe55baed3a08c7dc5459a93b23f1824b7c9a2f80a29dba9d5bb98d981e8e"
+      },
+      {
+        "path": "inputs/ef-plugin-join-untracked22-20261220.tar.gz",
+        "bytes": 85,
+        "sha256": "465337901416ee9a639667b92b422c0ba2af9e6fa33e7b96b2aed7bbf8827195"
+      },
+      {
+        "path": "inputs/ef-plugin-join-untracked23-20261220.tar.gz",
+        "bytes": 85,
+        "sha256": "fe7617be6d1200de8384b794bd6719e787fa6984cda26090cc505771c027a91a"
+      },
+      {
+        "path": "inputs/ef-plugin-join-untracked24-20261220.tar.gz",
+        "bytes": 85,
+        "sha256": "cd907ba7597b2486dd459dc7eed2346c237883086c6430f1f4b2e24e20312dc3"
+      },
+      {
+        "path": "inputs/ef-plugin-join-untracked25-20261220.tar.gz",
+        "bytes": 85,
+        "sha256": "aedfbe004e652a6843664c7302fa3c03cd0b654ad8148040f1bb9343a0cdb573"
+      },
+      {
+        "path": "inputs/ef-plugin-join-update21-20261220.bundle",
+        "bytes": 403248,
+        "sha256": "a9b70337081735895cf92c8cf55b8d23b6f6b54072901083c630beb95f8e50bb"
+      },
+      {
+        "path": "inputs/ef-plugin-join-update22-20261220.bundle",
+        "bytes": 9756,
+        "sha256": "af6e45c172d52fc5f9cacced11fd346b4c10d898c59a8bf16efdc10ca444e433"
+      },
+      {
+        "path": "inputs/ef-plugin-join-update23-20261220.bundle",
+        "bytes": 1910784,
+        "sha256": "f7fa7637e70af01164225759d8fd7948e08290dcb0913cf7ab27a342da62b4f3"
+      },
+      {
+        "path": "inputs/ef-plugin-join-update24-20261220.bundle",
+        "bytes": 3011,
+        "sha256": "5aa64f8f94687e065d71da426e550d172ef18eeb7ed9b10ff41865e59a7d187a"
+      },
+      {
+        "path": "inputs/ef-plugin-join-update25-20261220.bundle",
+        "bytes": 5632,
+        "sha256": "048b91b2ed956dc1ef974997d25bd81d0e9fb8915791301d02bda8db06b21f1e"
+      },
+      {
+        "path": "inputs/ef-plugin-join-working21-20261220.patch",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "inputs/ef-plugin-join-working22-20261220.patch",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "inputs/ef-plugin-join-working23-20261220.patch",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "inputs/ef-plugin-join-working24-20261220.patch",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "inputs/ef-plugin-join-working25-20261220.patch",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "inputs/source19-prerequisite-from-public-base.bundle",
+        "bytes": 931850,
+        "sha256": "0b30a5f5184f68e8670e818410ec01655c3e73cae2af404b04ab80e57126d6ec"
+      },
+      {
+        "path": "inputs/source24-proof-checkpoint.json",
+        "bytes": 83889,
+        "sha256": "45955144f4dcbc9d539af38ec5282ea8ed9935476def15c25e1b523c705ef292"
+      },
+      {
+        "path": "inputs/source25-proof-checkpoint.json",
+        "bytes": 83889,
+        "sha256": "2f1b5ccdfd015750271bbdc4ec878051b4771d660d8261c56bc94d2152591f47"
+      },
+      {
+        "path": "logs/artifact-packed-snapshot24.log",
+        "bytes": 48199,
+        "sha256": "dc86f75b9a76906bde958c5c5d019c3897d5a2e624b4f375871174d1850e23da"
+      },
+      {
+        "path": "logs/artifact-packed-snapshot25.log",
+        "bytes": 810004,
+        "sha256": "55b91f5c6d0b2e163448d1cc97b29effcee0f12814146a71112035fb874fc490"
+      },
+      {
+        "path": "logs/pack-artifact-planner-snapshot25.log",
+        "bytes": 1455,
+        "sha256": "14a4ce796042a10727c1eb38c88fde26b2077696641c115d8547fcb17cb453a1"
+      },
+      {
+        "path": "logs/pack-catalog-snapshot25.log",
+        "bytes": 1353,
+        "sha256": "e457982c6439ffe917851ecdaaab98bf4ac61168588ea58dfa0b929a5c5cd8ea"
+      },
+      {
+        "path": "logs/pack-node-catalog-snapshot25.log",
+        "bytes": 1208,
+        "sha256": "43f7e17a02d80f32bcacc37f11f4442a8d417b59b584568b4a0badc53caefb9b"
+      },
+      {
+        "path": "logs/qualification-snapshot23.log",
+        "bytes": 35434,
+        "sha256": "0dd3fce272ba9588826a6790dd787975230d1fff0af53bd298af80a454c31b47"
+      },
+      {
+        "path": "logs/qualification-snapshot25.log",
+        "bytes": 35435,
+        "sha256": "d052bd217362ed0a9c92eb7d970f64cd3a0a5ac3da548871dc8c2be3e59d10d2"
+      },
+      {
+        "path": "logs/qualification-typecheck-snapshot23.log",
+        "bytes": 265,
+        "sha256": "38b91e9a9ce1fac6b1546449ac0ee20f493572ffd785ed21c27457d5dc37d0ff"
+      },
+      {
+        "path": "logs/qualification-typecheck-snapshot25.log",
+        "bytes": 265,
+        "sha256": "a0ba054e95ac08b9dca86b9eaf1511ec5d2c67dfc77b1c867e2591f8524a59b3"
+      },
+      {
+        "path": "logs/source-dependencies-snapshot22.log",
+        "bytes": 1469,
+        "sha256": "b48be0b4ed00d8d2cf4999fc8a58fdd819f25d946ed93528e5aa5ce6eba810f9"
+      },
+      {
+        "path": "logs/source-dependencies-snapshot23.log",
+        "bytes": 419,
+        "sha256": "80bf1893ef625e93d40196d9f35abe42de3531f3face74cc4087c1e26e194548"
+      },
+      {
+        "path": "logs/source-dependencies-snapshot25.log",
+        "bytes": 419,
+        "sha256": "d5dc58e6b8abceb28a552dfc6b3123c23ca62d75de35ce86a50d87141d3210ed"
+      },
+      {
+        "path": "logs/source21-ci-producer-failure.log",
+        "bytes": 61767,
+        "sha256": "7081ff407e94d0d120b1ab8636324b38de78b73925819788b17ff259c367c265"
+      },
+      {
+        "path": "logs/title-cms-snapshot21.log",
+        "bytes": 569,
+        "sha256": "f614c6df1c2be19d5175175b1a628f3cf89b12d8495f17ef13bd93c86fb79cde"
+      },
+      {
+        "path": "logs/title-cms-snapshot23.log",
+        "bytes": 638,
+        "sha256": "ae6a73097b94550ae3fe7c98cc95f2b0897d1f231b7e6d6546ff6147f4bba380"
+      },
+      {
+        "path": "logs/title-cms-snapshot25.log",
+        "bytes": 639,
+        "sha256": "08cff2da3c8588c3bfeda834d224a0ab4cd5ac8bcf3dc0177caae54d415229bb"
+      },
+      {
+        "path": "logs/tooling-qualified-snapshot23.log",
+        "bytes": 336,
+        "sha256": "050d3243dfa871afc161e5b4cd8328f5072a183ac1e1029c42d4de5d21e77e21"
+      },
+      {
+        "path": "logs/tooling-qualified-snapshot25.log",
+        "bytes": 336,
+        "sha256": "b522f178e0a65725f724bb6aceca1def04d4a6f904c6ab7a4bb03e20d52f60dc"
+      },
+      {
+        "path": "logs/tooling-typecheck-snapshot23.log",
+        "bytes": 259,
+        "sha256": "80be849f291c313486acaebe2956816d56e2cb83bb518b81a6f46d0b82adf2db"
+      },
+      {
+        "path": "logs/tooling-typecheck-snapshot25.log",
+        "bytes": 259,
+        "sha256": "686d9446571e12fb96873b3c2b1ad40d2bb7023c410e96a7feea26bcdd835bac"
+      },
+      {
+        "path": "native-harness/tests/qualification/artifact/title-runtime-memory-evidence.ts",
+        "bytes": 3751,
+        "sha256": "36fe97d50218222c450354c1d12d9a410d6a1b211c18ff3440658ccdf4ea5b38"
+      },
+      {
+        "path": "native-harness/tests/qualification/title-runtime.ts",
+        "bytes": 23139,
+        "sha256": "f72b82f023fff5e5d927f188484ad7c3114211cc009665dc4c6881630081ec0f"
+      },
+      {
+        "path": "native-image-provenance.json",
+        "bytes": 587,
+        "sha256": "70d4243a0af2c2afcd1df04e32bf26d25fcfb83a306eba5a70102a1d6e2f2367"
+      },
+      {
+        "path": "native-source-binding-check.json",
+        "bytes": 791,
+        "sha256": "4eb8d496978f7d2b6485140bc1bce7ac9b6f7b09259a766008ba97bcdf6f62f0"
+      },
+      {
+        "path": "run-test/pr113-cubic-probe-v2-result/receipt.json",
+        "bytes": 10331,
+        "sha256": "065ab89f08c78f53f1e880d3d9f991bd0e9b2615d273b397df37ada1d4c8c43b"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot21-e2e.sh",
+        "bytes": 737,
+        "sha256": "8a0c94bb53fac152f484bf53133ed99102ad15f9f60cf1917318103972f2c95d"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot21-run.sh",
+        "bytes": 3386,
+        "sha256": "a872167d5db4a136dfea9b394cf89616eb796bac932ca922244a862534790085"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot22-e2e.sh",
+        "bytes": 737,
+        "sha256": "88201fab8ab05ecd26835acc5a78b026fa59aec69abe8657d41aab05cfcee460"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot22-run.sh",
+        "bytes": 3302,
+        "sha256": "73ab18b2a87d8498a862e68cb6d67a1b7aaaa32b0fd4f0889ac531e268648f1c"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot23-e2e-path-failure.sh",
+        "bytes": 737,
+        "sha256": "497f78706e58066e60e59db61097016949036e0716e5be0f1bee2625e93e4557"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot23-e2e.sh",
+        "bytes": 737,
+        "sha256": "c0bd225b42506c2bc924bd07f1aed406005c4a073eefe8a5e9dd5767fe8913fb"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot23-run-path-failure.sh",
+        "bytes": 3302,
+        "sha256": "2a2e830ffbaf900bd0d4819fc2520a1560a9ab0a97f443520d079d48a535438b"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot23-run.sh",
+        "bytes": 3302,
+        "sha256": "5cc324dd99e418f67df49ac86d52ba19a8a47a91a20f7e11e1887cc69d523418"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot24-e2e.sh",
+        "bytes": 737,
+        "sha256": "05d7cc3cd3576bb52b94fcc4cb554351fe88351bb2a66794c547b02698432141"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot24-run.sh",
+        "bytes": 3302,
+        "sha256": "e5d15fcd49dbaaa812043ff733f6c9cc31901dd7aa3448d5143393dc36483f94"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot25-e2e.sh",
+        "bytes": 737,
+        "sha256": "3ecab26500719d488240e290c6eef25781e1a8212114cb019d1a4e1104824389"
+      },
+      {
+        "path": "scripts/ef-plugin-snapshot25-run.sh",
+        "bytes": 3302,
+        "sha256": "33b9bd9258e06bee06c083e15dd8f311eac1f384c39a379c0d21a717801f1a53"
+      },
+      {
+        "path": "source-bundle-chain-replay.json",
+        "bytes": 1148,
+        "sha256": "6fce66eeb88a49e8c9dcd2fdcc83fd2a04da6feffc2e99dd3e32dfb7cc26b864"
+      },
+      {
+        "path": "source21-ci-jobs.json",
+        "bytes": 9871,
+        "sha256": "2ccc0f8c918e81d8516b4d80c7cc5d8d25b6cd33a16f693c2dc45aa7a4ace5de"
+      },
+      {
+        "path": "source21-ci-run.json",
+        "bytes": 14799,
+        "sha256": "bc4fdb6fc6593191b51edcf3fa4bc0d9774583c55cc7136146dd52003584a0b7"
+      },
+      {
+        "path": "source24-ci-run.json",
+        "bytes": 9293,
+        "sha256": "221e8041ddb70d5438cef9d445bad11e4da3f2e35df42dfade51bae522c67a15"
+      },
+      {
+        "path": "source24-state-mode-observation.json",
+        "bytes": 869,
+        "sha256": "b124f087da3726cd25e91818d886792f416dc115889adb59e0a6f6ed572a2816"
+      },
+      {
+        "path": "source25-actual-package-identities.json",
+        "bytes": 2268,
+        "sha256": "f1d2fecbd091d96318d9b1d95044ebe310524e2bc953ede312d0ced65b6e9766"
+      },
+      {
+        "path": "source25-safe-export-inventory.json",
+        "bytes": 3187,
+        "sha256": "949d884f0923b7f6c8152c6d377d3e0323ea6f4a31e7d677770141fdd221eee7"
+      },
+      {
+        "path": "supplementary/cubic-wasm-assets/signed-wasm-assets-receipt.json",
+        "bytes": 2873,
+        "sha256": "c7e48ae87b7e51aeb2cbd93b0b41f2632f029dccf8679c32c5cdae6f5b91ac8b"
+      },
+      {
+        "path": "supplementary/cubic-wasm-assets/typecheck.log",
+        "bytes": 35644,
+        "sha256": "6e9221835670944f526e43bea5d69a58f24f6fa61c59d4cd9171b9a357bb9cab"
+      },
+      {
+        "path": "supplementary/cubic-wasm-assets/verification.log",
+        "bytes": 2174,
+        "sha256": "54dcca92393275c607a9747529be05a96ef1865bc3b5bbd8e76227906da12c30"
+      },
+      {
+        "path": "supplementary/premerge-core-planner-01/corpus-result.json",
+        "bytes": 11895,
+        "sha256": "8ef2a7c54693b73cbc385eb53ec4d1141ee1f8b87042342a8d29ebf0aa8b4d96"
+      },
+      {
+        "path": "supplementary/premerge-core-planner-01/corpus.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "supplementary/premerge-core-planner-01/corpus.stdout",
+        "bytes": 128,
+        "sha256": "0d3df37f4c48b80e036972d0871a1586a620aef6b9644da306eb932f10a7cf16"
+      },
+      {
+        "path": "supplementary/premerge-core-planner-01/corpus.ts",
+        "bytes": 40263,
+        "sha256": "4e0cd28e788e0bd4551957e7222c6f37ea767eaa098288c62290412c6426f383"
+      },
+      {
+        "path": "supplementary/premerge-core-planner-01/focused-typecheck.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "supplementary/premerge-core-planner-01/focused-typecheck.stdout",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "supplementary/premerge-core-planner-01/focused.stderr",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "supplementary/premerge-core-planner-01/focused.stdout",
+        "bytes": 2091,
+        "sha256": "efaf6dd4098936f712a7fb3b992197f708e3bb8ffcad511426cab612e127167d"
+      },
+      {
+        "path": "supplementary/premerge-core-planner-01/receipt.json",
+        "bytes": 1655,
+        "sha256": "eb05676575bc03adf47ce42af573fcb88df6ca792a5b009a337d2c4dd85198d4"
+      }
+    ]
+  },
+  "sourceReconstruction": {
+    "member": "source-bundle-chain-replay.json",
+    "publicPrerequisite": "da5a3d667074336a64d62df70aa03d8f60c14400",
+    "source": "https://github.com/agent-teams-ai/extension-foundation/commit/da5a3d667074336a64d62df70aa03d8f60c14400",
+    "bootstrap": "inputs/source19-prerequisite-from-public-base.bundle",
+    "exactSnapshots": [
+      21,
+      22,
+      23,
+      24,
+      25
+    ],
+    "bundlesVerified": 6,
+    "sourceExecution": false
+  },
+  "observations": [
+    {
+      "id": "source21-cms",
+      "sourceRevision": "30c9114ac0e62eedd0f909e23c5e353826cf1a9e",
+      "outcome": "failure",
+      "log": "logs/title-cms-snapshot21.log",
+      "diagnostic": "TS2307 live-module-updates at title-provider-removal-composition.ts:3:36",
+      "subsequentGatesNotReached": [
+        "architecture:source-dependencies:check",
+        "qualification:check"
+      ]
+    },
+    {
+      "id": "source22-source-dependencies",
+      "sourceRevision": "6854fe6810a4ad01ad1e175fc4656aa8639acb8d",
+      "outcome": "failure",
+      "log": "logs/source-dependencies-snapshot22.log",
+      "diagnostic": "Composed/tests runtime boundary cycle, cross-package relative import and runtime package cycle",
+      "subsequentGatesNotReached": [
+        "qualification:check"
+      ]
+    },
+    {
+      "id": "source23-preflight",
+      "sourceRevision": "a709466e725128d4d5269df17324afca456d8526",
+      "outcome": "success",
+      "gates": [
+        "tooling:qualified:check",
+        "tooling:typecheck",
+        "qualification:typecheck",
+        "qualification:title-cms:check",
+        "architecture:source-dependencies:check",
+        "qualification:check"
+      ],
+      "counts": {
+        "cmsPass": 2,
+        "qualificationPass": 299
+      },
+      "e2eExecuted": false
+    },
+    {
+      "id": "source23-initial-path-error",
+      "outcome": "failed before source effects",
+      "scope": "Owner-observed first cd failure; scripts retained. No durable stdout receipt in this inventory. Corrected script subsequently passed preflight on same source.",
+      "script": "scripts/ef-plugin-snapshot23-run-path-failure.sh",
+      "incorrectDirectory": "/srv/workers/manual-tests/ef-plugin-20261230-01a292bb"
+    },
+    {
+      "id": "source21-ci",
+      "sourceRevision": "30c9114ac0e62eedd0f909e23c5e353826cf1a9e",
+      "runId": 50656318141,
+      "producerJobId": 156308943824,
+      "conclusion": "failure",
+      "collectorConclusion": "skipped",
+      "admissionConclusion": "skipped",
+      "log": "logs/source21-ci-producer-failure.log",
+      "logSha256": "7081ff407e94d0d120b1ab8636324b38de78b73925819788b17ff259c367c265",
+      "diagnostic": "Installed author/Host typecheck: copied chain-review-controls.ts missing chain-wasm-consumer/project-authority/project-selection modules",
+      "evidenceClaim": "Failure retention only; no package proof from this failed run."
+    },
+    {
+      "id": "source24-e2e",
+      "sourceRevision": "7ecf5779aed9c77ad609aae48ee78c579bee2505",
+      "outcome": "failure",
+      "log": "logs/artifact-packed-snapshot24.log",
+      "logBytes": 48199,
+      "logSha256": "dc86f75b9a76906bde958c5c5d019c3897d5a2e624b4f375871174d1850e23da",
+      "testDurationMs": 207192.516801,
+      "counts": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1
+      },
+      "directoryModeObservation": "source24-state-mode-observation.json",
+      "ownerDiagnostic": "Default mkdir inherited umask002 and created title-history-state0775; custody refused group writable state before target install/records/process-loss marker. Expected SIGKILL assertion failed instead of weakening custody.",
+      "processShutdown": "Owner reported retained EWEXob with PostgreSQL/registry closed; this metadata inspection did not repeat runtime execution.",
+      "futureCorrection": "Explicit0700 fixture directory plus bounded private child failure diagnostic; no guard change.",
+      "evidenceClaim": "Retained failed campaign only; Source24 full pass is not claimed."
+    },
+    {
+      "id": "source25-final-manual",
+      "sourceRevision": "143dfc64f818b80111375ad8f8c3380c10281f29",
+      "outcome": "success",
+      "log": "logs/artifact-packed-snapshot25.log",
+      "counts": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0
+      },
+      "preflight": {
+        "gates": [
+          "tooling:qualified:check",
+          "tooling:typecheck",
+          "qualification:typecheck",
+          "qualification:title-cms:check",
+          "architecture:source-dependencies:check",
+          "qualification:check"
+        ],
+        "cmsPass": 2,
+        "qualificationPass": 299
+      },
+      "evidenceClaim": "Actual installed signed/native/PostgreSQL/Chromium TEST campaign. No CI success, publication, production adoption, unmeasured scale or separate signed-Wasm-asset-capture claim.",
+      "campaignDurationMs": 449732.745524,
+      "testDurationMs": 449727.924734
+    },
+    {
+      "id": "source24-ci-historical-positive",
+      "sourceRevision": "7ecf5779aed9c77ad609aae48ee78c579bee2505",
+      "outcome": "success",
+      "runId": 50657679293,
+      "producerJobId": 156313195030,
+      "collectorJobId": 156319946616,
+      "admissionConclusion": "skipped",
+      "metadataMember": "source24-ci-run.json",
+      "evidenceClaim": "Historical CI outcome only. Does not replace Source24 manual failure or qualify Source25 admission; no archive or source equality claim is inferred."
+    }
+  ],
+  "source25Native": {
+    "receiptMember": "run-test/pr113-cubic-probe-v2-result/receipt.json",
+    "receiptSha256": "065ab89f08c78f53f1e880d3d9f991bd0e9b2615d273b397df37ada1d4c8c43b",
+    "imageId": "sha256:6806c1143d5e048513e96f7d031142d341a5c669ebc9f5606ba17040929f9154",
+    "sourceDigest": "sha256:ab58771d4db83350533319570a9f0c82ff0b63f0d827ccdeaf58a518723cb79a",
+    "adapterDigest": "sha256:7c5f6d7a0af849e300c97d029803c9f7a311e15973d63f7ea7ae84314b3804a5",
+    "harnessSources": [
+      {
+        "path": "tests/qualification/title-runtime.ts",
+        "digest": "sha256:f72b82f023fff5e5d927f188484ad7c3114211cc009665dc4c6881630081ec0f"
+      },
+      {
+        "path": "tests/qualification/artifact/title-runtime-memory-evidence.ts",
+        "digest": "sha256:36fe97d50218222c450354c1d12d9a410d6a1b211c18ff3440658ccdf4ea5b38"
+      }
+    ],
+    "bindingCheckMember": "native-source-binding-check.json",
+    "imageProjectionMember": "native-image-provenance.json",
+    "scope": "Existing maintained RUN receipt reused only after exact13native/2harness/adapter/4guest source binding checks; Source25 actual native invocations use this image. No new native harness rerun is claimed."
+  },
+  "actualManualPackages": [
+    {
+      "packageId": "extension.artifact-planner",
+      "archive": "extension-foundation-artifact-planner-0.1.0.tgz",
+      "bytes": 151629,
+      "sha256": "sha256:969bf987ccfca28cf57c3da988c81f607e62761edd8423a1a90c9a6362abf44b",
+      "retrieval": "Exact Source25 qualification output archive"
+    },
+    {
+      "packageId": "extension.catalog",
+      "archive": "extension-foundation-catalog-0.1.0.tgz",
+      "bytes": 15994,
+      "sha256": "sha256:b3c8a656679ffaa51fb436e4c0b3eb5ff194a1d9c5e8b7883dfee017e821e5b4",
+      "retrieval": "Exact Source25 qualification output archive"
+    },
+    {
+      "packageId": "extension.core",
+      "archive": "extension-foundation-core-0.1.0.tgz",
+      "bytes": 20959,
+      "sha256": "sha256:92e2f1317955e05b12471e6f7a24b258a525c22f20662f69ae8a39e1c77ca06e",
+      "retrieval": "Exact embedded archive in actual authoring kit",
+      "kitSha256": "sha256:8e673830752ac2c09e486151e7f2b8ef6d31fa8f2671e4f3d5dcf35c3815246d",
+      "kitMembers": [
+        {
+          "member": "archives/extension-foundation-core-0.1.0.tgz",
+          "bytes": 20959,
+          "sha256": "sha256:92e2f1317955e05b12471e6f7a24b258a525c22f20662f69ae8a39e1c77ca06e"
+        },
+        {
+          "member": "project/archives/extension-foundation-core-0.1.0.tgz",
+          "bytes": 20959,
+          "sha256": "sha256:92e2f1317955e05b12471e6f7a24b258a525c22f20662f69ae8a39e1c77ca06e"
+        }
+      ]
+    },
+    {
+      "packageId": "extension.node-artifact",
+      "archive": "extension-foundation-node-artifact-0.1.0.tgz",
+      "bytes": 27449,
+      "sha256": "sha256:f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4",
+      "retrieval": "Exact Source25 qualification output archive"
+    },
+    {
+      "packageId": "extension.node-catalog",
+      "archive": "extension-foundation-node-catalog-0.1.0.tgz",
+      "bytes": 12181,
+      "sha256": "sha256:001f57755fc89279847bf5a0f9748551336995d1b652cc8277fffe735a796720",
+      "retrieval": "Exact Source25 qualification output archive"
+    }
+  ],
+  "controlObservations": [
+    {
+      "scope": "main-three-publisher-native-driver-aggregate",
+      "member": "artifacts-snapshot25/isolated-title-journey.json",
+      "pointer": "/journey/observed",
+      "nativeCalls": 121,
+      "limits": "Aggregate121 includes64owner-control calls (16journey+48races), lifecycle and serving controls in the same shared driver counter. Separate authoring, history and cleanup driver calls are outside this count; passive conformance subtree does not itself exercise native execution."
+    },
+    {
+      "scope": "current-native-owner-and-serving-controls",
+      "member": "artifacts-snapshot25/isolated-title-journey.json",
+      "pointers": [
+        "/journey/observed/ownerControls",
+        "/journey/observed/servingFailure",
+        "/journey/observed/reviewControls"
+      ]
+    },
+    {
+      "scope": "authoring-admission-and-actual-Chromium-panel",
+      "member": "artifacts-snapshot25/isolated-title-journey.json",
+      "pointers": [
+        "/authoring/snapshotRace",
+        "/authoring/cancellation",
+        "/authoring/boundaries",
+        "/authoring/panel"
+      ]
+    },
+    {
+      "scope": "durable-count-byte-history-and-process-loss-removal",
+      "member": "artifacts-snapshot25/title-recent-history.json",
+      "pointers": [
+        "/seed",
+        "/restarted",
+        "/bytePressure",
+        "/recovery"
+      ],
+      "limits": "Count pressure and byte pressure are distinct observations. Process-loss removal records confirm physical process loss and released lock; no mid-remove SQL-commit atomicity claim. Interruption after .next creation before rename retains unresolved debt; no automatic reconciliation is claimed."
+    },
+    {
+      "scope": "physical-native-cleanup-and-recovery-modes",
+      "member": "artifacts-snapshot25/title-r6-cleanup-restart.json",
+      "pointers": [
+        "/original",
+        "/recovered",
+        "/cleanupModes"
+      ],
+      "limits": "Historical original cleanup failure remains incomplete. Recovery uses a separate process and requires fresh confirmation; no business retry. Nonretryable SDK ownershipReleased remains false and nativeCloses stays zero; TEST operator closes the resource once. This is not SDK cleanup completion."
+    },
+    {
+      "scope": "required-optional-provider-removal-shared-parent",
+      "member": "artifacts-snapshot25/isolated-title-journey.json",
+      "pointer": "/providerRemoval/result",
+      "sharedParentComposition": true,
+      "neighborConstructions": 1
+    },
+    {
+      "scope": "actual-installed-preparation-invalidation",
+      "member": "artifacts-snapshot25/isolated-title-journey.json",
+      "pointer": "/authoring/boundaries/observed/preparationInvalidation",
+      "limits": "One initial publisher call precedes stale receipt; subsequent terminal invalidation has no second publisher call or LMU head change, and A remains natively useful."
+    },
+    {
+      "scope": "catalog-owner-namespace-and-artifact-delegation-controls",
+      "member": "artifacts-snapshot25/catalog-artifact-journey.json",
+      "pointers": [
+        "/accepted",
+        "/refusals"
+      ]
+    },
+    {
+      "scope": "public-author-contract-and-captured-content-transfer",
+      "member": "artifacts-snapshot25/candidate-author-journey.json",
+      "pointers": [
+        "/authorConformance",
+        "/result"
+      ],
+      "logMember": "logs/artifact-packed-snapshot25.log",
+      "limits": "Captured-content transfer controls do not establish the separate newly added signed Wasm asset-capture qualification; retain its own package/CI receipt separately."
+    }
+  ],
+  "inspection": {
+    "regularMembers": 87,
+    "links": 0,
+    "privateKeyOrBearerPatterns": 0,
+    "privateRuntimeConfigurationCopied": false,
+    "nativeRuntimeStateCopied": false,
+    "source25RawKitOrSdkArchivesRetained": false,
+    "source25FullSafeExportLogRetained": true,
+    "credentialsCopied": false
+  },
+  "supplementaryPackageObservations": [
+    {
+      "receiptMember": "supplementary/premerge-core-planner-01/receipt.json",
+      "receiptSha256": "eb05676575bc03adf47ce42af573fcb88df6ca792a5b009a337d2c4dd85198d4",
+      "scope": "Separate owner focused source/typecheck qualification:19tests and89Wasm corpus cases, strict TS7.0.2 with skipLibCheck=false; four current source/test hashes match. No Rust/native image build and no claim this was rerun by manual25. Exact corpus source, result and seven output/typecheck files are retained."
+    },
+    {
+      "receiptMember": "supplementary/cubic-wasm-assets/signed-wasm-assets-receipt.json",
+      "receiptSha256": "c7e48ae87b7e51aeb2cbd93b0b41f2632f029dccf8679c32c5cdae6f5b91ac8b",
+      "consumerSourcePath": "tests/fixtures/packaged-artifact/wasm-consumer.ts",
+      "consumerSourceSha256": "a2f9ce05a7d848c9f8ba0c9768797b0ea7176c9342fe2953198c0c4de5d4454f",
+      "scope": "Separate historical installed capture-only route using OLD Node097cb archive and minimal8-byte Wasm; signed release/contribution assets, explicit opt-in refusal, two detached assets and empty staging. No native execution, planner P1-P8, manual25 or finalNodef37 qualification claim. Source matches the retained Source25 tree; own typecheck and verification logs retained."
+    }
+  ]
+}

@@ -952,3 +952,120 @@ output had been appended. It is neither a replacement watcher nor a rerun.
 Private runtime configuration, credentials and native staging are excluded.
 These corrections do not qualify the current source or replace authenticated
 CI package evidence.
+
+## Post-review Source 25 installed TEST campaign
+
+The actual signed artifact, native Wasm, PostgreSQL and Chromium campaign passed
+on exact source `143dfc64f818b80111375ad8f8c3380c10281f29`. Its
+[retained index](evidence/title-test-post-review-snapshot25-20261220.index.json)
+and [bounded archive](evidence/title-test-post-review-snapshot25-20261220.tar.gz)
+retain the complete safe exported log and reports. The installed campaign passed
+one test in 449,727.924734 ms; total duration was 449,732.745524 ms, about
+450 seconds. Its preceding tooling checks,
+qualification type check, source dependency check, two CMS cases and 299
+qualification tests also passed. This is manual TEST evidence; authenticated
+CI conformance and admission for this source remain separate requirements.
+
+The canonical closed inventory contains 485 inputs with digest
+`sha256:4dfec8b4821cdba94425f7303858a9a993e9f0789aed6cf47f5e7edbbeafd998`.
+The workflow digest remains
+`sha256:9e89a613141dac248fa6f74e767bf54acb0a631792cfd386603cad60104b469d`.
+Retained source inputs cover snapshots 21–25. An isolated object database
+reconstructed every exact tree using six retained bundles and only public base
+`da5a3d6`; this source inspection did not execute the reconstructed programs.
+
+Unsuccessful observations remain separate:
+
+- Source 21 stopped at the CMS compiler's missing `live-module-updates` import.
+  Its separate CI producer failed the copied-Host type check because three
+  dependencies of `chain-review-controls` had not been copied. Collector and
+  admission jobs were skipped; that run supplies no accepted proof.
+- Source 22 passed CMS but failed the dependency gate's runtime cycle and cross
+  package import controls. Source 23 passed all six preflight gates after fixing
+  an initial script directory typo that failed before source effects. No Source
+  23 end-to-end campaign is claimed.
+- Source 24's installed campaign failed after 207,192.516801 ms. Retained
+  metadata confirms history state mode `0775`, writable by the group. The owner
+  diagnosed inherited `umask 002`; strict custody refused the target child before
+  the expected process-loss marker. The SIGKILL assertion correctly failed.
+  Source 25 explicitly creates private `0700` state directories; the custody
+  guard and process-loss oracle remain.
+
+Source 24's parallel CI run `50657679293` completed successfully on its exact
+`7ecf5779…` source, with successful producer and collector jobs. Its retained
+metadata is a historical positive observation; it neither changes the failed
+manual observation nor qualifies Source 25 admission.
+
+The actual Source 25 runtime image is
+`sha256:6806c1143d5e048513e96f7d031142d341a5c669ebc9f5606ba17040929f9154`.
+Its maintained RUN receipt has SHA-256
+`065ab89f08c78f53f1e880d3d9f991bd0e9b2615d273b397df37ada1d4c8c43b`.
+The archive retains that receipt, both harness sources and a projection of the
+existing image inspection. Checks match thirteen native sources, the adapter,
+four guest sources and harness digests `f72b82f0…` and `36fe97d5…`. The image
+label matches native source digest `ab58771d…`; actual journey reports bind the
+same receipt and image. This reuses an unchanged, source-bound maintained RUN
+observation; it does not claim another harness run. Image environment, private
+runtime configuration and native staging are excluded.
+
+The actual reports expose the applicable post-review controls:
+
+- The main three-publisher driver records 121 native calls, including 64 owner
+  control calls: 16 journey calls and 48 race calls. Separate authoring, history
+  and cleanup driver calls are outside that aggregate. Owner ingress,
+  settings and hidden-state controls run alongside serving failure, sibling
+  usefulness and fresh confirmation before replacement admission.
+- Authoring rejects a changed publication snapshot while the earlier native
+  generation remains useful. Preparation invalidation follows one initial
+  publisher call; terminal invalidation makes no second publisher call or LMU
+  head change. The actual Chromium panel exercises malicious markup, user
+  isolation, stale controls and a same-actor tab switch: the old response is
+  suppressed, retired admission is refused and the new tab requires fresh
+  confirmation without reloading.
+- Required provider removal refuses resolution; optional removal produces an
+  explicit absent binding. The shared parent retains its neighbor with one
+  construction and closes the required consumer completely.
+- Recent history applies count pressure and separately calibrates byte pressure
+  with a one-byte overflow before the count limit. Restart retains useful state
+  without replayed effects. Removal confirms physical process loss and lock
+  release, denies old ingress and preserves the new installation. An interruption
+  after `.next` creation before rename retains unresolved debt; automatic
+  reconciliation at that cut is not claimed.
+- Native cleanup retains the original incomplete report and live resource,
+  recovers in another process without retrying business work, preserves the
+  persistent head and requires fresh confirmation. Installed cleanup modes
+  distinguish pending, settled debt and failure that forbids retry. In that case,
+  SDK ownership remains unreleased and native close count stays zero; the TEST
+  operator closes the resource once. This does not claim SDK cleanup completion.
+
+Each control has an exact report member and JSON pointer in the index. Passive
+wiring remains passive conformance evidence. Captured-content transfer controls
+passed, but this manual log does not establish the separate new signed Wasm
+asset-capture qualification or rerun the named planner P1–P8 package suite; each
+needs its own package or CI receipt. This campaign does not establish unfinished
+scale measurements, production adoption or release readiness.
+
+The archive separately retains owner planner receipt `eb056765…`: nineteen
+focused tests, strict TypeScript 7.0.2 and 89 Wasm corpus cases, with their exact
+source and output hashes. Historical API receipt `c7e48ae8…` verifies signed
+asset capture using the older Node `097cb149…` archive and an eight-byte Wasm
+module. It covers explicit opt-in, detached assets and empty staging, with no
+native execution. These separate observations do not claim that manual Source
+25 reran the planner suite or that the older API receipt qualifies its final
+Node archive. Current CI retains that responsibility.
+
+Actual archive bytes match the installed reports, including both embedded Core
+copies in the produced authoring kit:
+
+| Package | Source 25 manual SHA-256 |
+| --- | --- |
+| Core | `92e2f1317955e05b12471e6f7a24b258a525c22f20662f69ae8a39e1c77ca06e` |
+| Node artifact | `f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4` |
+| Catalog | `b3c8a656679ffaa51fb436e4c0b3eb5ff194a1d9c5e8b7883dfee017e821e5b4` |
+| Node catalog | `001f57755fc89279847bf5a0f9748551336995d1b652cc8277fffe735a796720` |
+| Artifact planner | `969bf987ccfca28cf57c3da988c81f607e62761edd8423a1a90c9a6362abf44b` |
+
+These identities belong to this manual campaign. Earlier receipts remain
+historical; no equality with future CI bytes is assumed. The actual new producer
+and collector must complete before the six admission records can be refreshed.
+No token transfer, alternative verifier or admission waiver is used.
