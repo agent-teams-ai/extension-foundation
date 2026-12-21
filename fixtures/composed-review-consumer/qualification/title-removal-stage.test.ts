@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, realpath, rm, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, realpath, rm, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,7 +8,19 @@ import { runFile } from "../../../tests/qualification/artifact/native-tools.ts";
 import { installSyntheticTitleFiles, inspectSyntheticTitleFiles, recoverSyntheticTitleRemoval,
   requestSyntheticTitleRemoval, type SyntheticTitleRemovalObligation } from "./title-installation-removal.ts";
 
-test("recovery after a second SIGKILL does not rewrite committed directory intent", async () => {
+const posixOnly = { skip: process.platform === "win32" ? "TEST removal requires POSIX uid, mode, signals and filesystem custody" : false };
+
+test("Windows refuses the unsupported TEST filesystem profile before creating files", { skip: process.platform !== "win32" }, async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "title-removal-unsupported-")));
+  try {
+    const value = { installation: "TEST/windows", domainId: "TEST/windows" };
+    await assert.rejects(installSyntheticTitleFiles(root, value), /removal.untrusted-root/u);
+    await assert.rejects(recoverSyntheticTitleRemoval(root, value, true), /removal.untrusted-root/u);
+    assert.deepEqual(await readdir(root), []);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("recovery after a second SIGKILL does not rewrite committed directory intent", posixOnly, async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "title-removal-repeat-crash-")));
   try {
     const value = { installation: "TEST/crash", domainId: "TEST/crash" };
@@ -34,7 +46,7 @@ test("recovery after a second SIGKILL does not rewrite committed directory inten
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("SIGKILL after fsynced staging preserves neighbor and replays committed removal", async () => {
+test("SIGKILL after fsynced staging preserves neighbor and replays committed removal", posixOnly, async () => {
   for (let cut = 1; cut <= 6; cut++) {
     const root = await realpath(await mkdtemp(join(tmpdir(), "title-removal-crash-")));
     try {
@@ -66,7 +78,7 @@ test("SIGKILL after fsynced staging preserves neighbor and replays committed rem
   }
 });
 
-test("interrupted complete stage replays only the committed TEST removal", async () => {
+test("interrupted complete stage replays only the committed TEST removal", posixOnly, async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "title-removal-stage-")));
   try {
     const neighbor = { installation: "TEST/neighbor", domainId: "TEST/neighbor" };
@@ -100,7 +112,7 @@ test("interrupted complete stage replays only the committed TEST removal", async
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("invalid, substituted or unauthorized stages retain custody without deletion", async () => {
+test("invalid, substituted or unauthorized stages retain custody without deletion", posixOnly, async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "title-removal-refusal-")));
   try {
     for (const fault of ["partial", "oversize", "wrong-step", "alias", "enabled"] as const) {

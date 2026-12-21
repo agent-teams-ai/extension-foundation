@@ -19,7 +19,9 @@ These guarantees require the existing trusted TEST root and exclusive writer;
 they do not defend against an uncooperative writer with the same OS identity.
 
 The separate Linux qualification used Node 26.12.1 and pnpm 11.20.0 on a
-frozen installation of the `b5ede37` source plus this change. Its source-bound
+frozen installation of the `7b62e37` candidate, apart from its final `node:os`
+source-policy allowance, which passed the source-dependencies gate separately. Its
+source-bound
 filesystem tests killed a worker after file fsync but before rename at six
 staged writes, and separately killed it after committed directory intent and
 again during recovery. They observed enabled-flag refusal, old-file removal
@@ -28,6 +30,11 @@ reported 306 passes, zero failures and one skipped Chromium Worker test because
 Chromium was unavailable. It did not repeat the joined PostgreSQL/browser
 journey, establish power-loss durability or resolve partial-stage debt. Earlier
 campaign reports remain historical evidence with their original limits.
+
+The filesystem profile uses POSIX ownership, mode and process signals. On
+Windows, its four POSIX controls are explicitly skipped and a separate control
+requires refusal before creating files. This does not admit a Windows removal
+profile; the Windows control requires its own actual CI result.
 
 ## Scope and current state
 
