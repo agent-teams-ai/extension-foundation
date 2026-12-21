@@ -8,6 +8,27 @@ summary: Retains bounded native receipts and current plugin acceptance coverage 
 
 # Title rule TEST verification, 2026-12-20
 
+## Successor: staged removal recovery
+
+The private TEST filesystem owner can discard an intact `.next` only when it
+matches one permitted successor of the committed removal obligation, or an
+identical previously committed directory/completion record. Recovery validates
+the installation's remaining custody first and replays from the committed
+record. A partial, oversized, aliased or inconsistent stage retains debt.
+These guarantees require the existing trusted TEST root and exclusive writer;
+they do not defend against an uncooperative writer with the same OS identity.
+
+The separate Linux qualification used Node 26.12.1 and pnpm 11.20.0 on a
+frozen installation of the `b5ede37` source plus this change. Its source-bound
+filesystem tests killed a worker after file fsync but before rename at six
+staged writes, and separately killed it after committed directory intent and
+again during recovery. They observed enabled-flag refusal, old-file removal
+and an unchanged neighboring TEST installation. The qualification command
+reported 306 passes, zero failures and one skipped Chromium Worker test because
+Chromium was unavailable. It did not repeat the joined PostgreSQL/browser
+journey, establish power-loss durability or resolve partial-stage debt. Earlier
+campaign reports remain historical evidence with their original limits.
+
 ## Scope and current state
 
 This is the evidence record for the December 20 TEST title-rule delivery under
