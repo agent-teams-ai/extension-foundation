@@ -25,10 +25,18 @@ async function generation(domain, version) {
   const accepted = matchPointContributions([contribution(`${domain}:${version}`)], [extensionPoint]);
   assert.equal(accepted.ok, true); assert.equal(accepted.selected.length, 1); assert.deepEqual(accepted.omitted, []);
   const value = accepted.selected[0].payload.value;
-  const fd = openSync(join(root, `${domain}-${version}`), 'wx+'); writeFileSync(fd, value);
-  const stat = fstatSync(fd); const identity = { fd, dev: stat.dev, ino: stat.ino }; resources.add(identity); identities.push(identity); state.acquired++;
+  const fd = openSync(join(root, `${domain}-${version}`), 'wx+');
+  const identity = { fd, dev: undefined, ino: undefined }; resources.add(identity);
+  try {
+    writeFileSync(fd, value); const stat = fstatSync(fd); identity.dev = stat.dev; identity.ino = stat.ino;
+    identities.push(identity); state.acquired++;
+  } catch (cause) {
+    try { closeSync(fd); resources.delete(identity); }
+    catch (cleanup) { throw new AggregateError([cause, cleanup], 'acquisition and cleanup failed'); }
+    throw cause;
+  }
   let transferred = false;
-  const close = async () => { assert.ok(resources.delete(identity)); closeSync(fd); state.closed++; return complete; };
+  const close = async () => { assert.ok(resources.has(identity)); closeSync(fd); resources.delete(identity); state.closed++; return complete; };
   try {
     const provider = implement()(provideDecl, async () => {
       state.factories[domain] = (state.factories[domain] ?? 0) + 1;

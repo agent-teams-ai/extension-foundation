@@ -18,9 +18,10 @@
     "coreSourceArchiveSha256": "5207e58ebcbccc6d97b1dc44069fe20873c40770558e68b56debb60980daa328",
     "corePackedSha256": "75445cf8178361fb228bba43a37e3268a509ab709c9d98b190fe36683672cd64",
     "lmuArchiveSha256": "d871f414d3ea140a7066a918b9e7f0cae469362ffde96a7a672ad624dda024ad",
-    "hostSourceSha256": "b9851d15b0a2f88b26fdad65f976e38a32c0cf4c443d5351d77a652a741c6859",
+    "hostSourceSha256": "b5f4c711152455961dee53a8ba75c54cfd8cfe1a6a1372011538a3ff8bf8c367",
     "packageLockSha256": "acb72689791ddbc01da3f1e532b1d0593dc4ea80aca0244c48e8e8bea91a6d6c",
-    "installedPackageIntegrity": "See package-lock.json for exact archive integrity, including GM 0.8.0 and the two local tarballs."
+    "installedPackageIntegrity": "See package-lock.json for exact archive integrity, including GM 0.8.0 and the two local tarballs.",
+    "historicalAttempt4SourceSha256": "b9851d15b0a2f88b26fdad65f976e38a32c0cf4c443d5351d77a652a741c6859"
   },
   "environment": {
     "host": "workers-fsn1-01",
@@ -54,7 +55,7 @@
   ],
   "reproduction": {
     "command": "PATH=<node-26.12.1-bin>:$PATH TSC_BIN=<typescript-7.0.2>/bin/tsc ./tests/qualification/fixtures/independent-scale-host/run.sh",
-    "result": "Reproduced twice from a fresh detached b5ede37 checkout with exact locked inputs on the host above; all assertions passed.",
+    "result": "Reproduced on a fresh detached b5ede37 checkout on the host above; after tightening acquisition and close failure custody, the current source was run again and passed (result-current.json).",
     "network": "npm ci may require the lockfile's registry archives; no install scripts are run.",
     "changedCoreGuard": "With an isolated checkout-only source edit, the runner exited 1 with the exact requalification message before packing or installing; the edit was restored."
   },
