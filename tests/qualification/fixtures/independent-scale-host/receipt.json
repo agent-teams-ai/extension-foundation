@@ -31,15 +31,32 @@
     "typescript": "7.0.2"
   },
   "attempts": [
-    { "number": 1, "outcome": "failed", "cause": "negative input reused a contribution identity, so EF returned duplicate-contribution-identity" },
-    { "number": 2, "outcome": "failed", "cause": "GM rejected a malformed profile identity; diagnostics were not printed" },
-    { "number": 3, "outcome": "failed", "cause": "diagnostic rerun identified identity.invalid at profile.profileId" },
-    { "number": 4, "outcome": "passed", "output": "result-attempt4.json" }
+    {
+      "number": 1,
+      "outcome": "failed",
+      "cause": "negative input reused a contribution identity, so EF returned duplicate-contribution-identity"
+    },
+    {
+      "number": 2,
+      "outcome": "failed",
+      "cause": "GM rejected a malformed profile identity; diagnostics were not printed"
+    },
+    {
+      "number": 3,
+      "outcome": "failed",
+      "cause": "diagnostic rerun identified identity.invalid at profile.profileId"
+    },
+    {
+      "number": 4,
+      "outcome": "passed",
+      "output": "result-attempt4.json"
+    }
   ],
   "reproduction": {
     "command": "PATH=<node-26.12.1-bin>:$PATH TSC_BIN=<typescript-7.0.2>/bin/tsc ./tests/qualification/fixtures/independent-scale-host/run.sh",
     "result": "Reproduced twice from a fresh detached b5ede37 checkout with exact locked inputs on the host above; all assertions passed.",
-    "network": "npm ci may require the lockfile's registry archives; no install scripts are run."
+    "network": "npm ci may require the lockfile's registry archives; no install scripts are run.",
+    "changedCoreGuard": "With an isolated checkout-only source edit, the runner exited 1 with the exact requalification message before packing or installing; the edit was restored."
   },
   "limits": "Two in-process TEST domains and three generations, synthetic functions and actual local file descriptors. No admitted or signed plugin artifact, sandbox, 200 active plugins, connected dependency graph, production qualification or scale percentile is demonstrated."
 }
