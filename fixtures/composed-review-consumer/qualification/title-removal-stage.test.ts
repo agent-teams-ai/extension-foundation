@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, realpath, rm, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, readdir, readlink, realpath, rm, rmdir, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -123,8 +123,14 @@ test("invalid, substituted or unauthorized stages retain custody without deletio
       if (fault === "alias") await symlink(installed.obligationPath, staged);
       else await writeFile(staged, fault === "partial" ? "{" : fault === "oversize" ? " ".repeat(32_768) : JSON.stringify(fault === "wrong-step"
         ? { ...obligation, complete: true } : { ...obligation, files: { ...obligation.files, "payload.bin": "remove-requested" } }), { flag: "wx", mode: 0o600 });
+      const beforeStage = await lstat(staged, { bigint: true });
+      const beforeContent = beforeStage.isSymbolicLink() ? await readlink(staged) : await readFile(staged, "utf8");
       await assert.rejects(recoverSyntheticTitleRemoval(root, value, fault !== "enabled"), fault === "enabled" ? /removal.enabled-ingress/u :
         fault === "alias" ? /removal.ownership-debt/u : /removal.invalid-stage-debt/u);
+      const afterStage = await lstat(staged, { bigint: true });
+      assert.deepEqual({ dev: afterStage.dev, ino: afterStage.ino, mode: afterStage.mode },
+        { dev: beforeStage.dev, ino: beforeStage.ino, mode: beforeStage.mode });
+      assert.equal(afterStage.isSymbolicLink() ? await readlink(staged) : await readFile(staged, "utf8"), beforeContent);
       await inspectSyntheticTitleFiles(root, value);
       assert.equal(JSON.parse(await readFile(installed.obligationPath, "utf8")).complete, false);
     }
