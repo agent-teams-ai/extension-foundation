@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { artifactEnvironment } from "./artifact-publication.ts";
 import { harborApi } from "./harbor-http.ts";
+import { replaceHarborConfigurationLine } from "./harbor-configuration.ts";
 import { runFile, selectedTools } from "./native-tools.ts";
 import { createRegistryTls } from "./registry-tls.ts";
 
@@ -260,8 +261,7 @@ export async function createHarborFixture(temporary: string, tools: Awaited<Retu
     ] as const;
     let configuration = template;
     for (const [before, after] of replacements) {
-      assert.equal(configuration.split(before).length, 2, "The pinned upstream configuration must match exactly");
-      configuration = configuration.replace(before, after);
+      configuration = replaceHarborConfigurationLine(configuration, before, after);
     }
     await writeFile(join(bundle, "harbor.yml"), configuration, { mode: 0o600, flag: "wx" });
     api = harborApi(address, await readFile(tls.caFile), password);

@@ -47,6 +47,18 @@ test("shared input proof selects exact native, registry and Desktop boundaries",
   assert.equal(docs.native.reason, "not-affected");
 });
 
+test("Harbor configuration changes select registry, and its new test fails closed to all profiles", () => {
+  for (const path of ["tests/qualification/artifact/harbor-install.ts",
+    "tests/qualification/artifact/harbor-configuration.ts"]) {
+    const before = [...initial, leaf(path)];
+    const after = before.map(value => value.path === path ? leaf(path, "2".repeat(40)) : value);
+    assert.deepEqual(flags(selectProfiles(before, after)), [false, true, false], path);
+  }
+  const path = "tests/qualification/harbor-configuration.test.ts";
+  assert.deepEqual(flags(selectProfiles([...initial, leaf(path)], [...initial, leaf(path, "2".repeat(40))])),
+    [true, true, true]);
+});
+
 test("maintained title TEST carrier, adapter, author input and chain select native only", () => {
   for (const path of [
     "fixtures/extism-title-profile/src/runtime.rs", "fixtures/extism-title-profile/Cargo.lock",
