@@ -12,8 +12,10 @@ packageRoots:
   - packages/artifact-planner
   - fixtures/composed-review-consumer
   - fixtures/packaged-browser
+  - fixtures/independent-scale-host
 rootPackage: true
 governedRoots:
+  - fixtures/independent-scale-host
   - fixtures/extism-title-profile
   - architecture/checks
   - architecture/tooling
@@ -253,6 +255,26 @@ boundaries:
         - "@fixture/portable-document"
         - "@fixture/portable-document-gm"
         - "@get-modular/resources"
+        - live-module-updates
+      runtimeReferences: []
+  - id: repository.independent-scale-test-host
+    dependencyMode: development
+    roots:
+      - fixtures/independent-scale-host/host.mjs
+    entrypoints:
+      - fixtures/independent-scale-host/host.mjs
+    allow:
+      boundaries:
+        - package.extension.core
+      builtins:
+        - node:assert/strict
+        - node:fs
+        - node:os
+        - node:path
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
         - live-module-updates
       runtimeReferences: []
   - id: repository.tests

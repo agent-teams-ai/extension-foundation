@@ -138,3 +138,36 @@ test("a declared internal layer cannot disappear from the actual governed source
   assert.notEqual(result.exitCode, 0, JSON.stringify(result));
   assert.match(JSON.stringify(result), /manifest\.ts/u);
 });
+
+test("the independent TEST host has an exact source owner and rejects an undeclared builtin", { timeout: 120_000 }, async context => {
+  const directory = await mkdtemp(join(tmpdir(), "extension-independent-host-boundary-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  const policy = object(parseYaml(await readFile(join(root, sourcePolicyPath), "utf8")));
+  const boundaries = array(policy.boundaries).filter(value => {
+    const id = object(value).id;
+    return typeof id === "string" && (id === "repository.independent-scale-test-host" || id.startsWith("package.extension.core"));
+  });
+  assert.ok(boundaries.some(value => object(value).id === "repository.independent-scale-test-host"));
+  const governedRoots = ["packages/core/src", "packages/core/test", "fixtures/independent-scale-host"];
+  for (const path of governedRoots) {
+    await mkdir(dirname(join(directory, path)), { recursive: true });
+    await cp(join(root, path), join(directory, path), { recursive: true });
+  }
+  for (const path of ["package.json", "pnpm-workspace.yaml", "packages/core/package.json"]) {
+    await mkdir(dirname(join(directory, path)), { recursive: true });
+    await cp(join(root, path), join(directory, path));
+  }
+  await mkdir(dirname(join(directory, sourcePolicyPath)), { recursive: true });
+  delete policy.rootPackage;
+  await writeFile(join(directory, sourcePolicyPath), stringifyYaml({ ...policy,
+    packageRoots: ["packages/core", "fixtures/independent-scale-host"], governedRoots, boundaries }));
+  await writeFile(join(directory, "foundation.config.yaml"), stringifyYaml({ schemaVersion: 1,
+    project: { id: "extension-independent-host-boundary" },
+    capabilities: { "architecture.source-dependencies": { configPath: sourcePolicyPath } } }));
+  const baseline = await runChecker(directory);
+  assert.equal(baseline.exitCode, 0, JSON.stringify(baseline));
+  await append(directory, "fixtures/independent-scale-host/host.mjs", 'import "node:http";');
+  const rejected = await runChecker(directory);
+  assert.notEqual(rejected.exitCode, 0, JSON.stringify(rejected));
+  assert.ok(ruleIds(rejected).includes("architecture.source-dependencies.forbidden-builtin-dependency"), JSON.stringify(rejected));
+});

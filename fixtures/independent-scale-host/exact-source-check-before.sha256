@@ -1,0 +1,4 @@
+b5f4c711152455961dee53a8ba75c54cfd8cfe1a6a1372011538a3ff8bf8c367  tests/qualification/fixtures/independent-scale-host/host.mjs
+7d54d9acdfce36a2b799c7e1208e4d191222cad15062b2b82eafb94a81ac97b6  tests/qualification/fixtures/independent-scale-host/run.sh
+c5522bae573d8921055d57d0218735f981fe5649923ebb4ced8fc7271fa8574c  tests/qualification/fixtures/independent-scale-host/package.json
+acb72689791ddbc01da3f1e532b1d0593dc4ea80aca0244c48e8e8bea91a6d6c  tests/qualification/fixtures/independent-scale-host/package-lock.json

@@ -54,10 +54,16 @@
     }
   ],
   "reproduction": {
-    "command": "PATH=<node-26.12.1-bin>:$PATH TSC_BIN=<typescript-7.0.2>/bin/tsc ./tests/qualification/fixtures/independent-scale-host/run.sh",
+    "command": "PATH=<node-26.12.1-bin>:$PATH TSC_BIN=<typescript-7.0.2>/bin/tsc ./fixtures/independent-scale-host/run.sh",
     "result": "Reproduced on a fresh detached b5ede37 checkout on the host above; after tightening acquisition and close failure custody, the current source was run again and passed (result-current.json).",
     "network": "npm ci may require the lockfile's registry archives; no install scripts are run.",
-    "changedCoreGuard": "With an isolated checkout-only source edit, the runner exited 1 with the exact requalification message before packing or installing; the edit was restored."
+    "historicalChangedCoreGuard": "With an isolated checkout-only source edit, the runner exited 1 with the exact requalification message before packing or installing; the edit was restored.",
+    "currentRunner": "The runner rebuilds Core from the current checkout and changes only that local archive integrity in a disposable lock; GM/LMU integrity values remain unchanged. npm ci uses an empty npm config, isolated cache, no inherited environment credentials, no legacy peer bypass, and no install scripts.",
+    "gate": "Linux CI check job invokes run.sh; CMS adoption remains pending until its separate conformance and rejection requirements are satisfied.",
+    "candidateSourceMutation": "On a clean b5 checkout a synthetic comment in Core produced a different candidate archive SHA-256 and the smoke passed; source was restored.",
+    "sourcePolicy": "Installed Foundation 4.0.3 source-dependencies passed; an isolated copy injecting node:http was rejected with forbidden-builtin-dependency. All 16 tests in tests/packaged-feature-boundaries.test.ts passed, including the retained rejecting control.",
+    "lockTamperControl": "The LMU archive was modified only in an isolated disposable checkout; npm ci refused with EINTEGRITY and exit 1, then the original was restored. The failing temp directory was retained.",
+    "additionalLimit": "Full package-topology check was not run to completion: its repository-admission verifier requires a GitHub Actions evidence token; CI supplies this through its normal workflow."
   },
   "limits": "Two in-process TEST domains and three generations, synthetic functions and actual local file descriptors. No admitted or signed plugin artifact, sandbox, 200 active plugins, connected dependency graph, production qualification or scale percentile is demonstrated."
 }
