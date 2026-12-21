@@ -350,6 +350,77 @@ compiler and native scopes closed, with complete, settled, debt-free driver
 cleanup; the owner observed normal process exit zero. Physical runtime controls
 remain paired with the maintained RUN evidence, not inferred from that exit.
 
+#### Independent author continuation, 2026-12-21
+
+A separate independent author used the public-only Title packet against a
+disposable TEST Host assembled from EF main `b5ede37ed5b3158d3a7b4776e233fc9e6591819c`.
+The author task restricted access to that packet; the agent's filesystem access
+was not independently fenced or exhaustively audited.
+The author performed discovery, description, creation, inert checking and
+preview, an isolated trial, refusal explanation and one confirmed update.
+This was **not an unaided cold success**: the first candidate's trial returned
+`execution-refused`. An operator inspected the exact retained candidate Wasm
+without invoking it and Node's WebAssembly validator rejected an `i64.and`
+operand with an `i32` type. The runtime receipt retained only the generic
+refusal, so its precise internal failure phase is not claimed. After the first
+session closed without update, the operator supplied that diagnosis; the same
+author corrected a copy in a new session. The unchanged old candidate was not
+replayed. Trial and activation used the new session's distinct operation ID.
+
+The corrected trial returned `fits`, `remark`, and `fits` for the three
+documented synthetic cases and reported complete cleanup. The TEST owner
+inspected and approved the exact prepared plan; one update committed. Separate
+native owner observations confirmed all three cases and the empty- and
+one-character-component controls. The missing-component input returned no
+finding before the update and the expected finding afterward. Both sessions
+closed with complete, settled, debt-free cleanup. The author's inputs, command
+outputs, owner observations and cleanup receipts are in the bounded
+[independent TEST archive](evidence/kit2-independent-evidence-20261221.tar.gz)
+(`sha256:348aae750f633a9437499e0dcc36a8410d8cb776c98daf7a9ae93e40ba69b054`).
+The session used the Source 29 Core (`sha256:be553077513f23de44a163d588a7bde1a3893e2c936639a2d8ba24891ab1851e`),
+Planner (`sha256:12211861e399b140ec881299ca2d760596dc93d6e6692643e14971a90974257a`)
+and Node artifact (`sha256:f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4`)
+archives and the [existing native receipt](evidence/title-runtime-maintained-v2-20261220.receipt.json)
+(`sha256:065ab89f08c78f53f1e880d3d9f991bd0e9b2615d273b397df37ada1d4c8c43b`).
+The maintained Source 29 package and qualification sources match the tested
+main source; the retained SDK archives are the inputs, not a new npm release.
+
+The same writer also exercised denied scope and stale revision, and separately
+used owner-prepared inert TEST snapshots for incomplete facts, a mismatched
+point revision and an existing setting. The CLI returned distinct
+`incomplete-snapshot`, `revision-incompatible` and `configuration-suggested`
+results; those fixture snapshots are not claims about a live product catalog.
+The retained author log has 30 CLI calls and 15,737 output bytes. The interval
+between the first logged CLI start and the successful trial's completion was
+341.36 seconds, and the interval between the first and last logged CLI starts
+was 364.67 seconds. Both include operator waits and exclude earlier activity;
+they are not cold-start or model-time measurements. Earlier file reads and shell
+calls were not completely logged; exact model context, tokens, true time to
+first useful result and cold/repeat author build timings remain unknown.
+
+#### TEST project rebuild discriminator, 2026-12-21
+
+A separate disposable TypeScript project-reference experiment used the same
+installed Title TEST contract archive, TypeScript 7.0.2 and three projects:
+a provider, its consumer and an independent neighbor. A new project build took
+342.47 ms on an already warm host. A private implementation edit took 67.81 ms
+and emitted provider files only; the consumer and neighbor emitted nothing.
+An additive public interface edit took 62.93 ms and emitted provider and
+consumer files, without neighbor output. Actual Node calls checked the changed
+provider result and the unchanged neighbor after each build. These single
+observations measure a small TypeScript fixture, not cold author setup, LMU
+generation replacement or production scale. Its [source and receipt](evidence/kit2-rebuild-evidence-20261221.tar.gz)
+are retained (`sha256:53ad58f291cc6e67b0ed5d54030950351d773f17a1d067dc6b2757022e39a370`).
+
+Both archives were checked for regular, relative entries and a bounded set of
+known unmasked credential patterns, including decoded command outputs. Zero
+recognizer matches is not an exhaustive guarantee for every secret format.
+They contain no runtime capability file, signing key or Host implementation.
+The retained scripts are evidence, not standalone replay bundles: they refer
+to the recorded TEST paths and pinned toolchain, SDK archives and runtime image.
+These observations do not by themselves satisfy all KIT acceptance cases,
+prove unaffected LMU runtime construction counts or establish production use.
+
 ### Assertions not supplied by these receipts
 
 The successful artifact campaign does not make all 38 criteria complete.
