@@ -373,14 +373,18 @@ inspected and approved the exact prepared plan; one update committed. Separate
 native owner observations confirmed all three cases and the empty- and
 one-character-component controls. The missing-component input returned no
 finding before the update and the expected finding afterward. Both sessions
-closed with complete, settled, debt-free cleanup. The author's inputs, command
-outputs, owner observations and cleanup receipts are in the bounded
+closed with complete, settled, debt-free cleanup. The author's rule sources,
+generated declarations, command outputs, owner observations and cleanup
+receipts are in the bounded
 [independent TEST archive](evidence/kit2-independent-evidence-20261221.tar.gz)
 (`sha256:348aae750f633a9437499e0dcc36a8410d8cb776c98daf7a9ae93e40ba69b054`).
+The `input.json` files used by the two author sessions are not retained in that
+archive; their exact bytes cannot be inferred from the generated declarations.
 The session used the Source 29 Core (`sha256:be553077513f23de44a163d588a7bde1a3893e2c936639a2d8ba24891ab1851e`),
 Planner (`sha256:12211861e399b140ec881299ca2d760596dc93d6e6692643e14971a90974257a`)
 and Node artifact (`sha256:f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4`)
-archives and the [existing native receipt](evidence/title-runtime-maintained-v2-20261220.receipt.json)
+archives and `runtime/maintained-receipt.json` inside the
+[Source 29 archive](evidence/title-test-post-review-snapshot29-20261220.tar.gz)
 (`sha256:065ab89f08c78f53f1e880d3d9f991bd0e9b2615d273b397df37ada1d4c8c43b`).
 The maintained Source 29 package and qualification sources match the tested
 main source; the retained SDK archives are the inputs, not a new npm release.
