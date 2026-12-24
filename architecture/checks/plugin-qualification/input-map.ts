@@ -14,6 +14,8 @@ const sharedFiles = new Set([
   "tsconfig.tooling.json", "tests/plugin-qualification-selection.test.ts",
   "tests/fixtures/packaged-artifact/consumer.ts",
   "tests/fixtures/packaged-artifact/remote-consumer.ts",
+  "fixtures/composed-review-consumer/qualification/title-removal-crash-worker.ts",
+  "fixtures/composed-review-consumer/qualification/title-removal-stage.test.ts",
   ...["publication-source", "native-tools", "install-native-tools", "install-consumer", "packed.qualification"]
     .map(name => "tests/qualification/artifact/" + name + ".ts"),
 ]);

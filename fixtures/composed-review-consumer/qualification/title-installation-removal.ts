@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
+import { constants } from "node:fs";
 import { lstat, mkdir, open, readFile, readdir, realpath, rename, rmdir, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
@@ -57,8 +59,44 @@ async function readRecord(path: string, expected: SyntheticTitleInstallation): P
   assert.equal(record.domainId, expected.domainId, "removal.identity-debt");
   assert.deepEqual(Object.keys(record.files).sort(), [...names].sort()); return record;
 }
-async function persist(path: string, directory: string, value: SyntheticTitleRemovalObligation) {
-  const next = path + ".next"; await create(next, JSON.stringify(value)); await rename(next, path); await syncDirectory(directory);
+async function persist(path: string, directory: string, value: SyntheticTitleRemovalObligation, afterStage?: () => Promise<void>) {
+  const next = path + ".next"; await create(next, JSON.stringify(value)); await afterStage?.(); await rename(next, path); await syncDirectory(directory);
+}
+
+// The committed record remains authoritative until rename. Under the TEST
+// root's exclusive writer lock no filesystem operation follows a staged write
+// until rename succeeds. Discard only an intact single-step successor; replay
+// from the committed record, which already authorizes each physical effect.
+async function discardInterruptedStage(path: string, directory: string, current: SyntheticTitleRemovalObligation) {
+  const next = path + ".next";
+  let stagedIdentity: Identity;
+  try { stagedIdentity = await identity(next, "file"); } catch (cause) { if (absent(cause)) return; throw cause; }
+  let staged: unknown;
+  const fd = await open(next, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const info = await fd.stat({ bigint: true });
+    assert.ok(info.isFile() && info.nlink === 1n && info.dev.toString() === stagedIdentity.device &&
+      info.ino.toString() === stagedIdentity.inode, "removal.changed-stage-identity");
+    assert.ok(info.size <= BigInt(Buffer.byteLength(JSON.stringify(current)) + 64), "removal.invalid-stage-debt");
+    try { staged = JSON.parse(await fd.readFile("utf8")); } catch { throw new Error("removal.invalid-stage-debt"); }
+  } finally { await fd.close(); }
+  const successors: SyntheticTitleRemovalObligation[] = [];
+  if (!current.directoryRemovalRequested && !current.complete) {
+    for (const name of names) {
+      const state = current.files[name];
+      if (state === "present" || state === "remove-requested") {
+        successors.push({ ...current, files: { ...current.files, [name]: state === "present" ? "remove-requested" : "removed" } });
+        break;
+      }
+    }
+    if (names.every(name => current.files[name] === "removed")) successors.push({ ...current, directoryRemovalRequested: true });
+  }
+  if (current.directoryRemovalRequested && !current.complete) successors.push({ ...current, complete: true }, current);
+  // Older TEST code wrote an identical completed record on repeated recovery.
+  if (current.complete) successors.push(current);
+  assert.ok(successors.some(value => isDeepStrictEqual(value, staged)), "removal.invalid-stage-debt");
+  assert.deepEqual(await identity(next, "file"), stagedIdentity, "removal.changed-stage-identity");
+  await unlink(next); await syncDirectory(directory);
 }
 
 /** Actual private files; no shared artifact, native resource or user document enters custody. */
@@ -132,11 +170,15 @@ export async function inspectSyntheticTitleFiles(root: string, value: SyntheticT
 }
 
 /** After actual LMU disable/close; ambiguity preserves an unresolved obligation. */
-export function recoverSyntheticTitleRemoval(root: string, value: SyntheticTitleInstallation, disabled: boolean) {
+export function recoverSyntheticTitleRemoval(root: string, value: SyntheticTitleInstallation, disabled: boolean,
+  hooks?: { readonly afterStage: () => Promise<void>; readonly afterDirectoryIntent?: () => Promise<void> }) {
   const captured = Object.freeze({ installation: value.installation, domainId: value.domainId });
-  return writeOwned(root, captured, () => recoverOwned(root, captured, disabled));
+  const afterStage = hooks?.afterStage;
+  const afterDirectoryIntent = hooks?.afterDirectoryIntent;
+  return writeOwned(root, captured, () => recoverOwned(root, captured, disabled, afterStage, afterDirectoryIntent));
 }
-async function recoverOwned(root: string, value: SyntheticTitleInstallation, disabled: boolean) {
+async function recoverOwned(root: string, value: SyntheticTitleInstallation, disabled: boolean, afterStage?: () => Promise<void>,
+  afterDirectoryIntent?: () => Promise<void>) {
   assert.equal(disabled, true, "removal.enabled-ingress"); const path = await paths(root, value); const record = await readRecord(path.record, value);
   await identity(path.obligation, "file"); const obligation = JSON.parse(await readFile(path.obligation, "utf8")) as SyntheticTitleRemovalObligation;
   assert.deepEqual(obligation.record, record, "removal.changed-obligation"); assert.deepEqual(Object.keys(obligation.files).sort(), [...names].sort());
@@ -144,11 +186,14 @@ async function recoverOwned(root: string, value: SyntheticTitleInstallation, dis
   if (obligation.directoryRemovalRequested) assert.ok(names.every(name => obligation.files[name] === "removed"), "removal.invalid-progress");
   if (obligation.complete) assert.equal(obligation.directoryRemovalRequested, true, "removal.invalid-completion");
   assert.deepEqual(await identity(path.base, "directory"), record.root);
+  for (const name of names) assert.ok(obligation.files[name] === "present" || obligation.files[name] === "remove-requested" || obligation.files[name] === "removed", "removal.invalid-progress");
   let directory: Identity | undefined;
   try { directory = await identity(path.directory, "directory"); } catch (cause) { if (!absent(cause)) throw cause; }
   if (directory === undefined) {
     assert.equal(obligation.directoryRemovalRequested, true, "removal.unrequested-missing-directory"); assert.ok(names.every(name => obligation.files[name] === "removed"));
+    await discardInterruptedStage(path.obligation, path.obligations, obligation);
   } else {
+    assert.equal(obligation.complete, false, "removal.completed-directory-debt");
     assert.deepEqual(directory, record.directory, "removal.changed-directory");
     assert.ok((await readdir(path.directory)).every(name => names.includes(name as Name)), "removal.foreign-file-debt");
     // Validate all remaining custody before the first physical effect.
@@ -159,23 +204,26 @@ async function recoverOwned(root: string, value: SyntheticTitleInstallation, dis
       else { assert.notEqual(state, "removed", "removal.recreated-file-debt"); assert.deepEqual(fact, { device: record.files[name].device, inode: record.files[name].inode }, "removal.changed-file-identity");
         assert.equal(hash(await readFile(join(path.directory, name))), record.files[name].sha256, "removal.changed-file-debt"); }
     }
+    await discardInterruptedStage(path.obligation, path.obligations, obligation);
     for (const name of names) {
       if (obligation.files[name] === "removed") continue;
-      if (obligation.files[name] === "present") { obligation.files[name] = "remove-requested"; await persist(path.obligation, path.obligations, obligation); }
+      if (obligation.files[name] === "present") { obligation.files[name] = "remove-requested"; await persist(path.obligation, path.obligations, obligation, afterStage); }
       assert.deepEqual(await identity(path.directory, "directory"), record.directory, "removal.changed-directory");
       try {
         assert.deepEqual(await identity(join(path.directory, name), "file"), { device: record.files[name].device, inode: record.files[name].inode }, "removal.changed-file-identity");
         assert.equal(hash(await readFile(join(path.directory, name))), record.files[name].sha256, "removal.changed-file-debt");
       } catch (cause) { if (!absent(cause)) throw cause; }
       try { await unlink(join(path.directory, name)); } catch (cause) { if (!absent(cause)) throw cause; }
-      await syncDirectory(path.directory); obligation.files[name] = "removed"; await persist(path.obligation, path.obligations, obligation);
+      await syncDirectory(path.directory); obligation.files[name] = "removed"; await persist(path.obligation, path.obligations, obligation, afterStage);
     }
-    await persist(path.obligation, path.obligations, { ...obligation, directoryRemovalRequested: true });
+    if (!obligation.directoryRemovalRequested) await persist(path.obligation, path.obligations, { ...obligation, directoryRemovalRequested: true }, afterStage);
+    await afterDirectoryIntent?.();
     assert.deepEqual(await identity(path.directory, "directory"), record.directory, "removal.changed-directory");
     await rmdir(path.directory); await syncDirectory(path.installations);
   }
   // Reconcile an already-absent directory durably before completing its intent.
   await syncDirectory(path.installations);
+  if (obligation.complete) return obligation;
   const completed = { ...obligation, directoryRemovalRequested: true, complete: true };
-  await persist(path.obligation, path.obligations, completed); return completed;
+  await persist(path.obligation, path.obligations, completed, afterStage); return completed;
 }

@@ -416,6 +416,7 @@ boundaries:
       - tests/qualification/artifact/title-cold-author.ts
       - tests/plugin-qualification-selection.test.ts
       - tests/title-runtime-memory-evidence.test.ts
+      - tests/qualification/artifact/native-tools.ts
       - tests/qualification/catalog-trust.test.ts
       - tests/qualification/extism-profile.test.ts
       - tests/architecture-topology.test.mjs
@@ -540,6 +541,8 @@ boundaries:
       - fixtures/composed-review-consumer/qualification/title-provider-removal-conformance.ts
       - fixtures/composed-review-consumer/qualification/title-provider-removal.ts
       - fixtures/composed-review-consumer/qualification/title-cms.test.ts
+      - fixtures/composed-review-consumer/qualification/title-removal-stage.test.ts
+      - fixtures/composed-review-consumer/qualification/title-removal-crash-worker.ts
       - fixtures/composed-review-consumer/index.ts
       - fixtures/composed-review-consumer/authoring-host.ts
       - fixtures/composed-review-consumer/chain-contract.ts
@@ -568,6 +571,7 @@ boundaries:
         - node:assert/strict
         - node:fs
         - node:fs/promises
+        - node:os
         - node:path
         - node:process
         - node:url
