@@ -1,0 +1,70 @@
+{
+  "classification": "experimental-TEST-only",
+  "cmsAdoption": {
+    "status": "pending",
+    "standardRepository": "agent-teams-ai/get-modular",
+    "standardRevision": "276c5d68330c85a8217bea8ed3b2565c5915d5cc",
+    "standardSha256": "c54d74ee921f892c0982c7551402e4dcc9b17b5ec10e0d8e5ea191b8756df7e3",
+    "outstanding": [
+      "Consumer profile and a real conformance command for this new composition boundary",
+      "Independent binding and namespace oracles and rejecting wiring mutations",
+      "Review of dynamic lifecycle adoption, authority, custody, recovery and rejecting checks"
+    ],
+    "qualification": "This synthetic scope does not establish CMS adoption, production qualification or a public SPI."
+  },
+  "source": {
+    "repository": "agent-teams-ai/extension-foundation",
+    "revision": "b5ede37ed5b3158d3a7b4776e233fc9e6591819c",
+    "coreSourceArchiveSha256": "5207e58ebcbccc6d97b1dc44069fe20873c40770558e68b56debb60980daa328",
+    "corePackedSha256": "75445cf8178361fb228bba43a37e3268a509ab709c9d98b190fe36683672cd64",
+    "lmuArchiveSha256": "d871f414d3ea140a7066a918b9e7f0cae469362ffde96a7a672ad624dda024ad",
+    "hostSourceSha256": "b5f4c711152455961dee53a8ba75c54cfd8cfe1a6a1372011538a3ff8bf8c367",
+    "packageLockSha256": "acb72689791ddbc01da3f1e532b1d0593dc4ea80aca0244c48e8e8bea91a6d6c",
+    "installedPackageIntegrity": "See package-lock.json for exact archive integrity, including GM 0.8.0 and the two local tarballs.",
+    "historicalAttempt4SourceSha256": "b9851d15b0a2f88b26fdad65f976e38a32c0cf4c443d5351d77a652a741c6859"
+  },
+  "environment": {
+    "host": "workers-fsn1-01",
+    "machineId": "d856d40da5ad4e23b4f67773e5942842",
+    "platform": "linux-x64",
+    "node": "26.12.1",
+    "npm": "11.20.0",
+    "typescript": "7.0.2"
+  },
+  "attempts": [
+    {
+      "number": 1,
+      "outcome": "failed",
+      "cause": "negative input reused a contribution identity, so EF returned duplicate-contribution-identity"
+    },
+    {
+      "number": 2,
+      "outcome": "failed",
+      "cause": "GM rejected a malformed profile identity; diagnostics were not printed"
+    },
+    {
+      "number": 3,
+      "outcome": "failed",
+      "cause": "diagnostic rerun identified identity.invalid at profile.profileId"
+    },
+    {
+      "number": 4,
+      "outcome": "passed",
+      "output": "result-attempt4.json"
+    }
+  ],
+  "reproduction": {
+    "historicalHashFiles": "exact-source-check-before.sha256, exact-source-check-after.sha256 and exact-source-run.txt were recorded before the fixture moved from tests/qualification/fixtures. They bind that run, not the current run.sh or package.json.",
+    "command": "PATH=<node-26.12.1-bin>:$PATH TSC_BIN=<typescript-7.0.2>/bin/tsc ./fixtures/independent-scale-host/run.sh",
+    "result": "Reproduced on a fresh detached b5ede37 checkout on the host above; after tightening acquisition and close failure custody, the current source was run again and passed (result-current.json).",
+    "network": "npm ci may require the lockfile's registry archives; no install scripts are run.",
+    "historicalChangedCoreGuard": "With an isolated checkout-only source edit, the runner exited 1 with the exact requalification message before packing or installing; the edit was restored.",
+    "currentRunner": "The runner rebuilds Core from the current checkout and changes only that local archive integrity in a disposable lock; GM/LMU integrity values remain unchanged. npm ci uses an empty npm config, isolated cache, no inherited environment credentials, no legacy peer bypass, and no install scripts.",
+    "gate": "Linux CI check job invokes run.sh; CMS adoption remains pending until its separate conformance and rejection requirements are satisfied.",
+    "candidateSourceMutation": "On a clean b5 checkout a synthetic comment in Core produced a different candidate archive SHA-256 and the smoke passed; source was restored.",
+    "sourcePolicy": "Installed Foundation 4.0.3 source-dependencies passed; an isolated copy injecting node:http was rejected with forbidden-builtin-dependency. All 16 tests in tests/packaged-feature-boundaries.test.ts passed, including the retained rejecting control.",
+    "lockTamperControl": "The LMU archive was modified only in an isolated disposable checkout; npm ci refused with EINTEGRITY and exit 1, then the original was restored. The failing temp directory was retained.",
+    "additionalLimit": "Full package-topology check was not run to completion: its repository-admission verifier requires a GitHub Actions evidence token; CI supplies this through its normal workflow."
+  },
+  "limits": "Two in-process TEST domains and three generations, synthetic functions and actual local file descriptors. No admitted or signed plugin artifact, sandbox, 200 active plugins, connected dependency graph, production qualification or scale percentile is demonstrated."
+}

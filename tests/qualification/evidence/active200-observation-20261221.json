@@ -1,0 +1,9 @@
+{
+  "classification": "synthetic-TEST-observation-200-independent-active-domains",
+  "sourceRevision": "b5ede37ed5b3158d3a7b4776e233fc9e6591819c",
+  "packet": "active200-observation-20261221.tar.gz",
+  "sha256": "15567b25461468536d903cece317e02c085afc729fd6008c6e72a327abab391c",
+  "summary": "Reverified 200 retained signed TEST OCI manifests and one replacement, started 200 separate GM/LMU domains, executed 401 calls, retained A across replacement B, observed zero reconstruction of 199 siblings, and physically closed 201 TEST file descriptors.",
+  "scope": "One TEST key and one synthetic in-process Wasm module, EF source-built workspace, read-only loopback OCI adapter; no signing or publication was repeated. No signed catalog/solver, connected graph, isolated RUN, durable recovery, process-tree peak, p95 or production qualification.",
+  "details": "The packet binds exact source, input identities, all 201 retained public manifests/signatures, tool hashes, actual counters, negative signature and staging controls, prior setup failure, and reproduction commands. No private key is included."
+}
