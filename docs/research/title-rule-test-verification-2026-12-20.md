@@ -50,6 +50,18 @@ qualify the later changed test source: its final producer and admission remain
 required. The initial Windows scaffolding failure and later passing rerun are
 separate observations; the rerun does not establish a scaffolding fix.
 
+The [Source 616 evidence index](evidence/title-test-source616-ci-20261221.index.json)
+and its [bounded archive](evidence/title-test-source616-ci-20261221.tar.gz)
+retain the producer run for that changed test source.
+[Run 50780561420](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50780561420)
+passed producer and collector on `616bc814b4dc85dfb4fa73a96d4cd5bf360d0c2a`,
+binding 488 source inputs to
+`sha256:89008685e915181dc40088d62a3208a08ec98acad7f31b5776c39815ab46f2cd`.
+The admission records bind these five proofs. Only the Node artifact conformance
+digest moved, because its conformance inputs include the changed test. Package
+archive digests are unchanged. The normal online admission check and final PR
+checks run on the binding commit and are reported on the pull request.
+
 ## Scope and current state
 
 This is the evidence record for the December 20 TEST title-rule delivery under
