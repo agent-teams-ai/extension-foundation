@@ -1,0 +1,9 @@
+{
+  "classification": "synthetic-TEST-observation",
+  "sourceRevision": "b5ede37ed5b3158d3a7b4776e233fc9e6591819c",
+  "packet": "signed-scale-observation-20261221.tar.gz",
+  "sha256": "a8a4fc6a976da27b7d51ee2ce67e86f0810998bcb12dda20e7a94a9461bf8ffc",
+  "summary": "200 distinct signed TEST OCI manifests installed in an experimental local inventory, four active in-process Wasm instances, one held update, three unaffected neighbors and all five native file handles closed.",
+  "scope": "One synthetic Wasm and one TEST publisher; source-built EF workspace, GM and LMU. No signed catalog/solver, production installation, isolated RUN, original-store restart, crash recovery, 200 active independent plugins, connected graph or production qualification.",
+  "details": "The packet contains exact source and tool identities, all public manifests and signatures, 201 independent digest identities, actual run and negative/reopen receipts, and reproduction steps. No private key is included."
+}
