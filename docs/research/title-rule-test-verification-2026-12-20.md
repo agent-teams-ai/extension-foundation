@@ -78,8 +78,9 @@ inputs to
 `sha256:c026eed220b8ae4f3f34484d2d4f8ea5f533988efeb30986b7d04a015f7eef17`.
 Only the Node artifact conformance digest moved, because its conformance inputs
 include the changed fixtures. Package archive digests are unchanged. Logs of
-other test steps are not retained here. Final PR checks run on the later pull
-request head and are recorded there.
+other test steps are not retained here. That run predates the merge with the
+bounded scale evidence, so it does not qualify the combined source, which needs
+its own producer run and admission.
 
 ## Scope and current state
 
