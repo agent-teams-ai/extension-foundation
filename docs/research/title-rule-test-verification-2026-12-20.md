@@ -59,8 +59,10 @@ binding 488 source inputs to
 `sha256:89008685e915181dc40088d62a3208a08ec98acad7f31b5776c39815ab46f2cd`.
 The admission records bind these five proofs. Only the Node artifact conformance
 digest moved, because its conformance inputs include the changed test. Package
-archive digests are unchanged. The normal online admission check and final PR
-checks run on the binding commit and are reported on the pull request.
+archive digests are unchanged. The online admission verification also passed
+locally on the binding content. The final PR checks, including normal admission,
+run on the current pull request head, which is a later commit than the producer
+revision, and their results are recorded on the pull request.
 
 ## Scope and current state
 
