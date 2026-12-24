@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "scope": "Retained producer and collector for the recovery source. The normal online admission check and final PR checks are separate. No SDK binaries or credentials retained.",
+  "sourceRevision": "616bc814b4dc85dfb4fa73a96d4cd5bf360d0c2a",
+  "sourceInputsSha256": "sha256:89008685e915181dc40088d62a3208a08ec98acad7f31b5776c39815ab46f2cd",
+  "sourceInputsCount": 488,
+  "workflowSha256": "sha256:9e89a613141dac248fa6f74e767bf54acb0a631792cfd386603cad60104b469d",
+  "runId": 50780561420,
+  "runAttempt": 1,
+  "producerJobId": 156705592081,
+  "collectorJobId": 156717793387,
+  "archive": {
+    "path": "docs/research/evidence/title-test-source616-ci-20261221.tar.gz",
+    "bytes": 6252,
+    "sha256": "a1ef0542d0f83530359572d55fe508a5d24fd53e73df758ef5b70ea3ed5d9ea4",
+    "members": [
+      {
+        "path": "api/artifacts.json",
+        "bytes": 795,
+        "sha256": "b4702010fcf0c87228d5b3564a58dfbc38777010e8a0a2eacd6e7d9ebda79a12"
+      },
+      {
+        "path": "api/collector.json",
+        "bytes": 2304,
+        "sha256": "a9a92b79e73384ceeacd39c13f170ca464fd5e9acb81ce45869b2086c419e668"
+      },
+      {
+        "path": "api/producer.json",
+        "bytes": 8083,
+        "sha256": "4be46b6c479b51f89b62e155a6810574bfb4e916da1049470882e127fb28bf3b"
+      },
+      {
+        "path": "api/run.json",
+        "bytes": 14421,
+        "sha256": "af4e96eb04d63539a4ccb66e64c6a52187a4a616c02750d4e962b5deb2ea251d"
+      },
+      {
+        "path": "logs/collector.raw",
+        "bytes": 5303,
+        "sha256": "1f4b6a70943b947c1f29e1ecdd442df1dc257eb2044ece39294ce0741ef0d98e"
+      },
+      {
+        "path": "logs/proof-artifact-planner.raw",
+        "bytes": 2416,
+        "sha256": "002ab6986d24b525a38191888132b6e6e307e5c96ab7471c9be987792459d636"
+      },
+      {
+        "path": "logs/proof-catalog.raw",
+        "bytes": 2358,
+        "sha256": "6c6cbdd07b6d6d9706192f795784ce4dc817bd636ac1148a314ebbaaf23ae11c"
+      },
+      {
+        "path": "logs/proof-core.raw",
+        "bytes": 2340,
+        "sha256": "4b961156e3aef263008e64e98c514d175b1a96e8eb3eab50b97bc2d2317bfdc7"
+      },
+      {
+        "path": "logs/proof-node-artifact.raw",
+        "bytes": 2391,
+        "sha256": "44a318e3253c7c0de65eba604ee52268350f1997b4807da14e16d2630ca0d315"
+      },
+      {
+        "path": "logs/proof-node-catalog.raw",
+        "bytes": 2383,
+        "sha256": "fcfb197d38ff0e1c0a90f903342cef282898f47ac96dd3902be1d43743160f43"
+      }
+    ]
+  },
+  "proofs": [
+    {
+      "packageId": "extension.core",
+      "evidenceReference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156705592081/steps/26/logs#sha256=4b961156e3aef263008e64e98c514d175b1a96e8eb3eab50b97bc2d2317bfdc7",
+      "artifactSha256": "sha256:be553077513f23de44a163d588a7bde1a3893e2c936639a2d8ba24891ab1851e"
+    },
+    {
+      "packageId": "extension.node-artifact",
+      "evidenceReference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156705592081/steps/27/logs#sha256=44a318e3253c7c0de65eba604ee52268350f1997b4807da14e16d2630ca0d315",
+      "artifactSha256": "sha256:f37d0a3ceb5d33aeac83fbe89e919505e59f41e46056def19f5c4d3557acc2b4"
+    },
+    {
+      "packageId": "extension.catalog",
+      "evidenceReference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156705592081/steps/28/logs#sha256=6c6cbdd07b6d6d9706192f795784ce4dc817bd636ac1148a314ebbaaf23ae11c",
+      "artifactSha256": "sha256:b3c8a656679ffaa51fb436e4c0b3eb5ff194a1d9c5e8b7883dfee017e821e5b4"
+    },
+    {
+      "packageId": "extension.node-catalog",
+      "evidenceReference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156705592081/steps/29/logs#sha256=fcfb197d38ff0e1c0a90f903342cef282898f47ac96dd3902be1d43743160f43",
+      "artifactSha256": "sha256:001f57755fc89279847bf5a0f9748551336995d1b652cc8277fffe735a796720"
+    },
+    {
+      "packageId": "extension.artifact-planner",
+      "evidenceReference": "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/jobs/156705592081/steps/30/logs#sha256=002ab6986d24b525a38191888132b6e6e307e5c96ab7471c9be987792459d636",
+      "artifactSha256": "sha256:0d36727738486b4115dc7c010f91ee631a831aaf993ea608d1662a55e29de554"
+    }
+  ]
+}

@@ -47,6 +47,16 @@ test("shared input proof selects exact native, registry and Desktop boundaries",
   assert.equal(docs.native.reason, "not-affected");
 });
 
+test("TEST filesystem recovery sources select every profile", () => {
+  for (const path of ["fixtures/composed-review-consumer/qualification/title-removal-crash-worker.ts",
+    "fixtures/composed-review-consumer/qualification/title-removal-stage.test.ts",
+    "fixtures/composed-review-consumer/qualification/title-installation-removal.ts"]) {
+    const before = [...initial, leaf(path)];
+    const after = before.map(value => value.path === path ? leaf(path, "2".repeat(40)) : value);
+    assert.deepEqual(flags(selectProfiles(before, after)), [true, true, true], path);
+  }
+});
+
 test("maintained title TEST carrier, adapter, author input and chain select native only", () => {
   for (const path of [
     "fixtures/extism-title-profile/src/runtime.rs", "fixtures/extism-title-profile/Cargo.lock",

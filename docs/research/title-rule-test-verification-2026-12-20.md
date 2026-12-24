@@ -3,10 +3,66 @@ id: research.title-rule-test-verification-2026-12-20
 type: research
 status: active
 owner: architecture
-summary: Retains bounded native receipts and current plugin acceptance coverage while joined browser and durable consumer qualification remain distinct.
+summary: Retains bounded native, staged removal recovery and plugin acceptance evidence with distinct joined browser and durable consumer qualification.
 ---
 
 # Title rule TEST verification, 2026-12-20
+
+## Successor: staged removal recovery
+
+The private TEST filesystem owner can discard an intact `.next` only when it
+matches one permitted successor of the committed removal obligation, or an
+identical previously committed directory/completion record. Recovery validates
+the installation's remaining custody first and replays from the committed
+record. A partial, oversized, aliased or inconsistent stage retains debt.
+These guarantees require the existing trusted TEST root and exclusive writer;
+they do not defend against an uncooperative writer with the same OS identity.
+
+The separate Linux qualification used Node 26.12.1 and pnpm 11.20.0 on a
+frozen installation of the `7b62e37` candidate, apart from its final `node:os`
+source-policy allowance, which passed the source-dependencies gate separately.
+This is historical local TEST evidence, not admission of a later source. Its
+filesystem tests killed a worker after file fsync but before rename at six
+staged writes, and separately killed it after committed directory intent and
+again during recovery. They observed enabled-flag refusal, old-file removal
+and an unchanged neighboring TEST installation. The qualification command
+reported 306 passes, zero failures and one skipped Chromium Worker test because
+Chromium was unavailable. It did not repeat the joined PostgreSQL/browser
+journey, establish power-loss durability or resolve partial-stage debt. Earlier
+campaign reports remain historical evidence with their original limits.
+
+The filesystem profile uses POSIX ownership, mode and process signals. On
+Windows, its four POSIX controls are explicitly skipped and a separate control
+requires refusal before creating files. This does not admit a Windows removal
+profile. The [Windows control](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50774826591/job/156693078996)
+passed on `ecaf79c`; its four POSIX controls were skipped with their stated reason.
+
+The later [Source 97 evidence index](evidence/title-test-source97-ci-20261221.index.json)
+and its [bounded archive](evidence/title-test-source97-ci-20261221.tar.gz)
+retain five raw producer proofs, the collector output and provider job records.
+The [producer and collector](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50770353400)
+passed on `97c1b9f63bc8d58acd133830b8fb7c7fc90bbbf7`, binding 488 source
+inputs to `sha256:8a8a999e3cf785c5dc275bdd34f53a2c80c004b00e42d34c823232dceb98f1f7`.
+The five collector records match their original producer proofs. The separate
+[normal check](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50774826591/job/156693080762)
+passed on `ecaf79c`, including the online package topology gate. This does not
+qualify the later changed test source: its final producer and admission remain
+required. The initial Windows scaffolding failure and later passing rerun are
+separate observations; the rerun does not establish a scaffolding fix.
+
+The [Source 616 evidence index](evidence/title-test-source616-ci-20261221.index.json)
+and its [bounded archive](evidence/title-test-source616-ci-20261221.tar.gz)
+retain the producer run for that changed test source.
+[Run 50780561420](https://github.com/agent-teams-ai/extension-foundation/actions/runs/50780561420)
+passed producer and collector on `616bc814b4dc85dfb4fa73a96d4cd5bf360d0c2a`,
+binding 488 source inputs to
+`sha256:89008685e915181dc40088d62a3208a08ec98acad7f31b5776c39815ab46f2cd`.
+The admission records bind these five proofs. Only the Node artifact conformance
+digest moved, because its conformance inputs include the changed test. Package
+archive digests are unchanged. The online admission verification also passed
+locally on the binding content. The final PR checks, including normal admission,
+run on the current pull request head, which is a later commit than the producer
+revision, and their results are recorded on the pull request.
 
 ## Scope and current state
 
