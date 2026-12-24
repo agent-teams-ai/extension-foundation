@@ -916,6 +916,27 @@ startup, hot replacement and process restart require separate measurements;
 performance claims retain graph shape, seed, repetitions, medians and peak
 memory, with percentiles only when the sample count supports them.
 
+### Retained second-Host and synthetic domain observations
+
+These 21 December TEST observations used source revision `b5ede37`, Node 26.12.1
+on Linux x64. Later source changes are not covered by them.
+
+| Observation | What it shows | What it does not show |
+| --- | --- | --- |
+| [Second Host](../../fixtures/independent-scale-host/receipt.json), also a CI step | A separately wired and installed Host with 2 domains: one update while a call is held, no sibling provider restart, all 3 files closed. | Synthetic in-process functions, no signed artifact. CMS adoption is pending. |
+| [Scoped Core test](../../packages/core/test/features/contributions/scoped-scale.test.ts) | 200 distinct candidates of 2 entries each match Host-selected scopes of 2 points out of a 500-point inventory. | Core never receives 500 points. This is not a 500-point admission. |
+| [Signed inventory](../../tests/qualification/evidence/signed-scale-observation-20261221.json) | 200 signed OCI manifests verified into a local TEST inventory, 4 active. | No signed catalog, solver or supported installation lifecycle. |
+| [Active domains](../../tests/qualification/evidence/active200-observation-20261221.json) | 200 independent GM/LMU domains active, one replacement, 199 neighbors not rebuilt, all 201 descriptors closed. | 200 domains are not 200 linked plugins. |
+| [Repeated replacement](../../tests/qualification/evidence/cycles200-observation-20261221.json) | The same 200 domains, 10 replacements in one domain, 210 descriptors opened and closed. | One run, not a percentile or soak result. |
+
+Every signed run shares one 34-byte Wasm module and one TEST publisher key, so
+none of them is 200 independently authored plugins. The harnesses ran by Node
+type stripping and were not typechecked for the two 200-domain runs.
+
+Still not reached: 200 connected roots, one 500-point effective table, 200 active
+plugins with distinct code or shared dependencies, isolated execution, durable
+installation and recovery, process-tree peak, p95, and agent context size.
+
 ## Compatibility and upstream freshness footer
 
 This footer supersedes the earlier checkpoint's statement that all five upstream

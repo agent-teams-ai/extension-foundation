@@ -54,6 +54,7 @@
     }
   ],
   "reproduction": {
+    "historicalHashFiles": "exact-source-check-before.sha256, exact-source-check-after.sha256 and exact-source-run.txt were recorded before the fixture moved from tests/qualification/fixtures. They bind that run, not the current run.sh or package.json.",
     "command": "PATH=<node-26.12.1-bin>:$PATH TSC_BIN=<typescript-7.0.2>/bin/tsc ./fixtures/independent-scale-host/run.sh",
     "result": "Reproduced on a fresh detached b5ede37 checkout on the host above; after tightening acquisition and close failure custody, the current source was run again and passed (result-current.json).",
     "network": "npm ci may require the lockfile's registry archives; no install scripts are run.",

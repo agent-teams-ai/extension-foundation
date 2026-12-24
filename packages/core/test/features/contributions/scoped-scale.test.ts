@@ -13,14 +13,13 @@ const inventory: readonly OwnerExtensionPoint<Value>[] = Array.from({ length: 50
 
 test("200 distinct complete candidates match bounded host-owned scopes spanning 500 inventory points", () => {
   let selectedCount = 0;
-  const started = performance.now();
   for (let index = 0; index < 200; index += 1) {
     // Scope selection belongs to this synthetic host. The complete candidate is matched once.
-    const scope = [inventory[index]!, inventory[index + 250]!];
+    const scope = [inventory.at(index)!, inventory.at(index + 250)!];
     const candidate: readonly PointContribution<Value>[] = scope.map((point, position) => ({
       schemaVersion: 2, id: `candidate${index}/entry-${position}`,
       extensionPoint: { id: point.id, revision: point.revision },
-      contract: { id: point.contracts[0]!.id, revision: point.contracts[0]!.revision },
+      contract: { id: point.contracts.at(0)!.id, revision: point.contracts.at(0)!.revision },
       operation: "add", required: true, payload: { label: `candidate-${index}-${position}` },
     }));
     const result = matchPointContributions(candidate, scope);
@@ -30,8 +29,4 @@ test("200 distinct complete candidates match bounded host-owned scopes spanning 
     selectedCount += result.selected.length;
   }
   equal(selectedCount, 400);
-  // A single sample is diagnostic only; it is not a performance qualification.
-  console.log(JSON.stringify({ inventoryPoints: inventory.length, distinctCandidates: 200,
-    pointsPerScope: 2, selectedCount, elapsedMs: performance.now() - started,
-    maxRssKiB: process.resourceUsage().maxRSS, node: process.version, platform: process.platform, arch: process.arch }));
 });
