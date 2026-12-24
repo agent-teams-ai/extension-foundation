@@ -64,6 +64,23 @@ locally on the binding content. The final PR checks, including normal admission,
 run on the current pull request head, which is a later commit than the producer
 revision, and their results are recorded on the pull request.
 
+## Successor: exact Harbor configuration lines
+
+The Harbor fixture now replaces one complete configuration line instead of a
+substring, so an allocated port such as `44300` no longer matches `port: 443`.
+This changes qualification source inputs, so the admissions are rebound. The
+[evidence index](evidence/harbor-config-source-d584fcc-ci-20261224.index.json)
+and its [bounded archive](evidence/harbor-config-source-d584fcc-ci-20261224.tar.gz)
+retain the five proof step logs, the collector log and provider job records of
+[run 51591141752](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51591141752),
+which passed on `d584fcce2b95649e235e1bed61df8a47b18c22c1` and binds 490 source
+inputs to
+`sha256:c026eed220b8ae4f3f34484d2d4f8ea5f533988efeb30986b7d04a015f7eef17`.
+Only the Node artifact conformance digest moved, because its conformance inputs
+include the changed fixtures. Package archive digests are unchanged. Logs of
+other test steps are not retained here. Final PR checks run on the later pull
+request head and are recorded there.
+
 ## Scope and current state
 
 This is the evidence record for the December 20 TEST title-rule delivery under
