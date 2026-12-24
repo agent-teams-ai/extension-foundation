@@ -11,7 +11,7 @@ const inventory: readonly OwnerExtensionPoint<Value>[] = Array.from({ length: 50
       Object.keys(value).length === 1 && "label" in value && typeof value.label === "string" }],
 }));
 
-test("200 distinct complete candidates match bounded host-owned scopes spanning 500 inventory points", () => {
+test("200 distinct complete candidates match bounded host-owned scopes touching 400 of 500 inventory points", () => {
   let selectedCount = 0;
   for (let index = 0; index < 200; index += 1) {
     // Scope selection belongs to this synthetic host. The complete candidate is matched once.

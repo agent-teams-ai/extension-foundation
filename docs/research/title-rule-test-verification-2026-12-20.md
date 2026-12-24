@@ -992,8 +992,10 @@ memory, with percentiles only when the sample count supports them.
 
 ### Retained second-Host and synthetic domain observations
 
-These 21 December TEST observations used source revision `b5ede37`, Node 26.12.1
-on Linux x64. Later source changes are not covered by them.
+The second-Host and signed-inventory observations of 21 December used source
+revision `b5ede37`, Node 26.12.1 on Linux x64. Later source changes are not
+covered by them. The scoped Core test has no retained log here; it is a
+repository test that the package checks run on the current source.
 
 | Observation | What it shows | What it does not show |
 | --- | --- | --- |
@@ -1004,8 +1006,8 @@ on Linux x64. Later source changes are not covered by them.
 | [Repeated replacement](../../tests/qualification/evidence/cycles200-observation-20261221.json) | The same 200 domains, 10 replacements in one domain, 210 descriptors opened and closed. | One run, not a percentile or soak result. |
 
 Every signed run shares one 34-byte Wasm module and one TEST publisher key, so
-none of them is 200 independently authored plugins. The harnesses ran by Node
-type stripping and were not typechecked for the two 200-domain runs.
+none of them is 200 independently authored plugins. All three signed-inventory
+harnesses ran by Node type stripping and none of them was typechecked.
 
 Still not reached: 200 connected roots, one 500-point effective table, 200 active
 plugins with distinct code or shared dependencies, isolated execution, durable
