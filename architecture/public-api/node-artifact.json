@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@extension-foundation/node-artifact",
-  "packageVersion": "0.1.0",
+  "packageVersion": "0.2.0",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
@@ -589,11 +589,25 @@
           "signature": "readonly facts: VerifiedWasmArtifactFacts;"
         },
         {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedWasmArtifact#readAsset:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!VerifiedWasmArtifact:interface",
+          "parentKind": "Interface",
+          "signature": "readonly readAsset: (path: string) => Uint8Array;"
+        },
+        {
           "canonicalReference": "@extension-foundation/node-artifact!VerifiedWasmArtifact:interface",
           "kind": "Interface",
           "parentReference": "@extension-foundation/node-artifact!",
           "parentKind": "EntryPoint",
           "signature": "export interface VerifiedWasmArtifact"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!VerifiedWasmArtifactFacts#captureProfile:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!VerifiedWasmArtifactFacts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly captureProfile: \"wasm-module-v1\" | \"wasm-module-assets-v1\";"
         },
         {
           "canonicalReference": "@extension-foundation/node-artifact!VerifiedWasmArtifactFacts#executableProfile:member",
@@ -608,6 +622,20 @@
           "parentReference": "@extension-foundation/node-artifact!",
           "parentKind": "EntryPoint",
           "signature": "export interface VerifiedWasmArtifactFacts extends ArtifactIdentityFacts"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!WasmArtifactOptions#captureProfile:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/node-artifact!WasmArtifactOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly captureProfile?: \"wasm-module-v1\" | \"wasm-module-assets-v1\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/node-artifact!WasmArtifactOptions:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/node-artifact!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface WasmArtifactOptions extends NodeArtifactOptions"
         },
         {
           "canonicalReference": "@extension-foundation/node-artifact!WasmArtifactVerifier#verify:member",
@@ -635,7 +663,7 @@
           "kind": "Function",
           "parentReference": "@extension-foundation/node-artifact!",
           "parentKind": "EntryPoint",
-          "signature": "export declare function createWasmArtifactVerifier(input: NodeArtifactOptions): WasmArtifactVerifier;"
+          "signature": "export declare function createWasmArtifactVerifier(input: WasmArtifactOptions): WasmArtifactVerifier;"
         }
       ]
     }
