@@ -16,7 +16,7 @@ export function listInstallations(
     for (const record of stored) {
       const parsed = parseInstallation(record.value)
       if (parsed === undefined) {
-        broken.push(keyParts(record.key)[1] ?? record.key)
+        broken.push(keyParts(record.key).at(1) ?? record.key)
       } else {
         items.push({ ...parsed, revision: record.revision })
       }

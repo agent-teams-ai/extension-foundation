@@ -49,9 +49,10 @@ const objectOwner = (
   if (!isObject(itemKey)) {
     return refused("key is not an object")
   }
+  const fields = new Map(Object.entries(itemKey))
   const values: Json[] = []
   for (const field of state.object.id) {
-    const value = Object.hasOwn(itemKey, field) ? itemKey[field] : undefined
+    const value = fields.get(field)
     if (value === undefined) {
       return refused(`key has no field ${field}`)
     }

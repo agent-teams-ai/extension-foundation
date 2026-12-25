@@ -10,7 +10,6 @@ import { saveChoices } from "../application/use-cases/save-choices.ts"
 import { saveInstallation } from "../application/use-cases/save-installation.ts"
 import type { Installations } from "../contracts/installations.ts"
 import { failures } from "./failures.ts"
-import { InstallationsContract } from "./installations.contracts.ts"
 import type { InstallationsPorts } from "./installations.contracts.ts"
 import { installationsDeclaration } from "./installations.declaration.ts"
 
@@ -29,7 +28,7 @@ export const installationsModule = implement<InstallationsPorts>()(installations
     } satisfies Installations)
     return {
       instance: installations,
-      capabilities: { [InstallationsContract.id]: installations },
+      capabilities: { "extension-foundation/host/installations": installations },
     }
   }),
 )

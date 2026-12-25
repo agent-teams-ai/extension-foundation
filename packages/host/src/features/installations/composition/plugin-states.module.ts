@@ -7,7 +7,6 @@ import { watchState } from "../application/use-cases/watch-state.ts"
 import { writeState } from "../application/use-cases/write-state.ts"
 import type { PluginStates } from "../contracts/plugin-states.ts"
 import { failures } from "./failures.ts"
-import { PluginStatesContract } from "./installations.contracts.ts"
 import type { InstallationsPorts } from "./installations.contracts.ts"
 import { pluginStatesDeclaration } from "./plugin-states.declaration.ts"
 
@@ -20,6 +19,6 @@ export const pluginStatesModule = implement<InstallationsPorts>()(pluginStatesDe
       watch: (ref, listener) => watchState(states, ref, listener),
       removeAll: (key) => removeAllStates(states, key),
     } satisfies PluginStates)
-    return { instance: pluginStates, capabilities: { [PluginStatesContract.id]: pluginStates } }
+    return { instance: pluginStates, capabilities: { "extension-foundation/host/plugin-states": pluginStates } }
   }),
 )
