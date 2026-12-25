@@ -1,0 +1,51 @@
+import { implement } from "@get-modular/effect"
+import { Context, Effect } from "effect"
+import type { PluginPorts } from "../../plugin-instance/contracts/instance-factory.ts"
+import { openInstanceOwner } from "../adapters/instance-owner.ts"
+import { openRuntime } from "../adapters/runtime.ts"
+import { interval, schedule } from "../adapters/schedule.ts"
+import type { Build, Engine, Plugins } from "../application/ports/instance.ts"
+import { startPlugin } from "../application/use-cases/start-plugin.ts"
+import { recordId, shutdown, stopPlugin } from "../application/use-cases/stop-plugin.ts"
+import type { Running } from "../contracts/running.ts"
+import { failures } from "./failures.ts"
+import type { RunningPorts } from "./running.contracts.ts"
+import { runningDeclaration } from "./running.declaration.ts"
+
+function engine(context: Context.Context<never>, factory: Engine<PluginPorts>["factory"]): Plugins<PluginPorts> {
+  const openOwner = (build: Build) => openInstanceOwner(build, context)
+  return {
+    failures,
+    factory,
+    openOwner,
+    openRuntime: (options) => openRuntime({ ...options, context, openOwner: () => openOwner(options.build) }),
+    interval,
+    schedule,
+    records: new Map(),
+    phase: "open",
+  }
+}
+
+function runningOf(plugins: Plugins<PluginPorts>): Running {
+  return Object.freeze({
+    start: (value, manifest, ports) => startPlugin(plugins, value, manifest, ports),
+    stop: (key) => stopPlugin(plugins, key),
+    status: (key) => plugins.records.get(recordId(key))?.state ?? "stopped",
+    invoke: (key, contribution, invocation, cause) =>
+      Effect.suspend(() => {
+        const record = plugins.records.get(recordId(key))
+        return record?.state === "running" && record.runtime !== undefined
+          ? record.runtime.call(contribution, invocation, cause, record.controller.signal)
+          : Effect.fail(failures.call("unavailable", "never"))
+      }),
+  } satisfies Running)
+}
+
+export const runningModule = implement<RunningPorts>()(runningDeclaration, ({ "instance-factory": factory }) =>
+  Effect.gen(function* () {
+    const plugins = engine(yield* Effect.context<never>(), factory)
+    yield* Effect.addFinalizer(() => Effect.promise(() => shutdown(plugins)))
+    const running = runningOf(plugins)
+    return { instance: running, capabilities: { "extension-foundation/host/running": running } }
+  }),
+)

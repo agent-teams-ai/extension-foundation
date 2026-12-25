@@ -28,6 +28,7 @@
     "@get-modular/core": "catalog:",
     "@get-modular/effect": "catalog:",
     "effect": "catalog:",
+    "live-module-updates": "catalog:",
     "typebox": "catalog:"
   },
   "devDependencies": {
