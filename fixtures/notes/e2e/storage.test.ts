@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -51,13 +51,26 @@ test("plugin files: the same digest twice is loadable as a module", () => withFi
 
 test("plugin files: nothing is read or written outside the digest directory", () => withFiles(async data => {
   const store = pluginFiles(data);
-  for (const path of ["../out.js", "logic/../../out.js", join(data, "out.js"), ""]) {
-    await assert.rejects(store.put(digest, new Map([...files, [path, encode("")]])), path);
-    await assert.rejects(store.load(digest, path), path);
+  const refused = /not a file of the plugin/u;
+  // A real module next to the digest directories: only the path check keeps it out.
+  const outside = join(data, "plugins", "out.js");
+  mkdirSync(join(data, "plugins"));
+  writeFileSync(outside, "export default 'out';\n");
+  for (const path of ["../out.js", "logic/../../out.js", outside, ""]) {
+    await assert.rejects(store.put(digest, new Map([...files, [path, encode("")]])), refused, path);
+    await assert.rejects(store.load(digest, path), refused, path);
   }
   for (const bad of ["sha256:..", "..", "sha256:" + "a".repeat(63)]) {
-    await assert.rejects(store.put(bad, files), bad);
-    await assert.rejects(store.remove(bad), bad);
+    await assert.rejects(store.put(bad, files), /not a digest/u, bad);
+    await assert.rejects(store.remove(bad), /not a digest/u, bad);
   }
-  assert.deepEqual(readdirSync(data), []);
+  assert.deepEqual(readdirSync(join(data, "plugins")), ["out.js"]);
+  assert.equal(readFileSync(outside, "utf8"), "export default 'out';\n");
+}));
+
+test("plugin files: two removals of one digest at once both succeed", () => withFiles(async data => {
+  const store = pluginFiles(data);
+  await store.put(digest, files);
+  await Promise.all([store.remove(digest), store.remove(digest)]);
+  assert.deepEqual(readdirSync(join(data, "plugins")), []);
 }));

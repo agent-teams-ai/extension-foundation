@@ -13,12 +13,15 @@ function inside(directory: string, path: string): string {
   return local;
 }
 
+const missing = (error: unknown): boolean =>
+  error instanceof Error && "code" in error && error.code === "ENOENT";
+
 async function present(path: string): Promise<boolean> {
   try {
     await stat(path);
     return true;
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+    if (missing(error)) return false;
     throw error;
   }
 }
@@ -62,9 +65,14 @@ export function pluginFiles(data: string): PluginFiles {
     },
     async remove(digest) {
       const target = directoryOf(digest);
-      if (!await present(target)) return;
       const trash = join(root, ".remove-" + randomUUID());
-      await rename(target, trash);
+      try {
+        await rename(target, trash);
+      } catch (error) {
+        // Never put, or removed by another call in the meantime.
+        if (missing(error)) return;
+        throw error;
+      }
       await rm(trash, { recursive: true, force: true });
     },
   };
