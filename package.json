@@ -60,7 +60,7 @@
     "qualification:typecheck": "tsc --project tsconfig.qualification.json --noEmit --pretty false",
     "typecheck": "tsc --project tsconfig.json --noEmit --pretty false && pnpm --recursive --filter \"./packages/**\" typecheck && pnpm tooling:typecheck",
     "architecture:package-source:test": "node --test tests/packaged-feature-boundaries.test.ts",
-    "architecture:package-policy:test": "node --import=\"data:text/javascript,process.env.PACKAGE_POLICY_TEST_MODE='fast'\" --test --test-concurrency=1 tests/package-policy-characterization.test.mjs tests/package-layers.test.ts tests/source-safety-inert-metadata.test.ts tests/release-owned-files.test.ts",
+    "architecture:package-policy:test": "node --import=\"data:text/javascript,process.env.PACKAGE_POLICY_TEST_MODE='fast'\" --test --test-concurrency=1 tests/package-policy-characterization.test.mjs tests/package-layers.test.ts tests/source-safety-inert-metadata.test.ts tests/release-owned-files.test.ts tests/npm-release.test.ts",
     "tooling:typecheck": "tsc --project tsconfig.tooling.json --noEmit --pretty false",
     "qualification:core-packed:check": "node --test tests/packaged-core.test.ts",
     "qualification:authoring-kit:check": "node tests/qualification/artifact/authoring-kit.qualification.ts",

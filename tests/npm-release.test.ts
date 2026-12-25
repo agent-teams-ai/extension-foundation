@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { parse } from "yaml";
@@ -28,10 +28,25 @@ async function temporary(context: TestContext): Promise<string> {
   return directory;
 }
 
+/** A repository root with the real catalogs and one shared package version. */
+async function repository(work: string): Promise<string> {
+  const fake = join(work, "root");
+  await mkdir(join(fake, "architecture"), { recursive: true });
+  for (const file of [".node-version", "package.json", "architecture/package-catalog.json", "architecture/package-policy-catalog.json"]) {
+    await cp(new URL(file, root), join(fake, file));
+  }
+  for (const selected of releasedPackages(root)) {
+    const manifest = JSON.parse(await readFile(new URL(`${selected.packageRoot}/package.json`, root), "utf8")) as Record<string, unknown>;
+    await mkdir(join(fake, selected.packageRoot), { recursive: true });
+    await writeFile(join(fake, selected.packageRoot, "package.json"), JSON.stringify({ ...manifest, version: sharedVersion }));
+  }
+  return fake;
+}
+
 /** One archive for each released package, with the identity of its source manifest. */
 async function archives(directory: string, work: string, faults: Faults = {}): Promise<void> {
   await mkdir(directory, { recursive: true });
-  for (const selected of releasedPackages()) {
+  for (const selected of releasedPackages(root)) {
     if (faults.only !== undefined && !faults.only.includes(selected.name)) continue;
     const sourceManifest = JSON.parse(await readFile(new URL(`${selected.packageRoot}/package.json`, root), "utf8")) as Record<string, unknown>;
     const manifest = { name: selected.name, version: sharedVersion, repository: sourceManifest["repository"] };
@@ -50,7 +65,7 @@ const sharedVersion = "0.3.0";
 /** A directory as `pack.ts` leaves it: the archives and their release.json. */
 async function packed(directory: string, work: string, at = source): Promise<void> {
   await archives(directory, work);
-  await writeFile(join(directory, "release.json"), serializeManifest(await buildManifest(directory, at, sharedVersion)));
+  await writeFile(join(directory, "release.json"), serializeManifest(await buildManifest(directory, at, pathToFileURL(`${await repository(work)}/`))));
 }
 
 async function copy(from: string, to: string): Promise<void> {
@@ -73,8 +88,8 @@ async function prepared(context: TestContext) {
   await packed(join(base, "tested"), join(base, "work"));
   await copy(join(base, "tested"), join(base, "rebuilt"));
   await mkdir(join(base, "output"));
-  return { base, input: { tested: join(base, "tested"), rebuilt: join(base, "rebuilt"), recorded: join(base, "recorded"),
-    output: join(base, "output"), source, version: sharedVersion, eventName: "workflow_dispatch", registry: everyAbsent } };
+  return { base, input: { root: pathToFileURL(`${await repository(join(base, "work"))}/`), tested: join(base, "tested"), rebuilt: join(base, "rebuilt"), recorded: join(base, "recorded"),
+    output: join(base, "output"), source, eventName: "workflow_dispatch", registry: everyAbsent } };
 }
 
 test("1: equal directories have no differences", async context => {
@@ -99,32 +114,34 @@ test("4: a release.json of another source is refused", async context => {
   const base = await temporary(context);
   await packed(join(base, "tested"), join(base, "work"), "b".repeat(40));
   await mkdir(join(base, "output"));
-  await assert.rejects(prepareRelease({ tested: join(base, "tested"), rebuilt: join(base, "tested"), recorded: join(base, "none"),
-    output: join(base, "output"), source, version: sharedVersion, eventName: "workflow_dispatch", registry: everyAbsent }), /source/u);
+  await assert.rejects(prepareRelease({ root: pathToFileURL(`${await repository(join(base, "work"))}/`), tested: join(base, "tested"), rebuilt: join(base, "tested"), recorded: join(base, "none"),
+    output: join(base, "output"), source, eventName: "workflow_dispatch", registry: everyAbsent }), /source/u);
 });
 
 test("5: an extra or missing package compared with the catalog is refused", async context => {
   const base = await temporary(context);
-  const names = releasedPackages().map(entry => entry.name);
+  const fake = pathToFileURL(`${await repository(join(base, "work"))}/`);
+  const names = releasedPackages(root).map(entry => entry.name);
   await archives(join(base, "missing"), join(base, "work"), { only: names.slice(1) });
-  await assert.rejects(buildManifest(join(base, "missing"), source, sharedVersion), /core/u);
+  await assert.rejects(buildManifest(join(base, "missing"), source, fake), /core/u);
   await archives(join(base, "extra"), join(base, "work"));
   await writeFile(join(base, "extra", "extension-foundation-host-0.3.0.tgz"), "x");
-  await assert.rejects(buildManifest(join(base, "extra"), source, sharedVersion), /extension-foundation-host/u);
+  await assert.rejects(buildManifest(join(base, "extra"), source, fake), /extension-foundation-host/u);
 });
 
 test("6: a private package or a workspace range is refused", async context => {
   const base = await temporary(context);
+  const fake = pathToFileURL(`${await repository(join(base, "work"))}/`);
   await archives(join(base, "private"), join(base, "a"), { manifest: (_, manifest) => ({ ...manifest, private: true }) });
-  await assert.rejects(buildManifest(join(base, "private"), source, sharedVersion), /identity/u);
+  await assert.rejects(buildManifest(join(base, "private"), source, fake), /identity/u);
   await archives(join(base, "range"), join(base, "b"),
     { manifest: (_, manifest) => ({ ...manifest, dependencies: { typebox: "workspace:*" } }) });
-  await assert.rejects(buildManifest(join(base, "range"), source, sharedVersion), /unresolved/u);
+  await assert.rejects(buildManifest(join(base, "range"), source, fake), /unresolved/u);
 });
 
 test("7: two published with equal bytes leave the release ready for the other three", async context => {
   const { input } = await prepared(context);
-  const published = releasedPackages().slice(0, 2).map(entry => entry.name);
+  const published = releasedPackages(root).slice(0, 2).map(entry => entry.name);
   const bytes = async (name: string) => integrity(await readFile(join(input.tested,
     `${name.slice(1).replace("/", "-")}-0.3.0.tgz`)));
   const result = await prepareRelease({ ...input, registry: async name => published.includes(name)
@@ -134,10 +151,11 @@ test("7: two published with equal bytes leave the release ready for the other th
 });
 
 test("8: other bytes of the same version on npm fail a manual run", async context => {
-  const { input } = await prepared(context);
+  const { base, input } = await prepared(context);
+  await mkdir(join(base, "second"));
   const registry = async (): Promise<RegistryState> => ({ packageExists: true, publishedIntegrity: integrity(Buffer.from("other")), latest: "0.3.0" });
   await assert.rejects(prepareRelease({ ...input, registry }), /changed without a new version/u);
-  const automatic = await prepareRelease({ ...input, eventName: "workflow_run", registry });
+  const automatic = await prepareRelease({ ...input, output: join(base, "second"), eventName: "workflow_run", registry });
   assert.equal(automatic.ready, false);
   assert.equal(automatic.record, false);
 });
@@ -162,7 +180,8 @@ test("a release of another source finishes only when every version is published 
   const { base, input } = await prepared(context);
   await packed(input.recorded, join(base, "other"), "c".repeat(40));
   await assert.rejects(prepareRelease(input), /bump the version/u);
-  const done = await prepareRelease({ ...input,
+  await mkdir(join(base, "second"));
+  const done = await prepareRelease({ ...input, output: join(base, "second"),
     registry: async () => ({ packageExists: true, publishedIntegrity: integrity(Buffer.from("x")), latest: "0.3.0" }) });
   assert.deepEqual([done.ready, done.registered, done.record, done.release], [false, false, false, false]);
 });
@@ -188,7 +207,7 @@ test("10: publishing rights and release rights never meet, and release jobs run 
 });
 
 test("11: an unreleased package is neither packed nor listed", () => {
-  const ids = releasedPackages().map(entry => entry.packageId);
+  const ids = releasedPackages(root).map(entry => entry.packageId);
   assert.ok(ids.length === 5 && !ids.includes("extension.host") && !ids.includes("extension.kit"));
 });
 
