@@ -43,3 +43,19 @@ test("the schema words are a frozen list", () => {
   assert.equal(schemaWords.includes("$ref"), false)
   assert.equal(schemaWords.includes("pattern"), false)
 })
+
+test("the object of an operation is none or a list", () => {
+  const projects = read("projects")
+  const withObject = (object: unknown) => ({ ...projects, opens: { places: [], items: [], events: [], operations: [{ id: "a/b/c", input: {}, output: {}, allow: [], uses: [], object }] } })
+  assert.ok(accepts(withObject("none")))
+  assert.ok(accepts(withObject(["team", "task"])))
+  assert.equal(accepts(withObject([])), false)
+  assert.equal(accepts(withObject("projectId")), false)
+})
+
+test("a key with a line break and a size that is not a count are refused", () => {
+  const projects = read("projects")
+  const contribution = { id: "a/b/c", action: "add", target: "a/b/d", fields: {}, uses: [], input: { "a\nb": 1 } }
+  assert.equal(accepts({ ...projects, contributes: [contribution] }), false)
+  for (const size of [-1, 0.5]) assert.equal(accepts({ ...projects, files: [{ path: "a", digest: "b", size, purpose: "logic" }] }), false)
+})

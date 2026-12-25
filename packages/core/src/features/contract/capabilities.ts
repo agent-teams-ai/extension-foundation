@@ -1,13 +1,15 @@
 import { Type } from "typebox";
 import type { Static, TSchema, TUnsafe } from "typebox";
 import { described, toUse, useOf, withOptions } from "./descriptors.ts";
+import type { Link } from "./places.ts";
+import type { ReadableState } from "./state.ts";
 import type { UseOptions } from "./descriptors.ts";
-import type { NeedUse } from "../manifest/index.ts";
+import type { Json, NeedUse } from "../manifest/index.ts";
 // --- capabilities and needs
 export interface Ready<P extends string, N extends string, I, O> { readonly ready: true; readonly p: P; readonly n: N; readonly io?: (i: I) => O }
 export type Target = string | { setting: string }
 export type OnField<Obj extends string, R> = [Obj] extends [never] ? (bind: "every") => R : (bind: Record<Obj, Target> | "every") => R
-export interface Cap<P extends string, N extends string, I, O, Obj extends string> extends Ready<P, N, I, O> { readonly object?: Obj; with(o: { optional?: boolean; why?: string }): Ready<P, N, I, O>; readonly on: OnField<Obj, Bound<P, N, I, O>> }
+export interface Cap<P extends string, N extends string, I, O, Obj extends string> extends Ready<P, N, I, O> { readonly object?: Obj; with(o: { optional?: boolean; why?: string }): Cap<P, N, I, O, Obj>; readonly on: OnField<Obj, Bound<P, N, I, O>> }
 export interface Bound<P extends string, N extends string, I, O> extends Ready<P, N, I, O> { readonly bound: true }
 const capability = <T>(fields: { readonly id: string; readonly [field: string]: unknown }): T => {
   const source = {
@@ -39,13 +41,14 @@ export type AnyCap = Ready<string, string, any, any>
 export type AnyOp = { readonly op: string; readonly in?: any; readonly out?: any }
 // a capability of the platform is called by its bare name: ctx.notify
 export interface Platform<N extends string, I, O> extends Ready<"", N, I, O> { readonly platform: true }
-export const notify: Platform<"notify", { to: "me" | "everyone"; title: string; open?: { readonly input?: unknown } }, void> = capability({
+export const notify: Platform<"notify", { to: "me" | "everyone"; title: string; open?: Link }, void> = capability({
   id: "host/notify", p: "", n: "notify", platform: true, effect: "send",
-  input: Type.Object({ to: Type.Union([Type.Literal("me"), Type.Literal("everyone")]), title: Type.String(), open: Type.Optional(Type.Object({ input: Type.Optional(Type.Unknown()) })) }),
+  input: Type.Object({ to: Type.Union([Type.Literal("me"), Type.Literal("everyone")]), title: Type.String(), open: Type.Optional(Type.Object({ target: Type.String(), input: Type.Unsafe<Json>({}) })) }),
   output: Type.Null(),
 })
 export type PlatformApi<C extends AnyCap> = { readonly [K in Extract<C, { platform: true }> as K["n"]]: K extends Ready<any, any, infer I, infer O> ? (i: I) => Promise<O> : never }
-export type Need = AnyCap | AnyOp
+export type AnyReadable = ReadableState<any, any>
+export type Need = AnyCap | AnyOp | AnyReadable
 export interface Needs<C extends Need> { readonly c?: C }
 export const defineNeeds: <const C extends readonly Need[]>(...n: C) => Needs<C[number]> = (...needs) => {
   const uses = needs.map(toUse)

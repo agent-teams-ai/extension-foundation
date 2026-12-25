@@ -12,7 +12,7 @@ export const commands: { add<O extends AnyOp>(id: string, o: { title: string; ru
     contribution({ action: "add", target: "host/commands", name, fields: { title, run: idOf(run), suggestKey }, uses: [toUse(run)] }),
 })
 // --- platform place for background work
-export const schedule: { add<C, N extends Need = never>(id: string, o: Uses<N> & FitsRun<N, C> & { every: `${number}${"m" | "h" | "d"}`; run: Load<{ run(ctx: C): Promise<void> }> }): DescribedContribution } = Object.freeze({
+export const schedule: { add<C, N extends Need = never>(id: string, o: Uses<N> & FitsRun<N, C> & { every: `${number}${"m" | "h" | "d"}`; run: Load<{ readonly run: (ctx: C) => Promise<void> }> }): DescribedContribution } = Object.freeze({
   add: (name: string, { every, uses, run }: Options) =>
     contribution({ action: "add", target: "host/schedule", name, fields: { every }, uses: usesOf(uses), load: run }),
 })

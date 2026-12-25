@@ -1,16 +1,59 @@
 {
-  "archive": "private-c6a-resolver-spike-0.0.0.tgz",
-  "integrity": "sha512-agIAzX66Jtuy8QBpRn9HJn/GD9Xy50iFC9zW1dCsZIe7THTRFryINk1DhCJn+CsdEJw2zZ5ndl3sDvQqzatC8g==",
-  "archiveSha256": "443da52066b6f7d7fcb8caa475a21be9c980d4e0f823dfb0969285cce49b245b",
-  "runtimeDependencies": [],
+  "archive": "extension-foundation-artifact-planner-0.2.0.tgz",
+  "archiveSha256": "c30baa731ed042a20aa784c2e1bf6408aeb2dd8051ca064381a8de40db31ae3b",
+  "coreArchive": "extension-foundation-core-0.2.0.tgz",
+  "coreArchiveSha256": "9b53e66c4f5cab99173af9b943d455a7ae9834992c7dafd49d0f50484ec05faa",
+  "runtimeDependencies": [
+    "@extension-foundation/core@0.2.0",
+    "semver@7.8.5"
+  ],
+  "dependencyIntegrity": "reviewed locked bytes and closed graph",
   "isolatedDeclarations": "passed",
+  "inertImport": "passed",
+  "invalidWasmRejected": true,
   "node": {
-    "node": "v24.22.3",
-    "platform": "linux",
-    "architecture": "x64",
-    "cpu": "AMD EPYC 9V74 80-Core Processor",
-    "firstInitializationMs": 0.9956359999999975,
+    "node": "v26.15.1",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "cpu": "Apple M1 Max",
+    "firstInitializationMs": 0.7405830000000009,
     "rows": [
+      {
+        "name": "retired-input-policy-refuses",
+        "outcome": "refused:unsupported-policy",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "retired-prior-policy-refuses",
+        "outcome": "refused:unsupported-policy",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "retired-v2-input-policy-refuses",
+        "outcome": "refused:unsupported-policy",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "retired-v2-prior-policy-refuses",
+        "outcome": "refused:unsupported-policy",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "unknown-input-policy-refuses",
+        "outcome": "refused:unsupported-policy",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "unknown-prior-policy-refuses",
+        "outcome": "refused:unsupported-policy",
+        "engineCalls": 0,
+        "turns": 0
+      },
       {
         "name": "direct-and-transitive",
         "outcome": "A@1.0.0,D@1.0.0",
@@ -96,8 +139,104 @@
         "turns": 3
       },
       {
+        "name": "optional-explicit-peer-overlapping-host",
+        "outcome": "A@1.0.0,P@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "optional-explicit-peer-ignores-incompatible-host",
+        "outcome": "A@1.0.0,P@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "optional-incompatible-peer-never-falls-back-to-host",
+        "outcome": "A@1.0.0,P@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "optional-denied-peer-never-falls-back-to-host",
+        "outcome": "A@1.0.0,P@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "optional-unselected-peer-never-falls-back-or-installs",
+        "outcome": "A@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "optional-missing-peer-never-falls-back-or-installs",
+        "outcome": "A@1.0.0",
+        "engineCalls": 2,
+        "turns": 3
+      },
+      {
+        "name": "optional-selected-peer-without-capability-never-falls-back",
+        "outcome": "A@1.0.0,P@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "optional-peer-in-required-closure-is-eligible",
+        "outcome": "A@1.0.0,P@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "optional-without-peer-route-uses-only-host",
+        "outcome": "A@1.0.0,P@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "optional-without-route-never-discovers-selected-plugin",
+        "outcome": "A@1.0.0,P@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "optional-plugin-named-Host-is-not-host-authority",
+        "outcome": "A@1.0.0,Host@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "optional-rebinding-needs-allowed-delta",
+        "outcome": "refused:change-set-exceeded",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
+        "name": "optional-authorized-rebinding-changes-provider",
+        "outcome": "A@1.0.0,P@1.0.0,Q@1.0.0",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
+        "name": "optional-removing-peer-route-needs-allowed-delta",
+        "outcome": "refused:change-set-exceeded",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
+        "name": "optional-authorized-route-removal-selects-host",
+        "outcome": "A@1.0.0,P@1.0.0,Q@1.0.0",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
         "name": "bundle-only-is-not-functional-edge",
         "outcome": "A@1.0.0,B@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "owner-point-multirow-array-permutation",
+        "outcome": "A@1.0.0,T@1.0.0",
         "engineCalls": 2,
         "turns": 4
       },
@@ -112,6 +251,42 @@
         "outcome": "refused:unsatisfiable",
         "engineCalls": 2,
         "turns": 2
+      },
+      {
+        "name": "explicit-point-revisions-coexist",
+        "outcome": "A@1.0.0,B@1.0.0",
+        "engineCalls": 2,
+        "turns": 4
+      },
+      {
+        "name": "point-revision-cannot-borrow-operation",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 2
+      },
+      {
+        "name": "unsupported-point-revision",
+        "outcome": "refused:unsatisfiable",
+        "engineCalls": 2,
+        "turns": 2
+      },
+      {
+        "name": "duplicate-point-revision-refuses",
+        "outcome": "refused:ambiguous-provider",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "zero-point-revision-refuses",
+        "outcome": "refused:invalid-point-revision",
+        "engineCalls": 0,
+        "turns": 0
+      },
+      {
+        "name": "unsafe-point-revision-refuses",
+        "outcome": "refused:invalid-point-revision",
+        "engineCalls": 0,
+        "turns": 0
       },
       {
         "name": "selected-cycle",
@@ -184,6 +359,24 @@
         "outcome": "refused:budget-exhausted",
         "engineCalls": 2,
         "turns": 7
+      },
+      {
+        "name": "depth-budget-cached-required-suffix",
+        "outcome": "refused:budget-exhausted",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
+        "name": "depth-budget-exact-required-boundary",
+        "outcome": "A@1.0.0,B@1.0.0,Z@1.0.0",
+        "engineCalls": 2,
+        "turns": 5
+      },
+      {
+        "name": "depth-budget-cached-peer-suffix",
+        "outcome": "refused:budget-exhausted",
+        "engineCalls": 2,
+        "turns": 4
       },
       {
         "name": "prerelease-not-admitted-by-star",
@@ -365,13 +558,13 @@
         "candidates": 10,
         "repetitions": 5,
         "durationsMs": [
-          0.3210249999999917,
-          0.2550159999999977,
-          0.36859699999999407,
-          0.36873800000000756,
-          0.24303799999999853
+          0.20945799999999792,
+          0.1844999999999999,
+          0.1957090000000008,
+          0.1835840000000033,
+          0.17183400000000404
         ],
-        "maxMs": 0.36873800000000756,
+        "maxMs": 0.20945799999999792,
         "turns": [
           12,
           12,
@@ -385,13 +578,13 @@
         "candidates": 100,
         "repetitions": 5,
         "durationsMs": [
-          2.988250999999991,
-          1.6791010000000028,
-          2.1833830000000063,
-          1.928096999999994,
-          1.8090059999999966
+          1.691167,
+          1.1272499999999965,
+          1.0488750000000024,
+          1.024916999999995,
+          1.050291999999999
         ],
-        "maxMs": 2.988250999999991,
+        "maxMs": 1.691167,
         "turns": [
           12,
           12,
@@ -405,13 +598,13 @@
         "candidates": 1000,
         "repetitions": 5,
         "durationsMs": [
-          16.258955999999984,
-          17.93741700000001,
-          12.828918000000016,
-          12.309421999999984,
-          11.656963999999988
+          10.217167000000003,
+          8.095791999999989,
+          7.6201659999999976,
+          7.224499999999992,
+          7.499375000000001
         ],
-        "maxMs": 17.93741700000001,
+        "maxMs": 10.217167000000003,
         "turns": [
           12,
           12,
@@ -422,15 +615,262 @@
         "wasmMemoryBytes": 1310720
       }
     ],
+    "multiRoot": {
+      "profile": "synthetic-multi-root-selection-v1",
+      "byteLimit": 65536,
+      "candidateLimit": 128,
+      "rows": [
+        {
+          "roots": 10,
+          "candidates": 14,
+          "sharedRequirements": 10,
+          "samples": [
+            {
+              "name": "initial",
+              "bytes": 9902,
+              "outcome": "planned",
+              "repetitions": 5,
+              "durationsMs": [
+                0.5161669999999958,
+                0.24075000000000557,
+                0.2200419999999923,
+                0.21233400000001268,
+                0.20641700000000185
+              ],
+              "medianMs": 0.2200419999999923,
+              "p95Ms": 0.5161669999999958,
+              "turns": [
+                13,
+                13,
+                13,
+                13,
+                13
+              ],
+              "engineCalls": 5,
+              "wasmMemoryBytes": 1310720
+            },
+            {
+              "name": "replace-one",
+              "bytes": 11640,
+              "outcome": "planned",
+              "repetitions": 5,
+              "durationsMs": [
+                0.4194169999999957,
+                0.31458299999999895,
+                0.28541699999999537,
+                0.2567499999999967,
+                0.2827079999999995
+              ],
+              "medianMs": 0.28541699999999537,
+              "p95Ms": 0.4194169999999957,
+              "turns": [
+                13,
+                13,
+                13,
+                13,
+                13
+              ],
+              "engineCalls": 5,
+              "wasmMemoryBytes": 1310720
+            },
+            {
+              "name": "incompatible-shared-version",
+              "bytes": 11640,
+              "outcome": "refused:unsatisfiable",
+              "repetitions": 5,
+              "durationsMs": [
+                0.5067090000000007,
+                0.2617919999999998,
+                0.2867090000000019,
+                0.2125830000000093,
+                0.20237500000000352
+              ],
+              "medianMs": 0.2617919999999998,
+              "p95Ms": 0.5067090000000007,
+              "turns": [
+                3,
+                3,
+                3,
+                3,
+                3
+              ],
+              "engineCalls": 5,
+              "wasmMemoryBytes": 1310720
+            }
+          ],
+          "engineCalls": 15
+        },
+        {
+          "roots": 50,
+          "candidates": 54,
+          "sharedRequirements": 50,
+          "samples": [
+            {
+              "name": "initial",
+              "bytes": 37702,
+              "outcome": "planned",
+              "repetitions": 5,
+              "durationsMs": [
+                1.314791999999997,
+                1.3422079999999994,
+                1.2220000000000084,
+                1.0299579999999935,
+                1.0561659999999904
+              ],
+              "medianMs": 1.2220000000000084,
+              "p95Ms": 1.3422079999999994,
+              "turns": [
+                53,
+                53,
+                53,
+                53,
+                53
+              ],
+              "engineCalls": 5,
+              "wasmMemoryBytes": 1310720
+            },
+            {
+              "name": "replace-one",
+              "bytes": 45280,
+              "outcome": "planned",
+              "repetitions": 5,
+              "durationsMs": [
+                1.1692500000000052,
+                1.149833000000001,
+                1.2860000000000014,
+                1.1330000000000098,
+                1.2298330000000135
+              ],
+              "medianMs": 1.1692500000000052,
+              "p95Ms": 1.2860000000000014,
+              "turns": [
+                53,
+                53,
+                53,
+                53,
+                53
+              ],
+              "engineCalls": 5,
+              "wasmMemoryBytes": 1310720
+            },
+            {
+              "name": "incompatible-shared-version",
+              "bytes": 45280,
+              "outcome": "refused:unsatisfiable",
+              "repetitions": 5,
+              "durationsMs": [
+                1.080332999999996,
+                1.102833000000004,
+                1.0943750000000136,
+                0.9286249999999825,
+                0.8965000000000032
+              ],
+              "medianMs": 1.080332999999996,
+              "p95Ms": 1.102833000000004,
+              "turns": [
+                3,
+                3,
+                3,
+                3,
+                3
+              ],
+              "engineCalls": 5,
+              "wasmMemoryBytes": 1310720
+            }
+          ],
+          "engineCalls": 15
+        },
+        {
+          "roots": 100,
+          "candidates": 104,
+          "sharedRequirements": 100,
+          "samples": [
+            {
+              "name": "initial",
+              "bytes": 72452,
+              "outcome": "refused:budget-exhausted",
+              "repetitions": 5,
+              "durationsMs": [
+                0.16674999999997908,
+                0.2699169999999924,
+                0.102958000000001,
+                0.09545900000000529,
+                0.09429099999999835
+              ],
+              "medianMs": 0.102958000000001,
+              "p95Ms": 0.2699169999999924,
+              "turns": [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "engineCalls": 0,
+              "wasmMemoryBytes": 1310720
+            },
+            {
+              "name": "replace-one",
+              "bytes": 87330,
+              "outcome": "refused:budget-exhausted",
+              "repetitions": 5,
+              "durationsMs": [
+                0.10629199999999628,
+                0.10200000000000387,
+                0.10258300000000986,
+                0.10312500000000568,
+                0.0993750000000091
+              ],
+              "medianMs": 0.10258300000000986,
+              "p95Ms": 0.10629199999999628,
+              "turns": [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "engineCalls": 0,
+              "wasmMemoryBytes": 1310720
+            },
+            {
+              "name": "incompatible-shared-version",
+              "bytes": 87330,
+              "outcome": "refused:budget-exhausted",
+              "repetitions": 5,
+              "durationsMs": [
+                0.10941700000000765,
+                0.17833400000000665,
+                0.1088749999999834,
+                0.11079200000000355,
+                0.12087500000001228
+              ],
+              "medianMs": 0.11079200000000355,
+              "p95Ms": 0.17833400000000665,
+              "turns": [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "engineCalls": 0,
+              "wasmMemoryBytes": 1310720
+            }
+          ],
+          "engineCalls": 0
+        }
+      ]
+    },
     "conflict": {
       "candidates": 20,
       "constraints": 80,
-      "durationMs": 8.004188999999997,
+      "durationMs": 5.732916000000003,
       "turns": 30,
       "diagnosticCount": 54,
       "wasmMemoryBytes": 1310720
     },
-    "actualWasmCalls": 98,
+    "actualWasmCalls": 172,
     "workerPositive": {
       "actualResultAccepted": 1,
       "originalReplyDiscardedAfterClose": 1,
@@ -438,7 +878,7 @@
     },
     "workerStop": {
       "declaredDeadlineMs": 1,
-      "observedStopMs": 2.341903000000002,
+      "observedStopMs": 1.9500419999999963,
       "exitCode": 1,
       "engineEntered": true,
       "engineReturned": false,
@@ -447,15 +887,15 @@
     },
     "privateExportRejected": true,
     "memory": {
-      "rss": 90542080,
-      "heapTotal": 20500480,
-      "heapUsed": 8793664,
-      "external": 5502073,
-      "arrayBuffers": 393678
+      "rss": 74859584,
+      "heapTotal": 19628032,
+      "heapUsed": 7340840,
+      "external": 2594012,
+      "arrayBuffers": 384333
     }
   },
   "browser": {
     "status": "not-run",
-    "reason": "browser execution is separately required"
+    "reason": "separate browser execution required"
   }
 }

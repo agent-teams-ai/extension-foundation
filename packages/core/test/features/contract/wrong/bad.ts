@@ -98,3 +98,55 @@ export function s(ctx: Ctx<{ settings: typeof settings }>) {
 }
 // @ts-expect-error the default of a string setting must be a string
 setting(Type.String(), { title: "x", default: 1 })
+
+// --- state of another plugin is only for reading
+import { defineReadableState, defineState } from "../../../../src/features/contract/index.ts"
+import { entries, readerNeeds, refreshed as theirs } from "../chain/readable/contract.ts"
+import { createIssues, openTask, summaryPage } from "../chain/meetings/contract.ts"
+import type { needs } from "../chain/meetings/needs.ts"
+import { schedule } from "../../../../src/features/contract/index.ts"
+export function r(ctx: Ctx<{ needs: typeof readerNeeds }>, empty: Ctx<{}>) {
+  // @ts-expect-error no set on a readable state
+  ctx.state(theirs).set("x")
+  // @ts-expect-error no update on a readable state
+  ctx.state(theirs).update((current: string) => current)
+  // @ts-expect-error the state is not in the needs
+  empty.state(theirs)
+  // @ts-expect-error wrong key
+  ctx.state(entries, { id: "1" })
+}
+// @ts-expect-error the file reads a state that is missing in uses
+schedule.add("x", { every: "1h", run: () => import("../chain/readable/count.ts") })
+// @ts-expect-error an author does not list its own state
+defineNeeds(defineState("a/b/own", { value: Type.String(), initial: "" }))
+export const theirsOnly = defineReadableState("a/b/theirs", { value: Type.String() })
+
+// --- an object of several fields
+// @ts-expect-error every field of the object needs a target
+openTask.on({ team: "team" })
+// @ts-expect-error object names a field that the input does not have
+defineOperation("a/b/two", { input: Type.Object({ team: Type.String() }), output: Type.Null(), allow: ["handle"], object: ["team", "nope"] })
+
+// --- links
+// @ts-expect-error the place needs its input
+summaryPage.link({})
+export function n(ctx: Ctx<{ needs: typeof needs }>) {
+  // @ts-expect-error open is a link, not a place
+  ctx.notify({ to: "me", title: "x", open: summaryPage })
+}
+
+// --- a mixed list of needs is checked item by item
+// @ts-expect-error a need with an object next to one without it must still say which one
+defineOperation("a/b/mixed", { input: Type.Object({ p: Type.String() }), output: Type.Null(), uses: [projects.list, issues.create] })
+// @ts-expect-error `with` keeps the duty to say which object
+defineOperation("a/b/with", { input: Type.Object({ p: Type.String() }), output: Type.Null(), uses: [issues.create.with({ optional: true })] })
+
+// --- an empty result is null, not never
+export async function o(ctx: Ctx<{ needs: ReturnType<typeof defineNeeds<[typeof createIssues]>> }>) {
+  // @ts-expect-error the result is null
+  const text: string = await ctx.call(createIssues, { meetingId: "1" })
+  const nothing: null = await ctx.call(createIssues, { meetingId: "1" })
+  return [text, nothing]
+}
+// @ts-expect-error a handler may not ask for more input than the operation gives
+createTask.replace("x", { run: async () => ({ run: async (input: { projectId: string; title: string; extra: number }) => ({ id: String(input.extra), title: "" }) }) })

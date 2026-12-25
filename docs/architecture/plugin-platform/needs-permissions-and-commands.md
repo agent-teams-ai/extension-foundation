@@ -186,7 +186,7 @@ gives it read-only state and refuses `uses` above `read`.
 
 ```ts
 uses: defineNeeds(notify)
-await ctx.notify({ to: "me", title: "Summary is ready", open: summaryPage })
+await ctx.notify({ to: "me", title: "Summary is ready", open: summaryPage.link({ meetingId }) })
 ```
 
 Capabilities of the platform stand directly on `ctx`; those of an application stand under its name, as

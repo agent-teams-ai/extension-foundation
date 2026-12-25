@@ -55,7 +55,7 @@ export interface ManifestOperation extends Named {
   readonly input: JsonSchema; readonly output: JsonSchema
   readonly allow: readonly ("handle" | "check" | "wrap" | "observe" | "replace")[]
   readonly uses: readonly NeedUse[]
-  readonly object?: string                  // a field of the input or "none"
+  readonly object?: "none" | readonly string[]   // fields of the input in the author's order, at least one
   readonly readOnly?: true; readonly long?: true
   readonly raise?: { readonly effect?: "change" | "send" | "run"; readonly importance?: "important" }
   readonly onWrapError?: "stop"

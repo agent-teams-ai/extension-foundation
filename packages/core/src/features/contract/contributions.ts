@@ -1,5 +1,5 @@
 import type { Json, ManifestAction } from "../manifest/index.ts";
-import { described } from "./descriptors.ts";
+import { described, frozenCopy } from "./descriptors.ts";
 import type { DescribedContribution, DescribedUse, DescribedView, Load } from "./descriptors.ts";
 
 export type Options = Readonly<Record<string, unknown>>
@@ -29,7 +29,7 @@ const jsonFields = (options: Options): { readonly [name: string]: Json } => {
     if (!isJson(value)) {
       throw new TypeError(`field "${name}" is not JSON data`)
     }
-    return [name, value]
+    return [name, frozenCopy(value)]
   })
   return Object.freeze(Object.fromEntries(fields))
 }
@@ -55,6 +55,9 @@ const inputOf = (input: unknown): { readonly [field: string]: string } => {
 
 export function contribution(parts: Parts): DescribedContribution {
   const { action, target, name, fields, uses, load, view, input } = parts
+  if (name === "" || name.includes("/") || name.includes(".")) {
+    throw new TypeError(`contribution name "${name}" must not be empty or contain "/" or "."`)
+  }
   if (load !== undefined && !isLoad(load)) {
     throw new TypeError("run expects a file loader")
   }

@@ -8,7 +8,9 @@ const list = <T extends TSchema>(item: T) => Type.Array(item)
 const optional = <T extends TSchema>(item: T) => Type.Optional(item)
 const json = Type.Unsafe<Json>({})
 const jsonSchema = Type.Unsafe<JsonSchema>({})
-const fields = Type.Record(Type.String(), json)
+// A record key with a line break would not match the default key pattern and would pass unchecked.
+const record = <T extends TSchema>(value: T) => Type.Record(Type.String(), value, closed)
+const fields = record(json)
 const raised = Type.Union([Type.Literal("change"), Type.Literal("send"), Type.Literal("run")])
 const action = Type.Union([
   Type.Literal("add"), Type.Literal("change"), Type.Literal("check"), Type.Literal("wrap"),
@@ -19,7 +21,7 @@ const settingRef = Type.Object({ setting: text }, closed)
 const target = Type.Union([text, settingRef])
 const needUse = Type.Object({
   id: text,
-  on: optional(Type.Union([Type.Record(Type.String(), target), Type.Literal("every")])),
+  on: optional(Type.Union([record(target), Type.Literal("every")])),
   optional: optional(Type.Literal(true)),
   why: optional(text),
   only: optional(json),
@@ -33,7 +35,7 @@ const view = Type.Object({
 })
 const contribution = Type.Object({
   id: text, action, target: text, fields, uses: list(needUse),
-  file: optional(text), views: optional(list(view)), input: optional(Type.Record(Type.String(), text)),
+  file: optional(text), views: optional(list(view)), input: optional(record(text)),
 })
 const place = Type.Object({ ...named, kind: text, input: jsonSchema })
 const item = Type.Object({ ...named, place: text, allow: list(Type.Union([Type.Literal("change"), Type.Literal("replace")])) })
@@ -41,7 +43,7 @@ const operation = Type.Object({
   ...named, input: jsonSchema, output: jsonSchema,
   allow: list(Type.Union([Type.Literal("handle"), Type.Literal("check"), Type.Literal("wrap"), Type.Literal("observe"), Type.Literal("replace")])),
   uses: list(needUse),
-  object: optional(text),
+  object: optional(Type.Union([Type.Literal("none"), Type.Array(text, { minItems: 1 })])),
   readOnly: optional(Type.Literal(true)),
   long: optional(Type.Literal(true)),
   raise: optional(Type.Object({ effect: optional(raised), importance: optional(Type.Literal("important")) })),
@@ -75,7 +77,7 @@ export const manifestSchema = Type.Object({
   settings: list(setting),
   environment: list(text),
   files: list(Type.Object({
-    path: text, digest: text, size: Type.Number(),
+    path: text, digest: text, size: Type.Integer({ minimum: 0 }),
     purpose: Type.Union([Type.Literal("logic"), Type.Literal("view"), Type.Literal("style"), Type.Literal("asset")]),
   })),
   critical: optional(list(text)),

@@ -26,6 +26,21 @@ export function isDescribed(value: unknown): value is Described {
   return typeof value === "object" && value !== null && Object.getOwnPropertyDescriptor(value, mark)?.value === true
 }
 
+/** A frozen copy of JSON data, so that a later change of the caller's value does not reach a description. */
+export function frozenCopy<T>(value: T): T {
+  return copy(value) as T
+}
+
+const copy = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return Object.freeze(value.map(copy))
+  }
+  if (typeof value !== "object" || value === null) {
+    return value
+  }
+  return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copy(entry)])))
+}
+
 export function idOf(source: unknown): string {
   if (!isDescribed(source) || !("id" in source) || typeof source.id !== "string") {
     throw new TypeError("expected a described object with an id")
@@ -35,7 +50,7 @@ export function idOf(source: unknown): string {
 
 export function useOf(source: Described, use: NeedUse): DescribedUse {
   return described<DescribedUse>({
-    kind: "use", of: source, use: Object.freeze(use),
+    kind: "use", of: source, use: frozenCopy(use),
     on: (bind: NonNullable<NeedUse["on"]>) => useOf(source, { ...use, on: bind }),
     with: (options: UseOptions) => useOf(source, withOptions(use, options)),
   })

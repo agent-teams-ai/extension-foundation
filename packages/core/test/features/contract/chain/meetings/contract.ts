@@ -11,7 +11,7 @@ export const task = defineObject("acme/task")
 export const tasks = { read: defineCapability("acme/tasks.read", { input: Type.Object({ teamId: Type.String(), taskId: Type.String() }), output: Type.Object({ title: Type.String() }), effect: "read", object: task.from({ id: ["teamId", "taskId"] }) }) }
 export const openTask = defineOperation("acme/meetings/open-task", {
   input: Type.Object({ team: Type.String(), task: Type.String() }), output: Type.Null(),
-  uses: [tasks.read.on({ teamId: "team", taskId: "task" })],
+  object: ["team", "task"],   uses: [tasks.read.on({ teamId: "team", taskId: "task" })],
 })
 
 export const createIssues = defineOperation("acme/meetings/create-tasks", {

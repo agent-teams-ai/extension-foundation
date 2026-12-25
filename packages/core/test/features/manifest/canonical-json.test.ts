@@ -19,3 +19,12 @@ test("numbers are written as JSON.stringify writes them", () => {
 test("values that are not JSON are refused", () => {
   for (const value of [Number.NaN, Number.POSITIVE_INFINITY, { a: [undefined] }, { a: { b: undefined } }, () => 1, new Date(0)]) refused(value)
 })
+
+test("a lone surrogate is refused in a value and in a key", () => {
+  refused(["\uD800"])
+  refused({ "\uDC00": 1 })
+})
+
+test("a link to a place is JSON data", () => {
+  assert.equal(canonicalJson({ target: "acme/meetings/summary-page", input: { meetingId: "m1" } }), '{"input":{"meetingId":"m1"},"target":"acme/meetings/summary-page"}')
+})
