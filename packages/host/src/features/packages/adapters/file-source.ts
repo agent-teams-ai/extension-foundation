@@ -16,7 +16,7 @@ export const createFileSource = (): PackageSource => Object.freeze({
   name: "file",
   read: async (reference: string, signal: AbortSignal) => {
     const path = pathOf(reference)
-    const found = await stat(path).catch(() => undefined)
+    const found = await stat(path).catch(() => null)
     if (found?.isFile() !== true) {
       throw new PackageRefused({ code: "not-found" })
     }

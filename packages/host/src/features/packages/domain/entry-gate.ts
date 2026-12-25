@@ -43,6 +43,6 @@ export const createEntryGate = (): Gate => {
         return "too-large"
       }
     }
-    return undefined
+    return
   }
 }

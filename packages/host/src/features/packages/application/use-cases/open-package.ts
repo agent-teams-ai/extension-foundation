@@ -10,13 +10,17 @@ export type Opening = OpenDependencies & { readonly failures: Failures }
 /** Ends with an interruption when the caller aborts, also while a source ignores the signal. */
 const aborted = (signal: AbortSignal): Effect.Effect<never> =>
   Effect.callback<never>((resume) => {
-    const interrupt = (): void => resume(Effect.interrupt)
+    const interrupt = (): void => {
+      resume(Effect.interrupt)
+    }
     if (signal.aborted) {
       interrupt()
       return
     }
     signal.addEventListener("abort", interrupt, { once: true })
-    return Effect.sync(() => signal.removeEventListener("abort", interrupt))
+    return Effect.sync(() => {
+      signal.removeEventListener("abort", interrupt)
+    })
   })
 
 const download = ({ failures }: Opening, source: Source, reference: string, signal: AbortSignal) =>
