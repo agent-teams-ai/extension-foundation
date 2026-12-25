@@ -108,6 +108,7 @@ test("an installation or a manifest that could not be read back is not written",
       assert.equal((yield* Effect.flip(installations.create(extra, manifest)))._tag, "StorageFailed")
       const bad = { ...manifest, state: [{ ...manifest.state[0]!, keep: "sometimes" as "always" }] }
       assert.equal((yield* Effect.flip(installations.create(value, bad)))._tag, "StorageFailed")
+      assert.equal((yield* Effect.flip(installations.create(installation(""), manifest)))._tag, "StorageFailed")
       for (const kind of ["installation", "manifest"] as const) {
         assert.deepEqual(yield* Effect.promise(() => storage.list(kind, { from: "a", to: "z" })), [])
       }

@@ -42,10 +42,15 @@ export function createInstallation(
     if (parseInstallation(value) === undefined || parseManifest(jsonCopy(manifest)) === undefined) {
       return yield* records.failures.storage(new Error(`invalid installation of ${key.plugin}`))
     }
+    // Both keys are made before the first write: a part that cannot be a key must not leave a manifest behind.
+    const at = yield* Effect.try({
+      try: () => recordKey(key.area, key.plugin),
+      catch: records.failures.storage,
+    })
     yield* keepManifest(records, { area: key.area, digest }, manifest)
     const written = yield* saveRecord(records, {
       kind: "installation",
-      key: recordKey(key.area, key.plugin),
+      key: at,
       value,
       expected: "absent",
     })
