@@ -96,7 +96,7 @@ export const adds = (id: string, place: string): ManifestContribution => ({
 })
 
 export const places = (...ids: readonly string[]): Manifest["opens"] => ({
-  places: ids.map((id) => ({ id, kind: "tab", input: {} })),
+  places: ids.map((id) => ({ id, exportName: id.slice(id.lastIndexOf("/") + 1), kind: "tab", input: {} })),
   items: [],
   operations: [],
   events: [],
