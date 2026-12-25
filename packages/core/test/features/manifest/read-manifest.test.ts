@@ -224,7 +224,7 @@ test("a critical entry that is not a name is refused without a throw", () => {
 })
 
 test("very many problems are refused and capped", () => {
-  const result = readManifest(new TextEncoder().encode(critical(Array(125_000).fill('"a"').join(","))))
+  const result = readManifest(new TextEncoder().encode(critical(Array(125_000).fill(1).join(","))))
   assert.ok(!result.ok)
   assert.equal(result.problems.length, 100)
   assert.deepEqual(hostile(manifest({ environment: Array(100_000).fill(1) })), ["bad-shape"])

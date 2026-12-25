@@ -1,5 +1,5 @@
 import { Value } from "typebox/value"
-import { isRecord, manifestLimits, pointer, problem, schemaProblems, sizeProblems, namedLists, tooDeep } from "./limits.ts"
+import { isRecord, manifestLimits, notCanonical, pointer, problem, schemaProblems, sizeProblems, namedLists, tooDeep } from "./limits.ts"
 import { isExportName } from "./export-name.ts"
 import { isPluginId, isSegment } from "./ids.ts"
 import { manifestSchema } from "./schema.ts"
@@ -12,7 +12,7 @@ export type ManifestReading =
   | { readonly ok: true; readonly manifest: Manifest; readonly ignored: readonly string[] }
   | { readonly ok: false; readonly problems: readonly Problem[] }
 
-const refused = (...problems: readonly Problem[]): ManifestReading => ({ ok: false, problems })
+const refused = (problems: readonly Problem[]): ManifestReading => ({ ok: false, problems: problems.slice(0, manifestLimits.problems) })
 const rebuild = "build the plugin again with the kit"
 
 const isManifest = (value: unknown): value is Manifest => Value.Check(manifestSchema, value)
@@ -220,6 +220,10 @@ function header(document: unknown): Problem[] {
   if (tooDeep(document)) {
     return [problem("too-deep", "", `nested deeper than ${manifestLimits.documentDepth}`, "flatten the manifest")]
   }
+  const unreadable = notCanonical(document, "")
+  if (unreadable.length > 0) {
+    return unreadable
+  }
   if (!isRecord(document)) {
     return [problem("bad-shape", "", "not an object", rebuild)]
   }
@@ -227,8 +231,9 @@ function header(document: unknown): Problem[] {
     return [problem("unsupported-format", "/format", "only format 1 is read", "build for format 1 or update the Host")]
   }
   // Format 1 defines no critical names.
-  return (Array.isArray(document.critical) ? document.critical : []).map((name, i) =>
-    problem("critical-field", `/critical/${i}`, `unknown critical field "${String(name)}"`, "update the Host"))
+  return (Array.isArray(document.critical) ? document.critical : []).map((name, i) => typeof name === "string"
+    ? problem("critical-field", `/critical/${i}`, `unknown critical field "${name}"`, "update the Host")
+    : problem("bad-shape", `/critical/${i}`, "not a name", rebuild))
 }
 
 function judge(manifest: Manifest): Problem[] {
@@ -244,27 +249,27 @@ function judge(manifest: Manifest): Problem[] {
 export function readManifest(bytes: Uint8Array): ManifestReading {
   const decoded = decode(bytes)
   if (!("document" in decoded)) {
-    return refused(decoded)
+    return refused([decoded])
   }
   const { document } = decoded
   const early = header(document)
   if (early.length > 0) {
-    return refused(...early)
+    return refused(early)
   }
   const names = reserved(document, "")
   if (names.length > 0) {
-    return refused(...names)
+    return refused(names)
   }
   if (!isManifest(document)) {
-    return refused(...Value.Errors(manifestSchema, document)
+    return refused(Value.Errors(manifestSchema, document).slice(0, manifestLimits.shapeProblems)
       .map((error) => problem("bad-shape", error.instancePath, error.message, rebuild)))
   }
   const ways = spotWays(document)
   if (ways.length > 0) {
-    return refused(...ways)
+    return refused(ways)
   }
   const problems = judge(document)
   return problems.length > 0
-    ? refused(...problems)
+    ? refused(problems)
     : { ok: true, manifest: document, ignored: unknownFields(manifestSchema, document, "").toSorted() }
 }
