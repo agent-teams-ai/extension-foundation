@@ -78,7 +78,8 @@
         "running",
         "access",
         "actions",
-        "calls"
+        "calls",
+        "diagnostics"
       ]
     }
   ],
