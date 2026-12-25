@@ -1,0 +1,77 @@
+name: release version
+
+# Prepares the version branch from pending changesets on main. It never
+# publishes: npm-release.yml does that after the version pull request is merged.
+# Actions may not create pull requests here, so a maintainer opens it.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-version-main
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: github.repository == 'agent-teams-ai/extension-foundation' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        name: Look for pending changesets without an existing version branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="changeset-release/${GITHUB_SHA::12}"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          pending="$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md 2>/dev/null | head -n 1)"
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$branch" --jq length)"
+          if [[ -z "$pending" || "$existing" != 0 ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: steps.plan.outputs.ready == 'true'
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.plan.outputs.ready == 'true'
+        with:
+          version: 11.20.0
+      - if: steps.plan.outputs.ready == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - if: steps.plan.outputs.ready == 'true'
+        run: rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+      - if: steps.plan.outputs.ready == 'true'
+        run: pnpm release:version
+      - name: Push the version branch with the owner commit identity
+        if: steps.plan.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.plan.outputs.branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --local user.name iliya
+          git config --local user.email iliyazelenkog@gmail.com
+          git switch --create "$BRANCH"
+          git add --all
+          git commit --message "chore(release): version packages"
+          gh auth setup-git
+          git push origin "$BRANCH"
+          {
+            echo "Version branch \`$BRANCH\` is ready. Continue with step 3 of"
+            echo "docs/architecture/package-releases.md, section \"Release a new version\"."
+          } >> "$GITHUB_STEP_SUMMARY"
