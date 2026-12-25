@@ -50,6 +50,7 @@
         "access",
         "actions",
         "calls",
+        "relation-graph",
         "diagnostics"
       ]
     }
