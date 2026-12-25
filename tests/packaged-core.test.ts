@@ -25,6 +25,22 @@ async function pnpm(args: readonly string[], cwd: string): Promise<void> {
   await runFile(process.execPath, [executable, ...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
 }
 
+/** A source text and not a fixture file: the repository itself does not depend on React at its root. */
+const reactConsumer = [
+  "import { canonicalJson } from \"@extension-foundation/core\";",
+  "import { Action, ComponentsProvider, Stack, Text } from \"@extension-foundation/core/ui/react\";",
+  "import { createElement } from \"react\";",
+  "import { renderToStaticMarkup } from \"react-dom/server\";",
+  "",
+  "// @ts-expect-error an action needs onPress or run",
+  "export const refused = createElement(Action, { label: \"x\" });",
+  "",
+  "export function observe(): unknown {",
+  "  return { root: typeof canonicalJson, markup: renderToStaticMarkup(createElement(ComponentsProvider, { resolve: (kind: string) => kind as \"div\" },",
+  "    createElement(Stack, null, createElement(Text, null, \"a\")))) };",
+  "}",
+].join("\n");
+
 /** The exact versions that this repository develops the React entry with. */
 async function installedVersions(names: readonly string[]): Promise<Record<string, string>> {
   return Object.fromEntries(await Promise.all(names.map(async name => {
@@ -35,13 +51,14 @@ async function installedVersions(names: readonly string[]): Promise<Record<strin
 }
 
 async function consumer(directory: string, archive: string, fixture: string, ownerFiles: readonly string[] = [],
-  extra: Readonly<Record<string, string>> = {}) {
+  extra: Readonly<Record<string, string>> = {}, source?: string) {
   await mkdir(directory);
   await writeFile(join(directory, "package.json"), JSON.stringify({
     name: "external-core-consumer", private: true, type: "module",
     dependencies: { "@extension-foundation/core": `file:${archive}`, ...extra },
   }, null, 2));
-  await copyFile(join(fixtures, fixture), join(directory, "consumer.ts"));
+  if (source === undefined) await copyFile(join(fixtures, fixture), join(directory, "consumer.ts"));
+  else await writeFile(join(directory, "consumer.ts"), source);
   await copyFile(join(fixtures, "types.ts"), join(directory, "types.ts"));
   for (const file of ownerFiles) await copyFile(join(fixtures, file), join(directory, file));
   await writeFile(join(directory, "tsconfig.json"), JSON.stringify({
@@ -316,8 +333,8 @@ test("one exact core archive supports independent strict installed consumers and
   assert.ok((await readdir(join(temporary, "ui", "node_modules", ".pnpm"))).every(name => !name.startsWith("react@")),
     "core and core/ui must work in a project without React");
   assertCorePeer(JSON.parse(await readFile(join(temporary, "ui", "node_modules", "@extension-foundation", "core", "package.json"), "utf8")));
-  assert.deepEqual(await consumer(join(temporary, "ui-react"), archive, "ui-react-consumer.ts", [],
-    await installedVersions(["react", "react-dom", "@types/react", "@types/react-dom"])),
+  assert.deepEqual(await consumer(join(temporary, "ui-react"), archive, "", [],
+    await installedVersions(["react", "react-dom", "@types/react", "@types/react-dom"]), reactConsumer),
     { root: "function", markup: "<stack><text>a</text></stack>" });
   const bindingScale = await qualifyBindingScale(join(temporary, "points"));
   context.diagnostic(JSON.stringify({ profile: "installed-binding-type-scale", compiler: metadata["version"],
