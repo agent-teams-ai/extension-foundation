@@ -5,7 +5,8 @@ import type { AccessRequest } from "../ports/access.ts"
 import type { CallFailure } from "../ports/failures.ts"
 import { invoke, permitted, report } from "./context.ts"
 import type { Activity } from "./context.ts"
-import { isJson, sameJson } from "./values.ts"
+import { sameJson } from "./values.ts"
+import type { Matches } from "./values.ts"
 
 export interface Terminal {
   readonly activity: Activity
@@ -13,6 +14,7 @@ export interface Terminal {
   /** The admitted replacement and handler: the first one that is still allowed answers. */
   readonly answerers: readonly Participant[]
   readonly checks: readonly Participant[]
+  readonly output: Matches
   readonly final: (input: Json) => void
 }
 
@@ -88,9 +90,11 @@ export const terminalStep = (terminal: Terminal) => (input: Json): Effect.Effect
       return yield* activity.failures.call("failed", "never", { reason: "refused", refusals })
     }
     terminal.final(input)
-    const output = yield* invoke(activity, answerer, { input: structuredClone(input) })
-    if (!isJson(output)) {
-      return yield* activity.failures.call("failed", "never", { reason: "invalid-output" })
+    const result = yield* invoke(activity, answerer, { input: structuredClone(input) })
+    // Checked before any wrapper or observer sees it. The effect may have happened: no second run.
+    if (!terminal.output(result)) {
+      const detail = { reason: "invalid-output", contribution: answerer.id }
+      return yield* activity.failures.call("failed", "never", detail)
     }
-    return structuredClone(output)
+    return structuredClone(result)
   })

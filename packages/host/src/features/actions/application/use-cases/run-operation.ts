@@ -33,8 +33,8 @@ const perform = (activity: Activity, operation: ReadyOperation, request: AccessR
     const { answerers, checks, wraps } = yield* prepare(activity, operation, request.input)
     let finalInput = request.input
     const final = (input: Json) => (finalInput = input)
-    const terminal = terminalStep({ activity, request, answerers, checks, final })
     const { strict, input, output } = operation
+    const terminal = terminalStep({ activity, request, answerers, checks, output, final })
     const chain = { activity, strict, input, output, wraps, terminal }
     const result = yield* wrapped(chain, 0, structuredClone(request.input))
     return { result, finalInput }
