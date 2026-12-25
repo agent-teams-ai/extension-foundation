@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { qualifiedArchiveName } from "../architecture/checks/plugin-qualification/qualification-profile.ts";
 import { assertCorePeer } from "../architecture/checks/plugin-qualification/core-peer.ts";
+import { parse as parseYaml } from "yaml";
 import { runFile as runFiniteFile } from "./qualification/artifact/native-tools.ts";
 
 const runFile = promisify(execFile);
@@ -41,13 +42,39 @@ const reactConsumer = [
   "}",
 ].join("\n");
 
-/** The exact versions that this repository develops the React entry with. */
-async function installedVersions(names: readonly string[]): Promise<Record<string, string>> {
-  return Object.fromEntries(await Promise.all(names.map(async name => {
-    const manifest: unknown = JSON.parse(await readFile(join(repository, "packages", "core", "node_modules", name, "package.json"), "utf8"));
-    assert.ok(object(manifest) && typeof manifest["version"] === "string");
-    return [name, manifest["version"]] as const;
-  })));
+/** The `name@version` entries of a pnpm lockfile with their integrity. */
+async function lockedBytes(lockfile: string): Promise<Map<string, unknown>> {
+  const lock: unknown = parseYaml(await readFile(lockfile, "utf8"));
+  assert.ok(object(lock) && object(lock["packages"]));
+  return new Map(Object.entries(lock["packages"]).map(([key, entry]) => {
+    assert.ok(object(entry) && object(entry["resolution"]));
+    return [key, entry["resolution"]["integrity"]];
+  }));
+}
+
+/** The one version of each package that the reviewed lockfile of this repository holds. */
+async function reviewedVersions(names: readonly string[]): Promise<Record<string, string>> {
+  const keys = [...(await lockedBytes(join(repository, "pnpm-lock.yaml"))).keys()];
+  return Object.fromEntries(names.map(name => {
+    const versions = keys.filter(key => key.startsWith(`${name}@`)).map(key => key.slice(name.length + 1));
+    assert.equal(versions.length, 1, `one reviewed version of ${name}`);
+    return [name, versions[0]!] as const;
+  }));
+}
+
+/**
+ * A clean machine has the reviewed archives in its store but no registry metadata. This fetches the metadata once,
+ * pins the whole closure to reviewed versions and refuses any other bytes, so the install can then run offline.
+ */
+async function admit(directory: string, pinned: readonly string[]): Promise<void> {
+  const overrides = Object.entries(await reviewedVersions(pinned));
+  await writeFile(join(directory, "pnpm-workspace.yaml"),
+    ["overrides:", ...overrides.map(([name, version]) => `  "${name}": "${version}"`), ""].join("\n"));
+  await pnpm(["install", "--lockfile-only", "--ignore-scripts", "--ignore-pnpmfile"], directory);
+  const reviewed = await lockedBytes(join(repository, "pnpm-lock.yaml"));
+  for (const [key, integrity] of await lockedBytes(join(directory, "pnpm-lock.yaml"))) {
+    if (!key.includes("@file:")) assert.equal(integrity, reviewed.get(key), `unreviewed registry bytes: ${key}`);
+  }
 }
 
 async function consumer(directory: string, archive: string, fixture: string, ownerFiles: readonly string[] = [],
@@ -63,12 +90,15 @@ async function consumer(directory: string, archive: string, fixture: string, own
   for (const file of ownerFiles) await copyFile(join(fixtures, file), join(directory, file));
   await writeFile(join(directory, "tsconfig.json"), JSON.stringify({
     compilerOptions: {
-      target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2024"], types: [],
+      target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", types: [],
+      // A React program has the page types; every other consumer of core is checked without them.
+      lib: Object.keys(extra).length > 0 ? ["ES2024", "DOM"] : ["ES2024"],
       strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true,
       skipLibCheck: false, noEmitOnError: true, declaration: true, outDir: "output",
     }, files: ["consumer.ts", "types.ts", ...ownerFiles],
   }, null, 2));
-  await pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
+  if (Object.keys(extra).length > 0) await admit(directory, [...Object.keys(extra), "csstype", "scheduler"]);
+  else await pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
   await pnpm(["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
   const compile = await runFile(process.execPath, [compiler, "--project", "tsconfig.json", "--listFiles", "--pretty", "false"], {
     cwd: directory, timeout: 60_000, maxBuffer: 4 * 1024 * 1024,
@@ -334,7 +364,7 @@ test("one exact core archive supports independent strict installed consumers and
     "core and core/ui must work in a project without React");
   assertCorePeer(JSON.parse(await readFile(join(temporary, "ui", "node_modules", "@extension-foundation", "core", "package.json"), "utf8")));
   assert.deepEqual(await consumer(join(temporary, "ui-react"), archive, "", [],
-    await installedVersions(["react", "react-dom", "@types/react", "@types/react-dom"]), reactConsumer),
+    await reviewedVersions(["react", "react-dom", "@types/react", "@types/react-dom"]), reactConsumer),
     { root: "function", markup: "<stack><text>a</text></stack>" });
   const bindingScale = await qualifyBindingScale(join(temporary, "points"));
   context.diagnostic(JSON.stringify({ profile: "installed-binding-type-scale", compiler: metadata["version"],
