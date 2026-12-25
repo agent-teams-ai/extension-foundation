@@ -9,5 +9,5 @@
     "types": [],
     "skipLibCheck": false
   },
-  "include": ["features/contract", "features/manifest"]
+  "include": ["features/contract", "features/manifest", "features/run"]
 }
