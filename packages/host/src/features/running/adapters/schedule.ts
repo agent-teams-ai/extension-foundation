@@ -1,0 +1,35 @@
+import { randomUUID } from "node:crypto"
+import { Clock, Effect } from "effect"
+import type { ScheduledRun } from "../application/ports/instance.ts"
+
+const unit: ReadonlyMap<string, number> = new Map([["m", 60_000], ["h", 3_600_000], ["d", 86_400_000]])
+const limit = 5 * 60_000
+
+export function interval(every: unknown): number | undefined {
+  const match = typeof every === "string" ? /^([1-9][0-9]{0,3})([mhd])$/u.exec(every) : null
+  const [, count, name = ""] = match ?? []
+  const size = unit.get(name)
+  return count === undefined || size === undefined ? undefined : Number(count) * size
+}
+
+/** A fixed grid: runs never overlap, and a run whose time passed meanwhile is skipped. */
+export function schedule(run: ScheduledRun): Effect.Effect<void> {
+  return Effect.gen(function* () {
+    let next = (yield* Clock.currentTimeMillis) + run.every
+    for (;;) {
+      yield* Effect.sleep(next - (yield* Clock.currentTimeMillis))
+      const activity = randomUUID()
+      const deadline = (yield* Clock.currentTimeMillis) + limit
+      const cause = { activity, root: activity, depth: 0, subject: run.subject, deadline }
+      // A failed or timed out run does not end the schedule, whatever its code; a plugin that is gone does.
+      yield* Effect.exit(run.call(cause).pipe(Effect.timeoutOption(limit)))
+      if (!run.alive()) {
+        return
+      }
+      const now = yield* Clock.currentTimeMillis
+      while (next <= now) {
+        next += run.every
+      }
+    }
+  })
+}
