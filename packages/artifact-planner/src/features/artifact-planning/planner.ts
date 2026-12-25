@@ -188,7 +188,7 @@ function captured(input: PlannerInput): readonly Release[] {
     const previous = input.prior?.entries.find(value => value.id === release.id);
     demand(previous === undefined || previous.publisher === release.publisher, "publisher-change-forbidden", release.id);
     demand(input.plugins.includes(release.id), "input-incomplete", release.id);
-    demand(release.id.length > 0 && release.id.length <= 128 && release.publisher.length > 0, "invalid-release-identity");
+    demand(release.id.length > 0 && release.id.length <= 200 && release.publisher.length > 0, "invalid-release-identity");
     demand(valid(release.version) !== null && /^sha256:[0-9a-f]{64}$/u.test(release.digest), "invalid-release-identity", release.id);
     const manifest = manifests.get(release.digest);
     demand(manifest !== undefined, "input-incomplete", release.digest);
