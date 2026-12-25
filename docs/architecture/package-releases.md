@@ -176,17 +176,25 @@ Refusal codes: <added, removed or renamed codes, or "unchanged">.
    Any change to a package's archive bytes needs one, a documentation change
    included, because a published version never changes. Without it the next
    release reports the package as an unreleased change and waits.
-2. A release branch runs `pnpm release:version`. It builds the packages,
-   applies the changesets, writes the changelogs and promotes the API
-   baselines. Run `pnpm foundation:check` afterwards.
-3. Push that branch. The push run of `Package conformance` qualifies the new
-   archives and its `collect-evidence` job prints one
-   `EF_COLLECTED_CONFORMANCE_V1` line per package.
+2. When changesets reach `main`, the `release version` workflow runs
+   `pnpm release:version` (build, `changeset version`, API baseline promotion),
+   commits the result and pushes `changeset-release/<main commit>`. It never
+   publishes. A maintainer can run the same command on a local branch instead.
+3. Fetch that branch and push it under your own name, for example
+   `git push origin FETCH_HEAD:refs/heads/release/<name>`. A push made by
+   Actions starts no workflows, and the repository does not let Actions open
+   pull requests. Your push starts `Package conformance`, which qualifies the
+   new archives; its `collect-evidence` job prints one
+   `EF_COLLECTED_CONFORMANCE_V1` line per package. Delete the generated branch
+   once yours exists, together with any older `changeset-release/*` branches.
 4. In a second commit, update `architecture/package-evidence-policy.json`
-   (workflow, conformance and source-input digests, archive name and SHA-256)
+   (workflow and conformance digests, archive name and SHA-256)
    and each `architecture/package-admissions/*.json` evidence reference and
    source revision from those lines. Open the pull request; `package-admission`
-   verifies the evidence online.
+   verifies the evidence online. If `main` changes a qualification source
+   input before the merge, the evidence is stale: close the old pull request,
+   take the newer generated branch, push it under a new name and repeat steps 3
+   and 4.
 5. After review and merge, `npm release` starts when both `CI` and
    `Package conformance` have succeeded for the main commit. It publishes absent
    versions under a candidate tag, verifies the registry bytes and a clean
