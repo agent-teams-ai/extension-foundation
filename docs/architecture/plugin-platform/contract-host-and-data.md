@@ -163,7 +163,7 @@ export async function run(input: In<typeof createTask>) {
 | `schedule` | `add` with `every` | `run(ctx)` |
 | State | `read` by others, if the owner allows it | none |
 
-- Every contribution has a name, also `handle`. Grants, the user's choice and history refer to it.
+- Every contribution has a name, also `handle`. Grants, the user's choice and history refer to it, so it is unique in the plugin, whatever the action, and differs from the names of the plugin's operations, places, events and states.
 - Names that leave the plugin are full: `bob/history/tab`. Names inside `plugin.ts` are
   short, and the Host adds the plugin ID. `kit check` compares full names with the ID.
 - Application capabilities are called by name, `ctx.projects.read`. An operation of

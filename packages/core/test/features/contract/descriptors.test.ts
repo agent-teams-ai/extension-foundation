@@ -7,6 +7,8 @@ import type { DescribedContribution, Plugin } from "../../../src/features/contra
 import { issues } from "./chain/app.ts"
 import { openTask, summaryPage } from "./chain/meetings/contract.ts"
 import history from "./chain/history/plugin.ts"
+import meetings from "./chain/meetings/plugin.ts"
+import universal from "./chain/universal/plugin.ts"
 import projects from "./chain/projects/plugin.ts"
 import rules from "./chain/rules/plugin.ts"
 
@@ -24,7 +26,7 @@ const summary = (contribution: DescribedContribution): readonly unknown[] =>
   [contribution.name, contribution.action, contribution.target]
 
 test("the chain plugins are frozen descriptions", () => {
-  for (const plugin of [projects, history, rules]) assertPlugin(plugin)
+  for (const plugin of [projects, history, rules, meetings, universal]) assertPlugin(plugin)
   assert.deepEqual(projects.contributes.map(summary), [
     ["overview", "add", "acme/projects/tabs"],
     ["main", "handle", "acme/projects/create-task"],
@@ -134,4 +136,8 @@ test("descriptions do not follow later changes of the values they were made from
   assert.deepEqual(Reflect.get(state, "initial"), { list: ["a"] })
   assert.ok(Object.isFrozen(Reflect.get(state, "initial")))
   assert.deepEqual(Reflect.get(needs, "uses"), [{ id: "acme/issues.create", on: { project: "projectId" } }])
+})
+
+test("a default or an initial value that is not plain data is refused", () => {
+  assert.throws(() => defineState("a/b/date", { value: Type.Unsafe<Date>({}), initial: new Date(0) }), TypeError)
 })
