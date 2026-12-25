@@ -10,6 +10,12 @@ summary: Proposed semantics for Add, Observe, Decorate and Replace, plus a bound
 
 <!-- cspell:words PubGrub Yarn SpanProcessor HashiCorp OpenTelemetry reification DependencyProvider MPL unregister wasm32 -->
 
+## Plugin platform successor, 2026-12-25
+
+The proposed [plugin platform plans](plugin-platform/README.md) continue this work with
+six actions instead of Add, Observe, Decorate and Replace, once ADR-0024 is accepted.
+Sections below keep their dated scope and evidence.
+
 ## Point compatibility successor, 2026-12-20
 
 [ADR-0021](../decisions/0021-release-bound-point-compatibility-and-core-api-migration.md)

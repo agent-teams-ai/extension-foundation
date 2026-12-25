@@ -10,6 +10,12 @@ summary: Current plugin delivery responsibilities, headless boundaries, open con
 
 <!-- cspell:words PubGrub MikroORM noncanonical -->
 
+## Plugin platform successor, 2026-12-25
+
+The proposed [plugin platform plans](plugin-platform/README.md) continue this work with
+a shared Host, author tools and fixtures. New platform work is planned there.
+Sections below keep their dated scope and evidence.
+
 ## Point compatibility successor, 2026-12-20
 
 [ADR-0021](../decisions/0021-release-bound-point-compatibility-and-core-api-migration.md)

@@ -10,6 +10,8 @@ summary: Canonical index of unresolved Extension Foundation public SPI, extensio
 
 - [OD-002: Catalog security and offline operational parameters](OD-002-catalog-security-and-offline-operational-parameters.md)
 - [OD-003: Extension host, public SPI, and state migration choices](OD-003-module-runtime-and-public-spi-choices.md)
+- [OD-004: Isolated execution of plugins](OD-004-isolated-execution-of-plugins.md)
+- [OD-005: Installed plugins on a phone](OD-005-installed-plugins-on-a-phone.md)
 
 ## Resolved Decisions
 

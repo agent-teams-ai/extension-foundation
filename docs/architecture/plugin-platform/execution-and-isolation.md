@@ -1,0 +1,101 @@
+---
+id: architecture.plugin-platform-execution-and-isolation
+type: architecture
+status: proposed
+owner: architecture/security
+summary: One start port, in-process execution now, checks that keep plugins movable, and a per-plugin switch to another way of running.
+related:
+  - OD-004
+  - ADR-0011
+---
+
+# Plugin Execution And Isolation
+
+<!-- cspell:words quickjs -->
+
+## Purpose
+
+Plugins run inside the application now. The application can later choose another
+way of running without asking authors to edit plugins. Which isolation to use is
+not decided here; see [OD-004](../../open-decisions/OD-004-isolated-execution-of-plugins.md).
+
+## Now
+
+```ts
+const host = createPluginHost({ run: inProcess() })
+```
+
+- One internal port: `start(plugin, onMessage)` returns `send` and `stop`.
+  Permissions, schemas, deadlines and history stand before the port and are common.
+- `inProcess()` behaves like a remote one: input and output are copied, `ctx` is
+  created for each call, a plugin can be restarted. A probe measured about 4
+  microseconds per call.
+- A message has an ID, operation, input, deadline, cancellation and a result or
+  coded error. The JSON-RPC 2.0 shape is used only when a message leaves the
+  process.
+- On a shared server only its owner installs plugins.
+
+**This is not protection.** Code inside the application can read what the
+application can read, bypass permissions and act for the user. The installation
+page states this. A shared server or plugins from unknown authors must wait for
+OD-004.
+
+## How plugins stay movable
+
+| Rule | How it is held |
+| --- | --- |
+| No direct `node:*`, `process`, network, or page outside the element | Types without Node and DOM; the packer refuses direct use |
+| Data only, asynchronous | Types; copying in process |
+| No state in module memory | `kit check` restarts between calls |
+| Works in another environment | `kit check` tries logic in QuickJS and the component in a frame and **warns** with the exact reason |
+| Message and time limits | Active from the first release |
+
+The two trial ways of running show portability, not safety. A plugin that works only in
+process is valid today: isolation is not chosen, so the author gets a warning and the
+manifest records it. Undeclared direct access to Node or the page is an error. All
+fixtures except two, one with `directAccess` and one with a library that QuickJS cannot
+run, pass without warnings.
+
+A plugin that truly needs Node or the page writes `directAccess: "reason"` in
+`definePlugin`. The user sees it, and `previewRun` lists such plugins separately,
+because they may need edits later.
+
+## Changing the way of running
+
+```ts
+const preview = await host.previewRun(quickjs())
+preview.ready        // needs are covered and the trial run passed
+preview.toCheck      // no trial result for this version yet
+preview.unsuitable   // with the exact missing features
+await host.setRun({ plugin: "bob/history", run: "quickjs" })
+```
+
+- The manifest records environment features found in the built code. The author does
+  not write them. A way of running declares what it provides. No mode name is stored
+  in a plugin, so a new mode needs no plugin release.
+- Analysis is a hint. A probe marked `zod` because of an optional check and missed a
+  deliberately hidden access. The trial run decides.
+- The switch is an ordinary Live Module Updates operation: new instance, switch, close
+  the old one, return on failure. Data lives in the Host and does not move.
+- The application may set rules by source or author. It never moves a plugin to a
+  weaker mode without the installation owner's decision.
+
+## Work cards
+
+All belong to step 9, which comes later; the port itself is in C2.
+
+| Card | Result | Out of scope | Lines |
+| --- | --- | --- | ---: |
+| E1 | QuickJS and frame runs for `kit check` and CI | Offering them as protection | 300-500 |
+| E3 | First-day proof: each need denied or absent, incomplete lists, restart between calls | Performance | 150-250 |
+| E2 | `environment`, `provides`, `previewRun`, per-plugin switch | Choosing isolation | 200-400 |
+
+## Checks
+
+1. Every fixture passes in process. The portable ones also pass in QuickJS and, for
+   components, in a frame; the other two give exact warnings, not errors.
+2. A plugin switches there and back while its neighbors and form text remain.
+3. A failed start in the new mode leaves the old one working.
+4. A plugin with `node:fs` is `unsuitable` with that name.
+5. A hung call ends at its deadline where the way of running can stop it. In process
+   an endless loop cannot be stopped; the test records that fact.

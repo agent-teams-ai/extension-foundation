@@ -43,6 +43,7 @@ Start with:
 - [Portable catalog authority and snapshot facts](packages/catalog/README.md)
 - [Strict connected and offline catalog verification](packages/node-catalog/README.md)
 - [Packaged WASM artifact planner](packages/artifact-planner/README.md)
+- [Plugin platform plans and order of work, proposed](docs/architecture/plugin-platform/README.md)
 - [Current plugin work, evidence and completion criteria](docs/architecture/plugin-delivery-plan.md#current-plugin-work-and-evidence)
 - [Historical package qualification and tooling transition](docs/research/packaged-foundation-qualification-2026-11-26.md)
 - [Plugin delivery responsibilities and open contracts](docs/architecture/plugin-delivery-plan.md)
@@ -133,7 +134,8 @@ does not publish a package or select a universal plugin interface.
   declarations; dependency bindings; graph compilation; canonical plans and
   digests; and bounded composition diagnostics belong to
   [`get-modular`](https://github.com/agent-teams-ai/get-modular). This
-  repository does not duplicate or import that composition core. A
+  repository does not duplicate that composition core. Only the package `host`
+  imports it, as ADR-0024 decides; every other package here does not. A
   product-owned adapter may consume both repositories.
 - Products own their concrete declaration instances, capability payloads,
   product adapters, desired-profile revisions, literal loaders, and runtime
