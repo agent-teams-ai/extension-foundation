@@ -287,6 +287,19 @@ configuration just before it.
   settles, a delayed tag can briefly expose the version to default installs;
   an absence observed once cannot rule that out.
 
+## Tooling adoption
+
+Foundation 4.4.0 offers more capabilities than this repository turns on. Each one
+that is not used has one reason:
+
+- `quality.source-coverage`: not adopted, lint does not cover all packages yet.
+- `repository.ci-workflow`: not adopted, the workflows carry release and
+  qualification jobs that the generated cadence does not own.
+- `quality.gate-runner`: not adopted, the `check` scripts in `package.json`
+  already order the gates.
+- `repository.security-baseline`: not adopted, it requires a dependency review
+  workflow and an SBOM workflow that this repository does not have.
+
 ## Related decisions
 
 - [ADR-0020](../decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
