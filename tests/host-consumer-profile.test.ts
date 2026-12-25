@@ -67,7 +67,7 @@ async function lintFixture(path: string, source: string): Promise<string> {
     await writeFile(join(directory, ".oxlintrc.json"), await readFile(join(root, ".oxlintrc.json"), "utf8"));
     const toolchain = createRequire(await realpath(join(root, "node_modules/stack-toolchain/package.json")));
     const oxlint = join(dirname(toolchain.resolve("oxlint/package.json")), "bin/oxlint");
-    await assert.rejects(execute(process.execPath, [oxlint, "-c", ".oxlintrc.json", path], { cwd: directory }), (error: unknown) => {
+    await assert.rejects(execute(process.execPath, [oxlint, "-c", ".oxlintrc.json", "--format", "default", path], { cwd: directory }), (error: unknown) => {
       assert.ok(typeof error === "object" && error !== null && "stdout" in error && typeof error.stdout === "string");
       output = error.stdout;
       return true;

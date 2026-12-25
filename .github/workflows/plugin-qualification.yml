@@ -20,6 +20,7 @@ jobs:
       native: ${{ steps.select.outputs.native }}
       registry: ${{ steps.select.outputs.registry }}
       desktop: ${{ steps.select.outputs.desktop }}
+      notes: ${{ steps.select.outputs.notes }}
       report: ${{ steps.select.outputs.report }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,7 +79,7 @@ jobs:
             if node "$EF_PLUGIN_TRUSTED_ROOT/architecture/checks/plugin-qualification/select.ts"; then exit 0; fi
           fi
           # A missing initial selector, history or dependency never permits omission.
-          printf '%s\n' 'native=true' 'registry=true' 'desktop=true' >> "$GITHUB_OUTPUT"
+          printf '%s\n' 'native=true' 'registry=true' 'desktop=true' 'notes=true' >> "$GITHUB_OUTPUT"
           printf 'report={"schemaVersion":1,"head":"%s","reason":"trusted-selector-unavailable","allSelected":true}\n' "$EF_PLUGIN_HEAD" >> "$GITHUB_OUTPUT"
           printf 'All profiles selected: trusted selector unavailable; candidate=%s trusted=%s base=%s\n' \
             "$EF_PLUGIN_HEAD" "$EF_PLUGIN_TRUSTED_SHA" "$EF_PLUGIN_BASE"
@@ -351,10 +352,40 @@ jobs:
           EF_GHCR_CLEANUP_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: node tests/qualification/artifact/cleanup-ghcr.ts
 
+  notes:
+    name: plugin-notes
+    needs: [select, shared]
+    # A trusted selector that predates this output leaves it empty, which runs the job.
+    if: needs.select.outputs.notes != 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON((github.event_name == 'merge_group' || github.ref == 'refs/heads/main') && '[{"os":"ubuntu-24.04","node":"26.12.1"},{"os":"macos-15","node":"26.12.1"},{"os":"windows-2025","node":"26.12.1"},{"os":"ubuntu-24.04","node":"24.22.3"}]' || '[{"os":"ubuntu-24.04","node":"26.12.1"}]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - run: pnpm --filter ./fixtures/notes exec tsc --project tsconfig.json --noEmit --pretty false
+      # The workspace installs only on the pinned Node; the matrix Node runs the application.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test --test-concurrency=1 "fixtures/notes/e2e/*.test.ts"
+
   gate:
     name: plugin-qualification
     if: always()
-    needs: [select, shared, native, harbor, desktop, ghcr, cleanup-ghcr]
+    needs: [select, shared, native, harbor, desktop, notes, ghcr, cleanup-ghcr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -365,6 +396,8 @@ jobs:
           NATIVE_SELECTED: ${{ needs.select.outputs.native }}
           REGISTRY_SELECTED: ${{ needs.select.outputs.registry }}
           DESKTOP_SELECTED: ${{ needs.select.outputs.desktop }}
+          NOTES_SELECTED: ${{ needs.select.outputs.notes }}
+          NOTES_RESULT: ${{ needs.notes.result }}
           NATIVE_RESULT: ${{ needs.native.result }}
           HARBOR_RESULT: ${{ needs.harbor.result }}
           DESKTOP_RESULT: ${{ needs.desktop.result }}
@@ -385,6 +418,7 @@ jobs:
           if [ "$NATIVE_SELECTED" = true ]; then test "$NATIVE_RESULT" = success; else test "$NATIVE_RESULT" = skipped; fi
           if [ "$REGISTRY_SELECTED" = true ]; then test "$HARBOR_RESULT" = success; else test "$HARBOR_RESULT" = skipped; fi
           if [ "$DESKTOP_SELECTED" = true ]; then test "$DESKTOP_RESULT" = success; else test "$DESKTOP_RESULT" = skipped; fi
+          if [ "$NOTES_SELECTED" = false ]; then test "$NOTES_RESULT" = skipped; else test "$NOTES_RESULT" = success; fi
           if [ "$REGISTRY_SELECTED" = true ] && [ "$EVENT_NAME" = push ]; then
             test "$GHCR_RESULT" = success
             test "$CLEANUP_RESULT" = success

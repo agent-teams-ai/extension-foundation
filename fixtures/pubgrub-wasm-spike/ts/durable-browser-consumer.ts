@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { build } from "esbuild";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
+import { retainReviewedTypebox } from "./portable-consumer.ts";
 import { qualifiedArchiveName, qualifiedPackageVersion } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 
 interface RegistryPin { readonly name: string; readonly version: string; readonly integrity: string; readonly sha256?: string }
@@ -96,13 +97,16 @@ export async function prepareDurableBrowserConsumer(root: string, retained: stri
     assert.deepEqual(Object.keys(dependencies).sort(), Object.keys(declaration.dependencies).sort(), "browser-declared-cohort-mismatch");
     await writeFile(join(directory, "package.json"), JSON.stringify({ name: declaration.name, version: declaration.version,
       private: declaration.private, type: declaration.type, dependencies }, null, 2) + "\n");
+    const typebox = await retainReviewedTypebox(repository, cache, archiveDirectory);
     const flags = ["--ignore-scripts", "--no-audit", "--no-fund", "--offline", "--engine-strict", "--strict-peer-deps", "--cache", cache];
     const metadata = await executor.run({ command: "npm", args: ["install", "--package-lock-only", ...flags], cwd: directory, timeoutMs: 60_000, strictUtf8: true });
     assert.equal(metadata.exitCode, 0, "browser-cold-metadata-failed"); assert.equal(metadata.signal, null);
     const lockBytes = await readFile(join(directory, "package-lock.json"));
     const lock = JSON.parse(lockBytes.toString("utf8")) as { lockfileVersion: number; packages: Record<string, { version?: string; integrity?: string }> };
     assert.equal(lock.lockfileVersion, 3);
-    assert.deepEqual(Object.keys(lock.packages).sort(), ["", ...cohort.map(pin => "node_modules/" + pin.name)].sort());
+    assert.deepEqual(Object.keys(lock.packages).sort(), ["", ...cohort.map(pin => "node_modules/" + pin.name), "node_modules/typebox"].sort());
+    assert.equal(lock.packages["node_modules/typebox"]?.version, typebox.version);
+    assert.equal(lock.packages["node_modules/typebox"]?.integrity, typebox.integrity);
     for (const pin of cohort) {
       const entry = lock.packages["node_modules/" + pin.name]; assert.ok(entry);
       assert.equal(entry.version, pin.version); assert.equal(entry.integrity, pin.integrity);
@@ -115,7 +119,7 @@ export async function prepareDurableBrowserConsumer(root: string, retained: stri
       const manifest = JSON.parse(await readFile(join(rootPath, "package.json"), "utf8")) as { name: string; version: string };
       assert.equal(manifest.name, pin.name); assert.equal(manifest.version, pin.version);
     }
-    assert.deepEqual((await readdir(join(directory, "node_modules"))).filter(name => !name.startsWith(".")).sort(), ["@extension-foundation", "@fixture", "@get-modular", "live-module-updates"]);
+    assert.deepEqual((await readdir(join(directory, "node_modules"))).filter(name => !name.startsWith(".")).sort(), ["@extension-foundation", "@fixture", "@get-modular", "live-module-updates", "typebox"]);
     await copyFile(join(source, "profile.ts"), join(directory, "profile.ts"));
     await writeFile(join(directory, "bootstrap.ts"), [
       'import { attachDurableBrowser, type DurableBrowserApi } from "./profile.js";',

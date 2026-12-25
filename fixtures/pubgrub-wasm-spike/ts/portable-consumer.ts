@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
+import { parse as parseYaml } from "yaml";
 
 const names = ["core", "catalog"] as const;
 const digest = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -15,6 +16,31 @@ const versionOf = async (repository: string, name: typeof names[number]): Promis
 };
 const archiveName = async (repository: string, name: typeof names[number]): Promise<string> =>
   "extension-foundation-" + name + "-" + await versionOf(repository, name) + ".tgz";
+
+/** Puts the one registry dependency of core into the offline cache, with exactly the reviewed locked bytes. */
+export async function retainReviewedTypebox(repository: string, cache: string, destination: string): Promise<{ readonly version: string; readonly integrity: string }> {
+  const lock = parseYaml(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")) as {
+    importers: Record<string, { dependencies?: Record<string, { version: string }> }>;
+    packages: Record<string, { resolution: { integrity: string } }>;
+    snapshots: Record<string, object>;
+  };
+  const version = lock.importers["packages/core"]?.dependencies?.["typebox"]?.version;
+  assert.equal(version, "1.4.12");
+  const approved = lock.packages["typebox@" + version]?.resolution.integrity;
+  assert.equal(typeof approved, "string");
+  assert.deepEqual(lock.snapshots["typebox@" + version], {});
+  // An ordinary install is what fills the registry metadata that a later offline resolution reads.
+  const seed = await mkdtemp(join(destination, "typebox-seed-"));
+  await writeFile(join(seed, "package.json"), JSON.stringify({ name: "typebox-seed", private: true, dependencies: { typebox: version } }) + "\n");
+  const installed = await createProcessExecutor(createNodeProcessAdapter()).run({ command: "npm", args: ["install", "--ignore-scripts",
+    "--no-audit", "--no-fund", "--cache", cache, "--registry", "https://registry.npmjs.org"], cwd: seed, timeoutMs: 60_000, strictUtf8: true });
+  assert.equal(installed.exitCode, 0, "browser-registry-archive-unavailable:typebox");
+  assert.equal(installed.signal, null);
+  const seeded = JSON.parse(await readFile(join(seed, "package-lock.json"), "utf8")) as { packages: Record<string, { integrity?: string }> };
+  assert.equal(seeded.packages["node_modules/typebox"]?.integrity, approved, "browser-archive-integrity-mismatch:typebox");
+  await rm(seed, { recursive: true, force: true });
+  return { version: version!, integrity: approved! };
+}
 
 export interface PortableBrowserConsumer {
   readonly directory: string;
@@ -54,6 +80,7 @@ export async function preparePortableBrowserConsumer(root: string, retained: str
       type: "module", dependencies }, null, 2) + "\n");
     const cache = join(directory, "npm-cache");
     await mkdir(cache);
+    const typebox = await retainReviewedTypebox(repository, cache, archiveDirectory);
     const flags = ["--ignore-scripts", "--no-audit", "--no-fund", "--offline", "--cache", cache];
     const metadata = await executor.run({ command: "npm", args: ["install", "--package-lock-only", ...flags],
       cwd: directory, timeoutMs: 60_000, strictUtf8: true });
@@ -63,21 +90,25 @@ export async function preparePortableBrowserConsumer(root: string, retained: str
       lockfileVersion: number; packages: Record<string, { integrity?: string; dependencies?: unknown; name?: string; version?: string }>;
     };
     assert.equal(lock.lockfileVersion, 3);
-    assert.deepEqual(Object.keys(lock.packages).sort(), ["", ...names.map(name => "node_modules/@extension-foundation/" + name)].sort());
+    assert.deepEqual(Object.keys(lock.packages).sort(), ["", ...names.map(name => "node_modules/@extension-foundation/" + name), "node_modules/typebox"].sort());
+    assert.equal(lock.packages["node_modules/typebox"]?.version, typebox.version);
+    assert.equal(lock.packages["node_modules/typebox"]?.integrity, typebox.integrity);
+    assert.equal(lock.packages["node_modules/typebox"]?.dependencies, undefined);
     for (const name of names) {
       const entry = lock.packages["node_modules/@extension-foundation/" + name];
       assert.ok(entry);
       assert.equal(entry.version, await versionOf(repository, name));
       assert.equal(entry.integrity, "sha512-" + createHash("sha512").update(await readFile(join(archiveDirectory,
         await archiveName(repository, name)))).digest("base64"));
-      for (const edge of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+      assert.deepEqual(entry.dependencies, name === "core" ? { typebox: typebox.version } : undefined, "Portable archive dependencies are closed");
+      for (const edge of ["optionalDependencies", "peerDependencies"]) {
         assert.equal((entry as Record<string, unknown>)[edge], undefined, "Portable archive must have no implementation dependency");
       }
     }
     const installed = await executor.run({ command: "npm", args: ["ci", ...flags], cwd: directory, timeoutMs: 60_000, strictUtf8: true });
     assert.equal(installed.exitCode, 0, "portable-browser-cold-install-failed");
     assert.equal(installed.signal, null);
-    assert.deepEqual((await readdir(join(directory, "node_modules"))).filter(name => !name.startsWith(".")), ["@extension-foundation"]);
+    assert.deepEqual((await readdir(join(directory, "node_modules"))).filter(name => !name.startsWith(".")).sort(), ["@extension-foundation", "typebox"]);
     assert.deepEqual((await readdir(join(directory, "node_modules/@extension-foundation"))).sort(), [...names].sort());
     await writeFile(join(directory, "contract.ts"), [
       'import { matchPointContributions, type OwnerExtensionPoint } from "@extension-foundation/core";',
