@@ -26,14 +26,14 @@ test("a release is derived from a manifest and survives its JSON form", () => {
   equal(releaseFrom(manifest("a/p", [], { publisher: "acme" }), digest(1)).publisher, "acme");
 });
 
-const plan = async (releases: readonly Release[], plugins: readonly string[], root: string) => {
+const plan = async (releases: readonly Release[], plugins: readonly string[], root: string, over: Partial<PlannerInput> = {}) => {
   const planner = await createArtifactPlanner(Uint8Array.from(await readFile(new URL("../../../dist/solver.wasm", import.meta.url))));
   const input: PlannerInput = { policy: artifactPlannerPolicy, snapshot: "test/snapshot-1", window: "explicit-release",
     complete: true, plugins, releases, manifests: Object.fromEntries(releases.map(value => [value.digest, releaseManifest(value)])),
     scope: "test/host", target: "any", expectedRevision: "1", hostRevision: "1", roots: [{ id: root, range: "1.0.0" }],
     bundles: [], capabilities: [], peerBindings: {}, points: [], denied: [], changes: { add: plugins, remove: [], replace: [] },
     limits: { bytes: 1_000_000, candidates: 2000, packages: 2000, edges: 2000, depth: 10, turns: 1000, diagnostics: 10 } };
-  return planner.plan(input);
+  return planner.plan({ ...input, ...over });
 };
 
 test("a release ID of 200 characters is planned", async () => {
@@ -62,4 +62,17 @@ test("only the affected chain of 1,000 plugins reaches the planner", () => {
   deepEqual(affected.map(release => release.id), ["a/extra", "b/history", "c/rules", "d/view"]);
   deepEqual(affectedChain(releases, ["a/extra"]), affected);
   deepEqual(affectedChain(releases, ["missing/plugin"]), []);
+});
+
+test("a prior lock is narrowed to the affected chain together with the roots and plugins", async () => {
+  const history = releaseFrom(manifest("b/history"), digest(1));
+  const other = releaseFrom(manifest("z/other"), digest(2));
+  const chain = affectedChain([history, other], ["b/history"]);
+  const locked = ({ publisher, id, version, target, digest }: Release) => ({ publisher, id, version, target, digest });
+  const prior = (releases: readonly Release[]) => ({ changes: { add: [], remove: [], replace: [] },
+    prior: { policy: artifactPlannerPolicy, target: "any", scope: "test/host", entries: releases.map(locked), pointBindings: [] } });
+  const full = await plan(chain, ["b/history"], "b/history", prior([history, other]));
+  ok(full.status === "refused");
+  deepEqual([full.reason, full.details], ["change-set-exceeded", ["remove:z/other"]]);
+  equal((await plan(chain, ["b/history"], "b/history", prior([history]))).status, "planned");
 });

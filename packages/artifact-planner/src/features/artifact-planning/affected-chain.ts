@@ -2,7 +2,11 @@ import type { Release } from "./model.ts";
 
 const lexical = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 
-/** The releases linked to a changed plugin by required or optional dependencies, in either direction. */
+/**
+ * The releases linked to a changed plugin by required or optional dependencies, in either direction.
+ * A plan over this chain must narrow `plugins`, `roots`, `peerBindings` and the `prior` lock to the same
+ * IDs, otherwise locked plugins outside the chain are reported as removed.
+ */
 export function affectedChain(releases: readonly Release[], changed: readonly string[]): readonly Release[] {
   const neighbours = new Map<string, Set<string>>(releases.map(release => [release.id, new Set<string>()]));
   for (const release of releases) {
