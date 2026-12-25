@@ -9,6 +9,8 @@ packages:
     entrypoints:
       - exportPath: "."
         declarationEntryPoint: packages/core/dist/index.d.ts
+      - exportPath: "./run"
+        declarationEntryPoint: packages/core/dist/run.d.ts
     nonTypeExports: []
     tsconfigPath: packages/core/tsconfig.json
     releasedBaselinePath: architecture/public-api/core.json

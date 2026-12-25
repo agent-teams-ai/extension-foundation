@@ -66,7 +66,9 @@
       "features": [
         "contract",
         "describe",
-        "manifest"
+        "manifest",
+        "errors",
+        "run"
       ]
     },
     {
