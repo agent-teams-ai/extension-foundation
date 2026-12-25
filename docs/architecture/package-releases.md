@@ -66,8 +66,10 @@ Pin exact versions: on `0.x` a minor release may break the API.
 ## Verified compatible set
 
 The rows below describe the current release cohort. The archives were admitted
-by the [package run](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51722922231)
-of release commit `7fbf60c1`, published by the
+from the [package run](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51722922231)
+of version commit `7fbf60c1`, rebuilt byte for byte by the
+[package run](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51730168549)
+of release commit `d05149a0`, published by the
 [release run](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51733552474)
 and verified by a clean registry install. Other profiles are not verified, even
 inside the declared engine range.
