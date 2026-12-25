@@ -8,7 +8,9 @@
         "contributions",
         "contract",
         "describe",
-        "manifest"
+        "manifest",
+        "errors",
+        "run"
       ]
     },
     "extension.node-artifact": {

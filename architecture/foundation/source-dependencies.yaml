@@ -705,19 +705,24 @@ boundaries:
     dependencyMode: runtime
     roots:
       - packages/core/src/index.ts
+      - packages/core/src/run.ts
     entrypoints:
       - packages/core/src/index.ts
+      - packages/core/src/run.ts
     allow:
       boundaries:
         - package.extension.core.feature.contributions
         - package.extension.core.feature.contract
         - package.extension.core.feature.describe
         - package.extension.core.feature.manifest
+        - package.extension.core.feature.errors
+        - package.extension.core.feature.run
       packages: []
       builtins: []
       runtimeReferences: []
     packageExports:
       - .
+      - ./run
   - id: package.extension.core.feature.contributions
     dependencyMode: runtime
     roots:
@@ -753,6 +758,32 @@ boundaries:
         - package.extension.core.feature.manifest
       packages:
         - typebox
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.core.feature.run
+    dependencyMode: runtime
+    roots:
+      - packages/core/src/features/run
+    entrypoints:
+      - packages/core/src/features/run/index.ts
+    allow:
+      boundaries:
+        - package.extension.core.feature.contract
+        - package.extension.core.feature.errors
+        - package.extension.core.feature.manifest
+      packages: []
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.core.feature.errors
+    dependencyMode: runtime
+    roots:
+      - packages/core/src/features/errors
+    entrypoints:
+      - packages/core/src/features/errors/index.ts
+    allow:
+      boundaries:
+        - package.extension.core.feature.manifest
+      packages: []
       builtins: []
       runtimeReferences: []
   - id: package.extension.core.feature.manifest
@@ -807,6 +838,7 @@ boundaries:
         - package.extension.core.feature.contract
         - package.extension.core.feature.describe
         - package.extension.core.feature.manifest
+        - package.extension.core.feature.run
       packages:
         - typebox
         - react
@@ -831,6 +863,25 @@ boundaries:
         - node:test
         - node:fs
       runtimeReferences: []
+  - id: package.extension.core.feature.run.test
+    dependencyMode: development
+    roots:
+      - packages/core/test/features/run
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.core.feature.run
+        - package.extension.core.feature.contract
+        - package.extension.core.feature.errors
+        - package.extension.core.feature.manifest
+      packages:
+        - typebox
+        - esbuild
+      builtins:
+        - node:assert/strict
+        - node:test
+        - node:url
+      runtimeReferences: []
   - id: package.extension.core.test-support
     dependencyMode: development
     roots:
@@ -846,8 +897,10 @@ boundaries:
     dependencyMode: runtime
     roots:
       - packages/host/src/index.ts
+      - packages/host/src/testing.ts
     entrypoints:
       - packages/host/src/index.ts
+      - packages/host/src/testing.ts
     allow:
       boundaries:
         - package.extension.host.feature.installations
@@ -858,6 +911,7 @@ boundaries:
       runtimeReferences: []
     packageExports:
       - .
+      - ./testing
   - id: package.extension.host.feature.installations
     dependencyMode: runtime
     roots:
@@ -870,13 +924,20 @@ boundaries:
       - packages/host/src/features/installations/contracts/storage.ts
       - packages/host/src/features/installations/contracts/subject.ts
       - packages/host/src/features/installations/composition/installations.contracts.ts
+      - packages/host/src/features/installations/composition/installations.group.ts
+      - packages/host/src/features/installations/domain/record-key.ts
+      - packages/host/src/features/installations/testing/memory-storage.ts
+      - packages/host/src/features/installations/testing/storage-checks.ts
     allow:
       boundaries:
         - package.extension.core
       packages:
         - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
         - "@extension-foundation/core"
         - effect
+        - typebox
       builtins: []
       runtimeReferences: []
   - id: package.extension.host.feature.plugin-instance
@@ -980,14 +1041,44 @@ boundaries:
         - effect
       builtins: []
       runtimeReferences: []
+  - id: package.extension.host.feature.installations.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/installations
+    entrypoints:
+      - packages/host/test/features/installations/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.test-support
     dependencyMode: development
     roots:
       - packages/host/test/root
+      - packages/host/test/bindings
     entrypoints: []
     allow:
-      boundaries: []
-      packages: []
+      boundaries:
+        - package.extension.host
+        - package.extension.host.feature.installations
+        - package.extension.host.feature.installations.test
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
       builtins:
         - node:assert/strict
         - node:fs
