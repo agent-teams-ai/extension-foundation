@@ -40,6 +40,10 @@ const copy = (value: unknown): unknown => {
   if (typeof value !== "object" || value === null) {
     return value
   }
+  const prototype: unknown = Object.getPrototypeOf(value)
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("expected JSON data: a plain object, an array or a primitive")
+  }
   return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copy(entry)])))
 }
 
