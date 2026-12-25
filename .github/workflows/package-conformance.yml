@@ -179,6 +179,11 @@ jobs:
         env:
           EF_PROJECT_POSTGRES_BIN: /usr/lib/postgresql/19/bin
           EF_QUALIFICATION_ARTIFACT_DIR: ${{ runner.temp }}/ef-qualified-packages-node24
+          # This replay compares with the producer run, whose directory holds the same release bytes.
+          EF_CORE_INPUT_ARCHIVE: ""
+          EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/${{ env.EF_ARCHIVE_NODE_ARTIFACT }}
+          EF_CATALOG_INPUT_ARCHIVE_DIR: ${{ runner.temp }}/ef-qualified-packages
+          EF_PLANNER_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/${{ env.EF_ARCHIVE_ARTIFACT_PLANNER }}
         run: |
           node tests/qualification/catalog/packed.qualification.ts
           node fixtures/pubgrub-wasm-spike/ts/qualify.ts --node-only
