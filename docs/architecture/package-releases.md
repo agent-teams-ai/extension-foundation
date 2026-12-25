@@ -304,6 +304,10 @@ that is not used has one reason:
 
 - Docs Protocol stays at `0.7.1` and `0.8.0`: the organization admits its
   versions only through reviewed cohorts, and the newer ones are not admitted here.
+- `quality.suppression-governance`: adopted for `packages/*/src` and
+  `architecture`, without waivers. Tests and fixtures are outside on purpose,
+  because negative type probes need `@ts-expect-error`. A new package adds its
+  `src` folder to the governed roots.
 - `quality.source-coverage`: not adopted, lint does not cover all packages yet.
 - `repository.ci-workflow`: not adopted, the workflows carry release and
   qualification jobs that the generated cadence does not own.

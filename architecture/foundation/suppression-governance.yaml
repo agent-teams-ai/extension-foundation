@@ -1,0 +1,13 @@
+schemaVersion: 1
+# Shipped code and repository tooling. Tests and fixtures stay outside: their
+# negative type probes need @ts-expect-error.
+governedRoots:
+  - packages/artifact-planner/src
+  - packages/catalog/src
+  - packages/core/src
+  - packages/host/src
+  - packages/node-artifact/src
+  - packages/node-catalog/src
+  - architecture
+nonWaivableRulePrefixes: []
+waivers: []
