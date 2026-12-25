@@ -40,6 +40,10 @@ export async function installConsumer(
   assert.ok(typeof lexer === "string" && /^\d+\.\d+\.\d+$/u.test(lexer));
   assert.ok(typeof undici === "string" && /^\d+\.\d+\.\d+$/u.test(undici));
   const registryKeys = [nodeKey, `undici-types@${undici}`, `es-module-lexer@${lexer}`];
+  const coreImporter = fields(fields(approved.get("importers")).get("packages/core"));
+  const typebox = fields(fields(coreImporter.get("dependencies")).get("typebox")).get("version");
+  assert.ok(typeof typebox === "string" && /^\d+\.\d+\.\d+$/u.test(typebox));
+  if (extraArchives["@extension-foundation/core"] !== undefined) registryKeys.push(`typebox@${typebox}`);
   const localArchives = { ...extraArchives, "@extension-foundation/node-artifact": archive };
   await writeFile(join(directory, "package.json"), JSON.stringify({
     name: "independent-artifact-consumer", private: true, type: "module",
@@ -80,7 +84,9 @@ export async function installConsumer(
       assert.deepEqual(snapshots.get(keys[0]!), { dependencies });
     } else {
       localSnapshotKeys.push(key);
-      assert.deepEqual(snapshots.get(key), name === "@extension-foundation/node-artifact" ? { dependencies: { "es-module-lexer": lexer } } : {});
+      const dependencies = name === "@extension-foundation/node-artifact" ? { dependencies: { "es-module-lexer": lexer } }
+        : name === "@extension-foundation/core" ? { dependencies: { typebox } } : {};
+      assert.deepEqual(snapshots.get(key), dependencies);
     }
   }
   assert.deepEqual([...packages.keys()].sort(), [...registryKeys, ...localKeys.values()].sort());

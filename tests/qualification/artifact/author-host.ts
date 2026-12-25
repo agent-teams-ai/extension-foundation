@@ -22,6 +22,7 @@ import { createProjectKit } from "./project-kit.ts";
 import { publishProjectReview, runProjectReview } from "./project-execution.ts";
 import { qualifyDurableProject } from "./project-postgres.ts";
 import { projectLmuArchive } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
+import { installOfflineWithCore } from "../catalog/install-consumer.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, runNativeFile, sha256, type selectedTools } from "./native-tools.ts";
 import type { createRegistryFixture } from "./registry-fixture.ts";
@@ -99,8 +100,7 @@ export async function qualifyIndependentAuthor(
   for (const file of ["review-declarations.ts", "review-contributions.ts", "review-contract-types.ts"]) {
     await copyFile(join(fixtures, file), join(declarationsProject, file));
   }
-  await pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], declarationsProject);
-  await pnpm(["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], declarationsProject);
+  await installOfflineWithCore(repository, declarationsProject, pnpm);
   await compile(compiler, declarationsProject, ["review-declarations.ts", "review-contributions.ts", "review-contract.ts"], false);
   await compile(compiler, declarationsProject, ["review-contract-types.ts"], false, true);
   const declarations = await runFile(execPath, ["--input-type=module", "-e",

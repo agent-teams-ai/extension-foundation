@@ -32,6 +32,25 @@ async function assertRetainedLmu(repository: string, archive: string, project: b
   return integrity;
 }
 
+/**
+ * An offline install of a project that depends on the core archive: the one registry dependency of core is put
+ * into the store first, and the resolved bytes must be the reviewed ones.
+ */
+export async function installOfflineWithCore(
+  repository: string, directory: string, pnpm: (args: readonly string[], cwd: string) => Promise<void>,
+): Promise<void> {
+  const approved = object(parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")));
+  const version = object(object(object(object(approved.importers)["packages/core"]).dependencies).typebox).version;
+  assert.equal(typeof version, "string");
+  const key = "typebox@" + String(version);
+  await pnpm(["store", "add", key], directory);
+  await pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
+  const lock = object(parse(await readFile(join(directory, "pnpm-lock.yaml"), "utf8")));
+  assert.deepEqual(object(object(lock.packages)[key]).resolution, object(object(approved.packages)[key]).resolution,
+    "Unreviewed registry bytes: " + key);
+  await pnpm(["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
+}
+
 /** Cold metadata resolution followed by exact reviewed bytes and dependency edges. */
 export async function installCatalogConsumer(
   repository: string, directory: string, archives: Readonly<Record<string, string>>,
