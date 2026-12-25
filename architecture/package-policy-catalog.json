@@ -7,7 +7,9 @@
       "features": [
         "contributions",
         "contract",
-        "manifest"
+        "manifest",
+        "errors",
+        "run"
       ]
     },
     "extension.node-artifact": {
@@ -47,7 +49,8 @@
         "running",
         "access",
         "actions",
-        "calls"
+        "calls",
+        "relation-graph"
       ]
     }
   }

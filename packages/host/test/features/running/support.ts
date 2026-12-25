@@ -1,0 +1,173 @@
+import type { Manifest, ManifestContribution } from "@extension-foundation/core"
+import { effectFor, implement } from "@get-modular/effect"
+import { Context, Effect, Exit, Layer, Scope } from "effect"
+import { TestClock } from "effect/testing"
+import type { Installation, PluginKey } from "../../../src/features/installations/index.ts"
+import { StartFailed } from "../../../src/features/plugin-instance/index.ts"
+import type { Cause, InstanceFactory, Invocation, PluginPorts } from "../../../src/features/plugin-instance/index.ts"
+import { InstanceFactoryContract } from "../../../src/features/running/composition/running.contracts.ts"
+import type { RunningPorts } from "../../../src/features/running/composition/running.contracts.ts"
+import { runningModule } from "../../../src/features/running/composition/running.module.ts"
+import type { Running } from "../../../src/features/running/contracts/running.ts"
+import { declareModule } from "@get-modular/assembly"
+
+export class Roots extends Context.Service<Roots, { readonly running: Running }>()("test/running/Roots") {}
+
+export const installation = (plugin = "acme/projects", area = "w1"): Installation => ({
+  key: { area, plugin },
+  revision: 1,
+  version: "1.0.0",
+  digest: `sha256:${plugin}`,
+  source: "test",
+  enabled: true,
+  runsAs: { kind: "person", id: "ann" },
+})
+
+export const manifest = (contributes: readonly ManifestContribution[] = []): Manifest => ({
+  format: 1,
+  id: "acme/projects",
+  version: "1.0.0",
+  title: "Projects",
+  builtWith: "0.2.0",
+  contributes,
+  needs: [],
+  opens: { places: [], items: [], operations: [], events: [] },
+  requires: [],
+  state: [],
+  settings: [],
+  environment: [],
+  files: [],
+})
+
+export const every = (value: string, id = "acme/projects/tick"): ManifestContribution => ({
+  id,
+  action: "add",
+  target: "host/schedule",
+  fields: { every: value },
+  uses: [],
+  file: "logic/tick.js",
+})
+
+export const key = (plugin = "acme/projects", area = "w1"): PluginKey => ({ area, plugin })
+
+export const cause: Cause = { activity: "a1", root: "a1", depth: 0, deadline: 0, subject: { kind: "person", id: "ann" } }
+
+export const ports: PluginPorts = {
+  call: () => Effect.die(new Error("unexpected call")),
+  states: {
+    read: () => Effect.die(new Error("unexpected read")),
+    write: () => Effect.die(new Error("unexpected write")),
+    watch: () => Effect.die(new Error("unexpected watch")),
+    removeAll: () => Effect.die(new Error("unexpected removeAll")),
+  },
+}
+
+export type Behaviour = (
+  contribution: string,
+  invocation: Invocation,
+  cause: Cause,
+  signal: AbortSignal,
+  ports: PluginPorts,
+) => Promise<unknown>
+
+export interface World {
+  acquired: number
+  released: number
+  /** Runs inside the build of an instance, after its resource is acquired. */
+  building: (plugin: string) => Effect.Effect<void, StartFailed, Scope.Scope>
+  behaviour: Behaviour
+}
+
+export const world = (change: Partial<World> = {}): World => ({
+  acquired: 0,
+  released: 0,
+  building: () => Effect.void,
+  behaviour: async (_contribution, invocation) => invocation.input ?? null,
+  ...change,
+})
+
+export const factoryOf = (seen: World): InstanceFactory => ({
+  create: (value, _manifest, given) =>
+    Effect.gen(function* () {
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          seen.acquired += 1
+        }),
+        () =>
+          Effect.sync(() => {
+            seen.released += 1
+          }),
+      )
+      yield* seen.building(value.key.plugin)
+      return {
+        invoke: (contribution, invocation, why, signal) =>
+          seen.behaviour(contribution, invocation, why, signal, given),
+      }
+    }),
+})
+
+const factoryDeclaration = declareModule({
+  moduleId: "extension-foundation/host/instance-factory",
+  implementationId: "extension-foundation/host/instance-factory/memory",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [InstanceFactoryContract.provide()],
+  slots: [],
+})
+
+export const prepareRunning = (seen: World) => {
+  const factory = implement<RunningPorts>()(factoryDeclaration, () => {
+    const built = factoryOf(seen)
+    return Effect.succeed({ instance: built, capabilities: { [InstanceFactoryContract.id]: built } })
+  })
+  return effectFor<RunningPorts>().prepare({
+    profileId: "test/running",
+    modules: [runningModule, factory],
+    roots: { running: runningModule },
+  })
+}
+
+export interface Host {
+  readonly running: Running
+  /** Closes the Scope of the `running` module. */
+  readonly close: Effect.Effect<void>
+}
+
+/** Runs `body` against the real `running` module under a `TestClock`; the module Scope is closed at the end. */
+export async function scenario<A, E>(seen: World, body: (host: Host) => Effect.Effect<A, E, TestClock.TestClock>): Promise<A> {
+  const prepared = await prepareRunning(seen)
+  if (prepared.status !== "prepared") {
+    throw new Error("running does not compose")
+  }
+  const { layer } = prepared.prepared
+  const program = Effect.gen(function* () {
+    const scope = yield* Scope.make()
+    const built = yield* Layer.build(layer(Roots)).pipe(Effect.provideService(Scope.Scope, scope))
+    const host: Host = {
+      running: Context.get(built, Roots).running,
+      close: Scope.close(scope, Exit.void),
+    }
+    return yield* body(host).pipe(Effect.ensuring(host.close))
+  })
+  return Effect.runPromise(Effect.scoped(program).pipe(Effect.provide(TestClock.layer())))
+}
+
+/** A barrier: `entered` resolves when code reaches it, `release` lets the code through. */
+export function barrier() {
+  const entered = Promise.withResolvers<void>()
+  const open = Promise.withResolvers<void>()
+  return {
+    entered: Effect.promise(() => entered.promise),
+    release: () => open.resolve(),
+    wait: async () => {
+      entered.resolve()
+      await open.promise
+    },
+    block: Effect.suspend(() => {
+      entered.resolve()
+      return Effect.promise(() => open.promise)
+    }),
+  }
+}
+
+export const failed = (reason: StartFailed["reason"]) => (error: unknown) =>
+  error instanceof StartFailed && error.reason === reason

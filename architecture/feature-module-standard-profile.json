@@ -65,7 +65,9 @@
       "package": "packages/core",
       "features": [
         "contract",
-        "manifest"
+        "manifest",
+        "errors",
+        "run"
       ]
     },
     {
@@ -76,7 +78,8 @@
         "running",
         "access",
         "actions",
-        "calls"
+        "calls",
+        "relation-graph"
       ]
     }
   ],

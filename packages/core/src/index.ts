@@ -22,6 +22,7 @@ export type {
   ContributionAtBinding,
 } from "./features/contributions/index.ts";
 export * from "./features/contract/index.ts";
+export { CallError, attempt } from "./features/errors/index.ts";
 export type {
   EffectKind, Json, JsonSchema, Manifest, ManifestAction, ManifestContribution, ManifestEvent, ManifestItem,
   ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestPlace, ManifestSetting, ManifestState,

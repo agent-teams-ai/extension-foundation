@@ -67,6 +67,7 @@ async function consumer(directory: string, archive: string, fixture: string, own
     "features/contributions/match-point-contributions",
     ...["index", "capabilities", "context", "contributions", "descriptors", "events", "operations", "places", "plugin",
       "settings", "state"].map(name => `features/contract/${name}`),
+    "run", "features/errors/index", ...["index", "context", "run-logic", "signal"].map(name => `features/run/${name}`),
     ...["index", "canonical-json", "compare-schemas", "ids", "limits", "read-manifest", "schema", "schema-words", "types"].map(name => `features/manifest/${name}`)]
     .flatMap(name => [`${name}.js`, `${name}.d.ts`, `${name}.d.ts.map`]).sort());
   await assert.rejects(runFile(process.execPath, ["--input-type=module", "-e",
