@@ -116,6 +116,31 @@
       "id": "ADR-0023",
       "path": "docs/decisions/0023-title-test-cohort-with-durable-recent-history.md",
       "immutableDigest": "sha256:2936ae9276ab4f7ed22e78c280e296a52a325bb93d369d1c3c6fb3dd5b3301c4"
+    },
+    {
+      "id": "ADR-0025",
+      "path": "docs/decisions/0025-durable-plugin-needs-and-application-owned-permissions.md",
+      "immutableDigest": "sha256:3bd7bbad4a2e1c09233d2aa6006843b93db2d82c2f7fa61ff3af5e0a10cef801"
+    },
+    {
+      "id": "ADR-0026",
+      "path": "docs/decisions/0026-plugin-interface-for-any-component-library.md",
+      "immutableDigest": "sha256:3daee236e9444c5c5d298bb7454f06b03cca0e95719c248bb9e158272855d685"
+    },
+    {
+      "id": "ADR-0027",
+      "path": "docs/decisions/0027-release-platform-packages-from-checked-archives.md",
+      "immutableDigest": "sha256:d4e2e3be7223578e15bb043ad2887339710f7fce3940eb7e700bdf908f3fe013"
+    },
+    {
+      "id": "ADR-0028",
+      "path": "docs/decisions/0028-qualify-the-plugin-platform-on-fixtures-before-applications.md",
+      "immutableDigest": "sha256:65af233b9eedc09df1d67353ba90bfa9d069cff476507bf4455897267e950a1f"
+    },
+    {
+      "id": "ADR-0029",
+      "path": "docs/decisions/0029-separate-plugin-logic-from-views.md",
+      "immutableDigest": "sha256:5b1e78bec3b4495a61f3e6a3b0bdd442a04f2df86dc69cb23dd7a5b8e4e4f992"
     }
   ]
 }

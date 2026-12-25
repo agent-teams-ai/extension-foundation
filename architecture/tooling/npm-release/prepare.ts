@@ -3,8 +3,8 @@
 //
 //   node architecture/tooling/npm-release/prepare.ts <qualified-artifact-dir> <empty-output-dir>
 //
-// It never packs again: every archive must equal the bytes bound in the
-// package evidence policy, or the release stops before any registry request.
+// It never packs again. The release workflow is paused until the checked-archive
+// flow (ADR-0027) replaces the retired byte pinning.
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { createHash } from "node:crypto";
@@ -65,8 +65,6 @@ async function main(): Promise<void> {
   const source = env["GITHUB_SHA"];
   if (source === undefined || !/^[0-9a-f]{40}$/u.test(source)) fail("GITHUB_SHA must name the exact release source");
   if ((await readdir(resolve(output))).length !== 0) fail("output directory must be empty");
-  const policy = record(JSON.parse(await readFile(join(root, "architecture/package-evidence-policy.json"), "utf8")), "policy");
-  const entries = Array.isArray(policy["packages"]) ? policy["packages"].map(entry => record(entry, "policy entry")) : fail("policy has no packages");
 
   const packages: ReleasePackage[] = [];
   const states: PackageRegistryState[] = [];
@@ -76,13 +74,10 @@ async function main(): Promise<void> {
     const version = manifest["version"];
     if (typeof name !== "string" || typeof version !== "string") fail(`${selected.packageRoot} has no name or version`);
     const file = qualifiedArchiveName(selected.packageRoot);
-    const admitted = entries.find(entry => entry["packageId"] === selected.packageId);
-    if (admitted === undefined || admitted["artifactName"] !== file) fail(`${selected.packageId} is not admitted as ${file}`);
     const archive = await findArchive(resolve(input), file);
     if ((await lstat(archive)).size > 100 * 1024 * 1024) fail(`${file} exceeds 100 MiB`);
     const bytes = await readFile(archive);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
-    if (admitted["artifactSha256"] !== `sha256:${sha256}`) fail(`${file} differs from the admitted archive bytes`);
     const unpacked = await executor.run({ command: "tar", args: ["-xOzf", archive, "package/package.json"],
       cwd: root, timeoutMs: 30_000, strictUtf8: true, maxCaptureBytesTotal: 1024 * 1024 });
     if (unpacked.exitCode !== 0 || unpacked.signal !== null) fail(`${file} manifest extraction failed`);

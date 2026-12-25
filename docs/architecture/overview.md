@@ -98,7 +98,7 @@ aggregates.
 
 ## Package Admission
 
-The package catalog is closed to the five exact `0.x` ordinary libraries owned
+The package catalog holds the five exact `0.x` ordinary libraries owned
 by [ADR-0016](../decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
 and the scoped additions in
 [ADR-0017](../decisions/0017-private-catalog-and-artifact-planner-packages.md).
@@ -108,49 +108,27 @@ preparation on 2026-12-15, bootstrap and registry verification were pending. The
 [package releases guide](package-releases.md) owns versions, install and update.
 The [package index](../../packages/README.md) names their public roots and
 guides. Every additional package requires an effective accepted ADR binding
-its exact ID, name, path and feature names. A package is admitted in one
-reviewed change that adds its catalog entry,
-deterministic scaffold plan and output, value-level `src/features/<feature>/`
-implementation, explicit feature entrypoint, and executable structural evidence
-under `test/features/<feature>/`. The same change must include a versioned
-`architecture/package-admissions/<encoded-package-id>.json` record that binds
-the accepted extraction decision, one explicit package-admission basis retained
-by ADR-0015 from superseded ADR-0013, exact source commits, conformance results,
-implementation identities, and digest-bearing evidence references. A
-second-consumer basis requires two real consumer identities. A public-SPI basis
-requires two independently authored implementation identities. Independent
-replacement/release or
-deployment/isolation lifecycles may justify a package with one evidence record;
-they do not imply that its exports are a public extension SPI. Repository
-identities are canonical lowercase `owner/repository` values and reject
-transport/path aliases such as `.git` or trailing dots. Local evidence paths
-must remain under `docs/` and use exactly one digest fragment. External HTTPS
-locations are compared by their canonical URL, and independent evidence records
-must have distinct SHA-256 locations and digests; aliases, one location with
-conflicting claimed digests, or mirrors of the same bytes cannot satisfy a gate
-twice.
+its exact ID, name and path, a line in `architecture/package-catalog.json` and in
+`architecture/package-policy-catalog.json`, and its boundaries in
+`architecture/foundation/source-dependencies.yaml`, as
+[ADR-0027](../decisions/0027-release-platform-packages-from-checked-archives.md)
+decides. The policy catalog lists the features and says whether the package is
+released; an unreleased package is `private`.
 
-Structural checks prove topology and evidence syntax, not business completeness
-or the referenced evidence bytes. The existing authenticated admission verifier
-separately resolves stable provider repository identities, verifies completed
-conformance steps and hashes the actual evidence. Its package-specific proof
-binds the source inputs, conformance implementation and retained archive; stale
-or absent proof fails admission. Package admission cannot transfer neutral module
-declaration, binding, graph, plan, digest, or diagnostic ownership away from Get
-Modular. It also does not authorize an extension SPI or production host. A
-non-empty catalog therefore still requires a valid verifier result for each
-package and its selected admission basis, including any claimed implementation
-independence. Publication re-verifies the immutable receipt. The admitting ADR and
-review evidence establish that the slice is semantically real. Reserving empty
-packages or root-level
+Its `policy` selects the topology checks. A `library` package keeps the scaffolded
+envelope described below. A `platform` package replaces the scaffold comparison,
+single root export and per-feature entrypoint, implementation and test rules
+with `types` and `import` exports into `dist/`, a one-to-one match between catalog
+features and `src/features/<feature>/` folders, and feature, test, composition
+and test-support boundaries. Both keep the identity, ADR, compiler output and
+source analysis checks.
+
+Structural checks prove topology, not business completeness. The admitting ADR
+and review establish that the slice is semantically real. Registering a package
+cannot transfer neutral module declaration, binding, graph, plan, digest, or
+diagnostic ownership away from Get Modular. It also does not authorize an
+extension SPI or production host. Reserving empty packages or root-level
 `domain`, `application`, `contracts`, or `adapters` directories is not allowed.
-
-The accepted preparation route is narrower than admission. ADR-0017 permits
-official scaffold preparation only while one of its three exact new identities
-has a physically absent first record, retaining the original pair's valid
-records. Present invalid records, changed ownership, orphan records and missing
-original records still refuse. Full topology and publication continue to require
-genuine admission evidence for every materialized package.
 
 Feature-specific contracts and adapters stay inside their owning feature.
 Only product-neutral contracts with an independent release lifecycle may
@@ -179,9 +157,9 @@ admits the exact planner-local WASM build, asset export and compiler delta;
 the original ordinary scaffold remains its provenance. That single-package
 profile does not become a second generic Foundation recipe.
 
-The generic scaffold creates a private internal package boundary, `tsconfig`,
+The generic scaffold, required only for `library` packages, creates a private internal package boundary, `tsconfig`,
 and curated package entrypoint. This is not publication of a public extension
-SPI. Before apply output can pass admission, the author must add the
+SPI. Before apply output can pass the topology check, the author must add the
 package-specific feature implementation, its exact runtime and development
 boundaries, its test evidence and the npm identity that ADR-0020 requires in the
 same change. The package public
@@ -192,7 +170,7 @@ fail closed. The root export must reach each feature entrypoint, each feature
 entrypoint must reach an exported value-level implementation, and executable
 tests must make an assertion over a runtime value imported from the owning
 feature entrypoint. Unreachable files, private placeholder declarations, and
-no-op tests are not admission evidence.
+no-op tests are not implementation evidence.
 
 Package ownership is a bijection: every catalog entry requires one effective
 accepted ADR declaration, and every package declaration in an effective
@@ -228,24 +206,16 @@ Until the shared source graph models JSX import-source directives, triple-slash
 references, CommonJS loading, `createRequire`, runtime code generation,
 computed property access, ambient `globalThis` or `process` access,
 `process.getBuiltinModule`, and TypeScript path or project-reference edges,
-package admission rejects those constructs fail-closed rather than silently
+the topology check rejects those constructs fail-closed rather than silently
 omitting them.
 
 The accepted owner ADR classifies every package ownership entry as
-`ordinary-library` or `foundation-module-semantics`. The latter binds a separate
-accepted semantic-extraction decision and machine-verifiable evidence for two
-independent consumers, implementations, and conformance roles. Admission and
-publication gates are derived from the matching admission record, whose
-classification must equal the immutable owner declaration. A package cannot
-select the weaker route only by changing its admission record. The semantic
-extraction ADR is separate from the package-owner ADR and must independently
-resolve as effective and accepted. The executable evidence adapter receives a
-request bound to package identity, the exact admission-record byte digest, and
-the derived required gate; it returns a receipt with those same coordinates.
-A bare boolean or receipt for another record or gate fails closed.
+`ordinary-library` or `foundation-module-semantics`. The latter needs a separate
+accepted semantic-extraction decision with evidence for two independent
+consumers, implementations, and conformance roles.
 
 ADR-0015 reserves Get Modular composition semantics to the independent Get
-Modular repository. The retained `foundation-module-semantics` admission class
+Modular repository. The retained `foundation-module-semantics` class
 cannot be used for declarations, bindings, graph compilation, canonical plans,
 or plan digests owned there, and no package currently uses that class.
 

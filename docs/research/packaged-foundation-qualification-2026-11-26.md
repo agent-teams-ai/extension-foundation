@@ -107,9 +107,9 @@ closed source-input digest is
 | `extension.core` | 17 | `2f88b8da080ecad6b815f573d4c5aa4e4ae0e74447cacbebdebf78f12d089aea` |
 | `extension.node-artifact` | 18 | `d1effd6da39c90016ef6ea78e070988f0a0ea23a4f36597c05a0075952cfd3ae` |
 
-At that stage, the [evidence policy](../../architecture/package-evidence-policy.json) and
-[core](../../architecture/package-admissions/extension-dot-core.json) /
-[artifact](../../architecture/package-admissions/extension-dot-node-dash-artifact.json)
+At that stage, the [evidence policy](https://github.com/agent-teams-ai/extension-foundation/blob/566057324114690c8a66cc35eab2f258598445a6/architecture/package-evidence-policy.json) and
+[core](https://github.com/agent-teams-ai/extension-foundation/blob/566057324114690c8a66cc35eab2f258598445a6/architecture/package-admissions/extension-dot-core.json) /
+[artifact](https://github.com/agent-teams-ai/extension-foundation/blob/566057324114690c8a66cc35eab2f258598445a6/architecture/package-admissions/extension-dot-node-dash-artifact.json)
 admission records used this completed source proof. The proposed-merge online
 gate separately verifies them against the current checkout and real GitHub
 evidence; its result belongs to [PR #70 checks](https://github.com/agent-teams-ai/extension-foundation/pull/70/checks).

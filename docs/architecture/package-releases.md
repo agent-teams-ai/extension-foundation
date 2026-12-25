@@ -169,12 +169,16 @@ Refusal codes: <added, removed or renamed codes, or "unchanged">.
 | API compatibility | Foundation `package.public-api-compatibility`, [config](../../architecture/foundation/public-api-compatibility.yaml), baselines in `architecture/public-api/` |
 | Baseline and changelog edits outside a release | Refused by [release-owned-files.ts](../../architecture/checks/release-owned-files.ts) in pull-request CI |
 | Package identity (`0.x`, license, repository, engines, publishConfig) | [Topology check](../../architecture/checks/package-topology.mjs) |
-| Qualified archive bytes | Package conformance push run and [evidence policy](../../architecture/package-evidence-policy.json) |
+| Qualified archive bytes | Package conformance push run and [evidence policy](https://github.com/agent-teams-ai/extension-foundation/blob/566057324114690c8a66cc35eab2f258598445a6/architecture/package-evidence-policy.json) |
 | Selection of the admitted bytes | [prepare.ts](../../architecture/tooling/npm-release/prepare.ts) |
 | Registry writes, readback and `latest` | The organization's reviewed `npm-publish.yml`, called by [npm-release.yml](../../.github/workflows/npm-release.yml) |
 | Clean install from npm and consumer run | [verify-registry.ts](../../architecture/tooling/npm-release/verify-registry.ts) with [registry-consumer.ts](../../architecture/tooling/npm-release/registry-consumer.ts) |
 
 ## Operational implications
+
+Releases are paused until the checked-archive release flow of
+[ADR-0027](../decisions/0027-release-platform-packages-from-checked-archives.md) is
+merged; the runbook below describes the retired byte-pinning flow.
 
 ### Release a new version
 
@@ -194,9 +198,9 @@ Refusal codes: <added, removed or renamed codes, or "unchanged">.
    new archives; its `collect-evidence` job prints one
    `EF_COLLECTED_CONFORMANCE_V1` line per package. Delete the generated branch
    once yours exists, together with any older `changeset-release/*` branches.
-4. In a second commit, update `architecture/package-evidence-policy.json`
+4. In a second commit, update [`package-evidence-policy.json`](https://github.com/agent-teams-ai/extension-foundation/blob/566057324114690c8a66cc35eab2f258598445a6/architecture/package-evidence-policy.json)
    (workflow and conformance digests, archive name and SHA-256)
-   and each `architecture/package-admissions/*.json` evidence reference and
+   and each [admission record](https://github.com/agent-teams-ai/extension-foundation/tree/566057324114690c8a66cc35eab2f258598445a6/architecture/package-admissions) evidence reference and
    source revision from those lines. Open the pull request; `package-admission`
    verifies the evidence online. If `main` changes a qualification source
    input before the merge, the evidence is stale: close the old pull request,
