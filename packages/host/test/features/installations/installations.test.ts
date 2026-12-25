@@ -143,3 +143,22 @@ test("a corrupted installation is not saved over, and areas and neighbours are l
     }),
   )
 })
+
+test("the digest of an installation is read once, so record and manifest agree", async () => {
+  await withFeature(createMemoryStorage(), ({ installations }) =>
+    Effect.gen(function* () {
+      let reads = 0
+      const value = {
+        ...installation("acme/a"),
+        get digest() {
+          reads += 1
+          return reads === 1 ? "sha256:first" : "sha256:second"
+        },
+      }
+      const created = yield* installations.create(value, manifest)
+      assert.equal(created.digest, "sha256:first")
+      assert.equal((yield* installations.get(value.key))?.digest, "sha256:first")
+      yield* installations.manifest("team", "sha256:first")
+    }),
+  )
+})
