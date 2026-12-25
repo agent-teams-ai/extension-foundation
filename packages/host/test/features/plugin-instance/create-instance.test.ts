@@ -499,7 +499,10 @@ test("a call or `next` nobody awaits or catches does not reject unhandled", asyn
       return 1
     },
   })
-  assert.equal(await instance.invoke(id, { input: 1, next: () => new Promise<Json>(() => {}) }, why, signal()), 1)
+  const next = async (): Promise<Json> => {
+    throw new Error("x")
+  }
+  assert.equal(await instance.invoke(id, { input: 1, next }, why, signal()), 1)
   await new Promise(setImmediate)
 })
 
