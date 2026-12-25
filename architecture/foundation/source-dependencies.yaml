@@ -1077,6 +1077,8 @@ boundaries:
         - package.extension.host
         - package.extension.host.feature.installations
         - package.extension.host.feature.installations.test
+        - package.extension.host.feature.packages
+        - package.extension.host.feature.packages.test
         - package.extension.core
       packages:
         - "@extension-foundation/core"
@@ -1423,7 +1425,8 @@ boundaries:
     dependencyMode: development
     roots:
       - packages/host/test/features/packages
-    entrypoints: []
+    entrypoints:
+      - packages/host/test/features/packages/support.ts
     allow:
       boundaries:
         - package.extension.host.feature.packages
