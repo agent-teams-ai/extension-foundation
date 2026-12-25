@@ -1,9 +1,11 @@
-import { isDescribed } from "../contract/index.ts"
-import type { Described, DescribedContribution, DescribedUse, DescribedView, OpAllow, Plugin } from "../contract/index.ts"
+import type { Described, DescribedContribution, DescribedUse, DescribedView, Plugin } from "../contract/index.ts"
+import { canonicalJson } from "../manifest/index.ts"
 import type {
-  EffectKind, Json, Manifest, ManifestContribution, ManifestNeed, ManifestObject, ManifestOpens, ManifestSetting,
+  Json, Manifest, ManifestContribution, ManifestNeed, ManifestObject, ManifestOpens, ManifestSetting,
   ManifestState, ManifestView, NeedUse, Problem,
 } from "../manifest/index.ts"
+import { definitionKinds, isDefinition } from "./definitions.ts"
+import type { Definition, EventDefinition, Needed, Named, OperationDefinition, SettingDescriptor, StateDefinition } from "./definitions.ts"
 import { byId, problem, sorted, sortProblems } from "./problems.ts"
 import type { ProblemCode } from "./problems.ts"
 import { requiresOf } from "./requires.ts"
@@ -30,31 +32,6 @@ export type DescribeResult =
   | { readonly ok: true; readonly manifest: Manifest }
   | { readonly ok: false; readonly problems: readonly Problem[] }
 
-interface Named extends Described { readonly id: string; readonly renamedFrom?: readonly string[] }
-interface PlaceDefinition extends Named { readonly kind: "place"; readonly place: string; readonly input: unknown }
-interface ItemDefinition extends Named { readonly kind: "item"; readonly on: string; readonly allow: readonly ("change" | "replace")[] }
-interface OperationDefinition extends Named {
-  readonly kind: "operation"; readonly input: unknown; readonly output: unknown; readonly allow: readonly OpAllow[]
-  readonly uses: readonly NeedUse[]; readonly of: readonly Described[]; readonly object?: "none" | readonly string[]
-  readonly readOnly?: true; readonly long?: true; readonly onWrapError?: "stop"
-  readonly raise?: { readonly effect?: "change" | "send" | "run"; readonly importance?: "important" }
-}
-interface EventDefinition extends Named { readonly kind: "event"; readonly data: unknown; readonly object?: ManifestObject }
-interface StateDefinition extends Named {
-  readonly kind: "state"; readonly key?: unknown; readonly value: unknown; readonly initial: Json
-  readonly keep: "always" | "session"; readonly for: "person" | "object" | "everyone"
-  readonly object?: ManifestObject; readonly allow: readonly "read"[]
-}
-type Definition = PlaceDefinition | ItemDefinition | OperationDefinition | EventDefinition | StateDefinition
-/** What a need points to: a capability, an operation, a readable state or the settings of the plugin. */
-interface Needed extends Named {
-  readonly input?: unknown; readonly output?: unknown; readonly effect?: EffectKind
-  readonly key?: unknown; readonly value?: unknown; readonly object?: unknown; readonly only?: { readonly required?: true }
-}
-interface SettingDescriptor extends Described {
-  readonly name: string; readonly title: string; readonly for: "person" | "everyone"
-  readonly sendTo?: readonly (string | { readonly setting: string })[]; readonly schema?: unknown; readonly default?: Json
-}
 interface Scope {
   readonly input: DescribeInput
   readonly definitions: ReadonlyMap<string, Definition>
@@ -63,8 +40,6 @@ interface Scope {
 /** One need as written: the limit, and the object that was needed. */
 interface Use { readonly use: NeedUse; readonly source: Described; readonly contribution?: string }
 
-const definitionKinds: readonly string[] = ["place", "item", "operation", "event", "state"]
-const isDefinition = (value: unknown): value is Definition => isDescribed(value) && definitionKinds.includes(value.kind)
 const isOwn = (scope: Scope, id: string): boolean => id.startsWith(`${scope.input.plugin.id}/`)
 
 const collect = (input: DescribeInput, report: Scope["report"]): Scope => {
@@ -103,6 +78,16 @@ const checkUse = (scope: Scope, at: string, { use, source }: Use): void => {
   }
 }
 
+const touchesObject = ({ kind, object }: Needed): boolean =>
+  (kind === "capability" && object !== undefined) || (kind === "operation" && Array.isArray(object))
+
+/** Code that answers without a person choosing has to say which object it touches. */
+const checkObject = (scope: Scope, at: string, { use, source }: Use): void => {
+  if (touchesObject(source as Needed) && use.on === undefined) {
+    scope.report("need-without-object", at, `"${use.id}" touches an object and does not say which`)
+  }
+}
+
 const checkAction = (scope: Scope, at: string, { action, refs }: DescribedContribution): void => {
   const target = refs.at(0)
   // Everybody may add to a place and observe an event; the other actions need the word of the owner.
@@ -121,7 +106,10 @@ const checkName = (scope: Scope, at: string, { action, refs }: DescribedContribu
 }
 
 const sortedUses = (uses: readonly NeedUse[]): readonly NeedUse[] => {
-  const key = (use: NeedUse): string => JSON.stringify(use)
+  const key = (use: NeedUse): string => {
+    const data: Json = JSON.parse(JSON.stringify(use))
+    return canonicalJson(data)
+  }
   return byId(uses.toSorted((left, right) => (key(left) < key(right) ? -1 : 1)))
 }
 
@@ -153,7 +141,11 @@ const contributionOf = (scope: Scope, described: DescribedContribution): Manifes
   const { name, action, target, fields, uses, refs, load, views, input } = described
   const id = `${scope.input.plugin.id}/${name}`
   for (const referred of refs) checkReferred(scope, id, referred)
-  for (const use of sourced(uses, id)) checkUse(scope, id, use)
+  const answers = refs.at(0)?.kind === "operation" && (action === "handle" || action === "replace")
+  for (const use of sourced(uses, id)) {
+    checkUse(scope, id, use)
+    if (answers) checkObject(scope, id, use)
+  }
   checkAction(scope, id, described)
   checkName(scope, id, described)
   return {
@@ -173,9 +165,7 @@ const innerUses = (scope: Scope): readonly Use[] => listed(scope, "operation").f
   uses.map((use, index) => {
     const source = of.at(index) as Needed
     checkUse(scope, id, { use, source })
-    if (source.kind === "capability" && source.object !== undefined && use.on === undefined) {
-      scope.report("need-without-object", id, `"${use.id}" touches an object and does not say which`)
-    }
+    checkObject(scope, id, { use, source })
     return { use, source }
   }))
 
@@ -193,7 +183,11 @@ const needsOf = (scope: Scope, uses: readonly Use[]): readonly ManifestNeed[] =>
     const first = same.at(0)
     if (first === undefined) return []
     const optional = same.every(({ use }) => use.optional === true)
-    return [{ id, contract: contractOf(scope, first.source), ...(optional ? { optional: true as const } : {}) }]
+    const contract = contractOf(scope, first.source)
+    if (same.some(({ source }) => contractOf(scope, source) !== contract)) {
+      scope.report("duplicate-id", id, `two needed contracts have the ID "${id}"`)
+    }
+    return [{ id, contract, ...(optional ? { optional: true as const } : {}) }]
   })
 }
 

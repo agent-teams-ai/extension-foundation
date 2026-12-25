@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Type } from "typebox"
 import {
-  defineCapability, defineNeeds, definePlugin, definePoint, defineSettings, defineState, secret, setting, spot, tab,
+  defineCapability, defineNeeds, defineObject, definePlugin, definePoint, defineReadableState, defineSettings, defineState, secret, setting, spot, tab,
 } from "../../../src/features/contract/index.ts"
 import { inputFor, manifestOf, problemsOf } from "./support.ts"
 
@@ -67,4 +67,20 @@ test("a spot is a place of its own kind", () => {
   const manifest = manifestOf(inputFor(definePlugin({ id: "a/b", contributes: [mark] }), [title]))
   assert.equal(manifest.opens.places[0]?.kind, "spot")
   assert.deepEqual(manifest.contributes[0]?.fields, { at: "after" })
+})
+
+test("the order of .on() and .with() does not change the manifest", () => {
+  const object = defineObject("app/note").from({ id: "id" })
+  const read = defineCapability("app/notes.read", { input: Type.Object({ id: Type.String() }), output: Type.Null(), effect: "read", object })
+  const manifest = (boundFirst: boolean) => {
+    const use = (id: string, why: string) => (boundFirst ? read.on({ id }).with({ why }) : read.with({ why }).on({ id }))
+    const page = place.add("page", { title: "Page", uses: defineNeeds(use("one", "b"), use("two", "a")), view })
+    return manifestOf(inputFor(definePlugin({ id: "a/b", contributes: [page] }), [place]))
+  }
+  assert.deepStrictEqual(manifest(false), manifest(true))
+})
+
+test("a readable state is not a state of the plugin, whatever its ID", () => {
+  const readable = defineReadableState("a/b/count", { value: Type.Integer() })
+  assert.deepEqual(manifestOf(inputFor(definePlugin({ id: "a/b", contributes: [] }), [readable])).state, [])
 })

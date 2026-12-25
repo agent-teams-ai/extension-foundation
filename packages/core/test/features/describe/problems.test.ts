@@ -106,3 +106,37 @@ test("a contribution named like a definition of the plugin, except the add of th
   assertOnly(problems([place.add("overview", { title: "Page", view })], [place, item]), "duplicate-id", "a/b/overview")
   assertOnly(problems([item.change("overview", { title: "Own" })], [place, item]), "duplicate-id", "a/b/overview")
 })
+
+const note = defineObject("app/note").from({ id: "id" })
+const readNote = defineCapability("app/notes.read", { input: Type.Object({ id: Type.String() }), output, effect: "read", object: note })
+const open = defineOperation("a/b/open", { input: Type.Object({ id: Type.String() }), output, allow: ["replace"] })
+
+test("the code that answers an operation says which object its need touches", () => {
+  for (const [make, at] of [[open.handle, "a/b/main"], [open.replace, "a/b/main"]] as const) {
+    assertOnly(problems([make("main", { uses: defineNeeds(readNote), run: load })], [open]), "need-without-object", at)
+    assert.deepEqual(problems([make("main", { uses: defineNeeds(readNote.on("every")), run: load })], [open]), [])
+  }
+  // A view waits for the choice of the person, so it may leave the object open.
+  assert.deepEqual(problems([place.add("page", { title: "Page", uses: defineNeeds(readNote), view })], [place]), [])
+})
+
+test("an inner operation that touches an object has on", () => {
+  const theirs = defineOperation("c/d/save", { input: Type.Object({ id: Type.String() }), output, object: "id" })
+  const free = defineOperation("c/d/list", { input: empty, output, object: "none" })
+  const installed = [{ plugin: "c/d", version: "1.0.0" }]
+  // @ts-expect-error the types ask for `.on(...)` as well
+  const outer = defineOperation("a/b/outer", { input: empty, output, uses: [theirs] })
+  assertOnly(problems([], [outer], { installed }), "need-without-object", "a/b/outer")
+  const bound = defineOperation("a/b/bound", { input: empty, output, uses: [theirs.on("every"), free] })
+  assert.deepEqual(problems([], [bound], { installed }), [])
+})
+
+test("one capability ID stands for one contract", () => {
+  const first = defineCapability("app/notes.list", { input: empty, output, effect: "read" })
+  const second = defineCapability("app/notes.list", { input: empty, output, effect: "change" })
+  const contributes = [
+    place.add("one", { title: "One", uses: defineNeeds(first), view }),
+    place.add("two", { title: "Two", uses: defineNeeds(second), view }),
+  ]
+  assertOnly(problems(contributes, [place]), "duplicate-id", "app/notes.list")
+})
