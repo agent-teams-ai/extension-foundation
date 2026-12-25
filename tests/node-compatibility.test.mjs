@@ -442,6 +442,13 @@ async function runPnpm(cwd, args) {
   });
 }
 
+// Temporary policy fixtures have none of the patched packages, so pnpm would reject the
+// repository patch list as missing and unused before it reaches the policy under test.
+async function policyWorkspace() {
+  const text = await readFile(join(repositoryRoot, "pnpm-workspace.yaml"), "utf8");
+  return text.replace(/^patchedDependencies:\n(?: .*\n)+/mu, "");
+}
+
 test("runtime policy defaults to Node 26", async () => {
   const [defaultVersion, manifestText] = await Promise.all([
     readFile(join(repositoryRoot, ".node-version"), "utf8"),
@@ -460,7 +467,7 @@ test("pinned pnpm strictly installs the runtime policy under the executing Node 
   assert.ok([24, 26].includes(Number(process.versions.node.split(".")[0])));
   await writeFile(
     join(root, "pnpm-workspace.yaml"),
-    await readFile(join(repositoryRoot, "pnpm-workspace.yaml")),
+    await policyWorkspace(),
   );
   await writeFile(
     join(root, "package.json"),
@@ -492,7 +499,7 @@ test("pinned pnpm rejects Node 25 and 27 and versions below each supported minim
   const manifest = JSON.parse(await readFile(join(repositoryRoot, "package.json"), "utf8"));
   await writeFile(
     join(root, "pnpm-workspace.yaml"),
-    await readFile(join(repositoryRoot, "pnpm-workspace.yaml")),
+    await policyWorkspace(),
   );
   await writeFile(
     join(root, "package.json"),
@@ -536,7 +543,7 @@ test("pnpm 11 workspace engine policy rejects an incompatible local dependency",
   await mkdir(dependencyRoot);
   await writeFile(
     join(root, "pnpm-workspace.yaml"),
-    await readFile(join(repositoryRoot, "pnpm-workspace.yaml")),
+    await policyWorkspace(),
   );
   await writeFile(
     join(root, "package.json"),
@@ -572,7 +579,7 @@ test("pnpm 11 workspace peer policy rejects an incompatible local dependency", a
   await mkdir(join(root, "consumer"));
   await writeFile(
     join(root, "pnpm-workspace.yaml"),
-    await readFile(join(repositoryRoot, "pnpm-workspace.yaml")),
+    await policyWorkspace(),
   );
   await writeFile(
     join(root, "package.json"),
@@ -614,7 +621,7 @@ test("strict frozen install is followed by rejecting locked peer graph validatio
   await mkdir(consumerRoot);
   await writeFile(
     join(root, "pnpm-workspace.yaml"),
-    await readFile(join(repositoryRoot, "pnpm-workspace.yaml")),
+    await policyWorkspace(),
   );
   await writeFile(
     join(hostRoot, "package.json"),
