@@ -34,8 +34,8 @@ export type At = "before" | "after" | "around" | "instead"
 /** A point next to an element of the application, which lists the ways a plugin may stand there. */
 export interface SpotKind extends Kind<{ at: At }> { readonly spot: true }
 export const spot: SpotKind = Object.freeze({ name: "spot", spot: true })
-type PointId = `${string}/${string}/${string}`
-interface PointOptions { readonly renamedFrom?: readonly PointId[] }
+export type PointId = `${string}/${string}/${string}`
+export interface PointOptions { readonly renamedFrom?: readonly PointId[] }
 export function definePoint<I extends TSchema, const A extends At>(id: PointId, o: PointOptions & { kind: SpotKind; input: I; at: readonly A[] }): Place<Static<I>, { at: A }>
 export function definePoint<F, I extends TSchema>(id: PointId, o: PointOptions & { kind: Kind<F> & { readonly spot?: never }; input: I; at?: never }): Place<Static<I>, F>
 export function definePoint(id: PointId, { kind, input, at, renamedFrom }: PointOptions & { kind: Kind<unknown>; input: TSchema; at?: readonly At[] }): unknown {

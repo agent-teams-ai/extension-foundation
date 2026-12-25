@@ -14,7 +14,7 @@ export type Target = string | { setting: string }
 export type OnField<Obj extends string, R> = [Obj] extends [never] ? (bind: "every") => R : (bind: Record<Obj, Target> | "every") => R
 /** A limit of the owner's schema, where every text may instead come from a setting of the user. */
 export type Limit<T> = T extends string ? T | { readonly setting: string } : T extends readonly (infer E)[] ? readonly Limit<E>[] : T extends object ? { readonly [K in keyof T]: Limit<T[K]> } : T
-interface Refinements<P extends string, N extends string, I, O, Obj extends string, L, Open extends boolean, B extends boolean> {
+export interface Refinements<P extends string, N extends string, I, O, Obj extends string, L, Open extends boolean, B extends boolean> {
   readonly object?: Obj
   with(o: UseOptions & { readonly only: Limit<L> }): Cap<P, N, I, O, Obj, L, false, B>
   with(o: UseOptions & { readonly only?: never }): Cap<P, N, I, O, Obj, L, Open, B>
@@ -42,7 +42,7 @@ export const defineObject: (type: `${string}/${string}`) => { from<const Id exte
 export type Row<T> = T extends { readonly items: readonly (infer R)[] } ? R : T extends { readonly visible: readonly (infer R)[] } ? R : T
 export type Field<T> = keyof T & string
 export type PartOf<Id, K extends "p" | "n"> = Id extends `${string}/${infer P}.${infer N}` ? (K extends "p" ? P : N) : never
-type LimitOf<S extends TSchema> = [S] extends [never] ? never : Static<S>
+export type LimitOf<S extends TSchema> = [S] extends [never] ? never : Static<S>
 export const defineCapability: <const Id extends `${string}/${string}.${string}`, I extends TSchema, O extends TSchema, const Obj extends Field<Static<I>> = never, const Rev extends Field<Static<I>> = never, S extends TSchema = never, const R extends boolean = false>(id: Id, o: { input: I; output: O; effect: "read" | "change" | "send" | "run"; object?: ObjectRef<Obj, Rev>; returns?: ObjectRef<NoInfer<Field<Row<Static<O>>>>, NoInfer<Field<Row<Static<O>>>>>; only?: { schema: S; required?: R }; renamedFrom?: readonly `${string}/${string}.${string}`[] }) => Cap<PartOf<Id, "p">, PartOf<Id, "n">, Static<I>, Static<O>, Obj, LimitOf<S>, R> = (id, { input, output, effect, object, returns, only, renamedFrom }) => {
   const [point = "", name = ""] = id.slice(id.lastIndexOf("/") + 1).split(".")
   return capability({

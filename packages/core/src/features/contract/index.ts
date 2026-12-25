@@ -1,12 +1,12 @@
 export { defineObject, defineCapability, listed, notify, defineNeeds } from "./capabilities.ts";
-export type { Ready, Unlimited, Cap, Bound, Limit, ObjectRef, Listed, Platform, Needs } from "./capabilities.ts";
+export type { Ready, Unlimited, Cap, Bound, Limit, LimitOf, Refinements, ObjectRef, Listed, Platform, Needs } from "./capabilities.ts";
 export { defineState, defineReadableState } from "./state.ts";
 export type { State, ReadableState } from "./state.ts";
 export { secret, setting, defineSettings } from "./settings.ts";
 export type { Secret, SettingValue, Settings, SecretHeader } from "./settings.ts";
 export type { MinimalSignal, Signal, PageElement, PageRoot, Ui, Prepared, Ctx } from "./context.ts";
 export { tab, menuAction, spot, definePoint, defineItem } from "./places.ts";
-export type { Place, Item, Kind, Link, At, SpotKind, Styles, ViewEntry, Views } from "./places.ts";
+export type { Place, Item, Kind, Link, At, PointId, PointOptions, SpotKind, Styles, ViewEntry, Views } from "./places.ts";
 export { defineOperation } from "./operations.ts";
 export type { Verdict, BoundOp, Operation, In, Out, Next, Done } from "./operations.ts";
 export { defineEvent } from "./events.ts";
