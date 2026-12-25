@@ -31,3 +31,5 @@ export type {
 export { canonicalJson, manifestSchema, schemaWords } from "./features/manifest/index.ts";
 export { describePlugin } from "./features/describe/index.ts";
 export type { BuiltFile, BuiltView, DescribeInput, DescribeResult, Installed } from "./features/describe/index.ts";
+export type { Change, ManifestReading } from "./features/manifest/index.ts";
+export { compareSchemas, isPluginId, isSegment, readManifest } from "./features/manifest/index.ts";

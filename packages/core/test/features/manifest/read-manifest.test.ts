@@ -1,0 +1,169 @@
+/// <reference types="node" />
+import assert from "node:assert/strict"
+import test from "node:test"
+import { isPluginId, isSegment, readManifest } from "../../../src/features/manifest/index.ts"
+
+const encode = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value))
+const many = <T>(count: number, item: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => item(index))
+const digest = `sha256:${"0".repeat(64)}`
+
+const manifest = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+  format: 1, id: "a/p", version: "1.0.0", title: "P", builtWith: "0.2.0", contributes: [], needs: [],
+  opens: { places: [], items: [], operations: [], events: [] }, requires: [], state: [], settings: [],
+  environment: [], files: [], ...over,
+})
+const opens = (over: Record<string, unknown>) => ({ places: [], items: [], operations: [], events: [], ...over })
+const contribution = (name: string, over: Record<string, unknown> = {}) =>
+  ({ id: `a/p/${name}`, action: "add", target: "app/x/y", fields: {}, uses: [], ...over })
+const operation = (id: string, over: Record<string, unknown> = {}) =>
+  ({ id, input: {}, output: {}, allow: [], uses: [], ...over })
+const place = (id: string, input: unknown = {}) => ({ id, kind: "tab", input })
+const state = (id: string, over: Record<string, unknown> = {}) =>
+  ({ id, value: {}, initial: 0, keep: "always", for: "person", allow: [], ...over })
+const file = (path: string) => ({ path, digest, size: 1, purpose: "asset" })
+const setting = (name: string) => ({ kind: "secret", name, title: "T", sendTo: [], for: "person" })
+
+const codes = (document: Record<string, unknown> | Uint8Array): string[] => {
+  const result = readManifest(document instanceof Uint8Array ? document : encode(document))
+  if (result.ok) return []
+  for (const problem of result.problems) assert.ok(problem.fix.length > 0, problem.code)
+  return [...new Set(result.problems.map((problem) => problem.code))]
+}
+const passes = (document: Record<string, unknown> | Uint8Array): void => assert.deepEqual(codes(document), [])
+const refuses = (document: Record<string, unknown> | Uint8Array, code: string): void =>
+  assert.deepEqual(codes(document), [code])
+
+test("a minimal manifest is read", () => {
+  const result = readManifest(encode(manifest()))
+  assert.ok(result.ok)
+  assert.equal(result.manifest.id, "a/p")
+  assert.deepEqual(result.ignored, [])
+})
+
+const sized = (bytes: number): Uint8Array => {
+  const empty = encode(manifest({ pad: "" })).length
+  return encode(manifest({ pad: "x".repeat(bytes - empty) }))
+}
+const nested = (levels: number): unknown => (levels === 0 ? 1 : [nested(levels - 1)])
+const inPlace = (schema: unknown) => manifest({ opens: opens({ places: [place("a/p/tabs", schema)] }) })
+const schemaOfBytes = (bytes: number) => ({ description: "x".repeat(bytes - JSON.stringify({ description: "" }).length) })
+const schemaOfDepth = (depth: number): Record<string, unknown> => (depth === 1 ? {} : { items: schemaOfDepth(depth - 1) })
+const schemaOfNodes = (nodes: number) => ({ properties: Object.fromEntries(many(nodes - 1, (i) => [`p${i}`, {}])) })
+const longId = (length: number) => `a/p/${"n".repeat(length - 4)}`
+
+const limits: readonly [string, number, (value: number) => Record<string, unknown> | Uint8Array, string][] = [
+  ["manifest bytes", 256 * 1024, sized, "too-large"],
+  ["document nesting", 32, (n) => manifest({ pad: nested(n - 1) }), "too-deep"],
+  ["schema bytes", 32 * 1024, (n) => inPlace(schemaOfBytes(n)), "limit-exceeded"],
+  ["schema nesting", 16, (n) => inPlace(schemaOfDepth(n)), "limit-exceeded"],
+  ["schema nodes", 2000, (n) => inPlace(schemaOfNodes(n)), "limit-exceeded"],
+  ["contributes", 500, (n) => manifest({ contributes: many(n, (i) => contribution(`c${i}`)) }), "limit-exceeded"],
+  ["opens", 500, (n) => manifest({ opens: opens({
+    places: many(n - 1, (i) => place(`a/p/p${i}`)), events: [{ id: "a/p/e", data: {} }],
+  }) }), "limit-exceeded"],
+  ["needs", 200, (n) => manifest({ needs: many(n, (i) => ({ id: `app/x.n${i}`, contract: digest })) }), "limit-exceeded"],
+  ["state", 200, (n) => manifest({ state: many(n, (i) => state(`a/p/s${i}`)) }), "limit-exceeded"],
+  ["settings", 50, (n) => manifest({ settings: many(n, (i) => setting(`s${i}`)) }), "limit-exceeded"],
+  ["files", 2000, (n) => manifest({ files: many(n, (i) => file(`f/${i}`)) }), "limit-exceeded"],
+  ["renamedFrom", 8, (n) => manifest({ opens: opens({ places: [
+    { ...place("a/p/tabs"), renamedFrom: many(n, (i) => `a/p/old${i}`) },
+  ] }) }), "limit-exceeded"],
+  ["ID length", 200, (n) => manifest({ contributes: [contribution("c", { id: longId(n) })] }), "limit-exceeded"],
+  ["title length", 200, (n) => manifest({ title: "t".repeat(n) }), "limit-exceeded"],
+  ["why length", 500, (n) => manifest({ contributes: [
+    contribution("c", { uses: [{ id: "app/x.y", why: "w".repeat(n) }] }),
+  ] }), "limit-exceeded"],
+]
+
+for (const [name, limit, build, code] of limits) {
+  test(`limit of ${name}`, () => {
+    passes(build(limit))
+    refuses(build(limit + 1), code)
+  })
+}
+
+const refusals: readonly [string, Record<string, unknown> | Uint8Array, string][] = [
+  ["encoding", new Uint8Array([0x7b, 0xff, 0x7d]), "bad-encoding"],
+  ["JSON", new TextEncoder().encode("{"), "bad-json"],
+  ["depth before schemas", manifest({ opens: opens({ places: [place("a/p/tabs", { pad: nested(40) })] }) }), "too-deep"],
+  ["format", manifest({ format: 2 }), "unsupported-format"],
+  ["critical", manifest({ critical: ["sandbox"] }), "critical-field"],
+  ["shape", manifest({ title: 1 }), "bad-shape"],
+  ["not an object", new TextEncoder().encode("[]"), "bad-shape"],
+  ["schema keyword", inPlace({ type: "string", pattern: "a" }), "schema-not-allowed"],
+  ["nested schema keyword", inPlace({ properties: { a: { $ref: "x" } } }), "schema-not-allowed"],
+  ["schema that is no object", inPlace(5), "schema-not-allowed"],
+  ["own ID outside the namespace", manifest({ contributes: [contribution("c", { id: "b/q/c" })] }), "foreign-name"],
+  ["renamedFrom of another plugin", manifest({ state: [state("a/p/s", { renamedFrom: ["b/q/s"] })] }), "foreign-name"],
+  ["duplicate contribution", manifest({ contributes: [contribution("c"), contribution("c")] }), "duplicate-id"],
+  ["duplicate state", manifest({ state: [state("a/p/s"), state("a/p/s")] }), "duplicate-id"],
+  ["contribution named as an operation", manifest({
+    contributes: [contribution("c")], opens: opens({ operations: [operation("a/p/c")] }),
+  }), "duplicate-id"],
+  ["unknown file", manifest({ contributes: [contribution("c", { file: "logic/c.js" })] }), "unknown-file"],
+  ["unknown view file", manifest({ contributes: [
+    contribution("c", { views: [{ web: "v.js", styles: "shared", html: false }] }),
+  ] }), "unknown-file"],
+  ["reserved name", new TextEncoder().encode(JSON.stringify(manifest()).replace('"format":1', '"format":1,"__proto__":{}')), "reserved-name"],
+  ["reserved schema property", inPlace({ properties: { constructor: {} } }), "reserved-name"],
+]
+
+for (const [name, document, code] of refusals) {
+  test(`refuses a manifest: ${name}`, () => refuses(document, code))
+}
+
+test("a contribution may share the ID of the item it adds", () => {
+  const items = [{ id: "a/p/main", place: "a/p/tabs", allow: [] }]
+  const own = opens({ items, places: [place("a/p/tabs")] })
+  passes(manifest({ opens: own, contributes: [contribution("main", { target: "a/p/tabs" })] }))
+  refuses(manifest({ opens: own, contributes: [contribution("main", { action: "change", target: "a/p/tabs" })] }), "duplicate-id")
+})
+
+test("every problem of the failing group is reported", () => {
+  const result = readManifest(encode(manifest({ contributes: [
+    contribution("x", { id: "b/q/x" }), contribution("y", { id: "b/q/y" }),
+  ] })))
+  assert.ok(!result.ok)
+  assert.deepEqual(result.problems.map((problem) => problem.at), ["/contributes/0/id", "/contributes/1/id"])
+})
+
+test("an unknown field is ignored and reported, inside uses it refuses", () => {
+  const result = readManifest(encode(manifest({
+    extra: 1, contributes: [contribution("c", { "a/b~c": 1 })],
+  })))
+  assert.ok(result.ok)
+  assert.deepEqual(result.ignored, ["/contributes/0/a~1b~0c", "/extra"])
+  refuses(manifest({ contributes: [contribution("c", { uses: [{ id: "app/x.y", limit: 1 }] })] }), "bad-shape")
+})
+
+const formed: readonly [string, string][] = [
+  ["host/x", "reserved-name"], ["acme", "bad-shape"], ["acme/a/b", "bad-shape"], ["Acme/x", "bad-shape"],
+  ["acme/x_y", "bad-shape"], ["acme/-x", "bad-shape"],
+]
+for (const [id, code] of formed) {
+  test(`refuses the plugin ID ${id}`, () => {
+    assert.equal(isPluginId(id), false)
+    refuses(manifest({ id }), code)
+  })
+}
+
+const own: readonly [string, string][] = [
+  ["acme/x/a/b", "bad-shape"], ["acme/x/", "bad-shape"], ["acme/xy/a", "foreign-name"],
+]
+for (const [id, code] of own) {
+  test(`refuses the own ID ${id}`, () => {
+    refuses(manifest({ id: "acme/x", contributes: [contribution("c", { id })] }), code)
+    refuses(manifest({ id: "acme/x", state: [state("acme/x/s", { renamedFrom: [id] })] }), code)
+  })
+}
+
+test("a plugin ID has two segments", () => {
+  assert.ok(isPluginId("acme/x-2"))
+  assert.ok(isSegment("x-2"))
+  assert.equal(isSegment("x-"), false)
+})
+
+test("an unknown key in a setting or in the object of a state is refused", () => {
+  refuses(manifest({ settings: [{ ...setting("s"), limit: 1 }] }), "bad-shape")
+  refuses(manifest({ state: [state("a/p/s", { object: { id: ["a"], limit: 1 } })] }), "bad-shape")
+})

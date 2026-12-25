@@ -1,0 +1,225 @@
+import { Value } from "typebox/value"
+import { isRecord, manifestLimits, pointer, problem, schemaProblems, sizeProblems, namedLists, tooDeep } from "./limits.ts"
+import { isPluginId, isSegment } from "./ids.ts"
+import { manifestSchema } from "./schema.ts"
+import type { Manifest, Problem } from "./types.ts"
+
+// A web standard of every runtime, declared here: this package compiles without page or Node types.
+declare const TextDecoder: new (label: "utf-8", options: { fatal: true }) => { decode(bytes: Uint8Array): string }
+
+export type ManifestReading =
+  | { readonly ok: true; readonly manifest: Manifest; readonly ignored: readonly string[] }
+  | { readonly ok: false; readonly problems: readonly Problem[] }
+
+const refused = (...problems: readonly Problem[]): ManifestReading => ({ ok: false, problems })
+const rebuild = "build the plugin again with the kit"
+
+const isManifest = (value: unknown): value is Manifest => Value.Check(manifestSchema, value)
+
+const reservedNames = new Set(["__proto__", "constructor", "prototype"])
+
+function reserved(value: unknown, at: string): Problem[] {
+  if (typeof value !== "object" || value === null) {
+    return []
+  }
+  return Object.entries(value).flatMap(([key, child]) => {
+    const here = pointer(at, key)
+    const own = !Array.isArray(value) && reservedNames.has(key)
+    return [
+      ...(own ? [problem("reserved-name", here, `"${key}" is a reserved name`, "rename this property")] : []),
+      ...reserved(child, here),
+    ]
+  })
+}
+
+/** JSON Pointers of the fields the schema does not know. Closed objects have failed the check before. */
+function unknownFields(schema: unknown, value: unknown, at: string): string[] {
+  if (!isRecord(schema)) {
+    return []
+  }
+  if (Array.isArray(schema.anyOf)) {
+    const branch: unknown = schema.anyOf.find((entry) => isRecord(entry) && Value.Check(entry, value))
+    return unknownFields(branch, value, at)
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((entry, index) => unknownFields(schema.items, entry, pointer(at, index)))
+  }
+  const { properties, patternProperties } = schema
+  if (!isRecord(value)) {
+    return []
+  }
+  if (isRecord(patternProperties)) {
+    const [entrySchema] = Object.values(patternProperties)
+    return Object.entries(value).flatMap(([key, entry]) => unknownFields(entrySchema, entry, pointer(at, key)))
+  }
+  if (!isRecord(properties)) {
+    return []
+  }
+  const known = new Map(Object.entries(properties))
+  return Object.entries(value).flatMap(([key, entry]) => known.has(key)
+    ? unknownFields(known.get(key), entry, pointer(at, key))
+    : [pointer(at, key)])
+}
+
+function schemas(manifest: Manifest): Problem[] {
+  const { places, operations, events } = manifest.opens
+  return [
+    ...places.flatMap((place, i) => schemaProblems(place.input, `/opens/places/${i}/input`)),
+    ...operations.flatMap((operation, i) => [
+      ...schemaProblems(operation.input, `/opens/operations/${i}/input`),
+      ...schemaProblems(operation.output, `/opens/operations/${i}/output`),
+    ]),
+    ...events.flatMap((event, i) => schemaProblems(event.data, `/opens/events/${i}/data`)),
+    ...manifest.state.flatMap((state, i) => [
+      ...(state.key === undefined ? [] : schemaProblems(state.key, `/state/${i}/key`)),
+      ...schemaProblems(state.value, `/state/${i}/value`),
+    ]),
+    ...manifest.settings.flatMap((setting, i) =>
+      setting.kind === "value" ? schemaProblems(setting.schema, `/settings/${i}/schema`) : []),
+  ]
+}
+
+const misshaped = (at: string, name: string, form: string): Problem =>
+  problem("bad-shape", at, `"${name}" is not of the form ${form}`, "use lower case letters, digits and single hyphens")
+
+function pluginId(id: string): Problem[] {
+  if (isPluginId(id)) {
+    return []
+  }
+  return id.split("/").at(0) === "host"
+    ? [problem("reserved-name", "/id", "the namespace host belongs to the platform", "choose another owner")]
+    : [misshaped("/id", id, "<owner>/<name>")]
+}
+
+function namespaces(manifest: Manifest): Problem[] {
+  const whole = pluginId(manifest.id)
+  if (whole.length > 0) {
+    return whole
+  }
+  const own = `${manifest.id}/`
+  const foreign = (at: string, name: string): Problem[] => {
+    if (!name.startsWith(own)) {
+      return [problem("foreign-name", at, `"${name}" is outside ${own}`, `start the name with ${own}`)]
+    }
+    return isSegment(name.slice(own.length)) ? [] : [misshaped(at, name, `${own}<name>`)]
+  }
+  return [
+    ...manifest.contributes.flatMap((entry, i) => foreign(`/contributes/${i}/id`, entry.id)),
+    ...namedLists(manifest).flatMap(({ at, entries }) => entries.flatMap((entry, i) => [
+      ...foreign(`${at}/${i}/id`, entry.id),
+      ...(entry.renamedFrom ?? []).flatMap((name, j) => foreign(`${at}/${i}/renamedFrom/${j}`, name)),
+    ])),
+  ]
+}
+
+const duplicate = (at: string, name: string): Problem =>
+  problem("duplicate-id", at, `"${name}" is used twice`, "give each of them its own name")
+
+const repeated = (at: string, entries: readonly { readonly id: string }[]): Problem[] => {
+  const seen = new Set<string>()
+  return entries.flatMap((entry, i) => {
+    if (seen.has(entry.id)) {
+      return [duplicate(`${at}/${i}/id`, entry.id)]
+    }
+    seen.add(entry.id)
+    return []
+  })
+}
+
+function duplicates(manifest: Manifest): Problem[] {
+  const { places, items, operations, events } = manifest.opens
+  const taken = new Set([places, operations, events, manifest.state].flatMap((list) => list.map((entry) => entry.id)))
+  // The `add` made from an own item carries the ID of that item on purpose.
+  const clashes = manifest.contributes.flatMap((entry, i) => {
+    const item = items.find((candidate) => candidate.id === entry.id)
+    const fromItem = item === undefined || (entry.action === "add" && entry.target === item.place)
+    return taken.has(entry.id) || !fromItem ? [duplicate(`/contributes/${i}/id`, entry.id)] : []
+  })
+  return [
+    ...repeated("/contributes", manifest.contributes),
+    ...namedLists(manifest).flatMap(({ at, entries }) => repeated(at, entries)),
+    ...clashes,
+  ]
+}
+
+function files(manifest: Manifest): Problem[] {
+  const paths = new Set(manifest.files.map((file) => file.path))
+  const unknown = (at: string, path: string | undefined): Problem[] => path === undefined || paths.has(path) ? [] :
+    [problem("unknown-file", at, `"${path}" is not in files`, rebuild)]
+  return manifest.contributes.flatMap((entry, i) => [
+    ...unknown(`/contributes/${i}/file`, entry.file),
+    ...(entry.views ?? []).flatMap((view, j) => [
+      ...unknown(`/contributes/${i}/views/${j}/web`, view.web),
+      ...unknown(`/contributes/${i}/views/${j}/shared`, view.shared),
+      ...unknown(`/contributes/${i}/views/${j}/style`, view.style),
+    ]),
+  ])
+}
+
+function decode(bytes: Uint8Array): { readonly document: unknown } | Problem {
+  if (bytes.byteLength > manifestLimits.bytes) {
+    return problem("too-large", "", `larger than ${manifestLimits.bytes} bytes`, "make the manifest smaller")
+  }
+  let text: string
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+  } catch {
+    return problem("bad-encoding", "", "not UTF-8", "save the manifest as UTF-8")
+  }
+  try {
+    const document: unknown = JSON.parse(text)
+    return { document }
+  } catch {
+    return problem("bad-json", "", "not JSON", rebuild)
+  }
+}
+
+/** The depth, the format and the critical names are judged before the shape. */
+function header(document: unknown): Problem[] {
+  if (tooDeep(document)) {
+    return [problem("too-deep", "", `nested deeper than ${manifestLimits.documentDepth}`, "flatten the manifest")]
+  }
+  if (!isRecord(document)) {
+    return [problem("bad-shape", "", "not an object", rebuild)]
+  }
+  if (document.format !== 1) {
+    return [problem("unsupported-format", "/format", "only format 1 is read", "build for format 1 or update the Host")]
+  }
+  // Format 1 defines no critical names.
+  return (Array.isArray(document.critical) ? document.critical : []).map((name, i) =>
+    problem("critical-field", `/critical/${i}`, `unknown critical field "${String(name)}"`, "update the Host"))
+}
+
+function judge(manifest: Manifest): Problem[] {
+  for (const group of [sizeProblems, schemas, namespaces, duplicates, files]) {
+    const problems = group(manifest)
+    if (problems.length > 0) {
+      return problems
+    }
+  }
+  return []
+}
+
+export function readManifest(bytes: Uint8Array): ManifestReading {
+  const decoded = decode(bytes)
+  if (!("document" in decoded)) {
+    return refused(decoded)
+  }
+  const { document } = decoded
+  const early = header(document)
+  if (early.length > 0) {
+    return refused(...early)
+  }
+  const names = reserved(document, "")
+  if (names.length > 0) {
+    return refused(...names)
+  }
+  if (!isManifest(document)) {
+    return refused(...Value.Errors(manifestSchema, document)
+      .map((error) => problem("bad-shape", error.instancePath, error.message, rebuild)))
+  }
+  const problems = judge(document)
+  return problems.length > 0
+    ? refused(...problems)
+    : { ok: true, manifest: document, ignored: unknownFields(manifestSchema, document, "").toSorted() }
+}
