@@ -27,8 +27,9 @@ const installation = Type.Object(
 )
 const choices = Type.Object(
   {
-    picked: Type.Record(Type.String(), text),
-    order: Type.Record(Type.String(), Type.Array(text)),
+    // Closed, else a key with a line break would not match the default key pattern and would pass unchecked.
+    picked: Type.Record(Type.String(), text, closed),
+    order: Type.Record(Type.String(), Type.Array(text), closed),
   },
   closed,
 )

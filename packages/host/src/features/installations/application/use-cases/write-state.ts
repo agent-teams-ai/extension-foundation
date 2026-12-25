@@ -30,7 +30,7 @@ const commit = (states: States, target: StateTarget, change: Change): Effect.Eff
         if (revision !== current.revision) {
           break
         }
-        const next = { revision: revision + 1, value, activity }
+        const next = Object.freeze({ revision: revision + 1, value, activity })
         states.memory.session.set(key, next)
         return next
       }
@@ -41,7 +41,7 @@ const commit = (states: States, target: StateTarget, change: Change): Effect.Eff
         expected: revision === 0 ? "absent" : revision,
       })
       if (written.saved) {
-        return { revision: written.revision, value, activity }
+        return Object.freeze({ revision: written.revision, value, activity })
       }
     }
     return yield* states.records.failures.revision(ref.state)

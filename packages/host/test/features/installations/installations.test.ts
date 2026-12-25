@@ -87,3 +87,14 @@ test("save and choices expect the revision that was read", async () => {
     }),
   )
 })
+
+test("choices with a key that the record pattern cannot match are not stored", async () => {
+  const storage = createMemoryStorage()
+  await withFeature(storage, ({ installations }) =>
+    Effect.gen(function* () {
+      const choices = { revision: 0, picked: { "a\nb": "x" }, order: {} }
+      assert.equal((yield* Effect.flip(installations.saveChoices("team", choices)))._tag, "StorageFailed")
+      assert.equal(yield* Effect.promise(() => storage.read("choices", "team/")), undefined)
+    }),
+  )
+})

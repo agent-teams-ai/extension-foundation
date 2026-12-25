@@ -19,7 +19,7 @@ export interface StateMemory {
   readonly cells: RcMap.RcMap<string, Cell>
   readonly live: Map<string, Cell>
   readonly session: Map<string, StateValue>
-  /** A manifest never changes, so it is parsed once for each digest. */
+  /** A manifest never changes, so it is parsed once for each area and digest. */
   readonly manifests: Map<string, Manifest>
 }
 

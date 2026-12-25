@@ -36,11 +36,12 @@ const manifestOf = (states: States, ref: StateRef): Effect.Effect<Manifest, Stor
     if (installation === undefined) {
       return yield* corrupt(states, ref)
     }
-    const known = memory.manifests.get(installation.digest)
+    const manifestKey = recordKey(ref.key.area, installation.digest)
+    const known = memory.manifests.get(manifestKey)
     if (known !== undefined) {
       return known
     }
-    const found = yield* readRecord(records, "manifest", recordKey(ref.key.area, installation.digest))
+    const found = yield* readRecord(records, "manifest", manifestKey)
     if (found === undefined) {
       return yield* records.failures.storage(new Error(`no manifest ${installation.digest}`))
     }
@@ -48,7 +49,7 @@ const manifestOf = (states: States, ref: StateRef): Effect.Effect<Manifest, Stor
     if (manifest === undefined) {
       return yield* corrupt(states, ref)
     }
-    memory.manifests.set(installation.digest, manifest)
+    memory.manifests.set(manifestKey, manifest)
     return manifest
   })
 
@@ -67,11 +68,8 @@ export const findState = (states: States, ref: StateRef): Effect.Effect<StateTar
     return { ref, declared, key: stateRecordKey(ref.key, ref.state, address) }
   })
 
-export const initialValue = (initial: Json): StateValue => ({
-  revision: 0,
-  value: jsonCopy(initial),
-  activity: undefined,
-})
+export const initialValue = (initial: Json): StateValue =>
+  Object.freeze({ revision: 0, value: jsonCopy(initial), activity: undefined })
 
 /** The value now: from memory for a session state, else from storage; no record means the initial value. */
 export const currentValue = (
@@ -89,10 +87,8 @@ export const currentValue = (
     const parsed = parseState(stored.value)
     return parsed === undefined
       ? Effect.fail(corrupt(states, ref))
-      : Effect.succeed({
-          revision: stored.revision,
-          value: parsed.value,
-          activity: parsed.activity,
-        })
+      : Effect.succeed(
+          Object.freeze({ revision: stored.revision, value: jsonCopy(parsed.value), activity: parsed.activity }),
+        )
   })
 }

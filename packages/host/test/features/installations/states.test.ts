@@ -158,3 +158,32 @@ test("removeAll deletes the records of the plugin and notifies watchers with the
     ),
   )
 })
+
+test("a value that was handed out cannot change what the module holds", async () => {
+  await run(createMemoryStorage(), (states) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const draft = ref("acme/notes/draft")
+        const watched = yield* states.watch(draft, () => {})
+        const written = yield* states.write(draft, { value: [["a"]], activity: "a" })
+        for (const value of [written.value, watched.read().value, (yield* states.read(draft)).value]) {
+          assert.ok(Array.isArray(value) && Object.isFrozen(value) && Object.isFrozen(value[0]))
+        }
+        assert.ok(Object.isFrozen(watched.read()))
+      }),
+    ),
+  )
+})
+
+test("equal digests in two areas keep their own manifests", async () => {
+  await withFeature(createMemoryStorage(), ({ installations, states }) =>
+    Effect.gen(function* () {
+      const other = { ...manifest, state: manifest.state.map((state) => ({ ...state, initial: 7 })) }
+      yield* Effect.orDie(installations.create(installation("acme/notes"), manifest))
+      yield* Effect.orDie(installations.create(installation("acme/notes", "other"), other))
+      assert.equal((yield* states.read(ref())).value, 0)
+      const inOther = { ...ref(), key: { area: "other", plugin: "acme/notes" } }
+      assert.equal((yield* states.read(inOther)).value, 7)
+    }),
+  )
+})

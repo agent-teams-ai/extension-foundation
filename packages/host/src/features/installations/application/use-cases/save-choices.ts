@@ -17,6 +17,9 @@ export function saveChoices(
   return Effect.gen(function* () {
     yield* readParsed(records, at, parseChoices)
     const value = jsonCopy({ picked, order })
+    if (parseChoices(value) === undefined) {
+      return yield* records.failures.storage(new Error(`invalid choices of ${area}`))
+    }
     const expected = revision === 0 ? "absent" : revision
     const written = yield* saveRecord(records, { ...at, value, expected })
     if (!written.saved) {
