@@ -192,8 +192,9 @@ Refusal codes: <added, removed or renamed codes, or "unchanged">.
    and each `architecture/package-admissions/*.json` evidence reference and
    source revision from those lines. Open the pull request; `package-admission`
    verifies the evidence online. If `main` changes a qualification source
-   input before the merge, the evidence is stale: take the newer generated
-   branch, push it under a new name and repeat steps 3 and 4.
+   input before the merge, the evidence is stale: close the old pull request,
+   take the newer generated branch, push it under a new name and repeat steps 3
+   and 4.
 5. After review and merge, `npm release` starts when both `CI` and
    `Package conformance` have succeeded for the main commit. It publishes absent
    versions under a candidate tag, verifies the registry bytes and a clean
