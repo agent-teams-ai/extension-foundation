@@ -230,3 +230,47 @@ test("12: release.json passes the manifest check of the shared publisher", async
     filter, join(base, "tested", "release.json")], cwd: fileURLToPath(root), timeoutMs: 30_000 });
   assert.equal(checked.exitCode, 0, checked.stderr);
 });
+
+const withPeer = (range: string): Faults => ({ manifest: (name, manifest) => name === "@extension-foundation/core"
+  ? { ...manifest, peerDependencies: { react: range } } : manifest });
+
+test("an exact or unexpected react peer is refused, the accepted range is packed", async context => {
+  const base = await temporary(context);
+  const fake = pathToFileURL(`${await repository(join(base, "work"))}/`);
+  for (const [index, range] of ["19.3.1", "^19.3.1", ">=19.0.0"].entries()) {
+    await archives(join(base, String(index)), join(base, `w${index}`), withPeer(range));
+    await assert.rejects(buildManifest(join(base, String(index)), source, fake), /peer/u);
+  }
+  await archives(join(base, "range"), join(base, "accepted"), withPeer(">=19.0.0 <20"));
+  assert.equal((await buildManifest(join(base, "range"), source, fake)).packages.length, 5);
+});
+
+test("an exact version of any other peer is refused", async context => {
+  const base = await temporary(context);
+  const fake = pathToFileURL(`${await repository(join(base, "work"))}/`);
+  await archives(join(base, "other"), join(base, "w"), { manifest: (_, manifest) => ({ ...manifest, peerDependencies: { typebox: "1.4.12" } }) });
+  await assert.rejects(buildManifest(join(base, "other"), source, fake), /peer/u);
+});
+
+test("packages that do not share one version publish and record nothing", async context => {
+  const base = await temporary(context);
+  const fake = await repository(join(base, "work"));
+  const manifestPath = join(fake, "packages", "catalog", "package.json");
+  const catalog = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
+  await writeFile(manifestPath, JSON.stringify({ ...catalog, version: "0.2.0" }));
+  const tested = join(base, "tested");
+  await archives(tested, join(base, "a"), { only: releasedPackages(root).map(entry => entry.name).filter(name => !name.endsWith("/catalog")) });
+  const folder = join(base, "b", "package");
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, "package.json"), JSON.stringify({ name: "@extension-foundation/catalog", version: "0.2.0", repository: catalog["repository"] }));
+  const made = await executor.run({ command: "tar", args: ["-czf", join(tested, "extension-foundation-catalog-0.2.0.tgz"), "package"],
+    cwd: join(base, "b"), timeoutMs: 30_000 });
+  assert.equal(made.exitCode, 0);
+  const at = pathToFileURL(`${fake}/`);
+  await writeFile(join(tested, "release.json"), serializeManifest(await buildManifest(tested, source, at)));
+  await mkdir(join(base, "output"));
+  const input = { root: at, tested, rebuilt: tested, recorded: join(base, "none"), output: join(base, "output"), source, registry: everyAbsent };
+  const automatic = await prepareRelease({ ...input, eventName: "workflow_run" });
+  assert.deepEqual([automatic.ready, automatic.registered, automatic.record, automatic.release], [false, false, false, false]);
+  await assert.rejects(prepareRelease({ ...input, eventName: "workflow_dispatch" }), /share one version/u);
+});
