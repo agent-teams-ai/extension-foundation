@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { CallError } from "@extension-foundation/core"
-import type { Json } from "@extension-foundation/core"
+import type { Json, ManifestAction, NeedUse } from "@extension-foundation/core"
 import { Effect } from "effect"
 import { RevisionChanged, StorageFailed } from "../../../src/features/installations/index.ts"
 import type { PluginStates, StateRef } from "../../../src/features/installations/index.ts"
@@ -312,4 +312,70 @@ test("next is a copy in both directions and unavailable after the call", async (
   assert.notEqual(seen[0], given)
   assert.ok(kept !== undefined)
   assert.equal(await codeOf(kept(1)), "unavailable")
+})
+
+test("a nested call is bound to the object of the outer one", async () => {
+  const list = "bob/history/list"
+  let calls = 0
+  // `wrap` has `next` before `ctx`; `handle` does not.
+  const run = async (input: { projectId: string }, ctx: Ctx) => {
+    const attempts = [{ project: input.projectId }, { project: "other" }, {}]
+    const codes = []
+    for (const sent of attempts) {
+      codes.push(await codeOf(ctx.call({ op: list }, sent)))
+    }
+    return codes
+  }
+  const codesFor = async (uses: readonly NeedUse[], action: ManifestAction, given: Json) => {
+    const instance = await instanceOf({
+      contributes: [contribution({ action, uses })],
+      ports: {
+        call: () => {
+          calls += 1
+          return Effect.succeed(null)
+        },
+      },
+      run,
+    })
+    return instance.invoke(id, { input: given, next: async (value) => value }, why, signal())
+  }
+  const bound = { id: list, on: { project: "projectId" } }
+  const input = { projectId: "p1" }
+  assert.deepEqual(await codesFor([bound], "handle", input), ["returned", "denied", "denied"])
+  assert.equal(calls, 1)
+  assert.deepEqual(await codesFor([{ id: list, on: "every" }], "handle", input), ["returned", "returned", "returned"])
+  assert.deepEqual(await codesFor([{ id: list, only: {} }], "handle", input), ["denied", "denied", "denied"])
+  assert.deepEqual(await codesFor([{ id: list, on: { project: { setting: "p" } } }], "handle", input), ["denied", "denied", "denied"])
+})
+
+test("an observer of an operation is bound to its input, a listener of an event to nothing", async () => {
+  const list = "bob/history/list"
+  const codes: string[] = []
+  const instance = await instanceOf({
+    contributes: [contribution({ action: "observe", uses: [{ id: list, on: { project: "projectId" } }] })],
+    ports: { call: () => Effect.succeed(null) },
+    run: async (_input: Json, ctx: Ctx) => {
+      codes.push(await codeOf(ctx.call({ op: list }, { project: "p1" })))
+      return null
+    },
+  })
+  await instance.invoke(id, { input: { input: { projectId: "p1" }, output: null } }, why, signal())
+  await instance.invoke(id, { input: { id: "e", data: { projectId: "p1" } } }, why, signal())
+  assert.deepEqual(codes, ["returned", "denied"])
+})
+
+test("changing the copy of the outer input does not move the binding, and the refusal says why", async () => {
+  const list = "bob/history/list"
+  let refusal: unknown
+  const instance = await instanceOf({
+    contributes: [contribution({ uses: [{ id: list, on: { project: "projectId" } }] })],
+    run: async (input: { projectId: string }, ctx: Ctx) => {
+      const changed = { ...input, projectId: "p2" }
+      refusal = await ctx.call({ op: list }, { project: changed.projectId }).catch((error: unknown) => error)
+      return null
+    },
+  })
+  await instance.invoke(id, { input: { projectId: "p1" } }, why, signal())
+  assert.ok(refusal instanceof CallError)
+  assert.deepEqual([refusal.code, refusal.retry, refusal.detail], ["denied", "never", { reason: "not-bound", target: list }])
 })
