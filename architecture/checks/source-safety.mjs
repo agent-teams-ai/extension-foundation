@@ -1227,6 +1227,8 @@ export function analyzeSource(filename, source) {
   const inertInspections = inertInspectionNodes(result.program, filename);
   const dynamicModuleImports = [];
   walk(result.program, (node, parent) => {
+    // `typeof name` in a type position is erased; it reads nothing at runtime.
+    if (node.type === "TSTypeQuery") return false;
     if (node.type === "ImportExpression") {
       dynamicModuleImports.push(node);
       errors.add(DYNAMIC_MODULE_LOADING);
