@@ -1152,12 +1152,14 @@ boundaries:
       - architecture/checks/plugin-qualification/selection.ts
       - architecture/checks/plugin-qualification/select.ts
       - architecture/checks/plugin-qualification/qualification-profile.ts
+      - architecture/checks/plugin-qualification/core-peer.ts
     allow:
       boundaries: []
       packages:
         - "@agent-teams/ci-input-proof"
         - node-or-bun
       builtins:
+        - node:assert/strict
         - node:fs
         - node:path
         - node:url

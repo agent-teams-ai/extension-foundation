@@ -9,6 +9,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { qualifiedArchiveName } from "../architecture/checks/plugin-qualification/qualification-profile.ts";
+import { assertCorePeer } from "../architecture/checks/plugin-qualification/core-peer.ts";
 import { runFile as runFiniteFile } from "./qualification/artifact/native-tools.ts";
 
 const runFile = promisify(execFile);
@@ -228,6 +229,18 @@ console.log("schema-2-bidirectional-parity");
   assert.equal(output.stdout.trim(), "schema-2-bidirectional-parity");
 }
 
+test("the only allowed peer of core is an optional React", () => {
+  const peers = { peerDependencies: { react: "19.3.1" }, peerDependenciesMeta: { react: { optional: true } } };
+  assertCorePeer(peers);
+  for (const refused of [
+    { ...peers, peerDependencies: { react: "19.3.1", "react-dom": "19.3.1" } },
+    { ...peers, peerDependencies: { vue: "3.0.0" } },
+    { ...peers, peerDependenciesMeta: { react: { optional: false } } },
+    { peerDependencies: peers.peerDependencies },
+    { ...peers, optionalDependencies: { react: "19.3.1" } },
+  ]) assert.throws(() => assertCorePeer(refused), assert.AssertionError);
+});
+
 test("one exact core archive supports independent strict installed consumers and closed package exports", { timeout: 180_000 }, async context => {
   const metadata: unknown = JSON.parse(await readFile(join(repository, "node_modules", "typescript", "package.json"), "utf8"));
   assert.ok(object(metadata) && typeof metadata["version"] === "string");
@@ -291,6 +304,7 @@ test("one exact core archive supports independent strict installed consumers and
     { root: "function", kinds: 13, image: { kind: "text", props: { children: "Picture" } } });
   assert.ok((await readdir(join(temporary, "ui", "node_modules", ".pnpm"))).every(name => !name.startsWith("react@")),
     "core and core/ui must work in a project without React");
+  assertCorePeer(JSON.parse(await readFile(join(temporary, "ui", "node_modules", "@extension-foundation", "core", "package.json"), "utf8")));
   const bindingScale = await qualifyBindingScale(join(temporary, "points"));
   context.diagnostic(JSON.stringify({ profile: "installed-binding-type-scale", compiler: metadata["version"],
     archiveSha256: digest, freshCompilerProcesses: true, ...bindingScale }));

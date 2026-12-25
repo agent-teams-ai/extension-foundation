@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { qualifyBrowser } from "./browser.ts";
 import { preparePortableBrowserConsumer } from "./portable-consumer.ts";
 import { prepareDurableBrowserConsumer } from "./durable-browser-consumer.ts";
+import { assertCorePeer } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 function object(value: unknown): Record<string, unknown> {
   assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
@@ -77,6 +78,7 @@ try {
   assert.equal(resolvedCore["version"], coreVersion);
   assert.equal(resolvedCore["integrity"], "sha512-" + createHash("sha512").update(await readFile(coreArchive)).digest("base64"));
   assert.deepEqual(resolvedCore["dependencies"], { typebox: "1.4.12" });
+  assertCorePeer(resolvedCore);
   const resolvedTypebox = object(entries["node_modules/typebox"]);
   const approvedTypebox = object(object(object(reviewed["packages"])["typebox@1.4.12"])["resolution"]);
   assert.equal(resolvedTypebox["version"], "1.4.12");
