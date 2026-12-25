@@ -82,6 +82,18 @@ other test steps are not retained here. That run predates the merge with the
 bounded scale evidence, so it does not qualify the combined source, which needs
 its own producer run and admission.
 
+The admissions are now bound to that combined source. The
+[evidence index](evidence/harbor-config-source-c821b01-ci-20261224.index.json)
+and its [bounded archive](evidence/harbor-config-source-c821b01-ci-20261224.tar.gz)
+retain the five proof step logs, the collector log and provider job records of
+[run 51614294064](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51614294064),
+which passed on `c821b019dcdb94bb2061b00d4886a47341f97491` and binds 497 source
+inputs to
+`sha256:2d7f64a36e4a0dd05d043ca74b87016ce3e2db15e015abd563cdd5cf1f0e33fa`.
+Conformance and package archive digests are unchanged from the run above. Logs
+of other test steps are not retained here. Final PR checks run on the later pull
+request head and are recorded there.
+
 ## Scope and current state
 
 This is the evidence record for the December 20 TEST title-rule delivery under
