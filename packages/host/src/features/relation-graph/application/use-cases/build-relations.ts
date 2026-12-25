@@ -46,7 +46,7 @@ const requirementQueries = (engine: GraphEngine, nodes: readonly string[], { req
         .components()
         .filter((members) => members.length > 1 || members.some((member) => selfRequired.has(member)))
         .map((members) => members.map(pluginId).toSorted(compare))
-      return answer(cycles.toSorted((left, right) => compare(left[0] ?? "", right[0] ?? "")))
+      return answer(cycles.toSorted((left, right) => compare(left.at(0) ?? "", right.at(0) ?? "")))
     },
   }
 }

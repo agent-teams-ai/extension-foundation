@@ -24,7 +24,7 @@ export interface Links {
 export type Picked = { readonly [target: string]: string }
 
 interface Draft {
-  readonly picked: Picked
+  readonly picked: ReadonlyMap<string, string>
   readonly opened: ReadonlyMap<string, ReadonlySet<Kind>>
   readonly nodes: Map<string, Node>
   readonly links: Map<string, Link>
@@ -110,8 +110,8 @@ const uses = (
       return to
     })
 
-const isChosen = (picked: Picked, { action, target, id }: ManifestContribution): boolean =>
-  (action === "replace" && picked[target] === id) || (action === "handle" && picked[`${target}#handle`] === id)
+const isChosen = (picked: Draft["picked"], { action, target, id }: ManifestContribution): boolean =>
+  (action === "replace" && picked.get(target) === id) || (action === "handle" && picked.get(`${target}#handle`) === id)
 
 const contribute = (draft: Draft, referrer: Referrer, contribution: ManifestContribution): void => {
   const { action, id, target } = contribution
@@ -164,7 +164,7 @@ const addRequirements = (draft: Draft, active: ReadonlySet<string>, manifest: Ma
 /** The nodes and links of the active manifests, in the order in which they were read. */
 export const linksOf = (manifests: readonly Manifest[], picked: Picked): Links => {
   const draft: Draft = {
-    picked,
+    picked: new Map(Object.entries(picked)),
     opened: openedKinds(manifests),
     nodes: new Map(),
     links: new Map(),
