@@ -78,3 +78,21 @@ test("an answer keeps the first 1,000 items and says it is incomplete", async ()
   assert.equal(answer.items[0]?.contribution, "acme/many/n0000")
   assert.equal(answer.items[999]?.contribution, "acme/many/n0999")
 })
+
+test("an observed target that nobody opens is a missing operation", async () => {
+  const relations = await build([
+    plugin("acme/watcher", {
+      requires: [requires("acme/gone")],
+      contributes: [{ id: "acme/watcher/seen", action: "observe", target: "acme/gone/changed", fields: {}, uses: [] }],
+    }),
+  ])
+  assert.deepEqual(relations.explain("event:acme/gone/changed").items, [])
+  assert.deepEqual(relations.explain("operation:acme/gone/changed").items, [
+    { from: "plugin:acme/watcher", to: "operation:acme/gone/changed", kind: "observe", contribution: "acme/watcher/seen" },
+  ])
+})
+
+test("the links of an answer cannot be changed", async () => {
+  const relations = await build(diamond)
+  assert.ok(relations.explain("plugin:acme/base").items.every((link) => Object.isFrozen(link)))
+})

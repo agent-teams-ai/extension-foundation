@@ -73,7 +73,7 @@ const link = (draft: Draft, value: Link): void => {
   const known = draft.links.get(key)
   // Of two equal links, the required one wins over the optional one.
   if (known === undefined || (known.optional === true && value.optional !== true)) {
-    draft.links.set(key, value)
+    draft.links.set(key, Object.freeze(value))
   }
 }
 

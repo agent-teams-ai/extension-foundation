@@ -3,6 +3,7 @@ import type { ActivePlugin } from "../../actions/contracts/actions.ts"
 import type { Choices } from "../../installations/contracts/installations.ts"
 
 export type NodeKind = "plugin" | "place" | "item" | "operation" | "event" | "state" | "capability"
+/** A manifest does not say what it observes: a target that no active plugin opens is an `operation`. */
 export interface GraphNode { readonly id: string; readonly kind: NodeKind; readonly missing?: true }
 export type LinkKind =
   | "opens" | "add" | "change" | "check" | "wrap" | "replace" | "observe" | "handle" | "uses" | "requires"
