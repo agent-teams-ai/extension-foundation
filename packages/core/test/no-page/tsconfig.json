@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "composite": false, "lib": ["ES2024"], "types": [], "skipLibCheck": false },
+  "include": ["use.ts"]
+}
