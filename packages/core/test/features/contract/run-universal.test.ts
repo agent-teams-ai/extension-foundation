@@ -16,7 +16,8 @@ function memoryPorts(handlers: Readonly<Record<string, { uses: readonly NeedUse[
   const values = new Map<string, Json>()
   const at = (id: string, key: Json | undefined) => `${id} ${JSON.stringify(key ?? null)}`
   const read = async (id: string, key: Json | undefined): Promise<Json> => {
-    const value = values.get(at(id, key)) ?? initial[id]
+    const known = values.get(at(id, key))
+    const value = known === undefined ? initial[id] : known
     if (value === undefined) throw new Error(`unknown state ${id}`)
     return value
   }
