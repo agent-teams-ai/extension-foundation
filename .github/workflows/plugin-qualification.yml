@@ -375,6 +375,8 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      # The application imports the built workspace packages that it depends on.
+      - run: pnpm --filter "@ef-qualification/notes^..." build
       - run: pnpm --filter ./fixtures/notes exec tsc --project tsconfig.json --noEmit --pretty false
       # The workspace installs only on the pinned Node; the matrix Node runs the application.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0

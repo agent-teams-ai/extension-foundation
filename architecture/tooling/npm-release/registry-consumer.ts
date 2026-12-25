@@ -21,7 +21,7 @@ const now = new Date("2026-12-11T00:00:00.000Z");
 const target = "node/linux/x64";
 
 // 1. Every package root loads and exposes its documented entry points.
-assert.deepEqual(Object.keys(planner).sort(), ["artifactPlannerPolicy", "createArtifactPlanner", "readReleaseManifest"]);
+assert.deepEqual(Object.keys(planner).sort(), ["affectedChain", "artifactPlannerPolicy", "createArtifactPlanner", "readReleaseManifest", "releaseFrom", "releaseManifest"]);
 for (const [name, value] of Object.entries({ matchPointContributions: core.matchPointContributions,
   createCatalogRouter: catalog.createCatalogRouter, readCatalogBundle: nodeCatalog.readCatalogBundle,
   createNodeArtifactVerifier: nodeArtifact.createNodeArtifactVerifier })) {
