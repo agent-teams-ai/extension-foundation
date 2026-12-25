@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import assert from "node:assert/strict"
 import test from "node:test"
-import { isPluginId, isSegment, readManifest } from "../../../src/features/manifest/index.ts"
+import { compareSchemas, isPluginId, isSegment, readManifest } from "../../../src/features/manifest/index.ts"
+import type { JsonSchema } from "../../../src/features/manifest/index.ts"
 
 const encode = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value))
 const many = <T>(count: number, item: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => item(index))
@@ -210,4 +211,61 @@ test("a state has an export name exactly when others may read it", () => {
 
 test("the schema of an item is checked", () => {
   refuses(manifest({ opens: opens({ items: [item("a/p/main", { input: { pattern: "a" } })] }) }), "schema-not-allowed")
+})
+
+const hostile = (document: string | Record<string, unknown>): string[] =>
+  codes(new TextEncoder().encode(typeof document === "string" ? document : JSON.stringify(document)))
+const critical = (items: string) => `{"format":1,"critical":[${items}]}`
+
+test("a critical entry that is not a name is refused without a throw", () => {
+  for (const entry of ['{"toString":1}', '[{"toString":1,"valueOf":1}]', "{}", "1"]) {
+    assert.deepEqual(hostile(critical(entry)), ["bad-shape"], entry)
+  }
+})
+
+test("very many problems are refused and capped", () => {
+  const result = readManifest(new TextEncoder().encode(critical(Array(125_000).fill('"a"').join(","))))
+  assert.ok(!result.ok)
+  assert.equal(result.problems.length, 100)
+  assert.deepEqual(hostile(manifest({ environment: Array(100_000).fill(1) })), ["bad-shape"])
+})
+
+test("text that is no Unicode and numbers that are not finite are refused", () => {
+  assert.deepEqual(hostile(manifest({ title: "\ud800" })), ["bad-shape"])
+  assert.deepEqual(hostile(inPlace({ const: "\ud800" })), ["bad-shape"])
+  assert.deepEqual(hostile(inPlace({ properties: { "\ud800": {} } })), ["bad-shape"])
+  assert.deepEqual(hostile(JSON.stringify(inPlace({ maximum: 12_345 })).replace("12345", "1e999")), ["bad-shape"])
+})
+
+const wrong: readonly unknown[] = [
+  { type: "strnig" }, { type: 5 }, { type: ["string"] }, { required: "x" }, { required: [{ toString: 1 }] },
+  { minimum: "x" }, { multipleOf: 0 }, { minLength: -1 }, { maxItems: 1.5 }, { enum: "a" }, { anyOf: [] },
+  { title: 1 }, { description: { a: 1 } }, { examples: "a" }, { items: [{}] }, { additionalProperties: 1 },
+]
+const right: readonly JsonSchema[] = [
+  {}, { type: "object", properties: { a: { type: "integer" } }, required: ["a"], additionalProperties: false },
+  { type: "null" }, { enum: ["a", 1, null] }, { const: { b: [1] } }, { anyOf: [{ const: "a" }] }, { allOf: [{}] },
+  { minimum: -1, maximum: 1.5, exclusiveMinimum: 0, exclusiveMaximum: 2, multipleOf: 0.5 },
+  { type: "array", items: {}, minItems: 0, maxItems: 2 }, { type: "string", minLength: 0, maxLength: 1 },
+  { title: "t", description: "d", default: [1], examples: [1] },
+]
+
+test("a keyword with a value of the wrong kind is refused", () => {
+  for (const schema of wrong) {
+    assert.deepEqual(hostile(inPlace(schema)), ["schema-not-allowed"], JSON.stringify(schema))
+  }
+})
+
+test("compareSchemas never throws on schemas readManifest accepts", () => {
+  for (const before of right) {
+    passes(inPlace(before))
+    for (const after of right) {
+      assert.doesNotThrow(() => compareSchemas(before, after), JSON.stringify([before, after]))
+    }
+  }
+})
+
+test("a spot lists at most its four ways", () => {
+  const spot = { ...place("a/p/tabs"), kind: "spot", at: ["before", "after", "around", "instead", "before"] }
+  assert.deepEqual(hostile(manifest({ opens: opens({ places: [spot] }) })), ["bad-shape"])
 })
