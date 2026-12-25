@@ -57,7 +57,9 @@ test("a call that ignores the signal is left after 5 seconds and reported once",
       // New calls are already refused while the plugin is stopping.
       assert.equal(yield* codeOf(running.invoke(key(), "late", {}, cause)), "unavailable")
       assert.equal(running.status(key()), "stopping")
-      yield* TestClock.adjust("5 seconds")
+      yield* TestClock.adjust("4999 millis")
+      assert.equal(running.status(key()), "stopping")
+      yield* TestClock.adjust("1 millis")
       const report = yield* Fiber.join(first)
       assert.deepEqual(report, { complete: false, settled: true, debts: [{ kind: "call-still-running", contribution: "slow" }] })
       assert.equal(yield* Fiber.join(second), report)
@@ -185,4 +187,86 @@ test("a failure of the plugin code keeps its code; anything else is failed", asy
       assert.deepEqual([other.code, other.retry, other.detail], ["failed", "never", undefined])
     }),
   )
+})
+
+test("a call left behind is a debt only until its code ends", async () => {
+  for (const ends of [true, false]) {
+    const gate = barrier()
+    const seen = world({ behaviour: () => gate.wait() })
+    await scenario(seen, ({ running }) =>
+      Effect.gen(function* () {
+        yield* running.start(installation(), manifest(), ports)
+        const call = yield* Effect.forkChild(running.invoke(key(), "c", {}, cause))
+        yield* gate.entered
+        yield* Fiber.interrupt(call)
+        yield* TestClock.adjust("5 seconds")
+        if (ends) {
+          gate.release()
+          yield* Effect.promise(() => new Promise(setImmediate))
+        }
+        const report = yield* running.stop(key())
+        assert.equal(report.debts.length, ends ? 0 : 1)
+        gate.release()
+      }),
+    )
+  }
+})
+
+test("the same plugin in two areas is two plugins", async () => {
+  const seen = world()
+  await scenario(seen, ({ running }) =>
+    Effect.gen(function* () {
+      yield* running.start(installation("acme/projects", "w1"), manifest(), ports)
+      yield* running.start(installation("acme/projects", "w2"), manifest(), ports)
+      yield* running.stop(key("acme/projects", "w1"))
+      assert.equal(running.status(key("acme/projects", "w1")), "stopped")
+      assert.equal(running.status(key("acme/projects", "w2")), "running")
+      assert.equal(yield* running.invoke(key("acme/projects", "w2"), "c", { input: 2 }, cause), 2)
+    }),
+  )
+  assert.deepEqual([seen.acquired, seen.released], [2, 2])
+})
+
+/** Enough steps before the operation to make the scheduler yield somewhere inside it. */
+const after = <A, E>(steps: number, effect: Effect.Effect<A, E>): Effect.Effect<A, E> => {
+  let before: Effect.Effect<void> = Effect.void
+  for (let step = 0; step < steps; step += 1) {
+    before = Effect.andThen(before, Effect.void)
+  }
+  return Effect.andThen(before, effect)
+}
+
+test("an interrupt at any scheduler yield leaves no plugin starting and no call without its signal", async () => {
+  // The whole yield budget of the scheduler: the step that lands inside an operation is not known in advance.
+  for (let steps = 0; steps < 2100; steps += 1) {
+    let started = 0
+    let fired = 0
+    const gate = barrier()
+    const seen = world({
+      behaviour: (_c, _i, _w, signal) => {
+        started += 1
+        signal.addEventListener("abort", () => {
+          fired += 1
+          gate.release()
+        })
+        return gate.wait()
+      },
+    })
+    await scenario(seen, ({ running }) =>
+      Effect.gen(function* () {
+        const start = yield* Effect.forkChild(after(steps, running.start(installation(), manifest(), ports)), {
+          startImmediately: true,
+        })
+        yield* Fiber.interrupt(start)
+        assert.equal(running.status(key()), "stopped", `start, ${steps} steps`)
+        yield* running.start(installation(), manifest(), ports)
+        const call = yield* Effect.forkChild(after(steps, running.invoke(key(), "c", {}, cause)), {
+          startImmediately: true,
+        })
+        yield* Fiber.interrupt(call)
+        yield* Effect.promise(() => new Promise(setImmediate))
+        assert.equal(fired, started, `invoke, ${steps} steps`)
+      }),
+    )
+  }
 })

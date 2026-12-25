@@ -127,3 +127,55 @@ test("a call that ignores the signal is left, and its later write is refused", a
   await Effect.runPromise(Effect.scoped(program).pipe(Effect.provide(TestClock.layer())))
   assert.deepEqual([code, writes], ["unavailable", 0])
 })
+
+test("a write in flight keeps a plugin from a clean stop, and its nested port call is interrupted", async () => {
+  const gate = barrier()
+  const nested = barrier()
+  const log: string[] = []
+  const run = async (_input: Json, ctx: Ctx) => {
+    void ctx.notify(1).catch(() => {})
+    await ctx.state({ id: "acme/projects/selected" }).set(1)
+  }
+  const result = await prepare({ put: async () => {}, load: async () => ({ run }), remove: async () => {} })
+  if (result.status !== "prepared") {
+    assert.fail("the Host modules do not compose")
+  }
+  const program = Effect.gen(function* () {
+    const scope = yield* Scope.make()
+    const built = yield* Layer.build(result.prepared.layer(Roots)).pipe(Effect.provideService(Scope.Scope, scope))
+    const { running } = Context.get(built, Roots)
+    yield* running.start(installation(), manifest([contribution({ uses: [{ id: "host/notify" }] })]), {
+      call: () =>
+        nested.block.pipe(
+          Effect.as(null),
+          Effect.onInterrupt(() => Effect.sync(() => log.push("nested interrupted"))),
+        ),
+      states: {
+        ...ports.states,
+        write: () =>
+          gate.block.pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                log.push("written")
+                return { revision: 1, value: null, activity: undefined }
+              }),
+            ),
+          ),
+      },
+    })
+    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", {}, cause)))
+    yield* gate.entered
+    yield* nested.entered
+    const stopping = yield* Effect.forkChild(running.stop(key()), { startImmediately: true })
+    yield* TestClock.adjust("5 seconds")
+    const report = yield* Fiber.join(stopping)
+    assert.equal(report.complete, false)
+    assert.equal(report.debts.length, 1)
+    yield* Fiber.join(call)
+    gate.release()
+    yield* Effect.promise(() => new Promise(setImmediate))
+    yield* Scope.close(scope, Exit.void)
+  })
+  await Effect.runPromise(Effect.scoped(program).pipe(Effect.provide(TestClock.layer())))
+  assert.deepEqual(log, ["nested interrupted", "written"])
+})

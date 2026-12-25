@@ -77,24 +77,10 @@ function call(
   args: readonly [string, Invocation, Cause],
   plugin: AbortSignal,
 ) {
-  return Effect.suspend(() => {
-    const controller = new AbortController()
-    const abort = (): void => {
-      controller.abort()
-    }
-    if (plugin.aborted) {
-      abort()
-    } else {
-      plugin.addEventListener("abort", abort, { once: true })
-    }
-    const outcome = runtime.invoke(...args, controller.signal).finally(() => {
-      plugin.removeEventListener("abort", abort)
-    })
-    return Effect.promise(() => outcome).pipe(
-      Effect.onInterrupt(() => Effect.sync(abort)),
-      Effect.flatMap((result) => answer(failures, result)),
-    )
-  })
+  return Effect.promise((caller) => {
+    const signal = AbortSignal.any([caller, plugin])
+    return runtime.invoke(...args, signal)
+  }).pipe(Effect.flatMap((result) => answer(failures, result)))
 }
 
 /** Until updates exist there is one generation, named by the digest; every change of it is refused. */

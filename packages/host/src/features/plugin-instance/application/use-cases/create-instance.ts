@@ -112,7 +112,8 @@ async function store(call: Call, ref: Port.StateRef, value: Json, expected?: num
 }
 
 function contextPorts(call: Call): RunPorts {
-  const declared = new Set(call.uses.map((use) => use.id))
+  // A limited use opens no state until limits have a meaning.
+  const declared = new Set(call.uses.filter((use) => use.only === undefined).map((use) => use.id))
   return {
     call: (target, input) => callOut(call, target, input),
     state: {
@@ -161,11 +162,21 @@ function nextOf(call: Call, next: Port.Invocation["next"]) {
     if (next === undefined) {
       throw unavailable()
     }
-    try {
-      return structuredClone(await next(structuredClone(input)))
-    } catch (error) {
-      throw toPlugin(call.sources.failures, error)
+    // A wrapper waiting for `next` must not outlive its call.
+    const cancelled = new Promise<never>((_resolve, reject) => {
+      const cancel = (): void => {
+        reject(new CallError("cancelled", "later"))
+      }
+      call.signal.addEventListener("abort", cancel, { once: true })
+    })
+    const answered = async (): Promise<Json> => {
+      try {
+        return structuredClone(await next(structuredClone(input)))
+      } catch (error) {
+        throw toPlugin(call.sources.failures, error)
+      }
     }
+    return await Promise.race([answered(), cancelled])
   }
 }
 
@@ -208,22 +219,44 @@ function loader({ installation, files }: InstanceSources) {
   }
 }
 
+/**
+ * The runs of one call. When `run` has ended, what still cancels is interrupted, and the call lasts until all have
+ * settled: a write in flight keeps its plugin from a clean stop.
+ */
+function trackedRun(run: Port.Run, signal: AbortSignal) {
+  const own = new AbortController()
+  const either = AbortSignal.any([signal, own.signal])
+  const pending = new Set<Promise<unknown>>()
+  const tracked: Port.Run = (effect, given) => {
+    const work = run(effect, given === undefined ? undefined : either)
+    pending.add(work)
+    void work.then(() => pending.delete(work))
+    return work
+  }
+  const settle = async (): Promise<void> => {
+    own.abort()
+    await Promise.allSettled(pending)
+  }
+  return { run: tracked, settle }
+}
+
 async function runIn(call: Omit<Call, "live" | "outer">, entry: ManifestContribution, invocation: Port.Invocation, run: Handler) {
   const { sources, uses, signal } = call
   let ended = false
   const outer = outerInputOf(entry.action, structuredClone(invocation.input))
-  const live: Call = { ...call, outer, live: () => !ended && !signal.aborted }
+  const { run: tracked, settle } = trackedRun(sources.run, signal)
+  const live: Call = { ...call, sources: { ...sources, run: tracked }, outer, live: () => !ended && !signal.aborted }
   try {
     const { ctx, close } = createContext({ uses, ports: contextPorts(live), signal })
     signal.addEventListener("abort", close, { once: true })
-    if (signal.aborted) {
-      close()
-    }
+    // The signal may have fired while the file was loading: the code is not started then.
+    requireLive(live)
     try {
       const output = await run(...argumentsOf(live, entry, invocation, ctx))
       return structuredClone(output)
     } finally {
       ended = true
+      await settle()
       signal.removeEventListener("abort", close)
       close()
     }

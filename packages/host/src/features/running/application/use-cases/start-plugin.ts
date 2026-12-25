@@ -37,7 +37,8 @@ function buildOf<Ports>(plugins: Plugins<Ports>, start: Start<Ports>): Build {
             ? record.runtime.call(id, {}, cause, record.controller.signal)
             : Effect.fail(plugins.failures.call("unavailable", "never"))
         })
-      const loop = plugins.schedule({ every, subject: value.runsAs, call })
+      const alive = () => plugins.records.get(recordId(value.key))?.state === "running"
+      const loop = plugins.schedule({ every, alive, subject: value.runsAs, call })
       yield* Effect.forkScoped(Deferred.await(started).pipe(Effect.andThen(loop)))
     }
     return instance
@@ -104,25 +105,28 @@ export function startPlugin<Ports>(
   manifest: Manifest,
   ports: Ports,
 ): Effect.Effect<void, StartFailure> {
-  return Effect.suspend(() => {
-    const id = recordId(value.key)
-    const refused = refusal(plugins, id)
-    if (refused !== undefined) {
-      return Effect.fail(refused)
-    }
-    const start = { value, manifest, ports, started: Deferred.makeUnsafe<void>() }
-    const build = buildOf(plugins, start)
-    const record: PluginRecord = {
-      state: "starting",
-      owner: plugins.openOwner(build),
-      controller: new AbortController(),
-      abandoned: new Set(),
-    }
-    // `starting` is written before the first `await`, so two starts cannot both pass.
-    plugins.records.set(id, record)
-    return Effect.promise(() => launch(plugins, record, { ...start, build })).pipe(
-      Effect.flatMap((failed) => (failed === undefined ? Effect.void : Effect.fail(failed))),
-      Effect.onInterrupt(() => Effect.promise(() => stopRecord(plugins, id, record))),
-    )
-  })
+  // Uninterruptible from writing `starting` until the interrupt handler is in place.
+  return Effect.uninterruptibleMask((restore) =>
+    Effect.suspend(() => {
+      const id = recordId(value.key)
+      const refused = refusal(plugins, id)
+      if (refused !== undefined) {
+        return Effect.fail(refused)
+      }
+      const start = { value, manifest, ports, started: Deferred.makeUnsafe<void>() }
+      const build = buildOf(plugins, start)
+      const record: PluginRecord = {
+        state: "starting",
+        owner: plugins.openOwner(build),
+        controller: new AbortController(),
+        abandoned: new Set(),
+      }
+      // `starting` is written before the first `await`, so two starts cannot both pass.
+      plugins.records.set(id, record)
+      return restore(Effect.promise(() => launch(plugins, record, { ...start, build }))).pipe(
+        Effect.onInterrupt(() => Effect.promise(() => stopRecord(plugins, id, record))),
+        Effect.flatMap((failed) => (failed === undefined ? Effect.void : Effect.fail(failed))),
+      )
+    }),
+  )
 }

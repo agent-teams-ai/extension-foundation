@@ -84,3 +84,20 @@ test("every contribution on the schedule runs on its own interval", async () => 
     }),
   )
 })
+
+test("a run that fails with `unavailable` does not end the schedule", async () => {
+  let runs = 0
+  const seen = world({
+    behaviour: async () => {
+      runs += 1
+      throw new CallFailed({ code: "unavailable", retry: "never" })
+    },
+  })
+  await scenario(seen, ({ running }) =>
+    Effect.gen(function* () {
+      yield* running.start(installation(), manifest([every("1m")]), ports)
+      yield* TestClock.adjust("3 minutes")
+      assert.equal(runs, 3)
+    }),
+  )
+})

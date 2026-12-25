@@ -74,7 +74,7 @@ export interface World {
   acquired: number
   released: number
   /** Runs inside the build of an instance, after its resource is acquired. */
-  building: (plugin: string) => Effect.Effect<void, StartFailed>
+  building: (plugin: string) => Effect.Effect<void, StartFailed, Scope.Scope>
   behaviour: Behaviour
 }
 

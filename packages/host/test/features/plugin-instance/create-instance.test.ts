@@ -379,3 +379,112 @@ test("changing the copy of the outer input does not move the binding, and the re
   assert.ok(refusal instanceof CallError)
   assert.deepEqual([refusal.code, refusal.retry, refusal.detail], ["denied", "never", { reason: "not-bound", target: list }])
 })
+
+test("code is not started when the signal fires while its file loads", async () => {
+  const gate = barrier()
+  let ran = 0
+  const instance = await instanceOf({
+    load: async () => {
+      await gate.wait()
+      return {
+        run: async () => {
+          ran += 1
+        },
+      }
+    },
+  })
+  const controller = new AbortController()
+  const call = codeOf(instance.invoke(id, {}, why, controller.signal))
+  await Effect.runPromise(gate.entered)
+  controller.abort()
+  gate.release()
+  assert.equal(await call, "unavailable")
+  assert.equal(ran, 0)
+})
+
+test("a nested call nobody awaits is interrupted when run ends", async () => {
+  let interrupted = 0
+  const instance = await instanceOf({
+    contributes: [contribution({ uses: [{ id: "host/notify" }] })],
+    ports: {
+      call: () =>
+        Effect.never.pipe(
+          Effect.onInterrupt(() =>
+            Effect.sync(() => {
+              interrupted += 1
+            }),
+          ),
+        ),
+    },
+    run: async (_input: Json, ctx: Ctx) => {
+      void ctx.notify(1).catch(() => {})
+      return 1
+    },
+  })
+  assert.equal(await instance.invoke(id, {}, why, signal()), 1)
+  assert.equal(interrupted, 1)
+})
+
+test("a call lasts until a write in flight has settled", async () => {
+  const gate = barrier()
+  let written = false
+  const states: PluginStates = {
+    ...ports.states,
+    write: () =>
+      gate.block.pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            written = true
+            return { revision: 1, value: null, activity: undefined }
+          }),
+        ),
+      ),
+  }
+  const instance = await instanceOf({
+    ports: { states },
+    run: async (_input: Json, ctx: Ctx) => {
+      void ctx.state(own).set(1)
+      return 1
+    },
+  })
+  let ended = false
+  const call = instance.invoke(id, {}, why, signal()).then(() => {
+    ended = true
+  })
+  await Effect.runPromise(gate.entered)
+  await new Promise(setImmediate)
+  assert.equal(ended, false)
+  gate.release()
+  await call
+  assert.ok(written)
+})
+
+test("a wrapper waiting for next ends with cancelled when the signal fires", async () => {
+  const gate = barrier()
+  let code = ""
+  const instance = await instanceOf({
+    contributes: [contribution({ action: "wrap" })],
+    run: async (input: Json, next: (value: Json) => Promise<Json>) => {
+      code = await codeOf(next(input))
+      return null
+    },
+  })
+  const controller = new AbortController()
+  const call = instance.invoke(id, { input: 1, next: async () => (await gate.wait(), 1) }, why, controller.signal)
+  await Effect.runPromise(gate.entered)
+  controller.abort()
+  await call.catch(() => null)
+  assert.equal(code, "cancelled")
+  gate.release()
+})
+
+test("a limited use opens no state of another plugin", async () => {
+  const memory = memoryStates()
+  const instance = await instanceOf({
+    contributes: [contribution({ uses: [{ id: foreign.id, only: {} }] })],
+    ports: { states: memory.states },
+    run: async (_input: Json, ctx: Ctx) => codeOf(ctx.state(foreign).read()),
+  })
+  assert.equal(await instance.invoke(id, {}, why, signal()), "unavailable")
+  assert.equal(memory.refs.length, 0)
+})

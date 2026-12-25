@@ -27,6 +27,14 @@ function engine(context: Context.Context<never>, factory: Engine<PluginPorts>["f
   }
 }
 
+/** Nobody reads the reports of a closing Host: what was left behind is logged with its plugin. */
+const closeAll = (plugins: Plugins<PluginPorts>) =>
+  Effect.promise(() => shutdown(plugins)).pipe(
+    Effect.flatMap((left) =>
+      Effect.forEach(left, ({ key, debts }) => Effect.logWarning("plugin stopped with debts", { ...key, debts }), { discard: true }),
+    ),
+  )
+
 function runningOf(plugins: Plugins<PluginPorts>): Running {
   return Object.freeze({
     start: (value, manifest, ports) => startPlugin(plugins, value, manifest, ports),
@@ -45,7 +53,7 @@ function runningOf(plugins: Plugins<PluginPorts>): Running {
 export const runningModule = implement<RunningPorts>()(runningDeclaration, ({ "instance-factory": factory }) =>
   Effect.gen(function* () {
     const plugins = engine(yield* Effect.context(), factory)
-    yield* Effect.addFinalizer(() => Effect.promise(() => shutdown(plugins)))
+    yield* Effect.addFinalizer(() => closeAll(plugins))
     const running = runningOf(plugins)
     return { instance: running, capabilities: { "extension-foundation/host/running": running } }
   }),

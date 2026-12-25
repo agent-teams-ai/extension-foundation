@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Effect, Fiber } from "effect"
+import { Effect, Fiber, Logger } from "effect"
 import { TestClock } from "effect/testing"
 import { barrier, cause, installation, key, manifest, ports, prepareRunning, scenario, world } from "./support.ts"
 
@@ -31,6 +31,24 @@ test("closing the module stops all plugins together, a hung one holds nobody lon
   assert.deepEqual([seen.acquired, seen.released], [2, 2])
 })
 
+test("closing the module logs what a plugin left behind, with its key", async () => {
+  const logged: unknown[] = []
+  const capture = Logger.make(({ message }) => {
+    logged.push(message)
+  })
+  const seen = world({ building: () => Effect.addFinalizer(() => Effect.die(new Error("cannot release"))) })
+  await scenario(seen, ({ running, close }) =>
+    Effect.gen(function* () {
+      yield* running.start(installation(), manifest(), ports)
+      yield* close.pipe(Effect.provide(Logger.layer([capture])))
+    }),
+  )
+  const [text, detail] = Array.isArray(logged[0]) ? logged[0] : []
+  assert.equal(text, "plugin stopped with debts")
+  assert.deepEqual([Reflect.get(Object(detail), "area"), Reflect.get(Object(detail), "plugin")], ["w1", "acme/projects"])
+  assert.equal(Reflect.get(Object(detail), "debts").length, 1)
+})
+
 // A recorded seed: a failing ordering is repeated by the same number.
 const SEED = 20_261_225
 const randomFrom = (seed: number) => () => {
@@ -40,6 +58,7 @@ const randomFrom = (seed: number) => () => {
 
 test("100 orderings of start, stop and invoke leave nothing open", async () => {
   const random = randomFrom(SEED)
+  let acquired = 0
   for (let round = 0; round < 100; round += 1) {
     const seen = world({ behaviour: async (_c, invocation) => invocation.input })
     await scenario(seen, ({ running }) =>
@@ -59,8 +78,12 @@ test("100 orderings of start, stop and invoke leave nothing open", async () => {
           }
         }
         yield* Fiber.joinAll(fibers)
+        // Checked before the Host closes: `stop` alone must leave nothing.
+        yield* running.stop(key())
+        assert.equal(seen.acquired, seen.released, `seed ${SEED}, round ${round}`)
       }),
     )
-    assert.equal(seen.acquired, seen.released, `seed ${SEED}, round ${round}`)
+    acquired += seen.acquired
   }
+  assert.ok(acquired > 0)
 })

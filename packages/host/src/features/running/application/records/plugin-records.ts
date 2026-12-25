@@ -30,13 +30,27 @@ export function stopRecord<Ports>(plugins: Plugins<Ports>, id: string, record: P
   return done.promise
 }
 
+/** A plugin whose stop left something behind, or could not report. */
+export interface StopDebt {
+  readonly key: PluginKey
+  readonly debts: readonly unknown[]
+}
+
 /** Closing the Host: no new starts, every plugin stops at the same time. */
-export async function shutdown<Ports>(plugins: Plugins<Ports>): Promise<void> {
+export async function shutdown<Ports>(plugins: Plugins<Ports>): Promise<readonly StopDebt[]> {
   plugins.phase = "closing"
   const stops = [...plugins.records]
     .filter(([, record]) => record.state !== "failed")
-    .map(([id, record]) => stopRecord(plugins, id, record))
-  await Promise.allSettled(stops)
+    .map(async ([id, record]): Promise<StopDebt> => {
+      const [area = "", plugin = ""] = id.split("\u0000")
+      const debts = await stopRecord(plugins, id, record).then(
+        (report) => report.debts,
+        (error: unknown) => [error],
+      )
+      return { key: { area, plugin }, debts }
+    })
+  const stopped = await Promise.all(stops)
   plugins.records.clear()
   plugins.phase = "closed"
+  return stopped.filter(({ debts }) => debts.length > 0)
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { Clock, Effect, Exit, Cause as EffectCause, Option } from "effect"
-import type { CallFailure, ScheduledRun } from "../application/ports/instance.ts"
+import { Clock, Effect } from "effect"
+import type { ScheduledRun } from "../application/ports/instance.ts"
 
 const unit: ReadonlyMap<string, number> = new Map([["m", 60_000], ["h", 3_600_000], ["d", 86_400_000]])
 const limit = 5 * 60_000
@@ -12,10 +12,6 @@ export function interval(every: unknown): number | undefined {
   return count === undefined || size === undefined ? undefined : Number(count) * size
 }
 
-const unavailable = (exit: Exit.Exit<unknown, CallFailure>): boolean =>
-  Exit.isFailure(exit) &&
-  Option.getOrUndefined(EffectCause.findErrorOption(exit.cause))?.code === "unavailable"
-
 /** A fixed grid: runs never overlap, and a run whose time passed meanwhile is skipped. */
 export function schedule(run: ScheduledRun): Effect.Effect<void> {
   return Effect.gen(function* () {
@@ -25,9 +21,9 @@ export function schedule(run: ScheduledRun): Effect.Effect<void> {
       const activity = randomUUID()
       const deadline = (yield* Clock.currentTimeMillis) + limit
       const cause = { activity, root: activity, depth: 0, subject: run.subject, deadline }
-      // A failed or timed out run does not end the schedule; a plugin that is gone does.
-      const exit = yield* Effect.exit(run.call(cause).pipe(Effect.timeoutOption(limit)))
-      if (unavailable(exit)) {
+      // A failed or timed out run does not end the schedule, whatever its code; a plugin that is gone does.
+      yield* Effect.exit(run.call(cause).pipe(Effect.timeoutOption(limit)))
+      if (!run.alive()) {
         return
       }
       const now = yield* Clock.currentTimeMillis

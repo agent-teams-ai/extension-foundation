@@ -153,3 +153,29 @@ test("closing the module stops a starting plugin and refuses new ones", async ()
   )
   assert.deepEqual([seen.acquired, seen.released], [1, 1])
 })
+
+const unreleasable = () => Effect.addFinalizer(() => Effect.die(new Error("cannot release")))
+const causesOf = (debts: readonly unknown[]) => debts.map((debt) => String(Reflect.get(Object(debt), "cause")))
+
+test("cleanup debts reach the answer of stop", async () => {
+  await scenario(world({ building: unreleasable }), ({ running }) =>
+    Effect.gen(function* () {
+      yield* running.start(installation(), manifest(), ports)
+      const report = yield* running.stop(key())
+      assert.equal(report.complete, false)
+      assert.deepEqual(causesOf(report.debts), ["Error: cannot release"])
+    }),
+  )
+})
+
+test("cleanup debts of a failed build reach the answer of start", async () => {
+  const boom = new StartFailed({ reason: "failed", cause: "boom" })
+  const seen = world({ building: () => unreleasable().pipe(Effect.andThen(Effect.fail(boom))) })
+  await scenario(seen, ({ running }) =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(running.start(installation(), manifest(), ports))
+      assert.equal(Reflect.get(Object(error.cause), "error"), "boom")
+      assert.deepEqual(causesOf(Reflect.get(Object(error.cause), "debts")), ["Error: cannot release"])
+    }),
+  )
+})

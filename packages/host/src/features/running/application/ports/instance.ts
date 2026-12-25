@@ -91,6 +91,7 @@ export interface OpenRuntime {
 
 export interface ScheduledRun {
   readonly every: number
+  readonly alive: () => boolean
   readonly subject: Subject
   readonly call: (cause: Cause) => Effect.Effect<unknown, CallFailure>
 }

@@ -95,3 +95,20 @@ test("a second prepare is a programmer error", async () => {
   await assert.rejects(owner.prepare(), TypeError)
   await owner.close()
 })
+
+test("close does not finish while the build is still acquiring", async () => {
+  const gate = barrier()
+  const slow = Effect.acquireRelease(gate.block, () => Effect.void).pipe(Effect.andThen(Effect.never))
+  const owner = openInstanceOwner(slow, context, failures)
+  const prepared = assert.rejects(owner.prepare(), failed("stopped"))
+  await Effect.runPromise(gate.entered)
+  let closed = false
+  const closing = owner.close().then(() => {
+    closed = true
+  })
+  await new Promise(setImmediate)
+  assert.equal(closed, false)
+  gate.release()
+  await closing
+  await prepared
+})
