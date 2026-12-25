@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import { installCatalogConsumer } from "../catalog/install-consumer.ts";
 import { qualifiedPackageVersion } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
+import { assertCorePeer } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 function fields(value: unknown): ReadonlyMap<string, unknown> {
   assert.ok(value !== null && typeof value === "object" && !Array.isArray(value));
@@ -87,6 +88,7 @@ export async function installConsumer(
       const expectedSnapshot: object = name === "@extension-foundation/node-artifact" ? { dependencies: { "es-module-lexer": lexer } }
         : name === "@extension-foundation/core" ? { dependencies: { typebox } } : {};
       assert.deepEqual(snapshots.get(key), expectedSnapshot);
+      if (name === "@extension-foundation/core") assertCorePeer(Object.fromEntries(fields(packages.get(key))));
     }
   }
   assert.deepEqual([...packages.keys()].sort(), [...registryKeys, ...localKeys.values()].sort());

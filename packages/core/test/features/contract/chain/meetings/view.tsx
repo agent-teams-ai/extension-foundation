@@ -1,5 +1,5 @@
 import { defineNeeds, type Ctx } from "../../../../../src/features/contract/index.ts"
-import { Action } from "../../ui-react.ts"
+import { Action } from "../../../../../src/features/ui-react/index.ts"
 import { createIssues, summaryPage } from "./contract.ts"
 export const viewNeeds = defineNeeds(createIssues)
 export function Buttons({ ctx }: { ctx: Ctx<{ needs: typeof viewNeeds; place: typeof summaryPage }> }) {
