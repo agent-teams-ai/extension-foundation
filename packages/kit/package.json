@@ -1,0 +1,51 @@
+{
+  "name": "@extension-foundation/kit",
+  "version": "0.0.0",
+  "description": "Author kit of plugins: packing a plugin package and generating its contract package.",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agent-teams-ai/extension-foundation.git",
+    "directory": "packages/kit"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsc --project tsconfig.json --pretty false",
+    "check": "pnpm run clean && pnpm run typecheck && pnpm run build && pnpm run test",
+    "clean": "node -e \"const fs=require('node:fs'); for (const path of ['dist','.cache']) fs.rmSync(path, { recursive: true, force: true })\"",
+    "prepack": "pnpm run clean && pnpm run build",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "typecheck": "tsc --project tsconfig.json --noEmit --pretty false && tsc --project test/tsconfig.json --pretty false"
+  },
+  "agentTeamsArchitecture": {
+    "role": "foundation-component",
+    "ownerDocument": "ADR-0030"
+  },
+  "dependencies": {
+    "@extension-foundation/core": "workspace:*",
+    "tar": "catalog:",
+    "typebox": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "node-or-bun": "catalog:"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24.22.3 <25 || >=26.12.1 <27"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

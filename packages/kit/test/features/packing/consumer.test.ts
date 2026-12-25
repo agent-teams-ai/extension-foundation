@@ -62,8 +62,8 @@ const packedContract = async (root: string, manifest: Manifest): Promise<string>
   return `file:${join(out, archive)}`
 }
 
-const rewritten = (text: string): string => text
-  .replaceAll("\"../../../../../src/features/contract/index.ts\"", "\"@extension-foundation/core\"")
+const rewritten = (text: string): string =>
+  text.replaceAll(/"(?:\.\.\/)+src\/features\/contract\/index\.ts"/gu, "\"@extension-foundation/core\"")
 
 /** The plugin of the chain as written against contract packages instead of the sources of others. */
 const contracted = (text: string): string => rewritten(text)

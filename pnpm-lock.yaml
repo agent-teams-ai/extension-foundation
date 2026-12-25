@@ -99,6 +99,9 @@ catalogs:
     semver:
       specifier: 7.8.5
       version: 7.8.5
+    tar:
+      specifier: 8.2.1
+      version: 8.2.1
     tuf-js:
       specifier: 6.0.3
       version: 6.0.3
@@ -353,6 +356,9 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.1.4
+      tar:
+        specifier: 'catalog:'
+        version: 8.2.1
       typebox:
         specifier: 'catalog:'
         version: 1.4.12
@@ -360,6 +366,25 @@ importers:
       '@get-modular/conformance':
         specifier: 'catalog:'
         version: 0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)
+
+  packages/kit:
+    dependencies:
+      '@extension-foundation/core':
+        specifier: workspace:*
+        version: link:../core
+      tar:
+        specifier: 'catalog:'
+        version: 8.2.1
+      typebox:
+        specifier: 'catalog:'
+        version: 1.4.12
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.3
+      node-or-bun:
+        specifier: 'catalog:'
+        version: 0.3.0
 
   packages/node-artifact:
     dependencies:
@@ -2894,6 +2919,10 @@ packages:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
 
+  tar@8.2.1:
+    resolution: {integrity: sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A==}
+    engines: {node: '>=22'}
+
   tinyexec@1.5.1:
     resolution: {integrity: sha512-ncVVchJeBcLMSNzA59tp8kx2Z6KYoQxMexzwWxBAA5NctPBN2iJxAlfRAgIGAnnTCevY3MPO0MA2aPE070LYfw==}
     engines: {node: '>=18'}
@@ -5235,6 +5264,8 @@ snapshots:
     optional: true
 
   supports-preserve-symlinks-flag@1.0.0: {}
+
+  tar@8.2.1: {}
 
   tinyexec@1.5.1: {}
 

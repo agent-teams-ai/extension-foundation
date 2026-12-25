@@ -28,6 +28,7 @@
     "@get-modular/core": "catalog:",
     "@get-modular/effect": "catalog:",
     "effect": "catalog:",
+    "tar": "catalog:",
     "typebox": "catalog:"
   },
   "devDependencies": {

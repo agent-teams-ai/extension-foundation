@@ -68,7 +68,8 @@
         "describe",
         "manifest",
         "errors",
-        "run"
+        "run",
+        "package"
       ]
     },
     {
@@ -79,7 +80,14 @@
         "running",
         "access",
         "actions",
-        "calls"
+        "calls",
+        "packages"
+      ]
+    },
+    {
+      "package": "packages/kit",
+      "features": [
+        "packing"
       ]
     }
   ],

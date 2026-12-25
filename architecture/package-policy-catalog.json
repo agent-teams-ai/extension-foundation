@@ -10,7 +10,8 @@
         "describe",
         "manifest",
         "errors",
-        "run"
+        "run",
+        "package"
       ]
     },
     "extension.node-artifact": {
@@ -50,7 +51,15 @@
         "running",
         "access",
         "actions",
-        "calls"
+        "calls",
+        "packages"
+      ]
+    },
+    "extension.kit": {
+      "policy": "platform",
+      "released": false,
+      "features": [
+        "packing"
       ]
     }
   }
