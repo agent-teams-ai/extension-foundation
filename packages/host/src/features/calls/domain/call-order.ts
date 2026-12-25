@@ -1,5 +1,6 @@
 import { canonicalJson } from "@extension-foundation/core"
 import type { Json, JsonSchema } from "@extension-foundation/core"
+import { Type } from "typebox"
 import { Value } from "typebox/value"
 
 const MAXIMUM_BYTES = 1_048_576
@@ -27,20 +28,42 @@ export const refusals = Object.freeze({
 
 const failed = (detail: Json): Refusal => ({ ...refusals.failed, detail })
 
+const anyJson = Type.Unsafe<Json>({})
+
 type Copy = { readonly value: Json } | { readonly problem: "not-json" | "too-large" }
 
-/** The value as it crosses the Host: JSON of a limited size, detached from what its sender still holds. */
+/**
+ * The value as it crosses the Host: JSON of a limited size, detached from what its sender still holds.
+ * The sender is read once, so that what was measured is what goes on.
+ */
 function detached(value: Json): Copy {
+  let text: string
   try {
     // Throws for everything that JSON.stringify would drop or change silently.
-    const bytes = new TextEncoder().encode(canonicalJson(value)).byteLength
-    if (bytes > MAXIMUM_BYTES) {
-      return { problem: "too-large" }
-    }
+    text = canonicalJson(value)
   } catch {
     return { problem: "not-json" }
   }
-  return { value: structuredClone(value) }
+  if (new TextEncoder().encode(text).byteLength > MAXIMUM_BYTES) {
+    return { problem: "too-large" }
+  }
+  const copy: unknown = JSON.parse(text)
+  return Value.Check(anyJson, copy) ? { value: copy } : { problem: "not-json" }
+}
+
+// The codes a plugin is told about; any other code of the application travels inside `failed`.
+const seenByPlugins: ReadonlySet<string> = new Set(Object.values(refusals).map((refusal) => refusal.code))
+  .add("limited")
+
+/** A refusal the application made itself. Only the Host asks questions, so `after-grant` becomes `never`. */
+export function applicationRefusal(code: string, retry: unknown, detail: Json | undefined): Refusal {
+  const copy = detail === undefined ? undefined : detached(detail)
+  const data = copy !== undefined && "value" in copy ? copy.value : undefined
+  const again = retry === "later" ? "later" : "never"
+  if (!seenByPlugins.has(code)) {
+    return { code: "failed", retry: again, detail: data === undefined ? { code } : { code, detail: data } }
+  }
+  return data === undefined ? { code, retry: again } : { code, retry: again, detail: data }
 }
 
 type Admission = { readonly refusal: Refusal } | { readonly input: Json; readonly target: Target }

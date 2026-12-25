@@ -1,7 +1,8 @@
+import { attempt } from "@extension-foundation/core"
 import type { Json, JsonSchema } from "@extension-foundation/core"
 import { Effect, Exit, Fiber } from "effect"
 import type { Scope } from "effect"
-import { admit, checkOutput, LONG_DEADLINE_MS, refusals } from "../../domain/call-order.ts"
+import { admit, applicationRefusal, checkOutput, LONG_DEADLINE_MS, refusals } from "../../domain/call-order.ts"
 import type { Refusal, Target } from "../../domain/call-order.ts"
 import type { AccessPort, Request } from "../ports/access.ts"
 import type { ActionsPort } from "../ports/actions.ts"
@@ -43,13 +44,39 @@ const checked = <Failure>(
     return "refusal" in answer ? Effect.fail(dependencies.refused(answer.refusal)) : Effect.succeed(answer.value)
   })
 
+type Answer = { readonly value: Json } | { readonly refusal: Refusal }
+
+// The application's own coded refusal is an answer; any other rejection stays one.
+async function answerOf(run: () => Promise<Json>): Promise<Answer> {
+  let rejection: unknown
+  const result = await attempt((async () => await run())().catch((error: unknown) => {
+    rejection = error
+    throw error
+  }))
+  if (result.ok) {
+    return { value: result.value }
+  }
+  const retry = typeof rejection === "object" && rejection !== null && "retry" in rejection ? rejection.retry : undefined
+  return { refusal: applicationRefusal(result.code, retry, result.detail) }
+}
+
 function runCapability<Failure>(dependencies: CallDependencies<Failure>, request: Request): Effect.Effect<Json, Failure> {
   const { activity, subject, deadline } = request.cause
   const work = Effect.tryPromise({
-    try: (signal) => dependencies.capabilities.run(request.target, request.input, { activity, subject, signal }),
+    try: (signal) => answerOf(() =>
+      dependencies.capabilities.run(request.target, request.input, { activity, subject, signal })),
     catch: () => dependencies.refused(refusals.failed),
-  })
+  }).pipe(Effect.flatMap((answer) =>
+    "refusal" in answer ? Effect.fail(dependencies.refused(answer.refusal)) : Effect.succeed(answer.value)))
   return dependencies.deadline.within(work, deadline, () => dependencies.refused(refusals.timeout))
+}
+
+// A decision that breaks never allows; one that does not come in time is a timeout.
+function decide<Failure>(dependencies: CallDependencies<Failure>, request: Request) {
+  const decision = Effect.suspend(() => dependencies.access.decide(request)).pipe(
+    Effect.catchDefect(() => Effect.succeed("denied" as const)),
+  )
+  return dependencies.deadline.within(decision, request.cause.deadline, () => dependencies.refused(refusals.timeout))
 }
 
 // The caller waits only until its own deadline; leaving does not stop the work.
@@ -86,10 +113,7 @@ export function runCall<Failure>(
     }
     const { input, target } = admitted
     const accepted = { ...request, input }
-    // A decision that breaks never allows.
-    const decision = yield* Effect.suspend(() => dependencies.access.decide(accepted)).pipe(
-      Effect.catchDefect(() => Effect.succeed("denied" as const)),
-    )
+    const decision = yield* decide(dependencies, accepted)
     if (decision !== "allowed") {
       return yield* refuse(refusals.denied)
     }
