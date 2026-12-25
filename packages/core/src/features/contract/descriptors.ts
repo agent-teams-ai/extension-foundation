@@ -23,13 +23,12 @@ export function described<T>(value: object): T {
 }
 
 export function isDescribed(value: unknown): value is Described {
-  return typeof value === "object" && value !== null && Reflect.get(value, mark) === true
+  return typeof value === "object" && value !== null && Object.getOwnPropertyDescriptor(value, mark)?.value === true
 }
 
 export function idOf(source: unknown): string {
-  const id: unknown = isDescribed(source) ? Reflect.get(source, "id") : undefined
-  if (typeof id !== "string") throw new TypeError("expected a described object with an id")
-  return id
+  if (!isDescribed(source) || !("id" in source) || typeof source.id !== "string") throw new TypeError("expected a described object with an id")
+  return source.id
 }
 
 export function useOf(source: Described, use: NeedUse): DescribedUse {
@@ -60,7 +59,7 @@ export function usesOf(needs: unknown): readonly DescribedUse[] {
   if (needs === undefined) return []
   if (!isNeeds(needs)) throw new TypeError("uses expects the result of defineNeeds")
   return needs.uses.map((use, index) => {
-    const source = needs.of[index]
+    const source = needs.of.at(index)
     if (source === undefined) throw new TypeError("uses expects the result of defineNeeds")
     return useOf(source, use)
   })

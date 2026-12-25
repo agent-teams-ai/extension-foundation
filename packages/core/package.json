@@ -25,7 +25,8 @@
     "typebox": "catalog:"
   },
   "devDependencies": {
-    "@types/react": "catalog:"
+    "@types/react": "catalog:",
+    "react": "catalog:"
   },
   "files": [
     "dist",

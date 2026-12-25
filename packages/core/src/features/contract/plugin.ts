@@ -21,7 +21,7 @@ export const defineLogic: <const P extends Record<string, State<any, any> | { re
 const assertContributions = (plugin: string, contributions: readonly unknown[]): void => {
   const names = new Set<unknown>()
   for (const [index, entry] of contributions.entries()) {
-    const name: unknown = typeof entry === "object" && entry !== null ? Reflect.get(entry, "name") : undefined
+    const name: unknown = typeof entry === "object" && entry !== null && "name" in entry ? entry.name : undefined
     const label = typeof name === "string" ? `"${name}"` : `#${index}`
     if (!isDescribed(entry) || entry.kind !== "contribution") throw new TypeError(`plugin "${plugin}": contribution ${label} is not described`)
     if (names.has(name)) throw new TypeError(`plugin "${plugin}": contribution ${label} is repeated`)

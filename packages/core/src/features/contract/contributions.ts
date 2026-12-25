@@ -19,13 +19,11 @@ const isJson = (value: unknown): value is Json => {
 }
 
 const jsonFields = (options: Options): { readonly [name: string]: Json } => {
-  const fields: Record<string, Json> = {}
-  for (const [name, value] of Object.entries(options)) {
-    if (value === undefined) continue
+  const fields = Object.entries(options).filter(([, value]) => value !== undefined).map(([name, value]): [string, Json] => {
     if (!isJson(value)) throw new TypeError(`field "${name}" is not JSON data`)
-    fields[name] = value
-  }
-  return Object.freeze(fields)
+    return [name, value]
+  })
+  return Object.freeze(Object.fromEntries(fields))
 }
 
 const isLoad = (value: unknown): value is Load<unknown> => typeof value === "function"

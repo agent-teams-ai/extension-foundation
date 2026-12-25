@@ -2,10 +2,12 @@
   "version": 1,
   "packages": {
     "extension.core": {
-      "policy": "library",
+      "policy": "platform",
       "released": true,
       "features": [
-        "contributions"
+        "contributions",
+        "contract",
+        "manifest"
       ]
     },
     "extension.node-artifact": {
@@ -34,6 +36,18 @@
       "released": true,
       "features": [
         "artifact-planning"
+      ]
+    },
+    "extension.host": {
+      "policy": "platform",
+      "released": false,
+      "features": [
+        "installations",
+        "plugin-instance",
+        "running",
+        "access",
+        "actions",
+        "calls"
       ]
     }
   }
