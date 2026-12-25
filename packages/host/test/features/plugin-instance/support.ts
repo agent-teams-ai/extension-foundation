@@ -1,14 +1,21 @@
 import type { Json, Manifest, ManifestContribution, ManifestOperation, NeedUse } from "@extension-foundation/core"
+import { effectFor, input } from "@get-modular/effect"
 import { Context, Effect, Layer } from "effect"
-import { InstanceRoots, preparePluginInstance } from "../../../src/composition/plugin-instance.root.ts"
 import {
   InstallationContract,
   ManifestContract,
   PluginFilesContract,
   PluginPortsContract,
 } from "../../../src/features/plugin-instance/composition/plugin-instance.contracts.ts"
-import type { PluginFiles } from "../../../src/features/plugin-instance/contracts/files.ts"
-import type { Cause, PluginPorts } from "../../../src/features/plugin-instance/contracts/instance-factory.ts"
+import type { PluginInstancePorts } from "../../../src/features/plugin-instance/composition/plugin-instance.contracts.ts"
+import {
+  filesInputDeclaration,
+  installationInputDeclaration,
+  manifestInputDeclaration,
+  portsInputDeclaration,
+} from "../../../src/features/plugin-instance/composition/plugin-instance.declaration.ts"
+import { pluginInstanceModule } from "../../../src/features/plugin-instance/composition/plugin-instance.module.ts"
+import type { Cause, PluginFiles, PluginInstance, PluginPorts } from "../../../src/features/plugin-instance/index.ts"
 import { installation, manifest, ports } from "../running/support.ts"
 
 export { barrier, cause, installation, manifest, ports } from "../running/support.ts"
@@ -65,9 +72,24 @@ const filesOf = (given: Given): PluginFiles => ({
   load: given.load ?? (async () => ({ run: given.run })),
 })
 
-/** Builds one instance through the inner root, as `instance-factory` does. */
+class InstanceRoots extends Context.Service<InstanceRoots, { readonly instance: PluginInstance }>()("test/plugin-instance/Roots") {}
+
+export const prepareFeature = () =>
+  effectFor<PluginInstancePorts>().prepare({
+    profileId: "test/plugin-instance",
+    modules: [pluginInstanceModule],
+    roots: { instance: pluginInstanceModule },
+    inputs: {
+      installation: input<PluginInstancePorts>()(installationInputDeclaration),
+      manifest: input<PluginInstancePorts>()(manifestInputDeclaration),
+      ports: input<PluginInstancePorts>()(portsInputDeclaration),
+      files: input<PluginInstancePorts>()(filesInputDeclaration),
+    },
+  })
+
+/** Builds one instance over its four inputs. */
 export async function instanceOf(given: Given) {
-  const prepared = await preparePluginInstance()
+  const prepared = await prepareFeature()
   if (prepared.status !== "prepared") {
     throw new Error("plugin-instance does not compose")
   }

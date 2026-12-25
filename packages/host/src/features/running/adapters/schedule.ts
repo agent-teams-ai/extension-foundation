@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { Clock, Effect, Exit, Cause as EffectCause, Option } from "effect"
-import type { Cause } from "../../plugin-instance/contracts/instance-factory.ts"
-import type { CallFailed } from "../../plugin-instance/contracts/errors.ts"
-import type { Subject } from "../../installations/contracts/subject.ts"
+import type { CallFailure, ScheduledRun } from "../application/ports/instance.ts"
 
 const unit: { readonly [name: string]: number } = { m: 60_000, h: 3_600_000, d: 86_400_000 }
 const limit = 5 * 60_000
@@ -14,16 +12,12 @@ export function interval(every: unknown): number | undefined {
   return count === undefined || size === undefined ? undefined : Number(count) * size
 }
 
-const unavailable = (exit: Exit.Exit<unknown, CallFailed>): boolean =>
+const unavailable = (exit: Exit.Exit<unknown, CallFailure>): boolean =>
   Exit.isFailure(exit) &&
   Option.getOrUndefined(EffectCause.findErrorOption(exit.cause))?.code === "unavailable"
 
 /** A fixed grid: runs never overlap, and a run whose time passed meanwhile is skipped. */
-export function schedule(run: {
-  readonly every: number
-  readonly subject: Subject
-  readonly call: (cause: Cause) => Effect.Effect<unknown, CallFailed>
-}): Effect.Effect<void> {
+export function schedule(run: ScheduledRun): Effect.Effect<void> {
   return Effect.gen(function* () {
     let next = (yield* Clock.currentTimeMillis) + run.every
     for (;;) {

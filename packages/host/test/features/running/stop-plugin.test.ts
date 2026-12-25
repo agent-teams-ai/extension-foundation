@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
-import { CallFailed } from "../../../src/features/plugin-instance/contracts/errors.ts"
+import { CallFailed } from "../../../src/features/plugin-instance/index.ts"
 import { barrier, cause, installation, key, manifest, ports, scenario, world } from "./support.ts"
 import type { Behaviour } from "./support.ts"
 

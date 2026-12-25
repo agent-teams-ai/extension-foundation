@@ -54,6 +54,7 @@ export interface Failures {
   readonly start: (reason: StartReason, cause?: unknown) => StartFailure
   readonly isStart: (error: unknown) => error is StartFailure
   readonly call: (code: string, retry: CallFailure["retry"]) => CallFailure
+  readonly isCall: (error: unknown) => error is CallFailure
 }
 
 export interface PluginInstance {

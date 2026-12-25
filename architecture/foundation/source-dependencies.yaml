@@ -1036,7 +1036,6 @@ boundaries:
       - packages/host/test/features/plugin-instance/support.ts
     allow:
       boundaries:
-        - package.extension.host.composition
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.installations
         - package.extension.host.feature.running.test

@@ -8,7 +8,7 @@ import { pluginInstanceDeclaration } from "./plugin-instance.declaration.ts"
 export const pluginInstanceModule = implement<PluginInstancePorts>()(
   pluginInstanceDeclaration,
   ({ installation, manifest, ports, files }) =>
-    Effect.map(Effect.context<never>(), (context) => {
+    Effect.map(Effect.context(), (context) => {
       const exit = Effect.runPromiseExitWith(context)
       const instance = createInstance({
         installation,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect, Fiber } from "effect"
-import { StartFailed } from "../../../src/features/plugin-instance/contracts/errors.ts"
+import { StartFailed } from "../../../src/features/plugin-instance/index.ts"
 import { barrier, cause, every, failed, installation, key, manifest, ports, scenario, world } from "./support.ts"
 
 const clean = { complete: true, settled: true, debts: [] }

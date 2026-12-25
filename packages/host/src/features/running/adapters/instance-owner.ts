@@ -1,30 +1,21 @@
 import { Cause, Context, Effect, Exit, Fiber, Scope } from "effect"
-import { StartFailed } from "../../plugin-instance/contracts/errors.ts"
-import type { PluginInstance } from "../../plugin-instance/contracts/instance-factory.ts"
-import type { CleanupReport } from "../contracts/running.ts"
-
-export interface InstanceOwner {
-  readonly prepare: () => Promise<PluginInstance>
-  readonly close: () => Promise<CleanupReport>
-}
+import type { Build, CleanupReport, Failures, InstanceOwner, PluginInstance, StartFailure } from "../application/ports/instance.ts"
 
 const debtsOf = (cause: Cause.Cause<never>): readonly unknown[] =>
   cause.reasons.map((reason) =>
     Object.freeze({ kind: "cleanup-failed", cause: Cause.isInterruptReason(reason) ? "interrupted" : Cause.squash(Cause.fromReasons([reason])) }),
   )
 
-const stopped = (): StartFailed => new StartFailed({ reason: "stopped" })
-
 /** One Scope with one build in it. Nothing is acquired before `prepare`. */
-export function openInstanceOwner(
-  build: Effect.Effect<PluginInstance, StartFailed, Scope.Scope>,
-  context: Context.Context<never>,
-): InstanceOwner {
+export function openInstanceOwner(build: Build, context: Context.Context<never>, failures: Failures): InstanceOwner {
+  const stopped = () => failures.start("stopped")
   const scope = Scope.makeUnsafe()
   const run = Effect.runPromiseExitWith(context)
   let prepared = false
-  let building: Fiber.Fiber<PluginInstance, StartFailed> | undefined
+  let building: Fiber.Fiber<PluginInstance, StartFailure> | undefined
   let closing: Promise<CleanupReport> | undefined
+  // Read through a call: `close` may run while `prepare` awaits.
+  const isClosing = (): boolean => closing !== undefined
 
   const prepare = async (): Promise<PluginInstance> => {
     if (prepared) {
@@ -42,7 +33,7 @@ export function openInstanceOwner(
     if (Exit.isSuccess(joined.value)) {
       return joined.value.value
     }
-    throw closing === undefined ? Cause.squash(joined.value.cause) : stopped()
+    throw isClosing() ? stopped() : Cause.squash(joined.value.cause)
   }
   const cleanup = async (): Promise<CleanupReport> => {
     if (building !== undefined) {

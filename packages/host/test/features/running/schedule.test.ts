@@ -2,8 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
-import { CallFailed } from "../../../src/features/plugin-instance/contracts/errors.ts"
-import type { Cause } from "../../../src/features/plugin-instance/contracts/instance-factory.ts"
+import { CallFailed } from "../../../src/features/plugin-instance/index.ts"
+import type { Cause } from "../../../src/features/plugin-instance/index.ts"
 import { barrier, every, installation, key, manifest, ports, scenario, world } from "./support.ts"
 
 const minutes = (count: number) => count * 60_000

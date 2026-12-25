@@ -1,24 +1,30 @@
 import { Context, Effect, Fiber } from "effect"
 import { createUpdateRuntime } from "live-module-updates"
 import type { InvocationOutcome, UpdateRuntime, UpdateRuntimeOptions } from "live-module-updates"
-import { CallFailed } from "../../plugin-instance/contracts/errors.ts"
-import type { Cause, Invocation, PluginInstance } from "../../plugin-instance/contracts/instance-factory.ts"
-import type { InstanceOwner } from "./instance-owner.ts"
+import type { Cause, CallFailure, Failures, InstanceOwner, Invocation, PluginInstance } from "../application/ports/instance.ts"
 
 type Args = [contribution: string, invocation: Invocation, cause: Cause, signal: AbortSignal]
 type Options = UpdateRuntimeOptions<Args, unknown>
 
 const grace = "5 seconds"
 const unsupported = "updates-not-supported"
-const cancelled = () => new CallFailed({ code: "cancelled", retry: "later" })
 
 /** The answer of one call: the plugin's, or `cancelled` once its signal fired, at the latest 5 seconds later. */
-function entry(instance: PluginInstance, context: Context.Context<never>, abandoned: Set<unknown>) {
+interface Custody {
+  readonly context: Context.Context<never>
+  readonly failures: Failures
+  readonly abandoned: Set<unknown>
+}
+
+function entry(instance: PluginInstance, { context, failures, abandoned }: Custody) {
+  const cancelled = () => failures.call("cancelled", "later")
   return async (_: unknown, ...[contribution, invocation, cause, signal]: Args): Promise<unknown> => {
     const work = (async () => await instance.invoke(contribution, invocation, cause, signal))()
     const left = Promise.withResolvers<"left">()
     let timer: Fiber.Fiber<void> | undefined
-    const wait = Effect.sleep(grace).pipe(Effect.andThen(Effect.sync(() => left.resolve("left"))))
+    const wait = Effect.sleep(grace).pipe(Effect.andThen(Effect.sync(() => {
+      left.resolve("left")
+    })))
     const aborted = (): void => {
       timer = Effect.runForkWith(context)(wait)
     }
@@ -49,35 +55,44 @@ function entry(instance: PluginInstance, context: Context.Context<never>, abando
   }
 }
 
-const answer = (outcome: InvocationOutcome<unknown>): Effect.Effect<unknown, CallFailed> => {
+const answer = (failures: Failures, outcome: InvocationOutcome<unknown>): Effect.Effect<unknown, CallFailure> => {
   if (outcome.status === "returned") {
     return Effect.succeed(outcome.value)
   }
   if (outcome.status === "failed") {
     const { cause } = outcome
-    return Effect.fail(cause instanceof CallFailed ? cause : new CallFailed({ code: "failed", retry: "never" }))
+    return Effect.fail(failures.isCall(cause) ? cause : failures.call("failed", "never"))
   }
   return Effect.fail(
     outcome.reason === "work-capacity"
-      ? new CallFailed({ code: "limited", retry: "later" })
-      : new CallFailed({ code: "unavailable", retry: "never" }),
+      ? failures.call("limited", "later")
+      : failures.call("unavailable", "never"),
   )
 }
 
 /** Every call has its own signal, linked to the signal of the plugin. */
-function call(runtime: UpdateRuntime<Args, unknown>, args: readonly [string, Invocation, Cause], plugin: AbortSignal) {
+function call(
+  runtime: UpdateRuntime<Args, unknown>,
+  failures: Failures,
+  args: readonly [string, Invocation, Cause],
+  plugin: AbortSignal,
+) {
   return Effect.suspend(() => {
     const controller = new AbortController()
-    const abort = (): void => controller.abort()
+    const abort = (): void => {
+      controller.abort()
+    }
     if (plugin.aborted) {
       abort()
     } else {
       plugin.addEventListener("abort", abort, { once: true })
     }
-    const outcome = runtime.invoke(...args, controller.signal).finally(() => plugin.removeEventListener("abort", abort))
+    const outcome = runtime.invoke(...args, controller.signal).finally(() => {
+      plugin.removeEventListener("abort", abort)
+    })
     return Effect.promise(() => outcome).pipe(
       Effect.onInterrupt(() => Effect.sync(abort)),
-      Effect.flatMap(answer),
+      Effect.flatMap((result) => answer(failures, result)),
     )
   })
 }
@@ -104,16 +119,18 @@ export function openRuntime(options: {
   readonly owner: InstanceOwner
   readonly openOwner: () => InstanceOwner
   readonly context: Context.Context<never>
+  readonly failures: Failures
   readonly abandoned: Set<unknown>
 }) {
-  const { domainId, digest, instance, owner, context, abandoned } = options
+  const { domainId, digest, instance, owner, context, failures, abandoned } = options
+  const custody = { context, failures, abandoned }
   const runtime = createUpdateRuntime<Args, unknown>({
     ...fixedPorts(domainId, digest),
     preparation: {
       // Required by the library, not called before updates exist.
       open: () => {
         const next = options.openOwner()
-        return { prepare: async () => ({ invoke: entry(await next.prepare(), context, abandoned) }), close: next.close }
+        return { prepare: async () => ({ invoke: entry(await next.prepare(), custody) }), close: next.close }
       },
     },
     initial: {
@@ -123,14 +140,14 @@ export function openRuntime(options: {
         contract: { id: "extension-foundation/plugin", revision: "1" },
         profile: "cooperative-operation-v1",
       },
-      invoke: entry(instance, context, abandoned),
+      invoke: entry(instance, custody),
       release: owner.close,
     },
     limits: { maxAttempts: 16, maxCandidates: 1, maxRetainedPredecessors: 1, maxActiveWork: 1000 },
   })
   return Object.freeze({
     call: (contribution: string, invocation: Invocation, cause: Cause, plugin: AbortSignal) =>
-      call(runtime, [contribution, invocation, cause], plugin),
+      call(runtime, failures, [contribution, invocation, cause], plugin),
     close: () => runtime.close(),
   })
 }

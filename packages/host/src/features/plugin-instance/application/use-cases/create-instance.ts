@@ -178,18 +178,21 @@ function usesOf(manifest: Manifest, entry: ManifestContribution): readonly NeedU
   return operation !== undefined && operation.uses.length > 0 ? operation.uses : entry.uses
 }
 
+type Handler = (...args: unknown[]) => unknown
+const isHandler = (value: unknown): value is Handler => typeof value === "function"
+
 /** A file is loaded on its first call and remembered; a failed load is not. */
 function loader({ installation, files }: InstanceSources) {
-  const loaded = new Map<string, Promise<Function>>()
-  const read = async (path: string): Promise<Function> => {
+  const loaded = new Map<string, Promise<Handler>>()
+  const read = async (path: string): Promise<Handler> => {
     const module = await files.load(installation.digest, path)
     const run = typeof module === "object" && module !== null && "run" in module ? module.run : undefined
-    if (typeof run !== "function") {
+    if (!isHandler(run)) {
       throw new TypeError("the file exports no run function")
     }
     return run
   }
-  return (path: string): Promise<Function> => {
+  return (path: string): Promise<Handler> => {
     const known = loaded.get(path) ?? read(path)
     loaded.set(path, known)
     known.catch(() => loaded.delete(path))
@@ -197,7 +200,7 @@ function loader({ installation, files }: InstanceSources) {
   }
 }
 
-async function runIn(call: Omit<Call, "live">, entry: ManifestContribution, invocation: Port.Invocation, run: Function) {
+async function runIn(call: Omit<Call, "live">, entry: ManifestContribution, invocation: Port.Invocation, run: Handler) {
   const { sources, uses, signal } = call
   let ended = false
   const live: Call = { ...call, live: () => !ended && !signal.aborted }
@@ -208,7 +211,7 @@ async function runIn(call: Omit<Call, "live">, entry: ManifestContribution, invo
       close()
     }
     try {
-      const output: unknown = await Reflect.apply(run, undefined, argumentsOf(live, entry, invocation, ctx))
+      const output = await run(...argumentsOf(live, entry, invocation, ctx))
       return structuredClone(output)
     } finally {
       ended = true
