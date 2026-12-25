@@ -74,7 +74,7 @@ its migration guide.
   packages, its consumer programs and its fixture run. R1 does not wait for that function: the present
   packed checks remain until it is released, and there is no second general implementation.
 - R1 moves to the current releases of Engineering Foundation, Stack Toolchain and Docs Protocol. It turns on
-  source coverage and control of suppressions, and records other capabilities as not used now.
+  control of suppressions and records other capabilities as not used now. Source coverage follows when lint covers all packages.
 - A repeated publication downloads the archives from the GitHub Release, compares their digests and
   passes them as an artifact of the current run, because the shared publisher accepts only such.
 - Plugins of other authors have their own releases; `kit` does not publish them.
@@ -85,7 +85,7 @@ its migration guide.
 | --- | --- |
 | CI fails after building | Nothing is recorded or published |
 | The rebuild differs | Nothing is recorded or published; the differing files are named |
-| Publication stops halfway | A new manual run on the same `main` commit takes the archives from the GitHub Release, builds only for comparison and publishes the missing packages |
+| Publication stops halfway | The owner checks the registry and removes the upload intent of the stopped run. Then a new manual run on the same `main` commit takes the archives from the GitHub Release, builds only for comparison and publishes the missing packages |
 | `main` has moved meanwhile | The shared publisher refuses old commits. The next version publishes the complete set; `latest` still points to the previous one |
 | An upload has an unknown result | Existing rule: no automatic repeat, a person checks the registry first |
 | Registry bytes differ | `latest` does not move |

@@ -109,7 +109,7 @@ stage is implementation, about 4,100-6,900 lines, and 40 percent tests, about 2,
 | Step | Result | Needs | Lines |
 | --- | --- | --- | ---: |
 | 1 | New packages without evidence files (R0); current Engineering Foundation and the simpler release flow (R1) | ADR-0027 accepted | 550-1,100 |
-| 2 | Contract, manifest, planner and catalog input, types of `core/ui` and of views | R0; ADR-0024, ADR-0025, ADR-0026, ADR-0028 and ADR-0029 accepted | 2,350-3,950 |
+| 2 | Contract, manifest, planner input, types of `core/ui` and of views | R0; ADR-0024, ADR-0025, ADR-0026, ADR-0028 and ADR-0029 accepted | 2,350-3,950 |
 | 3 | `kit create`, static `kit check`, packing, sources, contract package, two files of a view, shared styles | 2 | 1,300-2,200 |
 | 4 | Host skeleton: install, call, state, disable, remove, restart | Skeleton of 2, X1, X2 | 1,500-2,400 |
 | 5 | Six actions at run time and the relation graph | Skeleton of 2 | 1,100-1,900 |

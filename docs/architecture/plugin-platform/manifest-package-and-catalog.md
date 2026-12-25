@@ -28,7 +28,7 @@ trusts the manifest, not the running code, and refuses code that does not match.
 | `format` | Major version of the format, now 1. A Host refuses a version it does not know |
 | Identity | Plugin ID, publisher, version, title, icon, `core` version used to build |
 | `contributes` | Action, place, contribution ID, fields, file with code, needs of this contribution |
-| `needs` | Capability IDs with `optional`, `only`, `why` and the contract fingerprint |
+| `needs` | One row for each needed ID with its contract fingerprint, and `optional` when every use is optional. Limits, objects and reasons stay in `uses` |
 | `opens` | Places, operations and events with JSON Schema, allowed actions and inner `uses` with `on` |
 | `requires` | Other plugins, derived by `kit` from needs that refer to their contracts: plugin ID, version range of the installed contract package, contributions that need it, and `optional` if all these needs are optional. The author does not write it |
 | `settings` | Schema of user settings; for a secret, `sendTo` with addresses or `{ setting }` |
@@ -104,7 +104,7 @@ format.
 
 | Today | Change |
 | --- | --- |
-| Catalog refuses more than 128 rows | One record per plugin, read on demand |
+| Catalog refuses more than 128 rows | One record per plugin, read on demand; comes with the later catalog |
 | Planner accepts 65,536 bytes for the whole set | Limit per manifest; the planner reads only the affected chain |
 | `core` accepts 64 points and 64 bindings per call | Limit per plugin |
 

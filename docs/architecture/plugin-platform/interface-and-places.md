@@ -127,7 +127,7 @@ plugin  ->  core/ui (names and properties)  <-  application
 | `default`: a React component with `{ ctx }` | The normal form | Web, desktop, phone, description |
 | `mount(element, ctx)` | Another framework, an own library, plain page code | Web, desktop |
 
-There is no third form. `core` checks the type of both without a dependency on React.
+There is no third form. `core` checks the type of both without a dependency on React. The Host gives the generated `mount` of a default component one more argument, a private port that draws standard components; authors do not use it.
 
 The author writes **one source**. For a default component `kit` builds two files from it,
 because no single file fits everywhere:
@@ -522,7 +522,7 @@ neighbors:
 2. the author's content **inside** a standard component is again a place of the plugin. The bridge
    marks it, so `<p>` in a `<Section>` gets the plugin's styles, and the title of that section
    does not;
-3. class, animation and font names get the plugin's name, so equal names do not meet;
+3. animation and font names, and classes from `*.module.css`, get the plugin's name, so equal names do not meet. A plain class keeps its name: rule 1 holds it inside;
 4. `body {}`, `:root {}` and changes of the page from code are refused by `kit check`.
 
 The application does one thing: it puts its styles into a CSS layer, for example
@@ -542,7 +542,7 @@ With it all eight checks passed for `shared` and `own`.
 Limits:
 
 - The rules need `@scope`. In a browser engine without it the Host uses `own` instead. For this
-  the package keeps the plugin's styles as a separate file with renamed classes and **without**
+  the package keeps the plugin's styles as a separate file, prepared by rule 3 and **without**
   `@scope`. The Host reads this text and either wraps it in `@scope` for `shared` or puts it into
   the separate root for `own`. Styles that are only inserted into the page cannot be moved there.
   A probe that hid `@scope` support passed all eight checks in three browsers. An earlier
