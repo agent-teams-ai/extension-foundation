@@ -6,7 +6,7 @@ import type { NeedUse } from "../manifest/index.ts";
 // --- capabilities and needs
 export interface Ready<P extends string, N extends string, I, O> { readonly ready: true; readonly p: P; readonly n: N; readonly io?: (i: I) => O }
 export type Target = string | { setting: string }
-type OnField<Obj extends string, R> = [Obj] extends [never] ? (bind: "every") => R : (bind: Record<Obj, Target> | "every") => R
+export type OnField<Obj extends string, R> = [Obj] extends [never] ? (bind: "every") => R : (bind: Record<Obj, Target> | "every") => R
 export interface Cap<P extends string, N extends string, I, O, Obj extends string> extends Ready<P, N, I, O> { readonly object?: Obj; with(o: { optional?: boolean; why?: string }): Ready<P, N, I, O>; readonly on: OnField<Obj, Bound<P, N, I, O>> }
 export interface Bound<P extends string, N extends string, I, O> extends Ready<P, N, I, O> { readonly bound: true }
 const capability = <T>(fields: { readonly id: string; readonly [field: string]: unknown }): T => {
@@ -23,9 +23,9 @@ export interface ObjectRef<Id extends string, Rev extends string = never> { read
 export const defineObject: (type: `${string}/${string}`) => { from<const Id extends string, const Rev extends string = never>(map: { id: Id | readonly [Id, ...Id[]]; revision?: Rev }): ObjectRef<Id, Rev> } = (type) => ({
   from: ({ id, revision }) => described({ kind: "object", type, id: Object.freeze(typeof id === "string" ? [id] : [...id]), ...(revision === undefined ? {} : { revision }) }),
 })
-type Row<T> = T extends { readonly items: readonly (infer R)[] } ? R : T extends { readonly visible: readonly (infer R)[] } ? R : T
+export type Row<T> = T extends { readonly items: readonly (infer R)[] } ? R : T extends { readonly visible: readonly (infer R)[] } ? R : T
 export type Field<T> = keyof T & string
-type PartOf<Id, K extends "p" | "n"> = Id extends `${string}/${infer P}.${infer N}` ? (K extends "p" ? P : N) : never
+export type PartOf<Id, K extends "p" | "n"> = Id extends `${string}/${infer P}.${infer N}` ? (K extends "p" ? P : N) : never
 export const defineCapability: <const Id extends `${string}/${string}.${string}`, I extends TSchema, O extends TSchema, const Obj extends Field<Static<I>> = never, const Rev extends Field<Static<I>> = never>(id: Id, o: { input: I; output: O; effect: "read" | "change" | "send" | "run"; object?: ObjectRef<Obj, Rev>; returns?: ObjectRef<NoInfer<Field<Row<Static<O>>>>, NoInfer<Field<Row<Static<O>>>>> }) => Cap<PartOf<Id, "p">, PartOf<Id, "n">, Static<I>, Static<O>, Obj> = (id, { input, output, effect, object, returns }) => {
   const [point = "", name = ""] = id.slice(id.lastIndexOf("/") + 1).split(".")
   return capability({ id, p: point, n: name, input, output, effect, ...(object === undefined ? {} : { object }), ...(returns === undefined ? {} : { returns }) })
@@ -44,7 +44,7 @@ export const notify: Platform<"notify", { to: "me" | "everyone"; title: string; 
   input: Type.Object({ to: Type.Union([Type.Literal("me"), Type.Literal("everyone")]), title: Type.String(), open: Type.Optional(Type.Object({ input: Type.Optional(Type.Unknown()) })) }),
   output: Type.Null(),
 })
-type PlatformApi<C extends AnyCap> = { readonly [K in Extract<C, { platform: true }> as K["n"]]: K extends Ready<any, any, infer I, infer O> ? (i: I) => Promise<O> : never }
+export type PlatformApi<C extends AnyCap> = { readonly [K in Extract<C, { platform: true }> as K["n"]]: K extends Ready<any, any, infer I, infer O> ? (i: I) => Promise<O> : never }
 export type Need = AnyCap | AnyOp
 export interface Needs<C extends Need> { readonly c?: C }
 export const defineNeeds: <const C extends readonly Need[]>(...n: C) => Needs<C[number]> = (...needs) => {

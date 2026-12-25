@@ -46,7 +46,7 @@ export interface NeedUse {
   readonly only?: Json
 }
 export interface ManifestNeed { readonly id: string; readonly contract: string; readonly optional?: true }   // limits and reasons stay in `uses`
-interface Named { readonly id: string; readonly renamedFrom?: readonly string[] }
+export interface Named { readonly id: string; readonly renamedFrom?: readonly string[] }
 export interface ManifestObject { readonly type?: string; readonly id: readonly string[]; readonly revision?: string }
 export interface ManifestOpens { readonly places: readonly ManifestPlace[]; readonly items: readonly ManifestItem[]; readonly operations: readonly ManifestOperation[]; readonly events: readonly ManifestEvent[] }
 export interface ManifestPlace extends Named { readonly kind: string; readonly input: JsonSchema }

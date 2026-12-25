@@ -4,7 +4,7 @@ import type { DescribedContribution, DescribedUse, DescribedView, Load } from ".
 
 export type Options = Readonly<Record<string, unknown>>
 
-interface Parts {
+export interface Parts {
   readonly action: ManifestAction; readonly target: string; readonly name: string
   readonly fields?: Options; readonly uses?: readonly DescribedUse[]
   readonly load?: unknown; readonly view?: unknown; readonly input?: unknown
