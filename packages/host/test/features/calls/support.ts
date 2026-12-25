@@ -24,6 +24,7 @@ const output: JsonSchema = { type: "integer" }
 
 export interface Script {
   readonly long?: boolean
+  readonly output?: JsonSchema
   readonly decide?: (request: AccessRequest) => Effect.Effect<"allowed" | "denied">
   readonly run?: (request: AccessRequest) => Effect.Effect<Json, CallFailed>
   readonly answer?: (input: Json, signal: AbortSignal) => Promise<Json>
@@ -42,7 +43,7 @@ export const neighbours = (script: Script = {}) => {
     emit: () => Effect.die("unused"),
     describe: (_area, target) => {
       seen.described += 1
-      return target === operation ? { input, output, long: script.long ?? false } : undefined
+      return target === operation ? { input, output: script.output ?? output, long: script.long ?? false } : undefined
     },
     run: (request) => {
       seen.ran.push(request)

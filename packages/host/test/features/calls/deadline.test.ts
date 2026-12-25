@@ -151,3 +151,42 @@ test("a long operation answers a caller who stays, and its refusal reaches them"
     Effect.flip(calls.call(request(operation))))
   assert.equal(failure, refused)
 })
+
+test("access that never answers is interrupted at the deadline", async () => {
+  for (const [target, long] of [[operation, false], [capability, false], [operation, true]] as const) {
+    const entered = Effect.runSync(Deferred.make<void>())
+    let interrupted = 0
+    const fakes = neighbours({
+      long,
+      decide: () => Deferred.succeed(entered, undefined).pipe(
+        Effect.andThen(Effect.never),
+        Effect.onInterrupt(() => Effect.sync(() => {
+          interrupted += 1
+        })),
+      ),
+    })
+    await withCalls(fakes, (calls) =>
+      Effect.gen(function* () {
+        const caller = yield* Effect.forkChild(Effect.flip(calls.call(request(target))))
+        yield* Deferred.await(entered)
+        yield* TestClock.adjust(9_999)
+        assert.equal(interrupted, 0)
+        yield* TestClock.adjust(1)
+        const failure = yield* Fiber.join(caller)
+        assert.deepEqual([failure.code, failure.retry], ["timeout", "later"])
+      }))
+    assert.deepEqual([interrupted, fakes.seen.ran.length, fakes.seen.answered.length], [1, 0, 0])
+  }
+})
+
+test("long work that is stopped answers a waiting caller with cancelled", async () => {
+  const fakes = neighbours({ long: true, run: () => Effect.interrupt })
+  const failure = await withCalls(fakes, (calls) => Effect.flip(calls.call(request())))
+  assert.deepEqual([failure.code, failure.retry], ["cancelled", "later"])
+})
+
+test("a long operation that answers with a wrong type is refused", async () => {
+  const fakes = neighbours({ long: true, run: () => Effect.succeed("one") })
+  const failure = await withCalls(fakes, (calls) => Effect.flip(calls.call(request())))
+  assert.deepEqual([failure.code, failure.detail], ["failed", { reason: "invalid-output" }])
+})

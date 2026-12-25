@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { CallError } from "@extension-foundation/core"
 import { Effect } from "effect"
 import { capability, neighbours, operation, request, withCalls } from "./support.ts"
 import type { Script } from "./support.ts"
@@ -73,4 +74,65 @@ test("a capability that rejects is a failed call", async () => {
   const fakes = neighbours({ answer: () => Promise.reject(new Error("no projects")) })
   const failure = await withCalls(fakes, (calls) => Effect.flip(calls.call(request(capability))))
   assert.deepEqual([failure.code, failure.retry, failure.detail], ["failed", "never", undefined])
+})
+
+test("a capability's own refusal reaches the caller, another error does not", async () => {
+  const refused = async (rejection: unknown) => {
+    const fakes = neighbours({ answer: () => Promise.reject(rejection) })
+    const { code, retry, detail } = await withCalls(fakes, (calls) => Effect.flip(calls.call(request(capability))))
+    return { code, retry, detail }
+  }
+  assert.deepEqual(await refused(new CallError("limited", "later", { wait: 5 })),
+    { code: "limited", retry: "later", detail: { wait: 5 } })
+  assert.deepEqual(await refused(new CallError("quota", "later", { left: 0 })),
+    { code: "failed", retry: "later", detail: { code: "quota", detail: { left: 0 } } })
+  assert.deepEqual(await refused(new CallError("quota", "never")),
+    { code: "failed", retry: "never", detail: { code: "quota" } })
+  assert.deepEqual(await refused(new CallError("denied", "after-grant")),
+    { code: "denied", retry: "never", detail: undefined })
+  assert.deepEqual(await refused(new CallError("limited", "later", { wait: Number.NaN })),
+    { code: "limited", retry: "later", detail: undefined })
+  assert.deepEqual(await refused(new CallError("limited", "later", "x".repeat(1_048_576))),
+    { code: "limited", retry: "later", detail: undefined })
+  const secret = await refused(new Error("secret text"))
+  assert.deepEqual(secret, { code: "failed", retry: "never", detail: undefined })
+  assert.doesNotMatch(JSON.stringify(secret), /secret/)
+})
+
+test("the input is read once, so what was measured is what goes on", async () => {
+  let reads = 0
+  const changing = {
+    get text() {
+      reads += 1
+      return reads === 1 ? "a" : "x".repeat(1_048_576)
+    },
+  }
+  for (const input of [changing, new Proxy({ text: "a" }, {})]) {
+    const fakes = neighbours()
+    assert.equal(await withCalls(fakes, (calls) => calls.call(request(operation, { input }))), 1)
+    assert.deepEqual(fakes.seen.ran[0]?.input, { text: "a" })
+  }
+})
+
+test("an answer behind a Proxy is read as data", async () => {
+  const fakes = neighbours({ output: { type: "object" }, run: () => Effect.succeed(new Proxy({ id: 1 }, {})) })
+  assert.deepEqual(await withCalls(fakes, (calls) => calls.call(request())), { id: 1 })
+})
+
+test("a sender that changes its input while access decides changes nothing", async () => {
+  const input = { text: "a" }
+  const fakes = neighbours({
+    decide: () => Effect.sync(() => {
+      input.text = "changed"
+      return "allowed" as const
+    }),
+  })
+  await withCalls(fakes, (calls) => calls.call(request(operation, { input })))
+  assert.deepEqual(fakes.seen.ran[0]?.input, { text: "a" })
+})
+
+test("the caller reaches access and the owner of the operation", async () => {
+  const fakes = neighbours()
+  await withCalls(fakes, (calls) => calls.call({ ...request(), caller: "acme/other" }))
+  assert.deepEqual([fakes.seen.decided[0]?.caller, fakes.seen.ran[0]?.caller], ["acme/other", "acme/other"])
 })
