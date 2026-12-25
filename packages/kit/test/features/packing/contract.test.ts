@@ -9,13 +9,16 @@ const manifest = (title: string): Manifest => ({
   format: 1, id: "acme/projects", version: "1.2.0", title: "Projects", builtWith: "0.2.0",
   contributes: [], needs: [], requires: [], settings: [], environment: [], files: [],
   opens: {
-    places: [{ id: "acme/projects/tabs", kind: "tab", input: { type: "object", title, required: ["a"], properties: { a: { type: "string" }, title: { type: "string" } } } }],
-    items: [],
-    operations: [{ id: "acme/projects/create-task", input: { type: "object" }, output: { type: "integer" }, allow: ["check"], uses: [] }],
+    places: [{ id: "acme/projects/tabs", exportName: "projectTabs", kind: "tab", input: { type: "object", title, required: ["a"], properties: { a: { type: "string" }, title: { type: "string" } } } }],
+    items: [{
+      id: "acme/projects/mark", exportName: "mark", place: "bob/history/row", kind: "spot", at: ["after"], allow: ["change"],
+      input: { type: "object", title, required: ["id"], properties: { id: { type: "string" } } },
+    }],
+    operations: [{ id: "acme/projects/create-task", exportName: "createTask", input: { type: "object" }, output: { type: "integer" }, allow: ["check"], uses: [] }],
     events: [],
   },
   state: [
-    { id: "acme/projects/open-count", value: { type: "integer" }, initial: 0, keep: "always", for: "person", allow: ["read"] },
+    { id: "acme/projects/open-count", exportName: "openCount", value: { type: "integer" }, initial: 0, keep: "always", for: "person", allow: ["read"] },
     { id: "acme/projects/private-note", value: { type: "string" }, initial: "", keep: "always", for: "person", allow: [] },
   ],
 })
@@ -23,7 +26,7 @@ const manifest = (title: string): Manifest => ({
 test("a contract has the package, the code, the types and the fingerprint, and only readable state", () => {
   const files = generateContract(manifest("one"))
   assert.deepEqual([...files.keys()].toSorted(), ["contract.json", "index.d.ts", "index.js", "package.json"])
-  assert.match(text(files, "index.js"), /export const tabs = /u)
+  assert.match(text(files, "index.js"), /export const projectTabs = /u)
   assert.match(text(files, "index.js"), /export const createTask = /u)
   assert.match(text(files, "index.js"), /defineReadableState/u)
   assert.doesNotMatch(text(files, "index.js"), /private-note/u)
@@ -57,7 +60,13 @@ test("the same manifest with keys in another order gives the same bytes", () => 
 })
 
 test("a place of an unknown kind cannot be generated", () => {
-  const places = [{ id: "acme/projects/odd", kind: "hologram", input: { type: "object" } }]
+  const places = [{ id: "acme/projects/odd", exportName: "odd", kind: "hologram", input: { type: "object" } }]
   const value = manifest("one")
   assert.throws(() => generateContract({ ...value, opens: { ...value.opens, places } }), /hologram/u)
+})
+
+test("a name that is not an export name is never written into code", () => {
+  const value = manifest("one")
+  const places = value.opens.places.map((place) => ({ ...place, exportName: "x = 1; globalThis.evil()" }))
+  assert.throws(() => generateContract({ ...value, opens: { ...value.opens, places } }), /export name/u)
 })

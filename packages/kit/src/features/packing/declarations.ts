@@ -1,6 +1,5 @@
-import { canonicalJson } from "@extension-foundation/core"
+import { canonicalJson, isExportName } from "@extension-foundation/core"
 import type { Json, Manifest, ManifestItem, ManifestOperation, ManifestPlace, ManifestState } from "@extension-foundation/core"
-import { exportName } from "./names.ts"
 import { typeOf } from "./schema-type.ts"
 
 export interface Declaration {
@@ -8,15 +7,6 @@ export interface Declaration {
   /** The JavaScript expression of the definition and its TypeScript type. */
   readonly value: string
   readonly type: string
-}
-export interface Import {
-  readonly alias: string
-  readonly from: string
-  readonly range: string
-}
-export interface Declarations {
-  readonly imports: readonly Import[]
-  readonly exports: readonly Declaration[]
 }
 
 const literalOf = (value: unknown): string => {
@@ -34,63 +24,54 @@ const data = (value: unknown): string | undefined => (value === undefined ? unde
 const strings = (values: readonly string[]): string =>
   values.length === 0 ? "never" : values.map((value) => JSON.stringify(value)).join(" | ")
 
-const spotFields = (place: ManifestPlace): { readonly at: readonly string[]; readonly fields: string } => {
-  const at: unknown = "at" in place ? place.at : undefined
-  if (!Array.isArray(at) || at.length === 0 || !at.every((entry) => typeof entry === "string")) {
-    throw new Error(`the spot "${place.id}" lists no "at"`)
+// The name is written into code, so it has to be one even when the manifest was not checked.
+const nameOf = ({ id, exportName }: { readonly id: string; readonly exportName?: string }): string => {
+  if (exportName === undefined || !isExportName(exportName)) {
+    throw new Error(`"${id}" has no usable export name`)
   }
-  return { at, fields: `{ at: ${strings(at)} }` }
+  return exportName
 }
 
-const kindOf = (place: ManifestPlace): { readonly kind: string; readonly fields: string; readonly at?: string } => {
-  if (place.kind === "tab") {
+/** What a place and the item that copies it share. */
+type Placed = Pick<ManifestPlace, "id" | "kind" | "input" | "at">
+
+const kindOf = ({ id, kind, at }: Placed): { readonly kind: string; readonly fields: string } => {
+  if (kind === "tab") {
     return { kind: "core.tab", fields: "{ title: string; icon?: string }" }
   }
-  if (place.kind === "menu-action") {
+  if (kind === "menu-action") {
     return { kind: "core.menuAction", fields: "{ title: string }" }
   }
-  if (place.kind === "spot") {
-    const { at, fields } = spotFields(place)
-    return { kind: "core.spot", fields, at: literalOf(at) }
+  if (kind === "spot") {
+    if (at === undefined) {
+      throw new Error(`the spot "${id}" lists no "at"`)
+    }
+    return { kind: "core.spot", fields: `{ at: ${strings(at)} }` }
   }
-  throw new Error(`the place "${place.id}" is of the unknown kind "${place.kind}"`)
+  throw new Error(`the place "${id}" is of the unknown kind "${kind}"`)
 }
 
-const placeOf = (place: ManifestPlace): Declaration => {
-  const { kind, fields, at } = kindOf(place)
+const pointOf = (place: Placed, renamedFrom?: readonly string[]): string =>
+  `core.definePoint(${JSON.stringify(place.id)}, ${object({
+    kind: kindOf(place).kind, input: schema(place.input), at: data(place.at), renamedFrom: data(renamedFrom),
+  })})`
+
+const placeOf = (place: ManifestPlace): Declaration => ({
+  name: nameOf(place),
+  value: pointOf(place, place.renamedFrom),
+  type: `core.Place<${typeOf(place.input)}, ${kindOf(place).fields}>`,
+})
+
+// The item carries a copy of its place, which may belong to another plugin, so it needs no other package.
+const itemOf = (item: ManifestItem): Declaration => {
+  const { kind, input, at } = item
+  const place: Placed = { id: item.place, kind, input, ...(at === undefined ? {} : { at }) }
   return {
-    name: exportName(place.id),
-    value: `core.definePoint(${JSON.stringify(place.id)}, ${object({
-      kind, input: schema(place.input), at, renamedFrom: data(place.renamedFrom),
-    })})`,
-    type: `core.Place<${typeOf(place.input)}, ${fields}>`,
-  }
-}
-
-/** The place of an item: one of this plugin, or one that the contract package of another plugin declares. */
-const placeReference = (manifest: Manifest, item: ManifestItem, contractOf: (plugin: string) => string) => {
-  const own = manifest.opens.places.find((place) => place.id === item.place)
-  if (own !== undefined) {
-    return { reference: exportName(own.id), typeOfPlace: `typeof ${exportName(own.id)}` }
-  }
-  const plugin = item.place.split("/").slice(0, 2).join("/")
-  const needed = manifest.requires.find((entry) => entry.plugin === plugin)
-  if (needed === undefined) {
-    throw new Error(`the item "${item.id}" is on "${item.place}", which no required plugin opens`)
-  }
-  const alias = `$${plugin.replaceAll(/[^a-z0-9]/gu, "_")}`
-  const imported: Import = { alias, from: contractOf(plugin), range: needed.range }
-  return { reference: `${alias}.${exportName(item.place)}`, typeOfPlace: `typeof ${alias}.${exportName(item.place)}`, imported }
-}
-
-const itemOf = (item: ManifestItem, place: ReturnType<typeof placeReference>): Declaration => {
-  const part = (name: "input" | "fields"): string => `NonNullable<(${place.typeOfPlace})[${JSON.stringify(name)}]>`
-  return {
-    name: exportName(item.id),
-    value: `core.defineItem(${place.reference}, ${JSON.stringify(item.id)}, ${object({
+    name: nameOf(item),
+    value: `core.defineItem(${pointOf(place)}, ${JSON.stringify(item.id)}, ${object({
       allow: literalOf(item.allow), renamedFrom: data(item.renamedFrom),
     })})`,
-    type: `core.Item<${part("input")}, ${part("fields")}, ${strings(item.allow)}>`,
+    type: `core.Item<${typeOf(input)}, ${kindOf(place).fields}, ${strings(item.allow)}>`,
   }
 }
 
@@ -98,7 +79,7 @@ const operationOf = (operation: ManifestOperation): Declaration => {
   const { id, input, output, allow, object: touched, readOnly, long, raise, onWrapError, renamedFrom } = operation
   const fields = Array.isArray(touched) ? strings(touched) : "never"
   return {
-    name: exportName(id),
+    name: nameOf(operation),
     value: `core.defineOperation(${JSON.stringify(id)}, ${object({
       input: schema(input), output: schema(output), allow: literalOf(allow), object: data(touched),
       readOnly: data(readOnly), long: data(long), raise: data(raise), onWrapError: data(onWrapError),
@@ -109,7 +90,7 @@ const operationOf = (operation: ManifestOperation): Declaration => {
 }
 
 const eventOf = (event: Manifest["opens"]["events"][number]): Declaration => ({
-  name: exportName(event.id),
+  name: nameOf(event),
   value: `core.defineEvent(${JSON.stringify(event.id)}, ${object({
     data: schema(event.data), object: data(event.object), renamedFrom: data(event.renamedFrom),
   })})`,
@@ -119,7 +100,7 @@ const eventOf = (event: Manifest["opens"]["events"][number]): Declaration => ({
 const stateOf = (state: ManifestState): Declaration => {
   const key = state.key === undefined ? "void" : typeOf(state.key)
   return {
-    name: exportName(state.id),
+    name: nameOf(state),
     value: `core.defineReadableState(${JSON.stringify(state.id)}, ${object({
       value: schema(state.value), key: state.key === undefined ? undefined : schema(state.key),
     })})`,
@@ -131,20 +112,11 @@ const sorted = <T extends { readonly id: string }>(entries: readonly T[]): reado
   entries.toSorted((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
 
 /** One export for each opened definition and each state that others may read. */
-export const declarationsOf = (manifest: Manifest, contractOf: (plugin: string) => string): Declarations => {
+export const declarationsOf = (manifest: Manifest): readonly Declaration[] => {
   const { places, items, operations, events } = manifest.opens
-  const imports = new Map<string, Import>()
-  const itemDeclarations = sorted(items).map((item) => {
-    const place = placeReference(manifest, item, contractOf)
-    if (place.imported !== undefined) {
-      imports.set(place.imported.alias, place.imported)
-    }
-    return itemOf(item, place)
-  })
-  // Places come first: an item of this plugin refers to the constant of its place.
   const exports = [
     ...sorted(places).map(placeOf),
-    ...itemDeclarations,
+    ...sorted(items).map(itemOf),
     ...sorted(operations).map(operationOf),
     ...sorted(events).map(eventOf),
     ...sorted(manifest.state.filter((state) => state.allow.includes("read"))).map(stateOf),
@@ -152,9 +124,9 @@ export const declarationsOf = (manifest: Manifest, contractOf: (plugin: string) 
   const names = new Set<string>()
   for (const { name } of exports) {
     if (names.has(name)) {
-      throw new Error(`two definitions of "${manifest.id}" would be exported as "${name}"`)
+      throw new Error(`two definitions of "${manifest.id}" are exported as "${name}"`)
     }
     names.add(name)
   }
-  return { imports: [...imports.values()].toSorted((left, right) => (left.alias < right.alias ? -1 : 1)), exports }
+  return exports
 }

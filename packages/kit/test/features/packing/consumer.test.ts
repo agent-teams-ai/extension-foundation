@@ -39,14 +39,18 @@ const fixtureManifest = async (name: string): Promise<Manifest> => {
   return reading.manifest
 }
 
-/** The history plugin of the chain, with a state that others may read. */
+/** The history plugin of the chain, with a state that others may read and a spot that others may add to. */
 const readableHistory = async (): Promise<Manifest> => {
   const history = await fixtureManifest("history")
   const state = {
-    id: "bob/history/refreshed", value: { type: "string" }, initial: "", keep: "always" as const,
+    id: "bob/history/refreshed", exportName: "refreshed", value: { type: "string" }, initial: "", keep: "always" as const,
     for: "person" as const, allow: ["read" as const],
   }
-  return { ...history, state: [state] }
+  const row = {
+    id: "bob/history/row", exportName: "rowSpot", kind: "spot", at: ["before" as const, "after" as const],
+    input: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+  }
+  return { ...history, state: [state], opens: { ...history.opens, places: [...history.opens.places, row] } }
 }
 
 const packedContract = async (root: string, manifest: Manifest): Promise<string> => {
@@ -69,7 +73,6 @@ const rewritten = (text: string): string =>
 const contracted = (text: string): string => rewritten(text)
   .replaceAll("\"../projects/contract.ts\"", "\"@acme/projects-contract\"")
   .replaceAll("\"../history/contract.ts\"", "\"@bob/history-contract\"")
-  .replace("import { entryPanels, historyTab }", "import { entryPanels, tab as historyTab }")
 
 const FOREIGN_STATE = `import { defineNeeds, type Ctx } from "@extension-foundation/core"
 import { refreshed } from "@bob/history-contract"
@@ -82,17 +85,21 @@ export async function run(_input: {}, ctx: Ctx<{ needs: typeof needs }>) {
 `
 
 const TYPED_CONTRACTS = `import type { In } from "@extension-foundation/core"
-import { createTask, tabs } from "@acme/projects-contract"
-import { tab } from "@bob/history-contract"
+import { createTask, projectTabs } from "@acme/projects-contract"
+import { historyTab, rowSpot } from "@bob/history-contract"
 export const task: In<typeof createTask> = { projectId: "p", title: "t" }
 // @ts-expect-error the input of a foreign operation is typed
 export const wrong: In<typeof createTask> = { projectId: 1, title: "t" }
-export const changed = tab.change("shorter", { title: "Log" })
+export const changed = historyTab.change("shorter", { title: "Log" })
 // @ts-expect-error the fields of a foreign item are typed
-export const badChange = tab.change("shorter", { title: 1 })
-export const link = tabs.link({ projectId: "p" })
+export const badChange = historyTab.change("shorter", { title: 1 })
+export const link = projectTabs.link({ projectId: "p" })
 // @ts-expect-error the input of a foreign place is typed
-export const badLink = tabs.link({ project: "p" })
+export const badLink = projectTabs.link({ project: "p" })
+const view = async () => ({ mount: () => undefined })
+export const added = rowSpot.add("note", { at: "after", view })
+// @ts-expect-error the spot does not allow this way
+export const badWay = rowSpot.add("note", { at: "instead", view })
 `
 
 const DESCRIBE = `import { createHash } from "node:crypto"
@@ -102,7 +109,7 @@ const { default: plugin } = await import(folder + "/plugin.ts")
 const state = await import(folder + "/state.ts")
 const named = (load) => /import\\("\\.\\/([\\w-]+)\\.ts"\\)/.exec(load.toString())[1]
 const described = describePlugin({
-  plugin, definitions: Object.values(state),
+  plugin, definitions: Object.entries(state),
   identity: { version: "1.0.0", title: "Rules", builtWith: "0.2.0" },
   fileOf: (load) => "logic/" + named(load) + ".js",
   viewOf: (load) => ({ web: "views/" + named(load) + ".js", html: false }),
