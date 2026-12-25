@@ -8,6 +8,7 @@ import { qualifiedPackageVersion } from "../../../architecture/checks/plugin-qua
 import { projectKitProfile, projectLmuVersion } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
 
 import { titleKitProfile, titleLmuVersion } from "../../fixtures/packaged-artifact/title-kit-profile.ts";
+import { assertCorePeer, throughCore } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 const object = (value: unknown): Record<string, unknown> => {
   assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
@@ -204,6 +205,7 @@ export async function installCatalogConsumer(
       const typebox = [...selected].find(item => item.startsWith("typebox@"));
       assert.ok(typebox);
       assert.deepEqual(snapshots[resolved], { dependencies: { typebox: typebox.slice("typebox@".length) } });
+      assertCorePeer(object(packages[key]));
     }
     else if (name === "@extension-foundation/node-catalog") {
       const dependency = object(object(snapshots[resolved]).dependencies);
@@ -220,7 +222,7 @@ export async function installCatalogConsumer(
       assert.deepEqual(snapshots[resolved], { dependencies: {
         "@extension-foundation/core": archiveKeys.get("@extension-foundation/core")?.slice("@extension-foundation/core@".length),
         semver: semver.slice("semver@".length),
-      } });
+      }, ...throughCore });
     } else if (name === "live-module-updates") {
       assert.equal(object(object(packages[key]).resolution).integrity, retainedLmuIntegrity,
         "The resolved LMU archive must retain the preflight-approved bytes");

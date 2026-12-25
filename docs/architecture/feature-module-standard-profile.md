@@ -28,7 +28,7 @@ remains the only definition of the shared standard. Its path is
 `bd949a9a670862fea851a7791fce772fdef3b4fc`, SHA-256
 `cfa088ef7396139554fe5e3bcc839271b23299c6b60c569a3a7f1cd7c9f0bc6c`.
 
-The platform packages `core` (features `contract` and `manifest`) and `host` (all
+The platform packages `core` (features `contract`, `manifest`, `ui` and `ui-react`) and `host` (all
 features) are also checked on disk by `@agent-teams/feature-module-standard`, listed
 under `platformModules` in the machine-readable profile. A feature without role
 directories holds only published types and descriptions, so the whole folder is the
