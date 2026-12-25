@@ -1,0 +1,26 @@
+import { Effect } from "effect"
+import { keyParts, prefixRange, recordKey } from "../../domain/record-key.ts"
+import { parseInstallation } from "../../domain/records.ts"
+import type { StorageFailure } from "../ports/failures.ts"
+import type { Installation } from "../ports/installation.ts"
+import { listRecords } from "../records/access.ts"
+import type { Records } from "../records/access.ts"
+
+export function listInstallations(
+  records: Records,
+  area: string,
+): Effect.Effect<{ readonly items: readonly Installation[]; readonly broken: readonly string[] }, StorageFailure> {
+  return Effect.map(listRecords(records, "installation", prefixRange(recordKey(area))), (stored) => {
+    const items: Installation[] = []
+    const broken: string[] = []
+    for (const record of stored) {
+      const parsed = parseInstallation(record.value)
+      if (parsed === undefined) {
+        broken.push(keyParts(record.key)[1] ?? record.key)
+      } else {
+        items.push({ ...parsed, revision: record.revision })
+      }
+    }
+    return { items, broken }
+  })
+}

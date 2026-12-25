@@ -1,0 +1,89 @@
+import type { PluginStorage } from "../contracts/storage.ts"
+
+export interface StorageCheck {
+  readonly name: string
+  readonly run: () => Promise<void>
+}
+
+const same = (actual: unknown, expected: unknown): void => {
+  const [left, right] = [JSON.stringify(actual), JSON.stringify(expected)]
+  if (left !== right) {
+    throw new Error(`storage check: expected ${right}, got ${left}`)
+  }
+}
+
+const add = (storage: PluginStorage, key: string, value = key) =>
+  storage.save({ kind: "state", key, value, expected: "absent" })
+const keys = async (storage: PluginStorage, from: string, to: string) =>
+  (await storage.list("state", { from, to })).map((record) => record.key)
+
+const absentTwice = async (storage: PluginStorage) => {
+  same((await add(storage, "a/")).saved, true)
+  same((await add(storage, "a/", "other")).saved, false)
+  same((await storage.read("state", "a/"))?.value, "a/")
+}
+
+const oneRevisionTwoWriters = async (storage: PluginStorage) => {
+  const created = await add(storage, "a/")
+  if (!created.saved) {
+    throw new Error("storage check: a new record was not saved")
+  }
+  const write = (value: string) => storage.save({ kind: "state", key: "a/", value, expected: created.revision })
+  const [first, second] = await Promise.all([write("first"), write("second")])
+  same(
+    [first.saved, second.saved].toSorted((left, right) => Number(left) - Number(right)),
+    [false, true],
+  )
+  same((await storage.read("state", "a/"))?.value, first.saved ? "first" : "second")
+}
+
+const removeExpectsRevision = async (storage: PluginStorage) => {
+  const created = await add(storage, "a/")
+  if (!created.saved) {
+    throw new Error("storage check: a new record was not saved")
+  }
+  same(await storage.remove("state", "a/", created.revision + 1), false)
+  same(await storage.remove("state", "a/", created.revision), true)
+  same(await storage.read("state", "a/"), undefined)
+  same(await storage.remove("state", "a/", created.revision), false)
+}
+
+const byteOrderAndRange = async (storage: PluginStorage) => {
+  for (const key of ["b/", "aB/", "a/", "a%2F/", "a-b/"]) {
+    await add(storage, key)
+  }
+  same(await keys(storage, "a", "b"), ["a%2F/", "a-b/", "a/", "aB/"])
+  same(await keys(storage, "a/", "a0"), ["a/"])
+}
+
+const kindsAndValues = async (storage: PluginStorage) => {
+  const value = { text: "\u00e9\u20ac", list: [1, null, true], nested: { empty: {} } }
+  await storage.save({ kind: "manifest", key: "a/", value, expected: "absent" })
+  same((await storage.read("manifest", "a/"))?.value, value)
+  same(await storage.read("state", "a/"), undefined)
+  same(await keys(storage, "a", "b"), [])
+}
+
+/** What every `PluginStorage` must do; each check gets an empty one. Run them with any test runner. */
+export function storageChecks(
+  create: () => Promise<{ storage: PluginStorage; dispose: () => Promise<void> }>,
+): readonly StorageCheck[] {
+  const checks = Object.entries({
+    "a second save of an absent record is refused": absentTwice,
+    "of two writers with one revision one is saved": oneRevisionTwoWriters,
+    "remove expects the revision": removeExpectsRevision,
+    "a range lists keys in byte order": byteOrderAndRange,
+    "kinds are separate and values are kept": kindsAndValues,
+  })
+  return checks.map(([name, check]) => ({
+    name,
+    run: async () => {
+      const { storage, dispose } = await create()
+      try {
+        await check(storage)
+      } finally {
+        await dispose()
+      }
+    },
+  }))
+}

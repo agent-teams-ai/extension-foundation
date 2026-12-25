@@ -1,9 +1,12 @@
 import type { Manifest, ManifestState } from "@extension-foundation/core"
 import { declareModule } from "@get-modular/assembly"
+import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect } from "effect"
 import {
-  InstallationsContract, PluginStatesContract, PluginStorageContract,
+  InstallationsContract,
+  PluginStatesContract,
+  PluginStorageContract,
 } from "../../../src/features/installations/composition/installations.contracts.ts"
 import type { InstallationsPorts } from "../../../src/features/installations/composition/installations.contracts.ts"
 import { installationsGroup } from "../../../src/features/installations/composition/installations.group.ts"
@@ -12,27 +15,39 @@ import type { PluginStates } from "../../../src/features/installations/contracts
 import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
 
 export const storageDeclaration = declareModule({
-  moduleId: "extension-foundation/host/storage", implementationId: "extension-foundation/host/storage/memory",
+  moduleId: "extension-foundation/host/storage",
+  implementationId: "extension-foundation/host/storage/memory",
   owner: { authority: "extension-foundation", path: ["host"] },
-  provides: [PluginStorageContract.provide()], slots: [],
+  provides: [PluginStorageContract.provide()],
+  slots: [],
 })
 
-export class Feature extends Context.Service<Feature, {
-  readonly installations: Installations
-  readonly states: PluginStates
-}>()("test/Feature") {}
+export class Feature extends Context.Service<
+  Feature,
+  {
+    readonly installations: Installations
+    readonly states: PluginStates
+  }
+>()("test/Feature") {}
 
 const rootDeclaration = declareModule({
-  moduleId: "extension-foundation/host/test-root", implementationId: "extension-foundation/host/test-root/default",
+  moduleId: "extension-foundation/host/test-root",
+  implementationId: "extension-foundation/host/test-root/default",
   owner: { authority: "extension-foundation", path: ["host"] },
-  provides: [], slots: [InstallationsContract.slot("installations"), PluginStatesContract.slot("states")],
+  provides: [],
+  slots: [InstallationsContract.slot("installations", required()), PluginStatesContract.slot("states", required())],
 })
 
 export const prepareFeature = (provider: Effect.Effect<PluginStorage, Error>) => {
-  const storage = implement<InstallationsPorts>()(storageDeclaration, () => Effect.map(provider, (value) =>
-    ({ instance: value, capabilities: { [PluginStorageContract.id]: value } })))
+  const storage = implement<InstallationsPorts>()(storageDeclaration, () =>
+    Effect.map(provider, (value) => ({
+      instance: value,
+      capabilities: { [PluginStorageContract.id]: value },
+    })),
+  )
   const root = implement<InstallationsPorts>()(rootDeclaration, (dependencies) =>
-    Effect.succeed({ instance: dependencies, capabilities: {} }))
+    Effect.succeed({ instance: dependencies, capabilities: {} }),
+  )
   return effectFor<InstallationsPorts>().prepare({
     profileId: "extension-foundation/host/installations/test",
     modules: [storage, group("extension-foundation/host/test", [installationsGroup, root])],
@@ -40,9 +55,12 @@ export const prepareFeature = (provider: Effect.Effect<PluginStorage, Error>) =>
   })
 }
 
-export class Roots extends Context.Service<Roots, {
-  readonly feature: { readonly installations: Installations; readonly states: PluginStates }
-}>()("test/Roots") {}
+export class Roots extends Context.Service<
+  Roots,
+  {
+    readonly feature: { readonly installations: Installations; readonly states: PluginStates }
+  }
+>()("test/Roots") {}
 
 /** Runs the program over modules built on the given storage, inside one module lifetime. */
 export const withFeature = async <A, E>(
@@ -50,28 +68,52 @@ export const withFeature = async <A, E>(
   program: (feature: { readonly installations: Installations; readonly states: PluginStates }) => Effect.Effect<A, E>,
 ): Promise<A> => {
   const result = await prepareFeature(Effect.succeed(storage))
-  if (result.status !== "prepared") throw new Error(JSON.stringify(result))
-  return Effect.runPromise(Effect.provide(
-    Effect.flatMap(Roots, ({ feature }) => program(feature)), result.prepared.layer(Roots),
-  ))
+  if (result.status !== "prepared") {
+    throw new Error(JSON.stringify(result))
+  }
+  return Effect.runPromise(
+    Effect.provide(
+      Effect.flatMap(Roots, ({ feature }) => program(feature)),
+      result.prepared.layer(Roots),
+    ),
+  )
 }
 
 const counter = (id: string, extra: Partial<ManifestState> = {}): ManifestState => ({
-  id, value: { type: "integer" }, initial: 0, keep: "always", for: "person", allow: [], ...extra,
+  id,
+  value: { type: "integer" },
+  initial: 0,
+  keep: "always",
+  for: "person",
+  allow: [],
+  ...extra,
 })
 
 export const manifest: Manifest = {
-  format: 1, id: "acme/notes", version: "1.0.0", title: "Notes", builtWith: "0.0.0",
-  contributes: [], needs: [], opens: { places: [], items: [], operations: [], events: [] }, requires: [],
+  format: 1,
+  id: "acme/notes",
+  version: "1.0.0",
+  title: "Notes",
+  builtWith: "0.0.0",
+  contributes: [],
+  needs: [],
+  opens: { places: [], items: [], operations: [], events: [] },
+  requires: [],
   state: [
     counter("acme/notes/count"),
     counter("acme/notes/session", { keep: "session" }),
     counter("acme/notes/shared", { for: "everyone" }),
   ],
-  settings: [], environment: [], files: [],
+  settings: [],
+  environment: [],
+  files: [],
 }
 
 export const installation = (plugin: string, area = "team") => ({
-  key: { area, plugin }, version: "1.0.0", digest: `sha256:${plugin}`, source: "file:x", enabled: true,
+  key: { area, plugin },
+  version: "1.0.0",
+  digest: `sha256:${plugin}`,
+  source: "file:x",
+  enabled: true,
   runsAs: { kind: "person" as const, id: "alice" },
 })
