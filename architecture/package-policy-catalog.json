@@ -8,6 +8,8 @@
         "contributions",
         "contract",
         "manifest",
+        "errors",
+        "run",
         "ui",
         "ui-react"
       ]

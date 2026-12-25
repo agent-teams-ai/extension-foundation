@@ -1,7 +1,7 @@
 // Type probes: every property of the 13 standard components takes a right value and refuses a wrong one.
 import type { Prepared } from "../../../src/features/contract/index.ts"
 import {
-  Action, Card, Field, Form, Image, List, Row, Section, Stack, Status, Table, Tabs, Text,
+  Action, Card, Field, Form, Image, List, Place, type PlacePoint, Row, Section, Stack, Status, Table, Tabs, Text,
 } from "../../../src/features/ui-react/index.ts"
 
 declare const prepared: Prepared
@@ -260,4 +260,14 @@ export const noStyling = [
   <Status label="l" style={{}} />,
   // @ts-expect-error no ref
   <Status label="l" ref={null} />,
+]
+
+declare const point: PlacePoint<{ id: string }>
+declare const wider: { id: string | number }
+export const places = [
+  <Place point={point} input={{ id: "1" }} />,
+  // @ts-expect-error the input comes from the point, undefined is not it
+  <Place point={point} input={undefined} />,
+  // @ts-expect-error a wider input does not widen the point
+  <Place point={point} input={wider} />,
 ]

@@ -26,8 +26,9 @@
   },
   "devDependencies": {
     "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
     "@types/jsdom": "catalog:",
+    "@types/react-dom": "catalog:",
+    "esbuild": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
@@ -40,6 +41,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./run": {
+      "types": "./dist/run.d.ts",
+      "import": "./dist/run.js"
     },
     "./ui": {
       "types": "./dist/ui.d.ts",

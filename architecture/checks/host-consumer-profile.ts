@@ -12,6 +12,8 @@ export const HOST_PROFILE_PATH = "architecture/host-consumer-profile.json";
 const TITLE_PROFILE_PATH = "architecture/title-test-consumer-profile.json";
 const NAMESPACE = "extension-foundation/host";
 const HOST_SOURCE = "packages/host/src";
+// The Host root and the inner root of one plugin instance.
+const ROOTS = [`${HOST_SOURCE}/composition/host.root.ts`, `${HOST_SOURCE}/composition/plugin-instance.root.ts`];
 const PENDING = [
   { rule: "module and root tests with smoke and isolate", until: "release of @get-modular/effect/testing" },
   { rule: "checkWiring", until: "composition root" },
@@ -50,6 +52,7 @@ export function validateHostConsumerProfile(input: HostProfileInput): void {
     standard: profile.standard,
     scope: ["packages/host"],
     cohort,
+    roots: ROOTS,
     enforcement: "architecture:host-profile",
     pending: PENDING,
   }), "profile differs from the reviewed adoption or from the Get Modular catalog versions");

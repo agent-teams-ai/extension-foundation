@@ -48,6 +48,27 @@ test("useCall keeps errors as data, also a synchronous one, and reloads", async 
   await view.close()
 })
 
+test("useCall shows no value of the previous deps, only of the one that reload() repeats", async () => {
+  const calls = [deferred(), deferred(), deferred()]
+  let attempt = 0
+  const seen: { id: number; value: string | undefined }[] = []
+  let reload = () => {}
+  const view = await mount(({ id }: { id: number }) => {
+    const result = ui.useCall(() => calls[attempt++]!.promise, [id])
+    reload = result.reload
+    seen.push({ id, value: result.value })
+  }, { id: 0 })
+  await act(async () => { calls[0]!.resolve("zero") })
+  seen.length = 0
+  await view.render({ id: 1 })
+  assert.deepEqual(seen.filter(({ value }) => value !== undefined), [])
+  await act(async () => { calls[1]!.resolve("one") })
+  seen.length = 0
+  await act(async () => { reload() })
+  assert.ok(seen.length > 0 && seen.every(({ value }) => value === "one"), JSON.stringify(seen))
+  await view.close()
+})
+
 test("useValue follows the cell and stops watching on close", async () => {
   let value = 1
   const listeners = new Set<() => void>()

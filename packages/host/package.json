@@ -28,6 +28,7 @@
     "@get-modular/core": "catalog:",
     "@get-modular/effect": "catalog:",
     "effect": "catalog:",
+    "live-module-updates": "catalog:",
     "typebox": "catalog:"
   },
   "devDependencies": {
@@ -41,6 +42,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
     }
   },
   "engines": {

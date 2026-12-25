@@ -21,10 +21,11 @@ catalog:
   "@changesets/cli": 3.2.0
   "@get-modular/core": 0.8.0
   "@get-modular/assembly": 0.8.0
-  "@get-modular/effect": 0.1.2
+  "@get-modular/effect": 0.2.0
   "@get-modular/conformance": 0.5.3
   "@get-modular/resources": 0.2.3
-  effect: 4.1.4
+  effect: 4.2.2
+  live-module-updates: 0.5.1
   "@dagrejs/graphlib": 4.0.5
   "@deepseek-ai/cordis": 4.0.1
   "@extism/extism": 2.0.0-rc13

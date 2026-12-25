@@ -25,11 +25,21 @@ async function pnpm(args: readonly string[], cwd: string): Promise<void> {
   await runFile(process.execPath, [executable, ...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
 }
 
-async function consumer(directory: string, archive: string, fixture: string, ownerFiles: readonly string[] = []) {
+/** The exact versions that this repository develops the React entry with. */
+async function installedVersions(names: readonly string[]): Promise<Record<string, string>> {
+  return Object.fromEntries(await Promise.all(names.map(async name => {
+    const manifest: unknown = JSON.parse(await readFile(join(repository, "packages", "core", "node_modules", name, "package.json"), "utf8"));
+    assert.ok(object(manifest) && typeof manifest["version"] === "string");
+    return [name, manifest["version"]] as const;
+  })));
+}
+
+async function consumer(directory: string, archive: string, fixture: string, ownerFiles: readonly string[] = [],
+  extra: Readonly<Record<string, string>> = {}) {
   await mkdir(directory);
   await writeFile(join(directory, "package.json"), JSON.stringify({
     name: "external-core-consumer", private: true, type: "module",
-    dependencies: { "@extension-foundation/core": `file:${archive}` },
+    dependencies: { "@extension-foundation/core": `file:${archive}`, ...extra },
   }, null, 2));
   await copyFile(join(fixtures, fixture), join(directory, "consumer.ts"));
   await copyFile(join(fixtures, "types.ts"), join(directory, "types.ts"));
@@ -68,6 +78,7 @@ async function consumer(directory: string, archive: string, fixture: string, own
     "features/contributions/match-point-contributions",
     ...["index", "capabilities", "context", "contributions", "descriptors", "events", "operations", "places", "plugin",
       "settings", "state"].map(name => `features/contract/${name}`),
+    "run", "features/errors/index", ...["index", "context", "run-logic", "signal"].map(name => `features/run/${name}`),
     ...["index", "canonical-json", "schema", "schema-words", "types"].map(name => `features/manifest/${name}`),
     "ui", "ui-react",
     ...["index", "components", "properties", "unfold", "view-host"].map(name => `features/ui/${name}`),
@@ -305,6 +316,9 @@ test("one exact core archive supports independent strict installed consumers and
   assert.ok((await readdir(join(temporary, "ui", "node_modules", ".pnpm"))).every(name => !name.startsWith("react@")),
     "core and core/ui must work in a project without React");
   assertCorePeer(JSON.parse(await readFile(join(temporary, "ui", "node_modules", "@extension-foundation", "core", "package.json"), "utf8")));
+  assert.deepEqual(await consumer(join(temporary, "ui-react"), archive, "ui-react-consumer.ts", [],
+    await installedVersions(["react", "react-dom", "@types/react", "@types/react-dom"])),
+    { root: "function", markup: "<stack><text>a</text></stack>" });
   const bindingScale = await qualifyBindingScale(join(temporary, "points"));
   context.diagnostic(JSON.stringify({ profile: "installed-binding-type-scale", compiler: metadata["version"],
     archiveSha256: digest, freshCompilerProcesses: true, ...bindingScale }));
@@ -314,5 +328,5 @@ test("one exact core archive supports independent strict installed consumers and
     await mkdir(retainedDirectory, { recursive: true });
     await copyFile(archive, join(retainedDirectory, qualifiedArchiveName("packages/core")), constants.COPYFILE_EXCL);
   }
-  context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; six distinct installed consumers passed`);
+  context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; seven distinct installed consumers passed`);
 });

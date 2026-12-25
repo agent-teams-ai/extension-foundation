@@ -42,6 +42,6 @@ export const Status = component<Props["status"]>(components.status)
 export interface PlacePoint<I> { readonly input?: I; link(input: I): unknown; readonly add: unknown }
 
 /** Shows the contributions of a place inside a view. */
-export function Place<I>(props: { point: PlacePoint<I>; input: I }): ReactNode {
+export function Place<I>(props: { point: PlacePoint<I>; input: NoInfer<I> }): ReactNode {
   return createElement(useDrawn("place"), props)
 }
