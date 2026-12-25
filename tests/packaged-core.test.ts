@@ -9,6 +9,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { qualifiedArchiveName } from "../architecture/checks/plugin-qualification/qualification-profile.ts";
+import { assertCorePeer } from "../architecture/checks/plugin-qualification/core-peer.ts";
+import { parse as parseYaml } from "yaml";
 import { runFile as runFiniteFile } from "./qualification/artifact/native-tools.ts";
 
 const runFile = promisify(execFile);
@@ -24,23 +26,79 @@ async function pnpm(args: readonly string[], cwd: string): Promise<void> {
   await runFile(process.execPath, [executable, ...args], { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 });
 }
 
-async function consumer(directory: string, archive: string, fixture: string, ownerFiles: readonly string[] = []) {
+/** A source text and not a fixture file: the repository itself does not depend on React at its root. */
+const reactConsumer = [
+  "import { canonicalJson } from \"@extension-foundation/core\";",
+  "import { Action, ComponentsProvider, Stack, Text } from \"@extension-foundation/core/ui/react\";",
+  "import { createElement } from \"react\";",
+  "import { renderToStaticMarkup } from \"react-dom/server\";",
+  "",
+  "// @ts-expect-error an action needs onPress or run",
+  "export const refused = createElement(Action, { label: \"x\" });",
+  "",
+  "export function observe(): unknown {",
+  "  return { root: typeof canonicalJson, markup: renderToStaticMarkup(createElement(ComponentsProvider, { resolve: (kind: string) => kind as \"div\" },",
+  "    createElement(Stack, null, createElement(Text, null, \"a\")))) };",
+  "}",
+].join("\n");
+
+/** The `name@version` entries of a pnpm lockfile with their integrity. */
+async function lockedBytes(lockfile: string): Promise<Map<string, unknown>> {
+  const lock: unknown = parseYaml(await readFile(lockfile, "utf8"));
+  assert.ok(object(lock) && object(lock["packages"]));
+  return new Map(Object.entries(lock["packages"]).map(([key, entry]) => {
+    assert.ok(object(entry) && object(entry["resolution"]));
+    return [key, entry["resolution"]["integrity"]];
+  }));
+}
+
+/** The one version of each package that the reviewed lockfile of this repository holds. */
+async function reviewedVersions(names: readonly string[]): Promise<Record<string, string>> {
+  const keys = [...(await lockedBytes(join(repository, "pnpm-lock.yaml"))).keys()];
+  return Object.fromEntries(names.map(name => {
+    const versions = keys.filter(key => key.startsWith(`${name}@`)).map(key => key.slice(name.length + 1));
+    assert.equal(versions.length, 1, `one reviewed version of ${name}`);
+    return [name, versions[0]!] as const;
+  }));
+}
+
+/**
+ * A clean machine has the reviewed archives in its store but no registry metadata. This fetches the metadata once,
+ * pins the whole closure to reviewed versions and refuses any other bytes, so the install can then run offline.
+ */
+async function admit(directory: string, pinned: readonly string[]): Promise<void> {
+  const overrides = Object.entries(await reviewedVersions(pinned));
+  await writeFile(join(directory, "pnpm-workspace.yaml"),
+    ["overrides:", ...overrides.map(([name, version]) => `  "${name}": "${version}"`), ""].join("\n"));
+  await pnpm(["install", "--lockfile-only", "--ignore-scripts", "--ignore-pnpmfile"], directory);
+  const reviewed = await lockedBytes(join(repository, "pnpm-lock.yaml"));
+  for (const [key, integrity] of await lockedBytes(join(directory, "pnpm-lock.yaml"))) {
+    if (!key.includes("@file:")) assert.equal(integrity, reviewed.get(key), `unreviewed registry bytes: ${key}`);
+  }
+}
+
+async function consumer(directory: string, archive: string, fixture: string, ownerFiles: readonly string[] = [],
+  extra: Readonly<Record<string, string>> = {}, source?: string) {
   await mkdir(directory);
   await writeFile(join(directory, "package.json"), JSON.stringify({
     name: "external-core-consumer", private: true, type: "module",
-    dependencies: { "@extension-foundation/core": `file:${archive}` },
+    dependencies: { "@extension-foundation/core": `file:${archive}`, ...extra },
   }, null, 2));
-  await copyFile(join(fixtures, fixture), join(directory, "consumer.ts"));
+  if (source === undefined) await copyFile(join(fixtures, fixture), join(directory, "consumer.ts"));
+  else await writeFile(join(directory, "consumer.ts"), source);
   await copyFile(join(fixtures, "types.ts"), join(directory, "types.ts"));
   for (const file of ownerFiles) await copyFile(join(fixtures, file), join(directory, file));
   await writeFile(join(directory, "tsconfig.json"), JSON.stringify({
     compilerOptions: {
-      target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2024"], types: [],
+      target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", types: [],
+      // A React program has the page types; every other consumer of core is checked without them.
+      lib: Object.keys(extra).length > 0 ? ["ES2024", "DOM"] : ["ES2024"],
       strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true,
       skipLibCheck: false, noEmitOnError: true, declaration: true, outDir: "output",
     }, files: ["consumer.ts", "types.ts", ...ownerFiles],
   }, null, 2));
-  await pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
+  if (Object.keys(extra).length > 0) await admit(directory, [...Object.keys(extra), "csstype", "scheduler"]);
+  else await pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
   await pnpm(["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
   const compile = await runFile(process.execPath, [compiler, "--project", "tsconfig.json", "--listFiles", "--pretty", "false"], {
     cwd: directory, timeout: 60_000, maxBuffer: 4 * 1024 * 1024,
@@ -69,7 +127,10 @@ async function consumer(directory: string, archive: string, fixture: string, own
       "settings", "state"].map(name => `features/contract/${name}`),
     "run", "features/errors/index", ...["index", "context", "run-logic", "signal"].map(name => `features/run/${name}`),
     ...["index", "canonical-json", "compare-schemas", "export-name", "ids", "limits", "read-manifest", "schema", "schema-words", "types"].map(name => `features/manifest/${name}`),
-    ...["index", "definitions", "describe-plugin", "problems", "requires", "schemas"].map(name => `features/describe/${name}`)]
+    ...["index", "definitions", "describe-plugin", "problems", "requires", "schemas"].map(name => `features/describe/${name}`),
+    "ui", "ui-react",
+    ...["index", "components", "properties", "unfold", "view-host"].map(name => `features/ui/${name}`),
+    ...["index", "components", "hooks"].map(name => `features/ui-react/${name}`)]
     .flatMap(name => [`${name}.js`, `${name}.d.ts`, `${name}.d.ts.map`]).sort());
   await assert.rejects(runFile(process.execPath, ["--input-type=module", "-e",
     'await import("@extension-foundation/core/dist/features/contributions/match-contributions.js");'], {
@@ -227,6 +288,18 @@ console.log("schema-2-bidirectional-parity");
   assert.equal(output.stdout.trim(), "schema-2-bidirectional-parity");
 }
 
+test("the only allowed peer of core is an optional React", () => {
+  const peers = { peerDependencies: { react: "19.3.1" }, peerDependenciesMeta: { react: { optional: true } } };
+  assertCorePeer(peers);
+  for (const refused of [
+    { ...peers, peerDependencies: { react: "19.3.1", "react-dom": "19.3.1" } },
+    { ...peers, peerDependencies: { vue: "3.0.0" } },
+    { ...peers, peerDependenciesMeta: { react: { optional: false } } },
+    { peerDependencies: peers.peerDependencies },
+    { ...peers, optionalDependencies: { react: "19.3.1" } },
+  ]) assert.throws(() => assertCorePeer(refused), assert.AssertionError);
+});
+
 test("one exact core archive supports independent strict installed consumers and closed package exports", { timeout: 180_000 }, async context => {
   const metadata: unknown = JSON.parse(await readFile(join(repository, "node_modules", "typescript", "package.json"), "utf8"));
   assert.ok(object(metadata) && typeof metadata["version"] === "string");
@@ -286,6 +359,14 @@ test("one exact core archive supports independent strict installed consumers and
     accepted: [4, 2, 1], receivers: [true, true],
     refusals: Array.from({ length: 3 }, () => "invalid-contribution-payload"), boundCalls: 2,
   });
+  assert.deepEqual(await consumer(join(temporary, "ui"), archive, "ui-consumer.ts"),
+    { root: "function", kinds: 13, image: { kind: "text", props: { children: "Picture" } } });
+  assert.ok((await readdir(join(temporary, "ui", "node_modules", ".pnpm"))).every(name => !name.startsWith("react@")),
+    "core and core/ui must work in a project without React");
+  assertCorePeer(JSON.parse(await readFile(join(temporary, "ui", "node_modules", "@extension-foundation", "core", "package.json"), "utf8")));
+  assert.deepEqual(await consumer(join(temporary, "ui-react"), archive, "", [],
+    await reviewedVersions(["react", "react-dom", "@types/react", "@types/react-dom"]), reactConsumer),
+    { root: "function", markup: "<stack><text>a</text></stack>" });
   const bindingScale = await qualifyBindingScale(join(temporary, "points"));
   context.diagnostic(JSON.stringify({ profile: "installed-binding-type-scale", compiler: metadata["version"],
     archiveSha256: digest, freshCompilerProcesses: true, ...bindingScale }));
@@ -295,5 +376,5 @@ test("one exact core archive supports independent strict installed consumers and
     await mkdir(retainedDirectory, { recursive: true });
     await copyFile(archive, join(retainedDirectory, qualifiedArchiveName("packages/core")), constants.COPYFILE_EXCL);
   }
-  context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; five distinct installed consumers passed`);
+  context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; seven distinct installed consumers passed`);
 });
