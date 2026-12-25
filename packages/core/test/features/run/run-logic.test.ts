@@ -2,9 +2,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Type } from "typebox"
-import { CallError, defineCapability, defineLogic, defineNeeds, defineOperation, defineState } from "../../../src/index.ts"
-import type { Ctx } from "../../../src/index.ts"
-import { runLogic } from "../../../src/run.ts"
+import { defineCapability, defineLogic, defineNeeds, defineOperation, defineState } from "../../../src/features/contract/index.ts"
+import type { Ctx } from "../../../src/features/contract/index.ts"
+import { CallError } from "../../../src/features/errors/index.ts"
+import { runLogic } from "../../../src/features/run/index.ts"
 
 const count = defineState("bob/counter/count", { value: Type.Number(), initial: 0 })
 const add = defineOperation("bob/counter/add", { input: Type.Null(), output: Type.Null() })

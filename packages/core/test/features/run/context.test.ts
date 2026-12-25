@@ -1,10 +1,10 @@
 /// <reference types="node" />
 import assert from "node:assert/strict"
 import test from "node:test"
-import { attempt, CallError } from "../../../src/index.ts"
-import type { Json, NeedUse } from "../../../src/index.ts"
-import { createContext } from "../../../src/run.ts"
-import type { RunPorts } from "../../../src/run.ts"
+import type { Json, NeedUse } from "../../../src/features/manifest/index.ts"
+import { attempt, CallError } from "../../../src/features/errors/index.ts"
+import { createContext } from "../../../src/features/run/index.ts"
+import type { RunPorts } from "../../../src/features/run/index.ts"
 
 interface Cell { read(): Promise<Json>; set(value: Json): Promise<void>; update(next: (current: Json) => Json): Promise<Json> }
 interface Ctx {
