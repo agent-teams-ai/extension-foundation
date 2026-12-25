@@ -273,3 +273,30 @@ test("a chosen replacement answers until the plugin is disabled, then the origin
     { title: "replaced" },
   ])
 })
+
+for (const [kind, answerer] of [["handler", "acme/app/h"], ["replacement", "x/r/p"]] as const) {
+  test(`a wrong output of a ${kind} is refused: one run, no observer, no wrapper can hide it`, async () => {
+    const state = setup({
+      [answerer]: answer({ title: 5 }),
+      "x/w/p": (invocation) =>
+        Effect.catch(callNext(invocation, { title: "a" }), () => Effect.succeed({ title: "fine" })),
+      "x/o/p": answer(null),
+    })
+    const manifests = [app(), plugin("w", "wrap"), plugin("o", "observe"), plugin("r", "replace")]
+    const error = await withActions(state, (actions) =>
+      Effect.gen(function* () {
+        const picked: Record<string, string> = kind === "replacement" ? { [op]: answerer } : {}
+        yield* actions.refresh("team", active(...manifests), { revision: 1, picked, order: {} })
+        const failure = yield* Effect.flip(actions.run({ area: "team", target: op, input, cause: cause() }))
+        for (let turn = 0; turn < 50; turn += 1) {
+          yield* Effect.yieldNow
+        }
+        return failure
+      }),
+    )
+    assert.equal(error.code, "failed")
+    assert.equal(error.retry, "never")
+    assert.deepEqual(error.detail, { reason: "invalid-output", contribution: answerer })
+    assert.deepEqual(state.journal, [first, `${answerer} {"title":"a"}`])
+  })
+}
