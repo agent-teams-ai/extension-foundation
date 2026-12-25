@@ -96,9 +96,9 @@ test("P8: selected provider identity retains its full bounded coordinates in can
       releases: [readReleaseManifest(consumer, digest), readReleaseManifest(provider, providerDigest)], manifests: Object.fromEntries([[digest, consumer], [providerDigest, provider]]),
       changes: { ...base.changes, add: ["consumer", id] } };
   };
-  const accepted = runtime.plan(build(128)); ok(accepted.status === "planned");
-  const provider = accepted.pointBindings.at(0)?.provider; equal(provider?.id.length, 128); equal(provider?.publisher.length, 256);
+  const accepted = runtime.plan(build(200)); ok(accepted.status === "planned");
+  const provider = accepted.pointBindings.at(0)?.provider; equal(provider?.id.length, 200); equal(provider?.publisher.length, 256);
   deepEqual(JSON.parse(accepted.canonical).pointBindings.at(0).provider, provider);
-  const refused = runtime.plan(build(129)); ok(refused.status === "refused");
+  const refused = runtime.plan(build(201)); ok(refused.status === "refused");
   equal(refused.reason, "invalid-release-identity"); equal(refused.turns, 0);
 });

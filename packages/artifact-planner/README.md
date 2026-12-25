@@ -19,8 +19,14 @@ protected delivery status belong to the
 
 ## Public API and ownership
 
-The public root exports `createArtifactPlanner`, `artifactPlannerPolicy` and
-`readReleaseManifest`, with the corresponding planner, release and result types.
+The public root exports `createArtifactPlanner`, `artifactPlannerPolicy`,
+`readReleaseManifest`, `releaseManifest`, `releaseFrom` and `affectedChain`,
+with the corresponding planner, release and result types.
+`releaseFrom(manifest, digest)` derives a release from a plugin manifest, with
+target `any`. `affectedChain(releases, changed)` keeps only the releases linked
+to a changed plugin. A plan over that chain must narrow `plugins`, `roots`,
+`peerBindings` and the `prior` lock to the same IDs, otherwise locked plugins
+outside the chain are reported as removed.
 The only additional export is the `./solver.wasm` asset. Solver ranks, raw engine
 methods and implementation modules are private.
 
