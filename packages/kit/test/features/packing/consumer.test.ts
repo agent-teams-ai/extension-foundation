@@ -115,7 +115,8 @@ process.stdout.write(canonicalJson(JSON.parse(JSON.stringify(described.manifest)
 
 const prepare = async (root: string): Promise<string> => {
   const tarballs = join(root, "tarballs")
-  await pnpm(["pack", "--pack-destination", tarballs], core)
+  // The core is built already. Its prepack script would rebuild it under the tests of other packages.
+  await pnpm(["pack", "--config.ignore-scripts=true", "--pack-destination", tarballs], core)
   const [coreArchive] = await readdir(tarballs)
   assert.ok(coreArchive !== undefined)
   const contracts = {
