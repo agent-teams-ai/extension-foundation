@@ -1,4 +1,4 @@
-import type { Source } from "./ports/sources.ts"
+import type { Source } from "../ports/sources.ts"
 
 /** The sources by name. A name may be used once, so the built-in sources cannot be replaced. */
 export const sourceRegistry = (sources: readonly Source[]): ReadonlyMap<string, Source> => {
