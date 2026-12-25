@@ -16,9 +16,59 @@ import {
 } from "../../../src/features/plugin-instance/composition/plugin-instance.declaration.ts"
 import { pluginInstanceModule } from "../../../src/features/plugin-instance/composition/plugin-instance.module.ts"
 import type { Cause, PluginFiles, PluginInstance, PluginPorts } from "../../../src/features/plugin-instance/index.ts"
-import { installation, manifest, ports } from "../running/support.ts"
+export const installation = () => ({
+  key: { area: "w1", plugin: "acme/projects" },
+  revision: 1,
+  version: "1.0.0",
+  digest: "sha256:acme/projects",
+  source: "test",
+  enabled: true,
+  runsAs: { kind: "person" as const, id: "ann" },
+})
 
-export { barrier, cause, installation, manifest, ports } from "../running/support.ts"
+export const manifest = (contributes: readonly ManifestContribution[]): Manifest => ({
+  format: 1,
+  id: "acme/projects",
+  version: "1.0.0",
+  title: "Projects",
+  builtWith: "0.2.0",
+  contributes,
+  needs: [],
+  opens: { places: [], items: [], operations: [], events: [] },
+  requires: [],
+  state: [],
+  settings: [],
+  environment: [],
+  files: [],
+})
+
+export const ports: PluginPorts = {
+  call: () => Effect.die(new Error("unexpected call")),
+  states: {
+    read: () => Effect.die(new Error("unexpected read")),
+    write: () => Effect.die(new Error("unexpected write")),
+    watch: () => Effect.die(new Error("unexpected watch")),
+    removeAll: () => Effect.die(new Error("unexpected removeAll")),
+  },
+}
+
+/** A barrier: `entered` resolves when code reaches it, `release` lets the code through. */
+export function barrier() {
+  const entered = Promise.withResolvers<void>()
+  const open = Promise.withResolvers<void>()
+  return {
+    entered: Effect.promise(() => entered.promise),
+    release: () => open.resolve(),
+    wait: async () => {
+      entered.resolve()
+      await open.promise
+    },
+    block: Effect.suspend(() => {
+      entered.resolve()
+      return Effect.promise(() => open.promise)
+    }),
+  }
+}
 
 /** What handler code of the tests sees; the Host builds it from `uses`. */
 export interface Ctx {

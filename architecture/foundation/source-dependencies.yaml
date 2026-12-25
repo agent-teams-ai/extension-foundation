@@ -1039,7 +1039,6 @@ boundaries:
       boundaries:
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.installations
-        - package.extension.host.feature.running.test
         - package.extension.core
       packages:
         - "@extension-foundation/core"
@@ -1087,6 +1086,7 @@ boundaries:
         - package.extension.host.composition
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.running
+        - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance.test
         - package.extension.host.feature.running.test
         - package.extension.core

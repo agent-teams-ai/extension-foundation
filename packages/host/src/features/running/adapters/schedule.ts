@@ -2,13 +2,13 @@ import { randomUUID } from "node:crypto"
 import { Clock, Effect, Exit, Cause as EffectCause, Option } from "effect"
 import type { CallFailure, ScheduledRun } from "../application/ports/instance.ts"
 
-const unit: { readonly [name: string]: number } = { m: 60_000, h: 3_600_000, d: 86_400_000 }
+const unit: ReadonlyMap<string, number> = new Map([["m", 60_000], ["h", 3_600_000], ["d", 86_400_000]])
 const limit = 5 * 60_000
 
 export function interval(every: unknown): number | undefined {
   const match = typeof every === "string" ? /^([1-9][0-9]{0,3})([mhd])$/u.exec(every) : null
   const [, count, name = ""] = match ?? []
-  const size = unit[name]
+  const size = unit.get(name)
   return count === undefined || size === undefined ? undefined : Number(count) * size
 }
 

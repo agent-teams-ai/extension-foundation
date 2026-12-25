@@ -1,13 +1,10 @@
 import type { CapabilitiesOf } from "@get-modular/assembly"
 import { implement } from "@get-modular/effect"
 import { Context, Effect, Layer } from "effect"
-import {
-  InstallationContract,
-  ManifestContract,
+import type {
+  InstanceFactoryContract,
   PluginFilesContract,
-  PluginPortsContract,
 } from "../features/plugin-instance/composition/plugin-instance.contracts.ts"
-import type { InstanceFactoryContract } from "../features/plugin-instance/composition/plugin-instance.contracts.ts"
 import { StartFailed } from "../features/plugin-instance/contracts/errors.ts"
 import type { InstanceFactory } from "../features/plugin-instance/contracts/instance-factory.ts"
 import { instanceFactoryDeclaration } from "./instance-factory.declaration.ts"
@@ -25,10 +22,10 @@ export const instanceFactoryModule = implement<InstanceFactoryPorts>()(instanceF
     const factory: InstanceFactory = Object.freeze({
       create: (value, manifest, ports) => {
         const inputs = {
-          installation: { [InstallationContract.id]: value },
-          manifest: { [ManifestContract.id]: manifest },
-          ports: { [PluginPortsContract.id]: ports },
-          files: { [PluginFilesContract.id]: files },
+          installation: { "extension-foundation/host/plugin-installation": value },
+          manifest: { "extension-foundation/host/plugin-manifest": manifest },
+          ports: { "extension-foundation/host/plugin-ports": ports },
+          files: { "extension-foundation/host/files": files },
         }
         return Layer.build(result.prepared.layer(InstanceRoots, { inputs })).pipe(
           Effect.map((built) => Context.get(built, InstanceRoots).instance),

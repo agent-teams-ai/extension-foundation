@@ -15,7 +15,8 @@ function intervalsOf<Ports>(plugins: Plugins<Ports>, manifest: Manifest) {
   return Effect.forEach(
     manifest.contributes.filter((entry) => entry.target === "host/schedule"),
     (entry: ManifestContribution) => {
-      const every = plugins.interval(entry.fields["every"])
+      const { every: written } = entry.fields
+      const every = plugins.interval(written)
       return every === undefined
         ? Effect.fail(plugins.failures.start("failed", new TypeError(`"${entry.id}" has a bad "every"`)))
         : Effect.succeed({ id: entry.id, every })
