@@ -10,6 +10,7 @@ import { createNodeProcessAdapter } from "node-or-bun/node";
 import { parse } from "yaml";
 import { releaseOwnedErrors, releaseOwnedErrorsForRevisions } from "../architecture/checks/release-owned-files.ts";
 import { releaseDecision, type PackageRegistryState } from "../architecture/tooling/npm-release/release-decision.ts";
+import { qualificationPackages } from "../architecture/checks/plugin-qualification/qualification-profile.ts";
 
 test("planner build reports a bounded Cargo failure hint without leaking output", { skip: process.platform === "win32" }, async () => {
   const fakeBin = await mkdtemp(join(tmpdir(), "ef-cargo-failure-"));
@@ -59,6 +60,21 @@ test("ineligible release events cannot replace a pending main release", async ()
   assert.equal(group({ ...base, ref: "refs/heads/feature", event_name: "workflow_dispatch", event: {} }),
     "npm-release-ineligible-42");
   assert.equal(group({ ...completion(), repository: "other/repo" }), "npm-release-ineligible-42");
+});
+
+test("released packages are exactly the publish list", async () => {
+  const { packages } = JSON.parse(await readFile(new URL("../architecture/package-policy-catalog.json", import.meta.url), "utf8")) as
+    { packages: Record<string, { released: boolean }> };
+  assert.deepEqual(Object.keys(packages).filter(id => packages[id]?.released).sort(),
+    qualificationPackages.map(entry => entry.packageId).sort());
+});
+
+test("npm releases stay paused: the first prepare step fails", async () => {
+  const workflow = parse(await readFile(new URL("../.github/workflows/npm-release.yml", import.meta.url), "utf8")) as
+    { jobs: { prepare: { steps: { run?: string; if?: string }[] } } };
+  const first = workflow.jobs.prepare.steps[0];
+  assert.match(first?.run ?? "", /exit 1$/u);
+  assert.equal(first?.if, undefined);
 });
 
 test("released API baselines and changelogs change only with their package version", () => {

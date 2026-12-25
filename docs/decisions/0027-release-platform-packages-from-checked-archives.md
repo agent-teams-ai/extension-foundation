@@ -1,7 +1,7 @@
 ---
 id: ADR-0027
 type: adr
-status: proposed
+status: accepted
 owner: architecture/tooling
 summary: Uses one version line, packs apart from tests, requires an equal clean rebuild and publishes the recorded archives, replacing manual evidence rebinding.
 related:
@@ -9,6 +9,8 @@ related:
   - ADR-0017
   - ADR-0019
   - ADR-0020
+approved_by: product-owner
+accepted_at: 2026-12-25
 ---
 
 # ADR-0027: Release Platform Packages From Checked Archives
@@ -34,9 +36,11 @@ plugin platform adds two packages and frequent releases.
    candidate tag, the check from the registry and promotion to `latest` remain.
 5. `package-evidence-policy.json`, the records in `package-admissions` and the jobs
    `collect-evidence` and `package-admission` are removed. An accepted ADR still decides
-   whether a package exists. The decision names the package; `package-catalog.json` lists its
-   features and says whether it is released, so a new feature needs no new decision. An unreleased
-   package is `private`. For `core`, `host` and `kit` the local rules for a scaffolded library, such as
+   whether a package exists. The decision names the package. `package-catalog.json` keeps the
+   closed identity list that Engineering Foundation reads, and `package-policy-catalog.json` says,
+   for the same package identities, which checks apply, lists the features and says whether the
+   package is released, so a new feature needs no new decision. The two lists must name exactly the
+   same packages. An unreleased package is `private`. For `core`, `host` and `kit` the local rules for a scaffolded library, such as
    one entry point and files equal to the first plan, are replaced by the shared checks: source
    boundaries and public API of Engineering Foundation, the package of the Feature Module Standard, and for `host` the
    checks of Get Modular.

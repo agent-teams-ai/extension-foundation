@@ -52,6 +52,7 @@ const input: Input = {
   profile: JSON.parse(await read(PROFILE_PATH)),
   manifest: JSON.parse(await read("package.json")),
   catalog: JSON.parse(await read("architecture/package-catalog.json")),
+  policyCatalog: JSON.parse(await read("architecture/package-policy-catalog.json")),
   document: await read(PROFILE_DOCUMENT),
   index: await read("docs/README.md"),
   navigation: await read("AGENTS.md"),
@@ -65,7 +66,7 @@ test("checked-in profile binds only the five accepted provisional package identi
   assert.equal(at(input, "profile", "status"), "provisional-packages");
   assert.equal(at(input, "profile", "conformance", "structural"), "scoped");
   assert.equal(at(input, "profile", "conformance", "runtime"), "not-claimed");
-  assert.equal(arrayAt(input, "profile", "productionEvidence", "packages").length, 5);
+  assert.equal(at(input, "profile", "productionEvidence", "catalog"), "architecture/package-catalog.json");
 });
 
 test("rejects authority drift, silent scope changes and false conformance", async context => {
@@ -79,10 +80,12 @@ test("rejects authority drift, silent scope changes and false conformance", asyn
     ["claim", value => { objectAt(value, "profile", "conformance").structural = "passed"; }, /conformance/u],
     ["runtime claim", value => { objectAt(value, "profile", "conformance").runtime = "passed"; }, /conformance/u],
     ["evidence obligation", value => { arrayAt(value, "profile", "productionEvidence", "obligations").pop(); }, /production evidence/u],
-    ["evidence package", value => { arrayAt(value, "profile", "productionEvidence", "packages").pop(); }, /production evidence/u],
+    ["evidence catalog", value => { objectAt(value, "profile", "productionEvidence").catalog = "architecture/other.json"; }, /production evidence/u],
     ["unknown field", value => { objectAt(value, "profile").skip = true; }, /profile fields/u],
-    ["unowned package", value => { arrayAt(value, "catalog", "packages").push({ id: "new-package" }); }, /owned package catalog/u],
-    ["role substitution", value => { object(arrayAt(value, "catalog", "packages").at(0)).role = "integration-adapter"; }, /owned package catalog/u],
+    ["unowned package", value => {
+      arrayAt(value, "catalog", "packages").push({ id: "new-package", path: "packages/new-package" });
+      objectAt(value, "policyCatalog", "packages")["new-package"] = { features: ["new-feature"] };
+    }, /must remain a classified package/u],
   ];
   for (const [name, mutate, expected] of mutations) await context.test(name, () => {
     const value = structuredClone(input); mutate(value);
@@ -224,6 +227,7 @@ test("filesystem check fails closed for absent files and ambiguous JSON", async 
       PROFILE_DOCUMENT,
       "package.json",
       "architecture/package-catalog.json",
+      "architecture/package-policy-catalog.json",
       "docs/README.md",
       "AGENTS.md",
       "architecture/foundation/source-dependencies.yaml",

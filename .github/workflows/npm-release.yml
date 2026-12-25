@@ -26,9 +26,7 @@ jobs:
   prepare:
     if: >-
       github.repository == 'agent-teams-ai/extension-foundation' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_sha == github.sha))
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -38,6 +36,7 @@ jobs:
       ready: ${{ steps.prepare.outputs.ready }}
       registered: ${{ steps.prepare.outputs.registered }}
     steps:
+      - run: echo "Releases are paused until the checked-archive release flow is merged" && exit 1
       - id: gate
         name: Require successful CI and Package conformance for this exact commit
         env:
@@ -75,11 +74,6 @@ jobs:
           version: 11.20.0
       - if: steps.gate.outputs.go == 'true'
         run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
-      - name: Reverify the immutable package admissions
-        if: steps.gate.outputs.go == 'true'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node architecture/checks/admission-evidence/verify-repository.ts > /dev/null
       - name: Download the qualified archives of this exact commit
         if: steps.gate.outputs.go == 'true'
         env:

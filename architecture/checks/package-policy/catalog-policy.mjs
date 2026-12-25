@@ -1,4 +1,11 @@
 export const CATALOG_PATH = "architecture/package-catalog.json";
+export const PACKAGE_POLICY_CATALOG_PATH = "architecture/package-policy-catalog.json";
+export const PACKAGE_POLICY_ENTRY_KEYS = Object.freeze(["features", "policy", "released"]);
+export const PACKAGE_POLICIES = Object.freeze(["library", "platform"]);
+export const SEMANTIC_CLASSIFICATIONS = Object.freeze([
+  "ordinary-library",
+  "foundation-module-semantics",
+]);
 export const SCAFFOLDING_POLICY_PATH = "architecture/foundation/scaffolding.yaml";
 export const MATERIALIZATION_PLAN_DIRECTORY = "architecture/scaffolding-plans";
 export const CATALOG_ROOT_KEYS = Object.freeze(["packages", "version"]);
@@ -63,6 +70,24 @@ export function hasCanonicalPackageRootExports(manifest) {
   );
 }
 
+/** A platform package may publish several entrypoints, each a typed module built into dist/. */
+export function hasDistExports(manifest) {
+  const exports = manifest?.exports;
+  return (
+    isRecord(exports) &&
+    Object.keys(exports).length > 0 &&
+    Object.values(exports).every(
+      (target) =>
+        isRecord(target) &&
+        typeof target.types === "string" &&
+        typeof target.import === "string" &&
+        packageExportTargets(target)?.every(
+          (path) => path.startsWith("./dist/") && !path.includes("\\") && !path.split("/").includes(".."),
+        ) === true,
+    )
+  );
+}
+
 export function pathsOverlap(left, right) {
   return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
 }
@@ -85,9 +110,69 @@ export function materializationPlanPath(entry) {
   return `${MATERIALIZATION_PLAN_DIRECTORY}/${encodedPackageId(entry)}.json`;
 }
 
+function policyLineErrors(id, line) {
+  if (!hasExactKeys(line, PACKAGE_POLICY_ENTRY_KEYS)) {
+    return [`${PACKAGE_POLICY_CATALOG_PATH}: ${id} must contain exactly ${PACKAGE_POLICY_ENTRY_KEYS.join(", ")}`];
+  }
+  const errors = [];
+  if (!PACKAGE_POLICIES.includes(line.policy)) {
+    errors.push(`${PACKAGE_POLICY_CATALOG_PATH}: ${id} policy must be ${PACKAGE_POLICIES.join(" or ")}`);
+  }
+  if (typeof line.released !== "boolean") {
+    errors.push(`${PACKAGE_POLICY_CATALOG_PATH}: ${id} released must be a boolean`);
+  }
+  if (
+    !Array.isArray(line.features) ||
+    line.features.length === 0 ||
+    line.features.some((feature) => typeof feature !== "string" || !FEATURE_NAME.test(feature)) ||
+    new Set(line.features).size !== line.features.length
+  ) {
+    errors.push(`${PACKAGE_POLICY_CATALOG_PATH}: ${id} features must be a non-empty list of unique feature names`);
+  }
+  return errors;
+}
+
+/** Joins the Foundation-owned package catalog with this repository's per-package policy lines. */
+export function withPackagePolicy(result, policyCatalog) {
+  if (!result.rootValid) {
+    return result;
+  }
+  if (
+    !hasExactKeys(policyCatalog, CATALOG_ROOT_KEYS) ||
+    policyCatalog.version !== 1 ||
+    !isRecord(policyCatalog.packages)
+  ) {
+    result.errors.push(`${PACKAGE_POLICY_CATALOG_PATH} must contain exactly version 1 and a packages object`);
+    return { ...result, entries: [], entriesById: new Map(), entriesByPath: new Map() };
+  }
+  const lines = policyCatalog.packages;
+  for (const id of Object.keys(lines).sort(compareBinary)) {
+    if (!result.entriesById.has(id)) {
+      result.errors.push(`${PACKAGE_POLICY_CATALOG_PATH}: ${id} has no entry in ${CATALOG_PATH}`);
+    }
+  }
+  const entries = [];
+  for (const entry of result.entries) {
+    if (!Object.hasOwn(lines, entry.id)) {
+      result.errors.push(`${entry.id}: missing line in ${PACKAGE_POLICY_CATALOG_PATH}`);
+      continue;
+    }
+    const lineErrors = policyLineErrors(entry.id, lines[entry.id]);
+    result.errors.push(...lineErrors);
+    if (lineErrors.length === 0) {
+      entries.push(Object.freeze({ ...entry, ...lines[entry.id] }));
+    }
+  }
+  return {
+    ...result,
+    entries,
+    entriesById: new Map(entries.map((entry) => [entry.id, entry])),
+    entriesByPath: new Map(entries.map((entry) => [entry.path, entry])),
+  };
+}
+
 export function catalogPolicy(catalog, allowedRoles) {
   const errors = [];
-  const diagnosticGroups = [];
   const entries = [];
   const entriesById = new Map();
   const entriesByPath = new Map();
@@ -98,7 +183,6 @@ export function catalogPolicy(catalog, allowedRoles) {
     entriesById,
     entriesByPath,
     errors,
-    diagnosticGroups,
     rootValid: false,
   };
 
@@ -122,7 +206,6 @@ export function catalogPolicy(catalog, allowedRoles) {
         `${CATALOG_PATH}: every entry must contain exactly ${CATALOG_ENTRY_KEYS.join(", ")}`,
       ];
       errors.push(...entryErrors);
-      diagnosticGroups.push({ entry: undefined, entryErrors, relationErrors: [] });
       continue;
     }
     const entryErrors = [];
@@ -154,7 +237,6 @@ export function catalogPolicy(catalog, allowedRoles) {
       }
     }
     errors.push(...entryErrors, ...relationErrors);
-    diagnosticGroups.push({ entry, entryErrors, relationErrors });
     entries.push(entry);
     entriesById.set(entry.id, entry);
     entriesByPath.set(entry.path, entry);

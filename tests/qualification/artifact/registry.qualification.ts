@@ -11,7 +11,7 @@ import { artifactEnvironment } from "./artifact-publication.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
 import { publicationSource } from "./publication-source.ts";
-import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const object = (value: unknown): value is Record<string, unknown> =>

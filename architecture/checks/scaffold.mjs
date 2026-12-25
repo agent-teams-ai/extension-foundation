@@ -12,12 +12,11 @@ import {
 
 import {
   createDocsOwnerResolver,
-  isEffectiveAcceptedDecision,
   isRecord,
   materializationPlanPath,
   packageOwnerPolicy,
+  requireValidPackagePolicy,
 } from "./package-policy.mjs";
-import { requireValidScaffoldPolicy } from "./scaffold-preparation.ts";
 
 const PLAN_DIRECTORY = "architecture/scaffolding-plans";
 const PLAN_PATH = /^architecture\/scaffolding-plans\/[a-z0-9][a-z0-9-]*\.json$/;
@@ -213,63 +212,16 @@ async function validatePlanAndCatalog(root, plan, resolveOwner, loadPackagePolic
     throw new Error("scaffold target differs from the repository-owned package policy");
   }
   const owner = await resolveOwner(entry.owner_document);
-  const ownerPolicy = packageOwnerPolicy(entry, owner);
-  if (ownerPolicy === undefined) {
-    throw new Error(
-      "scaffold owner must be one effective accepted ADR bound to the exact package and features",
-    );
-  }
-  if (
-    ownerPolicy.semanticClassification !==
-    (policy.admissionsById.get(entry.id)?.semantic_classification ??
-      policy.preparationsById?.get(entry.id)?.semanticClassification)
-  ) {
-    throw new Error(
-      "scaffold admission semantic classification must equal the accepted owner ADR declaration",
-    );
-  }
-  const admission = policy.admissionsById.get(entry.id);
-  if (admission?.semantic_classification === "foundation-module-semantics") {
-    const semanticDecision = await resolveOwner(admission.semantic_extraction_decision);
-    if (!isEffectiveAcceptedDecision(semanticDecision, admission.semantic_extraction_decision)) {
-      throw new Error(
-        "scaffold semantic extraction decision must be one separate effective accepted ADR",
-      );
-    }
+  if (packageOwnerPolicy(entry, owner) === undefined) {
+    throw new Error("scaffold owner must be one effective accepted ADR bound to the exact package");
   }
   const revalidatedPolicy = await loadPackagePolicy(root);
   const revalidatedEntry = revalidatedPolicy.entriesById.get(plan.target.id);
   if (!scaffoldTargetMatchesEntry(plan.target, revalidatedEntry)) {
     throw new Error("scaffold target differs from the repository-owned package policy");
   }
-  const revalidatedOwnerPolicy = packageOwnerPolicy(revalidatedEntry, owner);
-  if (revalidatedOwnerPolicy === undefined) {
-    throw new Error(
-      "scaffold owner must be one effective accepted ADR bound to the exact package and features",
-    );
-  }
-  if (
-    revalidatedOwnerPolicy.semanticClassification !==
-    (revalidatedPolicy.admissionsById.get(revalidatedEntry.id)?.semantic_classification ??
-      revalidatedPolicy.preparationsById?.get(revalidatedEntry.id)?.semanticClassification)
-  ) {
-    throw new Error(
-      "scaffold admission semantic classification must equal the accepted owner ADR declaration",
-    );
-  }
-  const revalidatedAdmission = revalidatedPolicy.admissionsById.get(revalidatedEntry.id);
-  if (revalidatedAdmission?.semantic_classification === "foundation-module-semantics") {
-    const semanticDecision = await resolveOwner(revalidatedAdmission.semantic_extraction_decision);
-    if (
-      !isEffectiveAcceptedDecision(
-        semanticDecision,
-        revalidatedAdmission.semantic_extraction_decision,
-      )
-    ) {
-      throw new Error(
-        "scaffold semantic extraction decision must be one separate effective accepted ADR",
-      );
-    }
+  if (packageOwnerPolicy(revalidatedEntry, owner) === undefined) {
+    throw new Error("scaffold owner must be one effective accepted ADR bound to the exact package");
   }
   if (plan.operations.length === 0) {
     throw new Error("scaffold plan must contain materialization operations");
@@ -279,7 +231,7 @@ async function validatePlanAndCatalog(root, plan, resolveOwner, loadPackagePolic
 }
 
 export async function validatePlanAgainstCatalog(root, plan, resolveOwner) {
-  return (await validatePlanAndCatalog(root, plan, resolveOwner, requireValidScaffoldPolicy)).plan;
+  return (await validatePlanAndCatalog(root, plan, resolveOwner, requireValidPackagePolicy)).plan;
 }
 
 async function publishScaffoldPlanWithPolicy(
@@ -442,7 +394,7 @@ export async function publishScaffoldPlan({
       planPath,
       onPublicationFault,
     },
-    requireValidScaffoldPolicy,
+    requireValidPackagePolicy,
   );
 }
 
@@ -453,7 +405,7 @@ export async function applyScaffoldPlan({ root, planPath, expectedPlanDigest }) 
       planPath,
       expectedPlanDigest,
     },
-    requireValidScaffoldPolicy,
+    requireValidPackagePolicy,
   );
 }
 

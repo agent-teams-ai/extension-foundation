@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises"
 import { join, relative, sep } from "node:path";
 import { parse, stringify } from "yaml";
 import { authoringFixturePeers, authoringFoundationPeers, authoringHostName, authoringKitProfile, authoringRegistryPeers } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
-import { qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedPackageVersion } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 import { projectKitProfile, projectLmuVersion } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
 
 import { titleKitProfile, titleLmuVersion } from "../../fixtures/packaged-artifact/title-kit-profile.ts";

@@ -8,7 +8,7 @@ import { runFile, sha256 } from "../artifact/native-tools.ts";
 import { installCatalogConsumer } from "./install-consumer.ts";
 import { qualifyCatalogMigration } from "./migration.ts";
 import { qualifyCatalogCustody } from "./custody-qualification.ts";
-import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");

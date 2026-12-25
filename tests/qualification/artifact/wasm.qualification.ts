@@ -9,7 +9,7 @@ import { installConsumer } from "./install-consumer.ts";
 import { runFile, selectedTools, sha256 } from "./native-tools.ts";
 import { createRegistryFixture } from "./registry-fixture.ts";
 import { qualifyNativeWasm } from "./wasm-execution.ts";
-import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const object = (value: unknown): value is Record<string, unknown> =>

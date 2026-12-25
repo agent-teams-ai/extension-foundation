@@ -1,12 +1,14 @@
 ---
 id: ADR-0025
 type: adr
-status: proposed
+status: accepted
 owner: architecture/security
 summary: Plugins declare every capability with limits and secret destinations, while importance, duration, area and questions belong to the application.
 related:
   - ADR-0011
   - ADR-0024
+approved_by: product-owner
+accepted_at: 2026-12-25
 ---
 
 # ADR-0025: Durable Plugin Needs And Application-Owned Permissions

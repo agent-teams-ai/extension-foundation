@@ -17,7 +17,7 @@ import { releases, runFile, selectedTools, sha256 } from "./native-tools.ts";
 import { retainTitleFailureEvidence } from "./title-failure-evidence.ts";
 import { installedNativeFailureDiagnostic } from "./native-failure-report.ts";
 import { publicationSource as source } from "./publication-source.ts";
-import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");

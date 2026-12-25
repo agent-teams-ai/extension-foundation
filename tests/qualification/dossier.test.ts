@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 
 import { parse } from "yaml";
 
-import { CONFORMANCE_VERSION } from "../../architecture/checks/package-policy.mjs";
-
+const CONFORMANCE_VERSION =
+  /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$(?![\s\S])/;
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 const dossier = resolve(repositoryRoot, "docs/qualification/universal-module-extension-system");
 const decisions = resolve(repositoryRoot, "docs/decisions");

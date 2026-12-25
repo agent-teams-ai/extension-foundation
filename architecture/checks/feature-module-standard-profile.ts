@@ -129,18 +129,14 @@ const TITLE_PROFILE = {
 };
 export const TITLE_CMS_COMMAND = "tsc --project tsconfig.title-cms.json && node --test .cache/title-cms/fixtures/composed-review-consumer/qualification/title-cms.test.js";
 
-const PACKAGES = [
-  { id: "extension.core", role: "foundation-component", path: "packages/core", packageName: "@extension-foundation/core", features: ["contributions"] },
-  { id: "extension.node-artifact", role: "integration-adapter", path: "packages/node-artifact", packageName: "@extension-foundation/node-artifact", features: ["verified-artifact"] },
-  { id: "extension.catalog", role: "foundation-component", path: "packages/catalog", packageName: "@extension-foundation/catalog", features: ["catalog-resolution"] },
-  { id: "extension.node-catalog", role: "integration-adapter", path: "packages/node-catalog", packageName: "@extension-foundation/node-catalog", features: ["verified-catalog"] },
-  { id: "extension.artifact-planner", role: "foundation-component", path: "packages/artifact-planner", packageName: "@extension-foundation/artifact-planner", features: ["artifact-planning"] },
-];
+const CATALOG_PATH = "architecture/package-catalog.json";
+const POLICY_CATALOG_PATH = "architecture/package-policy-catalog.json";
 
 interface ProfileInput {
   readonly profile: unknown;
   readonly manifest: unknown;
   readonly catalog: unknown;
+  readonly policyCatalog: unknown;
   readonly document: string;
   readonly index: string;
   readonly navigation: string;
@@ -178,11 +174,27 @@ function requireChain(script: unknown, required: readonly string[], name: string
   requireCondition(required.every(command => commands.includes(`pnpm ${command}`)), `${name} omits a required command`);
 }
 
-function governedProduction(sourcePolicy: Record<string, unknown>): void {
+interface AdoptedPackage {
+  readonly id: string;
+  readonly path: string;
+  readonly features: readonly string[];
+}
+
+function adoptedPackages(catalog: unknown, policyCatalog: unknown): readonly AdoptedPackage[] {
+  const lines = object(object(policyCatalog, "package policy catalog").packages, "package policy lines");
+  return list(object(catalog, "package catalog").packages, "catalog packages").map(value => {
+    const { id, path } = object(value, "catalog package");
+    requireCondition(typeof id === "string" && typeof path === "string", "catalog package needs an id and a path");
+    const features = list(object(lines[id], `${id} policy line`).features, `${id} features`);
+    return { id, path, features: features.map(String) };
+  });
+}
+
+function governedProduction(sourcePolicy: Record<string, unknown>, packages: readonly AdoptedPackage[]): void {
   const boundaries = list(sourcePolicy.boundaries, "source boundaries").map(value => object(value, "source boundary"));
   const roots = list(sourcePolicy.governedRoots, "governed roots");
   const packageRoots = list(sourcePolicy.packageRoots, "package roots");
-  for (const entry of PACKAGES) {
+  for (const entry of packages) {
     requireCondition(packageRoots.includes(entry.path), `${entry.path} must remain a classified package`);
     for (const root of [`${entry.path}/src`, `${entry.path}/test`]) {
       requireCondition(roots.includes(root), `${root} must remain governed`);
@@ -226,9 +238,7 @@ export function validateFeatureModuleProfile(input: ProfileInput): void {
   requireEqual(profile.deviations, [], "deviations");
   requireEqual(profile.conformance, { structural: "scoped", runtime: "not-claimed" }, "conformance");
   requireEqual(profile.enforcement, ENFORCEMENT, "enforcement");
-  requireEqual(profile.productionEvidence, { packages: PACKAGES, obligations: OBLIGATIONS }, "production evidence");
-  requireEqual(input.catalog, { version: 1, packages: PACKAGES.map(entry => ({ id: entry.id, role: entry.role, path: entry.path, package_name: entry.packageName,
-    owner_document: entry.id === "extension.core" || entry.id === "extension.node-artifact" ? "ADR-0016" : "ADR-0017" })) }, "owned package catalog");
+  requireEqual(profile.productionEvidence, { catalog: CATALOG_PATH, obligations: OBLIGATIONS }, "production evidence");
   for (const [name, command] of Object.entries(LEAVES)) requireEqual(scripts[name], command, `script ${name}`);
   requireChain(scripts.check, ["architecture:check"], "check");
   requireChain(scripts["check:fast"], ["architecture:check:fast"], "check:fast");
@@ -258,7 +268,7 @@ export function validateFeatureModuleProfile(input: ProfileInput): void {
     const match = matches.at(0);
     requireCondition(matches.length === 1 && match !== undefined && match.dependencyMode === "development" && list(match.entrypoints, "entrypoints").includes(path), `${path} must remain a governed development entrypoint`);
   }
-  governedProduction(sourcePolicy);
+  governedProduction(sourcePolicy, adoptedPackages(input.catalog, input.policyCatalog));
 }
 
 interface TitleProfileInput {
@@ -302,11 +312,12 @@ export function validateTitleTestProfile(input: TitleProfileInput): void {
 
 export async function checkFeatureModuleProfile(root: string): Promise<void> {
   const read = (path: string) => readFile(join(root, path), "utf8");
-  const [profile, manifest, catalog, document, index, navigation, sourcePolicy, workflow] =
+  const [profile, manifest, catalog, policyCatalog, document, index, navigation, sourcePolicy, workflow] =
     await Promise.all([
       read(PROFILE_PATH),
       read("package.json"),
-      read("architecture/package-catalog.json"),
+      read(CATALOG_PATH),
+      read(POLICY_CATALOG_PATH),
       read(PROFILE_DOCUMENT),
       read("docs/README.md"),
       read("AGENTS.md"),
@@ -317,6 +328,7 @@ export async function checkFeatureModuleProfile(root: string): Promise<void> {
     profile: parseStrictJson(profile),
     manifest: parseStrictJson(manifest),
     catalog: parseStrictJson(catalog),
+    policyCatalog: parseStrictJson(policyCatalog),
     document,
     index,
     navigation,
@@ -335,7 +347,7 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   try {
     await checkFeatureModuleProfile(fileURLToPath(new URL("../..", import.meta.url)));
     console.log(
-      "Feature Module Standard profile passed (five provisional packages; scoped Title TEST CMS pins and command paths).",
+      "Feature Module Standard profile passed (catalog packages; scoped Title TEST CMS pins and command paths).",
     );
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

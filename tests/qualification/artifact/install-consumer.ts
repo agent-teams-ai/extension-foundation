@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { installCatalogConsumer } from "../catalog/install-consumer.ts";
-import { qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedPackageVersion } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 
 function fields(value: unknown): ReadonlyMap<string, unknown> {
   assert.ok(value !== null && typeof value === "object" && !Array.isArray(value));

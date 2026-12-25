@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
-import type { SourceInputSelection } from "./contracts.ts";
+
+interface SourceInputSelection {
+  readonly roots: readonly string[];
+  readonly files: readonly string[];
+}
 
 export const qualificationWorkflow = ".github/workflows/package-conformance.yml";
-export const qualificationJob = "package-conformance";
 export const qualificationRepository = "agent-teams-ai/extension-foundation";
-export const qualificationRepositoryId = 1333298097;
 
 /** Qualified archives and consumer peers follow each package's own reviewed manifest version. */
 export function qualifiedPackageVersion(packageRoot: `packages/${string}`): string {
@@ -31,7 +33,7 @@ export const qualificationSourceInputs: SourceInputSelection = {
     "fixtures/packaged-browser"],
   files: ["LICENSE", ".node-version", ".npmrc", qualificationWorkflow, "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
     ".github/workflows/ci.yml", ".github/workflows/plugin-qualification.yml",
-    "tsconfig.json", "tsconfig.node-adapter.json", "tsconfig.qualification.json", "tsconfig.tooling.json", "architecture/package-catalog.json",
+    "tsconfig.json", "tsconfig.node-adapter.json", "tsconfig.qualification.json", "tsconfig.tooling.json", "architecture/package-catalog.json", "architecture/package-policy-catalog.json",
     "architecture/foundation/source-dependencies.yaml", "architecture/foundation/scaffolding.yaml",
     "architecture/foundation/dependency-declarations.yaml",
     "architecture/feature-module-standard-profile.json", "architecture/decisions/accepted-decisions.json",

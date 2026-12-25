@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "packages": {
+    "extension.core": {
+      "policy": "platform",
+      "released": true,
+      "features": [
+        "contributions"
+      ]
+    },
+    "extension.node-artifact": {
+      "policy": "library",
+      "released": true,
+      "features": [
+        "verified-artifact"
+      ]
+    },
+    "extension.catalog": {
+      "policy": "library",
+      "released": true,
+      "features": [
+        "catalog-resolution"
+      ]
+    },
+    "extension.node-catalog": {
+      "policy": "library",
+      "released": true,
+      "features": [
+        "verified-catalog"
+      ]
+    },
+    "extension.artifact-planner": {
+      "policy": "library",
+      "released": true,
+      "features": [
+        "artifact-planning"
+      ]
+    }
+  }
+}

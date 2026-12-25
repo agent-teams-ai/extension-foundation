@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 
 import {
   hasCanonicalPackageRootExports,
+  hasDistExports,
   loadPackagePolicy,
   packageExportTargets,
 } from "./package-policy.mjs";
@@ -38,7 +39,13 @@ export async function validateBuiltPackageArtifacts({ root }) {
       );
       continue;
     }
-    if (!(isOwnedArtifactPlanner(entry) ? hasOwnedPlannerExports(entry, manifest) : hasCanonicalPackageRootExports(manifest))) {
+    const platform = entry.policy === "platform";
+    const validExports = platform
+      ? hasDistExports(manifest)
+      : isOwnedArtifactPlanner(entry)
+        ? hasOwnedPlannerExports(entry, manifest)
+        : hasCanonicalPackageRootExports(manifest);
+    if (!validExports) {
       errors.push(
         `${entry.path}: package exports must be the canonical root import and types targets`,
       );
@@ -93,14 +100,15 @@ export async function validateBuiltPackageArtifacts({ root }) {
           throw new Error(\`resolved export differs: \${resolved}\`);
         }
         const namespace = await import(specifier);
-        if (Object.keys(namespace).length === 0) {
+        if (process.argv[3] !== "types-only-allowed" && Object.keys(namespace).length === 0) {
           throw new Error("root runtime export is empty");
         }
       `;
       try {
         await execFileAsync(
           process.execPath,
-          ["--input-type=module", "--eval", verification, entry.package_name, expectedUrl],
+          ["--input-type=module", "--eval", verification, entry.package_name, expectedUrl,
+            ...(platform ? ["types-only-allowed"] : [])],
           {
             cwd: packageRoot,
             encoding: "utf8",
