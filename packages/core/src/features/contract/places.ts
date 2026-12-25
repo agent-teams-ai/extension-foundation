@@ -26,19 +26,25 @@ const placeOf = (item: unknown): unknown => (typeof item === "object" && item !=
 export interface Kind<F> { readonly kind?: F; readonly name: string }
 export const tab: Kind<{ title: string; icon?: string }> = Object.freeze({ name: "tab" })
 export const menuAction: Kind<{ title: string }> = Object.freeze({ name: "menu-action" })
-export const definePoint: <F, I extends TSchema>(id: `${string}/${string}/${string}`, o: { kind: Kind<F>; input: I }) => Place<Static<I>, F> = (id, { kind, input }) => described({
-  kind: "place", id, place: kind.name, input, link: link(id),
-  add: (item: unknown, options: Options) => {
-    const { uses, view, input: mapping, ...fields } = options
-    if (typeof item !== "string" && placeOf(item) !== id) {
-      throw new TypeError(`item "${idOf(item)}" belongs to another place than "${id}"`)
-    }
-    const name = typeof item === "string" ? item : shortName(idOf(item))
-    return contribution({ action: "add", target: id, name, fields, uses: usesOf(uses), view, input: mapping })
-  },
-})
-export const defineItem: <I, F, const A extends ItemAllow>(p: Place<I, F>, id: `${string}/${string}/${string}`, o: { allow: readonly A[] }) => Item<I, F, A> = (place, id, { allow }) => described({
-  kind: "item", id, on: idOf(place), allow: Object.freeze([...allow]), link: link(id),
-  change: (name: string, fields: Options) => contribution({ action: "change", target: id, name, fields }),
-  replace: (name: string, { uses, view }: Options) => contribution({ action: "replace", target: id, name, uses: usesOf(uses), view }),
-})
+export const definePoint: <F, I extends TSchema>(id: `${string}/${string}/${string}`, o: { kind: Kind<F>; input: I }) => Place<Static<I>, F> = (id, { kind, input }) => {
+  const source: object = {
+    kind: "place", id, place: kind.name, input, link: link(id),
+    add: (item: unknown, options: Options) => {
+      const { uses, view, input: mapping, ...fields } = options
+      if (typeof item !== "string" && placeOf(item) !== id) {
+        throw new TypeError(`item "${idOf(item)}" belongs to another place than "${id}"`)
+      }
+      const name = typeof item === "string" ? item : shortName(idOf(item))
+      return contribution({ action: "add", target: id, name, fields, uses: usesOf(uses), refs: [source, item], view, input: mapping })
+    },
+  }
+  return described(source)
+}
+export const defineItem: <I, F, const A extends ItemAllow>(p: Place<I, F>, id: `${string}/${string}/${string}`, o: { allow: readonly A[] }) => Item<I, F, A> = (place, id, { allow }) => {
+  const source: object = {
+    kind: "item", id, on: idOf(place), allow: Object.freeze([...allow]), link: link(id),
+    change: (name: string, fields: Options) => contribution({ action: "change", target: id, name, fields, refs: [source] }),
+    replace: (name: string, { uses, view }: Options) => contribution({ action: "replace", target: id, name, uses: usesOf(uses), refs: [source], view }),
+  }
+  return described(source)
+}

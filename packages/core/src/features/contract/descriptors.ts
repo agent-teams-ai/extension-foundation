@@ -8,6 +8,8 @@ export interface DescribedView { readonly load: () => Promise<unknown>; readonly
 export interface DescribedContribution extends Described {
   readonly kind: "contribution"; readonly action: ManifestAction; readonly target: string; readonly name: string
   readonly fields: { readonly [name: string]: Json }; readonly uses: readonly DescribedUse[]
+  /** The definitions that the contribution refers to: its target first, then the item of an `add`. */
+  readonly refs: readonly Described[]
   readonly load?: () => Promise<unknown>; readonly views?: readonly DescribedView[]; readonly input?: { readonly [field: string]: string }
 }
 export interface DescribedUse extends Described { readonly kind: "use"; readonly of: Described; readonly use: NeedUse }

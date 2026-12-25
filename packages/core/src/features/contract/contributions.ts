@@ -1,12 +1,12 @@
 import type { Json, ManifestAction } from "../manifest/index.ts";
-import { described, frozenCopy } from "./descriptors.ts";
+import { described, frozenCopy, isDescribed } from "./descriptors.ts";
 import type { DescribedContribution, DescribedUse, DescribedView, Load } from "./descriptors.ts";
 
 export type Options = Readonly<Record<string, unknown>>
 
 export interface Parts {
   readonly action: ManifestAction; readonly target: string; readonly name: string
-  readonly fields?: Options; readonly uses?: readonly DescribedUse[]
+  readonly fields?: Options; readonly uses?: readonly DescribedUse[]; readonly refs?: readonly unknown[]
   readonly load?: unknown; readonly view?: unknown; readonly input?: unknown
 }
 
@@ -54,7 +54,7 @@ const inputOf = (input: unknown): { readonly [field: string]: string } => {
 }
 
 export function contribution(parts: Parts): DescribedContribution {
-  const { action, target, name, fields, uses, load, view, input } = parts
+  const { action, target, name, fields, uses, refs, load, view, input } = parts
   if (name === "" || name.includes("/") || name.includes(".")) {
     throw new TypeError(`contribution name "${name}" must not be empty or contain "/" or "."`)
   }
@@ -65,6 +65,7 @@ export function contribution(parts: Parts): DescribedContribution {
     kind: "contribution", action, target, name,
     fields: jsonFields(fields ?? {}),
     uses: Object.freeze([...(uses ?? [])]),
+    refs: Object.freeze((refs ?? []).filter(isDescribed)),
     ...(load === undefined ? {} : { load }),
     ...(view === undefined ? {} : { views: viewsOf(view) }),
     ...(input === undefined ? {} : { input: inputOf(input) }),

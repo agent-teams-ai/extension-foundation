@@ -9,8 +9,11 @@ import type { FitsRun, Uses } from "./places.ts";
 export type Emitted<D> = { readonly id: string; readonly data: Readonly<D> }
 export interface Event<D> { readonly data?: D
   observe<C, N extends Need = never>(id: string, o: Uses<N> & { run: Load<{ readonly run: (event: Emitted<D>, ctx: C) => Promise<void> }> } & FitsRun<N, C>): DescribedContribution }
-export const defineEvent: <I extends TSchema, const Obj extends Field<Static<I>> = never>(id: `${string}/${string}`, o: { data: I; object?: ObjectRef<Obj> }) => Event<Static<I>> = (id, { data, object }) => described({
-  kind: "event", id, data, ...(object === undefined ? {} : { object }),
-  observe: (name: string, { uses, run }: Options) => contribution({ action: "observe", target: id, name, uses: usesOf(uses), load: run }),
-})
+export const defineEvent: <I extends TSchema, const Obj extends Field<Static<I>> = never>(id: `${string}/${string}`, o: { data: I; object?: ObjectRef<Obj> }) => Event<Static<I>> = (id, { data, object }) => {
+  const source: object = {
+    kind: "event", id, data, ...(object === undefined ? {} : { object }),
+    observe: (name: string, { uses, run }: Options) => contribution({ action: "observe", target: id, name, uses: usesOf(uses), refs: [source], load: run }),
+  }
+  return described(source)
+}
 export interface Host { emit<D>(event: Event<D>, data: NoInfer<D>, o: { eventId: string; subject: string }): Promise<void> }

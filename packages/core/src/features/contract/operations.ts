@@ -41,7 +41,7 @@ export const defineOperation: <const Id extends `${string}/${string}/${string}`,
   const { input, output, allow, uses, object, readOnly, long, raise, onWrapError } = options
   const needs = (uses ?? []).map(toUse)
   const verb = (action: ManifestAction) => (name: string, { uses: declared, run }: Options) =>
-    contribution({ action, target: id, name, uses: usesOf(declared), load: run })
+    contribution({ action, target: id, name, uses: usesOf(declared), refs: [source], load: run })
   const source = {
     kind: "operation" as const, id, op: id, input, output,
     allow: Object.freeze([...(allow ?? [])]),
