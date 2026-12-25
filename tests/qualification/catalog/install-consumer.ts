@@ -87,6 +87,12 @@ export async function installCatalogConsumer(
       pending.push(name + "@" + version);
     }
   }
+  if (archives["@extension-foundation/core"]) {
+    const core = object(object(approved.importers)["packages/core"]);
+    const typebox = object(object(core.dependencies).typebox).version;
+    assert.equal(typeof typebox, "string");
+    pending.push("typebox@" + typebox);
+  }
   if (archives["@extension-foundation/node-artifact"]) {
     const artifact = object(object(approved.importers)["packages/node-artifact"]);
     const lexer = object(object(artifact.dependencies)["es-module-lexer"]).version;
@@ -173,8 +179,12 @@ export async function installCatalogConsumer(
     assert.equal(matches.length, 1);
     const resolved = matches[0]!;
     localSnapshotKeys.push(resolved);
-    if (["@extension-foundation/catalog", "@extension-foundation/core", "@ef-qualification/document-review-contract"].includes(name)) {
+    if (["@extension-foundation/catalog", "@ef-qualification/document-review-contract"].includes(name)) {
       assert.deepEqual(snapshots[resolved], {});
+    } else if (name === "@extension-foundation/core") {
+      const typebox = [...selected].find(item => item.startsWith("typebox@"));
+      assert.ok(typebox);
+      assert.deepEqual(snapshots[resolved], { dependencies: { typebox: typebox.slice("typebox@".length) } });
     }
     else if (name === "@extension-foundation/node-catalog") {
       const dependency = object(object(snapshots[resolved]).dependencies);

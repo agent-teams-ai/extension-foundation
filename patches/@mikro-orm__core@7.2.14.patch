@@ -1,0 +1,16 @@
+diff --git a/typings.d.ts b/typings.d.ts
+index cd0947e70f052fa83de124de5231d748aeede724..b34ce918e2b37e89509871fa2afd31fc8576b641 100644
+--- a/typings.d.ts
++++ b/typings.d.ts
+@@ -242,7 +242,10 @@ export declare namespace DefineConfig {
+     }
+ }
+ /** Extracts only the `TypeConfig` keys from a branded config type, stripping the brand. */
+-export type CleanTypeConfig<T> = Compute<Pick<T, Extract<keyof T, keyof TypeConfig>>>;
++export type CleanTypeConfig<T> = Compute<{
++  [K in keyof Pick<T, Extract<keyof T, keyof TypeConfig>>]:
++    Exclude<Pick<T, Extract<keyof T, keyof TypeConfig>>[K], undefined>;
++}>;
+ /** Configuration options that can be set on an entity via the `[Config]` symbol. */
+ export interface TypeConfig {
+     forceObject?: boolean;
