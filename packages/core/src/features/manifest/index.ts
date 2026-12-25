@@ -6,3 +6,7 @@ export type {
   ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestPlace, ManifestSetting, ManifestState,
   ManifestView, Named, NeedUse, Problem,
 } from "./types.ts";
+export { compareSchemas } from "./compare-schemas.ts";
+export type { Change } from "./compare-schemas.ts";
+export { readManifest } from "./read-manifest.ts";
+export type { ManifestReading } from "./read-manifest.ts";

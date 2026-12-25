@@ -28,3 +28,5 @@ export type {
   ManifestView, Named, NeedUse, Problem,
 } from "./features/manifest/index.ts";
 export { canonicalJson, manifestSchema, schemaWords } from "./features/manifest/index.ts";
+export type { Change, ManifestReading } from "./features/manifest/index.ts";
+export { compareSchemas, readManifest } from "./features/manifest/index.ts";
