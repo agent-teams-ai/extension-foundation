@@ -28,3 +28,5 @@ export type {
   ManifestView, Named, NeedUse, Problem,
 } from "./features/manifest/index.ts";
 export { canonicalJson, manifestSchema, schemaWords } from "./features/manifest/index.ts";
+export { describePlugin } from "./features/describe/index.ts";
+export type { BuiltFile, BuiltView, DescribeInput, DescribeResult } from "./features/describe/index.ts";

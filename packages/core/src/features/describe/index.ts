@@ -1,0 +1,2 @@
+export { describePlugin } from "./describe-plugin.ts";
+export type { BuiltFile, BuiltView, DescribeInput, DescribeResult } from "./describe-plugin.ts";
