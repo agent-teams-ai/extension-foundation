@@ -15,9 +15,13 @@ const manifest = (over: Record<string, unknown> = {}): Record<string, unknown> =
 const opens = (over: Record<string, unknown>) => ({ places: [], items: [], operations: [], events: [], ...over })
 const contribution = (name: string, over: Record<string, unknown> = {}) =>
   ({ id: `a/p/${name}`, action: "add", target: "app/x/y", fields: {}, uses: [], ...over })
+const exportName = (id: string) => id.replaceAll(/[^A-Za-z0-9]/g, "_")
 const operation = (id: string, over: Record<string, unknown> = {}) =>
-  ({ id, input: {}, output: {}, allow: [], uses: [], ...over })
-const place = (id: string, input: unknown = {}) => ({ id, kind: "tab", input })
+  ({ id, exportName: exportName(id), input: {}, output: {}, allow: [], uses: [], ...over })
+const place = (id: string, input: unknown = {}) => ({ id, exportName: exportName(id), kind: "tab", input })
+const event = (id: string) => ({ id, exportName: exportName(id), data: {} })
+const item = (id: string, over: Record<string, unknown> = {}) =>
+  ({ id, exportName: exportName(id), place: "a/p/tabs", kind: "tab", input: {}, allow: [], ...over })
 const state = (id: string, over: Record<string, unknown> = {}) =>
   ({ id, value: {}, initial: 0, keep: "always", for: "person", allow: [], ...over })
 const file = (path: string) => ({ path, digest, size: 1, purpose: "asset" })
@@ -59,7 +63,7 @@ const limits: readonly [string, number, (value: number) => Record<string, unknow
   ["schema nodes", 2000, (n) => inPlace(schemaOfNodes(n)), "limit-exceeded"],
   ["contributes", 500, (n) => manifest({ contributes: many(n, (i) => contribution(`c${i}`)) }), "limit-exceeded"],
   ["opens", 500, (n) => manifest({ opens: opens({
-    places: many(n - 1, (i) => place(`a/p/p${i}`)), events: [{ id: "a/p/e", data: {} }],
+    places: many(n - 1, (i) => place(`a/p/p${i}`)), events: [event("a/p/e")],
   }) }), "limit-exceeded"],
   ["needs", 200, (n) => manifest({ needs: many(n, (i) => ({ id: `app/x.n${i}`, contract: digest })) }), "limit-exceeded"],
   ["state", 200, (n) => manifest({ state: many(n, (i) => state(`a/p/s${i}`)) }), "limit-exceeded"],
@@ -113,7 +117,7 @@ for (const [name, document, code] of refusals) {
 }
 
 test("a contribution may share the ID of the item it adds", () => {
-  const items = [{ id: "a/p/main", place: "a/p/tabs", allow: [] }]
+  const items = [item("a/p/main")]
   const own = opens({ items, places: [place("a/p/tabs")] })
   passes(manifest({ opens: own, contributes: [contribution("main", { target: "a/p/tabs" })] }))
   refuses(manifest({ opens: own, contributes: [contribution("main", { action: "change", target: "a/p/tabs" })] }), "duplicate-id")
@@ -166,4 +170,44 @@ test("a plugin ID has two segments", () => {
 test("an unknown key in a setting or in the object of a state is refused", () => {
   refuses(manifest({ settings: [{ ...setting("s"), limit: 1 }] }), "bad-shape")
   refuses(manifest({ state: [state("a/p/s", { object: { id: ["a"], limit: 1 } })] }), "bad-shape")
+})
+
+const way = (over: Record<string, unknown>) => ({ ...place("a/p/tabs"), ...over })
+const spots: readonly [string, Record<string, unknown>][] = [
+  ["a spot without at", opens({ places: [way({ kind: "spot" })] })],
+  ["at on a tab", opens({ places: [way({ at: ["before"] })] })],
+  ["an item of a spot without at", opens({ items: [item("a/p/main", { kind: "spot" })] })],
+  ["at on an item of a tab", opens({ items: [item("a/p/main", { at: ["after"] })] })],
+  ["a repeated at", opens({ places: [way({ kind: "spot", at: ["before", "before"] })] })],
+]
+for (const [name, own] of spots) {
+  test(`refuses a manifest: ${name}`, () => refuses(manifest({ opens: own }), "bad-shape"))
+}
+
+test("a spot lists its ways", () => {
+  passes(manifest({ opens: opens({
+    places: [way({ kind: "spot", at: ["before", "instead"] })], items: [item("a/p/main", { kind: "spot", at: ["before"] })],
+  }) }))
+})
+
+const named = (name: string) => manifest({ opens: opens({ places: [{ ...place("a/p/tabs"), exportName: name }] }) })
+for (const name of ["x = 1; evil()", "default", "$x", "n".repeat(101)]) {
+  test(`refuses the export name ${name.slice(0, 20)}`, () => refuses(named(name), "bad-export-name"))
+}
+
+test("a repeated export name is refused across the lists and state", () => {
+  refuses(manifest({
+    opens: opens({ places: [{ ...place("a/p/tabs"), exportName: "same" }] }),
+    state: [state("a/p/s", { allow: ["read"], exportName: "same" })],
+  }), "duplicate-export")
+})
+
+test("a state has an export name exactly when others may read it", () => {
+  passes(manifest({ state: [state("a/p/s", { allow: ["read"], exportName: "s" })] }))
+  refuses(manifest({ state: [state("a/p/s", { allow: ["read"] })] }), "bad-shape")
+  refuses(manifest({ state: [state("a/p/s", { exportName: "s" })] }), "bad-shape")
+})
+
+test("the schema of an item is checked", () => {
+  refuses(manifest({ opens: opens({ items: [item("a/p/main", { input: { pattern: "a" } })] }) }), "schema-not-allowed")
 })
