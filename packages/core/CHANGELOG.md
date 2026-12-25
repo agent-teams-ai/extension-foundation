@@ -1,5 +1,15 @@
 # @extension-foundation/core
 
+## 0.3.0
+
+### Minor Changes
+
+- 96d2769: Add `@extension-foundation/core/run` (`createContext`, `runLogic`) to run plugin logic without a Host, and export `CallError` and `attempt` from the root.
+- 62575e2: Add `core/ui` with the types of the 13 standard components and `core/ui/react` with the components and the
+  `useValue` and `useCall` hooks. React is an optional peer dependency.
+- 8561a23: Add the plugin contract: capabilities, places, operations, events, state, settings, plugin descriptions and manifest types.
+- 8561a23: Add the manifest schema, canonical JSON and the list of allowed schema words.
+
 ## 0.2.0
 
 ### Minor Changes
