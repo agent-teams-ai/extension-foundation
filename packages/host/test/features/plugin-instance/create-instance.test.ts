@@ -234,7 +234,6 @@ test("own state needs no uses, another state is read only if declared and never 
     key: { area: "w1", plugin: "bob/history" },
     state: foreign.id,
     subject: why.subject,
-    itemKey: undefined,
   })
 })
 

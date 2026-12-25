@@ -2,16 +2,21 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
-import { checkWiring } from "@get-modular/conformance"
 import { runningDeclaration } from "../../../src/features/running/composition/running.declaration.ts"
 import { runningBindings } from "../../bindings/running.ts"
-import { barrier, cause, installation, key, manifest, ports, prepareRunning, scenario, world } from "./support.ts"
+import { checkBindings } from "../../bindings/wiring.ts"
+import { barrier, cause, factoryDeclaration, installation, key, manifest, ports, prepareRunning, scenario, world } from "./support.ts"
 
 test("running takes its instance factory from the composition", async () => {
   const result = await prepareRunning(world())
-  assert.equal(result.status, "prepared")
-  assert.deepEqual(runningDeclaration.slots.map((slot) => slot.slotName), runningBindings.map((row) => row.slot))
-  assert.equal(typeof checkWiring, "function")
+  if (result.status !== "prepared") {
+    assert.fail("running does not compose")
+  }
+  checkBindings(result.composition, [runningDeclaration, factoryDeclaration], {
+    bindings: runningBindings.map((row) => ({ ...row, provider: factoryDeclaration.implementationId })),
+    roots: [runningDeclaration.implementationId],
+    unused: { "extension-foundation/host/running": runningDeclaration.implementationId },
+  })
 })
 
 test("closing the module stops all plugins together, a hung one holds nobody longer than 5 seconds", async () => {
@@ -53,13 +58,13 @@ test("100 orderings of start, stop and invoke leave nothing open", async () => {
         const fibers = []
         for (let step = 0; step < 12; step += 1) {
           const pick = Math.floor(random() * 3)
-          const operation =
+          const operation: Effect.Effect<unknown, unknown> =
             pick === 0
               ? running.start(installation(), manifest(), ports)
               : pick === 1
                 ? running.stop(key())
                 : running.invoke(key(), "c", { input: step }, cause)
-          fibers.push(yield* Effect.forkChild(Effect.exit(operation), { startImmediately: random() < 0.5 }))
+          fibers.push(yield* Effect.forkChild(Effect.asVoid(Effect.exit(operation)), { startImmediately: random() < 0.5 }))
           if (random() < 0.3) {
             yield* Effect.yieldNow
           }

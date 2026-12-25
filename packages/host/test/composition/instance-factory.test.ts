@@ -6,7 +6,6 @@ import { declareModule } from "@get-modular/assembly"
 import { Context, Effect, Exit, Fiber, Layer, Scope } from "effect"
 import { TestClock } from "effect/testing"
 import { instanceFactoryDeclaration } from "../../src/composition/instance-factory.declaration.ts"
-import { instanceFactoryModule } from "../../src/composition/instance-factory.module.ts"
 import { instancesGroup } from "../../src/composition/instances.group.ts"
 import { PluginFilesContract } from "../../src/features/plugin-instance/composition/plugin-instance.contracts.ts"
 import type { PluginFiles } from "../../src/features/plugin-instance/contracts/files.ts"
@@ -17,6 +16,17 @@ import { contribution } from "../features/plugin-instance/support.ts"
 import type { Ctx } from "../features/plugin-instance/support.ts"
 import { instanceFactoryBindings } from "../bindings/instance-factory.ts"
 import { runningBindings } from "../bindings/running.ts"
+import { pluginInstanceBindings } from "../bindings/plugin-instance.ts"
+import { checkBindings } from "../bindings/wiring.ts"
+import { preparePluginInstance } from "../../src/composition/plugin-instance.root.ts"
+import {
+  filesInputDeclaration,
+  installationInputDeclaration,
+  manifestInputDeclaration,
+  pluginInstanceDeclaration,
+  portsInputDeclaration,
+} from "../../src/features/plugin-instance/composition/plugin-instance.declaration.ts"
+import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
 import type { Running } from "../../src/features/running/contracts/running.ts"
 import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
 
@@ -24,16 +34,17 @@ class Roots extends Context.Service<Roots, { readonly running: Running }>()("tes
 
 type Ports = RunningPorts & InstanceFactoryPorts
 
+const filesDeclaration = declareModule({
+  moduleId: "extension-foundation/host/files",
+  implementationId: "extension-foundation/host/files/application",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [PluginFilesContract.provide()],
+  slots: [],
+})
+
 const filesModule = (files: PluginFiles) =>
-  implement<Ports>()(
-    declareModule({
-      moduleId: "extension-foundation/host/files",
-      implementationId: "extension-foundation/host/files/application",
-      owner: { authority: "extension-foundation", path: ["host"] },
-      provides: [PluginFilesContract.provide()],
-      slots: [],
-    }),
-    () => Effect.succeed({ instance: files, capabilities: { [PluginFilesContract.id]: files } }),
+  implement<Ports>()(filesDeclaration, () =>
+    Effect.succeed({ instance: files, capabilities: { [PluginFilesContract.id]: files } }),
   )
 
 const prepare = (files: PluginFiles) =>
@@ -45,9 +56,32 @@ const prepare = (files: PluginFiles) =>
 
 test("the Host modules are wired as the bindings say", async () => {
   const result = await prepare({ put: async () => {}, load: async () => ({}), remove: async () => {} })
-  assert.equal(result.status, "prepared")
-  assert.deepEqual(instanceFactoryDeclaration.slots.map((slot) => slot.slotName), instanceFactoryBindings.map((row) => row.slot))
-  assert.equal(instanceFactoryModule.declaration.implementationId, runningBindings[0]?.provider)
+  if (result.status !== "prepared") {
+    assert.fail("the Host modules do not compose")
+  }
+  checkBindings(result.composition, [runningDeclaration, instanceFactoryDeclaration, filesDeclaration], {
+    bindings: [...runningBindings, ...instanceFactoryBindings],
+    roots: [runningDeclaration.implementationId],
+    unused: { "extension-foundation/host/running": runningDeclaration.implementationId },
+  })
+})
+
+test("the inner root binds the four inputs as the bindings say", async () => {
+  const result = await preparePluginInstance()
+  if (result.status !== "prepared") {
+    assert.fail("plugin-instance does not compose")
+  }
+  const declarations = [
+    pluginInstanceDeclaration,
+    installationInputDeclaration,
+    manifestInputDeclaration,
+    portsInputDeclaration,
+    filesInputDeclaration,
+  ]
+  checkBindings(result.composition, declarations, {
+    bindings: pluginInstanceBindings,
+    roots: [pluginInstanceDeclaration.implementationId],
+  })
 })
 
 test("a call that ignores the signal is left, and its later write is refused", async () => {

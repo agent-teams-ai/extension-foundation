@@ -106,7 +106,7 @@ export const factoryOf = (seen: World): InstanceFactory => ({
     }),
 })
 
-const factoryDeclaration = declareModule({
+export const factoryDeclaration = declareModule({
   moduleId: "extension-foundation/host/instance-factory",
   implementationId: "extension-foundation/host/instance-factory/memory",
   owner: { authority: "extension-foundation", path: ["host"] },
@@ -133,14 +133,15 @@ export interface Host {
 }
 
 /** Runs `body` against the real `running` module under a `TestClock`; the module Scope is closed at the end. */
-export async function scenario<A, E>(seen: World, body: (host: Host) => Effect.Effect<A, E, TestClock>): Promise<A> {
+export async function scenario<A, E>(seen: World, body: (host: Host) => Effect.Effect<A, E, TestClock.TestClock>): Promise<A> {
   const prepared = await prepareRunning(seen)
   if (prepared.status !== "prepared") {
     throw new Error("running does not compose")
   }
+  const { layer } = prepared.prepared
   const program = Effect.gen(function* () {
     const scope = yield* Scope.make()
-    const built = yield* Layer.build(prepared.prepared.layer(Roots)).pipe(Effect.provideService(Scope.Scope, scope))
+    const built = yield* Layer.build(layer(Roots)).pipe(Effect.provideService(Scope.Scope, scope))
     const host: Host = {
       running: Context.get(built, Roots).running,
       close: Scope.close(scope, Exit.void),

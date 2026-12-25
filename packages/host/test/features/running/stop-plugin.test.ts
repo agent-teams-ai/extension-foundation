@@ -108,7 +108,7 @@ test("a plugin calls its own operation through the Host", async () => {
     Effect.gen(function* () {
       yield* running.start(installation(), manifest(), {
         ...ports,
-        call: (caller, target, input, why) => running.invoke(caller, target, { input }, why),
+        call: (caller, target, input, why) => running.invoke(caller, target, { input }, why).pipe(Effect.map((output) => String(output))),
       })
       assert.equal(yield* running.invoke(key(), "outer", {}, cause), "inner answered")
     }),
