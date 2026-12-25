@@ -1,0 +1,213 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { type TestContext } from "node:test";
+import { fileURLToPath } from "node:url";
+import { createProcessExecutor } from "node-or-bun";
+import { createNodeProcessAdapter } from "node-or-bun/node";
+import { parse } from "yaml";
+import { qualificationRepository, releasedPackages } from "../architecture/checks/plugin-qualification/qualification-profile.ts";
+import { prepareRelease, type RegistryState } from "../architecture/tooling/npm-release/prepare.ts";
+import { buildManifest, compareArchives, serializeManifest } from "../architecture/tooling/npm-release/release-manifest.ts";
+
+const root = new URL("../", import.meta.url);
+const source = "a".repeat(40);
+const executor = createProcessExecutor(createNodeProcessAdapter());
+const integrity = (bytes: Uint8Array): string => `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
+
+interface Faults {
+  readonly only?: readonly string[];
+  readonly manifest?: (name: string, manifest: Record<string, unknown>) => Record<string, unknown>;
+}
+
+async function temporary(context: TestContext): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), "ef-release-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+/** One archive for each released package, with the identity of its source manifest. */
+async function archives(directory: string, work: string, faults: Faults = {}): Promise<void> {
+  await mkdir(directory, { recursive: true });
+  for (const selected of releasedPackages()) {
+    if (faults.only !== undefined && !faults.only.includes(selected.name)) continue;
+    const sourceManifest = JSON.parse(await readFile(new URL(`${selected.packageRoot}/package.json`, root), "utf8")) as Record<string, unknown>;
+    const manifest = { name: selected.name, version: sharedVersion, repository: sourceManifest["repository"] };
+    const folder = join(work, selected.packageId);
+    await mkdir(join(folder, "package"), { recursive: true });
+    await writeFile(join(folder, "package", "package.json"),
+      JSON.stringify(faults.manifest?.(selected.name, manifest) ?? manifest));
+    const file = `${selected.name.slice(1).replace("/", "-")}-${sharedVersion}.tgz`;
+    const packed = await executor.run({ command: "tar", args: ["-czf", join(directory, file), "package"], cwd: folder, timeoutMs: 30_000 });
+    assert.equal(packed.exitCode, 0);
+  }
+}
+
+const sharedVersion = "0.3.0";
+
+/** A directory as `pack.ts` leaves it: the archives and their release.json. */
+async function packed(directory: string, work: string, at = source): Promise<void> {
+  await archives(directory, work);
+  await writeFile(join(directory, "release.json"), serializeManifest(await buildManifest(directory, at, sharedVersion)));
+}
+
+async function copy(from: string, to: string): Promise<void> {
+  await cp(from, to, { recursive: true });
+}
+
+async function corrupt(directory: string, name: string): Promise<void> {
+  const path = join(directory, name);
+  const bytes = await readFile(path);
+  bytes[bytes.length - 1] = bytes.at(-1)! ^ 1;
+  await writeFile(path, bytes);
+}
+
+const coreFile = "extension-foundation-core-0.3.0.tgz";
+const absent: RegistryState = { packageExists: true, publishedIntegrity: undefined, latest: "0.2.0" };
+const everyAbsent = async (): Promise<RegistryState> => absent;
+
+async function prepared(context: TestContext) {
+  const base = await temporary(context);
+  await packed(join(base, "tested"), join(base, "work"));
+  await copy(join(base, "tested"), join(base, "rebuilt"));
+  await mkdir(join(base, "output"));
+  return { base, input: { tested: join(base, "tested"), rebuilt: join(base, "rebuilt"), recorded: join(base, "recorded"),
+    output: join(base, "output"), source, version: sharedVersion, eventName: "workflow_dispatch", registry: everyAbsent } };
+}
+
+test("1: equal directories have no differences", async context => {
+  const { input } = await prepared(context);
+  assert.deepEqual(compareArchives(input.tested, input.rebuilt), []);
+});
+
+test("2: one changed byte stops prepare and names the file", async context => {
+  const { input } = await prepared(context);
+  await corrupt(input.rebuilt, coreFile);
+  await assert.rejects(prepareRelease(input), new RegExp(coreFile.replaceAll(".", "\\."), "u"));
+});
+
+test("3: a missing and an extra archive are named", async context => {
+  const { input } = await prepared(context);
+  await rm(join(input.rebuilt, coreFile));
+  await writeFile(join(input.rebuilt, "extra.tgz"), "x");
+  assert.deepEqual(compareArchives(input.tested, input.rebuilt), [coreFile, "extra.tgz"]);
+});
+
+test("4: a release.json of another source is refused", async context => {
+  const base = await temporary(context);
+  await packed(join(base, "tested"), join(base, "work"), "b".repeat(40));
+  await mkdir(join(base, "output"));
+  await assert.rejects(prepareRelease({ tested: join(base, "tested"), rebuilt: join(base, "tested"), recorded: join(base, "none"),
+    output: join(base, "output"), source, version: sharedVersion, eventName: "workflow_dispatch", registry: everyAbsent }), /source/u);
+});
+
+test("5: an extra or missing package compared with the catalog is refused", async context => {
+  const base = await temporary(context);
+  const names = releasedPackages().map(entry => entry.name);
+  await archives(join(base, "missing"), join(base, "work"), { only: names.slice(1) });
+  await assert.rejects(buildManifest(join(base, "missing"), source, sharedVersion), /core/u);
+  await archives(join(base, "extra"), join(base, "work"));
+  await writeFile(join(base, "extra", "extension-foundation-host-0.3.0.tgz"), "x");
+  await assert.rejects(buildManifest(join(base, "extra"), source, sharedVersion), /extension-foundation-host/u);
+});
+
+test("6: a private package or a workspace range is refused", async context => {
+  const base = await temporary(context);
+  await archives(join(base, "private"), join(base, "a"), { manifest: (_, manifest) => ({ ...manifest, private: true }) });
+  await assert.rejects(buildManifest(join(base, "private"), source, sharedVersion), /identity/u);
+  await archives(join(base, "range"), join(base, "b"),
+    { manifest: (_, manifest) => ({ ...manifest, dependencies: { typebox: "workspace:*" } }) });
+  await assert.rejects(buildManifest(join(base, "range"), source, sharedVersion), /unresolved/u);
+});
+
+test("7: two published with equal bytes leave the release ready for the other three", async context => {
+  const { input } = await prepared(context);
+  const published = releasedPackages().slice(0, 2).map(entry => entry.name);
+  const bytes = async (name: string) => integrity(await readFile(join(input.tested,
+    `${name.slice(1).replace("/", "-")}-0.3.0.tgz`)));
+  const result = await prepareRelease({ ...input, registry: async name => published.includes(name)
+    ? { packageExists: true, publishedIntegrity: await bytes(name), latest: "0.2.0" } : absent });
+  assert.equal(result.ready, true);
+  assert.equal(result.record, true);
+});
+
+test("8: other bytes of the same version on npm fail a manual run", async context => {
+  const { input } = await prepared(context);
+  const registry = async (): Promise<RegistryState> => ({ packageExists: true, publishedIntegrity: integrity(Buffer.from("other")), latest: "0.3.0" });
+  await assert.rejects(prepareRelease({ ...input, registry }), /changed without a new version/u);
+  const automatic = await prepareRelease({ ...input, eventName: "workflow_run", registry });
+  assert.equal(automatic.ready, false);
+  assert.equal(automatic.record, false);
+});
+
+test("9: a retry with a release of the same source publishes its assets byte for byte", async context => {
+  const { input } = await prepared(context);
+  await copy(input.tested, input.recorded);
+  const result = await prepareRelease(input);
+  assert.equal(result.record, false);
+  assert.equal(result.release, true);
+  assert.deepEqual(compareArchives(input.recorded, input.output), []);
+});
+
+test("9: an asset that does not match its release.json is refused", async context => {
+  const { input } = await prepared(context);
+  await copy(input.tested, input.recorded);
+  await corrupt(input.recorded, coreFile);
+  await assert.rejects(prepareRelease(input), /sha256/u);
+});
+
+test("a release of another source finishes only when every version is published and latest", async context => {
+  const { base, input } = await prepared(context);
+  await packed(input.recorded, join(base, "other"), "c".repeat(40));
+  await assert.rejects(prepareRelease(input), /bump the version/u);
+  const done = await prepareRelease({ ...input,
+    registry: async () => ({ packageExists: true, publishedIntegrity: integrity(Buffer.from("x")), latest: "0.3.0" }) });
+  assert.deepEqual([done.ready, done.registered, done.record, done.release], [false, false, false, false]);
+});
+
+interface Job {
+  readonly permissions?: Record<string, string>;
+  readonly if?: string;
+  readonly steps?: readonly { readonly uses?: string; readonly run?: string }[];
+}
+
+test("10: publishing rights and release rights never meet, and release jobs run no repository code", async () => {
+  const { jobs } = parse(await readFile(new URL(".github/workflows/npm-release.yml", root), "utf8")) as { jobs: Record<string, Job> };
+  const writing = (scope: string) => Object.keys(jobs).filter(name => jobs[name]?.permissions?.[scope] === "write").sort();
+  assert.deepEqual(writing("id-token"), ["promote", "publish"]);
+  assert.deepEqual(writing("contents"), ["finish", "record"]);
+  for (const name of ["record", "finish"]) {
+    for (const step of jobs[name]?.steps ?? []) {
+      assert.doesNotMatch(step.uses ?? "", /checkout|setup-node|pnpm/u);
+      assert.doesNotMatch(step.run ?? "", /\b(?:node|pnpm)\b|--clobber/u);
+    }
+  }
+  assert.doesNotMatch(await readFile(new URL(".github/workflows/npm-release.yml", root), "utf8"), /--clobber|Releases are paused/u);
+});
+
+test("11: an unreleased package is neither packed nor listed", () => {
+  const ids = releasedPackages().map(entry => entry.packageId);
+  assert.ok(ids.length === 5 && !ids.includes("extension.host") && !ids.includes("extension.kit"));
+});
+
+test("12: release.json passes the manifest check of the shared publisher", async context => {
+  const base = await temporary(context);
+  await packed(join(base, "tested"), join(base, "work"));
+  // Copied from agent-teams-ai/.github npm-publish.yml at ff94f77116923d7842a37a8004a5f4e31d65201e.
+  const filter = `
+    .schemaVersion == 1 and .repository == $repo and .source == $source and
+    (.packages | type == "array" and length > 0 and length <= 50) and
+    (.packages | all(
+      (.name | type == "string" and test("^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$")) and
+      (.version | type == "string" and test("^(0|[1-9][0-9]*)\\\\.(0|[1-9][0-9]*)\\\\.(0|[1-9][0-9]*)$")) and
+      (.file | type == "string" and test("^[A-Za-z0-9][A-Za-z0-9._-]*\\\\.tgz$") and (contains("..") | not)) and
+      (.sha256 | type == "string" and test("^[0-9a-f]{64}$")) and
+      (.integrity | type == "string" and test("^sha512-[A-Za-z0-9+/]{86}==$")))) and
+    ((.packages | map(.name) | unique | length) == (.packages | length)) and
+    ((.packages | map(.file) | unique | length) == (.packages | length))`;
+  const checked = await executor.run({ command: "jq", args: ["-e", "--arg", "repo", qualificationRepository, "--arg", "source", source,
+    filter, join(base, "tested", "release.json")], cwd: fileURLToPath(root), timeoutMs: 30_000 });
+  assert.equal(checked.exitCode, 0, checked.stderr);
+});
