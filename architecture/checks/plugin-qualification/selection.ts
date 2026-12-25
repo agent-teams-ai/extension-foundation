@@ -12,6 +12,7 @@ export function selectAll(reason: string): Selections {
     native: Object.freeze({ selected: true, reason }),
     registry: Object.freeze({ selected: true, reason }),
     desktop: Object.freeze({ selected: true, reason }),
+    notes: Object.freeze({ selected: true, reason }),
   });
 }
 
@@ -45,5 +46,6 @@ export function selectProfiles(before: readonly InputLeaf[], after: readonly Inp
     native: decisions.get("native") ?? selectAll("missing-decision").native,
     registry: decisions.get("registry") ?? selectAll("missing-decision").registry,
     desktop: decisions.get("desktop") ?? selectAll("missing-decision").desktop,
+    notes: decisions.get("notes") ?? selectAll("missing-decision").notes,
   });
 }

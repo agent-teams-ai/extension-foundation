@@ -1,0 +1,53 @@
+import { createInterface } from "node:readline";
+import Type from "typebox";
+import { Compile } from "typebox/compile";
+import { CommandError, commandTable, type Command } from "./commands.ts";
+import { notesIn } from "./db/notes.ts";
+import { openDatabase } from "./db/orm.ts";
+
+// One JSON command per stdin line, one JSON reply per stdout line, logs on stderr.
+// Usage: node main.ts <data directory>. The process ends when stdin ends.
+
+const Identified = Compile(Type.Object({ id: Type.Number() }));
+const Request = Compile(Type.Object({ id: Type.Number(), cmd: Type.String(), args: Type.Object({}) }));
+
+function parse(line: string): unknown {
+  try {
+    return JSON.parse(line);
+  } catch {
+    return undefined;
+  }
+}
+
+const refusal = (id: number | null, code: string, message: string) =>
+  ({ id, ok: false, error: { code, message } });
+
+async function answer(commands: ReadonlyMap<string, Command>, line: string): Promise<object> {
+  const request = parse(line);
+  if (!Identified.Check(request)) return refusal(null, "bad-request", "not a request with an id");
+  if (!Request.Check(request)) return refusal(request.id, "bad-request", "cmd and args are required");
+  const run = commands.get(request.cmd);
+  if (run === undefined) return refusal(request.id, "bad-request", "unknown command");
+  try {
+    return { id: request.id, ok: true, result: await run(request.args) };
+  } catch (error) {
+    if (error instanceof CommandError) return refusal(request.id, error.code, error.message);
+    process.stderr.write(String(error) + "\n");
+    return refusal(request.id, "failed", "the command failed");
+  }
+}
+
+async function main(directory: string | undefined): Promise<void> {
+  if (directory === undefined) throw new Error("usage: node main.ts <data directory>");
+  const orm = await openDatabase(directory);
+  try {
+    const commands = commandTable(notesIn(orm));
+    for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+      process.stdout.write(JSON.stringify(await answer(commands, line)) + "\n");
+    }
+  } finally {
+    await orm.close();
+  }
+}
+
+await main(process.argv[2]);

@@ -1,6 +1,6 @@
 import { qualificationSourceInputs } from "../admission-evidence/qualification-profile.ts";
 
-export const profiles = ["native", "registry", "desktop"] as const;
+export const profiles = ["native", "registry", "desktop", "notes"] as const;
 export type Profile = typeof profiles[number];
 
 // Reuse the admitted package input closure. The broad tests root is refined
@@ -65,6 +65,10 @@ export function affectedProfiles(path: string): readonly Profile[] {
   // the complete fixture (including README) remains selected and source-bound.
   if (within(path, "fixtures/extism-native-profile") || within(path, "fixtures/extism-title-profile") ||
       titleNativeFiles.has(path)) return ["native"];
+  // Notes application inputs, and the packages that only it consumes. Placed
+  // before the shared roots so that these edits do not run the older profiles.
+  if (["fixtures/notes", "fixtures/notes-contract", "fixtures/plugins", "packages/host", "packages/kit"]
+    .some(root => within(path, root))) return ["notes"];
   if (sharedFiles.has(path) || sharedRoots.some(root => within(path, root))) return profiles;
   if (within(path, "tests/fixtures/packaged-artifact/electron") ||
       path === "tests/qualification/artifact/electron-host.ts") return ["desktop"];

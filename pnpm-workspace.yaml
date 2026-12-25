@@ -2,6 +2,7 @@ ignorePnpmfile: true
 packages:
   - "packages/**"
   - "fixtures/pubgrub-wasm-spike"
+  - "fixtures/notes"
 
 engineStrict: true
 strictPeerDependencies: true
@@ -44,6 +45,10 @@ catalog:
   typescript: 7.0.2
   tuf-js: 6.0.3
   yaml: 2.9.0
+  "@mikro-orm/core": 7.2.14
+  "@mikro-orm/sqlite": 7.2.14
+  "@types/better-sqlite3": 9.6.0
+  typebox: 1.4.12
 
 overrides:
   "@microsoft/api-extractor@7.58.12>minimatch": "11.0.10"
@@ -60,3 +65,5 @@ minimumReleaseAgeExclude:
   - "@agent-teams/docs-protocol@0.6.9"
   - "@agent-teams/docs-protocol-agent-teams@0.8.0"
   - "@agent-teams/engineering-foundation@4.0.3"
+patchedDependencies:
+  '@mikro-orm/core@7.2.14': patches/@mikro-orm__core@7.2.14.patch

@@ -153,6 +153,7 @@ async function main(): Promise<void> {
     "native=" + report.profiles.native.selected + "\n" +
     "registry=" + report.profiles.registry.selected + "\n" +
     "desktop=" + report.profiles.desktop.selected + "\n" +
+    "notes=" + report.profiles.notes.selected + "\n" +
     "report=" + JSON.stringify(report) + "\n");
 }
 // Runtime entry identity survives directory aliases and macOS temporary paths.

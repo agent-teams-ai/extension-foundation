@@ -13,6 +13,7 @@ packageRoots:
   - fixtures/composed-review-consumer
   - fixtures/packaged-browser
   - fixtures/independent-scale-host
+  - fixtures/notes
 rootPackage: true
 governedRoots:
   - fixtures/independent-scale-host
@@ -36,7 +37,44 @@ governedRoots:
   - packages/artifact-planner/src
   - packages/artifact-planner/test
   - packages/artifact-planner/tooling
+  - fixtures/notes
 boundaries:
+  - id: repository.fixture-notes
+    dependencyMode: development
+    roots:
+      - fixtures/notes/src
+    entrypoints:
+      - fixtures/notes/src/main.ts
+    allow:
+      boundaries: []
+      builtins:
+        - node:crypto
+        - node:fs
+        - node:path
+        - node:readline
+      packages:
+        - "@mikro-orm/core"
+        - "@mikro-orm/sqlite"
+        - typebox
+      runtimeReferences: []
+  - id: repository.fixture-notes.e2e
+    dependencyMode: development
+    roots:
+      - fixtures/notes/e2e
+    entrypoints: []
+    allow:
+      boundaries:
+        - repository.fixture-notes
+      builtins:
+        - node:assert/strict
+        - node:child_process
+        - node:fs
+        - node:os
+        - node:path
+        - node:test
+        - node:url
+      packages: []
+      runtimeReferences: []
   - id: repository.architecture-checks
     dependencyMode: development
     roots:
