@@ -35,14 +35,14 @@ The current implementation/adoption status remains explicit below.
 
 ## Status
 
-Five `0.1.0` libraries are owned by
+Five `0.x` libraries are owned by
 [ADR-0016](docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
 and its scoped package-set successor
 [ADR-0017](docs/decisions/0017-private-catalog-and-artifact-planner-packages.md).
 [ADR-0020](docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
-selects public npm releases as `0.x` ordinary libraries. At release preparation
-on 2026-12-15, the first bootstrap and registry verification were pending. Install, update,
-migration, the verified compatible set and the release runbook live in
+selects public npm releases as `0.x` ordinary libraries. Core, node-artifact and
+artifact-planner are at `0.2.0`; catalog and node-catalog are at `0.1.0`. Install,
+update, migration, the verified compatible set and the release runbook live in
 [Package releases](docs/architecture/package-releases.md):
 
 | Package | Responsibility | Public usage and executable examples |
