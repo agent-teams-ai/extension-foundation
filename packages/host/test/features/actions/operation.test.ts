@@ -1,0 +1,237 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import type { ManifestOperation } from "@extension-foundation/core"
+import { Deferred, Effect, Fiber } from "effect"
+import { TestClock } from "effect/testing"
+import { answer, callNext, fail, prefixing, titled } from "./behaviors.ts"
+import { contribution, manifest, operation } from "./manifests.ts"
+import { active, cause, withActions, world } from "./support.ts"
+import type { Handler, World } from "./support.ts"
+
+const op = "acme/app/save"
+const input = { title: "a" }
+
+const app = (extra: Partial<ManifestOperation> = {}) =>
+  manifest("acme/app", {
+    operations: [operation(op, extra)],
+    contributes: [contribution("acme/app/h", "handle", op)],
+  })
+
+const plugin = (name: string, action: "check" | "wrap" | "observe" | "replace") =>
+  manifest(`x/${name}`, { contributes: [contribution(`x/${name}/p`, action, op)] })
+
+const setup = (handlers: Readonly<Record<string, Handler>>) => {
+  const state = world()
+  state.handlers.set("acme/app/h", (invocation) => Effect.succeed({ title: `saved:${titled(invocation.input)}` }))
+  for (const [id, handler] of Object.entries(handlers)) {
+    state.handlers.set(id, handler)
+  }
+  return state
+}
+
+const call = (state: World, manifests: readonly ReturnType<typeof manifest>[], picked: Record<string, string> = {}) =>
+  withActions(state, (actions) =>
+    Effect.gen(function* () {
+      yield* actions.refresh("team", active(...manifests), { revision: 1, picked, order: {} })
+      return yield* Effect.exit(actions.run("team", op, input, cause()))
+    }),
+  )
+
+/** The output of a success, or the code and detail of a refusal. */
+const value = async (state: World, manifests: readonly ReturnType<typeof manifest>[]) => {
+  const exit = await call(state, manifests)
+  if (exit._tag === "Failure") {
+    const { code, detail } = Effect.runSync(Effect.flip(Effect.failCause(exit.cause)))
+    return { code, detail, output: undefined }
+  }
+  return { code: undefined, detail: undefined, output: exit.value }
+}
+
+const originals = (state: World) => state.journal.filter((line) => line.startsWith("acme/app/h ")).length
+const codes = (state: World) => state.diagnostics.map(({ code }) => code)
+
+interface Row {
+  readonly name: string
+  readonly wrapper: Handler
+  readonly lenient: { readonly output: string; readonly journal: readonly string[]; readonly codes: readonly string[] }
+  readonly strict: { readonly output?: string; readonly journal: readonly string[]; readonly codes: readonly string[] }
+}
+
+const first = `x/w/p {"title":"a"}`
+const original = (title: string) => `acme/app/h {"title":"${title}"}`
+
+const rows: readonly Row[] = [
+  {
+    name: "1: throws before `next`",
+    wrapper: () => fail(),
+    lenient: { output: "saved:a", journal: [first, original("a")], codes: ["wrapper-skipped"] },
+    strict: { journal: [first], codes: [] },
+  },
+  {
+    name: "2: returns without `next`",
+    wrapper: answer({ title: "mine" }),
+    lenient: { output: "saved:a", journal: [first, original("a")], codes: ["wrapper-skipped"] },
+    strict: { journal: [first], codes: [] },
+  },
+  {
+    name: "3: passes a bad input to `next`",
+    wrapper: (invocation) => callNext(invocation, { title: 1 }),
+    lenient: { output: "saved:a", journal: [first, original("a")], codes: ["wrapper-skipped"] },
+    strict: { journal: [first], codes: [] },
+  },
+  {
+    name: "4: throws after `next`",
+    wrapper: (invocation) => Effect.andThen(callNext(invocation, { title: "b" }), fail()),
+    lenient: { output: "saved:b", journal: [first, original("b")], codes: ["wrapper-failed"] },
+    strict: { output: "saved:b", journal: [first, original("b")], codes: ["wrapper-failed"] },
+  },
+  {
+    name: "5: calls `next` twice",
+    wrapper: (invocation) =>
+      Effect.tap(callNext(invocation, { title: "b" }), () => Effect.ignore(callNext(invocation, { title: "c" }))),
+    lenient: { output: "saved:b", journal: [first, original("b")], codes: ["next-called-twice"] },
+    strict: { output: "saved:b", journal: [first, original("b")], codes: ["next-called-twice"] },
+  },
+]
+
+for (const row of rows) {
+  for (const strict of [false, true]) {
+    test(`wrapper ${row.name}, ${strict ? "strict" : "not strict"}`, async () => {
+      const state = setup({ "x/w/p": row.wrapper })
+      const manifests = [app(strict ? { onWrapError: "stop" } : {}), plugin("w", "wrap")]
+      const expected = strict ? row.strict : row.lenient
+      const result = await value(state, manifests)
+      if (expected.output === undefined) {
+        assert.equal(result.code, "failed")
+        assert.deepEqual(result.detail, { reason: "wrapper-failed" })
+        assert.equal(originals(state), 0)
+      } else {
+        assert.deepEqual(result.output, { title: expected.output })
+        assert.equal(originals(state), 1)
+      }
+      assert.deepEqual(state.journal, expected.journal)
+      assert.deepEqual(codes(state), expected.codes)
+    })
+  }
+}
+
+for (const strict of [false, true]) {
+  const name = strict ? "strict" : "not strict"
+  test(`wrapper 6: a caught refusal does not reach success, ${name}`, async () => {
+    const state = setup({
+      "x/c/p": answer({ refuse: "no" }),
+      "x/w/p": (invocation) =>
+        Effect.catch(callNext(invocation, { title: "a" }), () => Effect.succeed({ title: "fine" })),
+    })
+    const manifests = [app(strict ? { onWrapError: "stop" } : {}), plugin("w", "wrap"), plugin("c", "check")]
+    const result = await value(state, manifests)
+    assert.equal(result.code, "failed")
+    assert.deepEqual(result.detail, { reason: "refused", refusals: [{ contribution: "x/c/p", text: "no" }] })
+    assert.equal(originals(state), 0)
+    assert.deepEqual(state.journal, [first, `x/c/p {"title":"a"}`])
+  })
+
+  test(`wrapper 7: a hang before \`next\` is a timeout of the whole operation, ${name}`, async () => {
+    const state = setup({})
+    const manifests = [app(strict ? { onWrapError: "stop" } : {}), plugin("w", "wrap")]
+    const error = await withActions(state, (actions) =>
+      Effect.gen(function* () {
+        const entered = yield* Deferred.make<void>()
+        state.handlers.set("x/w/p", () => Effect.andThen(Deferred.succeed(entered, undefined), Effect.never))
+        yield* actions.refresh("team", active(...manifests), { revision: 1, picked: {}, order: {} })
+        const fiber = yield* Effect.forkChild(Effect.flip(actions.run("team", op, input, cause())))
+        yield* Deferred.await(entered)
+        yield* TestClock.adjust("10 seconds")
+        return yield* Fiber.join(fiber)
+      }),
+    )
+    assert.equal(error.code, "timeout")
+    assert.deepEqual(error.detail, { contributions: ["x/w/p"] })
+    assert.equal(originals(state), 0)
+    assert.deepEqual(state.journal, [first])
+  })
+}
+
+test("a wrapper cannot move the call to a forbidden object", async () => {
+  const state = setup({ "x/w/p": (invocation) => callNext(invocation, { title: "secret" }) })
+  state.decide = (request) => (titled(request.input) === "secret" ? "denied" : "allowed")
+  const result = await value(state, [app(), plugin("w", "wrap")])
+  assert.equal(result.code, "denied")
+  assert.equal(originals(state), 0)
+})
+
+test("wrappers nest, the first one outermost", async () => {
+  const state = setup({ "x/a/p": prefixing("A"), "x/b/p": prefixing("B") })
+  const result = await value(state, [app(), plugin("b", "wrap"), plugin("a", "wrap")])
+  assert.deepEqual(result.output, { title: "saved:BAa<B<A" })
+  assert.deepEqual(state.journal, [first.replace("x/w", "x/a"), `x/b/p {"title":"Aa"}`, original("BAa")])
+})
+
+test("a broken check and a refusing check are both reported", async () => {
+  const state = setup({ "x/a/p": () => fail(), "x/b/p": answer({ refuse: "too short" }) })
+  const result = await value(state, [app(), plugin("a", "check"), plugin("b", "check")])
+  assert.equal(result.code, "failed")
+  assert.deepEqual(result.detail, {
+    reason: "refused",
+    refusals: [
+      { contribution: "x/a/p", text: "check failed" },
+      { contribution: "x/b/p", text: "too short" },
+    ],
+  })
+  assert.equal(originals(state), 0)
+  assert.deepEqual(codes(state), ["check-failed"])
+})
+
+test("a wrapper result of the wrong shape is replaced by what `next` returned", async () => {
+  const state = setup({
+    "x/w/p": (invocation) => Effect.andThen(callNext(invocation, { title: "a" }), Effect.succeed({ title: 5 })),
+  })
+  const result = await value(state, [app(), plugin("w", "wrap")])
+  assert.deepEqual(result.output, { title: "saved:a" })
+  assert.deepEqual(codes(state), ["bad-wrapper-result"])
+})
+
+test("a participant without a grant is skipped, a denied handler refuses the call", async () => {
+  const state = setup({ "x/c/p": answer({ refuse: "no" }) })
+  state.decide = ({ target }) => (target === "x/c/p" ? "denied" : "allowed")
+  assert.deepEqual((await value(state, [app(), plugin("c", "check")])).output, { title: "saved:a" })
+  assert.deepEqual(codes(state), ["participant-denied"])
+  state.decide = ({ target }) => (target === "acme/app/h" ? "denied" : "allowed")
+  assert.equal((await value(state, [app()])).code, "denied")
+})
+
+test("an operation nobody answers is described and refused; an unknown one is neither", async () => {
+  const state = setup({})
+  const silent = manifest("acme/app", { operations: [operation(op, { long: true })] })
+  const result = await withActions(state, (actions) =>
+    Effect.gen(function* () {
+      yield* actions.refresh("team", active(silent), { revision: 1, picked: {}, order: {} })
+      const refused = yield* Effect.flip(actions.run("team", op, input, cause()))
+      return { refused, known: actions.describe("team", op), unknown: actions.describe("team", "acme/app/other") }
+    }),
+  )
+  assert.equal(result.refused.code, "unavailable")
+  assert.equal(result.known?.long, true)
+  assert.equal(result.unknown, undefined)
+})
+
+test("a chosen replacement answers until the plugin is disabled, then the original again", async () => {
+  const state = setup({ "x/r/p": answer({ title: "replaced" }) })
+  const picked = { [op]: "x/r/p" }
+  const run = (manifests: readonly ReturnType<typeof manifest>[]) =>
+    withActions(state, (actions) =>
+      Effect.gen(function* () {
+        const results = []
+        for (const installed of [manifests, [app()], manifests]) {
+          yield* actions.refresh("team", active(...installed), { revision: 1, picked, order: {} })
+          results.push(yield* actions.run("team", op, input, cause()))
+        }
+        return results
+      }),
+    )
+  assert.deepEqual(await run([app(), plugin("r", "replace")]), [
+    { title: "replaced" },
+    { title: "saved:a" },
+    { title: "replaced" },
+  ])
+})
