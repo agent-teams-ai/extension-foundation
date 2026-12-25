@@ -1,6 +1,6 @@
 import type { Json, NeedUse } from "../manifest/index.ts"
 import type { Signal } from "../contract/index.ts"
-import { unavailable, whileLive } from "./signal.ts"
+import { refused, unavailable, whileLive } from "./signal.ts"
 
 export interface RunPorts {
   readonly call: (target: string, input: Json) => Promise<Json>
@@ -78,7 +78,7 @@ const unreadableSettings = (): object => new Proxy(Object.freeze({}), {
 export function createContext(options: { readonly uses: readonly NeedUse[]; readonly ports: RunPorts; readonly signal: Signal }): { readonly ctx: object; readonly close: () => void } {
   const { uses, ports, signal } = options
   let closed = false
-  const guard: Guard = (work) => closed ? Promise.reject(unavailable()) : whileLive(signal, work)
+  const guard: Guard = (work) => closed ? refused() : whileLive(signal, work)
   const call = (id: string) => (input: Json) => guard(() => ports.call(id, input))
   const ids = [...new Set(uses.map((use) => use.id))]
   // Three segments name an operation or a state, two name a capability.
@@ -88,7 +88,7 @@ export function createContext(options: { readonly uses: readonly NeedUse[]; read
     ...capabilityApi(capabilities, call),
     can: Object.freeze(Object.fromEntries([...declared].map((id) => [id, true]))),
     call: (operation: { readonly op: string }, input: Json) =>
-      declared.has(operation.op) ? call(operation.op)(input) : Promise.reject(unavailable()),
+      declared.has(operation.op) ? call(operation.op)(input) : refused(),
     prepare: (): never => {
       throw unavailable()
     },

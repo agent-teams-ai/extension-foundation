@@ -157,14 +157,15 @@ async function fromPlugin(failures: Port.Failures, error: unknown): Promise<Port
 }
 
 function nextOf(call: Call, next: Port.Invocation["next"]) {
-  return async (input: Json): Promise<Json> => {
+  const forward = async (input: Json): Promise<Json> => {
     requireLive(call)
     if (next === undefined) {
       throw unavailable()
     }
     // A wrapper waiting for `next` must not outlive its call.
+    let cancel!: () => void
     const cancelled = new Promise<never>((_resolve, reject) => {
-      const cancel = (): void => {
+      cancel = (): void => {
         reject(new CallError("cancelled", "later"))
       }
       call.signal.addEventListener("abort", cancel, { once: true })
@@ -176,7 +177,17 @@ function nextOf(call: Call, next: Port.Invocation["next"]) {
         throw toPlugin(call.sources.failures, error)
       }
     }
-    return await Promise.race([answered(), cancelled])
+    try {
+      return await Promise.race([answered(), cancelled])
+    } finally {
+      call.signal.removeEventListener("abort", cancel)
+    }
+  }
+  // As with `ctx`: a `next` nobody awaits must not end the process.
+  return (input: Json): Promise<Json> => {
+    const answer = forward(input)
+    answer.catch(() => {})
+    return answer
   }
 }
 
@@ -224,17 +235,23 @@ function loader({ installation, files }: InstanceSources) {
  * settled: a write in flight keeps its plugin from a clean stop.
  */
 function trackedRun(run: Port.Run, signal: AbortSignal) {
+  // One controller per call, not `AbortSignal.any`: nothing stays registered on a longer lived signal.
   const own = new AbortController()
-  const either = AbortSignal.any([signal, own.signal])
+  const abort = (): void => { own.abort() }
+  signal.addEventListener("abort", abort, { once: true })
+  if (signal.aborted) {
+    abort()
+  }
   const pending = new Set<Promise<unknown>>()
   const tracked: Port.Run = (effect, given) => {
-    const work = run(effect, given === undefined ? undefined : either)
+    const work = run(effect, given === undefined ? undefined : own.signal)
     pending.add(work)
     void work.then(() => pending.delete(work))
     return work
   }
   const settle = async (): Promise<void> => {
-    own.abort()
+    abort()
+    signal.removeEventListener("abort", abort)
     await Promise.allSettled(pending)
   }
   return { run: tracked, settle }
@@ -248,9 +265,9 @@ async function runIn(call: Omit<Call, "live" | "outer">, entry: ManifestContribu
   const live: Call = { ...call, sources: { ...sources, run: tracked }, outer, live: () => !ended && !signal.aborted }
   try {
     const { ctx, close } = createContext({ uses, ports: contextPorts(live), signal })
-    signal.addEventListener("abort", close, { once: true })
     // The signal may have fired while the file was loading: the code is not started then.
     requireLive(live)
+    signal.addEventListener("abort", close, { once: true })
     try {
       const output = await run(...argumentsOf(live, entry, invocation, ctx))
       return structuredClone(output)

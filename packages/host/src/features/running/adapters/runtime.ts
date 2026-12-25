@@ -78,8 +78,23 @@ function call(
   plugin: AbortSignal,
 ) {
   return Effect.promise((caller) => {
-    const signal = AbortSignal.any([caller, plugin])
-    return runtime.invoke(...args, signal)
+    // Not `AbortSignal.any`: it keeps every call registered on the signal of the plugin until the plugin stops.
+    const controller = new AbortController()
+    const abort = (): void => {
+      controller.abort()
+    }
+    const sources = [caller, plugin]
+    for (const source of sources) {
+      source.addEventListener("abort", abort, { once: true })
+    }
+    if (sources.some((source) => source.aborted)) {
+      abort()
+    }
+    return runtime.invoke(...args, controller.signal).finally(() => {
+      for (const source of sources) {
+        source.removeEventListener("abort", abort)
+      }
+    })
   }).pipe(Effect.flatMap((result) => answer(failures, result)))
 }
 

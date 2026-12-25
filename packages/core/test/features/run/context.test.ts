@@ -102,3 +102,17 @@ test("attempt returns a refusal as a value and lets other errors pass", async ()
   assert.deepEqual(await attempt(Promise.reject(new CallError("failed", "never", { reason: "x" }))), { ok: false, code: "failed", detail: { reason: "x" } })
   await assert.rejects(attempt(Promise.reject(new TypeError("bug"))), TypeError)
 })
+
+test("a refused call that nobody awaits is not an unhandled rejection", async () => {
+  const waiting = build(() => new Promise<Json>(() => {}))
+  void waiting.ctx.notify({})
+  void waiting.ctx.call({ op: "bob/tasks/undeclared" }, {})
+  waiting.controller.abort()
+  void waiting.ctx.notify({})
+  const closed = build()
+  closed.close()
+  for (const method of everyMethod(closed.ctx).slice(0, -1)) {
+    void method()
+  }
+  await new Promise(setImmediate)
+})

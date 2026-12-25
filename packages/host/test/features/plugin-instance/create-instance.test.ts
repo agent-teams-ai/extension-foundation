@@ -488,3 +488,35 @@ test("a limited use opens no state of another plugin", async () => {
   assert.equal(await instance.invoke(id, {}, why, signal()), "unavailable")
   assert.equal(memory.refs.length, 0)
 })
+
+test("a call or `next` nobody awaits or catches does not reject unhandled", async () => {
+  const instance = await instanceOf({
+    contributes: [contribution({ action: "wrap", uses: [{ id: "host/notify" }] })],
+    ports: { call: () => Effect.never },
+    run: async (input: Json, next: (value: Json) => Promise<Json>, ctx: Ctx) => {
+      void ctx.notify(1)
+      void next(input)
+      return 1
+    },
+  })
+  assert.equal(await instance.invoke(id, { input: 1, next: () => new Promise<Json>(() => {}) }, why, signal()), 1)
+  await new Promise(setImmediate)
+})
+
+test("an update waiting on its read writes nothing once the signal has fired", async () => {
+  const gate = barrier()
+  const memory = memoryStates()
+  const instance = await instanceOf({
+    ports: {
+      states: { ...memory.states, read: (ref) => gate.block.pipe(Effect.andThen(memory.states.read(ref))) },
+    },
+    run: async (_input: Json, ctx: Ctx) => ctx.state(own).update(() => 2),
+  })
+  const controller = new AbortController()
+  const call = codeOf(instance.invoke(id, {}, why, controller.signal))
+  await Effect.runPromise(gate.entered)
+  controller.abort()
+  gate.release()
+  await call
+  assert.equal(memory.writes(), 0)
+})
