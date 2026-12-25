@@ -1,5 +1,6 @@
 import { Value } from "typebox/value"
 import { isRecord, manifestLimits, pointer, problem, schemaProblems, sizeProblems, namedLists, tooDeep } from "./limits.ts"
+import { isPluginId, isSegment } from "./ids.ts"
 import { manifestSchema } from "./schema.ts"
 import type { Manifest, Problem } from "./types.ts"
 
@@ -78,10 +79,30 @@ function schemas(manifest: Manifest): Problem[] {
   ]
 }
 
+const misshaped = (at: string, name: string, form: string): Problem =>
+  problem("bad-shape", at, `"${name}" is not of the form ${form}`, "use lower case letters, digits and single hyphens")
+
+function pluginId(id: string): Problem[] {
+  if (isPluginId(id)) {
+    return []
+  }
+  return id.split("/").at(0) === "host"
+    ? [problem("reserved-name", "/id", "the namespace host belongs to the platform", "choose another owner")]
+    : [misshaped("/id", id, "<owner>/<name>")]
+}
+
 function namespaces(manifest: Manifest): Problem[] {
+  const whole = pluginId(manifest.id)
+  if (whole.length > 0) {
+    return whole
+  }
   const own = `${manifest.id}/`
-  const foreign = (at: string, name: string): Problem[] => name.startsWith(own) ? [] :
-    [problem("foreign-name", at, `"${name}" is outside ${own}`, `start the name with ${own}`)]
+  const foreign = (at: string, name: string): Problem[] => {
+    if (!name.startsWith(own)) {
+      return [problem("foreign-name", at, `"${name}" is outside ${own}`, `start the name with ${own}`)]
+    }
+    return isSegment(name.slice(own.length)) ? [] : [misshaped(at, name, `${own}<name>`)]
+  }
   return [
     ...manifest.contributes.flatMap((entry, i) => foreign(`/contributes/${i}/id`, entry.id)),
     ...namedLists(manifest).flatMap(({ at, entries }) => entries.flatMap((entry, i) => [
