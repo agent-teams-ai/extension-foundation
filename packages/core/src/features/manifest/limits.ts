@@ -24,9 +24,15 @@ export function tooDeep(document: unknown): boolean {
   const pending: [unknown, number][] = [[document, 1]]
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const [value, depth] = next
-    if (typeof value !== "object" || value === null) continue
-    if (depth > manifestLimits.documentDepth) return true
-    for (const child of Object.values(value)) pending.push([child, depth + 1])
+    if (typeof value !== "object" || value === null) {
+      continue
+    }
+    if (depth > manifestLimits.documentDepth) {
+      return true
+    }
+    for (const child of Object.values(value)) {
+      pending.push([child, depth + 1])
+    }
   }
   return false
 }
@@ -53,14 +59,19 @@ const named = (at: string, list: readonly { readonly id: string; readonly rename
     ]
   })
 
-const listCounts = (manifest: Manifest): Problem[] => {
-  const { places, items, operations, events } = manifest.opens
-  return [
-    ...(["contributes", "needs", "state", "settings", "files"] as const)
-      .flatMap((key) => count(`/${key}`, manifest[key].length, manifestLimits[key])),
-    ...count("/opens", places.length + items.length + operations.length + events.length, manifestLimits.opens),
-  ]
-}
+const openLists = ({ opens }: Manifest) => [
+  { at: "/opens/places", entries: opens.places }, { at: "/opens/items", entries: opens.items },
+  { at: "/opens/operations", entries: opens.operations }, { at: "/opens/events", entries: opens.events },
+]
+
+const listCounts = (manifest: Manifest): Problem[] => [
+  ...count("/contributes", manifest.contributes.length, manifestLimits.contributes),
+  ...count("/needs", manifest.needs.length, manifestLimits.needs),
+  ...count("/state", manifest.state.length, manifestLimits.state),
+  ...count("/settings", manifest.settings.length, manifestLimits.settings),
+  ...count("/files", manifest.files.length, manifestLimits.files),
+  ...count("/opens", openLists(manifest).reduce((total, list) => total + list.entries.length, 0), manifestLimits.opens),
+]
 
 const textLengths = (manifest: Manifest): Problem[] => [
   ...id("/id", manifest.id),
@@ -76,10 +87,12 @@ const textLengths = (manifest: Manifest): Problem[] => [
     ...id(`/requires/${index}/plugin`, entry.plugin),
     ...entry.contributions.flatMap((name, position) => id(`/requires/${index}/contributions/${position}`, name)),
   ]),
-  ...(["places", "items", "operations", "events"] as const).flatMap((key) => named(`/opens/${key}`, manifest.opens[key])),
+  ...openLists(manifest).flatMap(({ at, entries }) => named(at, entries)),
   ...manifest.opens.operations.flatMap((operation, index) => uses(`/opens/operations/${index}/uses`, operation.uses)),
   ...named("/state", manifest.state),
 ]
+
+export const namedLists = (manifest: Manifest) => [...openLists(manifest), { at: "/state", entries: manifest.state }]
 
 export const sizeProblems = (manifest: Manifest): Problem[] => [...listCounts(manifest), ...textLengths(manifest)]
 
@@ -92,15 +105,26 @@ function children(schema: Readonly<Record<string, unknown>>, at: string): { foun
   const refused: string[] = []
   for (const [key, value] of Object.entries(schema)) {
     const here = pointer(at, key)
-    if (!schemaWords.includes(key)) refused.push(here)
-    else if (key === "items") found.push([value, here])
-    else if (key === "additionalProperties" && typeof value !== "boolean") found.push([value, here])
-    else if (key === "properties") {
-      if (isRecord(value)) for (const [name, child] of Object.entries(value)) found.push([child, pointer(here, name)])
-      else refused.push(here)
+    if (!schemaWords.includes(key)) {
+      refused.push(here)
+    } else if (key === "items") {
+      found.push([value, here])
+    } else if (key === "additionalProperties" && typeof value !== "boolean") {
+      found.push([value, here])
+    } else if (key === "properties") {
+      if (isRecord(value)) {
+        for (const [name, child] of Object.entries(value)) {
+          found.push([child, pointer(here, name)])
+        }
+      } else {
+        refused.push(here)
+      }
     } else if (key === "anyOf" || key === "allOf") {
-      if (Array.isArray(value)) value.forEach((child, index) => found.push([child, pointer(here, index)]))
-      else refused.push(here)
+      if (Array.isArray(value)) {
+        value.forEach((child, index) => found.push([child, pointer(here, index)]))
+      } else {
+        refused.push(here)
+      }
     }
   }
   return { found, refused }
@@ -123,10 +147,16 @@ export function schemaProblems(schema: Json, at: string): Problem[] {
     deepest = Math.max(deepest, depth)
     const { found, refused } = children(value, here)
     problems.push(...refused.map(forbiddenWord))
-    for (const [child, place] of found) visit(child, place, depth + 1)
+    for (const [child, place] of found) {
+      visit(child, place, depth + 1)
+    }
   }
   visit(schema, at, 1)
-  if (deepest > manifestLimits.schemaDepth) problems.push(exceeded(at, "nested schemas", manifestLimits.schemaDepth))
-  if (nodes > manifestLimits.schemaNodes) problems.push(exceeded(at, "schema nodes", manifestLimits.schemaNodes))
+  if (deepest > manifestLimits.schemaDepth) {
+    problems.push(exceeded(at, "nested schemas", manifestLimits.schemaDepth))
+  }
+  if (nodes > manifestLimits.schemaNodes) {
+    problems.push(exceeded(at, "schema nodes", manifestLimits.schemaNodes))
+  }
   return problems
 }

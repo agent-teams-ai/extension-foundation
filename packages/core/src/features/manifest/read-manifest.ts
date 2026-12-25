@@ -1,5 +1,5 @@
 import { Value } from "typebox/value"
-import { isRecord, manifestLimits, pointer, problem, schemaProblems, sizeProblems, tooDeep } from "./limits.ts"
+import { isRecord, manifestLimits, pointer, problem, schemaProblems, sizeProblems, namedLists, tooDeep } from "./limits.ts"
 import { manifestSchema } from "./schema.ts"
 import type { Manifest, Problem } from "./types.ts"
 
@@ -18,7 +18,9 @@ const isManifest = (value: unknown): value is Manifest => Value.Check(manifestSc
 const reservedNames = new Set(["__proto__", "constructor", "prototype"])
 
 function reserved(value: unknown, at: string): Problem[] {
-  if (typeof value !== "object" || value === null) return []
+  if (typeof value !== "object" || value === null) {
+    return []
+  }
   return Object.entries(value).flatMap(([key, child]) => {
     const here = pointer(at, key)
     const own = !Array.isArray(value) && reservedNames.has(key)
@@ -31,7 +33,9 @@ function reserved(value: unknown, at: string): Problem[] {
 
 /** JSON Pointers of the fields the schema does not know. Closed objects have failed the check before. */
 function unknownFields(schema: unknown, value: unknown, at: string): string[] {
-  if (!isRecord(schema)) return []
+  if (!isRecord(schema)) {
+    return []
+  }
   if (Array.isArray(schema.anyOf)) {
     const branch: unknown = schema.anyOf.find((entry) => isRecord(entry) && Value.Check(entry, value))
     return unknownFields(branch, value, at)
@@ -40,14 +44,19 @@ function unknownFields(schema: unknown, value: unknown, at: string): string[] {
     return value.flatMap((entry, index) => unknownFields(schema.items, entry, pointer(at, index)))
   }
   const { properties, patternProperties } = schema
-  if (!isRecord(value)) return []
+  if (!isRecord(value)) {
+    return []
+  }
   if (isRecord(patternProperties)) {
     const [entrySchema] = Object.values(patternProperties)
     return Object.entries(value).flatMap(([key, entry]) => unknownFields(entrySchema, entry, pointer(at, key)))
   }
-  if (!isRecord(properties)) return []
-  return Object.entries(value).flatMap(([key, entry]) => Object.hasOwn(properties, key)
-    ? unknownFields(properties[key], entry, pointer(at, key))
+  if (!isRecord(properties)) {
+    return []
+  }
+  const known = new Map(Object.entries(properties))
+  return Object.entries(value).flatMap(([key, entry]) => known.has(key)
+    ? unknownFields(known.get(key), entry, pointer(at, key))
     : [pointer(at, key)])
 }
 
@@ -69,19 +78,13 @@ function schemas(manifest: Manifest): Problem[] {
   ]
 }
 
-const lists = (manifest: Manifest) => [
-  ...(["places", "items", "operations", "events"] as const)
-    .map((key) => ({ at: `/opens/${key}`, entries: manifest.opens[key] })),
-  { at: "/state", entries: manifest.state },
-]
-
 function namespaces(manifest: Manifest): Problem[] {
   const own = `${manifest.id}/`
   const foreign = (at: string, name: string): Problem[] => name.startsWith(own) ? [] :
     [problem("foreign-name", at, `"${name}" is outside ${own}`, `start the name with ${own}`)]
   return [
     ...manifest.contributes.flatMap((entry, i) => foreign(`/contributes/${i}/id`, entry.id)),
-    ...lists(manifest).flatMap(({ at, entries }) => entries.flatMap((entry, i) => [
+    ...namedLists(manifest).flatMap(({ at, entries }) => entries.flatMap((entry, i) => [
       ...foreign(`${at}/${i}/id`, entry.id),
       ...(entry.renamedFrom ?? []).flatMap((name, j) => foreign(`${at}/${i}/renamedFrom/${j}`, name)),
     ])),
@@ -94,7 +97,9 @@ const duplicate = (at: string, name: string): Problem =>
 const repeated = (at: string, entries: readonly { readonly id: string }[]): Problem[] => {
   const seen = new Set<string>()
   return entries.flatMap((entry, i) => {
-    if (seen.has(entry.id)) return [duplicate(`${at}/${i}/id`, entry.id)]
+    if (seen.has(entry.id)) {
+      return [duplicate(`${at}/${i}/id`, entry.id)]
+    }
     seen.add(entry.id)
     return []
   })
@@ -111,7 +116,7 @@ function duplicates(manifest: Manifest): Problem[] {
   })
   return [
     ...repeated("/contributes", manifest.contributes),
-    ...lists(manifest).flatMap(({ at, entries }) => repeated(at, entries)),
+    ...namedLists(manifest).flatMap(({ at, entries }) => repeated(at, entries)),
     ...clashes,
   ]
 }
@@ -122,8 +127,11 @@ function files(manifest: Manifest): Problem[] {
     [problem("unknown-file", at, `"${path}" is not in files`, rebuild)]
   return manifest.contributes.flatMap((entry, i) => [
     ...unknown(`/contributes/${i}/file`, entry.file),
-    ...(entry.views ?? []).flatMap((view, j) => (["web", "shared", "style"] as const)
-      .flatMap((key) => unknown(`/contributes/${i}/views/${j}/${key}`, view[key]))),
+    ...(entry.views ?? []).flatMap((view, j) => [
+      ...unknown(`/contributes/${i}/views/${j}/web`, view.web),
+      ...unknown(`/contributes/${i}/views/${j}/shared`, view.shared),
+      ...unknown(`/contributes/${i}/views/${j}/style`, view.style),
+    ]),
   ])
 }
 
@@ -150,7 +158,9 @@ function header(document: unknown): Problem[] {
   if (tooDeep(document)) {
     return [problem("too-deep", "", `nested deeper than ${manifestLimits.documentDepth}`, "flatten the manifest")]
   }
-  if (!isRecord(document)) return [problem("bad-shape", "", "not an object", rebuild)]
+  if (!isRecord(document)) {
+    return [problem("bad-shape", "", "not an object", rebuild)]
+  }
   if (document.format !== 1) {
     return [problem("unsupported-format", "/format", "only format 1 is read", "build for format 1 or update the Host")]
   }
@@ -162,19 +172,27 @@ function header(document: unknown): Problem[] {
 function judge(manifest: Manifest): Problem[] {
   for (const group of [sizeProblems, schemas, namespaces, duplicates, files]) {
     const problems = group(manifest)
-    if (problems.length > 0) return problems
+    if (problems.length > 0) {
+      return problems
+    }
   }
   return []
 }
 
 export function readManifest(bytes: Uint8Array): ManifestReading {
   const decoded = decode(bytes)
-  if (!("document" in decoded)) return refused(decoded)
+  if (!("document" in decoded)) {
+    return refused(decoded)
+  }
   const { document } = decoded
   const early = header(document)
-  if (early.length > 0) return refused(...early)
+  if (early.length > 0) {
+    return refused(...early)
+  }
   const names = reserved(document, "")
-  if (names.length > 0) return refused(...names)
+  if (names.length > 0) {
+    return refused(...names)
+  }
   if (!isManifest(document)) {
     return refused(...Value.Errors(manifestSchema, document)
       .map((error) => problem("bad-shape", error.instancePath, error.message, rebuild)))
