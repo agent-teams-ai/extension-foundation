@@ -47,6 +47,19 @@ test("shared input proof selects exact native, registry and Desktop boundaries",
   assert.equal(docs.native.reason, "not-affected");
 });
 
+test("Notes inputs select only the notes profile, while core and unknown inputs still select all", () => {
+  const all = (selection: Selections) => [...flags(selection), selection.notes.selected];
+  const select = (path: string) => selectProfiles([...initial, leaf(path)], [...initial, leaf(path, "2".repeat(40))]);
+  for (const path of ["fixtures/notes/src/main.ts", "fixtures/notes-contract/src/index.ts",
+    "fixtures/plugins/build.ts", "packages/host/src/index.ts", "packages/kit/package.json"]) {
+    assert.deepEqual(all(select(path)), [false, false, false, true], path);
+  }
+  for (const path of ["packages/core/src/index.ts", "packages/unknown/x.ts", "fixtures/notes-other/x.ts",
+    "patches/@mikro-orm__core@7.2.14.patch"]) {
+    assert.deepEqual(all(select(path)), [true, true, true, true], path);
+  }
+});
+
 test("Harbor configuration changes select registry, and its new test fails closed to all profiles", () => {
   for (const path of ["tests/qualification/artifact/harbor-install.ts",
     "tests/qualification/artifact/harbor-configuration.ts"]) {
@@ -307,6 +320,7 @@ test("the actual CLI separates protected source from feature comparison and neve
         native: { selected: false, reason: "not-affected" },
         registry: { selected: false, reason: "not-affected" },
         desktop: { selected: false, reason: "not-affected" },
+        notes: { selected: false, reason: "not-affected" },
       },
     };
     assert.deepEqual(await observe(trustedSourceSHA), expected);
@@ -319,6 +333,7 @@ test("the actual CLI separates protected source from feature comparison and neve
           native: { selected: true, reason: "trusted-source-unavailable" },
           registry: { selected: true, reason: "trusted-source-unavailable" },
           desktop: { selected: true, reason: "trusted-source-unavailable" },
+          notes: { selected: true, reason: "trusted-source-unavailable" },
         },
       });
     }
