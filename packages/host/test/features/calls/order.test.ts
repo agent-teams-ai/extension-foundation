@@ -3,7 +3,7 @@ import test from "node:test"
 import { Effect } from "effect"
 import { capability, neighbours, operation, request, withCalls } from "./support.ts"
 import type { Script } from "./support.ts"
-import type { AccessRequest } from "../../../src/features/access/contracts/access.ts"
+import type { AccessRequest } from "../../../src/features/access/index.ts"
 
 const refuse = async (script: Script, value: AccessRequest) => {
   const fakes = neighbours(script)

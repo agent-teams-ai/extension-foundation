@@ -4,15 +4,18 @@ import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect } from "effect"
 import { TestClock } from "effect/testing"
-import type { AccessRequest } from "../../../src/features/access/contracts/access.ts"
-import { AccessContract, CapabilitiesContract } from "../../../src/features/access/composition/access.contracts.ts"
-import type { Actions } from "../../../src/features/actions/contracts/actions.ts"
-import { ActionsContract } from "../../../src/features/actions/composition/actions.contracts.ts"
-import { CallsContract } from "../../../src/features/calls/composition/calls.contracts.ts"
+import type { AccessRequest } from "../../../src/features/access/index.ts"
+import type { Actions } from "../../../src/features/actions/index.ts"
+import {
+  AccessContract,
+  ActionsContract,
+  CallsContract,
+  CapabilitiesContract,
+} from "../../../src/features/calls/composition/calls.contracts.ts"
 import type { CallsPorts } from "../../../src/features/calls/composition/calls.contracts.ts"
 import { callsGroup } from "../../../src/features/calls/composition/calls.group.ts"
-import type { Calls } from "../../../src/features/calls/contracts/calls.ts"
-import { CallFailed } from "../../../src/features/plugin-instance/contracts/errors.ts"
+import type { Calls } from "../../../src/features/calls/index.ts"
+import { CallFailed } from "../../../src/features/plugin-instance/index.ts"
 
 export const operation = "acme/notes/add"
 export const capability = "acme/projects.read"

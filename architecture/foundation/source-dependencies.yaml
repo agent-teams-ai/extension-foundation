@@ -984,6 +984,7 @@ boundaries:
       - packages/host/src/features/calls/index.ts
       - packages/host/src/features/calls/contracts/calls.ts
       - packages/host/src/features/calls/composition/calls.contracts.ts
+      - packages/host/src/features/calls/composition/calls.group.ts
     allow:
       boundaries:
         - package.extension.host.feature.actions
@@ -993,17 +994,45 @@ boundaries:
         - package.extension.core
       packages:
         - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
         - "@extension-foundation/core"
         - effect
+        - typebox
       builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.calls.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/calls
+    entrypoints:
+      - packages/host/test/features/calls/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.calls
+        - package.extension.host.feature.actions
+        - package.extension.host.feature.access
+        - package.extension.host.feature.plugin-instance
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:test
       runtimeReferences: []
   - id: package.extension.host.test-support
     dependencyMode: development
     roots:
       - packages/host/test/root
+      - packages/host/test/bindings
     entrypoints: []
     allow:
-      boundaries: []
+      boundaries:
+        - package.extension.host.feature.calls.test
       packages: []
       builtins:
         - node:assert/strict

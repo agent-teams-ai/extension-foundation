@@ -4,7 +4,7 @@ import type { Json } from "@extension-foundation/core"
 import { Deferred, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 import { capability, neighbours, operation, request, withCalls } from "./support.ts"
-import { CallFailed } from "../../../src/features/plugin-instance/contracts/errors.ts"
+import { CallFailed } from "../../../src/features/plugin-instance/index.ts"
 
 /** A capability that answers only when the test says so, and counts how often its signal fires. */
 const held = () => {
