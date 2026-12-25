@@ -1,0 +1,173 @@
+import assert from "node:assert/strict"
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { isAbsolute, join } from "node:path"
+import test from "node:test"
+import { fileURLToPath } from "node:url"
+import { readManifest } from "@extension-foundation/core"
+import type { Manifest } from "@extension-foundation/core"
+import { createProcessExecutor } from "node-or-bun"
+import { createNodeProcessAdapter } from "node-or-bun/node"
+import { generateContract } from "../../../src/features/packing/index.ts"
+
+const core = fileURLToPath(new URL("../../../../core/", import.meta.url))
+const chain = join(core, "test", "features", "contract", "chain")
+const manifests = join(core, "test", "features", "manifest")
+
+const executor = createProcessExecutor(createNodeProcessAdapter())
+const environment = Object.fromEntries(
+  Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined))
+
+const run = async (args: readonly string[], cwd: string): Promise<string> => {
+  const result = await executor.run({
+    command: process.execPath, args: [...args], cwd, environment,
+    timeoutMs: 180_000, strictUtf8: true, maxCaptureBytesTotal: 4 * 1024 * 1024,
+  })
+  assert.equal(result.exitCode, 0, `${args.join(" ")}\n${result.stdout}\n${result.stderr}`)
+  return result.stdout
+}
+
+const pnpm = async (args: readonly string[], cwd: string): Promise<void> => {
+  const executable = process.env["npm_execpath"]
+  assert.ok(executable !== undefined && isAbsolute(executable), "run this test through the repository's pnpm")
+  await run([executable, ...args], cwd)
+}
+
+const fixtureManifest = async (name: string): Promise<Manifest> => {
+  const reading = readManifest(await readFile(join(manifests, `${name}.manifest.json`)))
+  assert.ok(reading.ok, JSON.stringify(reading))
+  return reading.manifest
+}
+
+/** The history plugin of the chain, with a state that others may read. */
+const readableHistory = async (): Promise<Manifest> => {
+  const history = await fixtureManifest("history")
+  const state = {
+    id: "bob/history/refreshed", value: { type: "string" }, initial: "", keep: "always" as const,
+    for: "person" as const, allow: ["read" as const],
+  }
+  return { ...history, state: [state] }
+}
+
+const packedContract = async (root: string, manifest: Manifest): Promise<string> => {
+  const folder = join(root, manifest.id.replace("/", "-"))
+  await mkdir(folder, { recursive: true })
+  for (const [path, bytes] of generateContract(manifest)) {
+    await writeFile(join(folder, path), bytes)
+  }
+  const out = join(folder, "packed")
+  await pnpm(["pack", "--pack-destination", out], folder)
+  const [archive] = await readdir(out)
+  assert.ok(archive !== undefined)
+  return `file:${join(out, archive)}`
+}
+
+const rewritten = (text: string): string => text
+  .replaceAll("\"../../../../../src/features/contract/index.ts\"", "\"@extension-foundation/core\"")
+
+/** The plugin of the chain as written against contract packages instead of the sources of others. */
+const contracted = (text: string): string => rewritten(text)
+  .replaceAll("\"../projects/contract.ts\"", "\"@acme/projects-contract\"")
+  .replaceAll("\"../history/contract.ts\"", "\"@bob/history-contract\"")
+  .replace("import { entryPanels, historyTab }", "import { entryPanels, tab as historyTab }")
+
+const FOREIGN_STATE = `import { defineNeeds, type Ctx } from "@extension-foundation/core"
+import { refreshed } from "@bob/history-contract"
+const needs = defineNeeds(refreshed)
+export async function run(_input: {}, ctx: Ctx<{ needs: typeof needs }>) {
+  const when: string = await ctx.state(refreshed).read()
+  // @ts-expect-error a foreign state has no set
+  await ctx.state(refreshed).set(when)
+}
+`
+
+const TYPED_CONTRACTS = `import type { In } from "@extension-foundation/core"
+import { createTask, tabs } from "@acme/projects-contract"
+import { tab } from "@bob/history-contract"
+export const task: In<typeof createTask> = { projectId: "p", title: "t" }
+// @ts-expect-error the input of a foreign operation is typed
+export const wrong: In<typeof createTask> = { projectId: 1, title: "t" }
+export const changed = tab.change("shorter", { title: "Log" })
+// @ts-expect-error the fields of a foreign item are typed
+export const badChange = tab.change("shorter", { title: 1 })
+export const link = tabs.link({ projectId: "p" })
+// @ts-expect-error the input of a foreign place is typed
+export const badLink = tabs.link({ project: "p" })
+`
+
+const DESCRIBE = `import { createHash } from "node:crypto"
+import { canonicalJson, describePlugin } from "@extension-foundation/core"
+const folder = process.argv[2]
+const { default: plugin } = await import(folder + "/plugin.ts")
+const state = await import(folder + "/state.ts")
+const named = (load) => /import\\("\\.\\/([\\w-]+)\\.ts"\\)/.exec(load.toString())[1]
+const described = describePlugin({
+  plugin, definitions: Object.values(state),
+  identity: { version: "1.0.0", title: "Rules", builtWith: "0.2.0" },
+  fileOf: (load) => "logic/" + named(load) + ".js",
+  viewOf: (load) => ({ web: "views/" + named(load) + ".js", html: false }),
+  installed: [{ plugin: "acme/projects", version: "1.0.0" }, { plugin: "bob/history", version: "1.0.0" }],
+  environment: [], files: [], sha256: (text) => createHash("sha256").update(text).digest("hex"),
+})
+if (!described.ok) throw new Error(JSON.stringify(described.problems))
+process.stdout.write(canonicalJson(JSON.parse(JSON.stringify(described.manifest))))
+`
+
+const prepare = async (root: string): Promise<string> => {
+  const tarballs = join(root, "tarballs")
+  await pnpm(["pack", "--pack-destination", tarballs], core)
+  const [coreArchive] = await readdir(tarballs)
+  assert.ok(coreArchive !== undefined)
+  const contracts = {
+    "@extension-foundation/core": `file:${join(tarballs, coreArchive)}`,
+    "@acme/projects-contract": await packedContract(root, await fixtureManifest("projects")),
+    "@bob/history-contract": await packedContract(root, await readableHistory()),
+  }
+  const consumer = join(root, "consumer")
+  await mkdir(join(consumer, "rules"), { recursive: true })
+  const require = JSON.parse(await readFile(join(core, "package.json"), "utf8")) as { version: string }
+  assert.ok(require.version.length > 0)
+  await writeFile(join(consumer, "package.json"), JSON.stringify({
+    name: "carol-rules", private: true, type: "module",
+    dependencies: { ...contracts, typebox: "1.4.12", typescript: "7.0.2" },
+  }))
+  await pnpm(["install", "--prefer-offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], consumer)
+  return consumer
+}
+
+test("another plugin compiles against generated contracts and describes the same manifest", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kit-consumer-"))
+  try {
+    const consumer = await prepare(root)
+    for (const file of await readdir(join(chain, "rules"))) {
+      await writeFile(join(consumer, "rules", file), contracted(await readFile(join(chain, "rules", file), "utf8")))
+    }
+    await writeFile(join(consumer, "rules", "foreign-state.ts"), FOREIGN_STATE)
+    await writeFile(join(consumer, "rules", "typed.ts"), TYPED_CONTRACTS)
+    await writeFile(join(consumer, "tsconfig.json"), JSON.stringify({
+      compilerOptions: {
+        target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2024", "DOM"], types: [],
+        strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true,
+        skipLibCheck: false, noEmit: true, allowImportingTsExtensions: true,
+      },
+      include: ["rules"],
+    }))
+    await run([join(consumer, "node_modules", "typescript", "bin", "tsc"), "--project", "tsconfig.json", "--pretty", "false"], consumer)
+
+    await cp(chain, join(consumer, "source"), { recursive: true })
+    for (const file of await readdir(join(consumer, "source"), { recursive: true })) {
+      if (file.endsWith(".ts")) {
+        const path = join(consumer, "source", file)
+        await writeFile(path, rewritten(await readFile(path, "utf8")))
+      }
+    }
+    await writeFile(join(consumer, "describe.mjs"), DESCRIBE)
+    const [fromContracts, fromSources] = await Promise.all([
+      run(["describe.mjs", "./rules"], consumer), run(["describe.mjs", "./source/rules"], consumer),
+    ])
+    assert.equal(fromContracts, fromSources)
+    assert.match(fromContracts, /"range":">=1\.0\.0"/u)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
