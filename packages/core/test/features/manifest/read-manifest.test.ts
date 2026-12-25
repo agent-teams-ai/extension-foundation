@@ -16,8 +16,8 @@ const opens = (over: Record<string, unknown>) => ({ places: [], items: [], opera
 const contribution = (name: string, over: Record<string, unknown> = {}) =>
   ({ id: `a/p/${name}`, action: "add", target: "app/x/y", fields: {}, uses: [], ...over })
 const operation = (id: string, over: Record<string, unknown> = {}) =>
-  ({ id, input: {}, output: {}, allow: [], uses: [], ...over })
-const place = (id: string, input: unknown = {}) => ({ id, kind: "tab", input })
+  ({ id, exportName: "run", input: {}, output: {}, allow: [], uses: [], ...over })
+const place = (id: string, input: unknown = {}) => ({ id, exportName: "tabs", kind: "tab", input })
 const state = (id: string, over: Record<string, unknown> = {}) =>
   ({ id, value: {}, initial: 0, keep: "always", for: "person", allow: [], ...over })
 const file = (path: string) => ({ path, digest, size: 1, purpose: "asset" })
@@ -59,7 +59,7 @@ const limits: readonly [string, number, (value: number) => Record<string, unknow
   ["schema nodes", 2000, (n) => inPlace(schemaOfNodes(n)), "limit-exceeded"],
   ["contributes", 500, (n) => manifest({ contributes: many(n, (i) => contribution(`c${i}`)) }), "limit-exceeded"],
   ["opens", 500, (n) => manifest({ opens: opens({
-    places: many(n - 1, (i) => place(`a/p/p${i}`)), events: [{ id: "a/p/e", data: {} }],
+    places: many(n - 1, (i) => place(`a/p/p${i}`)), events: [{ id: "a/p/e", exportName: "e", data: {} }],
   }) }), "limit-exceeded"],
   ["needs", 200, (n) => manifest({ needs: many(n, (i) => ({ id: `app/x.n${i}`, contract: digest })) }), "limit-exceeded"],
   ["state", 200, (n) => manifest({ state: many(n, (i) => state(`a/p/s${i}`)) }), "limit-exceeded"],
@@ -113,7 +113,7 @@ for (const [name, document, code] of refusals) {
 }
 
 test("a contribution may share the ID of the item it adds", () => {
-  const items = [{ id: "a/p/main", place: "a/p/tabs", allow: [] }]
+  const items = [{ id: "a/p/main", exportName: "main", place: "a/p/tabs", kind: "tab", input: {}, allow: [] }]
   const own = opens({ items, places: [place("a/p/tabs")] })
   passes(manifest({ opens: own, contributes: [contribution("main", { target: "a/p/tabs" })] }))
   refuses(manifest({ opens: own, contributes: [contribution("main", { action: "change", target: "a/p/tabs" })] }), "duplicate-id")
