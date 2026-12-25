@@ -49,7 +49,7 @@ export interface ManifestNeed { readonly id: string; readonly contract: string; 
 export interface Named { readonly id: string; readonly renamedFrom?: readonly string[] }
 export interface ManifestObject { readonly type?: string; readonly id: readonly string[]; readonly revision?: string }
 export interface ManifestOpens { readonly places: readonly ManifestPlace[]; readonly items: readonly ManifestItem[]; readonly operations: readonly ManifestOperation[]; readonly events: readonly ManifestEvent[] }
-export interface ManifestPlace extends Named { readonly kind: string; readonly input: JsonSchema }
+export interface ManifestPlace extends Named { readonly kind: string; readonly input: JsonSchema; readonly at?: readonly ("before" | "after" | "around" | "instead")[] }   // at: only for kind "spot"
 export interface ManifestItem extends Named { readonly place: string; readonly allow: readonly ("change" | "replace")[] }
 export interface ManifestOperation extends Named {
   readonly input: JsonSchema; readonly output: JsonSchema

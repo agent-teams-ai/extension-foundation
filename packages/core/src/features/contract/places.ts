@@ -39,6 +39,9 @@ export interface PointOptions { readonly renamedFrom?: readonly PointId[] }
 export function definePoint<I extends TSchema, const A extends At>(id: PointId, o: PointOptions & { kind: SpotKind; input: I; at: readonly A[] }): Place<Static<I>, { at: A }>
 export function definePoint<F, I extends TSchema>(id: PointId, o: PointOptions & { kind: Kind<F> & { readonly spot?: never }; input: I; at?: never }): Place<Static<I>, F>
 export function definePoint(id: PointId, { kind, input, at, renamedFrom }: PointOptions & { kind: Kind<unknown>; input: TSchema; at?: readonly At[] }): unknown {
+  if (at !== undefined && (at.length === 0 || new Set(at).size !== at.length)) {
+    throw new TypeError(`point "${id}": at lists at least one way, each once`)
+  }
   const source: object = {
     kind: "place", id, place: kind.name, input, link: link(id),
     ...(at === undefined ? {} : { at: frozenCopy(at) }),

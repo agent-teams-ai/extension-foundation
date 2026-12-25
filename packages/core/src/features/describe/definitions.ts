@@ -1,10 +1,10 @@
 import { isDescribed } from "../contract/index.ts"
 import type { Described, OpAllow } from "../contract/index.ts"
-import type { EffectKind, Json, ManifestObject, NeedUse } from "../manifest/index.ts"
+import type { EffectKind, Json, ManifestObject, ManifestPlace, NeedUse } from "../manifest/index.ts"
 
 // What the description objects of `contract` hold at run time.
 export interface Named extends Described { readonly id: string; readonly renamedFrom?: readonly string[] }
-export interface PlaceDefinition extends Named { readonly kind: "place"; readonly place: string; readonly input: unknown }
+export interface PlaceDefinition extends Named { readonly kind: "place"; readonly place: string; readonly input: unknown; readonly at?: NonNullable<ManifestPlace["at"]> }
 export interface ItemDefinition extends Named { readonly kind: "item"; readonly on: string; readonly allow: readonly ("change" | "replace")[] }
 export interface OperationDefinition extends Named {
   readonly kind: "operation"; readonly input: unknown; readonly output: unknown; readonly allow: readonly OpAllow[]

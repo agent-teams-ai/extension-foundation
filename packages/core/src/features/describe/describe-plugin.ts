@@ -225,8 +225,10 @@ const objectOf = (object: ManifestObject | undefined): { readonly object?: Manif
 }
 
 const opensOf = (scope: Scope): ManifestOpens => ({
-  places: listed(scope, "place").map((definition) =>
-    ({ id: definition.id, ...renamed(definition), kind: definition.place, input: schemaOf(scope, definition.id, definition.input) })),
+  places: listed(scope, "place").map((definition) => {
+    const { id, place, input, at } = definition
+    return { id, ...renamed(definition), kind: place, input: schemaOf(scope, id, input), ...(at === undefined ? {} : { at }) }
+  }),
   items: listed(scope, "item").map((definition) =>
     ({ id: definition.id, ...renamed(definition), place: definition.on, allow: definition.allow })),
   operations: listed(scope, "operation").map((definition) => operationOf(scope, definition)),

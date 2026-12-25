@@ -2,6 +2,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Type } from "typebox"
+import { Value } from "typebox/value"
+import { manifestSchema } from "../../../src/features/manifest/index.ts"
 import {
   defineCapability, defineNeeds, defineObject, definePlugin, definePoint, defineReadableState, defineSettings, defineState, secret, setting, spot, tab,
 } from "../../../src/features/contract/index.ts"
@@ -61,12 +63,21 @@ test("old names are listed, only inside the own namespace", () => {
   assert.deepEqual(problemsOf(inputFor(plugin, [taken])).map(({ code, at }) => [code, at]), [["foreign-name", "a/b/panels"]])
 })
 
-test("a spot is a place of its own kind", () => {
+test("a spot lists its ways in the order of the author, and only a spot", () => {
   const title = definePoint("a/b/title", { kind: spot, input: Type.Object({}), at: ["after"] })
   const mark = title.add("mark", { at: "after", view })
   const manifest = manifestOf(inputFor(definePlugin({ id: "a/b", contributes: [mark] }), [title]))
   assert.equal(manifest.opens.places[0]?.kind, "spot")
+  assert.deepEqual(manifest.opens.places[0]?.at, ["after"])
+  assert.ok(Value.Check(manifestSchema, manifest))
   assert.deepEqual(manifest.contributes[0]?.fields, { at: "after" })
+  const input = Type.Object({})
+  const both = definePoint("a/b/both", { kind: spot, input, at: ["around", "before"] })
+  const listed = manifestOf(inputFor(definePlugin({ id: "a/b", contributes: [] }), [both, place])).opens.places
+  assert.deepEqual(listed.map(({ id, at }) => [id, at]), [["a/b/both", ["around", "before"]], ["a/b/tabs", undefined]])
+  assert.equal("at" in (listed[1] ?? {}), false)
+  assert.throws(() => definePoint("a/b/none", { kind: spot, input, at: [] }), TypeError)
+  assert.throws(() => definePoint("a/b/twice", { kind: spot, input, at: ["after", "after"] }), TypeError)
 })
 
 test("the order of .on() and .with() does not change the manifest", () => {

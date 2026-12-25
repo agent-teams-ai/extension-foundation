@@ -59,3 +59,12 @@ test("a key with a line break and a size that is not a count are refused", () =>
   assert.equal(accepts({ ...projects, contributes: [contribution] }), false)
   for (const size of [-1, 0.5]) assert.equal(accepts({ ...projects, files: [{ path: "a", digest: "b", size, purpose: "logic" }] }), false)
 })
+
+test("`at` of a place has at least one way and no repeats", () => {
+  const projects = read("projects")
+  const withAt = (at: unknown) => ({ ...projects, opens: { places: [{ id: "a/b/c", kind: "spot", input: {}, at }], items: [], operations: [], events: [] } })
+  assert.ok(accepts(withAt(["before", "instead"])))
+  assert.equal(accepts(withAt([])), false)
+  assert.equal(accepts(withAt(["after", "after"])), false)
+  assert.equal(accepts(withAt(["beside"])), false)
+})

@@ -37,7 +37,8 @@ const contribution = Type.Object({
   id: text, action, target: text, fields, uses: list(needUse),
   file: optional(text), views: optional(list(view)), input: optional(record(text)),
 })
-const place = Type.Object({ ...named, kind: text, input: jsonSchema })
+const way = Type.Union([Type.Literal("before"), Type.Literal("after"), Type.Literal("around"), Type.Literal("instead")])
+const place = Type.Object({ ...named, kind: text, input: jsonSchema, at: optional(Type.Array(way, { minItems: 1, uniqueItems: true })) })
 const item = Type.Object({ ...named, place: text, allow: list(Type.Union([Type.Literal("change"), Type.Literal("replace")])) })
 const operation = Type.Object({
   ...named, input: jsonSchema, output: jsonSchema,
