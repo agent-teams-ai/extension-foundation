@@ -113,7 +113,8 @@ Neutral module, capability, implementation, and slot identities; module
 declarations; dependency bindings; deterministic graph compilation; immutable
 plans and digests; and bounded composition diagnostics belong to
 [`get-modular`](https://github.com/agent-teams-ai/get-modular). Extension
-Foundation does not duplicate or import that composition core. Product-owned
+Foundation does not duplicate that composition core. Only the package `host`
+imports it, as ADR-0024 decides; every other package here does not. Product-owned
 adapters may consume both repositories while the product host retains loading,
 authorization, lifecycle, readiness, routing, and recovery authority.
 

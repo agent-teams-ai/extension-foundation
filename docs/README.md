@@ -39,6 +39,18 @@ preserves the original package pair and combined EF-to-LMU receipt as history.
 through live logic changes, persistent/shareable plugins and manageable built-in
 features. Read this owner vision before choosing new module boundaries.
 
+**Plugin platform plans, 2026-12-25, proposed:** the
+[platform overview](architecture/plugin-platform/README.md) gives the outcome, owners
+and order of work. Its parts are
+[contract, Host and data](architecture/plugin-platform/contract-host-and-data.md),
+[manifest, package and catalog](architecture/plugin-platform/manifest-package-and-catalog.md),
+[needs, permissions and commands](architecture/plugin-platform/needs-permissions-and-commands.md),
+[interface and places](architecture/plugin-platform/interface-and-places.md),
+[execution and isolation](architecture/plugin-platform/execution-and-isolation.md),
+[releases](architecture/plugin-platform/releases.md),
+[author and agent tools](architecture/plugin-platform/author-and-agent-tools.md) and
+[fixtures and end-to-end checks](architecture/plugin-platform/fixtures-and-end-to-end.md).
+
 Read by responsibility:
 
 | Concern | Document |

@@ -10,6 +10,13 @@ summary: Canonical index of proposed, accepted, and superseded Extension Foundat
 
 ## Proposed decisions
 
+- [ADR-0024: Shared plugin Host and six actions](0024-shared-plugin-host-and-six-actions.md)
+- [ADR-0025: Durable plugin needs and application-owned permissions](0025-durable-plugin-needs-and-application-owned-permissions.md)
+- [ADR-0026: Plugin interface for any component library](0026-plugin-interface-for-any-component-library.md)
+- [ADR-0027: Release platform packages from checked archives](0027-release-platform-packages-from-checked-archives.md)
+- [ADR-0028: Qualify the plugin platform on fixtures before applications](0028-qualify-the-plugin-platform-on-fixtures-before-applications.md)
+- [ADR-0029: Separate plugin logic from views](0029-separate-plugin-logic-from-views.md)
+
 ## Accepted decisions
 
 - [ADR-0001: Product-neutral Extension Foundation boundary](0001-product-neutral-extension-foundation-boundary.md)
