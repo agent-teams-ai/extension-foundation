@@ -162,3 +162,68 @@ test("the digest of an installation is read once, so record and manifest agree",
     }),
   )
 })
+
+// Answers `first` once and `later` from then on.
+const changing = <T>(first: T, later: T) => {
+  let reads = 0
+  return () => (reads++ === 0 ? first : later)
+}
+
+test("the key of a created installation names the record that was checked", async () => {
+  await withFeature(createMemoryStorage(), ({ installations }) =>
+    Effect.gen(function* () {
+      const area = changing("team", "other")
+      const plugin = changing("acme/a", "acme/b")
+      const key = {
+        get area() {
+          return area()
+        },
+        get plugin() {
+          return plugin()
+        },
+      }
+      yield* installations.create({ ...installation("acme/a"), key }, manifest)
+      const found = yield* installations.get({ area: "team", plugin: "acme/a" })
+      assert.deepEqual(found?.key, { area: "team", plugin: "acme/a" })
+      assert.equal(yield* installations.get({ area: "other", plugin: "acme/b" }), undefined)
+    }),
+  )
+})
+
+test("a saved installation is written under the key it carries", async () => {
+  await withFeature(createMemoryStorage(), ({ installations }) =>
+    Effect.gen(function* () {
+      const created = yield* installations.create(installation("acme/a"), manifest)
+      const plugin = changing("acme/a", "acme/b")
+      const key = {
+        area: "team",
+        get plugin() {
+          return plugin()
+        },
+      }
+      yield* installations.save({ ...created, key })
+      assert.deepEqual((yield* installations.get(created.key))?.key, created.key)
+    }),
+  )
+})
+
+test("a manifest is read once, so what was checked is what is stored", async () => {
+  await withFeature(createMemoryStorage(), ({ installations }) =>
+    Effect.gen(function* () {
+      const title = changing<unknown>("Notes", 5)
+      const got = {
+        ...manifest,
+        get title() {
+          return title() as string
+        },
+      }
+      yield* installations.create(installation("acme/a"), got)
+      assert.equal((yield* installations.manifest("team", "sha256:acme/a")).title, "Notes")
+
+      const json = changing<unknown>(manifest, { ...manifest, title: 5 })
+      const told = Object.defineProperty({ ...manifest }, "toJSON", { value: () => json() })
+      yield* installations.create(installation("acme/b"), told)
+      assert.equal((yield* installations.manifest("team", "sha256:acme/b")).title, "Notes")
+    }),
+  )
+})
