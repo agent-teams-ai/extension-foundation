@@ -95,3 +95,14 @@ test("all problems are collected and sorted by place, then code", () => {
     ["a/b/main", "not-exported"], ["a/b/main", "unknown-loader"], ["c/d/count", "foreign-name"], ["c/d/count", "schema-not-allowed"],
   ])
 })
+
+test("a contribution named like a definition of the plugin, except the add of that item", () => {
+  assertOnly(problems([save.handle("save", { run: load })], [save]), "duplicate-id", "a/b/save")
+  assertOnly(problems([place.add("tabs", { title: "Page", view })], [place]), "duplicate-id", "a/b/tabs")
+  const count = defineState("a/b/count", { value: Type.Integer(), initial: 0 })
+  assertOnly(problems([save.handle("count", { run: load })], [save, count]), "duplicate-id", "a/b/count")
+  const item = defineItem(place, "a/b/overview", { allow: ["change"] })
+  assert.deepEqual(problems([place.add(item, { title: "Page", view })], [place, item]), [])
+  assertOnly(problems([place.add("overview", { title: "Page", view })], [place, item]), "duplicate-id", "a/b/overview")
+  assertOnly(problems([item.change("overview", { title: "Own" })], [place, item]), "duplicate-id", "a/b/overview")
+})

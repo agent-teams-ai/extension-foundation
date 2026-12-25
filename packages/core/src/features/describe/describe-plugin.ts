@@ -113,6 +113,13 @@ const checkAction = (scope: Scope, at: string, { action, refs }: DescribedContri
   }
 }
 
+// A call names a contribution or a definition by its ID alone; only the `add` of an item shares one on purpose.
+const checkName = (scope: Scope, at: string, { action, refs }: DescribedContribution): void => {
+  const definition = scope.definitions.get(at)
+  if (definition === undefined || (action === "add" && definition.kind === "item" && refs.includes(definition))) return
+  scope.report("duplicate-id", at, `a contribution and a definition have the ID "${at}"`)
+}
+
 const sortedUses = (uses: readonly NeedUse[]): readonly NeedUse[] => {
   const key = (use: NeedUse): string => JSON.stringify(use)
   return byId(uses.toSorted((left, right) => (key(left) < key(right) ? -1 : 1)))
@@ -148,6 +155,7 @@ const contributionOf = (scope: Scope, described: DescribedContribution): Manifes
   for (const referred of refs) checkReferred(scope, id, referred)
   for (const use of sourced(uses, id)) checkUse(scope, id, use)
   checkAction(scope, id, described)
+  checkName(scope, id, described)
   return {
     id, action, target, fields,
     uses: sortedUses(uses.map(({ use }) => use)),
