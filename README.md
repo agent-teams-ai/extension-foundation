@@ -60,9 +60,10 @@ adds a distinct Wasm capture capability qualified through the existing finite
 Linux Extism/Wasmtime TEST executor; capture itself grants no execution authority.
 
 These are provisional `0.x` libraries: a minor release may break the API and
-ships a migration guide. The
-[package admission records](architecture/package-admissions) and completed
-source-bound provider checks establish each candidate's admission. The
+ships a migration guide. The former
+[package admission records](https://github.com/agent-teams-ai/extension-foundation/tree/566057324114690c8a66cc35eab2f258598445a6/architecture/package-admissions) recorded each
+candidate's admission; [ADR-0027](docs/decisions/0027-release-platform-packages-from-checked-archives.md)
+replaced them with the package catalogs. The
 [2026-12-04 qualification successor](docs/research/packaged-foundation-qualification-2026-11-26.md#2026-12-04-successor-package-qualification--exact-refreshed-source)
 retains the original pair's frozen-install, independent-consumer and signed-OCI
 evidence; it cannot qualify the three additional identities. Their installed
@@ -149,10 +150,7 @@ pnpm qualification:check
 
 Follow the [authoring and qualification route](packages/README.md#authoring-and-qualification-route)
 to select a disposable example, install private archives and run the applicable
-native or browser campaign. It names each required tool and distinguishes
-credential-free focused checks from authenticated package admission. Full
-`pnpm check` and `pnpm check:fast` include that online admission boundary;
-the existing CI supplies its GitHub credential. Use `pnpm docs:doctor` when Docs
+native or browser campaign. It names each required tool. Use `pnpm docs:doctor` when Docs
 Protocol reports recovery is needed, rather than as an unconditional build step.
 
 Engineering policy and deterministic checks come from the exact published

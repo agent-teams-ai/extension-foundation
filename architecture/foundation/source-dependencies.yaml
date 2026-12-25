@@ -107,8 +107,6 @@ boundaries:
       boundaries:
         - repository.package-policy
         - repository.shared-policy-primitives
-        - repository.admission-evidence
-        - repository.scaffold-preparation
       builtins:
         - node:child_process
         - node:crypto
@@ -155,13 +153,11 @@ boundaries:
     roots:
       - architecture/checks/package-policy/catalog-policy.mjs
       - architecture/checks/package-policy/accepted-decision-policy.mjs
-      - architecture/checks/package-policy/admission-policy.mjs
       - architecture/checks/package-policy/ownership-policy.mjs
       - architecture/checks/package-policy/catalog-policy.d.mts
     entrypoints:
       - architecture/checks/package-policy/catalog-policy.mjs
       - architecture/checks/package-policy/accepted-decision-policy.mjs
-      - architecture/checks/package-policy/admission-policy.mjs
       - architecture/checks/package-policy/ownership-policy.mjs
     allow:
       boundaries: []
@@ -252,7 +248,7 @@ boundaries:
       - fixtures/pubgrub-wasm-spike/ts/qualify.ts
     allow:
       boundaries:
-        - repository.admission-evidence
+        - repository.plugin-qualification
         - package.extension.artifact-planner
         - package.extension.core
         - package.extension.catalog
@@ -377,10 +373,6 @@ boundaries:
       - tests/qualification/recovery-spike.ts
       - tests/qualification/spikes.test.ts
       - tests/scaffolding.test.mjs
-      - tests/admission-evidence.test.ts
-      - tests/admission-evidence-provider.test.ts
-      - tests/admission-evidence-inputs.test.ts
-      - tests/scaffold-preparation.test.ts
       - tests/package-layers.test.ts
       - tests/source-safety-inert-metadata.test.ts
       - tests/release-owned-files.test.ts
@@ -459,7 +451,6 @@ boundaries:
       - tests/fixtures/packaged-artifact/review-authoring-finding.ts
       - tests/fixtures/packaged-artifact/review-declarations.ts
       - tests/fixtures/packaged-artifact/review-host.ts
-      - tests/admission-evidence-repository.test.ts
       - tests/source-boundary-fixture.ts
       - tests/fixtures/packaged-catalog
       - tests/qualification/artifact/title-failure-evidence.ts
@@ -497,16 +488,11 @@ boundaries:
       - tests/qualification/productization.test.ts
       - tests/qualification/harbor-configuration.test.ts
       - tests/qualification/spikes.test.ts
-      - tests/admission-evidence.test.ts
-      - tests/admission-evidence-provider.test.ts
-      - tests/admission-evidence-inputs.test.ts
-      - tests/scaffold-preparation.test.ts
       - tests/package-layers.test.ts
       - tests/source-safety-inert-metadata.test.ts
       - tests/release-owned-files.test.ts
       - tests/packaged-core.test.ts
       - tests/packaged-feature-boundaries.test.ts
-      - tests/admission-evidence-repository.test.ts
       - tests/source-boundary-fixture.ts
       - tests/fixtures/packaged-artifact/candidate-admission.ts
       - tests/fixtures/packaged-artifact/consumer.ts
@@ -536,11 +522,9 @@ boundaries:
         - repository.qualification-toy-package
         - repository.qualification-portable-protocol
         - repository.qualification-contribution-compatibility
-        - repository.admission-evidence
         - repository.npm-release
         - package.extension.core
         - package.extension.node-artifact
-        - repository.scaffold-preparation
         - package.extension.catalog
         - package.extension.node-catalog
         - package.extension.artifact-planner
@@ -668,7 +652,7 @@ boundaries:
       - architecture/tooling/npm-release/verify-registry.ts
     allow:
       boundaries:
-        - repository.admission-evidence
+        - repository.plugin-qualification
       builtins:
         - node:assert/strict
         - node:crypto
@@ -705,26 +689,6 @@ boundaries:
         - "@extension-foundation/catalog"
         - "@extension-foundation/node-catalog"
         - "@extension-foundation/artifact-planner"
-      runtimeReferences: []
-  - id: repository.admission-evidence
-    dependencyMode: development
-    roots:
-      - architecture/checks/admission-evidence
-    entrypoints:
-      - architecture/checks/admission-evidence/index.ts
-      - architecture/checks/admission-evidence/repository-verifier.ts
-      - architecture/checks/admission-evidence/qualification-profile.ts
-    allow:
-      boundaries:
-        - repository.package-policy
-        - repository.shared-policy-primitives
-      builtins:
-        - node:crypto
-        - node:fs
-        - node:fs/promises
-        - node:path
-        - node:url
-      packages: []
       runtimeReferences: []
   - id: package.extension.core
     dependencyMode: runtime
@@ -883,21 +847,6 @@ boundaries:
         - node:process
         - node:test
       runtimeReferences: []
-  - id: repository.scaffold-preparation
-    dependencyMode: development
-    roots:
-      - architecture/checks/scaffold-preparation.ts
-    entrypoints:
-      - architecture/checks/scaffold-preparation.ts
-    allow:
-      boundaries:
-        - repository.package-policy
-        - repository.package-policy-pure
-      packages: []
-      builtins:
-        - node:fs/promises
-        - node:path
-      runtimeReferences: []
   - id: repository.plugin-qualification
     dependencyMode: development
     roots:
@@ -905,9 +854,9 @@ boundaries:
     entrypoints:
       - architecture/checks/plugin-qualification/selection.ts
       - architecture/checks/plugin-qualification/select.ts
+      - architecture/checks/plugin-qualification/qualification-profile.ts
     allow:
-      boundaries:
-        - repository.admission-evidence
+      boundaries: []
       packages:
         - "@agent-teams/ci-input-proof"
         - node-or-bun

@@ -8,14 +8,12 @@ import { readScaffoldPlanFile } from "@agent-teams/engineering-foundation/scaffo
 import { parse as parseYaml } from "yaml";
 
 import {
-  admissionVerificationReceiptMatches,
   createDocsOwnerCatalog,
   hasCanonicalPackageRootExports,
-  isEffectiveAcceptedDecision,
+  hasDistExports,
   isRecord,
   loadPackagePolicy,
   materializationPlanPath,
-  packageAdmissionVerificationRequest,
   packageOwnerPolicy,
 } from "./package-policy.mjs";
 import { analyzeSource } from "./source-safety.mjs";
@@ -25,7 +23,6 @@ import {
   ownedPackageBuildRoots, ownedPackageEnvelopeFiles, ownedPackageLayers, ownedPackageQualificationRoots,
   permitsCapturedArtifactEvaluation, validateOwnedPackageLayers,
 } from "./package-layers.ts";
-import { repositoryAdmissionVerifier } from "./admission-evidence/repository-verifier.ts";
 
 export { createDocsOwnerResolver } from "./package-policy.mjs";
 
@@ -34,6 +31,7 @@ const FEATURE_SOURCE = /^src\/features\/([a-z0-9][a-z0-9-]*)\/(.+)$/;
 const FEATURE_TEST_SOURCE =
   /^test\/features\/([a-z0-9][a-z0-9-]*)\/(.+\.(?:spec|test)\.(?:ts|tsx|mts|cts))$/;
 const SOURCE_CODE = /\.(?:ts|tsx|mts|cts)$/;
+const PLATFORM_ROOT_SOURCE = /^src\/[^/]+\.tsx?$/;
 const FEATURE_TEST = /\.(?:spec|test)\.(?:ts|tsx|mts|cts)$/;
 const IGNORED_PACKAGE_DIRECTORIES = new Set([".cache", "coverage", "dist", "node_modules"]);
 const ALLOWED_PACKAGES_ROOT_FILES = new Set(["README.md"]);
@@ -108,6 +106,14 @@ function isAllowedSourcePath(path) {
 
 function isAllowedTestPath(path) {
   return FEATURE_TEST_SOURCE.test(path);
+}
+
+function isAllowedPlatformPath(path) {
+  if (path.startsWith("test/")) return true;
+  return (
+    SOURCE_CODE.test(path) &&
+    (PLATFORM_ROOT_SOURCE.test(path) || path.startsWith("src/composition/") || FEATURE_SOURCE.test(path))
+  );
 }
 
 function isPathInside(path, parent) {
@@ -187,6 +193,104 @@ function hasBoundaryEnvelope(boundary, { dependencyMode, roots, entrypoints }) {
       Array.isArray(boundary.allow[key]),
     )
   );
+}
+
+function isBoundaryShape(boundary, dependencyMode) {
+  return (
+    isRecord(boundary) &&
+    boundary.dependencyMode === dependencyMode &&
+    Array.isArray(boundary.roots) &&
+    Array.isArray(boundary.entrypoints) &&
+    isRecord(boundary.allow) &&
+    ["boundaries", "packages", "builtins", "runtimeReferences"].every((key) =>
+      Array.isArray(boundary.allow[key]),
+    )
+  );
+}
+
+/**
+ * ADR-0027: a platform package owns its internal layout, so only the edges between
+ * features, packages, composition and tests are fixed, not the exact public shape.
+ */
+function platformBoundaryErrors({ entry, features, packageFiles, boundaries, entries }) {
+  const errors = [];
+  const expectedIds = [`package.${entry.id}`];
+  const find = (id) => boundaries.find((boundary) => boundary?.id === id);
+  const sourceRoot = `${entry.path}/src`;
+  const testRoot = `${entry.path}/test`;
+  const publicId = `package.${entry.id}`;
+  const compositionId = `${publicId}.composition`;
+  const testSupportId = `${publicId}.test-support`;
+  const featureId = (feature) => `${publicId}.feature.${feature}`;
+  const featureEdges = [
+    ...features.map(featureId),
+    ...entries.filter((other) => other.id !== entry.id).map((other) => `package.${other.id}`),
+  ];
+
+  const rootSources = packageFiles
+    .filter((path) => PLATFORM_ROOT_SOURCE.test(path.slice(`${entry.path}/`.length)))
+    .sort(compareBinary);
+  const publicBoundary = find(publicId);
+  if (
+    !isBoundaryShape(publicBoundary, "runtime") ||
+    !exactStringArray([...publicBoundary.roots].sort(compareBinary), rootSources)
+  ) {
+    errors.push(`${entry.id}: requires a runtime public boundary ${publicId} over ${sourceRoot}`);
+  }
+
+  for (const feature of features) {
+    const id = featureId(feature);
+    const featureRoot = `${sourceRoot}/features/${feature}`;
+    const boundary = find(id);
+    expectedIds.push(id);
+    if (
+      !isBoundaryShape(boundary, "runtime") ||
+      !exactStringArray(boundary.roots, [featureRoot]) ||
+      !boundary.entrypoints.includes(`${featureRoot}/index.ts`) ||
+      !boundary.entrypoints.every((path) => path.startsWith(`${featureRoot}/`) && packageFiles.includes(path)) ||
+      !boundary.allow.boundaries.every((target) => featureEdges.includes(target))
+    ) {
+      errors.push(`${entry.id}: feature ${feature} requires runtime boundary ${id}`);
+    }
+
+    const testId = `${id}.test`;
+    const featureTestRoot = `${testRoot}/features/${feature}`;
+    const testBoundary = find(testId);
+    if (testBoundary === undefined && !packageFiles.some((path) => path.startsWith(`${featureTestRoot}/`))) {
+      continue;
+    }
+    expectedIds.push(testId);
+    if (
+      !isBoundaryShape(testBoundary, "development") ||
+      !exactStringArray(testBoundary.roots, [featureTestRoot]) ||
+      !testBoundary.allow.boundaries.includes(id) ||
+      !testBoundary.allow.boundaries.every((target) =>
+        [...featureEdges, compositionId, testSupportId].includes(target))
+    ) {
+      errors.push(`${entry.id}: feature ${feature} requires development boundary ${testId}`);
+    }
+  }
+
+  const composition = find(compositionId);
+  if (composition !== undefined) {
+    expectedIds.push(compositionId);
+    if (!isBoundaryShape(composition, "runtime") || !exactStringArray(composition.roots, [`${sourceRoot}/composition`])) {
+      errors.push(`${entry.id}: ${compositionId} must be a runtime boundary over ${sourceRoot}/composition`);
+    }
+  }
+  const testSupport = find(testSupportId);
+  if (testSupport !== undefined) {
+    expectedIds.push(testSupportId);
+    if (
+      !isBoundaryShape(testSupport, "development") ||
+      !testSupport.roots.every(
+        (root) => root.startsWith(`${testRoot}/`) && !isPathInside(root, `${testRoot}/features`),
+      )
+    ) {
+      errors.push(`${entry.id}: ${testSupportId} must be a development boundary under ${testRoot} outside feature tests`);
+    }
+  }
+  return { errors, expectedIds };
 }
 
 function ignoredDirectoryInTrackedPath(path) {
@@ -278,13 +382,16 @@ function effectivePackageOutputsAreGoverned(configPath, config, packageRoot) {
 }
 
 /** Registry identity that the release workflow and npm readback rely on. */
-export function publishedManifestErrors(packagePath, manifest) {
+export function publishedManifestErrors(packagePath, manifest, released = true) {
   const errors = [];
   if (typeof manifest.version !== "string" || !PUBLISHED_VERSION.test(manifest.version)) {
     errors.push(`${packagePath}: package version must be a stable 0.x release`);
   }
-  if (Object.hasOwn(manifest, "private")) {
+  if (released && Object.hasOwn(manifest, "private")) {
     errors.push(`${packagePath}: published package must not declare private`);
+  }
+  if (!released && manifest.private !== true) {
+    errors.push(`${packagePath}: unreleased package must declare private: true`);
   }
   if (manifest.license !== "Apache-2.0") {
     errors.push(`${packagePath}: package license must be Apache-2.0`);
@@ -567,7 +674,6 @@ export async function validatePackageTopology({
   root,
   resolveOwner,
   listEffectiveOwners,
-  verifyAdmissionEvidence,
   loadMaterializationPlan = readFoundationMaterializationPlan,
   readTrackedPackagePaths = createGitTrackedPackagePathReader(root),
 }) {
@@ -586,36 +692,6 @@ export async function validatePackageTopology({
   if (packagePolicy.errors.length !== 0) {
     return packagePolicy.errors;
   }
-  for (const entry of packagePolicy.entries) {
-    const admission = packagePolicy.admissionsById.get(entry.id);
-    const admissionRecordDigest = packagePolicy.admissionRecordDigestsById.get(entry.id);
-    let request;
-    try {
-      request = packageAdmissionVerificationRequest(entry, admission, admissionRecordDigest);
-    } catch (error) {
-      errors.push(
-        `${entry.id}: admission verification request is invalid: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      continue;
-    }
-    if (verifyAdmissionEvidence === undefined) {
-      errors.push(`${entry.id}: package admission requires an executable evidence verifier`);
-      continue;
-    }
-    try {
-      const receipt = await verifyAdmissionEvidence({ root, entry, admission, request });
-      if (!admissionVerificationReceiptMatches(request, receipt)) {
-        errors.push(
-          `${entry.id}: executable evidence verifier returned an unbound or unsatisfied receipt`,
-        );
-      }
-    } catch (error) {
-      errors.push(
-        `${entry.id}: executable evidence verifier failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
-
   let sourcePolicy;
   try {
     sourcePolicy = parseYaml(await readFile(join(root, SOURCE_DEPENDENCIES_PATH), "utf8"));
@@ -640,34 +716,10 @@ export async function validatePackageTopology({
     const ownerPolicy = packageOwnerPolicy(entry, owner);
     if (ownerPolicy === undefined) {
       errors.push(
-        `${entry.id}: owner_document must be one effective accepted ADR bound to this exact package and its features`,
+        `${entry.id}: owner_document must be one effective accepted ADR bound to this exact package`,
       );
     } else {
-      featuresByEntryId.set(entry.id, new Set(ownerPolicy.features));
-    }
-    const ownerClassification = ownerPolicy?.semanticClassification;
-    const admissionClassification = packagePolicy.admissionsById.get(
-      entry.id,
-    )?.semantic_classification;
-    if (ownerClassification !== undefined && admissionClassification !== ownerClassification) {
-      errors.push(
-        `${entry.id}: admission semantic classification must equal the accepted owner ADR declaration`,
-      );
-    }
-    if (admissionClassification === "foundation-module-semantics") {
-      const decisionId = packagePolicy.admissionsById.get(entry.id)?.semantic_extraction_decision;
-      try {
-        const decision = await resolveOwner(decisionId);
-        if (!isEffectiveAcceptedDecision(decision, decisionId)) {
-          errors.push(
-            `${entry.id}: semantic extraction decision must resolve to one separate effective accepted ADR`,
-          );
-        }
-      } catch (error) {
-        errors.push(
-          `${entry.id}: semantic extraction decision could not be resolved: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
+      featuresByEntryId.set(entry.id, new Set(entry.features));
     }
   }
   try {
@@ -704,6 +756,16 @@ export async function validatePackageTopology({
     );
   }
 
+  let files;
+  let trackedPackagePaths;
+  try {
+    [files, trackedPackagePaths] = await Promise.all([
+      walkFiles(join(root, "packages")),
+      readTrackedPackagePaths(),
+    ]);
+  } catch (error) {
+    return [...errors, `packages: ${error instanceof Error ? error.message : String(error)}`];
+  }
   const expectedPackageBoundaryIds = new Set();
   for (const entry of packagePolicy.entries) {
     const ownedFeatures = featuresByEntryId.get(entry.id);
@@ -713,6 +775,28 @@ export async function validatePackageTopology({
     const features = [...ownedFeatures].sort(compareBinary);
     const runtimeRoot = `${entry.path}/src`;
     const testRoot = `${entry.path}/test`;
+    const requireGovernedRoots = () => {
+      if (
+        !Array.isArray(sourcePolicy.governedRoots) ||
+        !sourcePolicy.governedRoots.includes(runtimeRoot) ||
+        !sourcePolicy.governedRoots.includes(testRoot)
+      ) {
+        errors.push(`${entry.id}: ${runtimeRoot} and ${testRoot} must be explicit governed roots`);
+      }
+    };
+    if (entry.policy === "platform") {
+      const result = platformBoundaryErrors({
+        entry,
+        features,
+        packageFiles: files.map((path) => `packages/${path}`).filter((path) => isPathInside(path, entry.path)),
+        boundaries: sourcePolicy.boundaries,
+        entries: packagePolicy.entries,
+      });
+      errors.push(...result.errors);
+      for (const id of result.expectedIds) expectedPackageBoundaryIds.add(id);
+      requireGovernedRoots();
+      continue;
+    }
     const publicBoundaryId = `package.${entry.id}`;
     const featureBoundaryIds = features.map((feature) => `package.${entry.id}.feature.${feature}`);
     const publicBoundary = sourcePolicy.boundaries.find(
@@ -778,13 +862,7 @@ export async function validatePackageTopology({
         );
       }
     }
-    if (
-      !Array.isArray(sourcePolicy.governedRoots) ||
-      !sourcePolicy.governedRoots.includes(runtimeRoot) ||
-      !sourcePolicy.governedRoots.includes(testRoot)
-    ) {
-      errors.push(`${entry.id}: ${runtimeRoot} and ${testRoot} must be explicit governed roots`);
-    }
+    requireGovernedRoots();
   }
 
   for (const boundary of sourcePolicy.boundaries.filter(
@@ -819,16 +897,6 @@ export async function validatePackageTopology({
     }
   }
 
-  let files;
-  let trackedPackagePaths;
-  try {
-    [files, trackedPackagePaths] = await Promise.all([
-      walkFiles(join(root, "packages")),
-      readTrackedPackagePaths(),
-    ]);
-  } catch (error) {
-    return [...errors, `packages: ${error instanceof Error ? error.message : String(error)}`];
-  }
   for (const rawRecord of trackedPackagePaths) {
     const record = normalizeTrackedPackageRecord(rawRecord);
     const error = trackedPackageRecordError(record);
@@ -871,11 +939,14 @@ export async function validatePackageTopology({
       continue;
     }
 
+    const platform = entry.policy === "platform";
     let plannedEnvelope;
-    try {
-      plannedEnvelope = materializationEnvelope(await loadMaterializationPlan(root, entry), entry);
-    } catch (error) {
-      errors.push(`${packagePath}: ${error instanceof Error ? error.message : String(error)}`);
+    if (!platform) {
+      try {
+        plannedEnvelope = materializationEnvelope(await loadMaterializationPlan(root, entry), entry);
+      } catch (error) {
+        errors.push(`${packagePath}: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
 
     let manifest;
@@ -890,7 +961,7 @@ export async function validatePackageTopology({
     if (manifest.name !== entry.package_name) {
       errors.push(`${packagePath}: package name differs from catalog`);
     }
-    errors.push(...publishedManifestErrors(packagePath, manifest));
+    errors.push(...publishedManifestErrors(packagePath, manifest, entry.released));
     if (manifest.type !== "module") {
       errors.push(`${packagePath}: package must use ESM`);
     }
@@ -917,7 +988,12 @@ export async function validatePackageTopology({
     if (!exactStringArray(manifest.files, ["dist", "CHANGELOG.md"])) {
       errors.push(`${packagePath}: package files must contain only dist and CHANGELOG.md`);
     }
-    if (!(isOwnedArtifactPlanner(entry) ? hasOwnedPlannerExports(entry, manifest) : hasCanonicalPackageRootExports(manifest))) {
+    const validExports = platform
+      ? hasDistExports(manifest)
+      : isOwnedArtifactPlanner(entry)
+        ? hasOwnedPlannerExports(entry, manifest)
+        : hasCanonicalPackageRootExports(manifest);
+    if (!validExports) {
       errors.push(`${packagePath}: package exports must be explicit and target only dist/`);
     }
     if (manifest.agentTeamsArchitecture?.role !== entry.role) {
@@ -933,7 +1009,7 @@ export async function validatePackageTopology({
       .map((path) => path.slice(prefix.length));
     const declaredFeatures = featuresByEntryId.get(entry.id);
     const evidenceByFeature = new Map(
-      [...(declaredFeatures ?? [])].map((feature) => [
+      [...((platform ? undefined : declaredFeatures) ?? [])].map((feature) => [
         feature,
         {
           entrypoint: false,
@@ -944,9 +1020,18 @@ export async function validatePackageTopology({
     );
     const analysesByPath = new Map();
     const sourcePaths = new Set(packageCodeFiles.filter((path) => path.startsWith("src/")));
+    const featureFolders = new Set();
     for (const path of packageCodeFiles) {
       const isRuntimeSource = path.startsWith("src/");
-      if (
+      if (platform) {
+        if (!isAllowedPlatformPath(path)) {
+          errors.push(
+            `${packagePath}/${path}: code must be TypeScript in src, src/composition or src/features, or anything under test`,
+          );
+          continue;
+        }
+        if (!isRuntimeSource) continue;
+      } else if (
         (isRuntimeSource && !isAllowedSourcePath(path)) ||
         (!isRuntimeSource && !isAllowedTestPath(path))
       ) {
@@ -972,13 +1057,22 @@ export async function validatePackageTopology({
       const feature = featureMatch[1];
       if (!declaredFeatures.has(feature)) {
         errors.push(
-          `${packagePath}/${path}: feature ${feature} is not declared by the package owner ADR`,
+          `${packagePath}/${path}: feature ${feature} is not declared in the package policy catalog`,
         );
         continue;
       }
+      featureFolders.add(feature);
+      if (platform) continue;
       const evidence = evidenceByFeature.get(feature);
       if (isRuntimeSource && path === `src/features/${feature}/index.ts`) {
         evidence.entrypoint = true;
+      }
+    }
+    if (platform) {
+      for (const feature of declaredFeatures ?? []) {
+        if (!featureFolders.has(feature)) {
+          errors.push(`${packagePath}: catalog feature ${feature} has no folder src/features/${feature}`);
+        }
       }
     }
     for (const [feature, evidence] of evidenceByFeature) {
@@ -1046,7 +1140,9 @@ export async function validatePackageTopology({
           !hasOwnedNodeCompilerBase(entry, await readJson(join(root, "tsconfig.node-adapter.json"))))) {
         errors.push(`${packagePath}/tsconfig.json: Node ambient types require the exact owned Node adapter compiler base`);
       }
-      const feature = unsupportedTsconfigDependencyFeature(effective, nodeAdapter, isOwnedArtifactPlanner(entry));
+      const feature = platform
+        ? undefined
+        : unsupportedTsconfigDependencyFeature(effective, nodeAdapter, isOwnedArtifactPlanner(entry));
       if (feature !== undefined) {
         errors.push(
           `${packagePath}/tsconfig.json: ${feature} is prohibited until the shared source graph models it`,
@@ -1104,21 +1200,7 @@ export async function validatePackageTopology({
 
 async function runCli() {
   const root = fileURLToPath(new URL("../..", import.meta.url));
-  // A malformed package catalog is rejected before opening any online evidence
-  // port. Valid catalogs still require the unchanged authenticated verifier.
-  let policyErrors;
-  try {
-    policyErrors = (await loadPackagePolicy(root)).errors;
-  } catch (error) {
-    policyErrors = [`package policy: ${error instanceof Error ? error.message : String(error)}`];
-  }
-  if (policyErrors.length > 0) {
-    for (const error of policyErrors) console.error(`ERROR ${error}`);
-    process.exitCode = 1;
-    return;
-  }
-  const verifyAdmissionEvidence = await repositoryAdmissionVerifier(root, process.env.GITHUB_TOKEN);
-  const errors = await validatePackageTopology({ root, verifyAdmissionEvidence });
+  const errors = await validatePackageTopology({ root });
   if (errors.length === 0) {
     console.log("Package topology check passed.");
     return;

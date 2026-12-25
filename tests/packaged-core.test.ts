@@ -8,7 +8,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { qualifiedArchiveName } from "../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedArchiveName } from "../architecture/checks/plugin-qualification/qualification-profile.ts";
 import { runFile as runFiniteFile } from "./qualification/artifact/native-tools.ts";
 
 const runFile = promisify(execFile);

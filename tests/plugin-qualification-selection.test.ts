@@ -244,7 +244,7 @@ test("trusted-base source checks require exact control bytes and reject absence 
     for (const path of [
       "architecture/checks/plugin-qualification/selection.ts",
       "architecture/checks/plugin-qualification/select.ts",
-      "architecture/checks/admission-evidence/qualification-profile.ts",
+      "architecture/checks/plugin-qualification/qualification-profile.ts",
       "pnpm-workspace.yaml",
     ]) put(repository, path, "trusted fixture\n");
     const base = await save(repository, "trusted controls");
@@ -276,7 +276,7 @@ test("the actual CLI separates protected source from feature comparison and neve
       "architecture/checks/plugin-qualification/input-map.ts",
       "architecture/checks/plugin-qualification/selection.ts",
       "architecture/checks/plugin-qualification/select.ts",
-      "architecture/checks/admission-evidence/qualification-profile.ts",
+      "architecture/checks/plugin-qualification/qualification-profile.ts",
       "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
     ]) put(repository, path, readFileSync(new URL("../" + path, import.meta.url), "utf8"));
     put(repository, ".gitignore", "node_modules/\n");

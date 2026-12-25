@@ -6,6 +6,13 @@ export interface PackageCatalogEntry {
   readonly owner_document: string;
 }
 
+/** A catalog entry joined with its line of the repository package policy catalog. */
+export interface PackagePolicyEntry extends PackageCatalogEntry {
+  readonly policy: "library" | "platform";
+  readonly released: boolean;
+  readonly features: readonly string[];
+}
+
 /** Actual output of the legacy closed-catalog validator; unknown input is validated. */
 export function catalogPolicy(catalog: unknown, allowedRoles: ReadonlySet<string>): {
   readonly rootValid: boolean;

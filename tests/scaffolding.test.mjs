@@ -79,12 +79,6 @@ function validatePackageTopology(options) {
         })),
     listEffectiveOwners: options.listEffectiveOwners ?? acceptedOwners,
     readTrackedPackagePaths: options.readTrackedPackagePaths ?? noTrackedPackagePaths,
-    verifyAdmissionEvidence:
-      options.verifyAdmissionEvidence ??
-      (async ({ request }) => ({
-        ...request,
-        outcome: "satisfied",
-      })),
   });
 }
 
@@ -94,39 +88,9 @@ async function writeFixture(root, path, contents) {
   await writeFile(target, contents);
 }
 
-function packageAdmission(packageId = "module.example", extractionDecision = "ADR-0099") {
-  return {
-    schema_version: 4,
-    admission_basis: "public-spi",
-    package_id: packageId,
-    owner_repository: "agent-teams-ai/extension-foundation",
-    extraction_decision: extractionDecision,
-    neutrality_claim: "The capability contains no product-owned language or runtime authority.",
-    release_policy: "Exact SemVer with immutable packed-artifact evidence.",
-    semantic_classification: "ordinary-library",
-    semantic_extraction_decision: "not-applicable",
-    conformance_version: "1.0.0",
-    consumer_evidence: [
-      {
-        consumer_id: "consumer.alpha",
-        implementation_id: "implementation.alpha",
-        consumer_repository: "agent-teams-ai/consumer-alpha",
-        evidence_kind: "product-slice",
-        source_revision: "1111111111111111111111111111111111111111",
-        conformance_result: "passed",
-        evidence_reference: `docs/evidence/consumer-alpha.json#sha256=${"a".repeat(64)}`,
-      },
-      {
-        consumer_id: "consumer.beta",
-        implementation_id: "implementation.beta",
-        consumer_repository: "agent-teams-ai/consumer-beta",
-        evidence_kind: "independent-conformance",
-        source_revision: "2222222222222222222222222222222222222222",
-        conformance_result: "passed",
-        evidence_reference: `docs/evidence/consumer-beta.json#sha256=${"b".repeat(64)}`,
-      },
-    ],
-  };
+function policyCatalog(ids) {
+  return JSON.stringify({ version: 1, packages: Object.fromEntries(
+    ids.map((id) => [id, { policy: "library", released: true, features: ["example"] }])) });
 }
 
 async function createConsumer() {
@@ -145,11 +109,7 @@ async function createConsumer() {
   };
 
   await writeFixture(root, "architecture/package-catalog.json", `${JSON.stringify(catalog)}\n`);
-  await writeFixture(
-    root,
-    "architecture/package-admissions/module-dot-example.json",
-    `${JSON.stringify(packageAdmission())}\n`,
-  );
+  await writeFixture(root, "architecture/package-policy-catalog.json", `${policyCatalog(["module.example"])}\n`);
   await writeFixture(
     root,
     "architecture/foundation/scaffolding.yaml",
@@ -785,62 +745,6 @@ test("catalog validation fully revalidates identity after owner resolution", asy
   }
 });
 
-test("real plan publication and application reject admission semantic mutation after owner resolution", async (t) => {
-  for (const command of ["publishScaffoldPlan", "applyScaffoldPlan"]) {
-    await t.test(command, async () => {
-      const root = await createConsumer();
-      const planPath = "architecture/scaffolding-plans/module-dot-example.json";
-      try {
-        let plan;
-        if (command === "applyScaffoldPlan") {
-          plan = await planScaffoldFromFile({
-            consumerRoot: root,
-            intentPath: "architecture/scaffolding-intents/example.yaml",
-          });
-          await writeFixture(root, planPath, `${JSON.stringify(plan, null, 2)}\n`);
-        }
-        let policyReads = 0;
-        const loadPackagePolicy = async (policyRoot) => {
-          policyReads += 1;
-          if (policyReads === 2) {
-            const admissionPath = join(
-              root,
-              "architecture/package-admissions/module-dot-example.json",
-            );
-            const admission = JSON.parse(await readFile(admissionPath, "utf8"));
-            admission.semantic_classification = "foundation-module-semantics";
-            admission.semantic_extraction_decision = "ADR-0098";
-            await writeFile(admissionPath, `${JSON.stringify(admission)}\n`);
-          }
-          return requireValidPackagePolicy(policyRoot);
-        };
-        const commands = createScaffoldPlanCommands({ loadPackagePolicy });
-        const invocation =
-          command === "publishScaffoldPlan"
-            ? commands.publishScaffoldPlan({
-                root,
-                intentPath: "architecture/scaffolding-intents/example.yaml",
-                planPath,
-              })
-            : commands.applyScaffoldPlan({
-                root,
-                planPath,
-                expectedPlanDigest: plan.planDigest,
-              });
-
-        await assert.rejects(invocation, /semantic classification/u);
-        assert.equal(policyReads, 2);
-        assert.equal(await exists(join(root, "packages/example")), false);
-        if (command === "publishScaffoldPlan") {
-          assert.equal(await exists(join(root, planPath)), false);
-        }
-      } finally {
-        await rm(root, { recursive: true, force: true });
-      }
-    });
-  }
-});
-
 test("apply rejects a symbolic-link plan file", async () => {
   const root = await createConsumer();
   try {
@@ -992,11 +896,8 @@ test("scaffold rejects nested catalog roots before any operation", async () => {
       owner_document: "ADR-0099",
     });
     await writeFile(catalogPath, `${JSON.stringify(catalog)}\n`);
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-child.json",
-      `${JSON.stringify(packageAdmission("module.child"))}\n`,
-    );
+    await writeFixture(root, "architecture/package-policy-catalog.json",
+      `${policyCatalog(["module.example", "module.child"])}\n`);
     await assert.rejects(
       publishScaffoldPlan({
         root,

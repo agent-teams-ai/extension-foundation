@@ -1,11 +1,13 @@
 ---
 id: ADR-0028
 type: adr
-status: proposed
+status: accepted
 owner: architecture
 summary: Records the owner's direction to finish the plugin platform on fixture applications and end-to-end checks before connecting real applications.
 related:
   - ADR-0024
+approved_by: product-owner
+accepted_at: 2026-12-25
 ---
 
 # ADR-0028: Qualify The Plugin Platform On Fixtures Before Applications

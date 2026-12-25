@@ -14,9 +14,8 @@ import {
   hasCanonicalPackageRootExports,
   loadAllowedPackageRoles,
   loadPackagePolicy,
-  packageAdmissionPath,
   packageExportTargets,
-  packageOwnerFeatures,
+  packageOwnerPolicy,
   requireValidPackagePolicy,
 } from "../architecture/checks/package-policy.mjs";
 import { validatePackageTopology } from "../architecture/checks/package-topology.mjs";
@@ -25,10 +24,6 @@ import {
   ownerEvidenceFromDocsExecution,
 } from "../architecture/checks/package-policy/docs-owner-source.mjs";
 import { createAcceptedDecisionSource } from "../architecture/checks/package-policy/accepted-decision-source.mjs";
-import {
-  createAdmissionDirectoryEntriesSource,
-  createLoadPackagePolicy,
-} from "../architecture/checks/package-policy/repository-policy-source.mjs";
 
 const BASE_SHA = "0836f62a386e253b156271f0b8f7defc969f3580";
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -60,6 +55,12 @@ function entry(overrides = {}) {
   };
 }
 
+function policyCatalog(catalog) {
+  const ids = (catalog.packages ?? []).map((item) => item?.id).filter((id) => typeof id === "string");
+  return JSON.stringify({ version: 1, packages: Object.fromEntries(
+    ids.map((id) => [id, { policy: "library", released: true, features: ["example"] }])) });
+}
+
 async function policyFixture(catalog = { version: 1, packages: [entry()] }) {
   const root = await mkdtemp(join(tmpdir(), "extension-policy-characterization-"));
   await writeFixture(root, "architecture/package-catalog.json", `${JSON.stringify(catalog)}\n`);
@@ -71,41 +72,7 @@ async function policyFixture(catalog = { version: 1, packages: [entry()] }) {
     targetRoles: [foundation-component]
 `,
   );
-  for (const catalogEntry of catalog.packages ?? []) {
-    if (
-      !/^[a-z0-9][a-z0-9.-]*$/.test(catalogEntry?.id ?? "") ||
-      typeof catalogEntry.owner_document !== "string"
-    ) {
-      continue;
-    }
-    await writeFixture(
-      root,
-      packageAdmissionPath(catalogEntry),
-      `${JSON.stringify({
-        schema_version: 4,
-        admission_basis: "independent-deployment-or-isolation",
-        package_id: catalogEntry.id,
-        owner_repository: "agent-teams-ai/extension-foundation",
-        extraction_decision: catalogEntry.owner_document,
-        neutrality_claim: "Fixture neutrality claim.",
-        release_policy: "Fixture release policy.",
-        semantic_classification: "ordinary-library",
-        semantic_extraction_decision: "not-applicable",
-        conformance_version: "1.0.0",
-        consumer_evidence: [
-          {
-            consumer_id: "consumer.fixture",
-            implementation_id: "implementation.fixture",
-            consumer_repository: "agent-teams-ai/consumer-fixture",
-            evidence_kind: "product-slice",
-            source_revision: "1111111111111111111111111111111111111111",
-            conformance_result: "passed",
-            evidence_reference: `docs/evidence/fixture.json#sha256=${"a".repeat(64)}`,
-          },
-        ],
-      })}\n`,
-    );
-  }
+  await writeFixture(root, "architecture/package-policy-catalog.json", `${policyCatalog(catalog)}\n`);
   return root;
 }
 
@@ -160,50 +127,6 @@ test("duplicate package paths retain their exact diagnostics and order", async (
   }
 });
 
-test("admission diagnostics retain their position before catalog relationship diagnostics", async () => {
-  const root = await policyFixture({
-    version: 1,
-    packages: [entry(), entry({ id: "module.other", package_name: "@agent-teams/other" })],
-  });
-  try {
-    const admissionPath = join(root, packageAdmissionPath(entry()));
-    const admission = JSON.parse(await readFile(admissionPath, "utf8"));
-    admission.semantic_classification = "invalid";
-    await writeFile(admissionPath, `${JSON.stringify(admission)}\n`);
-    assert.deepEqual((await loadPackagePolicy(root)).errors, [
-      "module.example: admission.semantic_classification must identify ordinary-library or foundation-module-semantics",
-      "module.other: duplicate path packages/example",
-      "module.other: package path overlaps module.example",
-    ]);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("orphan admission diagnostics use deterministic binary filename order", async () => {
-  const loadEntries = createAdmissionDirectoryEntriesSource({
-    readDirectory: async () => [
-      { name: "zeta.json", isFile: () => true },
-      { name: "alpha.json", isFile: () => true },
-    ],
-  });
-  const loadPolicy = createLoadPackagePolicy({
-    loadCatalog: async () => ({ version: 1, packages: [] }),
-    loadAllowedRoles: async () => new Set(),
-    loadAdmissionDirectory: async () => ({
-      available: true,
-      entries: await loadEntries("unused"),
-      errors: [],
-      load: async () => assert.fail("an orphan admission must not be loaded"),
-    }),
-  });
-
-  assert.deepEqual((await loadPolicy("unused")).errors, [
-    "architecture/package-admissions/alpha.json: orphan admission evidence is not declared by architecture/package-catalog.json",
-    "architecture/package-admissions/zeta.json: orphan admission evidence is not declared by architecture/package-catalog.json",
-  ]);
-});
-
 test("policy filesystem sources are fresh and preserve JSON/YAML failures", async () => {
   const root = await policyFixture({ version: 1, packages: [] });
   try {
@@ -213,10 +136,12 @@ test("policy filesystem sources are fresh and preserve JSON/YAML failures", asyn
       "architecture/package-catalog.json",
       `${JSON.stringify({ version: 1, packages: [entry()] })}\n`,
     );
+    await writeFixture(root, "architecture/package-policy-catalog.json", `${policyCatalog({ packages: [entry()] })}\n`);
     assert.equal((await loadPackagePolicy(root)).entries.length, 1);
     await writeFixture(root, "architecture/package-catalog.json", "{");
     await assert.rejects(loadPackagePolicy(root), SyntaxError);
     await writeFixture(root, "architecture/package-catalog.json", '{"version":1,"packages":[]}\n');
+    await writeFixture(root, "architecture/package-policy-catalog.json", `${policyCatalog({ packages: [] })}\n`);
     await writeFixture(root, "architecture/foundation/scaffolding.yaml", "compositions: [\n");
     await assert.rejects(loadPackagePolicy(root), /Flow sequence/u);
   } finally {
@@ -288,7 +213,7 @@ test("pure value helpers retain exact export and ownership behavior", () => {
   ]);
   assert.equal(packageExportTargets({ import: 1 }), undefined);
   assert.deepEqual(
-    packageOwnerFeatures(entry(), {
+    packageOwnerPolicy(entry(), {
       id: "ADR-0099",
       type: "adr",
       status: "accepted",
@@ -300,11 +225,15 @@ test("pure value helpers retain exact export and ownership behavior", () => {
           packageName: "@agent-teams/example",
           packagePath: "packages/example",
           semanticClassification: "ordinary-library",
-          features: ["alpha"],
         },
       ],
     }),
-    ["alpha"],
+    {
+      packageId: "module.example",
+      packageName: "@agent-teams/example",
+      packagePath: "packages/example",
+      semanticClassification: "ordinary-library",
+    },
   );
 });
 
@@ -348,7 +277,7 @@ test("Docs envelopes, supersession, duplicates, and per-instance caching are cha
     catalog.resolve("ADR-0099"),
     catalog.listEffective(),
   ]);
-  assert.deepEqual(owner.packageOwnership[0].features, ["alpha", "zeta"]);
+  assert.equal(owner.packageOwnership[0].features, undefined);
   assert.deepEqual(
     effective.map((item) => item.id),
     ["ADR-0099", "ADR-0100", "ADR-0101"],
@@ -497,33 +426,8 @@ test(
     targetRoles: [foundation-component]
 `,
       );
-      await writeFixture(
-        root,
-        "architecture/package-admissions/module-dot-example.json",
-        `${JSON.stringify({
-          schema_version: 4,
-          admission_basis: "independent-deployment-or-isolation",
-          package_id: "module.example",
-          owner_repository: "agent-teams-ai/extension-foundation",
-          extraction_decision: "ADR-0099",
-          neutrality_claim: "Fixture neutrality claim.",
-          release_policy: "Fixture release policy.",
-          semantic_classification: "ordinary-library",
-          semantic_extraction_decision: "not-applicable",
-          conformance_version: "1.0.0",
-          consumer_evidence: [
-            {
-              consumer_id: "consumer.fixture",
-              implementation_id: "implementation.fixture",
-              consumer_repository: "agent-teams-ai/consumer-fixture",
-              evidence_kind: "product-slice",
-              source_revision: "1111111111111111111111111111111111111111",
-              conformance_result: "passed",
-              evidence_reference: `docs/evidence/fixture.json#sha256=${"a".repeat(64)}`,
-            },
-          ],
-        })}\n`,
-      );
+      await writeFixture(root, "architecture/package-policy-catalog.json",
+        `${policyCatalog({ packages: [entry()] })}\n`);
       for (const path of ["package-topology.mjs", "package-artifacts.mjs"]) {
         await assert.rejects(
           execFileAsync(process.execPath, [join(root, "architecture/checks", path)]),

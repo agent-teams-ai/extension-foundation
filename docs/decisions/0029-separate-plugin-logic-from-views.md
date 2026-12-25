@@ -1,12 +1,14 @@
 ---
 id: ADR-0029
 type: adr
-status: proposed
+status: accepted
 owner: architecture
 summary: Plugin logic is operations and declared state without a page or application; views and connectors are replaceable, and the logic also runs without the plugin system.
 related:
   - ADR-0024
   - ADR-0026
+approved_by: product-owner
+accepted_at: 2026-12-25
 ---
 
 # ADR-0029: Separate Plugin Logic From Views

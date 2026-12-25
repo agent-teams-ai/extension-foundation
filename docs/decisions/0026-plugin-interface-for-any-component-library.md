@@ -1,13 +1,15 @@
 ---
 id: ADR-0026
 type: adr
-status: proposed
+status: accepted
 owner: architecture
 summary: Plugins use abstract standard components inside their own layout, each application implements them, and one view works on web, desktop and phone.
 related:
   - ADR-0024
   - ADR-0029
   - OD-005
+approved_by: product-owner
+accepted_at: 2026-12-25
 ---
 
 # ADR-0026: Plugin Interface For Any Component Library

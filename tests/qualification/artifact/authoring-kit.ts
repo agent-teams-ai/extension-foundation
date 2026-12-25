@@ -9,7 +9,7 @@ import { installCatalogConsumer } from "../catalog/install-consumer.ts";
 import { adapterName, compile, contractName, pack, writeProject, type Pnpm } from "./author-project.ts";
 import { runFile, sha256 } from "./native-tools.ts";
 import { copyProjectKit, type ProjectKit } from "./project-packet.ts";
-import { qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedPackageVersion } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 import { authoringHostFile, authoringHostName, authoringKitFile, authoringKitFiles, authoringFixturePeers, authoringFoundationPeers, authoringKitProfile, authoringRegistryPeers,
   type AuthoringKitArchive, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
 
