@@ -3,6 +3,7 @@ import type { Json, Manifest, ManifestContribution, NeedUse } from "@extension-f
 import { createContext } from "@extension-foundation/core/run"
 import type { RunPorts } from "@extension-foundation/core/run"
 import { Cause as EffectCause, Exit } from "effect"
+import { mayCall, outerInputOf } from "../../domain/bound-use.ts"
 import type * as Port from "../ports/instance.ts"
 
 export interface InstanceSources {
@@ -19,6 +20,8 @@ interface Call {
   readonly uses: readonly NeedUse[]
   readonly cause: Port.Cause
   readonly signal: AbortSignal
+  /** A copy of the input of the operation this run serves, never what the plugin holds. */
+  readonly outer: unknown
   /** False once `run` has finished or the signal has fired: no call or write starts after that. */
   readonly live: () => boolean
 }
@@ -48,8 +51,13 @@ function toPlugin(failures: Port.Failures, error: unknown): CallError {
 async function callOut(call: Call, target: string, input: Json): Promise<Json> {
   const { sources, cause, signal } = call
   requireLive(call)
+  // What is checked is what is sent.
+  const sent = structuredClone(input)
+  if (!mayCall(call.uses, target, sent, call.outer)) {
+    throw new CallError("denied", "never", { reason: "not-bound", target })
+  }
   const deeper = { ...cause, depth: cause.depth + 1 }
-  const effect = sources.ports.call(sources.installation.key, target, structuredClone(input), deeper)
+  const effect = sources.ports.call(sources.installation.key, target, sent, deeper)
   const exit = await sources.run(effect, signal)
   if (Exit.isSuccess(exit)) {
     return structuredClone(exit.value)
@@ -200,10 +208,11 @@ function loader({ installation, files }: InstanceSources) {
   }
 }
 
-async function runIn(call: Omit<Call, "live">, entry: ManifestContribution, invocation: Port.Invocation, run: Handler) {
+async function runIn(call: Omit<Call, "live" | "outer">, entry: ManifestContribution, invocation: Port.Invocation, run: Handler) {
   const { sources, uses, signal } = call
   let ended = false
-  const live: Call = { ...call, live: () => !ended && !signal.aborted }
+  const outer = outerInputOf(entry.action, structuredClone(invocation.input))
+  const live: Call = { ...call, outer, live: () => !ended && !signal.aborted }
   try {
     const { ctx, close } = createContext({ uses, ports: contextPorts(live), signal })
     signal.addEventListener("abort", close, { once: true })

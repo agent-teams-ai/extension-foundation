@@ -190,6 +190,8 @@ plugin turns off exactly what depends on it and enabling it restores everything,
 scopes are closed at the end.
 
 Until step 6 the Host accepts only fixture plugins and requires an explicit test permission port.
+The link of an inner call to the object of the outer one (`on`) is checked from step 4; limits (`only`)
+are refused until step 6.
 The decision point stands before each call from the start, so step 6 does not change plugins.
 
 ### Work in other repositories

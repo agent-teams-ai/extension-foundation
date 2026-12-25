@@ -21,7 +21,7 @@ test("on compares the field of the call with the field of the outer input by val
   assert.ok(!call([bound], {}))
   assert.ok(!call([bound], null))
   assert.ok(!call([bound], { project: outer.projectId }, {}))
-  assert.ok(!call([bound], { project: outer.projectId }, undefined))
+  assert.ok(!call([bound], { project: outer.projectId }, null))
   assert.ok(!call([bound], { project: Number.NaN }, { projectId: Number.NaN }))
 })
 

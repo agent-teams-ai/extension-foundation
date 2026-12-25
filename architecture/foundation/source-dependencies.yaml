@@ -907,6 +907,7 @@ boundaries:
       - packages/host/src/features/plugin-instance/contracts/instance-factory.ts
       - packages/host/src/features/plugin-instance/composition/plugin-instance.contracts.ts
       - packages/host/src/features/plugin-instance/composition/plugin-instance.declaration.ts
+      - packages/host/src/features/plugin-instance/domain/bound-use.ts
       - packages/host/src/features/plugin-instance/composition/plugin-instance.module.ts
       - packages/host/src/features/plugin-instance/composition/plugin-instance.group.ts
     allow:
