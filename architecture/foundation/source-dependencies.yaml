@@ -37,7 +37,8 @@ governedRoots:
   - packages/artifact-planner/src
   - packages/artifact-planner/test
   - packages/artifact-planner/tooling
-  - fixtures/notes
+  - fixtures/notes/src
+  - fixtures/notes/e2e
 boundaries:
   - id: repository.fixture-notes
     dependencyMode: development
