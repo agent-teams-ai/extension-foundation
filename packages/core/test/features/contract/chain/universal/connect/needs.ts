@@ -1,4 +1,4 @@
-import { defineNeeds } from "../../../../../../src/index.ts"
+import { defineNeeds } from "../../../../../../src/features/contract/index.ts"
 import { projects } from "../../app.ts"
 import { notes } from "../notes-app/contract.ts"
 export const workspaceNeeds = defineNeeds(projects.history.on({ id: "subject" }))

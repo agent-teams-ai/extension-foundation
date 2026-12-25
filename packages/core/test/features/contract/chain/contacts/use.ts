@@ -1,5 +1,5 @@
 import { Type } from "typebox"
-import { defineNeeds, defineOperation, type Ctx } from "../../../../../src/index.ts"
+import { defineNeeds, defineOperation, type Ctx } from "../../../../../src/features/contract/index.ts"
 import { listContacts, readContact } from "./contract.ts"
 export const needs = defineNeeds(readContact, listContacts)
 export async function names(ctx: Ctx<{ needs: typeof needs }>) {

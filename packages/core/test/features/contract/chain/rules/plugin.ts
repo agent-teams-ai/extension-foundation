@@ -1,4 +1,4 @@
-import { definePlugin } from "../../../../../src/index.ts"
+import { definePlugin } from "../../../../../src/features/contract/index.ts"
 import { entryPanels, historyTab } from "../history/contract.ts"
 import { createTask } from "../projects/contract.ts"
 export default definePlugin({

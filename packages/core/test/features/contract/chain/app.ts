@@ -1,5 +1,5 @@
 import { Type } from "typebox"
-import { defineCapability, defineObject, listed } from "../../../../src/index.ts"
+import { defineCapability, defineObject, listed } from "../../../../src/features/contract/index.ts"
 const project = defineObject("acme/project")
 export const issues = { create: defineCapability("acme/issues.create", { input: Type.Object({ project: Type.String(), title: Type.String() }), output: Type.Object({ id: Type.String() }), effect: "send", object: project.from({ id: "project" }) }) }
 export const projects = {

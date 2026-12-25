@@ -1,5 +1,5 @@
 import { Type } from "typebox"
-import { defineCapability, defineEvent, defineObject, defineOperation, defineState, defineSettings, definePoint, secret, tab } from "../../../../../src/index.ts"
+import { defineCapability, defineEvent, defineObject, defineOperation, defineState, defineSettings, definePoint, secret, tab } from "../../../../../src/features/contract/index.ts"
 
 export const meeting = defineObject("acme/meeting")
 export const meetingEnded = defineEvent("acme/meeting-ended", {

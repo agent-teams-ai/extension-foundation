@@ -1,5 +1,5 @@
 import { Type } from "typebox"
-import { defineLogic, defineOperation, defineState } from "../../../../../../src/index.ts"
+import { defineLogic, defineOperation, defineState } from "../../../../../../src/features/contract/index.ts"
 export const Subject = Type.Object({ subject: Type.String() })
 export const Entry = Type.Object({ id: Type.String(), text: Type.String() })
 

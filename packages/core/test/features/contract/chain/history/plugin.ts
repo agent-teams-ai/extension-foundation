@@ -1,4 +1,4 @@
-import { definePlugin, schedule } from "../../../../../src/index.ts"
+import { definePlugin, schedule } from "../../../../../src/features/contract/index.ts"
 import { projectTabs } from "../projects/contract.ts"
 import { historyTab } from "./contract.ts"
 import { needs } from "./needs.ts"

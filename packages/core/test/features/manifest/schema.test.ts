@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs"
 import test from "node:test"
 import type { Static } from "typebox"
 import { Value } from "typebox/value"
-import { manifestSchema, schemaWords } from "../../../src/index.ts"
-import type { Manifest } from "../../../src/index.ts"
+import { manifestSchema, schemaWords } from "../../../src/features/manifest/index.ts"
+import type { Manifest } from "../../../src/features/manifest/index.ts"
 
 // The schema describes exactly the declared type.
 export const fromSchema = (value: Static<typeof manifestSchema>): Manifest => value

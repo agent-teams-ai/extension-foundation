@@ -1,4 +1,4 @@
-import type { Ctx, In } from "../../../../../../src/index.ts"
+import type { Ctx, In } from "../../../../../../src/features/contract/index.ts"
 import type { loadEntries } from "../logic/contract.ts"
 import type { notesNeeds } from "./needs.ts"
 export async function run(input: In<typeof loadEntries>, ctx: Ctx<{ needs: typeof notesNeeds }>) {

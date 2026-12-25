@@ -1,4 +1,4 @@
-import type { Ctx, Needs } from "../../../../../../src/index.ts"
+import type { Ctx, Needs } from "../../../../../../src/features/contract/index.ts"
 import { Action, Stack, Text } from "../../../ui-react.ts"
 import { hide, refresh, type Subject } from "../logic/contract.ts"
 type PageNeeds = Needs<typeof refresh | typeof hide>

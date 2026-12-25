@@ -1,4 +1,4 @@
-import type { Ctx, Emitted, SecretHeader } from "../../../../../src/index.ts"
+import type { Ctx, Emitted, SecretHeader } from "../../../../../src/features/contract/index.ts"
 import type { needs } from "./needs.ts"
 import { settings, summaryPage } from "./contract.ts"
 export async function run(event: Emitted<{ meetingId: string }>, ctx: Ctx<{ needs: typeof needs }>) {

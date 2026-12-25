@@ -1,6 +1,6 @@
 import { entryPanels, historyTab } from "../chain/history/contract.ts"
 import { createTask, projectTabs } from "../chain/projects/contract.ts"
-import { definePlugin } from "../../../../src/index.ts"
+import { definePlugin } from "../../../../src/features/contract/index.ts"
 import type { HistoryCtx } from "../chain/history/needs.ts"
 // @ts-expect-error the owner did not allow replacing this tab
 historyTab.replace("x", { view: () => import("../chain/rules/panel.ts") })
@@ -27,7 +27,7 @@ export function f(el: HTMLElement, ctx: HistoryCtx) {
   ctx.issues
 }
 
-import { defineNeeds, defineOperation, type Ctx } from "../../../../src/index.ts"
+import { defineNeeds, defineOperation, type Ctx } from "../../../../src/features/contract/index.ts"
 import { issues, projects } from "../chain/app.ts"
 import { Type } from "typebox"
 // @ts-expect-error the component needs projects.read, but uses is missing
@@ -62,7 +62,7 @@ export function v(ctx: HistoryCtx, job: Ctx<{}>) {
 // --- step 2 additions
 import { hide, loadEntries, refresh } from "../chain/universal/logic/contract.ts"
 import { contact, Contact } from "../chain/contacts/contract.ts"
-import { defineCapability, listed } from "../../../../src/index.ts"
+import { defineCapability, listed } from "../../../../src/features/contract/index.ts"
 // @ts-expect-error a handle without a name
 createTask.handle({ run: () => import("../chain/projects/create-task.ts") })
 // @ts-expect-error uses in the handler of an operation that already declares its own
@@ -89,7 +89,7 @@ defineCapability("a/b.returns", { input: Type.Object({}), output: Contact, effec
 defineCapability("a/b.rows", { input: Type.Object({}), output: listed(Contact), effect: "read", returns: contact.from({ id: "id", revision: "nope" }) })
 
 // --- ordinary settings next to secrets
-import { setting } from "../../../../src/index.ts"
+import { setting } from "../../../../src/features/contract/index.ts"
 import type { settings } from "../chain/settings.ts"
 export function s(ctx: Ctx<{ settings: typeof settings }>) {
   // @ts-expect-error a secret is not a string

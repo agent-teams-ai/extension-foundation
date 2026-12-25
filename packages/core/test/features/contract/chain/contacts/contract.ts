@@ -1,5 +1,5 @@
 import { Type } from "typebox"
-import { defineCapability, defineObject, listed } from "../../../../../src/index.ts"
+import { defineCapability, defineObject, listed } from "../../../../../src/features/contract/index.ts"
 export const Contact = Type.Object({ id: Type.String(), revision: Type.String(), name: Type.String() })
 
 export const contact = defineObject("acme/contact")

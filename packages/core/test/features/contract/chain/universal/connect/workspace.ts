@@ -1,4 +1,4 @@
-import type { Ctx, In } from "../../../../../../src/index.ts"
+import type { Ctx, In } from "../../../../../../src/features/contract/index.ts"
 import type { loadEntries } from "../logic/contract.ts"
 import type { workspaceNeeds } from "./needs.ts"
 // connect/workspace.ts: how Workspace answers the request

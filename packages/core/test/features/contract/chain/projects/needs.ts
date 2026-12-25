@@ -1,4 +1,4 @@
-import { defineNeeds, type Ctx } from "../../../../../src/index.ts"
+import { defineNeeds, type Ctx } from "../../../../../src/features/contract/index.ts"
 import { projects } from "../app.ts"
 import { createTask, projectTabs } from "./contract.ts"
 export const needs = defineNeeds(projects.read)

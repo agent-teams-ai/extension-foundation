@@ -1,4 +1,4 @@
-import { definePlugin } from "../../../../../src/index.ts"
+import { definePlugin } from "../../../../../src/features/contract/index.ts"
 import { createTask, overviewTab, projectTabs } from "./contract.ts"
 import { needs } from "./needs.ts"
 export default definePlugin({

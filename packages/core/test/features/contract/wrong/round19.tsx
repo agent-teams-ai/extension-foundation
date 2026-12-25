@@ -1,5 +1,5 @@
 import { Type } from "typebox"
-import { commands, defineNeeds, defineOperation, defineState, type Ctx, type Host } from "../../../../src/index.ts"
+import { commands, defineNeeds, defineOperation, defineState, type Ctx, type Host } from "../../../../src/features/contract/index.ts"
 import { Action, Place } from "../ui-react.ts"
 import { entryPanels } from "../chain/history/contract.ts"
 import { createIssues, meetingEnded, openTask, repository, tasks } from "../chain/meetings/contract.ts"

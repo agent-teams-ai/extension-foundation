@@ -1,4 +1,4 @@
-import { commands, definePlugin, type Host } from "../../../../../src/index.ts"
+import { commands, definePlugin, type Host } from "../../../../../src/features/contract/index.ts"
 import { createIssues, meetingEnded } from "./contract.ts"
 import { needs } from "./needs.ts"
 export default definePlugin({

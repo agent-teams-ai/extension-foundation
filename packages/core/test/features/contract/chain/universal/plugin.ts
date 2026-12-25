@@ -1,4 +1,4 @@
-import { defineNeeds, definePlugin } from "../../../../../src/index.ts"
+import { defineNeeds, definePlugin } from "../../../../../src/features/contract/index.ts"
 import { projectTabs } from "../projects/contract.ts"
 import { notesPage } from "./notes-app/contract.ts"
 import { handlers, hide, history, loadEntries, refresh } from "./logic/index.ts"

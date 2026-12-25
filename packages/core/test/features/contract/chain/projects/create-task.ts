@@ -1,4 +1,4 @@
-import type { In, Out } from "../../../../../src/index.ts"
+import type { In, Out } from "../../../../../src/features/contract/index.ts"
 import type { createTask } from "./contract.ts"
 import type { TaskCtx } from "./needs.ts"
 export async function run(input: In<typeof createTask>, ctx: TaskCtx): Promise<Out<typeof createTask>> {

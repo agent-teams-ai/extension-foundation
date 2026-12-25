@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict"
 import test from "node:test"
-import { canonicalJson } from "../../../src/index.ts"
+import { canonicalJson } from "../../../src/features/manifest/index.ts"
 
 const refused = (value: unknown): void => {
   assert.throws(() => Reflect.apply(canonicalJson, undefined, [value]), TypeError)

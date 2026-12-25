@@ -1,4 +1,4 @@
-import { defineNeeds, type Ctx } from "../../../../../src/index.ts"
+import { defineNeeds, type Ctx } from "../../../../../src/features/contract/index.ts"
 import { Action } from "../../ui-react.ts"
 import { createIssues, summaryPage } from "./contract.ts"
 export const viewNeeds = defineNeeds(createIssues)

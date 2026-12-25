@@ -1,3 +1,3 @@
-import type { In, Verdict } from "../../../../../src/index.ts"
+import type { In, Verdict } from "../../../../../src/features/contract/index.ts"
 import type { createTask } from "../projects/contract.ts"
 export async function run(input: In<typeof createTask>): Promise<Verdict> { return input.title.length > 3 ? true : { refuse: "The title is too short" } }
