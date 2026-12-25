@@ -21,7 +21,7 @@ export async function qualifyBrowser(root: string, consumer: string, portable: P
       'const api = await import("@extension-foundation/artifact-planner");',
       'Object.defineProperty(WebAssembly, "compile", { configurable: true, writable: true, value: savedCompile });',
       'globalThis.fetch = savedFetch;',
-      'if (JSON.stringify(Object.keys(api).sort()) !== JSON.stringify(["artifactPlannerPolicy", "createArtifactPlanner", "readReleaseManifest"])) throw new Error("unexpected-root-export");',
+      'if (JSON.stringify(Object.keys(api).sort()) !== JSON.stringify(["affectedChain", "artifactPlannerPolicy", "createArtifactPlanner", "readReleaseManifest", "releaseFrom", "releaseManifest"])) throw new Error("unexpected-root-export");',
       'import { ' + invoke + ' } from ' + JSON.stringify(join(root, "ts", entry + ".ts")) + ';',
       'await ' + invoke + '(api);',
       "",
