@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "id": "bob/history",
+  "version": "1.0.0",
+  "title": "History",
+  "builtWith": "0.2.0",
+  "contributes": [
+    {
+      "id": "bob/history/refresh",
+      "action": "add",
+      "target": "host/schedule",
+      "fields": {
+        "every": "1h"
+      },
+      "uses": [],
+      "file": "logic/refresh.js"
+    },
+    {
+      "id": "bob/history/tab",
+      "action": "add",
+      "target": "acme/projects/tabs",
+      "fields": {
+        "title": "History"
+      },
+      "uses": [
+        {
+          "id": "acme/projects.read"
+        },
+        {
+          "id": "acme/projects/create-task"
+        }
+      ],
+      "views": [
+        {
+          "web": "views/tab.1.web.js",
+          "shared": "views/tab.1.shared.js",
+          "styles": "shared",
+          "react": "^19.0.0",
+          "html": false
+        }
+      ]
+    }
+  ],
+  "needs": [
+    {
+      "id": "acme/projects.read",
+      "contract": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "id": "acme/projects/create-task",
+      "contract": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "opens": {
+    "places": [
+      {
+        "id": "bob/history/entry-panels",
+        "kind": "menu-action",
+        "input": {
+          "type": "object",
+          "required": [
+            "entryId"
+          ],
+          "properties": {
+            "entryId": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "items": [
+      {
+        "id": "bob/history/tab",
+        "place": "acme/projects/tabs",
+        "allow": [
+          "change"
+        ]
+      }
+    ],
+    "operations": [],
+    "events": []
+  },
+  "requires": [
+    {
+      "plugin": "acme/projects",
+      "range": ">=1.0.0",
+      "contributions": [
+        "bob/history/tab"
+      ],
+      "optional": false
+    }
+  ],
+  "state": [
+    {
+      "id": "bob/history/refreshed",
+      "value": {
+        "type": "string"
+      },
+      "initial": "",
+      "keep": "always",
+      "for": "person",
+      "allow": []
+    }
+  ],
+  "settings": [],
+  "environment": [],
+  "files": [
+    {
+      "path": "logic/refresh.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "logic"
+    },
+    {
+      "path": "views/tab.1.shared.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "view"
+    },
+    {
+      "path": "views/tab.1.web.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "view"
+    }
+  ]
+}

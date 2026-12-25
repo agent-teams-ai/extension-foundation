@@ -1,0 +1,141 @@
+{
+  "format": 1,
+  "id": "carol/rules",
+  "version": "1.0.0",
+  "title": "Rules",
+  "builtWith": "0.2.0",
+  "contributes": [
+    {
+      "id": "carol/rules/count",
+      "action": "observe",
+      "target": "acme/projects/create-task",
+      "fields": {},
+      "uses": [],
+      "file": "logic/count.js"
+    },
+    {
+      "id": "carol/rules/local",
+      "action": "replace",
+      "target": "acme/projects/create-task",
+      "fields": {},
+      "uses": [],
+      "file": "logic/local.js"
+    },
+    {
+      "id": "carol/rules/prefix",
+      "action": "wrap",
+      "target": "acme/projects/create-task",
+      "fields": {},
+      "uses": [],
+      "file": "logic/prefix.js"
+    },
+    {
+      "id": "carol/rules/risk",
+      "action": "add",
+      "target": "bob/history/entry-panels",
+      "fields": {
+        "title": "Risk"
+      },
+      "uses": [],
+      "views": [
+        {
+          "web": "views/risk.1.web.js",
+          "styles": "shared",
+          "html": false
+        }
+      ]
+    },
+    {
+      "id": "carol/rules/shorter",
+      "action": "change",
+      "target": "bob/history/tab",
+      "fields": {
+        "title": "Log"
+      },
+      "uses": []
+    },
+    {
+      "id": "carol/rules/title",
+      "action": "check",
+      "target": "acme/projects/create-task",
+      "fields": {},
+      "uses": [],
+      "file": "logic/title.js"
+    }
+  ],
+  "needs": [],
+  "opens": {
+    "places": [],
+    "items": [],
+    "operations": [],
+    "events": []
+  },
+  "requires": [
+    {
+      "plugin": "acme/projects",
+      "range": ">=1.0.0",
+      "contributions": [
+        "carol/rules/count",
+        "carol/rules/local",
+        "carol/rules/prefix",
+        "carol/rules/title"
+      ],
+      "optional": false
+    },
+    {
+      "plugin": "bob/history",
+      "range": ">=1.0.0",
+      "contributions": [
+        "carol/rules/risk",
+        "carol/rules/shorter"
+      ],
+      "optional": false
+    }
+  ],
+  "state": [
+    {
+      "id": "carol/rules/last-task",
+      "value": {
+        "type": "string"
+      },
+      "initial": "",
+      "keep": "always",
+      "for": "person",
+      "allow": []
+    }
+  ],
+  "settings": [],
+  "environment": [],
+  "files": [
+    {
+      "path": "logic/count.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "logic"
+    },
+    {
+      "path": "logic/local.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "logic"
+    },
+    {
+      "path": "logic/prefix.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "logic"
+    },
+    {
+      "path": "logic/title.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "logic"
+    },
+    {
+      "path": "views/risk.1.web.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "view"
+    }
+  ]
+}
