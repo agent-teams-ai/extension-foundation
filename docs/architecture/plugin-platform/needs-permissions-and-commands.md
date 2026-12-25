@@ -200,7 +200,7 @@ A command for the palette or a chat names an operation. If its input is not know
 object, the application asks for it with a form made from the schema:
 
 ```ts
-commands.add("tasks", { title: "Create tasks", run: createIssues, suggestKey: "mod+shift+t" })
+commands.add("tasks-command", { title: "Create tasks", run: createIssues, suggestKey: "mod+shift+t" })
 ```
 
 `run` is itself the declared need, so a command has no `uses`. The manifest and the permission page
