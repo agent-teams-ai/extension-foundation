@@ -1,8 +1,6 @@
 import type { PackageCatalogEntry, PackagePolicyEntry } from "./package-policy/catalog-policy.mjs";
 export type { PackageCatalogEntry, PackagePolicyEntry } from "./package-policy/catalog-policy.mjs";
 
-export const CONFORMANCE_VERSION: RegExp;
-
 /** Typed boundary for the existing repository-owned JavaScript policy loader. */
 export interface PackagePolicy {
   readonly allowedRoles: ReadonlySet<string>;

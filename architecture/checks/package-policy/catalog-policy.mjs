@@ -20,9 +20,6 @@ export const PACKAGE_ID = /^[a-z0-9][a-z0-9.-]*$/;
 export const PACKAGE_PATH = /^packages\/[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/;
 export const PACKAGE_NAME = /^@(agent-teams|extension-foundation)\/[a-z0-9][a-z0-9._-]*$/;
 export const FEATURE_NAME = /^[a-z0-9][a-z0-9-]*$/;
-/** Exact SemVer used by qualification evidence records. */
-export const CONFORMANCE_VERSION =
-  /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$(?![\s\S])/;
 export const OWNER_DOCUMENT = /^ADR-[0-9]{4}$/;
 
 export function isRecord(value) {

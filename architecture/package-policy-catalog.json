@@ -2,7 +2,7 @@
   "version": 1,
   "packages": {
     "extension.core": {
-      "policy": "library",
+      "policy": "platform",
       "released": true,
       "features": [
         "contributions"
