@@ -269,7 +269,12 @@ refuses every publication until it is gone.
 - A rebuild that differs from the tested archives, or a release asset that does
   not match its `release.json`, stops the release before any registry write. A
   version already on npm with other bytes is an unreleased change: the automatic
-  run publishes nothing and a manual run fails.
+  run publishes nothing and a manual run fails. One case differs: when the
+  GitHub Release of that version was recorded for another commit and every
+  version is already published and `latest`, any run, manual included, succeeds
+  with "nothing to release".
+- A packed package whose peer is an exact version, or whose `react` peer is not
+  `>=19.0.0 <20`, stops packing and publication.
 - A later attempt of the same run cannot upload an absent version. A fresh
   dispatch does not authorize replay of an uncertain upload.
 - If `main` moves during a release, the publisher stops further registry writes.

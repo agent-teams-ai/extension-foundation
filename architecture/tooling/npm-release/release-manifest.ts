@@ -69,12 +69,27 @@ async function packedManifest(directory: string, file: string): Promise<Record<s
   return record(JSON.parse(unpacked.stdout), `${file} manifest`);
 }
 
+/** Ranges a released package must use for these peers, when it declares them. */
+const requiredPeerRanges = new Map([["react", ">=19.0.0 <20"]]);
+const exactVersion = /^[\s=v]*\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?\s*$/u;
+
+/** An exact or narrower peer would force applications onto one version of their own library. */
+function checkPeers(packed: Record<string, unknown>, file: string): void {
+  for (const [peer, range] of Object.entries(record(packed["peerDependencies"] ?? {}, `${file} peerDependencies`))) {
+    const required = requiredPeerRanges.get(peer);
+    if (typeof range !== "string" || exactVersion.test(range) || (required !== undefined && range !== required)) {
+      fail(`${file} must not publish the peer ${peer}@${String(range)}${required === undefined ? "" : `, expected ${required}`}`);
+    }
+  }
+}
+
 function checkIdentity(packed: Record<string, unknown>, selected: ReleasedPackage, version: string, file: string): void {
   const repository = record(packed["repository"], `${file} repository`);
   if (packed["name"] !== selected.name || packed["version"] !== version || Object.hasOwn(packed, "private")
       || repository["url"] !== `git+https://github.com/${qualificationRepository}.git` || repository["directory"] !== selected.packageRoot) {
     fail(`${file} does not carry the source package identity ${selected.name}@${version}`);
   }
+  checkPeers(packed, file);
   for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
     for (const [dependency, range] of Object.entries(record(packed[field] ?? {}, `${file} ${field}`))) {
       if (typeof range !== "string" || range.startsWith("workspace:") || range.startsWith("catalog:")) {
