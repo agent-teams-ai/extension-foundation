@@ -237,6 +237,24 @@ test("own state needs no uses, another state is read only if declared and never 
   })
 })
 
+test("a use bound with `on` opens no key of a foreign state; `every` and no `on` do", async () => {
+  const run = async (_input: Json, ctx: Ctx) => codeOf(ctx.state(foreign, { project: "p2" }).read())
+  const readWith = async (...uses: NeedUse[]) => {
+    const memory = memoryStates()
+    const instance = await instanceOf({
+      contributes: [contribution({ uses })],
+      ports: { states: memory.states },
+      run,
+    })
+    const answer = await instance.invoke(id, { input: { project: "p1" } }, why, signal())
+    return [answer, memory.refs.length]
+  }
+  const bound = { id: foreign.id, on: { project: "project" } }
+  assert.deepEqual(await readWith(bound), ["unavailable", 0])
+  assert.deepEqual(await readWith({ id: foreign.id, on: "every" }), ["returned", 1])
+  assert.deepEqual(await readWith(bound, { id: foreign.id }), ["returned", 1])
+})
+
 test("update retries a changed revision at most 16 times", async () => {
   const update = async (_input: Json, ctx: Ctx) => ctx.state(own).update((value) => Number(value) + 1)
   const busy = memoryStates(3)

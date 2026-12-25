@@ -1,0 +1,53 @@
+{
+  "explainOperation": {
+    "complete": true,
+    "items": [
+      { "from": "operation:acme/projects/create-task", "to": "capability:acme/issues.create", "kind": "uses" },
+      { "from": "plugin:acme/projects", "to": "operation:acme/projects/create-task", "kind": "handle", "contribution": "acme/projects/main", "chosen": true },
+      { "from": "plugin:acme/projects", "to": "operation:acme/projects/create-task", "kind": "opens" },
+      { "from": "plugin:bob/history", "to": "operation:acme/projects/create-task", "kind": "uses", "contribution": "bob/history/tab" },
+      { "from": "plugin:carol/rules", "to": "operation:acme/projects/create-task", "kind": "check", "contribution": "carol/rules/title" },
+      { "from": "plugin:carol/rules", "to": "operation:acme/projects/create-task", "kind": "observe", "contribution": "carol/rules/count" },
+      { "from": "plugin:carol/rules", "to": "operation:acme/projects/create-task", "kind": "replace", "contribution": "carol/rules/local", "chosen": true },
+      { "from": "plugin:carol/rules", "to": "operation:acme/projects/create-task", "kind": "wrap", "contribution": "carol/rules/prefix" }
+    ]
+  },
+  "explainHistory": {
+    "complete": true,
+    "items": [
+      { "from": "plugin:bob/history", "to": "capability:acme/projects.read", "kind": "uses", "contribution": "bob/history/tab" },
+      { "from": "plugin:bob/history", "to": "operation:acme/projects/create-task", "kind": "uses", "contribution": "bob/history/tab" },
+      { "from": "plugin:bob/history", "to": "place:acme/projects/tabs", "kind": "add", "contribution": "bob/history/tab" },
+      { "from": "plugin:bob/history", "to": "place:bob/history/entry-panels", "kind": "opens" },
+      { "from": "plugin:bob/history", "to": "place:host/schedule", "kind": "add", "contribution": "bob/history/refresh" },
+      { "from": "plugin:bob/history", "to": "plugin:acme/projects", "kind": "requires" },
+      { "from": "plugin:bob/history", "to": "state:bob/history/refreshed", "kind": "opens" },
+      { "from": "plugin:carol/rules", "to": "plugin:bob/history", "kind": "requires" }
+    ]
+  },
+  "impactProjects": {
+    "complete": true,
+    "items": [
+      { "plugin": "bob/history", "because": "acme/projects" },
+      { "plugin": "carol/rules", "because": "acme/projects" }
+    ]
+  },
+  "pathToProjects": {
+    "complete": true,
+    "items": [{ "from": "plugin:carol/rules", "to": "plugin:acme/projects", "kind": "requires" }]
+  },
+  "pathToIssues": {
+    "complete": true,
+    "items": [
+      { "from": "plugin:carol/rules", "to": "operation:acme/projects/create-task", "kind": "check", "contribution": "carol/rules/title" },
+      { "from": "operation:acme/projects/create-task", "to": "capability:acme/issues.create", "kind": "uses" }
+    ]
+  },
+  "reachProjects": { "complete": true, "items": ["capability:acme/issues.create", "capability:acme/projects.read"] },
+  "reachHistory": {
+    "complete": true,
+    "items": ["capability:acme/issues.create", "capability:acme/projects.read", "operation:acme/projects/create-task"]
+  },
+  "reachRules": { "complete": true, "items": [] },
+  "cycles": { "complete": true, "items": [] }
+}
