@@ -329,6 +329,9 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.4
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       react:
         specifier: 'catalog:'
         version: 19.3.1

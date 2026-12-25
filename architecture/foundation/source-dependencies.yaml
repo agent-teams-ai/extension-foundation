@@ -705,18 +705,23 @@ boundaries:
     dependencyMode: runtime
     roots:
       - packages/core/src/index.ts
+      - packages/core/src/run.ts
     entrypoints:
       - packages/core/src/index.ts
+      - packages/core/src/run.ts
     allow:
       boundaries:
         - package.extension.core.feature.contributions
         - package.extension.core.feature.contract
         - package.extension.core.feature.manifest
+        - package.extension.core.feature.errors
+        - package.extension.core.feature.run
       packages: []
       builtins: []
       runtimeReferences: []
     packageExports:
       - .
+      - ./run
   - id: package.extension.core.feature.contributions
     dependencyMode: runtime
     roots:
@@ -754,6 +759,32 @@ boundaries:
         - typebox
       builtins: []
       runtimeReferences: []
+  - id: package.extension.core.feature.run
+    dependencyMode: runtime
+    roots:
+      - packages/core/src/features/run
+    entrypoints:
+      - packages/core/src/features/run/index.ts
+    allow:
+      boundaries:
+        - package.extension.core.feature.contract
+        - package.extension.core.feature.errors
+        - package.extension.core.feature.manifest
+      packages: []
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.core.feature.errors
+    dependencyMode: runtime
+    roots:
+      - packages/core/src/features/errors
+    entrypoints:
+      - packages/core/src/features/errors/index.ts
+    allow:
+      boundaries:
+        - package.extension.core.feature.manifest
+      packages: []
+      builtins: []
+      runtimeReferences: []
   - id: package.extension.core.feature.manifest
     dependencyMode: runtime
     roots:
@@ -774,6 +805,8 @@ boundaries:
     allow:
       boundaries:
         - package.extension.core.feature.contract
+        - package.extension.core.feature.manifest
+        - package.extension.core.feature.run
       packages:
         - typebox
         - react
@@ -795,6 +828,25 @@ boundaries:
         - node:assert/strict
         - node:test
         - node:fs
+      runtimeReferences: []
+  - id: package.extension.core.feature.run.test
+    dependencyMode: development
+    roots:
+      - packages/core/test/features/run
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.core.feature.run
+        - package.extension.core.feature.contract
+        - package.extension.core.feature.errors
+        - package.extension.core.feature.manifest
+      packages:
+        - typebox
+        - esbuild
+      builtins:
+        - node:assert/strict
+        - node:test
+        - node:url
       runtimeReferences: []
   - id: package.extension.core.test-support
     dependencyMode: development
