@@ -21,3 +21,4 @@ export type {
   MatchedPointContribution,
   ContributionAtBinding,
 } from "./features/contributions/index.ts";
+export * from "./features/contract/index.ts";
