@@ -28,8 +28,8 @@ const ordered = (reverse: boolean) => {
     operation.handle("main", { run: load }),
   ]
   const plugin = definePlugin({ id: "a/b", contributes: reverse ? contributes.toReversed() : contributes })
-  const definitions = [place, operation, state]
-  return inputFor(plugin, reverse ? definitions.toReversed() : definitions)
+  const exports = [["place", place], ["operation", operation], ["state", state]] as const
+  return inputFor(plugin, [], { definitions: reverse ? exports.toReversed() : exports })
 }
 
 test("reordered object fields, needs, definitions and contributions give the same manifest", () => {

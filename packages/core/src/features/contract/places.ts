@@ -39,6 +39,9 @@ export interface PointOptions { readonly renamedFrom?: readonly PointId[] }
 export function definePoint<I extends TSchema, const A extends At>(id: PointId, o: PointOptions & { kind: SpotKind; input: I; at: readonly A[] }): Place<Static<I>, { at: A }>
 export function definePoint<F, I extends TSchema>(id: PointId, o: PointOptions & { kind: Kind<F> & { readonly spot?: never }; input: I; at?: never }): Place<Static<I>, F>
 export function definePoint(id: PointId, { kind, input, at, renamedFrom }: PointOptions & { kind: Kind<unknown>; input: TSchema; at?: readonly At[] }): unknown {
+  if (at !== undefined && (at.length === 0 || new Set(at).size !== at.length)) {
+    throw new TypeError(`point "${id}": at lists at least one way, each once`)
+  }
   const source: object = {
     kind: "place", id, place: kind.name, input, link: link(id),
     ...(at === undefined ? {} : { at: frozenCopy(at) }),
@@ -56,7 +59,7 @@ export function definePoint(id: PointId, { kind, input, at, renamedFrom }: Point
 }
 export const defineItem: <I, F, const A extends ItemAllow>(p: Place<I, F>, id: `${string}/${string}/${string}`, o: { allow: readonly A[]; renamedFrom?: readonly `${string}/${string}/${string}`[] }) => Item<I, F, A> = (place, id, { allow, renamedFrom }) => {
   const source: object = {
-    kind: "item", id, on: idOf(place), allow: Object.freeze([...allow]), link: link(id),
+    kind: "item", id, on: idOf(place), of: place, allow: Object.freeze([...allow]), link: link(id),
     ...(renamedFrom === undefined ? {} : { renamedFrom: frozenCopy(renamedFrom) }),
     change: (name: string, fields: Options) => contribution({ action: "change", target: id, name, fields, refs: [source] }),
     replace: (name: string, { uses, view }: Options) => contribution({ action: "replace", target: id, name, uses: usesOf(uses), refs: [source], view }),

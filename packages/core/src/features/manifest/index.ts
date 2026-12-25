@@ -1,4 +1,5 @@
 export { canonicalJson } from "./canonical-json.ts";
+export { isExportName } from "./export-name.ts";
 export { manifestSchema } from "./schema.ts";
 export { schemaWords } from "./schema-words.ts";
 export type {

@@ -55,6 +55,7 @@
     "places": [
       {
         "id": "bob/history/entry-panels",
+        "exportName": "entryPanels",
         "kind": "menu-action",
         "input": {
           "type": "object",
@@ -72,7 +73,20 @@
     "items": [
       {
         "id": "bob/history/tab",
+        "exportName": "historyTab",
         "place": "acme/projects/tabs",
+        "kind": "tab",
+        "input": {
+          "type": "object",
+          "required": [
+            "projectId"
+          ],
+          "properties": {
+            "projectId": {
+              "type": "string"
+            }
+          }
+        },
         "allow": [
           "change"
         ]

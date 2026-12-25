@@ -37,7 +37,7 @@ const built = (plugin: Plugin): Pick<DescribeInput, "fileOf" | "viewOf"> => {
   return { fileOf: (load) => files.get(load), viewOf: (load) => views.get(load) }
 }
 
-const inputFor = (plugin: Plugin, definitions: readonly unknown[], extra: Partial<DescribeInput> = {}): DescribeInput => ({
+const inputFor = (plugin: Plugin, definitions: DescribeInput["definitions"], extra: Partial<DescribeInput> = {}): DescribeInput => ({
   plugin, definitions,
   identity: { version: "1.0.0", title: "Test", builtWith: "0.2.0" },
   ...built(plugin),
@@ -53,9 +53,9 @@ const textOf = (manifest: Manifest): string => {
 
 const contract = (plugin: string) => ({ plugin, version: "1.0.0" })
 const chain = [
-  { name: "projects", title: "Projects", plugin: projectsPlugin, definitions: Object.values(projects), installed: [] },
-  { name: "history", title: "History", plugin: historyPlugin, definitions: Object.values(history), installed: [contract("acme/projects")] },
-  { name: "rules", title: "Rules", plugin: rulesPlugin, definitions: Object.values(rulesState), installed: [contract("acme/projects"), contract("bob/history")] },
+  { name: "projects", title: "Projects", plugin: projectsPlugin, definitions: Object.entries(projects), installed: [] },
+  { name: "history", title: "History", plugin: historyPlugin, definitions: Object.entries(history), installed: [contract("acme/projects")] },
+  { name: "rules", title: "Rules", plugin: rulesPlugin, definitions: Object.entries(rulesState), installed: [contract("acme/projects"), contract("bob/history")] },
 ]
 
 test("the chain plugins give the reference manifests byte for byte", () => {

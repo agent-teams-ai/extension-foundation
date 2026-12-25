@@ -35,7 +35,7 @@ export type Extra = Partial<Omit<DescribeInput, "plugin">>
 export const inputFor = (plugin: Plugin, definitions: readonly unknown[], extra: Extra = {}): DescribeInput => {
   const { files, views } = loaders(plugin)
   return {
-    plugin, definitions,
+    plugin, definitions: definitions.map((definition, index) => [`d${index}`, definition]),
     identity: { version: "1.0.0", title: "Test", builtWith: "0.2.0" },
     fileOf: (load) => files.get(load),
     viewOf: (load) => views.get(load),
