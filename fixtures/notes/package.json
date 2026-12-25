@@ -5,6 +5,8 @@
   "type": "module",
   "description": "Private single-user TEST application without a window: JSON commands on stdin, SQLite storage.",
   "dependencies": {
+    "@extension-foundation/core": "workspace:*",
+    "@extension-foundation/host": "workspace:*",
     "@mikro-orm/core": "catalog:",
     "@mikro-orm/sqlite": "catalog:",
     "typebox": "catalog:"
