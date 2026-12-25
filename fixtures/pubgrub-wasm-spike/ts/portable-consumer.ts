@@ -6,6 +6,7 @@ import { join, resolve, sep } from "node:path";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { parse as parseYaml } from "yaml";
+import { assertCorePeer } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 const names = ["core", "catalog"] as const;
 const digest = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -101,8 +102,11 @@ export async function preparePortableBrowserConsumer(root: string, retained: str
       assert.equal(entry.integrity, "sha512-" + createHash("sha512").update(await readFile(join(archiveDirectory,
         await archiveName(repository, name)))).digest("base64"));
       assert.deepEqual(entry.dependencies, name === "core" ? { typebox: typebox.version } : undefined, "Portable archive dependencies are closed");
-      for (const edge of ["optionalDependencies", "peerDependencies"]) {
-        assert.equal((entry as Record<string, unknown>)[edge], undefined, "Portable archive must have no implementation dependency");
+      if (name === "core") assertCorePeer(entry);
+      else {
+        for (const edge of ["optionalDependencies", "peerDependencies"]) {
+          assert.equal((entry as Record<string, unknown>)[edge], undefined, "Portable archive must have no implementation dependency");
+        }
       }
     }
     const installed = await executor.run({ command: "npm", args: ["ci", ...flags], cwd: directory, timeoutMs: 60_000, strictUtf8: true });
