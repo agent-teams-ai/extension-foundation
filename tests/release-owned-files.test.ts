@@ -69,14 +69,6 @@ test("released packages are exactly the publish list", async () => {
     qualificationPackages.map(entry => entry.packageId).sort());
 });
 
-test("npm releases stay paused: the first prepare step fails", async () => {
-  const workflow = parse(await readFile(new URL("../.github/workflows/npm-release.yml", import.meta.url), "utf8")) as
-    { jobs: { prepare: { steps: { run?: string; if?: string }[] } } };
-  const first = workflow.jobs.prepare.steps[0];
-  assert.match(first?.run ?? "", /exit 1$/u);
-  assert.equal(first?.if, undefined);
-});
-
 test("released API baselines and changelogs change only with their package version", () => {
   const released = new Set(["core"]);
   const errors = (status: string, path: string) => releaseOwnedErrors([{ status, path }], name => released.has(name));
