@@ -65,16 +65,17 @@ Pin exact versions: on `0.x` a minor release may break the API.
 
 ## Verified compatible set
 
-The rows below describe the selected release cohort. The accepted private
-source cohort at `7803e3fd` passed package conformance and native CI; those
-results do not qualify the changed `0.1.0` archives. The release requires a
-fresh package-conformance push and online admission for the exact `0.1.0`
-archives, followed by the clean registry install. Other profiles are not
-verified, even inside the declared engine range.
+The rows below describe the current release cohort. The archives were admitted
+by the [package run](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51722922231)
+of release commit `7fbf60c1`, published by the
+[release run](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51733552474)
+and verified by a clean registry install. Other profiles are not verified, even
+inside the declared engine range.
 
 | Component | Verified version | How |
 | --- | --- | --- |
-| Extension Foundation packages | `0.1.0` (all five) | Selected release target; exact archive qualification and registry readback are separate gates |
+| Core, node-artifact, artifact-planner | `0.2.0` | Exact archive qualification, registry readback and clean install |
+| Catalog, node-catalog | `0.1.0` | Unchanged since the first release |
 | Node.js | `26.12.1` | All five packages, every packed qualification |
 | Node.js | `24.22.3` | Catalog, node-catalog, planner (Node only), node-artifact native, staging, packed and Wasm journeys, core inside the author journey |
 | Node.js, other versions in `>=24.22.3 <25 \|\| >=26.12.1 <27` | not verified | Declared engine range only |
@@ -100,22 +101,26 @@ includes the browser join and the independent author kit. See the exact
 [browser cohort](../../fixtures/packaged-browser/cohort.json) and
 [project kit profile](../../tests/fixtures/packaged-artifact/project-kit-profile.ts).
 Do not mix these three LMU profiles or infer production support from them.
-Refresh the verified set from the actual `0.1.0` qualification and registry
-readback before reporting release completion.
+Refresh the verified set from the actual qualification and registry readback
+before reporting release completion.
 
 ## Update
 
 1. Read the package `CHANGELOG.md` for every version between yours and the
    target. A minor version on `0.x` may contain breaking changes; each one has
    a migration section.
-2. Update all five packages that you use to the versions released together.
+2. Update the packages that you use to the versions in the verified set above.
 3. Run your type check and tests; the changelog names any refusal codes that
    changed.
 
 ## Migrate between versions
 
-No earlier version was publicly released. Consumers of private workflow
-archives must nevertheless recompile against the selected `0.1.0` artifact;
+From `0.1.0` to `0.2.0`, core, node-artifact and artifact-planner have breaking
+changes. Follow their changelogs and the
+[point compatibility migration guide](point-compatibility-migration.md).
+
+Before `0.1.0` no version was publicly released. Consumers of private workflow
+archives must nevertheless recompile against a published artifact;
 older `0.0.0` archives were not interchangeable. In particular:
 
 - Owner predicates are receiver-free; bind receiver-dependent methods or use
