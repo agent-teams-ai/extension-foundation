@@ -71,5 +71,5 @@ export const typeOf = (schema: JsonSchema): string => {
   if (parts.length === 0) {
     return "unknown"
   }
-  return parts.length === 1 ? (parts[0] ?? "unknown") : parts.map((part) => `(${part})`).join(" & ")
+  return parts.length === 1 ? (parts.at(0) ?? "unknown") : parts.map((part) => `(${part})`).join(" & ")
 }

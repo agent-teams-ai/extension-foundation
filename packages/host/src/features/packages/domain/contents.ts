@@ -39,7 +39,7 @@ const readPlugin = (files: Unpacked): { readonly manifest: Manifest } | { readon
   } catch {
     return refuse("bad-manifest")
   }
-  const same = canonical.length === bytes.length && canonical.every((byte, index) => byte === bytes[index])
+  const same = canonical.length === bytes.length && canonical.every((byte, index) => byte === bytes.at(index))
   return same ? { manifest: reading.manifest } : refuse("bad-manifest")
 }
 
