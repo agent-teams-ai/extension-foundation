@@ -1,15 +1,18 @@
 /// <reference types="node" />
 import { createHash } from "node:crypto"
-import { readFileSync } from "node:fs"
-import type { DescribedContribution, Plugin } from "../../../src/features/contract/index.ts"
+import type { Plugin } from "../../../src/features/contract/index.ts"
 import { describePlugin } from "../../../src/features/describe/index.ts"
 import type { BuiltView, DescribeInput } from "../../../src/features/describe/index.ts"
-import type { Manifest, Problem } from "../../../src/features/manifest/index.ts"
+import { canonicalJson } from "../../../src/features/manifest/index.ts"
+import type { Json, Manifest, Problem } from "../../../src/features/manifest/index.ts"
+
+/** The canonical text of a manifest. It passes through JSON only for the type, so compare objects for `undefined`. */
+export const textOf = (manifest: Manifest): string => {
+  const data: Json = JSON.parse(JSON.stringify(manifest))
+  return canonicalJson(data)
+}
 
 export const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
-
-export const expected = (name: string): Manifest =>
-  JSON.parse(readFileSync(new URL(`../manifest/${name}.manifest.json`, import.meta.url), "utf8"))
 
 type Loader = () => Promise<unknown>
 const loaders = (plugin: Plugin): { readonly files: Map<Loader, string>; readonly views: Map<Loader, BuiltView> } => {
@@ -52,12 +55,3 @@ export const problemsOf = (input: DescribeInput): readonly Problem[] => {
   const result = describePlugin(input)
   return result.ok ? [] : result.problems
 }
-
-export const spied = (plugin: Plugin, loader: () => Loader): Plugin => ({
-  ...plugin,
-  contributes: plugin.contributes.map((contribution): DescribedContribution => ({
-    ...contribution,
-    ...(contribution.load === undefined ? {} : { load: loader() }),
-    ...(contribution.views === undefined ? {} : { views: contribution.views.map((view) => ({ ...view, load: loader() })) }),
-  })),
-})
