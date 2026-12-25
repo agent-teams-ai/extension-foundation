@@ -1103,6 +1103,53 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
+  - id: package.extension.host.feature.relation-graph
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/relation-graph
+    entrypoints:
+      - packages/host/src/features/relation-graph/index.ts
+      - packages/host/src/features/relation-graph/contracts/relation-graph.ts
+      - packages/host/src/features/relation-graph/composition/relation-graph.contracts.ts
+      - packages/host/src/features/relation-graph/composition/relation-graph.group.ts
+      - packages/host/src/features/relation-graph/domain/links.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.actions
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.relation-graph.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/relation-graph
+    entrypoints:
+      - packages/host/test/features/relation-graph/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.relation-graph
+        - package.extension.host.feature.actions
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - "@extension-foundation/core"
+        - effect
+        - typebox
+      builtins:
+        - node:assert/strict
+        - node:fs
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.test-support
     dependencyMode: development
     roots:
@@ -1123,6 +1170,7 @@ boundaries:
         - package.extension.host.feature.running.test
         - package.extension.host.feature.installations.test
         - package.extension.core
+        - package.extension.host.feature.relation-graph.test
       packages:
         - "@extension-foundation/core"
         - "@get-modular/assembly"
