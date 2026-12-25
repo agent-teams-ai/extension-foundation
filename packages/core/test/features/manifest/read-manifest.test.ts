@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict"
 import test from "node:test"
-import { readManifest } from "../../../src/features/manifest/index.ts"
+import { isPluginId, isSegment, readManifest } from "../../../src/features/manifest/index.ts"
 
 const encode = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value))
 const many = <T>(count: number, item: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => item(index))
@@ -134,4 +134,36 @@ test("an unknown field is ignored and reported, inside uses it refuses", () => {
   assert.ok(result.ok)
   assert.deepEqual(result.ignored, ["/contributes/0/a~1b~0c", "/extra"])
   refuses(manifest({ contributes: [contribution("c", { uses: [{ id: "app/x.y", limit: 1 }] })] }), "bad-shape")
+})
+
+const formed: readonly [string, string][] = [
+  ["host/x", "reserved-name"], ["acme", "bad-shape"], ["acme/a/b", "bad-shape"], ["Acme/x", "bad-shape"],
+  ["acme/x_y", "bad-shape"], ["acme/-x", "bad-shape"],
+]
+for (const [id, code] of formed) {
+  test(`refuses the plugin ID ${id}`, () => {
+    assert.equal(isPluginId(id), false)
+    refuses(manifest({ id }), code)
+  })
+}
+
+const own: readonly [string, string][] = [
+  ["acme/x/a/b", "bad-shape"], ["acme/x/", "bad-shape"], ["acme/xy/a", "foreign-name"],
+]
+for (const [id, code] of own) {
+  test(`refuses the own ID ${id}`, () => {
+    refuses(manifest({ id: "acme/x", contributes: [contribution("c", { id })] }), code)
+    refuses(manifest({ id: "acme/x", state: [state("acme/x/s", { renamedFrom: [id] })] }), code)
+  })
+}
+
+test("a plugin ID has two segments", () => {
+  assert.ok(isPluginId("acme/x-2"))
+  assert.ok(isSegment("x-2"))
+  assert.equal(isSegment("x-"), false)
+})
+
+test("an unknown key in a setting or in the object of a state is refused", () => {
+  refuses(manifest({ settings: [{ ...setting("s"), limit: 1 }] }), "bad-shape")
+  refuses(manifest({ state: [state("a/p/s", { object: { id: ["a"], limit: 1 } })] }), "bad-shape")
 })
