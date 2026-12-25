@@ -11,8 +11,8 @@ const breaking = sides("breaking", "breaking")
 const wider = sides("compatible", "breaking")
 const narrower = sides("breaking", "compatible")
 
-const rank: Readonly<Record<Change, number>> = { same: 0, compatible: 1, breaking: 2 }
-const worse = (left: Change, right: Change): Change => (rank[left] >= rank[right] ? left : right)
+const order: readonly Change[] = ["same", "compatible", "breaking"]
+const worse = (left: Change, right: Change): Change => (order.indexOf(left) >= order.indexOf(right) ? left : right)
 const worst = (all: readonly Sides[]): Sides =>
   all.reduce((left, right) => sides(worse(left.input, right.input), worse(left.output, right.output)), same)
 
