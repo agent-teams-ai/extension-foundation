@@ -930,6 +930,7 @@ boundaries:
       - packages/host/src/features/running/contracts/running.ts
       - packages/host/src/features/running/composition/running.contracts.ts
       - packages/host/src/features/running/adapters/instance-owner.ts
+      - packages/host/src/features/running/composition/failures.ts
       - packages/host/src/features/running/composition/running.declaration.ts
       - packages/host/src/features/running/composition/running.module.ts
     allow:
