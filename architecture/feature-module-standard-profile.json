@@ -65,6 +65,7 @@
       "package": "packages/core",
       "features": [
         "contract",
+        "describe",
         "manifest",
         "errors",
         "run"

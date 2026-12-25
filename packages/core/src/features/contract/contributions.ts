@@ -1,12 +1,12 @@
 import type { Json, ManifestAction } from "../manifest/index.ts";
-import { described, frozenCopy } from "./descriptors.ts";
+import { described, frozenCopy, isDescribed } from "./descriptors.ts";
 import type { DescribedContribution, DescribedUse, DescribedView, Load } from "./descriptors.ts";
 
 export type Options = Readonly<Record<string, unknown>>
 
 export interface Parts {
   readonly action: ManifestAction; readonly target: string; readonly name: string
-  readonly fields?: Options; readonly uses?: readonly DescribedUse[]
+  readonly fields?: Options; readonly uses?: readonly DescribedUse[]; readonly refs?: readonly unknown[]
   readonly load?: unknown; readonly view?: unknown; readonly input?: unknown
 }
 
@@ -36,11 +36,26 @@ const jsonFields = (options: Options): { readonly [name: string]: Json } => {
 
 const isLoad = (value: unknown): value is Load<unknown> => typeof value === "function"
 
-const viewsOf = (view: unknown): readonly DescribedView[] => {
-  if (!isLoad(view)) {
-    throw new TypeError("view expects a file loader")
+const isStyles = (value: unknown): value is DescribedView["styles"] => value === "shared" || value === "own" || value === "frame"
+
+const viewOf = (view: unknown): DescribedView => {
+  if (isLoad(view)) {
+    return Object.freeze({ load: view, styles: "shared" as const })
   }
-  return Object.freeze([Object.freeze({ load: view, styles: "shared" as const })])
+  const load = typeof view === "object" && view !== null && "load" in view ? view.load : undefined
+  const styles = typeof view === "object" && view !== null && "styles" in view ? view.styles : "shared"
+  if (!isLoad(load) || !isStyles(styles)) {
+    throw new TypeError("view expects a file loader, or one with styles")
+  }
+  return Object.freeze({ load, styles })
+}
+
+const viewsOf = (view: unknown): readonly DescribedView[] => {
+  const list: readonly unknown[] = Array.isArray(view) ? view : [view]
+  if (list.length === 0) {
+    throw new TypeError("view expects at least one file loader")
+  }
+  return Object.freeze(list.map(viewOf))
 }
 
 const inputOf = (input: unknown): { readonly [field: string]: string } => {
@@ -54,7 +69,7 @@ const inputOf = (input: unknown): { readonly [field: string]: string } => {
 }
 
 export function contribution(parts: Parts): DescribedContribution {
-  const { action, target, name, fields, uses, load, view, input } = parts
+  const { action, target, name, fields, uses, refs, load, view, input } = parts
   if (name === "" || name.includes("/") || name.includes(".")) {
     throw new TypeError(`contribution name "${name}" must not be empty or contain "/" or "."`)
   }
@@ -65,6 +80,7 @@ export function contribution(parts: Parts): DescribedContribution {
     kind: "contribution", action, target, name,
     fields: jsonFields(fields ?? {}),
     uses: Object.freeze([...(uses ?? [])]),
+    refs: Object.freeze((refs ?? []).filter(isDescribed)),
     ...(load === undefined ? {} : { load }),
     ...(view === undefined ? {} : { views: viewsOf(view) }),
     ...(input === undefined ? {} : { input: inputOf(input) }),
