@@ -67,7 +67,10 @@ async function consumer(directory: string, archive: string, fixture: string, own
     "features/contributions/match-point-contributions",
     ...["index", "capabilities", "context", "contributions", "descriptors", "events", "operations", "places", "plugin",
       "settings", "state"].map(name => `features/contract/${name}`),
-    ...["index", "canonical-json", "schema", "schema-words", "types"].map(name => `features/manifest/${name}`)]
+    ...["index", "canonical-json", "schema", "schema-words", "types"].map(name => `features/manifest/${name}`),
+    "ui", "ui-react",
+    ...["index", "components", "properties", "unfold", "view-host"].map(name => `features/ui/${name}`),
+    ...["index", "components", "hooks"].map(name => `features/ui-react/${name}`)]
     .flatMap(name => [`${name}.js`, `${name}.d.ts`, `${name}.d.ts.map`]).sort());
   await assert.rejects(runFile(process.execPath, ["--input-type=module", "-e",
     'await import("@extension-foundation/core/dist/features/contributions/match-contributions.js");'], {
@@ -284,6 +287,10 @@ test("one exact core archive supports independent strict installed consumers and
     accepted: [4, 2, 1], receivers: [true, true],
     refusals: Array.from({ length: 3 }, () => "invalid-contribution-payload"), boundCalls: 2,
   });
+  assert.deepEqual(await consumer(join(temporary, "ui"), archive, "ui-consumer.ts"),
+    { root: "function", kinds: 13, image: { kind: "text", props: { children: "Picture" } } });
+  assert.ok((await readdir(join(temporary, "ui", "node_modules", ".pnpm"))).every(name => !name.startsWith("react@")),
+    "core and core/ui must work in a project without React");
   const bindingScale = await qualifyBindingScale(join(temporary, "points"));
   context.diagnostic(JSON.stringify({ profile: "installed-binding-type-scale", compiler: metadata["version"],
     archiveSha256: digest, freshCompilerProcesses: true, ...bindingScale }));
@@ -293,5 +300,5 @@ test("one exact core archive supports independent strict installed consumers and
     await mkdir(retainedDirectory, { recursive: true });
     await copyFile(archive, join(retainedDirectory, qualifiedArchiveName("packages/core")), constants.COPYFILE_EXCL);
   }
-  context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; five distinct installed consumers passed`);
+  context.diagnostic(`core archive sha256:${digest}; TypeScript ${metadata["version"]}; six distinct installed consumers passed`);
 });
