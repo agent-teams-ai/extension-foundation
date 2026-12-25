@@ -466,6 +466,9 @@ a second dependency planner.
 - Changes are applied in one batch, because each change copies the graph.
 - Required dependencies must have no cycle. Two plugins may extend each other;
   the call depth limit stops endless calls.
+- A manifest does not say whether an observed target is an event or an operation.
+  When no active plugin opens it, the graph names it `operation:<id>`, also when
+  its owner removed an event; `event:<id>` then has no links.
 - `host/client` receives nodes and links as data and does not load the module.
 - Default view: direct neighbors and the path between two plugins. The whole
   graph is for diagnostics only.

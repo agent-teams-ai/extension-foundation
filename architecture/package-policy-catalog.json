@@ -52,6 +52,7 @@
         "access",
         "actions",
         "calls",
+        "relation-graph",
         "packages"
       ]
     },

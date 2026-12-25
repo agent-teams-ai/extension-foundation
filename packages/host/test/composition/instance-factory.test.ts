@@ -1,0 +1,181 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import type { Json } from "@extension-foundation/core"
+import { effectFor, implement } from "@get-modular/effect"
+import { declareModule } from "@get-modular/assembly"
+import { Context, Effect, Exit, Fiber, Layer, Scope } from "effect"
+import { TestClock } from "effect/testing"
+import { instanceFactoryDeclaration } from "../../src/composition/instance-factory.declaration.ts"
+import { instancesGroup } from "../../src/composition/instances.group.ts"
+import { PluginFilesContract } from "../../src/features/plugin-instance/composition/plugin-instance.contracts.ts"
+import type { PluginFiles } from "../../src/features/plugin-instance/contracts/files.ts"
+import { runningModule } from "../../src/features/running/composition/running.module.ts"
+import type { RunningPorts } from "../../src/features/running/composition/running.contracts.ts"
+import { barrier, cause, installation, key, manifest, ports } from "../features/running/support.ts"
+import { contribution } from "../features/plugin-instance/support.ts"
+import type { Ctx } from "../features/plugin-instance/support.ts"
+import { instanceFactoryBindings } from "../bindings/instance-factory.ts"
+import { runningBindings } from "../bindings/running.ts"
+import { pluginInstanceBindings } from "../bindings/plugin-instance.ts"
+import { checkBindings } from "../bindings/wiring.ts"
+import { preparePluginInstance } from "../../src/composition/plugin-instance.root.ts"
+import {
+  filesInputDeclaration,
+  installationInputDeclaration,
+  manifestInputDeclaration,
+  pluginInstanceDeclaration,
+  portsInputDeclaration,
+} from "../../src/features/plugin-instance/composition/plugin-instance.declaration.ts"
+import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
+import type { Running } from "../../src/features/running/contracts/running.ts"
+import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
+
+class Roots extends Context.Service<Roots, { readonly running: Running }>()("test/instance/Roots") {}
+
+type Ports = RunningPorts & InstanceFactoryPorts
+
+const filesDeclaration = declareModule({
+  moduleId: "extension-foundation/host/files",
+  implementationId: "extension-foundation/host/files/application",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [PluginFilesContract.provide()],
+  slots: [],
+})
+
+const filesModule = (files: PluginFiles) =>
+  implement<Ports>()(filesDeclaration, () =>
+    Effect.succeed({ instance: files, capabilities: { [PluginFilesContract.id]: files } }),
+  )
+
+const prepare = (files: PluginFiles) =>
+  effectFor<Ports>().prepare({
+    profileId: "test/instances",
+    modules: [runningModule, instancesGroup, filesModule(files)],
+    roots: { running: runningModule },
+  })
+
+test("the Host modules are wired as the bindings say", async () => {
+  const result = await prepare({ put: async () => {}, load: async () => ({}), remove: async () => {} })
+  if (result.status !== "prepared") {
+    assert.fail("the Host modules do not compose")
+  }
+  checkBindings(result.composition, [runningDeclaration, instanceFactoryDeclaration, filesDeclaration], {
+    bindings: [...runningBindings, ...instanceFactoryBindings],
+    roots: [runningDeclaration.implementationId],
+    unused: { "extension-foundation/host/running": runningDeclaration.implementationId },
+  })
+})
+
+test("the inner root binds the four inputs as the bindings say", async () => {
+  const result = await preparePluginInstance()
+  if (result.status !== "prepared") {
+    assert.fail("plugin-instance does not compose")
+  }
+  const declarations = [
+    pluginInstanceDeclaration,
+    installationInputDeclaration,
+    manifestInputDeclaration,
+    portsInputDeclaration,
+    filesInputDeclaration,
+  ]
+  checkBindings(result.composition, declarations, {
+    bindings: pluginInstanceBindings,
+    roots: [pluginInstanceDeclaration.implementationId],
+  })
+})
+
+test("a call that ignores the signal is left, and its later write is refused", async () => {
+  const gate = barrier()
+  const written = barrier()
+  let writes = 0
+  let code = ""
+  const run = async (_input: Json, ctx: Ctx) => {
+    await gate.wait()
+    code = await ctx.state({ id: "acme/projects/selected" }).set(2).then(
+      () => "written",
+      (error: unknown) => String(Reflect.get(Object(error), "code")),
+    )
+    void written.wait()
+  }
+  const result = await prepare({ put: async () => {}, load: async () => ({ run }), remove: async () => {} })
+  assert.equal(result.status, "prepared")
+  if (result.status !== "prepared") {
+    return
+  }
+  const program = Effect.gen(function* () {
+    const scope = yield* Scope.make()
+    const built = yield* Layer.build(result.prepared.layer(Roots)).pipe(Effect.provideService(Scope.Scope, scope))
+    const { running } = Context.get(built, Roots)
+    yield* running.start(installation(), manifest([contribution()]), {
+      ...ports,
+      states: {
+        ...ports.states,
+        write: () => Effect.sync(() => ({ revision: ++writes, value: null, activity: undefined })),
+      },
+    })
+    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", {}, cause)))
+    yield* gate.entered
+    const stopping = yield* Effect.forkChild(running.stop(key()), { startImmediately: true })
+    yield* TestClock.adjust("5 seconds")
+    const report = yield* Fiber.join(stopping)
+    assert.equal(report.debts.length, 1)
+    assert.equal((yield* Fiber.join(call)).code, "cancelled")
+    gate.release()
+    yield* written.entered
+    yield* Scope.close(scope, Exit.void)
+  })
+  await Effect.runPromise(Effect.scoped(program).pipe(Effect.provide(TestClock.layer())))
+  assert.deepEqual([code, writes], ["unavailable", 0])
+})
+
+test("a write in flight keeps a plugin from a clean stop, and its nested port call is interrupted", async () => {
+  const gate = barrier()
+  const nested = barrier()
+  const log: string[] = []
+  const run = async (_input: Json, ctx: Ctx) => {
+    void ctx.notify(1).catch(() => {})
+    await ctx.state({ id: "acme/projects/selected" }).set(1)
+  }
+  const result = await prepare({ put: async () => {}, load: async () => ({ run }), remove: async () => {} })
+  if (result.status !== "prepared") {
+    assert.fail("the Host modules do not compose")
+  }
+  const program = Effect.gen(function* () {
+    const scope = yield* Scope.make()
+    const built = yield* Layer.build(result.prepared.layer(Roots)).pipe(Effect.provideService(Scope.Scope, scope))
+    const { running } = Context.get(built, Roots)
+    yield* running.start(installation(), manifest([contribution({ uses: [{ id: "host/notify" }] })]), {
+      call: () =>
+        nested.block.pipe(
+          Effect.as(null),
+          Effect.onInterrupt(() => Effect.sync(() => log.push("nested interrupted"))),
+        ),
+      states: {
+        ...ports.states,
+        write: () =>
+          gate.block.pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                log.push("written")
+                return { revision: 1, value: null, activity: undefined }
+              }),
+            ),
+          ),
+      },
+    })
+    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", {}, cause)))
+    yield* gate.entered
+    yield* nested.entered
+    const stopping = yield* Effect.forkChild(running.stop(key()), { startImmediately: true })
+    yield* TestClock.adjust("5 seconds")
+    const report = yield* Fiber.join(stopping)
+    assert.equal(report.complete, false)
+    assert.equal(report.debts.length, 1)
+    yield* Fiber.join(call)
+    gate.release()
+    yield* Effect.promise(() => new Promise(setImmediate))
+    yield* Scope.close(scope, Exit.void)
+  })
+  await Effect.runPromise(Effect.scoped(program).pipe(Effect.provide(TestClock.layer())))
+  assert.deepEqual(log, ["nested interrupted", "written"])
+})

@@ -14,10 +14,14 @@
   "cohort": {
     "@get-modular/core": "0.8.0",
     "@get-modular/assembly": "0.8.0",
-    "@get-modular/effect": "0.1.2",
+    "@get-modular/effect": "0.2.0",
     "@get-modular/conformance": "0.5.3",
     "@get-modular/resources": "0.2.3"
   },
+  "roots": [
+    "packages/host/src/composition/host.root.ts",
+    "packages/host/src/composition/plugin-instance.root.ts"
+  ],
   "enforcement": "architecture:host-profile",
   "pending": [
     {
