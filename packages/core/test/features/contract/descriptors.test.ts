@@ -59,8 +59,10 @@ test("describing a plugin calls no file loader", () => {
 test("a use remembers its source and keeps what on and with set", () => {
   const bound = issues.create.on({ project: "projectId" })
   const needs = defineNeeds(bound, issues.create)
-  assert.deepEqual(needs.uses, [{ id: "acme/issues.create", on: { project: "projectId" } }, { id: "acme/issues.create" }])
-  assert.deepEqual(needs.of.map((source) => source.kind), ["capability", "capability"])
+  const sources: unknown = Reflect.get(needs, "of")
+  assert.ok(Array.isArray(sources))
+  assert.deepEqual(Reflect.get(needs, "uses"), [{ id: "acme/issues.create", on: { project: "projectId" } }, { id: "acme/issues.create" }])
+  assert.deepEqual(sources.map((source: unknown) => Reflect.get(Object(source), "kind")), ["capability", "capability"])
   const withOn: unknown = Reflect.apply(Reflect.get(bound, "with"), undefined, [{ optional: true, why: "w" }])
   assert.deepEqual(Reflect.get(Object(withOn), "use"), { id: "acme/issues.create", on: { project: "projectId" }, optional: true, why: "w" })
 })

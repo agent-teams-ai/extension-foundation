@@ -12,4 +12,5 @@ export type { Verdict, BoundOp, Operation, In, Out, Next, Done } from "./operati
 export { defineEvent } from "./events.ts";
 export type { Emitted, Event, Host } from "./events.ts";
 export { commands, schedule, defineLogic, definePlugin } from "./plugin.ts";
-export type { Logic, Plugin } from "./plugin.ts";
+export type { Logic } from "./plugin.ts";
+export type { Described, DescribedContribution, DescribedUse, DescribedView, Plugin } from "./descriptors.ts";
