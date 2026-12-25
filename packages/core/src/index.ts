@@ -27,3 +27,4 @@ export type {
   ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestPlace, ManifestSetting, ManifestState,
   ManifestView, NeedUse, Problem,
 } from "./features/manifest/index.ts";
+export { canonicalJson, manifestSchema, schemaWords } from "./features/manifest/index.ts";

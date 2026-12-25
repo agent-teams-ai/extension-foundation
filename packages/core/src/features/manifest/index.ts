@@ -1,3 +1,6 @@
+export { canonicalJson } from "./canonical-json.ts";
+export { manifestSchema } from "./schema.ts";
+export { schemaWords } from "./schema-words.ts";
 export type {
   EffectKind, Json, JsonSchema, Manifest, ManifestAction, ManifestContribution, ManifestEvent, ManifestItem,
   ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestPlace, ManifestSetting, ManifestState,
