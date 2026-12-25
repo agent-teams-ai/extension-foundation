@@ -1,5 +1,12 @@
 # @extension-foundation/core
 
+## 0.3.0
+
+### Minor Changes
+
+- 8561a23: Add the plugin contract: capabilities, places, operations, events, state, settings, plugin descriptions and manifest types.
+- 8561a23: Add the manifest schema, canonical JSON and the list of allowed schema words.
+
 ## 0.2.0
 
 ### Minor Changes

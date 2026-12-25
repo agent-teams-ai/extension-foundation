@@ -1,12 +1,131 @@
 {
   "schemaVersion": 1,
   "packageName": "@extension-foundation/core",
-  "packageVersion": "0.2.0",
+  "packageVersion": "0.3.0",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
       "exportPath": ".",
       "items": [
+        {
+          "canonicalReference": "@extension-foundation/core!AnyCap:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type AnyCap = Ready<string, string, any, any>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!AnyOp:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type AnyOp = {\n    readonly op: string;\n    readonly in?: any;\n    readonly out?: any;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!AnyReadable:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type AnyReadable = ReadableState<any, any>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Api:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Api<C extends AnyCap> = PlatformApi<C> & {\n    readonly [P in Exclude<C[\"p\"], \"\">]: {\n        readonly [K in Extract<C, {\n            p: P;\n        }> as K[\"n\"]]: K extends Ready<any, any, infer I, infer O> ? (i: I) => Promise<O> : never;\n    };\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Bare:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Bare<T> = T extends AnyOp ? {\n    readonly op: T[\"op\"];\n    readonly in?: T[\"in\"];\n    readonly out?: T[\"out\"];\n} : never;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Bound#bound:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Bound:interface",
+          "parentKind": "Interface",
+          "signature": "readonly bound: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Bound:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Bound<P extends string, N extends string, I, O> extends Ready<P, N, I, O>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!BoundOp#bound:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!BoundOp:interface",
+          "parentKind": "Interface",
+          "signature": "readonly bound: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!BoundOp#in:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!BoundOp:interface",
+          "parentKind": "Interface",
+          "signature": "readonly in?: I;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!BoundOp#op:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!BoundOp:interface",
+          "parentKind": "Interface",
+          "signature": "readonly op: Id;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!BoundOp#out:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!BoundOp:interface",
+          "parentKind": "Interface",
+          "signature": "readonly out?: O;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!BoundOp:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface BoundOp<Id extends string, I, O>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Calls:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Calls<C> = {\n    prepare<O extends Bare<C>>(operation: O, input: In<O>): Prepared;\n    readonly can: {\n        readonly [K in Extract<C, AnyOp> as K[\"op\"]]: true;\n    } & {\n        readonly [K in Reads<C>]: true;\n    };\n    call<O extends Bare<C>>(operation: O, input: In<O>): Promise<Out<O>>;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Cap#object:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Cap:interface",
+          "parentKind": "Interface",
+          "signature": "readonly object?: Obj;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Cap#on:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Cap:interface",
+          "parentKind": "Interface",
+          "signature": "readonly on: OnField<Obj, Bound<P, N, I, O>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Cap#with:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!Cap:interface",
+          "parentKind": "Interface",
+          "signature": "with(o: {\n    optional?: boolean;\n    why?: string;\n}): Cap<P, N, I, O, Obj>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Cap:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Cap<P extends string, N extends string, I, O, Obj extends string> extends Ready<P, N, I, O>"
+        },
         {
           "canonicalReference": "@extension-foundation/core!ContractReference#id:member",
           "kind": "PropertySignature",
@@ -43,11 +162,1075 @@
           "signature": "export type ContributionOperation = \"add\" | \"observe\" | \"decorate\" | \"replace\";"
         },
         {
+          "canonicalReference": "@extension-foundation/core!Ctx:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Ctx<T extends {\n    needs?: Needs<any>;\n    place?: Place<any, any>;\n    operation?: AnyOp;\n    input?: TSchema;\n    settings?: Settings<unknown>;\n}> = SettingsOf<T> & OpNeeds<T> & NeedsOf<T> & InputOf<T> & (T extends {\n    place: any;\n} | {\n    input: any;\n} ? {\n    readonly ui: Ui;\n    state<K, V>(s: State<K, V>, ...key: KeyArg<K>): {\n        read(): V;\n        watch(listener: () => void): () => void;\n    };\n} & ReadInView<NeedUnion<T>> : {\n    state<K, V>(s: State<K, V>, ...key: KeyArg<K>): {\n        read(): Promise<V>;\n        set(value: V): Promise<void>;\n        update(next: (current: V) => V): Promise<V>;\n    };\n} & ReadInRun<NeedUnion<T>>) & {\n    readonly signal: Signal;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Described#kind:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Described:interface",
+          "parentKind": "Interface",
+          "signature": "readonly kind: \"capability\" | \"use\" | \"needs\" | \"object\" | \"place\" | \"item\" | \"operation\" | \"event\" | \"state\" | \"settings\" | \"setting\" | \"secret\" | \"logic\" | \"contribution\" | \"plugin\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Described:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Described"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedContribution#action:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly action: ManifestAction;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedContribution#fields:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly fields: {\n    readonly [name: string]: Json;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedContribution#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input?: {\n    readonly [field: string]: string;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedContribution#kind:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly kind: \"contribution\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedContribution#load:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly load?: () => Promise<unknown>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedContribution#name:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly name: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedContribution#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedContribution#uses:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly uses: readonly DescribedUse[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedContribution#views:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly views?: readonly DescribedView[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedContribution:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface DescribedContribution extends Described"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedUse#kind:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedUse:interface",
+          "parentKind": "Interface",
+          "signature": "readonly kind: \"use\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedUse#of:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedUse:interface",
+          "parentKind": "Interface",
+          "signature": "readonly of: Described;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedUse#use:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedUse:interface",
+          "parentKind": "Interface",
+          "signature": "readonly use: NeedUse;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedUse:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface DescribedUse extends Described"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedView#load:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedView:interface",
+          "parentKind": "Interface",
+          "signature": "readonly load: () => Promise<unknown>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedView#styles:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!DescribedView:interface",
+          "parentKind": "Interface",
+          "signature": "readonly styles: \"shared\" | \"own\" | \"frame\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!DescribedView:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface DescribedView"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Done:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Done<T> = {\n    readonly input: In<T>;\n    readonly output: Readonly<Out<T>>;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!EffectKind:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type EffectKind = \"read\" | \"change\" | \"send\" | \"run\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Emitted:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Emitted<D> = {\n    readonly id: string;\n    readonly data: Readonly<D>;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Event#data:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Event:interface",
+          "parentKind": "Interface",
+          "signature": "readonly data?: D;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Event#observe:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!Event:interface",
+          "parentKind": "Interface",
+          "signature": "observe<C, N extends Need = never>(id: string, o: Uses<N> & {\n    run: Load<{\n        readonly run: (event: Emitted<D>, ctx: C) => Promise<void>;\n    }>;\n} & FitsRun<N, C>): DescribedContribution;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Event:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Event<D>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Field:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Field<T> = keyof T & string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Fits:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Fits<I, N extends Need, C> = [\n    Ctx<{\n        needs: Needs<N>;\n        place: Place<I, any>;\n    }>\n] extends [\n    C\n] ? unknown : {\n    \"the file expects another input (map it with input) or a need missing in uses\": never;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!FitsHandle:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type FitsHandle<Id extends string, U, N extends Need, C> = [\n    U\n] extends [\n    never\n] ? FitsRun<N, C> : [\n    Ctx<{\n        operation: {\n            readonly op: Id;\n            readonly u?: U;\n        };\n    }>\n] extends [\n    C\n] ? unknown : {\n    \"the file expects a need missing in the operation\": never;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!FitsRun:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type FitsRun<N extends Need, C> = [\n    Ctx<{\n        needs: Needs<N>;\n    }>\n] extends [\n    C\n] ? unknown : {\n    \"the file expects a need missing in uses\": never;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!FromPage:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type FromPage<Name extends string> = typeof globalThis extends Record<Name, {\n    prototype: infer T;\n}> ? T : unknown;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!HandleUses:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type HandleUses<U, N extends Need> = [\n    U\n] extends [\n    never\n] ? {\n    uses?: Needs<N>;\n} : {\n    uses?: {\n        \"remove uses: the operation declares them\": never;\n    };\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Host#emit:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!Host:interface",
+          "parentKind": "Interface",
+          "signature": "emit<D>(event: Event<D>, data: NoInfer<D>, o: {\n    eventId: string;\n    subject: string;\n}): Promise<void>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Host:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Host"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!In:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type In<T> = T extends {\n    readonly in?: infer I;\n} ? Readonly<Exclude<I, undefined>> : never;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!InputMap:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type InputMap<I> = {\n    readonly [field: string]: keyof I & string;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!InputOf:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type InputOf<T> = T extends {\n    place: Place<infer I, any>;\n} ? {\n    readonly input: Readonly<I>;\n} : T extends {\n    input: infer S extends TSchema;\n} ? {\n    readonly input: Readonly<Static<S>>;\n} : {};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Item:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Item<I, F, A extends ItemAllow> = {\n    readonly itemOf: I;\n    link(input: I): Link;\n} & (\"change\" extends A ? {\n    change(id: string, fields: Partial<F>): DescribedContribution;\n} : {}) & (\"replace\" extends A ? {\n    replace<C, N extends Need = never>(id: string, o: Uses<N> & {\n        view: Load<View<C>>;\n    } & Fits<I, N, C>): DescribedContribution;\n} : {});"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ItemAllow:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ItemAllow = \"change\" | \"replace\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Json:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Json = null | boolean | number | string | readonly Json[] | {\n    readonly [key: string]: Json;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!JsonSchema:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type JsonSchema = {\n    readonly [key: string]: Json;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!KeyArg:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type KeyArg<K> = [\n    K\n] extends [\n    void\n] ? [\n] : [\n    key: K\n];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Kind#kind:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Kind:interface",
+          "parentKind": "Interface",
+          "signature": "readonly kind?: F;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Kind#name:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Kind:interface",
+          "parentKind": "Interface",
+          "signature": "readonly name: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Kind:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Kind<F>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Link#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Link:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input: unknown;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Link#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Link:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Link:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Link"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Listed:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Listed<T> = {\n    readonly complete: true;\n    readonly items: readonly T[];\n} | {\n    readonly complete: false;\n    readonly visible: readonly T[];\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Load:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Load<T> = () => Promise<T>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Logic#logic:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Logic:interface",
+          "parentKind": "Interface",
+          "signature": "readonly logic: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Logic#parts:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Logic:interface",
+          "parentKind": "Interface",
+          "signature": "readonly parts: P;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Logic:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Logic<P = unknown>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#builtWith:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly builtWith: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#contributes:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contributes: readonly ManifestContribution[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#critical:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly critical?: readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#environment:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly environment: readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#files:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly files: readonly {\n    readonly path: string;\n    readonly digest: string;\n    readonly size: number;\n    readonly purpose: \"logic\" | \"view\" | \"style\" | \"asset\";\n}[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#format:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly format: 1;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#icon:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly icon?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#needs:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly needs: readonly ManifestNeed[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#opens:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly opens: ManifestOpens;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#publisher:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly publisher?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#requires:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly requires: readonly {\n    readonly plugin: string;\n    readonly range: string;\n    readonly contributions: readonly string[];\n    readonly optional: boolean;\n}[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#settings:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly settings: readonly ManifestSetting[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#state:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly state: readonly ManifestState[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#title:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly title: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest#version:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Manifest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly version: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Manifest:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Manifest"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestAction:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ManifestAction = \"add\" | \"change\" | \"check\" | \"wrap\" | \"replace\" | \"observe\" | \"handle\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestContribution#action:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly action: ManifestAction;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestContribution#fields:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly fields: {\n    readonly [name: string]: Json;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestContribution#file:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly file?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestContribution#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestContribution#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input?: {\n    readonly [field: string]: string;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestContribution#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestContribution#uses:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly uses: readonly NeedUse[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestContribution#views:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestContribution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly views?: readonly ManifestView[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestContribution:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ManifestContribution"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestEvent#data:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestEvent:interface",
+          "parentKind": "Interface",
+          "signature": "readonly data: JsonSchema;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestEvent#object:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestEvent:interface",
+          "parentKind": "Interface",
+          "signature": "readonly object?: ManifestObject;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestEvent:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ManifestEvent extends Named"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestItem#allow:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestItem:interface",
+          "parentKind": "Interface",
+          "signature": "readonly allow: readonly (\"change\" | \"replace\")[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestItem#place:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestItem:interface",
+          "parentKind": "Interface",
+          "signature": "readonly place: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestItem:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ManifestItem extends Named"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestNeed#contract:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestNeed:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contract: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestNeed#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestNeed:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestNeed#optional:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestNeed:interface",
+          "parentKind": "Interface",
+          "signature": "readonly optional?: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestNeed:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ManifestNeed"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestObject#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestObject:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestObject#revision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestObject:interface",
+          "parentKind": "Interface",
+          "signature": "readonly revision?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestObject#type:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestObject:interface",
+          "parentKind": "Interface",
+          "signature": "readonly type?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestObject:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ManifestObject"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOpens#events:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOpens:interface",
+          "parentKind": "Interface",
+          "signature": "readonly events: readonly ManifestEvent[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOpens#items:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOpens:interface",
+          "parentKind": "Interface",
+          "signature": "readonly items: readonly ManifestItem[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOpens#operations:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOpens:interface",
+          "parentKind": "Interface",
+          "signature": "readonly operations: readonly ManifestOperation[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOpens#places:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOpens:interface",
+          "parentKind": "Interface",
+          "signature": "readonly places: readonly ManifestPlace[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOpens:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ManifestOpens"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOperation#allow:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOperation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly allow: readonly (\"handle\" | \"check\" | \"wrap\" | \"observe\" | \"replace\")[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOperation#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOperation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input: JsonSchema;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOperation#long:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOperation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly long?: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOperation#object:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOperation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly object?: \"none\" | readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOperation#onWrapError:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOperation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly onWrapError?: \"stop\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOperation#output:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOperation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly output: JsonSchema;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOperation#raise:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOperation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly raise?: {\n    readonly effect?: \"change\" | \"send\" | \"run\";\n    readonly importance?: \"important\";\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOperation#readOnly:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOperation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly readOnly?: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOperation#uses:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestOperation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly uses: readonly NeedUse[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestOperation:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ManifestOperation extends Named"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestPlace#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestPlace:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input: JsonSchema;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestPlace#kind:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestPlace:interface",
+          "parentKind": "Interface",
+          "signature": "readonly kind: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestPlace:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ManifestPlace extends Named"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestSetting:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ManifestSetting = {\n    readonly kind: \"secret\";\n    readonly name: string;\n    readonly title: string;\n    readonly sendTo: readonly (string | {\n        readonly setting: string;\n    })[];\n    readonly for: \"person\" | \"everyone\";\n} | {\n    readonly kind: \"value\";\n    readonly name: string;\n    readonly title: string;\n    readonly schema: JsonSchema;\n    readonly default: Json;\n    readonly for: \"person\" | \"everyone\";\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestState#allow:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly allow: readonly \"read\"[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestState#for:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly for: \"person\" | \"object\" | \"everyone\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestState#initial:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly initial: Json;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestState#keep:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly keep: \"always\" | \"session\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestState#key:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly key?: JsonSchema;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestState#object:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly object?: ManifestObject;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestState#value:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly value: JsonSchema;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestState:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ManifestState extends Named"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestView#html:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestView:interface",
+          "parentKind": "Interface",
+          "signature": "readonly html: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestView#react:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestView:interface",
+          "parentKind": "Interface",
+          "signature": "readonly react?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestView#shared:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestView:interface",
+          "parentKind": "Interface",
+          "signature": "readonly shared?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestView#style:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestView:interface",
+          "parentKind": "Interface",
+          "signature": "readonly style?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestView#styles:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestView:interface",
+          "parentKind": "Interface",
+          "signature": "readonly styles: \"shared\" | \"own\" | \"frame\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestView#web:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ManifestView:interface",
+          "parentKind": "Interface",
+          "signature": "readonly web: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ManifestView:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ManifestView"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Mapped:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Mapped<I, M> = M extends InputMap<I> ? {\n    readonly [K in keyof M]: I[M[K] & keyof I];\n} : I;"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!MatchedPointContribution:type",
           "kind": "TypeAlias",
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export type MatchedPointContribution<Point> = ReadonlyMetadata<PointContributionFor<Point>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!MinimalSignal#aborted:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!MinimalSignal:interface",
+          "parentKind": "Interface",
+          "signature": "readonly aborted: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!MinimalSignal#addEventListener:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!MinimalSignal:interface",
+          "parentKind": "Interface",
+          "signature": "addEventListener(type: \"abort\", listener: () => void, options?: {\n    once?: boolean;\n}): void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!MinimalSignal#removeEventListener:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!MinimalSignal:interface",
+          "parentKind": "Interface",
+          "signature": "removeEventListener(type: \"abort\", listener: () => void): void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!MinimalSignal:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface MinimalSignal"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Named#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Named:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Named#renamedFrom:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Named:interface",
+          "parentKind": "Interface",
+          "signature": "readonly renamedFrom?: readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Named:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Named"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Need:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Need = AnyCap | AnyOp | AnyReadable;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!NeedUnion:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type NeedUnion<T> = (T extends {\n    needs: Needs<infer C>;\n} ? C : never) | (T extends {\n    operation: {\n        readonly u?: infer U;\n    };\n} ? NonNullable<U> : never);"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!NeedUse#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!NeedUse:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!NeedUse#on:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!NeedUse:interface",
+          "parentKind": "Interface",
+          "signature": "readonly on?: {\n    readonly [part: string]: string | {\n        readonly setting: string;\n    };\n} | \"every\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!NeedUse#only:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!NeedUse:interface",
+          "parentKind": "Interface",
+          "signature": "readonly only?: Json;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!NeedUse#optional:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!NeedUse:interface",
+          "parentKind": "Interface",
+          "signature": "readonly optional?: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!NeedUse#why:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!NeedUse:interface",
+          "parentKind": "Interface",
+          "signature": "readonly why?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!NeedUse:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface NeedUse"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Needs#c:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Needs:interface",
+          "parentKind": "Interface",
+          "signature": "readonly c?: C;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Needs:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Needs<C extends Need>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!NeedsOf:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type NeedsOf<T> = T extends {\n    needs: Needs<infer C>;\n} ? Api<Extract<C, AnyCap>> & Calls<C> : {};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Next:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Next<T> = (input: In<T>) => Promise<Out<T>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ObjectRef#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ObjectRef:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id?: Id;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ObjectRef#revision:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ObjectRef:interface",
+          "parentKind": "Interface",
+          "signature": "readonly revision?: Rev;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ObjectRef:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ObjectRef<Id extends string, Rev extends string = never>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ObjectRule:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ObjectRule<U> = U extends {\n    readonly on: (bind: any) => unknown;\n    readonly object?: infer Obj;\n} ? ([\n    Exclude<Obj, undefined | \"none\">\n] extends [\n    never\n] ? unknown : {\n    \"this need has an object: add .on(...)\": never;\n}) : unknown;"
         },
         {
           "canonicalReference": "@extension-foundation/core!OmittedPointContribution#contract:member",
@@ -92,6 +1275,41 @@
           "signature": "export interface OmittedPointContribution"
         },
         {
+          "canonicalReference": "@extension-foundation/core!OnField:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type OnField<Obj extends string, R> = [\n    Obj\n] extends [\n    never\n] ? (bind: \"every\") => R : (bind: Record<Obj, Target> | \"every\") => R;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OpAllow:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type OpAllow = \"handle\" | \"check\" | \"wrap\" | \"observe\" | \"replace\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OpNeeds:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type OpNeeds<T> = T extends {\n    operation: {\n        readonly u?: infer U;\n    };\n} ? Api<Extract<NonNullable<U>, AnyCap>> & Calls<NonNullable<U>> : {};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!OpOn:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type OpOn<Id extends string, I, O, Obj extends string> = [\n    Exclude<Obj, \"none\">\n] extends [\n    never\n] ? {} : {\n    readonly object?: Obj | readonly [\n        Obj,\n        ...Obj[]\n    ];\n    readonly on: (bind: Record<Exclude<Obj, \"none\">, Target> | \"every\") => BoundOp<Id, I, O>;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Operation:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Operation<I, O, A extends OpAllow, Id extends string = string, U = never, Obj extends string = never> = {\n    readonly u?: U;\n    readonly op: Id;\n    readonly in?: I;\n    readonly out?: O;\n    handle<C, N extends Need = never>(name: string, o: HandleUses<U, N> & {\n        run: Load<{\n            readonly run: (input: Readonly<I>, ctx: C) => Promise<O>;\n        }>;\n    } & FitsHandle<Id, U, N, C>): DescribedContribution;\n} & OpOn<Id, I, O, Obj> & Verbs<I, O, A>;"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!OperationContract#operation:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/core!OperationContract:interface",
@@ -104,6 +1322,20 @@
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export interface OperationContract<Payload> extends OwnerContract<Payload>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Options:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Options = Readonly<Record<string, unknown>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Out:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Out<T> = T extends {\n    readonly out?: infer O;\n} ? Exclude<O, undefined> : never;"
         },
         {
           "canonicalReference": "@extension-foundation/core!OwnerContract#id:member",
@@ -146,6 +1378,188 @@
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export interface OwnerExtensionPoint<Payload> extends ContractReference"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PageElement:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PageElement = FromPage<\"HTMLElement\">;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PageRoot:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PageRoot = FromPage<\"ShadowRoot\"> | FromPage<\"Document\">;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PartOf:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PartOf<Id, K extends \"p\" | \"n\"> = Id extends `${string}/${infer P}.${infer N}` ? (K extends \"p\" ? P : N) : never;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Parts#action:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Parts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly action: ManifestAction;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Parts#fields:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Parts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly fields?: Options;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Parts#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Parts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input?: unknown;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Parts#load:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Parts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly load?: unknown;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Parts#name:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Parts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly name: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Parts#target:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Parts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly target: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Parts#uses:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Parts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly uses?: readonly DescribedUse[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Parts#view:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Parts:interface",
+          "parentKind": "Interface",
+          "signature": "readonly view?: unknown;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Parts:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Parts"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Place#add:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!Place:interface",
+          "parentKind": "Interface",
+          "signature": "add<C, N extends Need = never, const M extends InputMap<I> | undefined = undefined>(id: string | {\n    readonly itemOf: I;\n}, o: F & Uses<N> & {\n    view: Load<View<C>>;\n    input?: M;\n} & Fits<Mapped<I, M>, N, C>): DescribedContribution;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Place#fields:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Place:interface",
+          "parentKind": "Interface",
+          "signature": "readonly fields?: F;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Place#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Place:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input?: I;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Place#link:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!Place:interface",
+          "parentKind": "Interface",
+          "signature": "link(input: I): Link;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Place:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Place<I, F>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Platform#platform:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Platform:interface",
+          "parentKind": "Interface",
+          "signature": "readonly platform: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Platform:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Platform<N extends string, I, O> extends Ready<\"\", N, I, O>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!PlatformApi:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type PlatformApi<C extends AnyCap> = {\n    readonly [K in Extract<C, {\n        platform: true;\n    }> as K[\"n\"]]: K extends Ready<any, any, infer I, infer O> ? (i: I) => Promise<O> : never;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Plugin#contributes:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Plugin:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contributes: readonly DescribedContribution[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Plugin#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Plugin:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Plugin#kind:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Plugin:interface",
+          "parentKind": "Interface",
+          "signature": "readonly kind: \"plugin\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Plugin#logic:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Plugin:interface",
+          "parentKind": "Interface",
+          "signature": "readonly logic?: Logic;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Plugin#settings:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Plugin:interface",
+          "parentKind": "Interface",
+          "signature": "readonly settings?: Settings<unknown>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Plugin:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Plugin extends Described"
         },
         {
           "canonicalReference": "@extension-foundation/core!PointBatchFailure:type",
@@ -253,6 +1667,104 @@
           "signature": "export type PointEntryFailure = Exclude<PointCompatibilityFailure, PointBatchFailure>;"
         },
         {
+          "canonicalReference": "@extension-foundation/core!Prepared#prepared:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Prepared:interface",
+          "parentKind": "Interface",
+          "signature": "readonly prepared: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Prepared:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Prepared"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Problem#at:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Problem:interface",
+          "parentKind": "Interface",
+          "signature": "readonly at: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Problem#code:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Problem:interface",
+          "parentKind": "Interface",
+          "signature": "readonly code: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Problem#fix:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Problem:interface",
+          "parentKind": "Interface",
+          "signature": "readonly fix: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Problem#message:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Problem:interface",
+          "parentKind": "Interface",
+          "signature": "readonly message: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Problem:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Problem"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ReadInRun:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ReadInRun<C> = [\n    Reads<C>\n] extends [\n    never\n] ? {} : {\n    state<K, V, Id extends Reads<C>>(s: ReadableState<K, V, Id>, ...key: KeyArg<K>): {\n        read(): Promise<V>;\n    };\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ReadInView:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type ReadInView<C> = [\n    Reads<C>\n] extends [\n    never\n] ? {} : {\n    state<K, V, Id extends Reads<C>>(s: ReadableState<K, V, Id>, ...key: KeyArg<K>): {\n        read(): V;\n        watch(listener: () => void): () => void;\n    };\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ReadableState#k:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ReadableState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly k?: (k: K) => void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ReadableState#own:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ReadableState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly own?: never;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ReadableState#st:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ReadableState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly st: Id;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ReadableState#v:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!ReadableState:interface",
+          "parentKind": "Interface",
+          "signature": "readonly v?: V;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!ReadableState:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ReadableState<K, V, Id extends string = string>"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!ReadonlyMetadata:type",
           "kind": "TypeAlias",
           "parentReference": "@extension-foundation/core!",
@@ -260,11 +1772,291 @@
           "signature": "export type ReadonlyMetadata<Payload> = Payload extends string | number | boolean | null ? Payload : Payload extends object ? {\n    readonly [Key in keyof Payload]: ReadonlyMetadata<Payload[Key]>;\n} : Payload;"
         },
         {
+          "canonicalReference": "@extension-foundation/core!Reads:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Reads<C> = Extract<C, AnyReadable>[\"st\"];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ready#io:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ready:interface",
+          "parentKind": "Interface",
+          "signature": "readonly io?: (i: I) => O;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ready#n:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ready:interface",
+          "parentKind": "Interface",
+          "signature": "readonly n: N;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ready#p:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ready:interface",
+          "parentKind": "Interface",
+          "signature": "readonly p: P;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ready#ready:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ready:interface",
+          "parentKind": "Interface",
+          "signature": "readonly ready: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ready:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Ready<P extends string, N extends string, I, O>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!RequestRule:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type RequestRule<A, Obj> = \"handle\" extends A ? [\n    Obj\n] extends [\n    never\n] ? {\n    \"a request states object: a field of the input or none\": never;\n} : unknown : unknown;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Row:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Row<T> = T extends {\n    readonly items: readonly (infer R)[];\n} ? R : T extends {\n    readonly visible: readonly (infer R)[];\n} ? R : T;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Secret#secret:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Secret:interface",
+          "parentKind": "Interface",
+          "signature": "readonly secret: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Secret:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Secret"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SecretHeader:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type SecretHeader = {\n    readonly secret: Secret;\n    readonly prefix?: string;\n};"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!SelectedPointContribution:type",
           "kind": "TypeAlias",
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export type SelectedPointContribution<Payload> = PointContribution<ReadonlyMetadata<Payload>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SettingOf:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type SettingOf<T> = T extends Secret ? Secret : T extends SettingValue<infer V> ? V : never;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SettingValue#setting:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!SettingValue:interface",
+          "parentKind": "Interface",
+          "signature": "readonly setting: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SettingValue#v:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!SettingValue:interface",
+          "parentKind": "Interface",
+          "signature": "readonly v?: V;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SettingValue:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface SettingValue<V>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Settings#s:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Settings:interface",
+          "parentKind": "Interface",
+          "signature": "readonly s?: S;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Settings:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Settings<S>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!SettingsOf:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type SettingsOf<T> = T extends {\n    settings: Settings<infer S>;\n} ? {\n    readonly settings: {\n        readonly [K in keyof S]: SettingOf<S[K]>;\n    };\n} : {};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Signal:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Signal = typeof globalThis extends {\n    AbortSignal: {\n        prototype: infer T;\n    };\n} ? T : MinimalSignal;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!State#k:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!State:interface",
+          "parentKind": "Interface",
+          "signature": "readonly k?: (k: K) => void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!State#own:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!State:interface",
+          "parentKind": "Interface",
+          "signature": "readonly own: true;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!State#v:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!State:interface",
+          "parentKind": "Interface",
+          "signature": "readonly v?: V;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!State:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface State<K, V>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!StateBase:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type StateBase<V extends TSchema> = {\n    value: V;\n    initial: Static<V>;\n    keep?: \"always\" | \"session\";\n    allow?: readonly \"read\"[];\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Target:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Target = string | {\n    setting: string;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ui#overlay:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "readonly overlay: PageElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ui#place:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "place<I>(element: PageElement, place: Place<I, any>, input: I): () => void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ui#root:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "readonly root: PageRoot;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ui#styles:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "readonly styles: PageElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ui:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Ui"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UseOptions#optional:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UseOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly optional?: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UseOptions#why:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UseOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly why?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UseOptions:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface UseOptions"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Uses:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Uses<N extends Need> = {\n    uses?: Needs<N>;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Verbs:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Verbs<I, O, A extends OpAllow> = (\"check\" extends A ? {\n    check<C, N extends Need = never>(id: string, o: Uses<N> & {\n        run: Load<{\n            readonly run: (input: Readonly<I>, ctx: C) => Promise<Verdict>;\n        }>;\n    } & FitsRun<N, C>): DescribedContribution;\n} : {}) & (\"wrap\" extends A ? {\n    wrap<C, N extends Need = never>(id: string, o: Uses<N> & {\n        run: Load<{\n            readonly run: (input: Readonly<I>, next: (input: I) => Promise<O>, ctx: C) => Promise<O>;\n        }>;\n    } & FitsRun<N, C>): DescribedContribution;\n} : {}) & (\"observe\" extends A ? {\n    observe<C, N extends Need = never>(id: string, o: Uses<N> & {\n        run: Load<{\n            readonly run: (done: {\n                readonly input: Readonly<I>;\n                readonly output: Readonly<O>;\n            }, ctx: C) => Promise<void>;\n        }>;\n    } & FitsRun<N, C>): DescribedContribution;\n} : {}) & (\"replace\" extends A ? {\n    replace<C, N extends Need = never>(id: string, o: Uses<N> & {\n        run: Load<{\n            readonly run: (input: Readonly<I>, ctx: C) => Promise<O>;\n        }>;\n    } & FitsRun<N, C>): DescribedContribution;\n} : {});"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Verdict:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Verdict = true | {\n    readonly refuse: string;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!View:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type View<C> = {\n    readonly mount: (element: PageElement, ctx: C) => unknown;\n} | {\n    readonly default: (props: {\n        ctx: C;\n    }) => object | null;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Whose:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Whose<F extends string> = {\n    for?: \"person\" | \"everyone\";\n    object?: never;\n} | {\n    for: \"object\";\n    object: ObjectRef<F>;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!canonicalJson:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function canonicalJson(value: Json): string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!commands:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const commands: {\n    add<O extends AnyOp>(id: string, o: {\n        title: string;\n        run: O;\n        uses?: {\n            \"remove uses: run is the declared need\": never;\n        };\n        suggestKey?: string;\n    }): DescribedContribution;\n};"
         },
         {
           "canonicalReference": "@extension-foundation/core!contributionLimits:var",
@@ -288,11 +2080,123 @@
           "signature": "export declare function createPointContribution<const Point extends OwnerExtensionPoint<unknown>, const Binding extends NoInfer<Point>[\"contracts\"][number]>(point: Point, binding: Binding, input: {\n    readonly id: string;\n    readonly required?: boolean;\n    readonly payload: NoInfer<Binding extends OperationContract<infer Payload> ? Payload : never>;\n}): SelectedPointContribution<Binding extends OperationContract<infer Payload> ? Payload : never> & {\n    readonly extensionPoint: Readonly<Pick<Point, \"id\" | \"revision\">>;\n    readonly contract: Readonly<Pick<Binding, \"id\" | \"revision\">>;\n    readonly operation: Binding[\"operation\"];\n};"
         },
         {
+          "canonicalReference": "@extension-foundation/core!defineCapability:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "defineCapability: <const Id extends `${string}/${string}.${string}`, I extends TSchema, O extends TSchema, const Obj extends Field<Static<I>> = never, const Rev extends Field<Static<I>> = never>(id: Id, o: {\n    input: I;\n    output: O;\n    effect: \"read\" | \"change\" | \"send\" | \"run\";\n    object?: ObjectRef<Obj, Rev>;\n    returns?: ObjectRef<NoInfer<Field<Row<Static<O>>>>, NoInfer<Field<Row<Static<O>>>>>;\n}) => Cap<PartOf<Id, \"p\">, PartOf<Id, \"n\">, Static<I>, Static<O>, Obj>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineEvent:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "defineEvent: <I extends TSchema, const Obj extends Field<Static<I>> = never>(id: `${string}/${string}`, o: {\n    data: I;\n    object?: ObjectRef<Obj>;\n}) => Event<Static<I>>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineItem:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "defineItem: <I, F, const A extends ItemAllow>(p: Place<I, F>, id: `${string}/${string}/${string}`, o: {\n    allow: readonly A[];\n}) => Item<I, F, A>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineLogic:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "defineLogic: <const P extends Record<string, State<any, any> | {\n    readonly op: string;\n}>>(parts: P) => Logic<P>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineNeeds:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "defineNeeds: <const C extends readonly Need[]>(...n: C) => Needs<C[number]>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineObject:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "defineObject: (type: `${string}/${string}`) => {\n    from<const Id extends string, const Rev extends string = never>(map: {\n        id: Id | readonly [\n            Id,\n            ...Id[]\n        ];\n        revision?: Rev;\n    }): ObjectRef<Id, Rev>;\n}"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineOperation:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "defineOperation: <const Id extends `${string}/${string}/${string}`, I extends TSchema, O extends TSchema, const A extends OpAllow = never, const U extends Need = never, const Obj extends Field<Static<I>> | \"none\" = never>(id: Id, o: {\n    input: I;\n    output: O;\n    allow?: readonly A[];\n    uses?: readonly (U extends unknown ? U & ObjectRule<U> : never)[];\n    object?: Obj | readonly [\n        Obj,\n        ...Obj[]\n    ];\n    readOnly?: true;\n    long?: true;\n    raise?: {\n        effect?: \"change\" | \"send\" | \"run\";\n        importance?: \"important\";\n    };\n    onWrapError?: \"stop\";\n} & RequestRule<A, Obj>) => Operation<Static<I>, Static<O>, A, Id, U, Obj>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!definePlugin:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "definePlugin: (o: {\n    id: `${string}/${string}`;\n    logic?: Logic;\n    settings?: Settings<any>;\n    contributes: readonly DescribedContribution[];\n}) => Plugin"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!definePoint:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "definePoint: <F, I extends TSchema>(id: `${string}/${string}/${string}`, o: {\n    kind: Kind<F>;\n    input: I;\n}) => Place<Static<I>, F>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineReadableState:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function defineReadableState<const Id extends `${string}/${string}/${string}`, V extends TSchema>(id: Id, o: {\n    value: V;\n    key?: never;\n}): ReadableState<void, Static<V>, Id>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineReadableState:function(2)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function defineReadableState<const Id extends `${string}/${string}/${string}`, K extends TSchema, V extends TSchema>(id: Id, o: {\n    value: V;\n    key: K;\n}): ReadableState<Static<K>, Static<V>, Id>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineSettings:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "defineSettings: <const S extends Record<string, Secret | SettingValue<any>>>(s: S) => Settings<S>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineState:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function defineState<V extends TSchema>(id: `${string}/${string}/${string}`, o: StateBase<V> & {\n    key?: never;\n    for?: \"person\" | \"everyone\";\n    object?: never;\n}): State<void, Static<V>>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!defineState:function(2)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function defineState<K extends TSchema, V extends TSchema>(id: `${string}/${string}/${string}`, o: StateBase<V> & {\n    key: K;\n} & Whose<Field<Static<K>>>): State<Static<K>, Static<V>>;"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!isContributionOperation:function(1)",
           "kind": "Function",
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export declare function isContributionOperation(value: unknown): value is ContributionOperation;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!listed:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "listed: <T extends TSchema>(item: T) => TUnsafe<Listed<Static<T>>>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!manifestSchema:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const manifestSchema: Type.TObject<{\n    format: Type.TLiteral<1>;\n    id: Type.TString;\n    version: Type.TString;\n    title: Type.TString;\n    icon: Type.TOptional<Type.TString>;\n    publisher: Type.TOptional<Type.TString>;\n    builtWith: Type.TString;\n    contributes: Type.TArray<Type.TObject<{\n        id: Type.TString;\n        action: Type.TUnion<[\n            Type.TLiteral<\"add\">,\n            Type.TLiteral<\"change\">,\n            Type.TLiteral<\"check\">,\n            Type.TLiteral<\"wrap\">,\n            Type.TLiteral<\"replace\">,\n            Type.TLiteral<\"observe\">,\n            Type.TLiteral<\"handle\">\n        ]>;\n        target: Type.TString;\n        fields: Type.TRecord<\"^.*$\", Type.TUnsafe<Json>>;\n        uses: Type.TArray<Type.TObject<{\n            id: Type.TString;\n            on: Type.TOptional<Type.TUnion<[\n                Type.TRecord<\"^.*$\", Type.TUnion<[\n                    Type.TString,\n                    Type.TObject<{\n                        setting: Type.TString;\n                    }>\n                ]>>,\n                Type.TLiteral<\"every\">\n            ]>>;\n            optional: Type.TOptional<Type.TLiteral<true>>;\n            why: Type.TOptional<Type.TString>;\n            only: Type.TOptional<Type.TUnsafe<Json>>;\n        }>>;\n        file: Type.TOptional<Type.TString>;\n        views: Type.TOptional<Type.TArray<Type.TObject<{\n            web: Type.TString;\n            shared: Type.TOptional<Type.TString>;\n            style: Type.TOptional<Type.TString>;\n            react: Type.TOptional<Type.TString>;\n            html: Type.TBoolean;\n            styles: Type.TUnion<[\n                Type.TLiteral<\"shared\">,\n                Type.TLiteral<\"own\">,\n                Type.TLiteral<\"frame\">\n            ]>;\n        }>>>;\n        input: Type.TOptional<Type.TRecord<\"^.*$\", Type.TString>>;\n    }>>;\n    needs: Type.TArray<Type.TObject<{\n        id: Type.TString;\n        contract: Type.TString;\n        optional: Type.TOptional<Type.TLiteral<true>>;\n    }>>;\n    opens: Type.TObject<{\n        places: Type.TArray<Type.TObject<{\n            id: Type.TString;\n            renamedFrom: Type.TOptional<Type.TArray<Type.TString>>;\n            kind: Type.TString;\n            input: Type.TUnsafe<JsonSchema>;\n        }>>;\n        items: Type.TArray<Type.TObject<{\n            id: Type.TString;\n            renamedFrom: Type.TOptional<Type.TArray<Type.TString>>;\n            place: Type.TString;\n            allow: Type.TArray<Type.TUnion<[\n                Type.TLiteral<\"change\">,\n                Type.TLiteral<\"replace\">\n            ]>>;\n        }>>;\n        operations: Type.TArray<Type.TObject<{\n            id: Type.TString;\n            renamedFrom: Type.TOptional<Type.TArray<Type.TString>>;\n            input: Type.TUnsafe<JsonSchema>;\n            output: Type.TUnsafe<JsonSchema>;\n            allow: Type.TArray<Type.TUnion<[\n                Type.TLiteral<\"handle\">,\n                Type.TLiteral<\"check\">,\n                Type.TLiteral<\"wrap\">,\n                Type.TLiteral<\"observe\">,\n                Type.TLiteral<\"replace\">\n            ]>>;\n            uses: Type.TArray<Type.TObject<{\n                id: Type.TString;\n                on: Type.TOptional<Type.TUnion<[\n                    Type.TRecord<\"^.*$\", Type.TUnion<[\n                        Type.TString,\n                        Type.TObject<{\n                            setting: Type.TString;\n                        }>\n                    ]>>,\n                    Type.TLiteral<\"every\">\n                ]>>;\n                optional: Type.TOptional<Type.TLiteral<true>>;\n                why: Type.TOptional<Type.TString>;\n                only: Type.TOptional<Type.TUnsafe<Json>>;\n            }>>;\n            object: Type.TOptional<Type.TUnion<[\n                Type.TLiteral<\"none\">,\n                Type.TArray<Type.TString>\n            ]>>;\n            readOnly: Type.TOptional<Type.TLiteral<true>>;\n            long: Type.TOptional<Type.TLiteral<true>>;\n            raise: Type.TOptional<Type.TObject<{\n                effect: Type.TOptional<Type.TUnion<[\n                    Type.TLiteral<\"change\">,\n                    Type.TLiteral<\"send\">,\n                    Type.TLiteral<\"run\">\n                ]>>;\n                importance: Type.TOptional<Type.TLiteral<\"important\">>;\n            }>>;\n            onWrapError: Type.TOptional<Type.TLiteral<\"stop\">>;\n        }>>;\n        events: Type.TArray<Type.TObject<{\n            id: Type.TString;\n            renamedFrom: Type.TOptional<Type.TArray<Type.TString>>;\n            data: Type.TUnsafe<JsonSchema>;\n            object: Type.TOptional<Type.TObject<{\n                type: Type.TOptional<Type.TString>;\n                id: Type.TArray<Type.TString>;\n                revision: Type.TOptional<Type.TString>;\n            }>>;\n        }>>;\n    }>;\n    requires: Type.TArray<Type.TObject<{\n        plugin: Type.TString;\n        range: Type.TString;\n        contributions: Type.TArray<Type.TString>;\n        optional: Type.TBoolean;\n    }>>;\n    state: Type.TArray<Type.TObject<{\n        id: Type.TString;\n        renamedFrom: Type.TOptional<Type.TArray<Type.TString>>;\n        key: Type.TOptional<Type.TUnsafe<JsonSchema>>;\n        value: Type.TUnsafe<JsonSchema>;\n        initial: Type.TUnsafe<Json>;\n        keep: Type.TUnion<[\n            Type.TLiteral<\"always\">,\n            Type.TLiteral<\"session\">\n        ]>;\n        for: Type.TUnion<[\n            Type.TLiteral<\"person\">,\n            Type.TLiteral<\"object\">,\n            Type.TLiteral<\"everyone\">\n        ]>;\n        object: Type.TOptional<Type.TObject<{\n            type: Type.TOptional<Type.TString>;\n            id: Type.TArray<Type.TString>;\n            revision: Type.TOptional<Type.TString>;\n        }>>;\n        allow: Type.TArray<Type.TLiteral<\"read\">>;\n    }>>;\n    settings: Type.TArray<Type.TUnion<[\n        Type.TObject<{\n            kind: Type.TLiteral<\"secret\">;\n            name: Type.TString;\n            title: Type.TString;\n            sendTo: Type.TArray<Type.TUnion<[\n                Type.TString,\n                Type.TObject<{\n                    setting: Type.TString;\n                }>\n            ]>>;\n            for: Type.TUnion<[\n                Type.TLiteral<\"person\">,\n                Type.TLiteral<\"everyone\">\n            ]>;\n        }>,\n        Type.TObject<{\n            kind: Type.TLiteral<\"value\">;\n            name: Type.TString;\n            title: Type.TString;\n            schema: Type.TUnsafe<JsonSchema>;\n            default: Type.TUnsafe<Json>;\n            for: Type.TUnion<[\n                Type.TLiteral<\"person\">,\n                Type.TLiteral<\"everyone\">\n            ]>;\n        }>\n    ]>>;\n    environment: Type.TArray<Type.TString>;\n    files: Type.TArray<Type.TObject<{\n        path: Type.TString;\n        digest: Type.TString;\n        size: Type.TInteger;\n        purpose: Type.TUnion<[\n            Type.TLiteral<\"logic\">,\n            Type.TLiteral<\"view\">,\n            Type.TLiteral<\"style\">,\n            Type.TLiteral<\"asset\">\n        ]>;\n    }>>;\n    critical: Type.TOptional<Type.TArray<Type.TString>>;\n}>;"
         },
         {
           "canonicalReference": "@extension-foundation/core!matchPointContributions:function(1)",
@@ -307,6 +2211,55 @@
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export declare function matchPointContributions<Payload>(input: unknown, points: readonly OwnerExtensionPoint<Payload>[]): PointCompatibilityResult<Payload>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!menuAction:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const menuAction: Kind<{\n    title: string;\n}>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!notify:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const notify: Platform<\"notify\", {\n    to: \"me\" | \"everyone\";\n    title: string;\n    open?: Link;\n}, void>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!schedule:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const schedule: {\n    add<C, N extends Need = never>(id: string, o: Uses<N> & FitsRun<N, C> & {\n        every: `${number}${\"m\" | \"h\" | \"d\"}`;\n        run: Load<{\n            readonly run: (ctx: C) => Promise<void>;\n        }>;\n    }): DescribedContribution;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!schemaWords:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const schemaWords: readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!secret:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "secret: (o: {\n    title: string;\n    sendTo: readonly (string | {\n        setting: string;\n    })[];\n    for?: \"person\" | \"everyone\";\n}) => Secret"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!setting:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "setting: <S extends TSchema>(schema: S, o: {\n    title: string;\n    default: Static<S>;\n    for?: \"person\" | \"everyone\";\n}) => SettingValue<Static<S>>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!tab:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const tab: Kind<{\n    title: string;\n    icon?: string;\n}>;"
         }
       ]
     }
