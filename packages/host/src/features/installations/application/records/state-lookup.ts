@@ -1,0 +1,94 @@
+import type { Json, Manifest, ManifestState } from "@extension-foundation/core"
+import { Effect } from "effect"
+import { jsonCopy } from "../../domain/json.ts"
+import { recordKey, stateRecordKey } from "../../domain/record-key.ts"
+import { parseInstallation, parseManifest, parseState } from "../../domain/records.ts"
+import { stateAddress } from "../../domain/state-address.ts"
+import type { StorageFailure, ValueFailure } from "../ports/failures.ts"
+import type { StateRef, StateValue } from "../ports/installation.ts"
+import { readRecord } from "./access.ts"
+import type { Records } from "./access.ts"
+import type { StateMemory } from "./cells.ts"
+
+export interface States {
+  readonly records: Records
+  readonly memory: StateMemory
+}
+export interface StateTarget {
+  readonly ref: StateRef
+  readonly key: string
+  readonly declared: ManifestState
+}
+
+const corrupt = (states: States, ref: StateRef): ValueFailure =>
+  states.records.failures.value(ref.state, ["corrupt record"])
+const unknown = (states: States, ref: StateRef): ValueFailure =>
+  states.records.failures.value(ref.state, ["unknown state"])
+
+const manifestOf = (states: States, ref: StateRef): Effect.Effect<Manifest, StorageFailure | ValueFailure> =>
+  Effect.gen(function* () {
+    const { records, memory } = states
+    const stored = yield* readRecord(records, "installation", recordKey(ref.key.area, ref.key.plugin))
+    if (stored === undefined) {
+      return yield* unknown(states, ref)
+    }
+    const installation = parseInstallation(stored.value)
+    if (installation === undefined) {
+      return yield* corrupt(states, ref)
+    }
+    const manifestKey = recordKey(ref.key.area, installation.digest)
+    const known = memory.manifests.get(manifestKey)
+    if (known !== undefined) {
+      return known
+    }
+    const found = yield* readRecord(records, "manifest", manifestKey)
+    if (found === undefined) {
+      return yield* records.failures.storage(new Error(`no manifest ${installation.digest}`))
+    }
+    const manifest = parseManifest(found.value)
+    if (manifest === undefined) {
+      return yield* corrupt(states, ref)
+    }
+    memory.manifests.set(manifestKey, manifest)
+    return manifest
+  })
+
+/** The record a reference names, by the manifest of the installation. */
+export const findState = (states: States, ref: StateRef): Effect.Effect<StateTarget, StorageFailure | ValueFailure> =>
+  Effect.gen(function* () {
+    const manifest = yield* manifestOf(states, ref)
+    const declared = manifest.state.find((state) => state.id === ref.state)
+    if (declared === undefined) {
+      return yield* unknown(states, ref)
+    }
+    const address = stateAddress(declared, ref.subject, ref.itemKey)
+    if ("problems" in address) {
+      return yield* states.records.failures.value(ref.state, address.problems)
+    }
+    return { ref, declared, key: stateRecordKey(ref.key, ref.state, address) }
+  })
+
+export const initialValue = (initial: Json): StateValue =>
+  Object.freeze({ revision: 0, value: jsonCopy(initial), activity: undefined })
+
+/** The value now: from memory for a session state, else from storage; no record means the initial value. */
+export const currentValue = (
+  states: States,
+  target: StateTarget,
+): Effect.Effect<StateValue, StorageFailure | ValueFailure> => {
+  const { declared, key, ref } = target
+  if (declared.keep === "session") {
+    return Effect.sync(() => states.memory.session.get(key) ?? initialValue(declared.initial))
+  }
+  return Effect.flatMap(readRecord(states.records, "state", key), (stored) => {
+    if (stored === undefined) {
+      return Effect.succeed(initialValue(declared.initial))
+    }
+    const parsed = parseState(stored.value)
+    return parsed === undefined
+      ? Effect.fail(corrupt(states, ref))
+      : Effect.succeed(
+          Object.freeze({ revision: stored.revision, value: jsonCopy(parsed.value), activity: parsed.activity }),
+        )
+  })
+}
