@@ -1,5 +1,13 @@
 # @extension-foundation/artifact-planner
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [8561a23]
+- Updated dependencies [8561a23]
+  - @extension-foundation/core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
