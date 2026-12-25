@@ -21,13 +21,19 @@ code_anchors:
 ## Purpose
 
 Extension Foundation applies the organization `agent-teams.feature-module-standard`
-`v1` to its cataloged production source. The
-[central authority](https://github.com/agent-teams-ai/.github/blob/41ed61bfad895d7f46041532538de64202a1ec68/docs/architecture/feature-module-standard/v1.md)
+`v1.1` to its cataloged production source. The
+[central authority](https://github.com/agent-teams-ai/.github/blob/f5653f5630057524a4ee44e50c16e138442a9b42/docs/architecture/feature-module-standard/v1.1.md)
 remains the only definition of the shared standard. Its path is
-`docs/architecture/feature-module-standard/v1.md`, Git blob
-`d0bfff2033faf544fe65268c1dcdfd524d093015`, SHA-256
-`851653f96643cf0466b67ab22963661976b00de44840fa3144a48a8c054f95fa`.
-The pin is unchanged by this delivery.
+`docs/architecture/feature-module-standard/v1.1.md`, Git blob
+`bd949a9a670862fea851a7791fce772fdef3b4fc`, SHA-256
+`cfa088ef7396139554fe5e3bcc839271b23299c6b60c569a3a7f1cd7c9f0bc6c`.
+
+The platform packages `core` (features `contract` and `manifest`) and `host` (all
+features) are also checked on disk by `@agent-teams/feature-module-standard`, listed
+under `platformModules` in the machine-readable profile. A feature without role
+directories holds only published types and descriptions, so the whole folder is the
+`contracts` role. `contributions` stays on the earlier roles until its replacement
+lands.
 
 The machine-readable profile is
 `architecture/feature-module-standard-profile.json`. Its `provisional-packages`
@@ -109,7 +115,7 @@ directory, universal registry or generic service bag is adopted. All six require
 | Empty layer rejection | Topology requires reachable executable behavior and feature-owned tests; the concrete declared internal layers must remain present |
 | Owned module exception rejection | Catalog/accepted ownership is exact; unknown packages, features, roles or layer allowances refuse |
 
-The profile declares no deviations from FMS v1. Its local extensions select
+The profile declares no deviations from the pinned standard. Its local extensions select
 TypeScript, closed-catalog owned features and a static library entrypoint.
 Transport and Host lifecycle are not additional shared-standard requirements.
 

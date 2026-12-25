@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "owner": "architecture",
+  "standard": {
+    "repository": "agent-teams-ai/get-modular",
+    "revision": "276c5d68330c85a8217bea8ed3b2565c5915d5cc",
+    "path": "docs/architecture/common-assembly.md",
+    "anchor": "consumer-module-standard",
+    "sha256": "c54d74ee921f892c0982c7551402e4dcc9b17b5ec10e0d8e5ea191b8756df7e3"
+  },
+  "scope": [
+    "packages/host"
+  ],
+  "cohort": {
+    "@get-modular/core": "0.8.0",
+    "@get-modular/assembly": "0.8.0",
+    "@get-modular/effect": "0.1.2",
+    "@get-modular/conformance": "0.5.3",
+    "@get-modular/resources": "0.2.3"
+  },
+  "enforcement": "architecture:host-profile",
+  "pending": [
+    {
+      "rule": "module and root tests with smoke and isolate",
+      "until": "release of @get-modular/effect/testing"
+    },
+    {
+      "rule": "checkWiring",
+      "until": "composition root"
+    }
+  ]
+}

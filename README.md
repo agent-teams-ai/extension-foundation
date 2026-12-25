@@ -119,6 +119,9 @@ imports it, as ADR-0024 decides; every other package here does not. Product-owne
 adapters may consume both repositories while the product host retains loading,
 authorization, lifecycle, readiness, routing, and recovery authority.
 
+The [adoption record](packages/README.md#adoption-record) states what is verified
+for the plugin contract and the Host ports.
+
 See the [documentation index](docs/README.md) and
 [architecture decisions](docs/decisions/README.md).
 For industry patterns, production hot replacement and the pinned OpenClaw

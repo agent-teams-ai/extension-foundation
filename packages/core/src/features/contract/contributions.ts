@@ -11,16 +11,24 @@ interface Parts {
 }
 
 const isJson = (value: unknown): value is Json => {
-  if (value === null || ["boolean", "number", "string"].includes(typeof value)) return true
-  if (Array.isArray(value)) return value.every(isJson)
-  if (typeof value !== "object") return false
+  if (value === null || ["boolean", "number", "string"].includes(typeof value)) {
+    return true
+  }
+  if (Array.isArray(value)) {
+    return value.every(isJson)
+  }
+  if (typeof value !== "object") {
+    return false
+  }
   const prototype: unknown = Object.getPrototypeOf(value)
   return (prototype === Object.prototype || prototype === null) && Object.values(value).every(isJson)
 }
 
 const jsonFields = (options: Options): { readonly [name: string]: Json } => {
   const fields = Object.entries(options).filter(([, value]) => value !== undefined).map(([name, value]): [string, Json] => {
-    if (!isJson(value)) throw new TypeError(`field "${name}" is not JSON data`)
+    if (!isJson(value)) {
+      throw new TypeError(`field "${name}" is not JSON data`)
+    }
     return [name, value]
   })
   return Object.freeze(Object.fromEntries(fields))
@@ -29,13 +37,17 @@ const jsonFields = (options: Options): { readonly [name: string]: Json } => {
 const isLoad = (value: unknown): value is Load<unknown> => typeof value === "function"
 
 const viewsOf = (view: unknown): readonly DescribedView[] => {
-  if (!isLoad(view)) throw new TypeError("view expects a file loader")
+  if (!isLoad(view)) {
+    throw new TypeError("view expects a file loader")
+  }
   return Object.freeze([Object.freeze({ load: view, styles: "shared" as const })])
 }
 
 const inputOf = (input: unknown): { readonly [field: string]: string } => {
   const entries = Object.entries(input ?? {}).map(([field, from]): [string, string] => {
-    if (typeof from !== "string") throw new TypeError(`input "${field}" expects a field name`)
+    if (typeof from !== "string") {
+      throw new TypeError(`input "${field}" expects a field name`)
+    }
     return [field, from]
   })
   return Object.freeze(Object.fromEntries(entries))
@@ -43,7 +55,9 @@ const inputOf = (input: unknown): { readonly [field: string]: string } => {
 
 export function contribution(parts: Parts): DescribedContribution {
   const { action, target, name, fields, uses, load, view, input } = parts
-  if (load !== undefined && !isLoad(load)) throw new TypeError("run expects a file loader")
+  if (load !== undefined && !isLoad(load)) {
+    throw new TypeError("run expects a file loader")
+  }
   return described<DescribedContribution>({
     kind: "contribution", action, target, name,
     fields: jsonFields(fields ?? {}),

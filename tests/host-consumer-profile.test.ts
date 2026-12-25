@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { execFile } from "node:child_process";
+import { createRequire } from "node:module";
 import { promisify } from "node:util";
 
 import {
@@ -63,11 +64,10 @@ async function lintFixture(path: string, source: string): Promise<string> {
   let output = "";
   await fixture({ [path]: source }, async directory => {
     await symlink(join(root, "node_modules"), join(directory, "node_modules"), "dir");
-    for (const config of [".oxlintrc.json", ".oxlintrc.type-aware.json"]) {
-      await writeFile(join(directory, config), await readFile(join(root, config), "utf8"));
-    }
-    const oxlint = join(directory, "node_modules/stack-toolchain/node_modules/.bin/oxlint");
-    await assert.rejects(execute(oxlint, ["-c", ".oxlintrc.json", path], { cwd: directory }), (error: unknown) => {
+    await writeFile(join(directory, ".oxlintrc.json"), await readFile(join(root, ".oxlintrc.json"), "utf8"));
+    const toolchain = createRequire(await realpath(join(root, "node_modules/stack-toolchain/package.json")));
+    const oxlint = join(dirname(toolchain.resolve("oxlint/package.json")), "bin/oxlint");
+    await assert.rejects(execute(process.execPath, [oxlint, "-c", ".oxlintrc.json", path], { cwd: directory }), (error: unknown) => {
       assert.ok(typeof error === "object" && error !== null && "stdout" in error && typeof error.stdout === "string");
       output = error.stdout;
       return true;

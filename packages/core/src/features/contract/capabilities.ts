@@ -1,7 +1,7 @@
 import { Type } from "typebox";
 import type { Static, TSchema, TUnsafe } from "typebox";
 import { described, toUse, useOf, withOptions } from "./descriptors.ts";
-import type { Described, UseOptions } from "./descriptors.ts";
+import type { UseOptions } from "./descriptors.ts";
 import type { NeedUse } from "../manifest/index.ts";
 // --- capabilities and needs
 export interface Ready<P extends string, N extends string, I, O> { readonly ready: true; readonly p: P; readonly n: N; readonly io?: (i: I) => O }
@@ -9,7 +9,6 @@ export type Target = string | { setting: string }
 type OnField<Obj extends string, R> = [Obj] extends [never] ? (bind: "every") => R : (bind: Record<Obj, Target> | "every") => R
 export interface Cap<P extends string, N extends string, I, O, Obj extends string> extends Ready<P, N, I, O> { readonly object?: Obj; with(o: { optional?: boolean; why?: string }): Ready<P, N, I, O>; readonly on: OnField<Obj, Bound<P, N, I, O>> }
 export interface Bound<P extends string, N extends string, I, O> extends Ready<P, N, I, O> { readonly bound: true }
-type NeedsObject = { readonly object?: string; readonly bound?: never }
 const capability = <T>(fields: { readonly id: string; readonly [field: string]: unknown }): T => {
   const source = {
     kind: "capability" as const, ready: true, ...fields,

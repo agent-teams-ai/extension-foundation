@@ -45,6 +45,21 @@ archives and exercises their public contracts in disposable consumers. npm
 releases publish exactly those archives; real product integration and catalog
 service rollout are not implied.
 
+## Adoption record
+
+`@extension-foundation/core` (features `contract` and `manifest`) and
+`@extension-foundation/host` follow profile E, embedded library, of the
+[Universal SDK Standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md).
+
+| | `core` | `host` |
+| --- | --- | --- |
+| Public entry points | The package root | The package root, type exports only: storage, plugin files, capabilities and the calling subject |
+| Verified | Strict type checks of the author types with intended type errors, a program without DOM types, unit tests of descriptions, manifest schema and canonical JSON | Build, type checks, and that the root types reach no `effect` import |
+| Not verified | Installation of the packed archive into an independent consumer for these two features; a runtime that loads a plugin | Any behavior: the package holds ports only; installation of a packed archive |
+| Status | Not released in this state | Not published |
+
+Verified locally with Node 26.15.1 and TypeScript 7.0.2 through `pnpm check`.
+
 ## Authoring and qualification route
 
 Start from the [repository development prerequisites](../README.md#development).

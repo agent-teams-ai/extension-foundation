@@ -126,6 +126,9 @@ importers:
       '@agent-teams/engineering-foundation':
         specifier: 4.0.3
         version: 4.0.3(@types/node@24.13.3)
+      '@agent-teams/feature-module-standard':
+        specifier: 0.4.17
+        version: 0.4.17(@agent-teams/engineering-foundation@4.0.3(@types/node@24.13.3))
       '@changesets/cli':
         specifier: 'catalog:'
         version: 3.2.0
@@ -214,8 +217,8 @@ importers:
         specifier: 'catalog:'
         version: 7.8.5
       stack-toolchain:
-        specifier: 0.5.0
-        version: 0.5.0(eslint@10.16.0(supports-color@8.1.1))
+        specifier: 0.6.0
+        version: 0.6.0(eslint@10.16.0(supports-color@8.1.1))
       tuf-js:
         specifier: 'catalog:'
         version: 6.0.3(supports-color@8.1.1)
@@ -379,6 +382,15 @@ packages:
     resolution: {integrity: sha512-D/q979O6OOhsS3IpkwKwb1wNDcXcJESKbYATz7Gk8biiXYxC2tIGi5S9er/DQDbghOnzrilipKxvTMJZ1GGolg==}
     engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
     hasBin: true
+
+  '@agent-teams/feature-module-standard@0.4.17':
+    resolution: {integrity: sha512-sdwhfUULMbZggywAwLDH28QmajGmkRHAejNRYXLDcOgIR+zmhTltPfDGWmMUZQqVuwTBre3tD54LyzlArTEEUA==}
+    engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
+    peerDependencies:
+      '@agent-teams/engineering-foundation': ^1.8.0 || ^2.0.0 || ^3.0.0 || ^4.0.0
+    peerDependenciesMeta:
+      '@agent-teams/engineering-foundation':
+        optional: true
 
   '@agent-teams/repository-mutation@0.5.2':
     resolution: {integrity: sha512-eK/HsE/1qt+TXzrrbggXykZJXloFZfZD0ZlwdGbm2Jc9O6lAlhu7+w9BdSeryX/vCyMYWeRLv38S/7V717RPMg==}
@@ -2782,8 +2794,8 @@ packages:
     resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
     engines: {node: '>= 18'}
 
-  stack-toolchain@0.5.0:
-    resolution: {integrity: sha512-yR9CRyL1uXLWSXnnsTqM1mvpOPzjO2ySyx2l97P0F6d3GE0YK65h6d0OakeO0IJTZ36fnR0NulBr7j37/aYp0A==}
+  stack-toolchain@0.6.0:
+    resolution: {integrity: sha512-iNSdyShrQCyeCFRc9rtXuSLCZwfTDiocgPdogrM9HQESahO7oJ3g0NsiGBVwtOeQVl224019gfjdZCd18QGI6Q==}
     engines: {node: ^24.18.0 || ^26.0.0}
     hasBin: true
     peerDependencies:
@@ -2953,6 +2965,10 @@ snapshots:
       yaml: 2.9.0
     transitivePeerDependencies:
       - '@types/node'
+
+  '@agent-teams/feature-module-standard@0.4.17(@agent-teams/engineering-foundation@4.0.3(@types/node@24.13.3))':
+    optionalDependencies:
+      '@agent-teams/engineering-foundation': 4.0.3(@types/node@24.13.3)
 
   '@agent-teams/repository-mutation@0.5.2': {}
 
@@ -5081,7 +5097,7 @@ snapshots:
 
   smol-toml@1.9.1: {}
 
-  stack-toolchain@0.5.0(eslint@10.16.0(supports-color@8.1.1)):
+  stack-toolchain@0.6.0(eslint@10.16.0(supports-color@8.1.1)):
     dependencies:
       '@eslint/core': 1.2.1
       '@typescript-eslint/scope-manager': 8.73.0

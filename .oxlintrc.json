@@ -1,0 +1,160 @@
+{
+  "extends": [
+    "./node_modules/stack-toolchain/presets/oxlint/node.json"
+  ],
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/.cache/**"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "packages/host/src/**/*.ts"
+      ],
+      "excludeFiles": [
+        "**/*.test.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@get-modular/observation/testing",
+                "message": "@get-modular/observation/testing is imported only from test files"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/host/src/features/**/*.ts"
+      ],
+      "excludeFiles": [
+        "**/*.test.ts"
+      ],
+      "rules": {
+        "max-lines": [
+          "error",
+          {
+            "max": 300,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 60,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "max-params": [
+          "error",
+          {
+            "max": 4
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/host/src/features/**/composition/*.module.ts"
+      ],
+      "rules": {
+        "max-lines": [
+          "error",
+          {
+            "max": 80,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/host/src/features/**/contracts/**",
+        "packages/host/src/features/**/domain/**",
+        "packages/host/src/features/**/application/**",
+        "packages/host/src/features/**/adapters/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@get-modular/observation/testing",
+                "message": "@get-modular/observation/testing is imported only from test files"
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@get-modular/*"
+                ],
+                "message": "Get Modular is imported only in composition/ and tests"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/host/src/features/**/composition/*.declaration.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "*",
+                  "!@get-modular/assembly",
+                  "!@get-modular/core",
+                  "!*.contracts.js",
+                  "!*.contracts.ts"
+                ],
+                "message": "a declaration imports only declareModule, cardinality helpers and contract descriptors"
+              }
+            ],
+            "paths": [
+              {
+                "name": "@get-modular/assembly",
+                "allowImportNames": [
+                  "declareModule"
+                ]
+              },
+              {
+                "name": "@get-modular/core",
+                "allowImportNames": [
+                  "required",
+                  "optional",
+                  "many"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/host/src/features/**/contracts/**",
+        "packages/host/src/features/**/application/ports/**"
+      ],
+      "rules": {
+        "typescript/method-signature-style": [
+          "error",
+          "property"
+        ]
+      }
+    }
+  ]
+}

@@ -27,7 +27,9 @@ export function isDescribed(value: unknown): value is Described {
 }
 
 export function idOf(source: unknown): string {
-  if (!isDescribed(source) || !("id" in source) || typeof source.id !== "string") throw new TypeError("expected a described object with an id")
+  if (!isDescribed(source) || !("id" in source) || typeof source.id !== "string") {
+    throw new TypeError("expected a described object with an id")
+  }
   return source.id
 }
 
@@ -49,18 +51,26 @@ const isUse = (value: Described): value is DescribedUse => value.kind === "use"
 
 /** A capability or an operation without `on` is a use with the ID alone. */
 export function toUse(source: unknown): DescribedUse {
-  if (!isDescribed(source)) throw new TypeError("expected a described capability, use or operation")
+  if (!isDescribed(source)) {
+    throw new TypeError("expected a described capability, use or operation")
+  }
   return isUse(source) ? source : useOf(source, { id: idOf(source) })
 }
 
 const isNeeds = (value: unknown): value is DescribedNeeds => isDescribed(value) && value.kind === "needs"
 
 export function usesOf(needs: unknown): readonly DescribedUse[] {
-  if (needs === undefined) return []
-  if (!isNeeds(needs)) throw new TypeError("uses expects the result of defineNeeds")
+  if (needs === undefined) {
+    return []
+  }
+  if (!isNeeds(needs)) {
+    throw new TypeError("uses expects the result of defineNeeds")
+  }
   return needs.uses.map((use, index) => {
     const source = needs.of.at(index)
-    if (source === undefined) throw new TypeError("uses expects the result of defineNeeds")
+    if (source === undefined) {
+      throw new TypeError("uses expects the result of defineNeeds")
+    }
     return useOf(source, use)
   })
 }

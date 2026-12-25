@@ -47,6 +47,7 @@ boundaries:
       - architecture/checks/evidence-custody-cli.mjs
       - architecture/checks/evidence-custody.mjs
       - architecture/checks/feature-module-standard-profile.ts
+      - architecture/checks/host-consumer-profile.ts
       - architecture/checks/package-artifacts.mjs
       - architecture/checks/package-topology.mjs
       - architecture/checks/product-source-evidence-cli.mjs
@@ -61,6 +62,7 @@ boundaries:
     entrypoints:
       - architecture/checks/evidence-custody.mjs
       - architecture/checks/feature-module-standard-profile.ts
+      - architecture/checks/host-consumer-profile.ts
       - architecture/checks/package-artifacts.mjs
       - architecture/checks/package-topology.mjs
       - architecture/checks/product-source-evidence.mjs
@@ -85,10 +87,13 @@ boundaries:
         - node-or-bun
         - "@agent-teams/docs-protocol"
         - "@agent-teams/engineering-foundation"
+        - "@agent-teams/feature-module-standard"
+        - "@get-modular/conformance"
         - oxc-parser
         - typescript
         - yaml
-      runtimeReferences: []
+      runtimeReferences:
+        - dynamic
   - id: repository.package-policy
     dependencyMode: development
     roots:
@@ -308,6 +313,7 @@ boundaries:
       - tests/document-authoring.test.mjs
       - tests/evidence-custody.test.mjs
       - tests/feature-module-standard-profile.test.ts
+      - tests/host-consumer-profile.test.ts
       - tests/foundation-upgrade.test.mjs
       - tests/node-compatibility.test.mjs
       - tests/package-policy-characterization.test.mjs
@@ -440,6 +446,7 @@ boundaries:
       - tests/document-authoring.test.mjs
       - tests/evidence-custody.test.mjs
       - tests/feature-module-standard-profile.test.ts
+      - tests/host-consumer-profile.test.ts
       - tests/foundation-upgrade.test.mjs
       - tests/package-policy-characterization.test.mjs
       - tests/package-policy-source-boundaries.test.mjs

@@ -23,8 +23,12 @@ const assertContributions = (plugin: string, contributions: readonly unknown[]):
   for (const [index, entry] of contributions.entries()) {
     const name: unknown = typeof entry === "object" && entry !== null && "name" in entry ? entry.name : undefined
     const label = typeof name === "string" ? `"${name}"` : `#${index}`
-    if (!isDescribed(entry) || entry.kind !== "contribution") throw new TypeError(`plugin "${plugin}": contribution ${label} is not described`)
-    if (names.has(name)) throw new TypeError(`plugin "${plugin}": contribution ${label} is repeated`)
+    if (!isDescribed(entry) || entry.kind !== "contribution") {
+      throw new TypeError(`plugin "${plugin}": contribution ${label} is not described`)
+    }
+    if (names.has(name)) {
+      throw new TypeError(`plugin "${plugin}": contribution ${label} is repeated`)
+    }
     names.add(name)
   }
 }

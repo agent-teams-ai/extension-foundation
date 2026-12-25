@@ -1,0 +1,34 @@
+{
+  "extends": [
+    "./.oxlintrc.json",
+    "./node_modules/stack-toolchain/presets/oxlint/type-aware.json",
+    "./node_modules/stack-toolchain/presets/oxlint/maintainability.json"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "packages/core/src/features/contract/context.ts"
+      ],
+      "rules": {
+        "typescript/no-duplicate-type-constituents": "off",
+        "typescript/no-redundant-type-constituents": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/core/src/features/contract/descriptors.ts",
+        "packages/core/src/features/contract/capabilities.ts",
+        "packages/core/src/features/contract/plugin.ts"
+      ],
+      "rules": {
+        "typescript/no-unnecessary-type-parameters": "off"
+      }
+    }
+  ],
+  "options": {
+    "reportUnusedDisableDirectives": "error",
+    "respectEslintDisableDirectives": false,
+    "typeAware": true,
+    "typeCheck": false
+  }
+}
