@@ -105,6 +105,6 @@ function compare(before: Json, after: Json): Sides {
 }
 
 /** What a change of a schema means for those who send (`input`) and those who receive (`output`) its values. */
-export function compareSchemas(before: JsonSchema, after: JsonSchema): Sides {
+export function compareSchemas(before: JsonSchema, after: JsonSchema): { readonly input: Change; readonly output: Change } {
   return compare(normalize(before), normalize(after))
 }
