@@ -1,0 +1,316 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { CallError } from "@extension-foundation/core"
+import type { Json } from "@extension-foundation/core"
+import { Effect } from "effect"
+import { RevisionChanged, StorageFailed } from "../../../src/features/installations/contracts/errors.ts"
+import type { PluginStates, StateRef } from "../../../src/features/installations/contracts/plugin-states.ts"
+import { CallFailed } from "../../../src/features/plugin-instance/contracts/errors.ts"
+import { barrier, contribution, instanceOf, operation, ports, why } from "./support.ts"
+import type { Ctx } from "./support.ts"
+
+const signal = () => new AbortController().signal
+const id = "acme/projects/c"
+const own = { id: "acme/projects/selected" }
+const foreign = { id: "bob/history/last" }
+const codeOf = (promise: Promise<unknown>) =>
+  promise.then(
+    () => "returned",
+    (error: unknown) => (error instanceof CallError || error instanceof CallFailed ? error.code : "other"),
+  )
+
+function memoryStates(conflicts = 0) {
+  const refs: StateRef[] = []
+  let writes = 0
+  let value: Json = 1
+  let revision = 1
+  const states: PluginStates = {
+    ...ports.states,
+    read: (ref) =>
+      Effect.sync(() => {
+        refs.push(ref)
+        return { revision, value, activity: undefined }
+      }),
+    write: (ref, change) =>
+      Effect.suspend(() => {
+        writes += 1
+        if (writes <= conflicts) {
+          return Effect.fail(new RevisionChanged({ target: ref.state }))
+        }
+        value = change.value
+        revision += 1
+        return Effect.succeed({ revision, value, activity: change.activity })
+      }),
+  }
+  return { states, refs, writes: () => writes }
+}
+
+test("ctx contains only what its contribution uses", async () => {
+  let keys: string[] = []
+  const instance = await instanceOf({
+    contributes: [
+      contribution({ uses: [{ id: "host/notify" }, { id: "acme/projects.read" }] }),
+      contribution({ id: "acme/projects/other", uses: [{ id: "host/storage" }] }),
+    ],
+    run: async (_input: Json, ctx: Ctx) => {
+      keys = Object.keys(ctx).sort()
+      return null
+    },
+  })
+  await instance.invoke(id, {}, why, signal())
+  assert.deepEqual(keys, ["call", "can", "notify", "prepare", "projects", "signal", "state"])
+})
+
+test("the handler of an operation gets the uses of the operation if it has any", async () => {
+  const seen: string[][] = []
+  const given = {
+    contributes: [contribution({ uses: [{ id: "host/notify" }] })],
+    run: async (_input: Json, ctx: Ctx) => {
+      seen.push(Object.keys(ctx).filter((name) => name === "notify" || name === "storage"))
+      return null
+    },
+  }
+  await (await instanceOf({ ...given, operations: [operation([{ id: "host/storage" }])] })).invoke(id, {}, why, signal())
+  await (await instanceOf({ ...given, operations: [operation([])] })).invoke(id, {}, why, signal())
+  assert.deepEqual(seen, [["storage"], ["notify"]])
+})
+
+test("a ctx kept by the plugin is unavailable after the call", async () => {
+  let kept: Ctx | undefined
+  const memory = memoryStates()
+  const instance = await instanceOf({
+    contributes: [contribution({ uses: [{ id: "host/notify" }] })],
+    ports: { states: memory.states },
+    run: async (_input: Json, ctx: Ctx) => {
+      kept = ctx
+      return null
+    },
+  })
+  await instance.invoke(id, {}, why, signal())
+  assert.ok(kept !== undefined)
+  assert.equal(await codeOf(kept.notify(1)), "unavailable")
+  assert.equal(await codeOf(kept.state(own).set(2)), "unavailable")
+  assert.equal(memory.writes(), 0)
+})
+
+test("a plugin cannot change the object of its caller, nor the caller the result", async () => {
+  const shared = { list: [1] }
+  const returned = { list: [2] }
+  let frozen = false
+  const instance = await instanceOf({
+    run: async (input: { list: number[] }) => {
+      frozen = Object.isFrozen(input) && Object.isFrozen(input.list)
+      assert.throws(() => input.list.push(9), TypeError)
+      return returned
+    },
+  })
+  const output = await instance.invoke(id, { input: shared }, why, signal())
+  assert.deepEqual(shared, { list: [1] })
+  assert.ok(frozen)
+  assert.deepEqual(output, returned)
+  assert.notEqual(output, returned)
+})
+
+test("after the signal a ctx call is unavailable and nothing is written, though run goes on", async () => {
+  const gate = barrier()
+  const finished = barrier()
+  let calls = 0
+  const codes: string[] = []
+  const memory = memoryStates()
+  const instance = await instanceOf({
+    contributes: [contribution({ uses: [{ id: "host/notify" }] })],
+    ports: {
+      states: memory.states,
+      call: () => {
+        calls += 1
+        return Effect.succeed(null)
+      },
+    },
+    run: async (_input: Json, ctx: Ctx) => {
+      await gate.wait()
+      codes.push(await codeOf(ctx.state(own).set(2)), await codeOf(ctx.notify(1)))
+      codes.push(await codeOf(ctx.state(own).update(() => 3)))
+      void finished.wait()
+      await new Promise(() => {})
+    },
+  })
+  const controller = new AbortController()
+  void instance.invoke(id, {}, why, controller.signal)
+  await Effect.runPromise(gate.entered)
+  controller.abort()
+  gate.release()
+  await Effect.runPromise(finished.entered)
+  assert.deepEqual(codes, ["unavailable", "unavailable", "unavailable"])
+  assert.equal(memory.writes(), 0)
+  assert.equal(calls, 0)
+})
+
+test("a ctx call already waiting when the signal fires ends with cancelled", async () => {
+  const gate = barrier()
+  let code = ""
+  const instance = await instanceOf({
+    contributes: [contribution({ uses: [{ id: "host/notify" }] })],
+    ports: { call: () => gate.block.pipe(Effect.as(null)) },
+    run: async (_input: Json, ctx: Ctx) => {
+      code = await codeOf(ctx.notify(1))
+      return null
+    },
+  })
+  const controller = new AbortController()
+  const call = instance.invoke(id, {}, why, controller.signal)
+  await Effect.runPromise(gate.entered)
+  controller.abort()
+  await call.catch(() => null)
+  assert.equal(code, "cancelled")
+  gate.release()
+})
+
+test("a nested call keeps the cause one level deeper and names the caller", async () => {
+  const seen: unknown[] = []
+  const instance = await instanceOf({
+    contributes: [contribution({ uses: [{ id: "bob/history/list" }] })],
+    ports: {
+      call: (caller, target, input, cause) => {
+        seen.push({ caller, target, input, cause })
+        return Effect.succeed([1])
+      },
+    },
+    run: async (_input: Json, ctx: Ctx) => ctx.call({ op: "bob/history/list" }, { of: 1 }),
+  })
+  assert.deepEqual(await instance.invoke(id, {}, why, signal()), [1])
+  assert.deepEqual(seen, [
+    { caller: { area: "w1", plugin: "acme/projects" }, target: "bob/history/list", input: { of: 1 }, cause: { ...why, depth: 3 } },
+  ])
+})
+
+test("errors are translated once in each direction", async () => {
+  const raised: unknown[] = []
+  const instance = await instanceOf({
+    contributes: [contribution({ uses: [{ id: "host/notify" }] })],
+    ports: { call: () => Effect.fail(new CallFailed({ code: "denied", retry: "after-grant", detail: { of: 1 } })) },
+    run: async (input: string, ctx: Ctx) => {
+      if (input === "plain") {
+        throw new Error("secret")
+      }
+      return ctx.notify(1).catch((error: unknown) => {
+        raised.push(error)
+        throw error
+      })
+    },
+  })
+  await assert.rejects(instance.invoke(id, { input: "coded" }, why, signal()), (error: unknown) => {
+    assert.ok(error instanceof CallFailed)
+    assert.deepEqual([error.code, error.retry, error.detail], ["denied", "after-grant", { of: 1 }])
+    return true
+  })
+  assert.ok(raised[0] instanceof CallError)
+  await assert.rejects(instance.invoke(id, { input: "plain" }, why, signal()), (error: unknown) => {
+    assert.ok(error instanceof CallFailed)
+    assert.deepEqual([error.code, error.retry, error.detail], ["failed", "never", undefined])
+    return true
+  })
+})
+
+test("own state needs no uses, another state is read only if declared and never written", async () => {
+  const memory = memoryStates()
+  const codes: string[] = []
+  const run = async (_input: Json, ctx: Ctx) => {
+    await ctx.state(own, "k").set(5)
+    codes.push(String(await ctx.state(own).read()))
+    codes.push(await codeOf(ctx.state(foreign).read()), await codeOf(ctx.state(foreign).set(1)))
+    codes.push(await codeOf(ctx.state(foreign).update((value) => value)))
+    return null
+  }
+  await (await instanceOf({ ports: { states: memory.states }, run })).invoke(id, {}, why, signal())
+  assert.deepEqual(codes.splice(0), ["5", "unavailable", "unavailable", "unavailable"])
+  const declared = await instanceOf({
+    contributes: [contribution({ uses: [{ id: foreign.id }] })],
+    ports: { states: memory.states },
+    run,
+  })
+  await declared.invoke(id, {}, why, signal())
+  assert.deepEqual(codes, ["5", "returned", "unavailable", "unavailable"])
+  assert.deepEqual(memory.refs.at(-1), {
+    key: { area: "w1", plugin: "bob/history" },
+    state: foreign.id,
+    subject: why.subject,
+    itemKey: undefined,
+  })
+})
+
+test("update retries a changed revision at most 16 times", async () => {
+  const update = async (_input: Json, ctx: Ctx) => ctx.state(own).update((value) => Number(value) + 1)
+  const busy = memoryStates(3)
+  const first = await instanceOf({ ports: { states: busy.states }, run: update })
+  assert.equal(await first.invoke(id, {}, why, signal()), 2)
+  assert.equal(busy.writes(), 4)
+  const stuck = memoryStates(100)
+  const second = await instanceOf({ ports: { states: stuck.states }, run: update })
+  await assert.rejects(second.invoke(id, {}, why, signal()), (error: unknown) => {
+    assert.ok(error instanceof CallFailed)
+    assert.deepEqual([error.code, error.retry], ["failed", "later"])
+    return true
+  })
+  assert.equal(stuck.writes(), 16)
+})
+
+test("a storage failure is failed", async () => {
+  const instance = await instanceOf({
+    ports: { states: { ...ports.states, read: () => Effect.fail(new StorageFailed({ cause: "disk" })) } },
+    run: async (_input: Json, ctx: Ctx) => ctx.state(own).read(),
+  })
+  assert.equal(await codeOf(instance.invoke(id, {}, why, signal())), "failed")
+})
+
+test("a file is loaded once, a failed load is tried again", async () => {
+  let loads = 0
+  const instance = await instanceOf({
+    load: async () => {
+      loads += 1
+      if (loads === 1) {
+        throw new Error("not yet")
+      }
+      return { run: async () => null }
+    },
+  })
+  assert.equal(await codeOf(instance.invoke(id, {}, why, signal())), "failed")
+  assert.equal(await codeOf(instance.invoke(id, {}, why, signal())), "returned")
+  assert.equal(await codeOf(instance.invoke(id, {}, why, signal())), "returned")
+  assert.equal(loads, 2)
+})
+
+test("every action gets its own arguments and an unknown contribution is unavailable", async () => {
+  const seen: number[] = []
+  const actions = ["handle", "check", "replace", "wrap", "observe", "add"] as const
+  const instance = await instanceOf({
+    contributes: actions.map((action) =>
+      contribution({ id: `acme/projects/${action}`, action, target: action === "add" ? "host/schedule" : "acme/projects/list" }),
+    ),
+    run: async (...args: unknown[]) => {
+      seen.push(args.length)
+      return null
+    },
+  })
+  for (const action of actions) {
+    await instance.invoke(`acme/projects/${action}`, { input: 1, next: async (input) => input }, why, signal())
+  }
+  assert.deepEqual(seen, [2, 2, 2, 3, 2, 1])
+  assert.equal(await codeOf(instance.invoke("acme/projects/none", {}, why, signal())), "unavailable")
+})
+
+test("next is a copy in both directions and unavailable after the call", async () => {
+  let kept: ((input: Json) => Promise<Json>) | undefined
+  const seen: unknown[] = []
+  const given = { of: [1] }
+  const instance = await instanceOf({
+    contributes: [contribution({ action: "wrap" })],
+    run: async (_input: Json, next: (input: Json) => Promise<Json>) => {
+      kept = next
+      return next(given)
+    },
+  })
+  await instance.invoke(id, { input: 1, next: async (input) => (seen.push(input), input) }, why, signal())
+  assert.notEqual(seen[0], given)
+  assert.ok(kept !== undefined)
+  assert.equal(await codeOf(kept(1)), "unavailable")
+})
