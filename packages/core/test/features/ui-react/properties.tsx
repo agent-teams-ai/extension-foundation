@@ -2,7 +2,7 @@
 import type { Prepared } from "../../../src/features/contract/index.ts"
 import {
   Action, Card, Field, Form, Image, List, Row, Section, Stack, Status, Table, Tabs, Text,
-} from "../../../src/features/ui-react/index.tsx"
+} from "../../../src/features/ui-react/index.ts"
 
 declare const prepared: Prepared
 const noop = () => {}

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Window } from "happy-dom"
+import { JSDOM } from "jsdom"
 import { act, createElement } from "react"
+import * as ui from "../../../src/features/ui-react/index.ts"
 
-const window = new Window()
+const { window } = new JSDOM()
 Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import("react-dom/client")
-const ui: typeof import("../../../src/features/ui-react/index.tsx") = await import(new URL("../../../dist/ui-react.js", import.meta.url).href)
 
 function deferred() {
   let resolve!: (value: string) => void

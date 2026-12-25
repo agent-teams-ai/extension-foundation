@@ -65,7 +65,9 @@
       "package": "packages/core",
       "features": [
         "contract",
-        "manifest"
+        "manifest",
+        "ui",
+        "ui-react"
       ]
     },
     {

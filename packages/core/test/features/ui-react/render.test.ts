@@ -2,10 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createElement, type ElementType } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-
-// Node does not load .tsx, so the test runs the built files and takes their types from the source.
-const ui: typeof import("../../../src/features/ui-react/index.tsx") = await import(new URL("../../../dist/ui-react.js", import.meta.url).href)
-const contract: typeof import("../../../src/features/contract/index.ts") = await import(new URL("../../../dist/index.js", import.meta.url).href)
+import * as contract from "../../../src/features/contract/index.ts"
+import * as ui from "../../../src/features/ui-react/index.ts"
 
 const tree = createElement(ui.Stack, null,
   createElement(ui.Row, null, createElement(ui.Text, null, "a")),
