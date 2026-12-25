@@ -49,18 +49,26 @@ boundaries:
       - fixtures/notes/src
     entrypoints:
       - fixtures/notes/src/main.ts
+      - fixtures/notes/src/db/orm.ts
+      - fixtures/notes/src/db/plugin-files.ts
+      - fixtures/notes/src/db/plugin-storage.ts
     allow:
       boundaries: []
       builtins:
         - node:crypto
         - node:fs
+        - node:fs/promises
         - node:path
         - node:readline
+        - node:url
       packages:
+        - "@extension-foundation/core"
+        - "@extension-foundation/host"
         - "@mikro-orm/core"
         - "@mikro-orm/sqlite"
         - typebox
-      runtimeReferences: []
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-notes.e2e
     dependencyMode: development
     roots:
@@ -77,7 +85,8 @@ boundaries:
         - node:path
         - node:test
         - node:url
-      packages: []
+      packages:
+        - "@extension-foundation/host"
       runtimeReferences: []
   - id: repository.architecture-checks
     dependencyMode: development
