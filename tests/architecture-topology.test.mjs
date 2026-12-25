@@ -2416,7 +2416,7 @@ test("platform package needs only an accepted ADR, catalog lines and boundaries"
 });
 
 test("platform package is rejected without one accepted owner ADR", async () => {
-  rejects(await checkPlatformProbe({ owner: undefined }), /module\.probe/u);
+  rejects(await checkPlatformProbe({ owner: null }), /module\.probe/u);
   rejects(await checkPlatformProbe({ owner: probeOwner("proposed") }), /module\.probe/u);
 });
 
