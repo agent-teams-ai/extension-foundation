@@ -42,6 +42,30 @@ test("a cell keeps one object until the value changes and notifies after the wri
   assert.throws(() => cell.watch(() => {}), refused("unavailable"))
 })
 
+test("a stored null is read back, not replaced by the initial value", async () => {
+  const note = defineState("bob/counter/note", { value: Type.Union([Type.String(), Type.Null()]), initial: "x" })
+  const clear = defineOperation("bob/counter/clear", { input: Type.Null(), output: Type.Null() })
+  const seen: (string | null)[] = []
+  const app = runLogic(defineLogic({ note, clear }), {
+    handlers: [clear.handle("main", { run: async () => ({ run: async (_: unknown, ctx: Ctx<{ operation: typeof clear }>) => {
+      await ctx.state(note).set(null)
+      await ctx.state(note).update((current) => {
+        seen.push(current)
+        return current
+      })
+      return null
+    } }) })],
+  })
+  let heard = 0
+  app.note().watch(() => { heard += 1 })
+  await app.clear(null)
+  assert.equal(app.note().read(), null)
+  await app.clear(null)
+  assert.deepEqual(seen, [null, null])
+  assert.equal(heard, 1)
+  await app.close()
+})
+
 test("a handler file is loaded once and a load error is not cached", async () => {
   let loads = 0
   const app = runLogic(logic, { handlers: [add.handle("main", { run: async () => {

@@ -84,7 +84,9 @@ function memoryState(parts: readonly unknown[], signal: Signal) {
     if (state === undefined) {
       throw unavailable()
     }
-    return values.get(slot(id, key)) ?? state.initial
+    // A stored null is a value, not a missing one.
+    const known = values.get(slot(id, key))
+    return known === undefined ? state.initial : known
   }
   const write = (id: string, key: Json | undefined, value: Json): Json => {
     const current = read(id, key)
