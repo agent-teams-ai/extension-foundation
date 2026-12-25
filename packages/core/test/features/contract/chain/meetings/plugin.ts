@@ -5,7 +5,7 @@ export default definePlugin({
   id: "acme/meetings",
   contributes: [
     meetingEnded.observe("tasks", { uses: needs, run: () => import("./tasks.ts") }),
-    commands.add("create-tasks", { title: "Create tasks", run: createIssues, suggestKey: "mod+shift+t" }),
+    commands.add("tasks-command", { title: "Create tasks", run: createIssues, suggestKey: "mod+shift+t" }),
   ],
 })
 export async function application(host: Host) {
