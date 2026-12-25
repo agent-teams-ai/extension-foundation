@@ -33,7 +33,7 @@ test("another format and unknown keys inside uses and needs are refused", () => 
 test("an unknown field passes at the top level and on a place", () => {
   const projects = read("projects")
   assert.ok(accepts({ ...projects, later: true }))
-  const places = [{ id: "a/b/c", kind: "tab", input: {}, later: true }]
+  const places = [{ id: "a/b/c", exportName: "c", kind: "tab", input: {}, later: true }]
   assert.ok(accepts({ ...projects, opens: { places, items: [], operations: [], events: [] } }))
 })
 
@@ -46,7 +46,7 @@ test("the schema words are a frozen list", () => {
 
 test("the object of an operation is none or a list", () => {
   const projects = read("projects")
-  const withObject = (object: unknown) => ({ ...projects, opens: { places: [], items: [], events: [], operations: [{ id: "a/b/c", input: {}, output: {}, allow: [], uses: [], object }] } })
+  const withObject = (object: unknown) => ({ ...projects, opens: { places: [], items: [], events: [], operations: [{ id: "a/b/c", exportName: "c", input: {}, output: {}, allow: [], uses: [], object }] } })
   assert.ok(accepts(withObject("none")))
   assert.ok(accepts(withObject(["team", "task"])))
   assert.equal(accepts(withObject([])), false)
@@ -62,7 +62,7 @@ test("a key with a line break and a size that is not a count are refused", () =>
 
 test("`at` of a place has at least one way and no repeats", () => {
   const projects = read("projects")
-  const withAt = (at: unknown) => ({ ...projects, opens: { places: [{ id: "a/b/c", kind: "spot", input: {}, at }], items: [], operations: [], events: [] } })
+  const withAt = (at: unknown) => ({ ...projects, opens: { places: [{ id: "a/b/c", exportName: "c", kind: "spot", input: {}, at }], items: [], operations: [], events: [] } })
   assert.ok(accepts(withAt(["before", "instead"])))
   assert.equal(accepts(withAt([])), false)
   assert.equal(accepts(withAt(["after", "after"])), false)

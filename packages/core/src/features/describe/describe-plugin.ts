@@ -4,8 +4,8 @@ import type {
   Json, Manifest, ManifestContribution, ManifestNeed, ManifestObject, ManifestOpens, ManifestSetting,
   ManifestState, ManifestView, NeedUse, Problem,
 } from "../manifest/index.ts"
-import { definitionKinds, isDefinition } from "./definitions.ts"
-import type { Definition, EventDefinition, Needed, Named, OperationDefinition, SettingDescriptor, StateDefinition } from "./definitions.ts"
+import { checkExportNames, definitionKinds, exportNames, isDefinition, isOpened, objectOf, renamed } from "./definitions.ts"
+import type { Definition, EventDefinition, Needed, Named, OperationDefinition, PlaceDefinition, SettingDescriptor, StateDefinition } from "./definitions.ts"
 import { byId, problem, sorted, sortProblems } from "./problems.ts"
 import type { ProblemCode } from "./problems.ts"
 import { requiresOf } from "./requires.ts"
@@ -16,8 +16,8 @@ export interface BuiltFile { readonly path: string; readonly purpose: "logic" | 
 export interface BuiltView { readonly web: string; readonly shared?: string; readonly style?: string; readonly react?: string; readonly html: boolean }
 export interface DescribeInput {
   readonly plugin: Plugin
-  /** Every export of `contract.ts` and `state.ts`. */
-  readonly definitions: readonly unknown[]
+  /** `Object.entries` of the modules `contract.ts` and `state.ts`, joined. */
+  readonly definitions: readonly (readonly [exportName: string, value: unknown])[]
   readonly identity: { readonly version: string; readonly title: string; readonly icon?: string; readonly publisher?: string; readonly builtWith: string }
   readonly fileOf: (load: () => Promise<unknown>) => string | undefined
   readonly viewOf: (load: () => Promise<unknown>) => BuiltView | undefined
@@ -35,6 +35,7 @@ export type DescribeResult =
 interface Scope {
   readonly input: DescribeInput
   readonly definitions: ReadonlyMap<string, Definition>
+  readonly names: ReadonlyMap<Definition, string>
   readonly report: (code: ProblemCode, at: string, message: string) => void
 }
 /** One need as written: the limit, and the object that was needed. */
@@ -44,8 +45,9 @@ const isOwn = (scope: Scope, id: string): boolean => id.startsWith(`${scope.inpu
 
 const collect = (input: DescribeInput, report: Scope["report"]): Scope => {
   const definitions = new Map<string, Definition>()
-  const scope = { input, definitions, report }
-  for (const definition of input.definitions.filter(isDefinition)) {
+  const names = exportNames(input.definitions)
+  const scope = { input, definitions, names, report }
+  for (const definition of names.keys()) {
     const { id, renamedFrom = [] } = definition
     const known = definitions.get(id)
     if (known !== undefined && known !== definition) report("duplicate-id", id, `two definitions have the ID "${id}"`)
@@ -56,6 +58,8 @@ const collect = (input: DescribeInput, report: Scope["report"]): Scope => {
   }
   return scope
 }
+
+const exported = (scope: Scope, definition: Definition) => ({ id: definition.id, exportName: scope.names.get(definition) ?? "" })
 
 /** A referred definition of this plugin has to be the exported object. */
 const checkReferred = (scope: Scope, at: string, referred: Described): void => {
@@ -203,12 +207,10 @@ const schemaOf = (scope: Scope, at: string, schema: unknown) => {
   return copy
 }
 
-const renamed = ({ renamedFrom }: Named) => (renamedFrom === undefined ? {} : { renamedFrom: [...renamedFrom] })
-
 const operationOf = (scope: Scope, operation: OperationDefinition): ManifestOpens["operations"][number] => {
   const { id, input, output, allow, uses, object, readOnly, long, raise, onWrapError } = operation
   return {
-    id, ...renamed(operation), input: schemaOf(scope, id, input), output: schemaOf(scope, id, output),
+    ...exported(scope, operation), ...renamed(operation), input: schemaOf(scope, id, input), output: schemaOf(scope, id, output),
     allow, uses: sortedUses(uses),
     ...(object === undefined ? {} : { object }),
     ...(readOnly === undefined ? {} : { readOnly }),
@@ -218,28 +220,23 @@ const operationOf = (scope: Scope, operation: OperationDefinition): ManifestOpen
   }
 }
 
-const objectOf = (object: ManifestObject | undefined): { readonly object?: ManifestObject } => {
-  if (object === undefined) return {}
-  const { type, id, revision } = object
-  return { object: { id, ...(type === undefined ? {} : { type }), ...(revision === undefined ? {} : { revision }) } }
-}
+const placedOf = (scope: Scope, at: string, { place, input, at: ways }: PlaceDefinition) =>
+  ({ kind: place, input: schemaOf(scope, at, input), ...(ways === undefined ? {} : { at: ways }) })
 
 const opensOf = (scope: Scope): ManifestOpens => ({
-  places: listed(scope, "place").map((definition) => {
-    const { id, place, input, at } = definition
-    return { id, ...renamed(definition), kind: place, input: schemaOf(scope, id, input), ...(at === undefined ? {} : { at }) }
-  }),
+  places: listed(scope, "place").map((definition) =>
+    ({ ...exported(scope, definition), ...renamed(definition), ...placedOf(scope, definition.id, definition) })),
   items: listed(scope, "item").map((definition) =>
-    ({ id: definition.id, ...renamed(definition), place: definition.on, allow: definition.allow })),
+    ({ ...exported(scope, definition), ...renamed(definition), place: definition.on, ...placedOf(scope, definition.id, definition.of), allow: definition.allow })),
   operations: listed(scope, "operation").map((definition) => operationOf(scope, definition)),
   events: listed(scope, "event").map((definition) =>
-    ({ id: definition.id, ...renamed(definition), data: schemaOf(scope, definition.id, definition.data), ...objectOf(definition.object) })),
+    ({ ...exported(scope, definition), ...renamed(definition), data: schemaOf(scope, definition.id, definition.data), ...objectOf(definition.object) })),
 })
 
 const stateOf = (scope: Scope, state: StateDefinition): ManifestState => {
   const { id, key, value, initial, keep, object, allow } = state
   return {
-    id, ...renamed(state), value: schemaOf(scope, id, value), initial, keep, for: state.for, allow,
+    id, ...(isOpened(state) ? exported(scope, state) : {}), ...renamed(state), value: schemaOf(scope, id, value), initial, keep, for: state.for, allow,
     ...(key === undefined ? {} : { key: schemaOf(scope, id, key) }),
     ...objectOf(object),
   }
@@ -291,6 +288,7 @@ const manifestOf = (scope: Scope): Manifest => {
 export function describePlugin(input: DescribeInput): DescribeResult {
   const problems: Problem[] = []
   const scope = collect(input, (code, at, message) => problems.push(problem(code, at, message)))
+  checkExportNames(scope.names, scope.report)
   const manifest = manifestOf(scope)
   return problems.length === 0 ? { ok: true, manifest } : { ok: false, problems: sortProblems(problems) }
 }

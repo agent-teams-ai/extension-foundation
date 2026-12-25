@@ -5,7 +5,7 @@ import { Type } from "typebox"
 import { Value } from "typebox/value"
 import { manifestSchema } from "../../../src/features/manifest/index.ts"
 import {
-  defineCapability, defineNeeds, defineObject, definePlugin, definePoint, defineReadableState, defineSettings, defineState, secret, setting, spot, tab,
+  defineCapability, defineItem, defineNeeds, defineObject, defineOperation, definePlugin, definePoint, defineReadableState, defineSettings, defineState, secret, setting, spot, tab,
 } from "../../../src/features/contract/index.ts"
 import { inputFor, manifestOf, problemsOf } from "./support.ts"
 
@@ -94,4 +94,46 @@ test("the order of .on() and .with() does not change the manifest", () => {
 test("a readable state is not a state of the plugin, whatever its ID", () => {
   const readable = defineReadableState("a/b/count", { value: Type.Integer() })
   assert.deepEqual(manifestOf(inputFor(definePlugin({ id: "a/b", contributes: [] }), [readable])).state, [])
+})
+
+const output = Type.Null()
+
+test("an opened definition keeps its export name, the smallest one when it has several", () => {
+  const input = Type.Object({ id: Type.String() })
+  const operation = defineOperation("a/b/save", { input, output })
+  const hidden = defineState("a/b/own", { value: Type.String(), initial: "" })
+  const shown = defineState("a/b/shown", { value: Type.String(), initial: "", allow: ["read"] })
+  const plugin = definePlugin({ id: "a/b", contributes: [] })
+  const definitions = [["b", operation], ["a", operation], ["own", hidden], ["shown", shown], ["helper", () => {}]] as const
+  const manifest = manifestOf(inputFor(plugin, [], { definitions }))
+  assert.deepEqual(manifest.opens.operations.map(({ exportName }) => exportName), ["a"])
+  assert.deepEqual(manifest.state.map(({ id, exportName }) => [id, exportName]), [["a/b/own", undefined], ["a/b/shown", "shown"]])
+  assert.equal("exportName" in (manifest.state[0] ?? {}), false)
+  assert.ok(Value.Check(manifestSchema, manifest))
+})
+
+test("an item carries a copy of its place, also of a foreign one", () => {
+  const theirs = definePoint("c/d/title", { kind: spot, input: Type.Object({ id: Type.String() }), at: ["after"] })
+  const item = defineItem(theirs, "a/b/mark", { allow: ["change"] })
+  const manifest = manifestOf(inputFor(definePlugin({ id: "a/b", contributes: [] }), [], { definitions: [["mark", item]] }))
+  assert.deepEqual(manifest.opens.items, [{
+    id: "a/b/mark", exportName: "mark", place: "c/d/title", kind: "spot", at: ["after"], allow: ["change"],
+    input: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+  }])
+  assert.ok(Value.Check(manifestSchema, manifest))
+})
+
+test("export names are identifiers, and each stands for one definition", () => {
+  const save = defineOperation("a/b/save", { input: Type.Object({}), output })
+  const drop = defineOperation("a/b/drop", { input: Type.Object({}), output })
+  const plugin = definePlugin({ id: "a/b", contributes: [] })
+  const found = (...definitions: (readonly [string, unknown])[]) =>
+    problemsOf(inputFor(plugin, [], { definitions })).map(({ code, at }) => [code, at])
+  for (const name of ["default", "delete", "3d", "$x", "a-b", "x = 1; evil()", "a".repeat(101)]) {
+    assert.deepEqual(found([name, save]), [["bad-export-name", "a/b/save"]], name)
+  }
+  assert.deepEqual(found(["a".repeat(100), save], ["_B1", drop]), [])
+  assert.deepEqual(found(["x", save], ["x", drop]), [["duplicate-export", "a/b/drop"]])
+  // A state that nobody else may read is not written into a contract package.
+  assert.deepEqual(found(["default", defineState("a/b/own", { value: Type.String(), initial: "" })]), [])
 })

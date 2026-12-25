@@ -2,7 +2,7 @@ import type { Problem } from "../manifest/index.ts"
 
 export type ProblemCode =
   | "not-exported" | "duplicate-id" | "foreign-name" | "action-not-allowed" | "unknown-loader"
-  | "schema-not-allowed" | "need-without-object" | "open-capability"
+  | "schema-not-allowed" | "need-without-object" | "open-capability" | "bad-export-name" | "duplicate-export"
 
 const fixOf = (code: ProblemCode): string => {
   switch (code) {
@@ -14,6 +14,8 @@ const fixOf = (code: ProblemCode): string => {
     case "schema-not-allowed": return "describe the data with the keywords that a manifest allows"
     case "need-without-object": return "add .on(...) to the need"
     case "open-capability": return "limit the need with .with({ only })"
+    case "bad-export-name": return "export it under a plain name: letters, digits and _, not a reserved word"
+    case "duplicate-export": return "give the exports of contract.ts and state.ts different names"
   }
 }
 

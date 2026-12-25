@@ -50,6 +50,7 @@
     "places": [
       {
         "id": "acme/projects/tabs",
+        "exportName": "projectTabs",
         "kind": "tab",
         "input": {
           "type": "object",
@@ -67,7 +68,20 @@
     "items": [
       {
         "id": "acme/projects/overview",
+        "exportName": "overviewTab",
         "place": "acme/projects/tabs",
+        "kind": "tab",
+        "input": {
+          "type": "object",
+          "required": [
+            "projectId"
+          ],
+          "properties": {
+            "projectId": {
+              "type": "string"
+            }
+          }
+        },
         "allow": [
           "change",
           "replace"
@@ -77,6 +91,7 @@
     "operations": [
       {
         "id": "acme/projects/create-task",
+        "exportName": "createTask",
         "input": {
           "type": "object",
           "required": [

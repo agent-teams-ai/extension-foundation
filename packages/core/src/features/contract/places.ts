@@ -59,7 +59,7 @@ export function definePoint(id: PointId, { kind, input, at, renamedFrom }: Point
 }
 export const defineItem: <I, F, const A extends ItemAllow>(p: Place<I, F>, id: `${string}/${string}/${string}`, o: { allow: readonly A[]; renamedFrom?: readonly `${string}/${string}/${string}`[] }) => Item<I, F, A> = (place, id, { allow, renamedFrom }) => {
   const source: object = {
-    kind: "item", id, on: idOf(place), allow: Object.freeze([...allow]), link: link(id),
+    kind: "item", id, on: idOf(place), of: place, allow: Object.freeze([...allow]), link: link(id),
     ...(renamedFrom === undefined ? {} : { renamedFrom: frozenCopy(renamedFrom) }),
     change: (name: string, fields: Options) => contribution({ action: "change", target: id, name, fields, refs: [source] }),
     replace: (name: string, { uses, view }: Options) => contribution({ action: "replace", target: id, name, uses: usesOf(uses), refs: [source], view }),
