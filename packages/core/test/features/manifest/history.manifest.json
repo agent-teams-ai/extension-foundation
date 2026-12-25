@@ -44,11 +44,11 @@
   "needs": [
     {
       "id": "acme/projects.read",
-      "contract": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      "contract": "sha256:ed59dd7639c74b861b35527e216a95db3a97a348a4985d1eda5437922eae1d0b"
     },
     {
       "id": "acme/projects/create-task",
-      "contract": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      "contract": "sha256:b02ff865dd90f632c9d2cac4f80a19aa303a0aa802bffc1f24dadaf53ab0f089"
     }
   ],
   "opens": {
