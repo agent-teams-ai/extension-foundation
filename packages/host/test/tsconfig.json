@@ -6,5 +6,5 @@
     "allowImportingTsExtensions": true,
     "rootDir": ".."
   },
-  "include": ["../src", "root", "features", "bindings"]
+  "include": ["../src", "root", "features", "bindings", "composition"]
 }
