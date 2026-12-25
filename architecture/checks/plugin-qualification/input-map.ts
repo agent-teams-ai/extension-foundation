@@ -1,4 +1,4 @@
-import { qualificationSourceInputs } from "../admission-evidence/qualification-profile.ts";
+import { qualificationSourceInputs } from "./qualification-profile.ts";
 
 export const profiles = ["native", "registry", "desktop"] as const;
 export type Profile = typeof profiles[number];

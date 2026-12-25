@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { build } from "esbuild";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
-import { qualifiedArchiveName, qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedArchiveName, qualifiedPackageVersion } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 
 interface RegistryPin { readonly name: string; readonly version: string; readonly integrity: string; readonly sha256?: string }
 interface RetainedFixture { readonly name: string; readonly version: string; readonly file: string; readonly sha256: string; readonly base64: string }

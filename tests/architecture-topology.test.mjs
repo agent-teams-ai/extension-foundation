@@ -7,14 +7,10 @@ import test from "node:test";
 
 import { validateBuiltPackageArtifacts } from "../architecture/checks/package-artifacts.mjs";
 import {
-  CONFORMANCE_VERSION,
   loadAcceptedDecisionEntries,
   loadAcceptedDecisionIds,
   loadPackagePolicy,
   materializationPlanPath,
-  packageAdmissionGateId,
-  packageAdmissionPath,
-  packagePublicationGateId,
   statusCrossChecksWithAcceptedLedger,
 } from "../architecture/checks/package-policy.mjs";
 import {
@@ -36,7 +32,6 @@ const acceptedOwner = async (id) => ({
       packageName: "@agent-teams/example",
       packagePath: "packages/example",
       semanticClassification: "ordinary-library",
-      features: ["example"],
     },
   ],
 });
@@ -118,12 +113,6 @@ function validatePackageTopology(options) {
     loadMaterializationPlan: options.loadMaterializationPlan ?? fixtureMaterializationPlan,
     listEffectiveOwners: options.listEffectiveOwners ?? (async () => []),
     readTrackedPackagePaths: options.readTrackedPackagePaths ?? noTrackedPackagePaths,
-    verifyAdmissionEvidence:
-      options.verifyAdmissionEvidence ??
-      (async ({ request }) => ({
-        ...request,
-        outcome: "satisfied",
-      })),
   });
 }
 
@@ -193,41 +182,6 @@ function packageCatalog() {
       },
     ],
   });
-}
-
-function packageAdmission() {
-  return {
-    schema_version: 4,
-    admission_basis: "public-spi",
-    package_id: "module.example",
-    owner_repository: "agent-teams-ai/extension-foundation",
-    extraction_decision: "ADR-0099",
-    neutrality_claim: "The capability contains no product-owned language or runtime authority.",
-    release_policy: "Exact SemVer with immutable packed-artifact evidence.",
-    semantic_classification: "ordinary-library",
-    semantic_extraction_decision: "not-applicable",
-    conformance_version: "1.0.0",
-    consumer_evidence: [
-      {
-        consumer_id: "consumer.alpha",
-        implementation_id: "implementation.alpha",
-        consumer_repository: "agent-teams-ai/consumer-alpha",
-        evidence_kind: "product-slice",
-        source_revision: "1111111111111111111111111111111111111111",
-        conformance_result: "passed",
-        evidence_reference: `docs/evidence/consumer-alpha.json#sha256=${"a".repeat(64)}`,
-      },
-      {
-        consumer_id: "consumer.beta",
-        implementation_id: "implementation.beta",
-        consumer_repository: "agent-teams-ai/consumer-beta",
-        evidence_kind: "independent-conformance",
-        source_revision: "2222222222222222222222222222222222222222",
-        conformance_result: "passed",
-        evidence_reference: `docs/evidence/consumer-beta.json#sha256=${"b".repeat(64)}`,
-      },
-    ],
-  };
 }
 
 function packageTsconfig(compilerOptions = {}) {
@@ -309,21 +263,6 @@ async function writeArchitecture(
     `${JSON.stringify({ version: 1, packages: policy ?? Object.fromEntries((JSON.parse(catalog).packages ?? [])
       .map((entry) => [entry.id, { policy: "library", released: true, features: ["example"] }])) })}\n`,
   );
-  for (const entry of JSON.parse(catalog).packages ?? []) {
-    const admission = {
-      ...packageAdmission(),
-      package_id: entry.id,
-      extraction_decision: entry.owner_document,
-    };
-    const encodedId = [...entry.id]
-      .map((character) => (character === "." ? "-dot-" : character === "-" ? "-dash-" : character))
-      .join("");
-    await writeFixture(
-      root,
-      `architecture/package-admissions/${encodedId}.json`,
-      `${JSON.stringify(admission)}\n`,
-    );
-  }
   await writeFixture(
     root,
     "architecture/foundation/scaffolding.yaml",
@@ -350,12 +289,8 @@ compositions:
   );
 }
 
-test("repository structural topology uses an explicitly injected unit admission receipt", async () => {
-  // The separate architecture:topology:check CLI verifies actual admission evidence.
-  assert.deepEqual(await validateRepositoryPackageTopology({
-    root: repositoryRoot,
-    verifyAdmissionEvidence: async ({ request }) => ({ ...request, outcome: "satisfied" }),
-  }), []);
+test("repository structural topology passes", async () => {
+  assert.deepEqual(await validateRepositoryPackageTopology({ root: repositoryRoot }), []);
 });
 
 test("the owned catalog test edge remains public and development-only", async () => {
@@ -367,7 +302,8 @@ test("the owned catalog test edge remains public and development-only", async ()
   const adapt = text => text.replaceAll("module.example", entry.id).replaceAll("packages/example", entry.path)
     .replaceAll("feature.example", "feature.verified-catalog").replaceAll("features/example", "features/verified-catalog");
   try {
-    await writeArchitecture(root, { catalog: JSON.stringify({ version: 1, packages: [entry] }) });
+    await writeArchitecture(root, { catalog: JSON.stringify({ version: 1, packages: [entry] }),
+      policy: { [entry.id]: { policy: "library", released: true, features: ["verified-catalog"] } } });
     const policy = JSON.parse(adapt(sourcePolicy({ packageBoundary: true })));
     const featureId = `package.${entry.id}.feature.verified-catalog`;
     const testBoundary = policy.boundaries.find(boundary => boundary.id === `${featureId}.test`);
@@ -877,7 +813,7 @@ test("topology rejects missing or unapproved package ownership", async () => {
       packageOwnership: [],
     });
     assert.deepEqual(await validatePackageTopology({ root, resolveOwner: proposedOwner }), [
-      "module.example: owner_document must be one effective accepted ADR bound to this exact package and its features",
+      "module.example: owner_document must be one effective accepted ADR bound to this exact package",
     ]);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -1084,501 +1020,6 @@ test("workspace package selectors use shell-neutral quoting", async () => {
   }
 });
 
-test("invalid package identities fail before admission evidence is read", async () => {
-  const root = await mkdtemp(join(tmpdir(), "extension-topology-invalid-package-id-"));
-  const invalidEntry = {
-    id: "../probe",
-    role: "foundation-component",
-    path: "packages/example",
-    package_name: "@agent-teams/example",
-    owner_document: "ADR-0099",
-  };
-  const catalog = JSON.stringify({ version: 1, packages: [invalidEntry] });
-  try {
-    await writeArchitecture(root, { catalog });
-    await writeFixture(
-      root,
-      packageAdmissionPath(invalidEntry),
-      '{"broken":true,"broken":false}\n',
-    );
-
-    const policy = await loadPackagePolicy(root);
-    assert.deepEqual(policy.errors, [
-      "../probe: package id is invalid",
-      "architecture/package-admissions/-dot--dot-: orphan admission evidence is not declared by architecture/package-catalog.json",
-    ]);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("package admission fails closed without versioned independent evidence", async () => {
-  const root = await mkdtemp(join(tmpdir(), "extension-topology-admission-"));
-  try {
-    await writeArchitecture(root, { catalog: packageCatalog(), packageBoundary: true });
-    const noVerifierErrors = await validateRepositoryPackageTopology({
-      root,
-      resolveOwner: acceptedOwner,
-      listEffectiveOwners: async () => [],
-      loadMaterializationPlan: fixtureMaterializationPlan,
-      readTrackedPackagePaths: noTrackedPackagePaths,
-    });
-    assert.ok(
-      noVerifierErrors.includes(
-        "module.example: package admission requires an executable evidence verifier",
-      ),
-    );
-    const unboundVerifierErrors = await validateRepositoryPackageTopology({
-      root,
-      resolveOwner: acceptedOwner,
-      listEffectiveOwners: async () => [],
-      loadMaterializationPlan: fixtureMaterializationPlan,
-      readTrackedPackagePaths: noTrackedPackagePaths,
-      verifyAdmissionEvidence: async () => true,
-    });
-    assert.ok(
-      unboundVerifierErrors.includes(
-        "module.example: executable evidence verifier returned an unbound or unsatisfied receipt",
-      ),
-    );
-    await rm(join(root, "architecture/package-admissions/module-dot-example.json"));
-    const missingErrors = await validatePackageTopology({ root, resolveOwner: acceptedOwner });
-    assert.equal(missingErrors.length, 1);
-    assert.match(missingErrors[0], /admission evidence is missing or invalid/);
-
-    const duplicateAdmissionKey = JSON.stringify(packageAdmission()).replace(
-      '"package_id":"module.example"',
-      '"package_id":"module.example","package_id":"module.shadow"',
-    );
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${duplicateAdmissionKey}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: admission evidence is missing or invalid: DUPLICATE_JSON_KEY:package_id",
-    ]);
-
-    const oneConsumer = packageAdmission();
-    oneConsumer.consumer_evidence.pop();
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(oneConsumer)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: public-spi admission requires at least two evidence records",
-    ]);
-
-    const duplicateEvidenceRole = packageAdmission();
-    duplicateEvidenceRole.consumer_evidence[1].evidence_kind = "product-slice";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(duplicateEvidenceRole)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: admission requires product-slice and independent-conformance evidence roles",
-    ]);
-
-    const independentLifecycle = packageAdmission();
-    independentLifecycle.admission_basis = "independent-replacement-or-release-lifecycle";
-    independentLifecycle.consumer_evidence.splice(1);
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(independentLifecycle)}\n`,
-    );
-    assert.deepEqual((await loadPackagePolicy(root)).errors, []);
-
-    const semanticPackage = packageAdmission();
-    semanticPackage.semantic_classification = "foundation-module-semantics";
-    semanticPackage.semantic_extraction_decision = "ADR-0100";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(semanticPackage)}\n`,
-    );
-    const semanticPolicy = await loadPackagePolicy(root);
-    assert.deepEqual(semanticPolicy.errors, []);
-    assert.equal(
-      packageAdmissionGateId(semanticPolicy.admissionsById.get("module.example")),
-      "phase-3-module-semantic-package-admission",
-    );
-    assert.equal(
-      packagePublicationGateId(semanticPolicy.admissionsById.get("module.example")),
-      "phase-3-module-semantic-package-publication",
-    );
-    assert.ok(
-      (await validatePackageTopology({ root, resolveOwner: acceptedOwner })).includes(
-        "module.example: admission semantic classification must equal the accepted owner ADR declaration",
-      ),
-    );
-    const semanticOwner = async (id) => {
-      if (id === "ADR-0100") {
-        return {
-          id,
-          type: "adr",
-          status: "accepted",
-          supersededBy: [],
-          packageOwnership: [],
-        };
-      }
-      const owner = await acceptedOwner(id);
-      owner.packageOwnership[0].semanticClassification = "foundation-module-semantics";
-      return owner;
-    };
-    let semanticVerificationRequest;
-    const semanticTopologyErrors = await validatePackageTopology({
-      root,
-      resolveOwner: semanticOwner,
-      verifyAdmissionEvidence: async ({ request }) => {
-        semanticVerificationRequest = request;
-        return { ...request, outcome: "satisfied" };
-      },
-    });
-    assert.equal(
-      semanticTopologyErrors.includes(
-        "module.example: admission semantic classification must equal the accepted owner ADR declaration",
-      ),
-      false,
-    );
-    assert.equal(
-      semanticVerificationRequest?.requiredGateId,
-      "phase-3-module-semantic-package-admission",
-    );
-    assert.match(semanticVerificationRequest?.admissionRecordDigest ?? "", /^sha256:[0-9a-f]{64}$/);
-    const wrongGateReceiptErrors = await validatePackageTopology({
-      root,
-      resolveOwner: semanticOwner,
-      verifyAdmissionEvidence: async ({ request }) => ({
-        ...request,
-        requiredGateId: "phase-3-package-admission",
-        outcome: "satisfied",
-      }),
-    });
-    assert.ok(
-      wrongGateReceiptErrors.includes(
-        "module.example: executable evidence verifier returned an unbound or unsatisfied receipt",
-      ),
-    );
-    const sameDecision = structuredClone(semanticPackage);
-    sameDecision.semantic_extraction_decision = "ADR-0099";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(sameDecision)}\n`,
-    );
-    assert.ok(
-      (await loadPackagePolicy(root)).errors.includes(
-        "module.example: semantic extraction decision must be separate from the package owner decision",
-      ),
-    );
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(semanticPackage)}\n`,
-    );
-    const missingSemanticDecision = async (id) =>
-      id === "ADR-0100" ? undefined : semanticOwner(id);
-    assert.ok(
-      (await validatePackageTopology({ root, resolveOwner: missingSemanticDecision })).includes(
-        "module.example: semantic extraction decision must resolve to one separate effective accepted ADR",
-      ),
-    );
-
-    const semanticOneConsumer = structuredClone(semanticPackage);
-    semanticOneConsumer.admission_basis = "independent-replacement-or-release-lifecycle";
-    semanticOneConsumer.consumer_evidence.splice(1);
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(semanticOneConsumer)}\n`,
-    );
-    assert.deepEqual((await loadPackagePolicy(root)).errors, [
-      "module.example: foundation-module-semantics admission requires two distinct consumer identities",
-      "module.example: foundation-module-semantics admission requires two independently authored implementation identities",
-      "module.example: foundation-module-semantics admission requires product-slice and independent-conformance evidence roles",
-    ]);
-
-    const ordinaryWithSemanticDecision = packageAdmission();
-    ordinaryWithSemanticDecision.semantic_extraction_decision = "ADR-0099";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(ordinaryWithSemanticDecision)}\n`,
-    );
-    assert.deepEqual((await loadPackagePolicy(root)).errors, [
-      "module.example: ordinary-library admission must mark semantic extraction not-applicable",
-    ]);
-    assert.equal(packageAdmissionGateId(ordinaryWithSemanticDecision), "phase-3-package-admission");
-    assert.equal(
-      packagePublicationGateId(ordinaryWithSemanticDecision),
-      "phase-3-package-publication",
-    );
-
-    const independentIsolation = structuredClone(independentLifecycle);
-    independentIsolation.admission_basis = "independent-deployment-or-isolation";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(independentIsolation)}\n`,
-    );
-    assert.deepEqual((await loadPackagePolicy(root)).errors, []);
-
-    const secondConsumer = packageAdmission();
-    secondConsumer.admission_basis = "second-real-consumer";
-    secondConsumer.consumer_evidence[1].evidence_kind = "product-slice";
-    secondConsumer.consumer_evidence[1].implementation_id =
-      secondConsumer.consumer_evidence[0].implementation_id;
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(secondConsumer)}\n`,
-    );
-    assert.deepEqual((await loadPackagePolicy(root)).errors, []);
-
-    const unknownBasis = packageAdmission();
-    unknownBasis.admission_basis = "self-reported-neutrality";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(unknownBasis)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: admission.admission_basis must identify one ADR-0013 package-admission basis",
-    ]);
-
-    const malformedOwner = packageAdmission();
-    malformedOwner.owner_repository = null;
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(malformedOwner)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: admission.owner_repository must be a non-empty string",
-      "module.example: admission.owner_repository must be a canonical lowercase owner/repository identity",
-    ]);
-
-    const sameConsumerImplementations = packageAdmission();
-    sameConsumerImplementations.consumer_evidence[1].consumer_repository =
-      sameConsumerImplementations.consumer_evidence[0].consumer_repository;
-    sameConsumerImplementations.consumer_evidence[1].consumer_id =
-      sameConsumerImplementations.consumer_evidence[0].consumer_id;
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(sameConsumerImplementations)}\n`,
-    );
-    assert.deepEqual((await loadPackagePolicy(root)).errors, []);
-
-    const duplicateSecondConsumer = structuredClone(sameConsumerImplementations);
-    duplicateSecondConsumer.admission_basis = "second-real-consumer";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(duplicateSecondConsumer)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: second-real-consumer admission requires two distinct consumer identities",
-    ]);
-
-    const duplicateImplementation = structuredClone(sameConsumerImplementations);
-    duplicateImplementation.consumer_evidence[1].implementation_id =
-      duplicateImplementation.consumer_evidence[0].implementation_id;
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(duplicateImplementation)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: public-spi admission requires two independently authored implementation identities",
-    ]);
-
-    const caseAliasedConsumer = packageAdmission();
-    caseAliasedConsumer.consumer_evidence[1].consumer_repository = "AGENT-TEAMS-AI/CONSUMER-ALPHA";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(caseAliasedConsumer)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: consumer_evidence[1].consumer_repository must be a canonical lowercase owner/repository identity",
-    ]);
-
-    const aliasedFoundation = packageAdmission();
-    aliasedFoundation.consumer_evidence[0].consumer_repository =
-      "Agent-Teams-AI/Extension-Foundation";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(aliasedFoundation)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: consumer_evidence[0].consumer_repository must be a canonical lowercase owner/repository identity",
-    ]);
-
-    for (const repository of [
-      "agent-teams-ai/extension-foundation.git",
-      "agent-teams-ai/extension-foundation.",
-    ]) {
-      const transportAlias = packageAdmission();
-      transportAlias.consumer_evidence[0].consumer_repository = repository;
-      await writeFixture(
-        root,
-        "architecture/package-admissions/module-dot-example.json",
-        `${JSON.stringify(transportAlias)}\n`,
-      );
-      assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-        "module.example: consumer_evidence[0].consumer_repository must be a canonical lowercase owner/repository identity",
-      ]);
-    }
-
-    const duplicateTransportAlias = packageAdmission();
-    duplicateTransportAlias.consumer_evidence[1].consumer_repository =
-      "agent-teams-ai/consumer-alpha.git";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(duplicateTransportAlias)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: consumer_evidence[1].consumer_repository must be a canonical lowercase owner/repository identity",
-    ]);
-
-    const externalAlias = packageAdmission();
-    externalAlias.consumer_evidence[0].evidence_reference = `https://example.com/evidence/alpha.json#sha256=${"a".repeat(64)}`;
-    externalAlias.consumer_evidence[1].evidence_reference = `https://EXAMPLE.com:443/evidence/./alpha.json#sha256=${"a".repeat(64)}`;
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(externalAlias)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: evidence must use distinct immutable references",
-    ]);
-
-    for (const location of [
-      "docs/evidence/shared.json",
-      "https://example.com/evidence/shared.json",
-    ]) {
-      const oneLocationDifferentDigests = packageAdmission();
-      oneLocationDifferentDigests.consumer_evidence[0].evidence_reference = `${location}#sha256=${"a".repeat(64)}`;
-      oneLocationDifferentDigests.consumer_evidence[1].evidence_reference = `${location}#sha256=${"b".repeat(64)}`;
-      await writeFixture(
-        root,
-        "architecture/package-admissions/module-dot-example.json",
-        `${JSON.stringify(oneLocationDifferentDigests)}\n`,
-      );
-      assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-        "module.example: evidence must use distinct immutable references",
-      ]);
-    }
-
-    const mirroredEvidence = packageAdmission();
-    mirroredEvidence.consumer_evidence[0].evidence_reference = `https://one.example/evidence.json#sha256=${"a".repeat(64)}`;
-    mirroredEvidence.consumer_evidence[1].evidence_reference = `https://two.example/evidence.json#sha256=${"a".repeat(64)}`;
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(mirroredEvidence)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: evidence must use distinct immutable references",
-    ]);
-
-    for (const reference of [
-      `docs/../../outside-alpha.json#sha256=${"a".repeat(64)}`,
-      `docs/../outside-alpha.json#sha256=${"a".repeat(64)}`,
-      `docs/evidence\\outside-alpha.json#sha256=${"a".repeat(64)}`,
-      `docs/evidence/consumer-alpha.json#alias#sha256=${"a".repeat(64)}`,
-      `docs/evidence/consumer-alpha.json\u0000#sha256=${"a".repeat(64)}`,
-    ]) {
-      const traversal = packageAdmission();
-      traversal.consumer_evidence[0].evidence_reference = reference;
-      await writeFixture(
-        root,
-        "architecture/package-admissions/module-dot-example.json",
-        `${JSON.stringify(traversal)}\n`,
-      );
-      assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-        "module.example: consumer_evidence[0].evidence_reference must use a contained docs path or HTTPS URL with a sha256 fragment",
-      ]);
-    }
-
-    const wrongDecision = packageAdmission();
-    wrongDecision.extraction_decision = "ADR-0100";
-    await writeFixture(
-      root,
-      "architecture/package-admissions/module-dot-example.json",
-      `${JSON.stringify(wrongDecision)}\n`,
-    );
-    assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-      "module.example: admission.extraction_decision must equal the accepted owner_document",
-    ]);
-
-    for (const version of ["01.0.0", "1.0.0-01", "1.0.0-..", "1.0", "1.0.0\n", "1.0.0\r"]) {
-      const invalidVersion = packageAdmission();
-      invalidVersion.conformance_version = version;
-      await writeFixture(
-        root,
-        "architecture/package-admissions/module-dot-example.json",
-        `${JSON.stringify(invalidVersion)}\n`,
-      );
-      assert.deepEqual(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), [
-        "module.example: admission.conformance_version must be an exact SemVer",
-      ]);
-    }
-
-    for (const version of ["0.0.0", "1.2.3-alpha.1", "1.2.3+build.7", "1.2.3-rc.1+build.7"]) {
-      assert.equal(CONFORMANCE_VERSION.test(version), true, version);
-    }
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("package admission rejects orphan manifests outside the catalog", async () => {
-  const root = await mkdtemp(join(tmpdir(), "extension-topology-orphan-admission-"));
-  try {
-    await writeArchitecture(root, { catalog: packageCatalog(), packageBoundary: true });
-    await writeFixture(
-      root,
-      "architecture/package-admissions/orphan.json",
-      `${JSON.stringify(packageAdmission())}\n`,
-    );
-    const policy = await loadPackagePolicy(root);
-    assert.ok(
-      policy.errors.includes(
-        "architecture/package-admissions/orphan.json: orphan admission evidence is not declared by architecture/package-catalog.json",
-      ),
-    );
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("package admission rejects symbolic-link directories before reading evidence", async () => {
-  const root = await mkdtemp(join(tmpdir(), "extension-topology-admission-directory-link-"));
-  const outside = await mkdtemp(join(tmpdir(), "extension-topology-admission-directory-outside-"));
-  try {
-    await writeArchitecture(root);
-    await writeFixture(outside, "orphan.json", `${JSON.stringify(packageAdmission())}\n`);
-    await symlink(
-      outside,
-      join(root, "architecture/package-admissions"),
-      process.platform === "win32" ? "junction" : "dir",
-    );
-    assert.deepEqual((await loadPackagePolicy(root)).errors, [
-      "architecture/package-admissions: admission evidence directory must be a real directory, not a symbolic link",
-    ]);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-    await rm(outside, { recursive: true, force: true });
-  }
-});
-
 test("topology rejects tracked generated-directory escapes", async () => {
   const root = await mkdtemp(join(tmpdir(), "extension-topology-tracked-ignore-"));
   try {
@@ -1757,22 +1198,13 @@ test("topology rejects placeholder implementations and undeclared feature identi
       ),
     );
 
-    const wrongFeatureOwner = async (id) => ({
-      ...(await acceptedOwner(id)),
-      packageOwnership: [
-        {
-          packageId: "module.example",
-          packageName: "@agent-teams/example",
-          packagePath: "packages/example",
-          semanticClassification: "ordinary-library",
-          features: ["other"],
-        },
-      ],
-    });
-    const errors = await validatePackageTopology({ root, resolveOwner: wrongFeatureOwner });
+    const declareFeatures = (features) => writeFixture(root, "architecture/package-policy-catalog.json",
+      JSON.stringify({ version: 1, packages: { "module.example": { policy: "library", released: true, features } } }));
+    await declareFeatures(["other"]);
+    const errors = await validatePackageTopology({ root, resolveOwner: acceptedOwner });
     assert.ok(
       errors.includes(
-        "packages/example/src/features/example/capability.ts: feature example is not declared by the package owner ADR",
+        "packages/example/src/features/example/capability.ts: feature example is not declared in the package policy catalog",
       ),
     );
     assert.ok(
@@ -1781,6 +1213,7 @@ test("topology rejects placeholder implementations and undeclared feature identi
       ),
     );
 
+    await declareFeatures(["example"]);
     await writeFixture(
       root,
       "packages/example/src/features/example/capability.ts",

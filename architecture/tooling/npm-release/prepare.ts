@@ -12,7 +12,7 @@ import { copyFile, lstat, readFile, readdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path";
 import { env } from "node:process";
 import { fileURLToPath } from "node:url";
-import { qualificationPackages, qualificationRepository, qualifiedArchiveName } from "../../checks/admission-evidence/qualification-profile.ts";
+import { qualificationPackages, qualificationRepository, qualifiedArchiveName } from "../../checks/plugin-qualification/qualification-profile.ts";
 import { releaseDecision, type PackageRegistryState } from "./release-decision.ts";
 
 interface ReleasePackage { readonly name: string; readonly version: string; readonly file: string; readonly sha256: string; readonly integrity: string }

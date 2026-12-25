@@ -61,53 +61,7 @@
     "productionSources": "architecture:package-source:test"
   },
   "productionEvidence": {
-    "packages": [
-      {
-        "id": "extension.core",
-        "role": "foundation-component",
-        "path": "packages/core",
-        "packageName": "@extension-foundation/core",
-        "features": [
-          "contributions"
-        ]
-      },
-      {
-        "id": "extension.node-artifact",
-        "role": "integration-adapter",
-        "path": "packages/node-artifact",
-        "packageName": "@extension-foundation/node-artifact",
-        "features": [
-          "verified-artifact"
-        ]
-      },
-      {
-        "id": "extension.catalog",
-        "role": "foundation-component",
-        "path": "packages/catalog",
-        "packageName": "@extension-foundation/catalog",
-        "features": [
-          "catalog-resolution"
-        ]
-      },
-      {
-        "id": "extension.node-catalog",
-        "role": "integration-adapter",
-        "path": "packages/node-catalog",
-        "packageName": "@extension-foundation/node-catalog",
-        "features": [
-          "verified-catalog"
-        ]
-      },
-      {
-        "id": "extension.artifact-planner",
-        "role": "foundation-component",
-        "path": "packages/artifact-planner",
-        "packageName": "@extension-foundation/artifact-planner",
-        "features": [
-          "artifact-planning"
-        ]
-      }
-    ],
+    "catalog": "architecture/package-catalog.json",
     "obligations": [
       "valid-feature-per-adopted-role",
       "role-specific-layer-direction",

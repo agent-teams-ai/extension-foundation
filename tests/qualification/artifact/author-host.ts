@@ -25,7 +25,7 @@ import { projectLmuArchive } from "../../fixtures/packaged-artifact/project-kit-
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, runNativeFile, sha256, type selectedTools } from "./native-tools.ts";
 import type { createRegistryFixture } from "./registry-fixture.ts";
-import { qualifiedArchiveName, qualifiedPackageVersion } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedArchiveName, qualifiedPackageVersion } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 
 type Registry = Awaited<ReturnType<typeof createRegistryFixture>>;
 

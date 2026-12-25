@@ -9,7 +9,7 @@ import { CatalogRepositoryFixture, createFixtureKeys, createFixtureRoot, createP
 import type { createRegistryFixture, SignedFixture } from "./registry-fixture.ts";
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, selectedTools, sha256 } from "./native-tools.ts";
-import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 
 type Registry = Awaited<ReturnType<typeof createRegistryFixture>>;
 interface PublishedModule { readonly id: string; readonly version: string; readonly artifact: SignedFixture }

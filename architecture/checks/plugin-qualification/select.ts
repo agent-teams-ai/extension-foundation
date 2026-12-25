@@ -14,7 +14,7 @@ const controls = [
   "architecture/checks/plugin-qualification/input-map.ts",
   "architecture/checks/plugin-qualification/selection.ts",
   "architecture/checks/plugin-qualification/select.ts",
-  "architecture/checks/admission-evidence/qualification-profile.ts",
+  "architecture/checks/plugin-qualification/qualification-profile.ts",
   "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
 ];
 async function git(repository: string, args: readonly string[]): Promise<string> {

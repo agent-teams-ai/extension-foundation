@@ -9,7 +9,7 @@ import { qualifyIndependentAuthor } from "./author-host.ts";
 import { contractName } from "./author-project.ts";
 import { createRegistryFixture } from "./registry-fixture.ts";
 import { runFile, selectedTools, sha256 } from "./native-tools.ts";
-import { qualifiedArchiveName } from "../../../architecture/checks/admission-evidence/qualification-profile.ts";
+import { qualifiedArchiveName } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 import { authoringKitFile, authoringKitProfile, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));

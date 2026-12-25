@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { lstat, readFile, readdir } from "node:fs/promises";
+import { lstat, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -15,16 +14,15 @@ import {
 } from "./package-policy/accepted-decision-policy.mjs";
 import { createAcceptedDecisionSource } from "./package-policy/accepted-decision-source.mjs";
 import {
-  PACKAGE_ADMISSION_DIRECTORY,
-  packageAdmissionPath,
-} from "./package-policy/admission-policy.mjs";
-import { CATALOG_PATH, SCAFFOLDING_POLICY_PATH } from "./package-policy/catalog-policy.mjs";
+  CATALOG_PATH,
+  PACKAGE_POLICY_CATALOG_PATH,
+  SCAFFOLDING_POLICY_PATH,
+} from "./package-policy/catalog-policy.mjs";
 import {
   createDocsOwnerCatalog as createOwnerCatalog,
   ownerEvidenceFromDocsExecution,
 } from "./package-policy/docs-owner-source.mjs";
 import {
-  createAdmissionDirectoryEntriesSource,
   createLoadAllowedPackageRoles,
   createLoadPackagePolicy,
 } from "./package-policy/repository-policy-source.mjs";
@@ -36,24 +34,6 @@ export {
   statusCrossChecksWithAcceptedLedger,
 } from "./package-policy/accepted-decision-policy.mjs";
 export {
-  ADMISSION_BASES,
-  ADMISSION_KEYS,
-  CONFORMANCE_VERSION,
-  CONSUMER_EVIDENCE_KEYS,
-  EVIDENCE_DIGEST,
-  FOUNDATION_REPOSITORY,
-  PACKAGE_ADMISSION_DIRECTORY,
-  REPOSITORY_ID,
-  REQUIRED_EVIDENCE_KINDS,
-  SEMANTIC_CLASSIFICATIONS,
-  SOURCE_REVISION,
-  admissionVerificationReceiptMatches,
-  packageAdmissionGateId,
-  packageAdmissionPath,
-  packageAdmissionVerificationRequest,
-  packagePublicationGateId,
-} from "./package-policy/admission-policy.mjs";
-export {
   CATALOG_ENTRY_KEYS,
   CATALOG_PATH,
   CATALOG_ROOT_KEYS,
@@ -63,15 +43,19 @@ export {
   PACKAGE_ID,
   PACKAGE_NAME,
   PACKAGE_PATH,
+  PACKAGE_POLICIES,
+  PACKAGE_POLICY_CATALOG_PATH,
+  PACKAGE_POLICY_ENTRY_KEYS,
   SCAFFOLDING_POLICY_PATH,
+  SEMANTIC_CLASSIFICATIONS,
   hasCanonicalPackageRootExports,
+  hasDistExports,
   isRecord,
   materializationPlanPath,
   packageExportTargets,
   pathsOverlap,
 } from "./package-policy/catalog-policy.mjs";
 export {
-  packageOwnerFeatures,
   packageOwnerPolicy,
   packageOwnerSemanticClassification,
 } from "./package-policy/ownership-policy.mjs";
@@ -194,61 +178,23 @@ const defaultLoadAllowedRoles = createLoadAllowedPackageRoles({
   loadPolicyDocument: (root) =>
     readFile(join(root, SCAFFOLDING_POLICY_PATH), "utf8").then(parseYaml),
 });
-const loadAdmissionDirectoryEntries = createAdmissionDirectoryEntriesSource({
-  readDirectory: readdir,
-});
-
-async function loadAdmissionDirectory(root) {
-  const errors = [];
-  const directoryPath = join(root, PACKAGE_ADMISSION_DIRECTORY);
-  try {
-    await assertRealParentDirectories(root, PACKAGE_ADMISSION_DIRECTORY);
-    const metadata = await lstat(directoryPath);
-    if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-      errors.push(
-        `${PACKAGE_ADMISSION_DIRECTORY}: admission evidence directory must be a real directory, not a symbolic link`,
-      );
-      return { available: false, entries: [], errors };
-    }
-  } catch (error) {
-    if (error?.code === "ENOENT") {
-      return { available: false, entries: [], errors };
-    }
-    throw error;
-  }
-  const entries = await loadAdmissionDirectoryEntries(directoryPath);
-  return {
-    available: true,
-    entries,
-    errors,
-    load: async (entry) => {
-      const relativePath = packageAdmissionPath(entry);
-      const bytes = await readRegularAuthorityFile(
-        root,
-        relativePath,
-        "admission evidence must be a regular file, not a symbolic link",
-      );
-      return {
-        admission: parseStrictJson(bytes.toString("utf8")),
-        digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
-      };
-    },
-  };
-}
-
-const defaultLoadPackagePolicy = createLoadPackagePolicy({
-  loadCatalog: async (root) =>
+function authorityJsonLoader(relativePath, label) {
+  return async (root) =>
     parseStrictJson(
       (
         await readRegularAuthorityFile(
           root,
-          CATALOG_PATH,
-          `${CATALOG_PATH}: package catalog must be a real regular file, not a symbolic link`,
+          relativePath,
+          `${relativePath}: ${label} must be a real regular file, not a symbolic link`,
         )
       ).toString("utf8"),
-    ),
+    );
+}
+
+const defaultLoadPackagePolicy = createLoadPackagePolicy({
+  loadCatalog: authorityJsonLoader(CATALOG_PATH, "package catalog"),
+  loadPolicyCatalog: authorityJsonLoader(PACKAGE_POLICY_CATALOG_PATH, "package policy catalog"),
   loadAllowedRoles: defaultLoadAllowedRoles,
-  loadAdmissionDirectory,
 });
 
 export async function loadAllowedPackageRoles(root) {

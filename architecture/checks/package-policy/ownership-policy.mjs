@@ -1,11 +1,10 @@
 import {
-  FEATURE_NAME,
   PACKAGE_ID,
   PACKAGE_NAME,
   PACKAGE_PATH,
+  SEMANTIC_CLASSIFICATIONS,
   isRecord,
 } from "./catalog-policy.mjs";
-import { SEMANTIC_CLASSIFICATIONS } from "./admission-policy.mjs";
 
 function compareBinary(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
@@ -26,24 +25,18 @@ function normalizePackageOwnership(value) {
       typeof entry.package_id !== "string" ||
       typeof entry.package_name !== "string" ||
       typeof entry.package_path !== "string" ||
-      typeof entry.semantic_classification !== "string" ||
-      !Array.isArray(entry.features) ||
-      entry.features.some((feature) => typeof feature !== "string")
+      typeof entry.semantic_classification !== "string"
     ) {
       errors.push(`package_ownership[${index}] has an invalid shape`);
       continue;
     }
-    const features = [...entry.features].sort(compareBinary);
     if (
       !PACKAGE_ID.test(entry.package_id) ||
       !PACKAGE_NAME.test(entry.package_name) ||
       !PACKAGE_PATH.test(entry.package_path) ||
-      !SEMANTIC_CLASSIFICATIONS.includes(entry.semantic_classification) ||
-      features.length === 0 ||
-      features.some((feature) => !FEATURE_NAME.test(feature)) ||
-      new Set(features).size !== features.length
+      !SEMANTIC_CLASSIFICATIONS.includes(entry.semantic_classification)
     ) {
-      errors.push(`package_ownership[${index}] has an invalid identity or feature set`);
+      errors.push(`package_ownership[${index}] has an invalid identity`);
       continue;
     }
     entries.push({
@@ -51,7 +44,6 @@ function normalizePackageOwnership(value) {
       packageName: entry.package_name,
       packagePath: entry.package_path,
       semanticClassification: entry.semantic_classification,
-      features,
     });
   }
   return { entries, errors };
@@ -102,17 +94,11 @@ export function packageOwnerPolicy(entry, owner) {
     ) ?? [];
   if (
     matches.length !== 1 ||
-    matches[0].features.length === 0 ||
-    matches[0].features.some((feature) => !FEATURE_NAME.test(feature)) ||
     !SEMANTIC_CLASSIFICATIONS.includes(matches[0].semanticClassification)
   ) {
     return undefined;
   }
   return matches[0];
-}
-
-export function packageOwnerFeatures(entry, owner) {
-  return packageOwnerPolicy(entry, owner)?.features;
 }
 
 export function packageOwnerSemanticClassification(entry, owner) {
