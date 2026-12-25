@@ -98,3 +98,47 @@ test("choices with a key that the record pattern cannot match are not stored", a
     }),
   )
 })
+
+test("an installation or a manifest that could not be read back is not written", async () => {
+  const storage = createMemoryStorage()
+  await withFeature(storage, ({ installations }) =>
+    Effect.gen(function* () {
+      const value = installation("acme/a")
+      const extra = { ...value, runsAs: { ...value.runsAs, extra: true } }
+      assert.equal((yield* Effect.flip(installations.create(extra, manifest)))._tag, "StorageFailed")
+      const bad = { ...manifest, state: [{ ...manifest.state[0]!, keep: "sometimes" as "always" }] }
+      assert.equal((yield* Effect.flip(installations.create(value, bad)))._tag, "StorageFailed")
+      for (const kind of ["installation", "manifest"] as const) {
+        assert.deepEqual(yield* Effect.promise(() => storage.list(kind, { from: "a", to: "z" })), [])
+      }
+      const created = yield* installations.create(value, manifest)
+      const broken = { ...created, runsAs: extra.runsAs }
+      assert.equal((yield* Effect.flip(installations.save(broken)))._tag, "StorageFailed")
+      assert.equal((yield* installations.get(value.key))?.revision, 1)
+    }),
+  )
+})
+
+test("a corrupted installation is not saved over, and areas and neighbours are listed apart", async () => {
+  const storage = createMemoryStorage()
+  await withFeature(storage, ({ installations }) =>
+    Effect.gen(function* () {
+      const created = yield* installations.create(installation("acme/notes"), manifest)
+      yield* installations.create(installation("acme/notes-extra"), manifest)
+      yield* installations.create(installation("acme/notes", "other"), manifest)
+      const plugins = (area: string) =>
+        Effect.map(installations.list(area), (listed) => listed.items.map((item) => item.key.plugin))
+      assert.deepEqual(yield* plugins("team"), ["acme/notes-extra", "acme/notes"])
+      assert.deepEqual(yield* plugins("other"), ["acme/notes"])
+      const key = "team/acme%2Fnotes/"
+      yield* Effect.promise(() => storage.save({ kind: "installation", key, value: null, expected: 1 }))
+      const refused = yield* Effect.flip(installations.save({ ...created, revision: 2 }))
+      assert.equal(refused._tag, "StorageFailed")
+      assert.deepEqual(yield* Effect.promise(() => storage.read("installation", key)), {
+        key,
+        revision: 2,
+        value: null,
+      })
+    }),
+  )
+})

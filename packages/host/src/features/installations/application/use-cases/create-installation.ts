@@ -3,7 +3,7 @@ import type { Manifest } from "@extension-foundation/core"
 import { Effect } from "effect"
 import { jsonCopy } from "../../domain/json.ts"
 import { recordKey } from "../../domain/record-key.ts"
-import { parseManifest } from "../../domain/records.ts"
+import { parseInstallation, parseManifest } from "../../domain/records.ts"
 import type { RevisionFailure, StorageFailure } from "../ports/failures.ts"
 import type { Installation } from "../ports/installation.ts"
 import { readParsed, saveRecord } from "../records/access.ts"
@@ -37,11 +37,16 @@ export function createInstallation(
   const { key, version, digest, source, enabled, runsAs } = installation
   const record = { key, version, digest, source, enabled, runsAs }
   return Effect.gen(function* () {
+    // What could not be read back is not written: it would leave a plugin that cannot be removed.
+    const value = jsonCopy(record)
+    if (parseInstallation(value) === undefined || parseManifest(jsonCopy(manifest)) === undefined) {
+      return yield* records.failures.storage(new Error(`invalid installation of ${key.plugin}`))
+    }
     yield* keepManifest(records, { area: key.area, digest }, manifest)
     const written = yield* saveRecord(records, {
       kind: "installation",
       key: recordKey(key.area, key.plugin),
-      value: jsonCopy(record),
+      value,
       expected: "absent",
     })
     if (!written.saved) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Effect, Exit, Scope } from "effect"
+import { Effect, Exit, Fiber, Scope } from "effect"
 import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
 import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
 import type { Subject } from "../../../src/features/installations/contracts/subject.ts"
@@ -184,6 +184,150 @@ test("equal digests in two areas keep their own manifests", async () => {
       assert.equal((yield* states.read(ref())).value, 0)
       const inOther = { ...ref(), key: { area: "other", plugin: "acme/notes" } }
       assert.equal((yield* states.read(inOther)).value, 7)
+    }),
+  )
+})
+
+test("a corrupted state record is reported and left as it is", async () => {
+  const storage = createMemoryStorage()
+  await run(storage, (states) =>
+    Effect.gen(function* () {
+      yield* states.write(ref(), { value: 1, activity: "a" })
+      const [record] = yield* Effect.promise(() => storage.list("state", { from: "a", to: "z" }))
+      assert.ok(record !== undefined)
+      yield* Effect.promise(() => storage.save({ kind: "state", key: record.key, value: 5, expected: 1 }))
+      assert.equal((yield* Effect.flip(states.read(ref())))._tag, "InvalidValue")
+      assert.equal((yield* Effect.flip(states.write(ref(), { value: 2, activity: "a" })))._tag, "InvalidValue")
+      assert.equal((yield* Effect.promise(() => storage.read("state", record.key)))?.value, 5)
+    }),
+  )
+})
+
+test("a watcher is not called when the save fails", async () => {
+  const inner = createMemoryStorage()
+  const storage: PluginStorage = {
+    ...inner,
+    save: async (record) => {
+      if (record.kind === "state") {
+        throw new Error("disk")
+      }
+      return inner.save(record)
+    },
+  }
+  await run(storage, (states) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        let calls = 0
+        yield* states.watch(ref(), () => {
+          calls += 1
+        })
+        assert.equal((yield* Effect.flip(states.write(ref(), { value: 1, activity: "a" })))._tag, "StorageFailed")
+        assert.equal(calls, 0)
+      }),
+    ),
+  )
+})
+
+test("removeAll leaves a neighbour plugin and another area alone", async () => {
+  const storage = createMemoryStorage()
+  await run(storage, (states, installations) =>
+    Effect.gen(function* () {
+      yield* Effect.orDie(installations.create(installation("acme/notes-extra"), manifest))
+      yield* Effect.orDie(installations.create(installation("acme/notes", "other"), manifest))
+      const kept = [
+        { ...ref(), key: { area: "team", plugin: "acme/notes-extra" } },
+        { ...ref(), key: { area: "other", plugin: "acme/notes" } },
+      ]
+      for (const target of [ref(), ...kept]) {
+        yield* states.write(target, { value: 1, activity: "a" })
+      }
+      yield* states.removeAll(ref().key)
+      assert.equal((yield* states.read(ref())).value, 0)
+      for (const target of kept) {
+        assert.equal((yield* states.read(target)).value, 1)
+      }
+    }),
+  )
+})
+
+test("a state of an object is kept by the fields of its key, and a value over 1 MB is refused", async () => {
+  await run(createMemoryStorage(), (states) =>
+    Effect.gen(function* () {
+      const tally = (id: string, user = "alice") => ({
+        ...ref("acme/notes/tally", person(user)),
+        itemKey: { id },
+      })
+      yield* states.write(tally("one"), { value: 4, activity: "a" })
+      assert.equal((yield* states.read(tally("one", "bob"))).value, 4)
+      assert.equal((yield* states.read(tally("two"))).value, 0)
+      const missing = yield* Effect.flip(states.read({ ...tally("one"), itemKey: {} }))
+      assert.equal(missing._tag, "InvalidValue")
+      const keyed = yield* Effect.flip(states.read({ ...ref(), itemKey: "x" }))
+      assert.equal(keyed._tag, "InvalidValue")
+      const text = ref("acme/notes/text")
+      yield* states.write(text, { value: "x".repeat(1_048_574), activity: "a" })
+      const large = yield* Effect.flip(states.write(text, { value: "x".repeat(1_048_575), activity: "a" }))
+      assert.deepEqual(large._tag === "InvalidValue" && large.problems, ["too large"])
+    }),
+  )
+})
+
+// Storage whose first state save waits until it is released.
+const held = () => {
+  const inner = createMemoryStorage()
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const reads = { installation: 0 }
+  let first = true
+  const storage: PluginStorage = {
+    ...inner,
+    read: async (kind, key) => {
+      if (kind === "installation") {
+        reads.installation += 1
+      }
+      return inner.read(kind, key)
+    },
+    save: async (record) => {
+      if (record.kind === "state" && first) {
+        first = false
+        entered.resolve()
+        await release.promise
+      }
+      return inner.save(record)
+    },
+  }
+  return { inner, storage, reads, entered: entered.promise, release: () => release.resolve() }
+}
+
+test("a write that hangs on one key does not hold another key", async () => {
+  const gate = held()
+  await run(gate.storage, (states) =>
+    Effect.gen(function* () {
+      const stuck = yield* Effect.forkChild(states.write(ref(), { value: 1, activity: "a" }))
+      yield* Effect.promise(() => gate.entered)
+      yield* states.write(ref("acme/notes/count", person("bob")), { value: 2, activity: "a" })
+      gate.release()
+      assert.equal((yield* Fiber.join(stuck)).value, 1)
+    }),
+  )
+})
+
+test("a write that waited while the plugin was removed is refused", async () => {
+  const gate = held()
+  await run(gate.storage, (states, installations) =>
+    Effect.gen(function* () {
+      const first = yield* Effect.forkChild(states.write(ref(), { value: 1, activity: "a" }))
+      yield* Effect.promise(() => gate.entered)
+      const before = gate.reads.installation
+      const late = yield* Effect.forkChild(Effect.flip(states.write(ref(), { value: 2, activity: "a" })))
+      while (gate.reads.installation === before) {
+        yield* Effect.yieldNow
+      }
+      yield* Effect.orDie(installations.remove(ref().key, 1))
+      gate.release()
+      yield* Fiber.join(first)
+      assert.equal((yield* Fiber.join(late))._tag, "InvalidValue")
+      assert.equal((yield* Effect.promise(() => gate.inner.list("state", { from: "a", to: "z" }))).length, 1)
     }),
   )
 })

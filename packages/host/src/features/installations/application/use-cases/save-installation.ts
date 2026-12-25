@@ -15,11 +15,15 @@ export function saveInstallation(
   const record = { key, version, digest, source, enabled, runsAs }
   const at = { kind: "installation", key: recordKey(key.area, key.plugin) } as const
   return Effect.gen(function* () {
+    const value = jsonCopy(record)
+    if (parseInstallation(value) === undefined) {
+      return yield* records.failures.storage(new Error(`invalid installation of ${key.plugin}`))
+    }
     // Reading first refuses to overwrite a corrupt record.
     yield* readParsed(records, at, parseInstallation)
     const written = yield* saveRecord(records, {
       ...at,
-      value: jsonCopy(record),
+      value,
       expected: revision,
     })
     if (!written.saved) {

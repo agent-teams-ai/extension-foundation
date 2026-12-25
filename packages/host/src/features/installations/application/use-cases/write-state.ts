@@ -18,21 +18,34 @@ type Failure = StorageFailure | ValueFailure | RevisionFailure
 // Another process may write between the read and the save; without `expected` the write is tried again.
 const ATTEMPTS = 16
 
-const commit = (states: States, target: StateTarget, change: Change): Effect.Effect<StateValue, Failure> =>
+// Runs under the permit of the key, and looks the state up again there: the plugin may have been removed, or removed
+// and installed anew, while the write waited. A new installation accepts it, so whoever stops a plugin (I1) must also
+// revoke the state port it was given.
+const commit = (states: States, target: StateTarget, change: Change) =>
   Effect.gen(function* () {
-    const { key, declared, ref } = target
-    const { value, activity, expected } = change
+    const { key, ref } = target
+    const { activity, expected } = change
+    const current = yield* findState(states, ref)
+    if (current.key !== key) {
+      return yield* states.records.failures.value(ref.state, ["state changed"])
+    }
+    const { declared } = current
+    const checked = checkStateValue(declared.value, change.value)
+    if ("problems" in checked) {
+      return yield* states.records.failures.value(ref.state, checked.problems)
+    }
+    const { value } = checked
     const attempts = expected === undefined ? ATTEMPTS : 1
     for (let attempt = 0; attempt < attempts; attempt += 1) {
-      const current = yield* currentValue(states, target)
-      const revision = expected ?? current.revision
+      const held = yield* currentValue(states, current)
+      const revision = expected ?? held.revision
       if (declared.keep === "session") {
-        if (revision !== current.revision) {
+        if (revision !== held.revision) {
           break
         }
         const next = Object.freeze({ revision: revision + 1, value, activity })
         states.memory.session.set(key, next)
-        return next
+        return { next, initial: declared.initial }
       }
       const written = yield* saveRecord(states.records, {
         kind: "state",
@@ -41,7 +54,7 @@ const commit = (states: States, target: StateTarget, change: Change): Effect.Eff
         expected: revision === 0 ? "absent" : revision,
       })
       if (written.saved) {
-        return Object.freeze({ revision: written.revision, value, activity })
+        return { next: Object.freeze({ revision: written.revision, value, activity }), initial: declared.initial }
       }
     }
     return yield* states.records.failures.revision(ref.state)
@@ -50,18 +63,13 @@ const commit = (states: States, target: StateTarget, change: Change): Effect.Eff
 export function writeState(states: States, ref: StateRef, change: Change): Effect.Effect<StateValue, Failure> {
   return Effect.gen(function* () {
     const target = yield* findState(states, ref)
-    const checked = checkStateValue(target.declared.value, change.value)
-    if ("problems" in checked) {
-      return yield* states.records.failures.value(ref.state, checked.problems)
-    }
     return yield* Effect.scoped(
       Effect.flatMap(RcMap.get(states.memory.cells, target.key), (cell) =>
         changeCell(cell, (publish) =>
-          Effect.tap(commit(states, target, { ...change, value: checked.value }), (next) =>
-            Effect.sync(() => {
-              publish(next, target.declared.initial)
-            }),
-          ),
+          Effect.map(commit(states, target, change), ({ next, initial }) => {
+            publish(next, initial)
+            return next
+          }),
         ),
       ),
     )

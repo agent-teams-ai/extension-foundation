@@ -1,3 +1,5 @@
+import { canonicalJson } from "@extension-foundation/core"
+import { jsonCopy } from "../domain/json.ts"
 import type { PluginStorage } from "../contracts/storage.ts"
 
 export interface StorageCheck {
@@ -5,8 +7,11 @@ export interface StorageCheck {
   readonly run: () => Promise<void>
 }
 
+// A storage may give back an object with its keys in another order.
+const comparable = (value: unknown): string => (value === undefined ? "undefined" : canonicalJson(jsonCopy(value)))
+
 const same = (actual: unknown, expected: unknown): void => {
-  const [left, right] = [JSON.stringify(actual), JSON.stringify(expected)]
+  const [left, right] = [comparable(actual), comparable(expected)]
   if (left !== right) {
     throw new Error(`storage check: expected ${right}, got ${left}`)
   }
@@ -64,6 +69,28 @@ const kindsAndValues = async (storage: PluginStorage) => {
   same(await keys(storage, "a", "b"), [])
 }
 
+const oneRevisionEverywhere = async (storage: PluginStorage) => {
+  let expected: number | "absent" = "absent"
+  for (const value of ["first", "second"]) {
+    const written = await storage.save({ kind: "state", key: "a/", value, expected })
+    if (!written.saved) {
+      throw new Error("storage check: the record was not saved")
+    }
+    expected = written.revision
+    same((await storage.read("state", "a/"))?.revision, written.revision)
+    const listed = await storage.list("state", { from: "a/", to: "a0" })
+    same(
+      listed.map((record) => record.revision),
+      [written.revision],
+    )
+  }
+}
+
+const missingRecordHasNoRevision = async (storage: PluginStorage) => {
+  same((await storage.save({ kind: "state", key: "a/", value: null, expected: 1 })).saved, false)
+  same(await storage.read("state", "a/"), undefined)
+}
+
 /** What every `PluginStorage` must do; each check gets an empty one. Run them with any test runner. */
 export function storageChecks(
   create: () => Promise<{ storage: PluginStorage; dispose: () => Promise<void> }>,
@@ -74,6 +101,8 @@ export function storageChecks(
     "remove expects the revision": removeExpectsRevision,
     "a range lists keys in byte order": byteOrderAndRange,
     "kinds are separate and values are kept": kindsAndValues,
+    "save, read and list report one revision": oneRevisionEverywhere,
+    "a numeric revision is refused for a missing record": missingRecordHasNoRevision,
   })
   return checks.map(([name, check]) => ({
     name,
