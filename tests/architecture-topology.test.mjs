@@ -300,9 +300,15 @@ function sourcePolicy({ packageBoundary = false } = {}) {
 
 async function writeArchitecture(
   root,
-  { catalog = '{"version":1,"packages":[]}', packageBoundary = false } = {},
+  { catalog = '{"version":1,"packages":[]}', packageBoundary = false, policy } = {},
 ) {
   await writeFixture(root, "architecture/package-catalog.json", `${catalog}\n`);
+  await writeFixture(
+    root,
+    "architecture/package-policy-catalog.json",
+    `${JSON.stringify({ version: 1, packages: policy ?? Object.fromEntries((JSON.parse(catalog).packages ?? [])
+      .map((entry) => [entry.id, { policy: "library", released: true, features: ["example"] }])) })}\n`,
+  );
   for (const entry of JSON.parse(catalog).packages ?? []) {
     const admission = {
       ...packageAdmission(),
@@ -2334,5 +2340,186 @@ test("built export evidence requires regular artifacts after the governed build"
     );
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+const probe = {
+  id: "module.probe",
+  role: "foundation-component",
+  path: "packages/probe",
+  package_name: "@agent-teams/probe",
+  owner_document: "ADR-0099",
+};
+const probeOwner = (status = "accepted") => ({
+  id: "ADR-0099",
+  type: "adr",
+  status,
+  supersededBy: [],
+  packageOwnership: [{ packageId: probe.id, packageName: probe.package_name, packagePath: probe.path,
+    semanticClassification: "ordinary-library" }],
+});
+const probeFeatureId = (feature) => `package.${probe.id}.feature.${feature}`;
+const closed = () => ({ boundaries: [], packages: [], builtins: [], runtimeReferences: [] });
+
+/** Builds one platform probe package on disk and returns its topology errors. */
+async function checkPlatformProbe({ policy, released = false, privacy = true, owner = probeOwner(),
+  features = ["alpha"], folders = features, exports, files = {}, boundaries: extra = [], edit } = {}) {
+  const root = await mkdtemp(join(tmpdir(), "extension-topology-platform-"));
+  try {
+    await writeArchitecture(root, {
+      catalog: JSON.stringify({ version: 1, packages: [probe] }),
+      policy: policy ?? { [probe.id]: { policy: "platform", released, features } },
+    });
+    const manifest = JSON.parse(packageManifest());
+    manifest.name = probe.package_name;
+    manifest.repository.directory = probe.path;
+    if (privacy) manifest.private = true;
+    manifest.exports = exports ?? manifest.exports;
+    delete manifest.scripts;
+    const sources = {
+      "src/index.ts": "export type Probe = string;\n",
+      ...Object.fromEntries(folders.map((feature) => [`src/features/${feature}/index.ts`, "export type Item = string;\n"])),
+      ...files,
+    };
+    for (const [path, contents] of Object.entries(sources)) await writeFixture(root, `${probe.path}/${path}`, contents);
+    await writeFixture(root, `${probe.path}/package.json`, JSON.stringify(manifest));
+    await writeFixture(root, `${probe.path}/tsconfig.json`, packageTsconfig());
+    const boundaries = [
+      { id: `package.${probe.id}`, dependencyMode: "runtime",
+        roots: [`${probe.path}/src/index.ts`], entrypoints: [`${probe.path}/src/index.ts`], allow: closed() },
+      ...features.map((feature) => ({ id: probeFeatureId(feature), dependencyMode: "runtime",
+        roots: [`${probe.path}/src/features/${feature}`],
+        entrypoints: [`${probe.path}/src/features/${feature}/index.ts`], allow: closed() })),
+      ...extra,
+    ];
+    edit?.(boundaries);
+    await writeFixture(root, "architecture/foundation/source-dependencies.yaml", JSON.stringify({
+      schemaVersion: 1,
+      workspace: { kind: "pnpm", manifest: "pnpm-workspace.yaml" },
+      governedRoots: [`${probe.path}/src`, `${probe.path}/test`],
+      boundaries,
+    }));
+    return await validatePackageTopology({
+      root,
+      resolveOwner: async () => owner,
+      loadMaterializationPlan: async () => assert.fail("platform packages have no materialization plan"),
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+const rejects = (errors, pattern) => assert.ok(errors.some((error) => pattern.test(error)), errors.join("\n") || "no errors");
+
+test("platform package needs only an accepted ADR, catalog lines and boundaries", async () => {
+  assert.deepEqual(await checkPlatformProbe(), []);
+});
+
+test("platform package is rejected without one accepted owner ADR", async () => {
+  rejects(await checkPlatformProbe({ owner: undefined }), /module\.probe/u);
+  rejects(await checkPlatformProbe({ owner: probeOwner("proposed") }), /module\.probe/u);
+});
+
+test("release flag and private manifest key must agree", async () => {
+  rejects(await checkPlatformProbe({ privacy: false }), /private/u);
+  rejects(await checkPlatformProbe({ released: true }), /private/u);
+});
+
+test("platform feature folders and catalog features match both ways", async () => {
+  rejects(await checkPlatformProbe({ files: { "src/features/x/index.ts": "export type X = 1;\n" } }), /feature x /u);
+  rejects(await checkPlatformProbe({ features: ["alpha", "beta"], folders: ["alpha"] }), /beta/u);
+});
+
+test("platform package may publish several dist exports and no source export", async () => {
+  const target = (name) => ({ types: `./dist/${name}.d.ts`, import: `./dist/${name}.js` });
+  assert.deepEqual(await checkPlatformProbe({ exports: { ".": target("index"), "./run": target("run") } }), []);
+  rejects(await checkPlatformProbe({ exports: { ".": { types: "./dist/index.d.ts", import: "./src/index.ts" } } }), /exports/u);
+});
+
+test("library package still rejects a second export", async () => {
+  const root = await mkdtemp(join(tmpdir(), "extension-topology-library-exports-"));
+  try {
+    await writeArchitecture(root, { catalog: packageCatalog(), packageBoundary: true });
+    const manifest = JSON.parse(packageManifest());
+    manifest.exports["./run"] = manifest.exports["."];
+    await writeFixture(root, "packages/example/package.json", JSON.stringify(manifest));
+    await writeFixture(root, "packages/example/tsconfig.json", packageTsconfig());
+    await writeFeatureEntrypoint(root);
+    rejects(await validatePackageTopology({ root, resolveOwner: acceptedOwner }), /package exports must be explicit/u);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("platform package rejects source outside its allowed paths", async () => {
+  rejects(await checkPlatformProbe({ files: { "src/lib/a.ts": "export type A = 1;\n" } }), /src\/lib\/a\.ts/u);
+});
+
+test("package policy catalog is closed and matches the package catalog", async () => {
+  const line = { policy: "platform", released: false, features: ["alpha"] };
+  for (const policy of [
+    {},
+    { [probe.id]: line, "module.other": line },
+    { [probe.id]: { ...line, extra: true } },
+    { [probe.id]: { policy: "platform", released: false } },
+    { [probe.id]: { ...line, policy: "other" } },
+    { [probe.id]: { ...line, released: "no" } },
+    { [probe.id]: { ...line, features: [] } },
+    { [probe.id]: { ...line, features: ["alpha", "alpha"] } },
+  ]) {
+    rejects(await checkPlatformProbe({ policy }), /package-policy-catalog|module\.probe|module\.other/u);
+  }
+});
+
+test("platform source analysis covers only src", async () => {
+  assert.deepEqual(await checkPlatformProbe({
+    files: { "test/chain/plugin.ts": 'export type Plugin = typeof import("./x.ts");\nexport const load = () => import("./x.ts");\n' },
+  }), []);
+});
+
+test("platform boundaries allow cross-feature, composition, test and test-support edges", async () => {
+  const source = `${probe.path}/src`;
+  const feature = (name) => `${source}/features/${name}`;
+  const errors = await checkPlatformProbe({
+    features: ["a", "b"],
+    files: {
+      "src/features/a/index.ts": 'import type { X } from "../b/contracts/x.ts";\nexport type Item = X;\n',
+      "src/features/b/contracts/x.ts": "export type X = string;\n",
+      "src/features/b/domain/y.ts": "export const y = 1;\n",
+      "src/features/b/composition/b.group.ts": "export const group = 1;\n",
+      "src/composition/a.root.ts": 'import { group } from "../features/b/composition/b.group.ts";\nexport const root = group;\n',
+      "test/features/b/y.test.ts": 'import { y } from "../../../src/features/b/domain/y.ts";\ny;\n',
+      "test/bindings/a.ts": "export const bindings = [];\n",
+    },
+    boundaries: [
+      { id: `package.${probe.id}.composition`, dependencyMode: "runtime", roots: [`${source}/composition`],
+        entrypoints: [`${source}/composition/a.root.ts`], allow: closed() },
+      { id: `package.${probe.id}.test-support`, dependencyMode: "development", roots: [`${probe.path}/test/bindings`],
+        entrypoints: [`${probe.path}/test/bindings/a.ts`], allow: closed() },
+      { id: `${probeFeatureId("b")}.test`, dependencyMode: "development", roots: [`${probe.path}/test/features/b`],
+        entrypoints: [], allow: { ...closed(), boundaries: [probeFeatureId("b"), probeFeatureId("a"),
+          `package.${probe.id}.composition`, `package.${probe.id}.test-support`] } },
+    ],
+    edit: (boundaries) => {
+      const [first, second] = ["a", "b"].map((name) => boundaries.find((item) => item.id === probeFeatureId(name)));
+      first.allow.boundaries.push(probeFeatureId("b"));
+      second.entrypoints.push(`${feature("b")}/contracts/x.ts`, `${feature("b")}/domain/y.ts`,
+        `${feature("b")}/composition/b.group.ts`);
+    },
+  });
+  assert.deepEqual(errors, []);
+});
+
+test("platform boundaries reject folders, foreign files and foreign edges", async () => {
+  for (const change of [
+    (feature) => feature.entrypoints.push(`${probe.path}/src/features/alpha`),
+    (feature) => feature.entrypoints.push(`${probe.path}/src/index.ts`),
+    (feature) => feature.entrypoints.splice(0),
+    (feature) => feature.allow.boundaries.push("repository.tooling"),
+    (feature) => { feature.roots = [`${probe.path}/src/features/alpha/index.ts`]; },
+  ]) {
+    rejects(await checkPlatformProbe({
+      edit: (boundaries) => change(boundaries.find((item) => item.id === probeFeatureId("alpha"))),
+    }), /requires runtime boundary/u);
   }
 });
