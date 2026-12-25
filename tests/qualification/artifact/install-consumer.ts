@@ -84,9 +84,9 @@ export async function installConsumer(
       assert.deepEqual(snapshots.get(keys[0]!), { dependencies });
     } else {
       localSnapshotKeys.push(key);
-      const dependencies = name === "@extension-foundation/node-artifact" ? { dependencies: { "es-module-lexer": lexer } }
+      const expectedSnapshot: object = name === "@extension-foundation/node-artifact" ? { dependencies: { "es-module-lexer": lexer } }
         : name === "@extension-foundation/core" ? { dependencies: { typebox } } : {};
-      assert.deepEqual(snapshots.get(key), dependencies);
+      assert.deepEqual(snapshots.get(key), expectedSnapshot);
     }
   }
   assert.deepEqual([...packages.keys()].sort(), [...registryKeys, ...localKeys.values()].sort());
