@@ -186,12 +186,14 @@ Refusal codes: <added, removed or renamed codes, or "unchanged">.
    pull requests. Your push starts `Package conformance`, which qualifies the
    new archives; its `collect-evidence` job prints one
    `EF_COLLECTED_CONFORMANCE_V1` line per package. Delete the generated branch
-   once yours exists.
+   once yours exists, together with any older `changeset-release/*` branches.
 4. In a second commit, update `architecture/package-evidence-policy.json`
-   (workflow, conformance and source-input digests, archive name and SHA-256)
+   (workflow and conformance digests, archive name and SHA-256)
    and each `architecture/package-admissions/*.json` evidence reference and
    source revision from those lines. Open the pull request; `package-admission`
-   verifies the evidence online.
+   verifies the evidence online. If `main` changes a qualification source
+   input before the merge, the evidence is stale: take the newer generated
+   branch, push it under a new name and repeat steps 3 and 4.
 5. After review and merge, `npm release` starts when both `CI` and
    `Package conformance` have succeeded for the main commit. It publishes absent
    versions under a candidate tag, verifies the registry bytes and a clean

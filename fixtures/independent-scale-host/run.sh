@@ -34,12 +34,20 @@ npm_clean() {
 npm_clean pack ./packages/core --ignore-scripts --pack-destination . --quiet
 # The Core package is the candidate just built from this checkout. Keep every
 # other package's locked integrity unchanged, and bind this exact local archive.
+# The archive name follows the Core version, so update it in the disposable copy.
 "$node_bin" -e '
   const fs = require("node:fs"); const crypto = require("node:crypto");
-  const name = "extension-foundation-core-0.1.0.tgz";
+  const version = JSON.parse(fs.readFileSync("packages/core/package.json", "utf8")).version;
+  const name = "extension-foundation-core-" + version + ".tgz";
   const bytes = fs.readFileSync(name); const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+  const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
   const item = lock.packages["node_modules/@extension-foundation/core"];
-  if (!item || item.resolved !== "file:" + name) throw new Error("unexpected core lock identity");
+  if (!item || !item.resolved.startsWith("file:extension-foundation-core-")) throw new Error("unexpected core lock identity");
+  manifest.dependencies["@extension-foundation/core"] = "file:" + name;
+  lock.packages[""].dependencies["@extension-foundation/core"] = "file:" + name;
+  item.version = version;
+  item.resolved = "file:" + name;
+  fs.writeFileSync("package.json", JSON.stringify(manifest, null, 2) + "\n");
   item.integrity = "sha512-" + crypto.createHash("sha512").update(bytes).digest("base64");
   fs.writeFileSync("package-lock.json", JSON.stringify(lock, null, 2) + "\n");
   process.stdout.write("candidateCoreSha256=" + crypto.createHash("sha256").update(bytes).digest("hex") + "\n");
