@@ -234,22 +234,30 @@ test("12: release.json passes the manifest check of the shared publisher", async
 const withPeer = (range: string): Faults => ({ manifest: (name, manifest) => name === "@extension-foundation/core"
   ? { ...manifest, peerDependencies: { react: range } } : manifest });
 
-test("an exact or unexpected react peer is refused, the accepted range is packed", async context => {
+async function withArchives(context: TestContext, faults: Faults) {
   const base = await temporary(context);
-  const fake = pathToFileURL(`${await repository(join(base, "work"))}/`);
-  for (const [index, range] of ["19.3.1", "^19.3.1", ">=19.0.0"].entries()) {
-    await archives(join(base, String(index)), join(base, `w${index}`), withPeer(range));
-    await assert.rejects(buildManifest(join(base, String(index)), source, fake), /peer/u);
-  }
-  await archives(join(base, "range"), join(base, "accepted"), withPeer(">=19.0.0 <20"));
-  assert.equal((await buildManifest(join(base, "range"), source, fake)).packages.length, 5);
+  const at = pathToFileURL(`${await repository(join(base, "work"))}/`);
+  const tested = join(base, "tested");
+  await archives(tested, join(base, "packed"), faults);
+  await writeFile(join(tested, "release.json"), serializeManifest(await buildManifest(tested, source, at)));
+  await mkdir(join(base, "output"));
+  return { root: at, tested, rebuilt: tested, recorded: join(base, "recorded"), output: join(base, "output"), source,
+    eventName: "workflow_dispatch", registry: everyAbsent };
+}
+
+test("an exact react peer is packed but refused by every publish path", async context => {
+  const input = await withArchives(context, withPeer("19.3.1"));
+  await assert.rejects(prepareRelease(input), /react@19\.3\.1/u);
+  await assert.rejects(prepareRelease({ ...input, eventName: "workflow_run" }), /react@19\.3\.1/u);
+  await copy(input.tested, input.recorded);
+  await assert.rejects(prepareRelease(input), /react@19\.3\.1/u);
 });
 
-test("an exact version of any other peer is refused", async context => {
-  const base = await temporary(context);
-  const fake = pathToFileURL(`${await repository(join(base, "work"))}/`);
-  await archives(join(base, "other"), join(base, "w"), { manifest: (_, manifest) => ({ ...manifest, peerDependencies: { typebox: "1.4.12" } }) });
-  await assert.rejects(buildManifest(join(base, "other"), source, fake), /peer/u);
+test("a narrower react range and any other exact peer are refused, the accepted range is published", async context => {
+  await assert.rejects(prepareRelease(await withArchives(context, withPeer("^19.3.1"))), /peer/u);
+  const other: Faults = { manifest: (_, manifest) => ({ ...manifest, peerDependencies: { typebox: "1.4.12" } }) };
+  await assert.rejects(prepareRelease(await withArchives(context, other)), /peer/u);
+  assert.equal((await prepareRelease(await withArchives(context, withPeer(">=19.0.0 <20")))).ready, true);
 });
 
 test("packages that do not share one version publish and record nothing", async context => {

@@ -273,8 +273,9 @@ refuses every publication until it is gone.
   GitHub Release of that version was recorded for another commit and every
   version is already published and `latest`, any run, manual included, succeeds
   with "nothing to release".
-- A packed package whose peer is an exact version, or whose `react` peer is not
-  `>=19.0.0 <20`, stops packing and publication.
+- A package whose peer is an exact version, or whose `react` peer is not
+  `>=19.0.0 <20`, is packed and tested but never published: `npm release` fails
+  in its prepare step, before the GitHub Release and the upload.
 - A later attempt of the same run cannot upload an absent version. A fresh
   dispatch does not authorize replay of an uncertain upload.
 - If `main` moves during a release, the publisher stops further registry writes.

@@ -89,7 +89,6 @@ function checkIdentity(packed: Record<string, unknown>, selected: ReleasedPackag
       || repository["url"] !== `git+https://github.com/${qualificationRepository}.git` || repository["directory"] !== selected.packageRoot) {
     fail(`${file} does not carry the source package identity ${selected.name}@${version}`);
   }
-  checkPeers(packed, file);
   for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
     for (const [dependency, range] of Object.entries(record(packed[field] ?? {}, `${file} ${field}`))) {
       if (typeof range !== "string" || range.startsWith("workspace:") || range.startsWith("catalog:")) {
@@ -125,6 +124,11 @@ export async function buildManifest(dir: string, source: string, root: URL = rep
   if (typeof packageManager !== "string" || !packageManager.startsWith("pnpm@")) fail("packageManager must pin pnpm");
   return { schemaVersion: 1, repository: qualificationRepository, source, version: highest(packages.map(item => item.version)),
     node: (await readFile(new URL(".node-version", root), "utf8")).trim(), pnpm: packageManager.slice("pnpm@".length), packages };
+}
+
+/** The publish gate: packing and testing accept any peer, publication does not. */
+export async function checkPublishablePeers(directory: string, manifest: ReleaseManifest): Promise<void> {
+  for (const item of manifest.packages) checkPeers(await packedManifest(directory, item.file), item.file);
 }
 
 /** Names of the files that differ, are missing or are extra. */

@@ -14,7 +14,7 @@ import { env } from "node:process";
 import { fileURLToPath } from "node:url";
 import { readManifest, readRecordedRelease } from "./record.ts";
 import { releaseDecision, type PackageRegistryState, type ReleaseDecision } from "./release-decision.ts";
-import { buildManifest, compareArchives, fail, repositoryRoot, rootPath, type ReleaseManifest } from "./release-manifest.ts";
+import { buildManifest, checkPublishablePeers, compareArchives, fail, repositoryRoot, rootPath, type ReleaseManifest } from "./release-manifest.ts";
 
 export type RegistryState = Pick<PackageRegistryState, "packageExists" | "publishedIntegrity" | "latest">;
 
@@ -96,7 +96,11 @@ export async function prepareRelease(input: PrepareInput): Promise<PreparedRelea
     const differences = compareArchives(input.recorded, input.rebuilt);
     if (differences.length > 0) fail(`the rebuild differs from the release assets: ${differences.join(", ")}`);
   }
-  await emit(recorded === undefined ? input.rebuilt : input.recorded, input.output);
+  // Every path that can reach the publisher ends here: a new release, a retry from
+  // the recorded assets, an automatic or a manual run. Refuse before anything is handed on.
+  const publishable = recorded === undefined ? input.rebuilt : input.recorded;
+  await checkPublishablePeers(publishable, manifest);
+  await emit(publishable, input.output);
   const decision: ReleaseDecision = releaseDecision(states);
   if (decision.unreleased.length > 0 && input.eventName === "workflow_dispatch") fail(decision.message);
   const create = recorded === undefined && decision.ready;
