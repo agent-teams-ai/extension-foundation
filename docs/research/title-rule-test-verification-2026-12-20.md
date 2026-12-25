@@ -64,6 +64,36 @@ locally on the binding content. The final PR checks, including normal admission,
 run on the current pull request head, which is a later commit than the producer
 revision, and their results are recorded on the pull request.
 
+## Successor: exact Harbor configuration lines
+
+The Harbor fixture now replaces one complete configuration line instead of a
+substring, so an allocated port such as `44300` no longer matches `port: 443`.
+This changes qualification source inputs, so the admissions are rebound. The
+[evidence index](evidence/harbor-config-source-d584fcc-ci-20261224.index.json)
+and its [bounded archive](evidence/harbor-config-source-d584fcc-ci-20261224.tar.gz)
+retain the five proof step logs, the collector log and provider job records of
+[run 51591141752](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51591141752),
+which passed on `d584fcce2b95649e235e1bed61df8a47b18c22c1` and binds 490 source
+inputs to
+`sha256:c026eed220b8ae4f3f34484d2d4f8ea5f533988efeb30986b7d04a015f7eef17`.
+Only the Node artifact conformance digest moved, because its conformance inputs
+include the changed fixtures. Package archive digests are unchanged. Logs of
+other test steps are not retained here. That run predates the merge with the
+bounded scale evidence, so it does not qualify the combined source, which needs
+its own producer run and admission.
+
+The admissions are now bound to that combined source. The
+[evidence index](evidence/harbor-config-source-c821b01-ci-20261224.index.json)
+and its [bounded archive](evidence/harbor-config-source-c821b01-ci-20261224.tar.gz)
+retain the five proof step logs, the collector log and provider job records of
+[run 51614294064](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51614294064),
+which passed on `c821b019dcdb94bb2061b00d4886a47341f97491` and binds 497 source
+inputs to
+`sha256:2d7f64a36e4a0dd05d043ca74b87016ce3e2db15e015abd563cdd5cf1f0e33fa`.
+Conformance and package archive digests are unchanged from the run above. Logs
+of other test steps are not retained here. Final PR checks run on the later pull
+request head and are recorded there.
+
 ## Scope and current state
 
 This is the evidence record for the December 20 TEST title-rule delivery under
@@ -971,6 +1001,29 @@ Until these controls have actual receipts, SCALE1 remains incomplete. Cold
 startup, hot replacement and process restart require separate measurements;
 performance claims retain graph shape, seed, repetitions, medians and peak
 memory, with percentiles only when the sample count supports them.
+
+### Retained second-Host and synthetic domain observations
+
+The second-Host and signed-inventory observations of 21 December used source
+revision `b5ede37`, Node 26.12.1 on Linux x64. Later source changes are not
+covered by them. The scoped Core test has no retained log here; it is a
+repository test that the package checks run on the current source.
+
+| Observation | What it shows | What it does not show |
+| --- | --- | --- |
+| [Second Host](../../fixtures/independent-scale-host/receipt.json), also a CI step | A separately wired and installed Host with 2 domains: one update while a call is held, no sibling provider restart, all 3 files closed. | Synthetic in-process functions, no signed artifact. CMS adoption is pending. |
+| [Scoped Core test](../../packages/core/test/features/contributions/scoped-scale.test.ts) | 200 distinct candidates of 2 entries each match Host-selected scopes of 2 points out of a 500-point inventory. | Core never receives 500 points. This is not a 500-point admission. |
+| [Signed inventory](../../tests/qualification/evidence/signed-scale-observation-20261221.json) | 200 signed OCI manifests verified into a local TEST inventory, 4 active. | No signed catalog, solver or supported installation lifecycle. |
+| [Active domains](../../tests/qualification/evidence/active200-observation-20261221.json) | 200 independent GM/LMU domains active, one replacement, 199 neighbors not rebuilt, all 201 descriptors closed. | 200 domains are not 200 linked plugins. |
+| [Repeated replacement](../../tests/qualification/evidence/cycles200-observation-20261221.json) | The same 200 domains, 10 replacements in one domain, 210 descriptors opened and closed. | One run, not a percentile or soak result. |
+
+Every signed run shares one 34-byte Wasm module and one TEST publisher key, so
+none of them is 200 independently authored plugins. All three signed-inventory
+harnesses ran by Node type stripping and none of them was typechecked.
+
+Still not reached: 200 connected roots, one 500-point effective table, 200 active
+plugins with distinct code or shared dependencies, isolated execution, durable
+installation and recovery, process-tree peak, p95, and agent context size.
 
 ## Compatibility and upstream freshness footer
 
