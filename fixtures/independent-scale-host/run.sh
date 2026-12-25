@@ -18,6 +18,8 @@ trap 'exit 1' HUP INT TERM
 mkdir -p "$work/packages/core"
 cp -R "$repo_dir/packages/core/src" "$work/packages/core/src"
 cp "$repo_dir/packages/core/package.json" "$repo_dir/packages/core/CHANGELOG.md" "$repo_dir/packages/core/README.md" "$repo_dir/packages/core/LICENSE" "$work/packages/core/"
+# The source slice is compiled before the locked install: it reads the reviewed dependencies of core from the checkout.
+ln -s "$repo_dir/packages/core/node_modules" "$work/packages/core/node_modules"
 cp "$fixture_dir/package.install.json" "$work/package.json"
 cp "$fixture_dir/package-lock.json" "$fixture_dir/host.mjs" "$work/"
 cp "$repo_dir/tests/fixtures/packaged-artifact/vendor/live-module-updates-0.5.0.tgz" "$work/"
@@ -30,7 +32,7 @@ npm_clean() {
     npm_config_userconfig="$work/user.npmrc" npm_config_globalconfig="$work/global.npmrc" \
     "$npm_bin" "$@"
 }
-"$node_bin" "$tsc_bin" --ignoreConfig --target es2022 --module nodenext --moduleResolution nodenext --strict --skipLibCheck false --declaration --rewriteRelativeImportExtensions --rootDir packages/core/src --outDir packages/core/dist packages/core/src/index.ts
+"$node_bin" "$tsc_bin" --ignoreConfig --target es2024 --module nodenext --moduleResolution nodenext --strict --skipLibCheck false --declaration --rewriteRelativeImportExtensions --rootDir packages/core/src --outDir packages/core/dist packages/core/src/index.ts
 npm_clean pack ./packages/core --ignore-scripts --pack-destination . --quiet
 # The Core package is the candidate just built from this checkout. Keep every
 # other package's locked integrity unchanged, and bind this exact local archive.
