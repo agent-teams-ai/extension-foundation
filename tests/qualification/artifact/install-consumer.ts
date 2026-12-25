@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import { installCatalogConsumer } from "../catalog/install-consumer.ts";
 import { qualifiedPackageVersion } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
-import { assertCorePeer, throughCore } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
+import { assertCorePeer } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 function fields(value: unknown): ReadonlyMap<string, unknown> {
   assert.ok(value !== null && typeof value === "object" && !Array.isArray(value));
@@ -82,7 +82,7 @@ export async function installConsumer(
       const keys = [...snapshots.keys()].filter(snapshot => snapshot.startsWith(key + "("));
       assert.equal(keys.length, 1, "Only one exact TEST adapter peer context is allowed");
       localSnapshotKeys.push(keys[0]!);
-      assert.deepEqual(snapshots.get(keys[0]!), { dependencies, ...throughCore });
+      assert.deepEqual(snapshots.get(keys[0]!), { dependencies });
     } else {
       localSnapshotKeys.push(key);
       const expectedSnapshot: object = name === "@extension-foundation/node-artifact" ? { dependencies: { "es-module-lexer": lexer } }

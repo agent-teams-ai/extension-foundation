@@ -246,7 +246,7 @@ export async function installCatalogConsumer(
         assert.ok(selected, "The outer Host supplies the exact peer archive: " + peer);
         return [peer, selected.slice(peer.length + 1)];
       }));
-      assert.deepEqual(snapshots[resolved], { dependencies, ...throughCore });
+      assert.deepEqual(snapshots[resolved], { dependencies });
     } else if (name === authoringHostName && developmentProfile === authoringKitProfile) {
       const peers = { ...authoringFixturePeers,
         ...Object.fromEntries(authoringFoundationPeers.map(peer => [peer, qualifiedPackageVersion(`packages/${peer.slice("@extension-foundation/".length)}`)])),
