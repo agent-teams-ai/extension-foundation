@@ -1,7 +1,7 @@
 import type { Manifest, ManifestContribution } from "@extension-foundation/core"
 import { Deferred, Effect } from "effect"
 import type { Build, Installation, Plugins, PluginRecord, StartFailure } from "../ports/instance.ts"
-import { recordId, stopRecord } from "./stop-plugin.ts"
+import { recordId, stopRecord } from "../records/plugin-records.ts"
 
 interface Start<Ports> {
   readonly value: Installation

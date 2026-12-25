@@ -13,6 +13,8 @@ const debtsOf = (cause: Cause.Cause<never>): readonly unknown[] =>
     Object.freeze({ kind: "cleanup-failed", cause: Cause.isInterruptReason(reason) ? "interrupted" : Cause.squash(Cause.fromReasons([reason])) }),
   )
 
+const stopped = (): StartFailed => new StartFailed({ reason: "stopped" })
+
 /** One Scope with one build in it. Nothing is acquired before `prepare`. */
 export function openInstanceOwner(
   build: Effect.Effect<PluginInstance, StartFailed, Scope.Scope>,
@@ -23,7 +25,6 @@ export function openInstanceOwner(
   let prepared = false
   let building: Fiber.Fiber<PluginInstance, StartFailed> | undefined
   let closing: Promise<CleanupReport> | undefined
-  const stopped = () => new StartFailed({ reason: "stopped" })
 
   const prepare = async (): Promise<PluginInstance> => {
     if (prepared) {

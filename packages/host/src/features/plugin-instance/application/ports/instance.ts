@@ -41,16 +41,12 @@ export interface StateValue {
   readonly revision: number
   readonly value: Json
 }
-/** A failed storage call. Only a `RevisionChanged` one is retried. */
-export interface StorageFailure {
-  readonly _tag: string
-}
 export interface States {
-  readonly read: (ref: StateRef) => Effect.Effect<StateValue, StorageFailure>
+  readonly read: (ref: StateRef) => Effect.Effect<StateValue, unknown>
   readonly write: (
     ref: StateRef,
     change: { readonly value: Json; readonly activity: string; readonly expected?: number },
-  ) => Effect.Effect<StateValue, StorageFailure>
+  ) => Effect.Effect<StateValue, unknown>
 }
 export interface Ports {
   readonly call: (caller: PluginKey, target: string, input: Json, cause: Cause) => Effect.Effect<Json, CallFailure>
@@ -67,6 +63,8 @@ export type Run = <A, E>(effect: Effect.Effect<A, E>, signal?: AbortSignal) => P
 export interface Failures {
   readonly call: (code: string, retry: CallFailure["retry"], detail?: Json) => CallFailure
   readonly isCall: (error: unknown) => error is CallFailure
+  /** The only storage failure that is retried. */
+  readonly isRevisionChanged: (error: unknown) => boolean
 }
 
 export interface PluginInstance {

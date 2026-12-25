@@ -106,7 +106,7 @@ export const factoryOf = (seen: World): InstanceFactory => ({
     }),
 })
 
-export const factoryDeclaration = declareModule({
+const factoryDeclaration = declareModule({
   moduleId: "extension-foundation/host/instance-factory",
   implementationId: "extension-foundation/host/instance-factory/memory",
   owner: { authority: "extension-foundation", path: ["host"] },

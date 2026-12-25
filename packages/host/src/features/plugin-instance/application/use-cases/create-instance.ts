@@ -97,8 +97,7 @@ async function store(call: Call, ref: Port.StateRef, value: Json, expected?: num
   if (Exit.isSuccess(exit)) {
     return true
   }
-  const failed = EffectCause.squash(exit.cause)
-  if (expected !== undefined && typeof failed === "object" && failed !== null && "_tag" in failed && failed._tag === "RevisionChanged") {
+  if (expected !== undefined && call.sources.failures.isRevisionChanged(EffectCause.squash(exit.cause))) {
     return undefined
   }
   throw broken()

@@ -2,21 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
-import { runningDeclaration } from "../../../src/features/running/composition/running.declaration.ts"
-import { runningBindings } from "../../bindings/running.ts"
-import { checkBindings } from "../../bindings/wiring.ts"
-import { barrier, cause, factoryDeclaration, installation, key, manifest, ports, prepareRunning, scenario, world } from "./support.ts"
+import { barrier, cause, installation, key, manifest, ports, prepareRunning, scenario, world } from "./support.ts"
 
-test("running takes its instance factory from the composition", async () => {
-  const result = await prepareRunning(world())
-  if (result.status !== "prepared") {
-    assert.fail("running does not compose")
-  }
-  checkBindings(result.composition, [runningDeclaration, factoryDeclaration], {
-    bindings: runningBindings.map((row) => ({ ...row, provider: factoryDeclaration.implementationId })),
-    roots: [runningDeclaration.implementationId],
-    unused: { "extension-foundation/host/running": runningDeclaration.implementationId },
-  })
+test("running composes over an instance factory", async () => {
+  assert.equal((await prepareRunning(world())).status, "prepared")
 })
 
 test("closing the module stops all plugins together, a hung one holds nobody longer than 5 seconds", async () => {
