@@ -196,7 +196,7 @@ test("observers of an operation run after the result, with input and output", as
   const result = await withActions(state, (actions) =>
     Effect.gen(function* () {
       yield* actions.refresh("team", active(app, observer), choices)
-      const output = yield* actions.run("team", op, { title: "a" }, cause())
+      const output = yield* actions.run({ area: "team", target: op, input: { title: "a" }, cause: cause() })
       yield* settle(state)
       return output
     }),

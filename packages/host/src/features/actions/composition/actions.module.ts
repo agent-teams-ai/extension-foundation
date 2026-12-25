@@ -33,7 +33,7 @@ export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (depe
         Effect.sync(() =>
           refreshActions({ sets, capabilities }, area, { manifests: active.map((p) => p.manifest), choices }),
         ),
-      run: (area, operation, input, cause) => runOperation(operations, { area, operation, input, cause }),
+      run: (request) => runOperation(operations, request),
       items: (area, place) => structuredClone(sets.get(area)?.plan.places.get(place) ?? []),
       describe: (area, operation) => {
         const declared = sets.get(area)?.operations.get(operation)?.declared

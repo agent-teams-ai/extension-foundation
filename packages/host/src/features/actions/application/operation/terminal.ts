@@ -1,30 +1,53 @@
 import type { Json } from "@extension-foundation/core"
-import { Effect, Exit } from "effect"
+import { Cause, Effect, Exit } from "effect"
 import type { Participant } from "../../domain/participants.ts"
+import type { AccessRequest } from "../ports/access.ts"
 import type { CallFailure } from "../ports/failures.ts"
-import { decide, invoke, permitted, report } from "./context.ts"
+import { invoke, permitted, report } from "./context.ts"
 import type { Activity } from "./context.ts"
 import { isJson, sameJson } from "./values.ts"
 
 export interface Terminal {
   readonly activity: Activity
-  readonly operation: string
-  readonly original: Json
-  readonly participants: readonly Participant[]
+  readonly request: AccessRequest
+  /** The admitted replacement and handler: the first one that is still allowed answers. */
+  readonly answerers: readonly Participant[]
   readonly checks: readonly Participant[]
-  readonly answerer: Participant
   readonly final: (input: Json) => void
 }
 
-// The wrappers may have moved the call: the caller and every participant are asked again.
-const stillAllowed = (terminal: Terminal, input: Json) =>
+const deny = (activity: Activity) => Effect.fail(activity.failures.call("denied", "after-grant"))
+
+// The wrappers may have moved the call: the caller is asked again, and an error is a refusal.
+const callerStillAllowed = ({ activity, request }: Terminal, input: Json) =>
+  activity.access.decide({ ...request, input }).pipe(
+    Effect.catchCause((failure) =>
+      Cause.hasInterruptsOnly(failure) ? Effect.interrupt : Effect.succeed("denied" as const),
+    ),
+    Effect.map((decision) => decision === "allowed"),
+  )
+
+// A participant without a grant for this input does not run: at the start and after a change of the input.
+export const stillAdmitted = (activity: Activity, participants: readonly Participant[], input: Json) =>
+  Effect.filter(participants, (participant) =>
+    Effect.tap(permitted(activity, participant, input), (allowed) =>
+      allowed ? Effect.void : report(activity, "participant-denied", { contribution: participant.id }),
+    ),
+  )
+
+const onInput = (terminal: Terminal, input: Json) =>
   Effect.gen(function* () {
-    const { activity, operation } = terminal
-    if ((yield* decide(activity, { target: operation, input })) === "denied") {
-      return false
+    const { activity, request, answerers, checks } = terminal
+    if (sameJson(input, request.input)) {
+      return { answerers, checks }
     }
-    const answers = yield* Effect.forEach(terminal.participants, (p) => permitted(activity, p, input))
-    return !answers.includes(false)
+    if (!(yield* callerStillAllowed(terminal, input))) {
+      return yield* deny(activity)
+    }
+    return {
+      answerers: yield* stillAdmitted(activity, answerers, input),
+      checks: yield* stillAdmitted(activity, checks, input),
+    }
   })
 
 const refusalText = (answer: unknown): string | undefined =>
@@ -54,16 +77,18 @@ const check = (activity: Activity, participant: Participant, input: Json) =>
 export const terminalStep = (terminal: Terminal) => (input: Json): Effect.Effect<Json, CallFailure> =>
   Effect.gen(function* () {
     const { activity } = terminal
-    if (!sameJson(input, terminal.original) && !(yield* stillAllowed(terminal, input))) {
-      return yield* activity.failures.call("denied", "after-grant")
+    const { answerers, checks } = yield* onInput(terminal, input)
+    const answerer = answerers.at(0)
+    if (answerer === undefined) {
+      return yield* deny(activity)
     }
-    const answers = yield* Effect.forEach(terminal.checks, (p) => check(activity, p, input), { concurrency: 8 })
+    const answers = yield* Effect.forEach(checks, (p) => check(activity, p, input), { concurrency: 8 })
     const refusals = answers.filter((answer) => answer !== null)
     if (refusals.length > 0) {
       return yield* activity.failures.call("failed", "never", { reason: "refused", refusals })
     }
     terminal.final(input)
-    const output = yield* invoke(activity, terminal.answerer, { input: structuredClone(input) })
+    const output = yield* invoke(activity, answerer, { input: structuredClone(input) })
     if (!isJson(output)) {
       return yield* activity.failures.call("failed", "never", { reason: "invalid-output" })
     }

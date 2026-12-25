@@ -6,6 +6,7 @@ import { TestClock } from "effect/testing"
 import { answer, callNext, fail, prefixing, titled } from "./behaviors.ts"
 import { contribution, manifest, operation } from "./manifests.ts"
 import { active, cause, withActions, world } from "./support.ts"
+import type { AccessRequest } from "../../../src/features/access/contracts/access.ts"
 import type { Handler, World } from "./support.ts"
 
 const op = "acme/app/save"
@@ -33,7 +34,7 @@ const call = (state: World, manifests: readonly ReturnType<typeof manifest>[], p
   withActions(state, (actions) =>
     Effect.gen(function* () {
       yield* actions.refresh("team", active(...manifests), { revision: 1, picked, order: {} })
-      return yield* Effect.exit(actions.run("team", op, input, cause()))
+      return yield* Effect.exit(actions.run({ area: "team", target: op, input, cause: cause() }))
     }),
   )
 
@@ -139,7 +140,7 @@ for (const strict of [false, true]) {
         const entered = yield* Deferred.make<void>()
         state.handlers.set("x/w/p", () => Effect.andThen(Deferred.succeed(entered, undefined), Effect.never))
         yield* actions.refresh("team", active(...manifests), { revision: 1, picked: {}, order: {} })
-        const fiber = yield* Effect.forkChild(Effect.flip(actions.run("team", op, input, cause())))
+        const fiber = yield* Effect.forkChild(Effect.flip(actions.run({ area: "team", target: op, input, cause: cause() })))
         yield* Deferred.await(entered)
         yield* TestClock.adjust("10 seconds")
         return yield* Fiber.join(fiber)
@@ -152,12 +153,49 @@ for (const strict of [false, true]) {
   })
 }
 
-test("a wrapper cannot move the call to a forbidden object", async () => {
-  const state = setup({ "x/w/p": (invocation) => callNext(invocation, { title: "secret" }) })
-  state.decide = (request) => (titled(request.input) === "secret" ? "denied" : "allowed")
-  const result = await value(state, [app(), plugin("w", "wrap")])
-  assert.equal(result.code, "denied")
-  assert.equal(originals(state), 0)
+for (const caller of ["x/caller", undefined]) {
+  test(`a wrapper cannot move the call to what is forbidden for ${caller ?? "a person"}`, async () => {
+    const state = setup({ "x/w/p": (invocation) => callNext(invocation, { title: "secret" }) })
+    const asked: AccessRequest[] = []
+    state.decide = (request) => {
+      if (request.target !== op) {
+        return "allowed"
+      }
+      asked.push(request)
+      return titled(request.input) === "secret" ? "denied" : "allowed"
+    }
+    const request = { area: "team", target: op, input, cause: cause(), ...(caller === undefined ? {} : { caller }) }
+    const error = await withActions(state, (actions) =>
+      Effect.gen(function* () {
+        yield* actions.refresh("team", active(app(), plugin("w", "wrap")), { revision: 1, picked: {}, order: {} })
+        return yield* Effect.flip(actions.run(request))
+      }),
+    )
+    assert.equal(error.code, "denied")
+    assert.equal(originals(state), 0)
+    assert.deepEqual(asked, [{ ...request, input: { title: "secret" } }])
+  })
+}
+
+test("a participant refused on the changed input is skipped, the call goes on", async () => {
+  const state = setup({
+    "x/w/p": (invocation) => callNext(invocation, { title: "b" }),
+    "x/c/p": answer({ refuse: "no" }),
+    "x/r/p": answer({ title: "replaced" }),
+  })
+  state.decide = ({ target, input: seen }) =>
+    ["x/c/p", "x/r/p"].includes(target) && titled(seen) === "b" ? "denied" : "allowed"
+  const manifests = [app(), plugin("w", "wrap"), plugin("c", "check"), plugin("r", "replace")]
+  const exit = await withActions(state, (actions) =>
+    Effect.gen(function* () {
+      const picked = { [op]: "x/r/p" }
+      yield* actions.refresh("team", active(...manifests), { revision: 1, picked, order: {} })
+      return yield* actions.run({ area: "team", target: op, input, cause: cause() })
+    }),
+  )
+  assert.deepEqual(exit, { title: "saved:b" })
+  assert.deepEqual(state.journal, [first, original("b")])
+  assert.deepEqual(codes(state), ["participant-denied", "participant-denied"])
 })
 
 test("wrappers nest, the first one outermost", async () => {
@@ -206,7 +244,7 @@ test("an operation nobody answers is described and refused; an unknown one is ne
   const result = await withActions(state, (actions) =>
     Effect.gen(function* () {
       yield* actions.refresh("team", active(silent), { revision: 1, picked: {}, order: {} })
-      const refused = yield* Effect.flip(actions.run("team", op, input, cause()))
+      const refused = yield* Effect.flip(actions.run({ area: "team", target: op, input, cause: cause() }))
       return { refused, known: actions.describe("team", op), unknown: actions.describe("team", "acme/app/other") }
     }),
   )
@@ -224,7 +262,7 @@ test("a chosen replacement answers until the plugin is disabled, then the origin
         const results = []
         for (const installed of [manifests, [app()], manifests]) {
           yield* actions.refresh("team", active(...installed), { revision: 1, picked, order: {} })
-          results.push(yield* actions.run("team", op, input, cause()))
+          results.push(yield* actions.run({ area: "team", target: op, input, cause: cause() }))
         }
         return results
       }),
