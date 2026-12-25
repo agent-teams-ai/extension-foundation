@@ -249,6 +249,12 @@ importers:
 
   fixtures/notes:
     dependencies:
+      '@extension-foundation/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@extension-foundation/host':
+        specifier: workspace:*
+        version: link:../../packages/host
       '@mikro-orm/core':
         specifier: 'catalog:'
         version: 7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)
