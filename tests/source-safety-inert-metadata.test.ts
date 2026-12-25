@@ -164,3 +164,9 @@ test("inert helper exemptions require the canonical source graph target", () => 
     assert.deepEqual(analyzeSource("packages/core/src/features/contributions/author.ts", source).errors, []);
   }
 });
+
+test("a type query is erased while a runtime ambient read stays refused", () => {
+  assert.deepEqual(analyzeSource("types.ts", "export type Signal = typeof globalThis extends object ? 1 : 2;").errors, []);
+  assert.deepEqual(analyzeSource("runtime.ts", "export const signal = globalThis.AbortSignal;").errors,
+    ["ambient globalThis runtime access"]);
+});

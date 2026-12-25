@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { checkFeatureModuleOnDisk, formatNodeReport } from "@agent-teams/feature-module-standard/node";
 import { parse as parseYaml } from "yaml";
 
 import { parseStrictJson } from "./strict-json.mjs";
@@ -14,12 +15,12 @@ export const PROFILE_DOCUMENT = "docs/architecture/feature-module-standard-profi
 // an explicit upstream delta review together with this consumer's profile.
 const STANDARD = {
   id: "agent-teams.feature-module-standard",
-  version: "v1",
+  version: "v1.1",
   repository: "agent-teams-ai/.github",
-  revision: "41ed61bfad895d7f46041532538de64202a1ec68",
-  path: "docs/architecture/feature-module-standard/v1.md",
-  gitBlob: "d0bfff2033faf544fe65268c1dcdfd524d093015",
-  sha256: "851653f96643cf0466b67ab22963661976b00de44840fa3144a48a8c054f95fa",
+  revision: "f5653f5630057524a4ee44e50c16e138442a9b42",
+  path: "docs/architecture/feature-module-standard/v1.1.md",
+  gitBlob: "bd949a9a670862fea851a7791fce772fdef3b4fc",
+  sha256: "cfa088ef7396139554fe5e3bcc839271b23299c6b60c569a3a7f1cd7c9f0bc6c",
 };
 const SCOPE = {
   productionRoots: ["packages"],
@@ -174,6 +175,67 @@ function requireChain(script: unknown, required: readonly string[], name: string
   requireCondition(required.every(command => commands.includes(`pnpm ${command}`)), `${name} omits a required command`);
 }
 
+interface PlatformModule {
+  readonly package: string;
+  readonly features: readonly string[];
+}
+
+const ROLE_DIRECTORIES = ["contracts", "domain", "application", "adapters", "composition"] as const;
+
+const entries = async (path: string) => readdir(path, { withFileTypes: true }).catch((error: unknown) => {
+  if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
+  throw error;
+});
+
+const sourceFiles = async (root: string, directory: string): Promise<readonly string[]> =>
+  (await entries(join(root, directory))).filter(entry => entry.isFile() && /\.tsx?$/u.test(entry.name))
+    .map(entry => `${directory}/${entry.name}`);
+
+async function featureLayout(root: string, directory: string, feature: string) {
+  const names = (await entries(join(root, directory))).filter(entry => entry.isDirectory()).map(entry => entry.name);
+  const layered = ROLE_DIRECTORIES.filter(role => names.includes(role));
+  const index = (await sourceFiles(root, directory)).filter(path => path.endsWith("/index.ts"));
+  const contract = `${directory}/composition/${feature}.contracts.ts`;
+  return {
+    // A flat feature holds only published types and descriptions, so it is one contracts role.
+    roleRoots: layered.length === 0
+      ? [{ root: directory, role: "contracts" as const }]
+      : layered.map(role => ({ root: `${directory}/${role}`, role })),
+    mappedFiles: layered.length === 0 ? [] : index,
+    public: [...index, ...await sourceFiles(root, `${directory}/contracts`)],
+    compositionContract: (await sourceFiles(root, `${directory}/composition`)).filter(path => path === contract),
+  };
+}
+
+async function checkPlatformModule(root: string, module: PlatformModule): Promise<readonly string[]> {
+  const features = module.features.map(name => ({ name, directory: `${module.package}/src/features/${name}` }));
+  const layouts = await Promise.all(features.map(({ name, directory }) => featureLayout(root, directory, name)));
+  const testsRoot = `${module.package}/test/features`;
+  const tested = (await entries(join(root, testsRoot))).map(entry => entry.name);
+  const report = await checkFeatureModuleOnDisk({
+    consumerRoot: root,
+    sourceRoots: features.map(feature => feature.directory),
+    testRoots: features.filter(feature => tested.includes(feature.name)).map(feature => `${testsRoot}/${feature.name}`),
+    testFeaturesRoot: testsRoot,
+    structure: { featureRoots: features.map(feature => feature.directory), roleRoots: layouts.flatMap(layout => layout.roleRoots) },
+    mappedFiles: layouts.flatMap(layout => layout.mappedFiles),
+    surfaces: { public: layouts.flatMap(layout => layout.public), compositionContract: layouts.flatMap(layout => layout.compositionContract) },
+    moduleComposition: await sourceFiles(root, `${module.package}/src/composition`),
+  });
+  return report.ok ? [] : formatNodeReport(report).split("\n").filter(line => line !== "");
+}
+
+/** Runs the Feature Module Standard v1.1 checker over the features of every platform package. */
+export async function checkPlatformModules(root: string, modules: unknown): Promise<readonly string[]> {
+  const errors: string[] = [];
+  for (const value of list(modules, "platform modules")) {
+    const { package: path, features } = object(value, "platform module");
+    requireCondition(typeof path === "string", "platform module needs a package path");
+    errors.push(...await checkPlatformModule(root, { package: path, features: list(features, "features").map(String) }));
+  }
+  return errors;
+}
+
 interface AdoptedPackage {
   readonly id: string;
   readonly path: string;
@@ -188,6 +250,16 @@ function adoptedPackages(catalog: unknown, policyCatalog: unknown): readonly Ado
     const features = list(object(lines[id], `${id} policy line`).features, `${id} features`);
     return { id, path, features: features.map(String) };
   });
+}
+
+// `contributions` stays on the v1 roles until its replacement lands.
+const V1_FEATURES: readonly string[] = ["contributions"];
+
+function platformModules(catalog: unknown, policyCatalog: unknown): readonly PlatformModule[] {
+  const lines = object(object(policyCatalog, "package policy catalog").packages, "package policy lines");
+  return adoptedPackages(catalog, policyCatalog)
+    .filter(entry => object(lines[entry.id], `${entry.id} policy line`).policy === "platform")
+    .map(entry => ({ package: entry.path, features: entry.features.filter(feature => !V1_FEATURES.includes(feature)) }));
 }
 
 function governedProduction(sourcePolicy: Record<string, unknown>, packages: readonly AdoptedPackage[]): void {
@@ -225,7 +297,7 @@ export function validateFeatureModuleProfile(input: ProfileInput): void {
   const manifest = object(input.manifest, "manifest");
   const scripts = object(manifest.scripts, "scripts");
   const sourcePolicy = object(input.sourcePolicy, "source policy");
-  requireEqual(Object.keys(profile).sort(), ["schemaVersion", "standard", "owner", "status", "profileDocument", "scope", "mapping", "localExtensions", "authorities", "deviations", "conformance", "enforcement", "productionEvidence"].sort(), "profile fields");
+  requireEqual(Object.keys(profile).sort(), ["schemaVersion", "standard", "owner", "status", "profileDocument", "scope", "mapping", "localExtensions", "authorities", "deviations", "conformance", "enforcement", "platformModules", "productionEvidence"].sort(), "profile fields");
   requireEqual(profile.schemaVersion, 1, "schema version");
   requireEqual(profile.standard, STANDARD, "standard identity");
   requireEqual(profile.owner, "architecture", "owner");
@@ -238,6 +310,7 @@ export function validateFeatureModuleProfile(input: ProfileInput): void {
   requireEqual(profile.deviations, [], "deviations");
   requireEqual(profile.conformance, { structural: "scoped", runtime: "not-claimed" }, "conformance");
   requireEqual(profile.enforcement, ENFORCEMENT, "enforcement");
+  requireEqual(profile.platformModules, platformModules(input.catalog, input.policyCatalog), "platform modules");
   requireEqual(profile.productionEvidence, { catalog: CATALOG_PATH, obligations: OBLIGATIONS }, "production evidence");
   for (const [name, command] of Object.entries(LEAVES)) requireEqual(scripts[name], command, `script ${name}`);
   requireChain(scripts.check, ["architecture:check"], "check");
@@ -345,7 +418,11 @@ export async function checkFeatureModuleProfile(root: string): Promise<void> {
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    await checkFeatureModuleProfile(fileURLToPath(new URL("../..", import.meta.url)));
+    const root = fileURLToPath(new URL("../..", import.meta.url));
+    await checkFeatureModuleProfile(root);
+    const profile = object(parseStrictJson(await readFile(join(root, PROFILE_PATH), "utf8")), "profile");
+    const errors = await checkPlatformModules(root, profile.platformModules);
+    requireCondition(errors.length === 0, `platform modules\n${errors.join("\n")}`);
     console.log(
       "Feature Module Standard profile passed (catalog packages; scoped Title TEST CMS pins and command paths).",
     );

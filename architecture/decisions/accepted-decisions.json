@@ -118,6 +118,11 @@
       "immutableDigest": "sha256:2936ae9276ab4f7ed22e78c280e296a52a325bb93d369d1c3c6fb3dd5b3301c4"
     },
     {
+      "id": "ADR-0024",
+      "path": "docs/decisions/0024-shared-plugin-host-and-six-actions.md",
+      "immutableDigest": "sha256:57d374ce2a9b2779bf2d02c059fb229965eea12dc9589df0bb7d4fbe7c198e6f"
+    },
+    {
       "id": "ADR-0025",
       "path": "docs/decisions/0025-durable-plugin-needs-and-application-owned-permissions.md",
       "immutableDigest": "sha256:3bd7bbad4a2e1c09233d2aa6006843b93db2d82c2f7fa61ff3af5e0a10cef801"

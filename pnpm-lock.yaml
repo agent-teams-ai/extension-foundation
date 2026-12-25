@@ -51,6 +51,9 @@ catalogs:
     '@types/node':
       specifier: 24.13.3
       version: 24.13.3
+    '@types/react':
+      specifier: 19.3.4
+      version: 19.3.4
     '@types/retry':
       specifier: 0.12.5
       version: 0.12.5
@@ -90,6 +93,9 @@ catalogs:
     playwright:
       specifier: 1.65.1
       version: 1.65.1
+    react:
+      specifier: 19.3.1
+      version: 19.3.1
     semver:
       specifier: 7.8.5
       version: 7.8.5
@@ -132,6 +138,9 @@ importers:
       '@agent-teams/engineering-foundation':
         specifier: 4.0.3
         version: 4.0.3(@types/node@24.13.3)
+      '@agent-teams/feature-module-standard':
+        specifier: 0.4.17
+        version: 0.4.17(@agent-teams/engineering-foundation@4.0.3(@types/node@24.13.3))
       '@changesets/cli':
         specifier: 'catalog:'
         version: 3.2.0
@@ -220,8 +229,8 @@ importers:
         specifier: 'catalog:'
         version: 7.8.5
       stack-toolchain:
-        specifier: 0.5.0
-        version: 0.5.0(eslint@10.16.0(supports-color@8.1.1))
+        specifier: 0.6.0
+        version: 0.6.0(eslint@10.16.0(supports-color@8.1.1))
       tuf-js:
         specifier: 'catalog:'
         version: 6.0.3(supports-color@8.1.1)
@@ -311,7 +320,43 @@ importers:
 
   packages/catalog: {}
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      typebox:
+        specifier: 'catalog:'
+        version: 1.4.12
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+
+  packages/host:
+    dependencies:
+      '@extension-foundation/core':
+        specifier: workspace:*
+        version: link:../core
+      '@get-modular/assembly':
+        specifier: 'catalog:'
+        version: 0.8.0
+      '@get-modular/core':
+        specifier: 'catalog:'
+        version: 0.8.0
+      '@get-modular/effect':
+        specifier: 'catalog:'
+        version: 0.1.2(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(effect@4.1.4)
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.4
+      typebox:
+        specifier: 'catalog:'
+        version: 1.4.12
+    devDependencies:
+      '@get-modular/conformance':
+        specifier: 'catalog:'
+        version: 0.5.3(@get-modular/assembly@0.8.0)(@get-modular/core@0.8.0)(@get-modular/resources@0.2.3)
 
   packages/node-artifact:
     dependencies:
@@ -368,6 +413,15 @@ packages:
     resolution: {integrity: sha512-D/q979O6OOhsS3IpkwKwb1wNDcXcJESKbYATz7Gk8biiXYxC2tIGi5S9er/DQDbghOnzrilipKxvTMJZ1GGolg==}
     engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
     hasBin: true
+
+  '@agent-teams/feature-module-standard@0.4.17':
+    resolution: {integrity: sha512-sdwhfUULMbZggywAwLDH28QmajGmkRHAejNRYXLDcOgIR+zmhTltPfDGWmMUZQqVuwTBre3tD54LyzlArTEEUA==}
+    engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
+    peerDependencies:
+      '@agent-teams/engineering-foundation': ^1.8.0 || ^2.0.0 || ^3.0.0 || ^4.0.0
+    peerDependenciesMeta:
+      '@agent-teams/engineering-foundation':
+        optional: true
 
   '@agent-teams/repository-mutation@0.5.2':
     resolution: {integrity: sha512-eK/HsE/1qt+TXzrrbggXykZJXloFZfZD0ZlwdGbm2Jc9O6lAlhu7+w9BdSeryX/vCyMYWeRLv38S/7V717RPMg==}
@@ -1840,6 +1894,9 @@ packages:
   '@types/node@24.13.3':
     resolution: {integrity: sha512-Dh8vAsV36ig5wa9OX4pXvMc9D3Veibfw2wix0CUwYODLD8nkj9UsLjASr49nPg+2eKzxhBV+v7L8pXvT4e639Q==}
 
+  '@types/react@19.3.4':
+    resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
+
   '@types/retry@0.12.5':
     resolution: {integrity: sha512-3xSjTp3v03X/lSQLkczaN9UIEwJMoMCA1+Nb5HfbJEQWogdeQIyVtTvxPXDQjZ5zws8rFQfVfRdz03ARihPJgw==}
 
@@ -2128,6 +2185,9 @@ packages:
     resolution: {integrity: sha512-Gg6w/flT3fKfl3la62hfTnhtNnDQ+9mU7kUhVqw/axl/Ms4oENw0oJMkWFIoj4f6nL/SDPz7KcPXd2XbkKFNmQ==}
     engines: {node: '>=22.18.0'}
     hasBin: true
+
+  csstype@3.2.4:
+    resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
@@ -2732,6 +2792,10 @@ packages:
   queue-microtask@1.2.3:
     resolution: {integrity: sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A==}
 
+  react@19.3.1:
+    resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
+    engines: {node: '>=0.10.0'}
+
   require-from-string@2.0.2:
     resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
     engines: {node: '>=0.10.0'}
@@ -2797,8 +2861,8 @@ packages:
     resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
     engines: {node: '>= 18'}
 
-  stack-toolchain@0.5.0:
-    resolution: {integrity: sha512-yR9CRyL1uXLWSXnnsTqM1mvpOPzjO2ySyx2l97P0F6d3GE0YK65h6d0OakeO0IJTZ36fnR0NulBr7j37/aYp0A==}
+  stack-toolchain@0.6.0:
+    resolution: {integrity: sha512-iNSdyShrQCyeCFRc9rtXuSLCZwfTDiocgPdogrM9HQESahO7oJ3g0NsiGBVwtOeQVl224019gfjdZCd18QGI6Q==}
     engines: {node: ^24.18.0 || ^26.0.0}
     hasBin: true
     peerDependencies:
@@ -2968,6 +3032,10 @@ snapshots:
       yaml: 2.9.0
     transitivePeerDependencies:
       - '@types/node'
+
+  '@agent-teams/feature-module-standard@0.4.17(@agent-teams/engineering-foundation@4.0.3(@types/node@24.13.3))':
+    optionalDependencies:
+      '@agent-teams/engineering-foundation': 4.0.3(@types/node@24.13.3)
 
   '@agent-teams/repository-mutation@0.5.2': {}
 
@@ -4008,6 +4076,10 @@ snapshots:
     dependencies:
       undici-types: 7.18.2
 
+  '@types/react@19.3.4':
+    dependencies:
+      csstype: 3.2.4
+
   '@types/retry@0.12.5': {}
 
   '@types/semver@7.7.1': {}
@@ -4283,6 +4355,8 @@ snapshots:
       flatted: 3.4.4
       semver: 7.8.5
       tinyglobby: 0.2.17
+
+  csstype@3.2.4: {}
 
   debug@4.4.3(supports-color@8.1.1):
     dependencies:
@@ -5073,6 +5147,8 @@ snapshots:
 
   queue-microtask@1.2.3: {}
 
+  react@19.3.1: {}
+
   require-from-string@2.0.2: {}
 
   resolve-from@5.0.0: {}
@@ -5114,7 +5190,7 @@ snapshots:
 
   smol-toml@1.9.1: {}
 
-  stack-toolchain@0.5.0(eslint@10.16.0(supports-color@8.1.1)):
+  stack-toolchain@0.6.0(eslint@10.16.0(supports-color@8.1.1)):
     dependencies:
       '@eslint/core': 1.2.1
       '@typescript-eslint/scope-manager': 8.73.0

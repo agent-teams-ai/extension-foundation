@@ -1429,6 +1429,10 @@ test("fixture qualification cannot admit unowned packages or a stable release li
       id: "extension.artifact-planner", role: "foundation-component", path: "packages/artifact-planner",
       package_name: "@extension-foundation/artifact-planner", owner_document: "ADR-0017",
     },
+    {
+      id: "extension.host", role: "foundation-component", path: "packages/host",
+      package_name: "@extension-foundation/host", owner_document: "ADR-0024",
+    },
   ];
   assert.deepEqual(packageCatalog.packages, expectedPackages);
   for (const entry of expectedPackages) {

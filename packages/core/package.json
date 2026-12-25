@@ -14,12 +14,19 @@
     "check": "pnpm run clean && pnpm run typecheck && pnpm run build && pnpm run test",
     "clean": "node -e \"const fs=require('node:fs'); for (const path of ['dist','.cache']) fs.rmSync(path, { recursive: true, force: true })\"",
     "prepack": "pnpm run clean && pnpm run build",
-    "test": "node --test --test-concurrency=1",
-    "typecheck": "tsc --project tsconfig.json --noEmit --pretty false"
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "typecheck": "tsc --project tsconfig.json --noEmit --pretty false && tsc --project test/tsconfig.json --pretty false && tsc --project test/no-page/tsconfig.json --pretty false"
   },
   "agentTeamsArchitecture": {
     "role": "foundation-component",
     "ownerDocument": "ADR-0016"
+  },
+  "dependencies": {
+    "typebox": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:"
   },
   "files": [
     "dist",

@@ -10,10 +10,6 @@ policies:
     - "@agent-teams/"
   developmentOnlyPackages:
     - "@changesets/cli"
-    - "@get-modular/core"
-    - "@get-modular/assembly"
-    - "@get-modular/effect"
-    - effect
     - node-or-bun
     - "@dagrejs/graphlib"
     - "@deepseek-ai/cordis"
@@ -34,4 +30,5 @@ policies:
     - "@agent-teams/docs-protocol"
     - "@agent-teams/docs-protocol-agent-teams"
     - "@agent-teams/engineering-foundation"
+    - "@agent-teams/feature-module-standard"
     - stack-toolchain

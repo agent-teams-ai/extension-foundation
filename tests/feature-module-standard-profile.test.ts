@@ -10,6 +10,7 @@ import { parse as parseYaml } from "yaml";
 
 import {
   checkFeatureModuleProfile,
+  checkPlatformModules,
   PROFILE_DOCUMENT,
   PROFILE_PATH,
   validateFeatureModuleProfile,
@@ -62,7 +63,7 @@ const input: Input = {
 
 test("checked-in profile binds only the five accepted provisional package identities", async () => {
   await checkFeatureModuleProfile(root);
-  assert.equal(at(input, "profile", "standard", "sha256"), "851653f96643cf0466b67ab22963661976b00de44840fa3144a48a8c054f95fa");
+  assert.equal(at(input, "profile", "standard", "sha256"), "cfa088ef7396139554fe5e3bcc839271b23299c6b60c569a3a7f1cd7c9f0bc6c");
   assert.equal(at(input, "profile", "status"), "provisional-packages");
   assert.equal(at(input, "profile", "conformance", "structural"), "scoped");
   assert.equal(at(input, "profile", "conformance", "runtime"), "not-claimed");
@@ -538,4 +539,56 @@ test("dogfooding model budget preserves structural scope and rejects growth", as
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }
+});
+
+const moduleOf = (features: readonly string[]) => [{ package: "packages/probe", features }];
+
+async function probe(files: Readonly<Record<string, string>>): Promise<readonly string[]> {
+  const fixture = await mkdtemp(join(tmpdir(), "ext-fo-fms-probe-"));
+  try {
+    for (const [path, content] of Object.entries(files)) {
+      await mkdir(dirname(join(fixture, path)), { recursive: true });
+      await writeFile(join(fixture, path), content);
+    }
+    return await checkPlatformModules(fixture, moduleOf(["a", "b"]));
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
+  }
+}
+
+const probeBase = "packages/probe/src/features";
+const feature = (name: string): Record<string, string> => ({
+  [`${probeBase}/${name}/index.ts`]: `export type { Port } from "./contracts/port.ts";\n`,
+  [`${probeBase}/${name}/contracts/port.ts`]: "export interface Port { readonly id: string }\n",
+});
+const tree = (extra: Readonly<Record<string, string>>): Record<string, string> => ({ ...feature("a"), ...feature("b"), ...extra });
+
+test("platform modules follow the Feature Module Standard", async () => {
+  assert.deepEqual(await checkPlatformModules(root, at(input, "profile", "platformModules")), []);
+});
+
+test("platform modules reject wrong layer, undeclared composition contract and deep import", async context => {
+  await context.test("the clean probe passes", async () => {
+    assert.deepEqual(await probe(tree({})), []);
+  });
+  await context.test("domain imports contracts", async () => {
+    const errors = await probe(tree({
+      [`${probeBase}/a/domain/rule.ts`]: `import type { Port } from "../contracts/port.ts";\nexport const rule = (port: Port) => port.id;\n`,
+    }));
+    assert.match(errors.join("\n"), /layer-direction/u);
+  });
+  await context.test("undeclared composition contract", async () => {
+    const errors = await probe(tree({
+      [`${probeBase}/b/composition/other.contracts.ts`]: "export const other = 1;\n",
+      [`${probeBase}/a/composition/a.module.ts`]: `import { other } from "../../b/composition/other.contracts.ts";\nexport const value = other;\n`,
+    }));
+    assert.match(errors.join("\n"), /deep-import/u);
+  });
+  await context.test("a domain file of another feature is a deep import", async () => {
+    const errors = await probe(tree({
+      [`${probeBase}/b/domain/x.ts`]: "export const x = 1;\n",
+      [`${probeBase}/a/composition/a.module.ts`]: `import { x } from "../../b/domain/x.ts";\nexport const value = x;\n`,
+    }));
+    assert.match(errors.join("\n"), /deep-import/u);
+  });
 });

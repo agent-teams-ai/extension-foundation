@@ -1,7 +1,7 @@
 ---
 id: ADR-0024
 type: adr
-status: proposed
+status: accepted
 owner: architecture
 summary: Adds a shared Host engine and author kit, one generated manifest and six typed actions, and replaces hand-written contribution revisions.
 related:
@@ -10,6 +10,14 @@ related:
   - ADR-0016
   - ADR-0021
   - ADR-0022
+approved_by: product-owner
+accepted_at: 2026-12-25
+package_ownership:
+  - package_id: extension.host
+    package_name: "@extension-foundation/host"
+    package_path: packages/host
+    semantic_classification: ordinary-library
+    features: [installations, plugin-instance, running, access, actions, calls]
 ---
 
 # ADR-0024: Shared Plugin Host And Six Actions

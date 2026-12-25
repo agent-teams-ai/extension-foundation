@@ -10,7 +10,7 @@ summary: Canonical index of proposed, accepted, and superseded Extension Foundat
 
 ## Proposed decisions
 
-- [ADR-0024: Shared plugin Host and six actions](0024-shared-plugin-host-and-six-actions.md)
+None.
 
 ## Accepted decisions
 
@@ -35,6 +35,7 @@ summary: Canonical index of proposed, accepted, and superseded Extension Foundat
 
 - [ADR-0023: Title TEST cohort with durable recent history](0023-title-test-cohort-with-durable-recent-history.md)
 
+- [ADR-0024: Shared plugin Host and six actions](0024-shared-plugin-host-and-six-actions.md)
 - [ADR-0025: Durable plugin needs and application-owned permissions](0025-durable-plugin-needs-and-application-owned-permissions.md)
 - [ADR-0026: Plugin interface for any component library](0026-plugin-interface-for-any-component-library.md)
 - [ADR-0027: Release platform packages from checked archives](0027-release-platform-packages-from-checked-archives.md)

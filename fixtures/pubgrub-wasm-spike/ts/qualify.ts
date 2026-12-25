@@ -69,14 +69,23 @@ try {
   const lock = object(JSON.parse(await readFile(join(consumer, "package-lock.json"), "utf8")));
   assert.equal(lock["lockfileVersion"], 3);
   const entries = object(lock["packages"]);
-  assert.deepEqual(Object.keys(entries).sort(), ["", "node_modules/@extension-foundation/artifact-planner", "node_modules/@extension-foundation/core", "node_modules/semver"]);
+  assert.deepEqual(Object.keys(entries).sort(), ["", "node_modules/@extension-foundation/artifact-planner", "node_modules/@extension-foundation/core", "node_modules/semver", "node_modules/typebox"]);
   const own = object(entries["node_modules/@extension-foundation/artifact-planner"]);
   assert.equal(own["integrity"], "sha512-" + createHash("sha512").update(await readFile(archive)).digest("base64"));
   assert.deepEqual(own["dependencies"], { "@extension-foundation/core": coreVersion, semver: "7.8.5" });
   const resolvedCore = object(entries["node_modules/@extension-foundation/core"]);
   assert.equal(resolvedCore["version"], coreVersion);
   assert.equal(resolvedCore["integrity"], "sha512-" + createHash("sha512").update(await readFile(coreArchive)).digest("base64"));
-  assert.equal(resolvedCore["dependencies"], undefined);
+  assert.deepEqual(resolvedCore["dependencies"], { typebox: "1.4.12" });
+  const resolvedTypebox = object(entries["node_modules/typebox"]);
+  const approvedTypebox = object(object(object(reviewed["packages"])["typebox@1.4.12"])["resolution"]);
+  assert.equal(resolvedTypebox["version"], "1.4.12");
+  assert.equal(typeof approvedTypebox["integrity"], "string");
+  assert.equal(resolvedTypebox["integrity"], approvedTypebox["integrity"]);
+  assert.deepEqual(object(object(reviewed["snapshots"])["typebox@1.4.12"]), {});
+  for (const edge of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+    assert.equal(resolvedTypebox[edge], undefined);
+  }
   const resolvedSemver = object(entries["node_modules/semver"]);
   const plannerDependencies = object(object(object(reviewed["importers"])["packages/artifact-planner"])["dependencies"]);
   assert.equal(object(plannerDependencies["semver"])["version"], "7.8.5");
@@ -92,7 +101,7 @@ try {
     "--omit=dev", "--cache", metadataCache], cwd: consumer, timeoutMs: 60_000, strictUtf8: true });
   if (installation.exitCode !== 0 || installation.signal !== null) throw new Error("isolated-planner-archive-install-failed");
   const installed = (await readdir(join(consumer, "node_modules"))).filter(name => !name.startsWith(".")).sort();
-  if (JSON.stringify(installed) !== JSON.stringify(["@extension-foundation", "semver"])) {
+  if (JSON.stringify(installed) !== JSON.stringify(["@extension-foundation", "semver", "typebox"])) {
     throw new Error("unexpected-planner-runtime-dependency");
   }
   const scope = await readdir(join(consumer, "node_modules/@extension-foundation"));

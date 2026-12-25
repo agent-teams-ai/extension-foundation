@@ -56,6 +56,7 @@ Start with:
 - [Documentation index](docs/README.md)
 - [Architecture overview](docs/architecture/overview.md)
 - [Feature Module Standard profile](docs/architecture/feature-module-standard-profile.md)
+- [Plugin contract and Host adoption record](packages/README.md#adoption-record)
 - [Extension model](docs/architecture/extension-model.md)
 - [Architecture decisions](docs/decisions/README.md)
 - [Open decisions](docs/open-decisions/README.md)

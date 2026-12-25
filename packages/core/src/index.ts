@@ -21,3 +21,10 @@ export type {
   MatchedPointContribution,
   ContributionAtBinding,
 } from "./features/contributions/index.ts";
+export * from "./features/contract/index.ts";
+export type {
+  EffectKind, Json, JsonSchema, Manifest, ManifestAction, ManifestContribution, ManifestEvent, ManifestItem,
+  ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestPlace, ManifestSetting, ManifestState,
+  ManifestView, Named, NeedUse, Problem,
+} from "./features/manifest/index.ts";
+export { canonicalJson, manifestSchema, schemaWords } from "./features/manifest/index.ts";

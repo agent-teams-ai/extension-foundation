@@ -1,0 +1,72 @@
+export type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json }
+export type JsonSchema = { readonly [key: string]: Json }
+export type EffectKind = "read" | "change" | "send" | "run"
+export type ManifestAction = "add" | "change" | "check" | "wrap" | "replace" | "observe" | "handle"
+export interface Manifest {
+  readonly format: 1
+  readonly id: string                       // "acme/projects"
+  readonly version: string                  // exact semver
+  readonly title: string
+  readonly icon?: string
+  readonly publisher?: string
+  readonly builtWith: string                // exact version of @extension-foundation/core
+  readonly contributes: readonly ManifestContribution[]
+  readonly needs: readonly ManifestNeed[]
+  readonly opens: ManifestOpens
+  readonly requires: readonly { readonly plugin: string; readonly range: string; readonly contributions: readonly string[]; readonly optional: boolean }[]
+  readonly state: readonly ManifestState[]
+  readonly settings: readonly ManifestSetting[]
+  readonly environment: readonly string[]
+  readonly files: readonly { readonly path: string; readonly digest: string; readonly size: number; readonly purpose: "logic" | "view" | "style" | "asset" }[]
+  readonly critical?: readonly string[]
+}
+export interface ManifestContribution {
+  readonly id: string                       // full: "carol/rules/title"
+  readonly action: ManifestAction
+  readonly target: string                   // full ID of a place, item, operation or event; "host/schedule", "host/commands"
+  readonly fields: { readonly [name: string]: Json }
+  readonly uses: readonly NeedUse[]
+  readonly file?: string
+  readonly views?: readonly ManifestView[]
+  readonly input?: { readonly [field: string]: string }
+}
+export interface ManifestView {
+  readonly web: string
+  readonly shared?: string                  // only for a default component
+  readonly style?: string
+  readonly styles: "shared" | "own" | "frame"
+  readonly react?: string                   // only with `shared`
+  readonly html: boolean
+}
+export interface NeedUse {
+  readonly id: string
+  readonly on?: { readonly [part: string]: string | { readonly setting: string } } | "every"
+  readonly optional?: true
+  readonly why?: string
+  readonly only?: Json
+}
+export interface ManifestNeed { readonly id: string; readonly contract: string; readonly optional?: true }   // limits and reasons stay in `uses`
+export interface Named { readonly id: string; readonly renamedFrom?: readonly string[] }
+export interface ManifestObject { readonly type?: string; readonly id: readonly string[]; readonly revision?: string }
+export interface ManifestOpens { readonly places: readonly ManifestPlace[]; readonly items: readonly ManifestItem[]; readonly operations: readonly ManifestOperation[]; readonly events: readonly ManifestEvent[] }
+export interface ManifestPlace extends Named { readonly kind: string; readonly input: JsonSchema }
+export interface ManifestItem extends Named { readonly place: string; readonly allow: readonly ("change" | "replace")[] }
+export interface ManifestOperation extends Named {
+  readonly input: JsonSchema; readonly output: JsonSchema
+  readonly allow: readonly ("handle" | "check" | "wrap" | "observe" | "replace")[]
+  readonly uses: readonly NeedUse[]
+  readonly object?: "none" | readonly string[]   // fields of the input in the author's order, at least one
+  readonly readOnly?: true; readonly long?: true
+  readonly raise?: { readonly effect?: "change" | "send" | "run"; readonly importance?: "important" }
+  readonly onWrapError?: "stop"
+}
+export interface ManifestEvent extends Named { readonly data: JsonSchema; readonly object?: ManifestObject }
+export interface ManifestState extends Named {
+  readonly key?: JsonSchema; readonly value: JsonSchema; readonly initial: Json
+  readonly keep: "always" | "session"; readonly for: "person" | "object" | "everyone"
+  readonly object?: ManifestObject; readonly allow: readonly "read"[]
+}
+export type ManifestSetting =
+  | { readonly kind: "secret"; readonly name: string; readonly title: string; readonly sendTo: readonly (string | { readonly setting: string })[]; readonly for: "person" | "everyone" }
+  | { readonly kind: "value"; readonly name: string; readonly title: string; readonly schema: JsonSchema; readonly default: Json; readonly for: "person" | "everyone" }
+export interface Problem { readonly code: string; readonly at: string; readonly message: string; readonly fix: string }   // not a part of the manifest; used by A1 and A2

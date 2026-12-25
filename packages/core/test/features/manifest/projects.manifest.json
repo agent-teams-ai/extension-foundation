@@ -1,0 +1,152 @@
+{
+  "format": 1,
+  "id": "acme/projects",
+  "version": "1.0.0",
+  "title": "Projects",
+  "builtWith": "0.2.0",
+  "contributes": [
+    {
+      "id": "acme/projects/main",
+      "action": "handle",
+      "target": "acme/projects/create-task",
+      "fields": {},
+      "uses": [],
+      "file": "logic/main.js"
+    },
+    {
+      "id": "acme/projects/overview",
+      "action": "add",
+      "target": "acme/projects/tabs",
+      "fields": {
+        "title": "Overview"
+      },
+      "uses": [
+        {
+          "id": "acme/projects.read"
+        }
+      ],
+      "views": [
+        {
+          "web": "views/overview.1.web.js",
+          "shared": "views/overview.1.shared.js",
+          "styles": "shared",
+          "react": "^19.0.0",
+          "html": false
+        }
+      ]
+    }
+  ],
+  "needs": [
+    {
+      "id": "acme/issues.create",
+      "contract": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "id": "acme/projects.read",
+      "contract": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "opens": {
+    "places": [
+      {
+        "id": "acme/projects/tabs",
+        "kind": "tab",
+        "input": {
+          "type": "object",
+          "required": [
+            "projectId"
+          ],
+          "properties": {
+            "projectId": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "items": [
+      {
+        "id": "acme/projects/overview",
+        "place": "acme/projects/tabs",
+        "allow": [
+          "change",
+          "replace"
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "id": "acme/projects/create-task",
+        "input": {
+          "type": "object",
+          "required": [
+            "projectId",
+            "title"
+          ],
+          "properties": {
+            "projectId": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          }
+        },
+        "output": {
+          "type": "object",
+          "required": [
+            "id",
+            "title"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          }
+        },
+        "allow": [
+          "check",
+          "wrap",
+          "observe",
+          "replace"
+        ],
+        "uses": [
+          {
+            "id": "acme/issues.create",
+            "on": {
+              "project": "projectId"
+            }
+          }
+        ]
+      }
+    ],
+    "events": []
+  },
+  "requires": [],
+  "state": [],
+  "settings": [],
+  "environment": [],
+  "files": [
+    {
+      "path": "logic/main.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "logic"
+    },
+    {
+      "path": "views/overview.1.shared.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "view"
+    },
+    {
+      "path": "views/overview.1.web.js",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "purpose": "view"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "profile": "typescript-node",
+  "typecheck": {
+    "projects": [
+      "packages/core/tsconfig.json",
+      "packages/host/tsconfig.json"
+    ]
+  },
+  "lint": {
+    "config": ".oxlintrc.type-aware.json",
+    "paths": [
+      "packages/host/src",
+      "packages/core/src/features/contract",
+      "packages/core/src/features/manifest"
+    ],
+    "syntax": {
+      "config": ".oxlintrc.json",
+      "paths": [
+        "packages/host/src",
+        "packages/core/src/features/contract",
+        "packages/core/src/features/manifest"
+      ]
+    }
+  },
+  "format": {
+    "paths": [
+      "packages/host/src"
+    ]
+  }
+}

@@ -5,7 +5,7 @@ import { constants } from "node:fs";
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { build } from "esbuild";
-import { installCatalogConsumer } from "../catalog/install-consumer.ts";
+import { installCatalogConsumer, installOfflineWithCore } from "../catalog/install-consumer.ts";
 import { adapterName, compile, contractName, pack, writeProject, type Pnpm } from "./author-project.ts";
 import { runFile, sha256 } from "./native-tools.ts";
 import { copyProjectKit, type ProjectKit } from "./project-packet.ts";
@@ -227,8 +227,7 @@ export async function createTitleAuthorPackage(input: {
     await mkdir(join(destination, ".."), { recursive: true });
     await copyFile(join(input.repository, file), destination);
   }
-  await input.pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], producer);
-  await input.pnpm(["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], producer);
+  await installOfflineWithCore(input.repository, producer, input.pnpm);
   const compilerInputs = await compile(join(input.repository, "node_modules/typescript/bin/tsc"), producer,
     ["tests/qualification/artifact/title-authoring-cli.ts", "tests/qualification/artifact/authoring-actions.ts"], true, true);
   const sourceSupplement = JSON.parse(await readFile(join(input.sourceKit, "title-authoring/supplement.json"), "utf8")) as TitleSupplementManifest;

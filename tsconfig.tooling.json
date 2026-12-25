@@ -21,5 +21,10 @@
     "packages/*/test/**/*.ts",
     "packages/node-artifact/qualification/**/*.ts",
     "packages/artifact-planner/tooling/build.ts"
+  ],
+  "exclude": [
+    "packages/core/test/features/contract/**",
+    "packages/core/test/no-page/**",
+    "packages/host/test/**"
   ]
 }

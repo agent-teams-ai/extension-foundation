@@ -1,0 +1,53 @@
+{
+  "name": "@extension-foundation/host",
+  "version": "0.0.0",
+  "description": "Ports of the shared plugin Host: installations, plugin instances, calls, actions and access.",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agent-teams-ai/extension-foundation.git",
+    "directory": "packages/host"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsc --project tsconfig.json --pretty false",
+    "check": "pnpm run clean && pnpm run typecheck && pnpm run build && pnpm run test",
+    "clean": "node -e \"const fs=require('node:fs'); for (const path of ['dist','.cache']) fs.rmSync(path, { recursive: true, force: true })\"",
+    "prepack": "pnpm run clean && pnpm run build",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "typecheck": "tsc --project tsconfig.json --noEmit --pretty false && tsc --project test/tsconfig.json --pretty false"
+  },
+  "agentTeamsArchitecture": {
+    "role": "foundation-component",
+    "ownerDocument": "ADR-0024"
+  },
+  "dependencies": {
+    "@extension-foundation/core": "workspace:*",
+    "@get-modular/assembly": "catalog:",
+    "@get-modular/core": "catalog:",
+    "@get-modular/effect": "catalog:",
+    "effect": "catalog:",
+    "typebox": "catalog:"
+  },
+  "devDependencies": {
+    "@get-modular/conformance": "catalog:"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24.22.3 <25 || >=26.12.1 <27"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

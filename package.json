@@ -15,8 +15,8 @@
     "url": "git+https://github.com/agent-teams-ai/extension-foundation.git"
   },
   "scripts": {
-    "architecture:check": "pnpm tooling:qualified:check && pnpm architecture:feature-module-profile && pnpm architecture:feature-module-profile:test && pnpm architecture:plugin-selection:test && pnpm architecture:package-policy:test && pnpm architecture:topology:check && pnpm architecture:source-dependencies:check && pnpm evidence:custody:test && node --import=\"data:text/javascript,process.env.PACKAGE_POLICY_TEST_MODE='full'\" --test --test-concurrency=1 tests/architecture-topology.test.mjs tests/package-policy-characterization.test.mjs tests/package-policy-source-boundaries.test.mjs tests/scaffolding.test.mjs tests/foundation-upgrade.test.mjs && pnpm architecture:package-source:test",
-    "architecture:check:fast": "pnpm tooling:qualified:check && pnpm architecture:feature-module-profile && pnpm architecture:feature-module-profile:test && pnpm architecture:plugin-selection:test && pnpm architecture:package-policy:test && pnpm architecture:topology:check && pnpm architecture:source-dependencies:check && pnpm evidence:custody:test && node --import=\"data:text/javascript,process.env.PACKAGE_POLICY_TEST_MODE='fast'\" --test --test-concurrency=1 tests/architecture-topology.test.mjs tests/package-policy-characterization.test.mjs tests/package-policy-source-boundaries.test.mjs tests/scaffolding.test.mjs tests/foundation-upgrade.test.mjs",
+    "architecture:check": "pnpm tooling:qualified:check && pnpm architecture:feature-module-profile && pnpm architecture:feature-module-profile:test && pnpm architecture:plugin-selection:test && pnpm architecture:package-policy:test && pnpm architecture:host-profile && pnpm lint && pnpm architecture:topology:check && pnpm architecture:source-dependencies:check && pnpm evidence:custody:test && node --import=\"data:text/javascript,process.env.PACKAGE_POLICY_TEST_MODE='full'\" --test --test-concurrency=1 tests/architecture-topology.test.mjs tests/package-policy-characterization.test.mjs tests/package-policy-source-boundaries.test.mjs tests/scaffolding.test.mjs tests/foundation-upgrade.test.mjs && pnpm architecture:package-source:test",
+    "architecture:check:fast": "pnpm tooling:qualified:check && pnpm architecture:feature-module-profile && pnpm architecture:feature-module-profile:test && pnpm architecture:plugin-selection:test && pnpm architecture:package-policy:test && pnpm architecture:host-profile && pnpm lint && pnpm architecture:topology:check && pnpm architecture:source-dependencies:check && pnpm evidence:custody:test && node --import=\"data:text/javascript,process.env.PACKAGE_POLICY_TEST_MODE='fast'\" --test --test-concurrency=1 tests/architecture-topology.test.mjs tests/package-policy-characterization.test.mjs tests/package-policy-source-boundaries.test.mjs tests/scaffolding.test.mjs tests/foundation-upgrade.test.mjs",
     "architecture:feature-module-profile": "node architecture/checks/feature-module-standard-profile.ts",
     "architecture:feature-module-profile:test": "node --test tests/feature-module-standard-profile.test.ts",
     "architecture:package-artifacts:check": "node architecture/checks/package-artifacts.mjs",
@@ -73,7 +73,9 @@
     "qualification:catalog-packed:check": "node tests/qualification/catalog/packed.qualification.ts",
     "qualification:wasm-packed:check": "node tests/qualification/artifact/wasm.qualification.ts",
     "changeset": "changeset",
-    "release:version": "pnpm --recursive --filter \"./packages/**\" build && changeset version && agent-teams-foundation public-api-promote-release"
+    "release:version": "pnpm --recursive --filter \"./packages/**\" build && changeset version && agent-teams-foundation public-api-promote-release",
+    "architecture:host-profile": "node architecture/checks/host-consumer-profile.ts && node --test tests/host-consumer-profile.test.ts",
+    "lint": "stack-toolchain lint"
   },
   "devDependencies": {
     "@get-modular/core": "catalog:",
@@ -99,7 +101,7 @@
     "yaml": "catalog:",
     "@extension-foundation/core": "workspace:*",
     "@extension-foundation/node-artifact": "workspace:*",
-    "stack-toolchain": "0.5.0",
+    "stack-toolchain": "0.6.0",
     "@tufjs/canonical-json": "catalog:",
     "@tufjs/models": "catalog:",
     "tuf-js": "catalog:",
@@ -112,6 +114,7 @@
     "esbuild": "catalog:",
     "semver": "catalog:",
     "@types/semver": "catalog:",
-    "@changesets/cli": "catalog:"
+    "@changesets/cli": "catalog:",
+    "@agent-teams/feature-module-standard": "0.4.17"
   }
 }

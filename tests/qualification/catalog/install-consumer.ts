@@ -32,6 +32,25 @@ async function assertRetainedLmu(repository: string, archive: string, project: b
   return integrity;
 }
 
+/**
+ * An offline install of a project that depends on the core archive: the one registry dependency of core is put
+ * into the store first, and the resolved bytes must be the reviewed ones.
+ */
+export async function installOfflineWithCore(
+  repository: string, directory: string, pnpm: (args: readonly string[], cwd: string) => Promise<void>,
+): Promise<void> {
+  const approved = object(parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")));
+  const version = object(object(object(object(approved.importers)["packages/core"]).dependencies).typebox).version;
+  assert.equal(typeof version, "string");
+  const key = "typebox@" + String(version);
+  await pnpm(["store", "add", key], directory);
+  await pnpm(["install", "--lockfile-only", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
+  const lock = object(parse(await readFile(join(directory, "pnpm-lock.yaml"), "utf8")));
+  assert.deepEqual(object(object(lock.packages)[key]).resolution, object(object(approved.packages)[key]).resolution,
+    "Unreviewed registry bytes: " + key);
+  await pnpm(["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--ignore-pnpmfile"], directory);
+}
+
 /** Cold metadata resolution followed by exact reviewed bytes and dependency edges. */
 export async function installCatalogConsumer(
   repository: string, directory: string, archives: Readonly<Record<string, string>>,
@@ -86,6 +105,12 @@ export async function installCatalogConsumer(
       roots[name] = (version as string).split("(")[0]!;
       pending.push(name + "@" + version);
     }
+  }
+  if (archives["@extension-foundation/core"]) {
+    const core = object(object(approved.importers)["packages/core"]);
+    const typebox = object(object(core.dependencies).typebox).version;
+    assert.equal(typeof typebox, "string");
+    pending.push("typebox@" + typebox);
   }
   if (archives["@extension-foundation/node-artifact"]) {
     const artifact = object(object(approved.importers)["packages/node-artifact"]);
@@ -173,8 +198,12 @@ export async function installCatalogConsumer(
     assert.equal(matches.length, 1);
     const resolved = matches[0]!;
     localSnapshotKeys.push(resolved);
-    if (["@extension-foundation/catalog", "@extension-foundation/core", "@ef-qualification/document-review-contract"].includes(name)) {
+    if (["@extension-foundation/catalog", "@ef-qualification/document-review-contract"].includes(name)) {
       assert.deepEqual(snapshots[resolved], {});
+    } else if (name === "@extension-foundation/core") {
+      const typebox = [...selected].find(item => item.startsWith("typebox@"));
+      assert.ok(typebox);
+      assert.deepEqual(snapshots[resolved], { dependencies: { typebox: typebox.slice("typebox@".length) } });
     }
     else if (name === "@extension-foundation/node-catalog") {
       const dependency = object(object(snapshots[resolved]).dependencies);
