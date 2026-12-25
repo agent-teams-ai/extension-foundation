@@ -54,14 +54,21 @@ export function useOf(source: Described, use: NeedUse): DescribedUse {
   return described<DescribedUse>({
     kind: "use", of: source, use: frozenCopy(use),
     on: (bind: NonNullable<NeedUse["on"]>) => useOf(source, { ...use, on: bind }),
-    with: (options: UseOptions) => useOf(source, withOptions(use, options)),
+    with: (options: LimitedOptions) => useOf(source, withOptions(use, options)),
   })
 }
 
 export interface UseOptions { readonly optional?: boolean; readonly why?: string }
+/** `only` is typed by the capability that declares a limit. */
+export interface LimitedOptions extends UseOptions { readonly only?: unknown }
 
-export function withOptions(use: NeedUse, { optional, why }: UseOptions): NeedUse {
-  return { ...use, ...(optional === true ? { optional } : {}), ...(why === undefined ? {} : { why }) }
+export function withOptions(use: NeedUse, { optional, why, only }: LimitedOptions): NeedUse {
+  return {
+    ...use,
+    ...(optional === true ? { optional } : {}),
+    ...(why === undefined ? {} : { why }),
+    ...(only === undefined ? {} : { only: frozenCopy(only as Json) }),
+  }
 }
 
 const isUse = (value: Described): value is DescribedUse => value.kind === "use"
@@ -71,7 +78,11 @@ export function toUse(source: unknown): DescribedUse {
   if (!isDescribed(source)) {
     throw new TypeError("expected a described capability, use or operation")
   }
-  return isUse(source) ? source : useOf(source, { id: idOf(source) })
+  if (isUse(source)) {
+    return source
+  }
+  // The settings of a plugin have no ID of their own: every plugin needs them under one name.
+  return useOf(source, { id: source.kind === "settings" ? "host/settings" : idOf(source) })
 }
 
 const isNeeds = (value: unknown): value is DescribedNeeds => isDescribed(value) && value.kind === "needs"

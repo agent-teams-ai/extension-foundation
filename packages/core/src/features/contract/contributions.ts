@@ -36,11 +36,26 @@ const jsonFields = (options: Options): { readonly [name: string]: Json } => {
 
 const isLoad = (value: unknown): value is Load<unknown> => typeof value === "function"
 
-const viewsOf = (view: unknown): readonly DescribedView[] => {
-  if (!isLoad(view)) {
-    throw new TypeError("view expects a file loader")
+const isStyles = (value: unknown): value is DescribedView["styles"] => value === "shared" || value === "own" || value === "frame"
+
+const viewOf = (view: unknown): DescribedView => {
+  if (isLoad(view)) {
+    return Object.freeze({ load: view, styles: "shared" as const })
   }
-  return Object.freeze([Object.freeze({ load: view, styles: "shared" as const })])
+  const load = typeof view === "object" && view !== null && "load" in view ? view.load : undefined
+  const styles = typeof view === "object" && view !== null && "styles" in view ? view.styles : "shared"
+  if (!isLoad(load) || !isStyles(styles)) {
+    throw new TypeError("view expects a file loader, or one with styles")
+  }
+  return Object.freeze({ load, styles })
+}
+
+const viewsOf = (view: unknown): readonly DescribedView[] => {
+  const list: readonly unknown[] = Array.isArray(view) ? view : [view]
+  if (list.length === 0) {
+    throw new TypeError("view expects at least one file loader")
+  }
+  return Object.freeze(list.map(viewOf))
 }
 
 const inputOf = (input: unknown): { readonly [field: string]: string } => {

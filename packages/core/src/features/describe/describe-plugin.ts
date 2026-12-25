@@ -85,7 +85,8 @@ const collect = (input: DescribeInput, report: Scope["report"]): Scope => {
 /** A referred definition of this plugin has to be the exported object. */
 const checkReferred = (scope: Scope, at: string, referred: Described): void => {
   if (referred.kind === "settings") {
-    if (referred !== scope.input.plugin.settings) scope.report("not-exported", at, "the needed settings are not the registered ones")
+    const registered: unknown = scope.input.plugin.settings
+    if (referred !== registered) scope.report("not-exported", at, "the needed settings are not the registered ones")
     return
   }
   if (!isDefinition(referred) || !isOwn(scope, referred.id)) return
