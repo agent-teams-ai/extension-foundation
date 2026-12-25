@@ -916,6 +916,10 @@ boundaries:
       - packages/host/src/features/plugin-instance/contracts/files.ts
       - packages/host/src/features/plugin-instance/contracts/instance-factory.ts
       - packages/host/src/features/plugin-instance/composition/plugin-instance.contracts.ts
+      - packages/host/src/features/plugin-instance/composition/plugin-instance.declaration.ts
+      - packages/host/src/features/plugin-instance/domain/bound-use.ts
+      - packages/host/src/features/plugin-instance/composition/plugin-instance.module.ts
+      - packages/host/src/features/plugin-instance/composition/plugin-instance.group.ts
     allow:
       boundaries:
         - package.extension.host.feature.installations
@@ -924,6 +928,8 @@ boundaries:
         - "@get-modular/assembly"
         - "@extension-foundation/core"
         - effect
+        - "@get-modular/core"
+        - "@get-modular/effect"
       builtins: []
       runtimeReferences: []
   - id: package.extension.host.feature.running
@@ -934,6 +940,10 @@ boundaries:
       - packages/host/src/features/running/index.ts
       - packages/host/src/features/running/contracts/running.ts
       - packages/host/src/features/running/composition/running.contracts.ts
+      - packages/host/src/features/running/adapters/instance-owner.ts
+      - packages/host/src/features/running/composition/failures.ts
+      - packages/host/src/features/running/composition/running.declaration.ts
+      - packages/host/src/features/running/composition/running.module.ts
     allow:
       boundaries:
         - package.extension.host.feature.plugin-instance
@@ -943,7 +953,11 @@ boundaries:
         - "@get-modular/assembly"
         - "@extension-foundation/core"
         - effect
-      builtins: []
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - live-module-updates
+      builtins:
+        - node:crypto
       runtimeReferences: []
   - id: package.extension.host.feature.access
     dependencyMode: runtime
@@ -1034,6 +1048,68 @@ boundaries:
         - effect
       builtins: []
       runtimeReferences: []
+  - id: package.extension.host.composition
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/composition
+    entrypoints:
+      - packages/host/src/composition/instance-factory.declaration.ts
+      - packages/host/src/composition/instance-factory.module.ts
+      - packages/host/src/composition/instances.group.ts
+      - packages/host/src/composition/plugin-instance.root.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.plugin-instance
+      packages:
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.plugin-instance.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/plugin-instance
+    entrypoints:
+      - packages/host/test/features/plugin-instance/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.plugin-instance
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
+  - id: package.extension.host.feature.running.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/running
+    entrypoints:
+      - packages/host/test/features/running/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.running
+        - package.extension.host.feature.plugin-instance
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.feature.installations.test
     dependencyMode: development
     roots:
@@ -1104,18 +1180,27 @@ boundaries:
     roots:
       - packages/host/test/root
       - packages/host/test/bindings
-    entrypoints: []
+      - packages/host/test/composition
+    entrypoints:
+      - packages/host/test/bindings/running.ts
+      - packages/host/test/bindings/wiring.ts
     allow:
       boundaries:
         - package.extension.host.feature.actions.test
         - package.extension.host.feature.diagnostics.test
         - package.extension.host
+        - package.extension.host.composition
+        - package.extension.host.feature.plugin-instance
+        - package.extension.host.feature.running
         - package.extension.host.feature.installations
+        - package.extension.host.feature.plugin-instance.test
+        - package.extension.host.feature.running.test
         - package.extension.host.feature.installations.test
         - package.extension.core
       packages:
         - "@extension-foundation/core"
         - "@get-modular/assembly"
+        - "@get-modular/conformance"
         - "@get-modular/core"
         - "@get-modular/effect"
         - effect
