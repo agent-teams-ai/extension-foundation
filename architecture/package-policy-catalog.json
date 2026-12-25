@@ -47,7 +47,8 @@
         "running",
         "access",
         "actions",
-        "calls"
+        "calls",
+        "relation-graph"
       ]
     }
   }
