@@ -31,13 +31,15 @@ const graphProblems = async (folder: string, unbuilt: boolean): Promise<readonly
   }
 }
 
-// The version becomes a part of the archive names.
 const semver = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u
+
+// The version becomes a part of the archive names.
+export const isVersion = (text: string): boolean => semver.test(text)
 
 /** Types first: nothing else means much for a plugin that does not compile. */
 const inspect = async (folder: string): Promise<Checked> => {
   const project = await readProject(folder)
-  if (!semver.test(project.version)) {
+  if (!isVersion(project.version)) {
     return refused([problem("bad-shape", "package.json", `"${project.version}" is not a version`,
       "use <major>.<minor>.<patch>")], [])
   }
