@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises"
 import { dirname, join, relative, sep } from "node:path"
 import type { Plugin } from "esbuild"
 import { transform } from "lightningcss"
-import type { Declaration, Selector, TokenOrValue } from "lightningcss"
+import type { CSSModuleExports, Declaration, Selector, TokenOrValue } from "lightningcss"
 
 export const namePrefix = (pluginId: string): string =>
   `p${createHash("sha256").update(pluginId).digest("hex").slice(0, 8)}_`
@@ -37,14 +37,24 @@ function renameClasses(filename: string, source: Uint8Array, prefix: string) {
       dashedIdents: false,
     },
   })
-  const names = Object.entries(result.exports ?? {}).sort(([left], [right]) => (left < right ? -1 : 1)).map(([local, entry]) => {
-    const composed = entry.composes.map((other) => {
+  return { code: new TextDecoder().decode(result.code), names: classNames(filename, result.exports ?? {}) }
+}
+
+/** For each local class its own name and those of every class it composes, however far. */
+function classNames(filename: string, exported: CSSModuleExports): Record<string, string> {
+  const byName = new Map(Object.values(exported).map((entry) => [entry.name, entry]))
+  const collect = (name: string, into: Set<string>): Set<string> => {
+    if (into.has(name)) return into
+    into.add(name)
+    for (const other of byName.get(name)?.composes ?? []) {
       if (other.type === "dependency") throw new Error(`${filename}: \`composes\` from another file is not supported`)
-      return other.name
-    })
-    return [local, [entry.name, ...composed].join(" ")]
-  })
-  return { code: new TextDecoder().decode(result.code), names: Object.fromEntries(names) as Record<string, string> }
+      if (other.type === "local") collect(other.name, into)
+      else into.add(other.name)
+    }
+    return into
+  }
+  const sorted = Object.entries(exported).sort(([left], [right]) => (left < right ? -1 : 1))
+  return Object.fromEntries(sorted.map(([local, entry]) => [local, [...collect(entry.name, new Set())].join(" ")]))
 }
 
 type Kind = "animation" | "font"
@@ -130,12 +140,12 @@ function renameTokens(tokens: readonly TokenOrValue[], kind: Kind, names: Names,
 }
 
 /**
- * lightningcss reads back its own `var()` only without `from: null`, so the key is dropped. A declaration that keeps
- * every name is left as it was written.
+ * lightningcss reads back its own `var()` only without `from: null` and `fallback: null`, so these keys are dropped.
+ * A declaration that keeps every name is left as it was written.
  */
 function changed(before: Declaration, after: Declaration | undefined): Declaration | undefined {
   if (after === undefined || JSON.stringify(after) === JSON.stringify(before)) return undefined
-  return JSON.parse(JSON.stringify(after), (key, value: unknown) => (key === "from" && value === null ? undefined : value)) as Declaration
+  return JSON.parse(JSON.stringify(after), (key, value: unknown) => ((key === "from" || key === "fallback") && value === null ? undefined : value)) as Declaration
 }
 
 function renameDeclaration(declaration: Declaration, names: Names, variables: Names, rename: Rename): Declaration | undefined {
