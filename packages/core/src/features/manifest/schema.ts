@@ -39,7 +39,7 @@ const contribution = Type.Object({
 })
 const way = Type.Union([Type.Literal("before"), Type.Literal("after"), Type.Literal("around"), Type.Literal("instead")])
 const opened = { ...named, exportName: text }
-const placed = { kind: text, input: jsonSchema, at: optional(Type.Array(way, { minItems: 1, uniqueItems: true })) }
+const placed = { kind: text, input: jsonSchema, at: optional(Type.Array(way, { minItems: 1, maxItems: 4, uniqueItems: true })) }
 const place = Type.Object({ ...opened, ...placed })
 const item = Type.Object({ ...opened, ...placed, place: text, allow: list(Type.Union([Type.Literal("change"), Type.Literal("replace")])) })
 const operation = Type.Object({
