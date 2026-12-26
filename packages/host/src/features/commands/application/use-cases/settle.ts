@@ -91,6 +91,13 @@ const activeOf = (state: AreaState, listing: Listing) =>
     return manifest === undefined || !state.running.has(installation.key.plugin) ? [] : [{ installation, manifest }]
   })
 
+// Enabled, but not running: a failed start, a wait for a dependency or an unreadable record.
+const idleOf = (state: AreaState, listing: Listing): ReadonlySet<string> =>
+  new Set([
+    ...listing.items.filter((item) => item.enabled && !state.running.has(item.key.plugin)).map((item) => item.key.plugin),
+    ...listing.broken,
+  ])
+
 /** Makes what runs follow what is stored. Doing it twice without changes does nothing. */
 export function settle<Ports, Relations, Entry>(
   settling: Settling<Ports, Relations, Entry>,
@@ -103,7 +110,7 @@ export function settle<Ports, Relations, Entry>(
     const stopped = yield* stopExtra(settling, state, listing)
     const started = yield* startMissing(settling, state, listing)
     const active = activeOf(state, listing)
-    const conflicts = yield* settling.neighbours.actions.refresh(state.area, active, choices)
+    const conflicts = yield* settling.neighbours.actions.refresh(state.area, active, choices, idleOf(state, listing))
     state.active = active
     state.choices = choices
     const waiting = [...state.inactive]

@@ -74,7 +74,7 @@ export function runOperation(operations: Operations, request: AccessRequest): Ef
     const work = withDeadline(activity, (settle) => perform(activity, { operation, request, settle }))
     const observed = Effect.tap(work, ({ result, finalInput }) =>
       operations.deliveries.observed({
-        area, target, payload: { input: finalInput, output: result }, asked: finalInput, cause,
+        area, target, payload: { input: finalInput, output: result }, cause,
       }),
     )
     // The cascade counter of the first cause stays while the operation runs.

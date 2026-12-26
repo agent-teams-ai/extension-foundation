@@ -60,7 +60,7 @@ const factsOf = (...manifests: readonly Manifest[]) => chosenFactsOf({}, ...mani
 
 const chosenFactsOf = async (picked: Record<string, string>, ...manifests: readonly Manifest[]): Promise<AccessFacts> => {
   const state = known()
-  await withActions(state, (actions) => actions.refresh("team", active(...manifests), { ...none, picked }).pipe(Effect.asVoid))
+  await withActions(state, (actions) => actions.refresh("team", active(...manifests), { ...none, picked }, new Set()).pipe(Effect.asVoid))
   assert.deepEqual(state.refreshed.map(({ area }) => area), ["team"])
   const { targets = [], contributions = [] } = state.refreshed[0]?.facts ?? {}
   return {
