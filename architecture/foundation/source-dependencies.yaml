@@ -1187,6 +1187,8 @@ boundaries:
       - packages/host/src/features/access
     entrypoints:
       - packages/host/src/features/access/adapters/test-allow-all.ts
+      - packages/host/src/features/access/adapters/one-owner.ts
+      - packages/host/src/features/access/adapters/sha256.ts
       - packages/host/src/features/access/index.ts
       - packages/host/src/features/access/contracts/access.ts
       - packages/host/src/features/access/contracts/capabilities.ts
@@ -1197,6 +1199,9 @@ boundaries:
     allow:
       boundaries:
         - package.extension.host.feature.questions
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.settings
+        - package.extension.host.feature.diagnostics
         - package.extension.host.feature.rights
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.installations
@@ -1207,7 +1212,9 @@ boundaries:
         - effect
         - "@get-modular/core"
         - "@get-modular/effect"
-      builtins: []
+        - typebox
+      builtins:
+        - node:crypto
       runtimeReferences: []
   - id: package.extension.host.feature.actions
     dependencyMode: runtime
@@ -1693,6 +1700,32 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
+  - id: package.extension.host.feature.access.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/access
+    entrypoints:
+      - packages/host/test/features/access/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.access
+        - package.extension.host.feature.diagnostics
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.questions
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.settings
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.feature.diagnostics.test
     dependencyMode: development
     roots:
@@ -1825,6 +1858,7 @@ boundaries:
       - packages/host/test/bindings
       - packages/host/test/composition
     entrypoints:
+      - packages/host/test/bindings/access.ts
       - packages/host/test/bindings/running.ts
       - packages/host/test/bindings/wiring.ts
       - packages/host/test/composition/open-archive.ts
@@ -1841,6 +1875,7 @@ boundaries:
         - package.extension.host
         - package.extension.host.feature.commands.test
         - package.extension.host.feature.access
+        - package.extension.host.feature.access.test
         - package.extension.host.feature.diagnostics
         - package.extension.host.feature.relation-graph
         - package.extension.host.feature.commands
