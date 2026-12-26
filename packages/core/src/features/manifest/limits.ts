@@ -9,6 +9,8 @@ export const manifestLimits = Object.freeze({
   schemaBytes: 32 * 1024, schemaDepth: 16, schemaNodes: 2000,
   contributes: 500, opens: 500, needs: 200, state: 200, settings: 50, files: 2000,
   renamedFrom: 8, id: 200, title: 200, why: 500,
+  // What a refusal reports: the first problems are enough to act on.
+  shapeProblems: 8, problems: 100,
 })
 
 export const problem = (code: string, at: string, message: string, fix: string): Problem => ({ code, at, message, fix })
@@ -35,6 +37,22 @@ export function tooDeep(document: unknown): boolean {
     }
   }
   return false
+}
+
+const textOrNumber = (value: unknown): boolean =>
+  typeof value === "string" ? value.isWellFormed() : typeof value !== "number" || Number.isFinite(value)
+
+/** JSON that has no canonical form: broken Unicode in a text or a key, or a number out of range. Depth is bounded before. */
+export function notCanonical(value: unknown, at: string): Problem[] {
+  const refusal = (here: string): Problem =>
+    problem("bad-shape", here, "a text that is not Unicode or a number that is not finite", "write valid text and finite numbers")
+  if (typeof value !== "object" || value === null) {
+    return textOrNumber(value) ? [] : [refusal(at)]
+  }
+  return Object.entries(value).flatMap(([key, child]) => {
+    const here = pointer(at, key)
+    return key.isWellFormed() ? notCanonical(child, here) : [refusal(at)]
+  })
 }
 
 const exceeded = (at: string, what: string, limit: number): Problem =>
@@ -99,32 +117,43 @@ export const sizeProblems = (manifest: Manifest): Problem[] => [...listCounts(ma
 const forbiddenWord = (at: string): Problem =>
   problem("schema-not-allowed", at, "not allowed in a schema", `use only: ${schemaWords.join(", ")}`)
 
+const types = new Set<unknown>(["object", "array", "string", "number", "integer", "boolean", "null"])
+const isText = (value: unknown): boolean => typeof value === "string"
+const isNumber = (value: unknown): boolean => typeof value === "number"
+const isSize = (value: unknown): boolean => typeof value === "number" && Number.isInteger(value) && value >= 0
+const isList = (value: unknown): boolean => Array.isArray(value)
+const isBranches = (value: unknown): boolean => Array.isArray(value) && value.length > 0
+
+/** What the value of each keyword must be. A validator skips a keyword it cannot read, and then accepts anything. */
+const kinds = new Map<string, (value: unknown) => boolean>([
+  ["type", (value) => types.has(value)],
+  ["required", (value) => Array.isArray(value) && value.every(isText)],
+  ["properties", isRecord],
+  ["additionalProperties", (value) => typeof value === "boolean" || isRecord(value)],
+  ["items", isRecord], ["enum", isList], ["examples", isList], ["anyOf", isBranches], ["allOf", isBranches],
+  ["minimum", isNumber], ["maximum", isNumber], ["exclusiveMinimum", isNumber], ["exclusiveMaximum", isNumber],
+  ["multipleOf", (value) => typeof value === "number" && value > 0],
+  ["minLength", isSize], ["maxLength", isSize], ["minItems", isSize], ["maxItems", isSize],
+  ["title", isText], ["description", isText],
+])
+const allowed = (key: string, value: unknown): boolean => schemaWords.includes(key) && (kinds.get(key)?.(value) ?? true)
+
 /** The subschemas of one schema, or the places where its form is not allowed. */
 function children(schema: Readonly<Record<string, unknown>>, at: string): { found: [unknown, string][]; refused: string[] } {
   const found: [unknown, string][] = []
   const refused: string[] = []
   for (const [key, value] of Object.entries(schema)) {
     const here = pointer(at, key)
-    if (!schemaWords.includes(key)) {
+    if (!allowed(key, value)) {
       refused.push(here)
-    } else if (key === "items") {
+    } else if (key === "items" || (key === "additionalProperties" && isRecord(value))) {
       found.push([value, here])
-    } else if (key === "additionalProperties" && typeof value !== "boolean") {
-      found.push([value, here])
-    } else if (key === "properties") {
-      if (isRecord(value)) {
-        for (const [name, child] of Object.entries(value)) {
-          found.push([child, pointer(here, name)])
-        }
-      } else {
-        refused.push(here)
+    } else if (key === "properties" && isRecord(value)) {
+      for (const [name, child] of Object.entries(value)) {
+        found.push([child, pointer(here, name)])
       }
-    } else if (key === "anyOf" || key === "allOf") {
-      if (Array.isArray(value)) {
-        value.forEach((child, index) => found.push([child, pointer(here, index)]))
-      } else {
-        refused.push(here)
-      }
+    } else if ((key === "anyOf" || key === "allOf") && Array.isArray(value)) {
+      value.forEach((child, index) => found.push([child, pointer(here, index)]))
     }
   }
   return { found, refused }
@@ -146,7 +175,9 @@ export function schemaProblems(schema: Json, at: string): Problem[] {
     nodes += 1
     deepest = Math.max(deepest, depth)
     const { found, refused } = children(value, here)
-    problems.push(...refused.map(forbiddenWord))
+    for (const place of refused) {
+      problems.push(forbiddenWord(place))
+    }
     for (const [child, place] of found) {
       visit(child, place, depth + 1)
     }

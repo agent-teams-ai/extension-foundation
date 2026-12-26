@@ -1,5 +1,6 @@
 import { Value } from "typebox/value"
-import { isRecord, manifestLimits, pointer, problem, schemaProblems, sizeProblems, namedLists, tooDeep } from "./limits.ts"
+import { isRecord, manifestLimits, notCanonical, pointer, problem, schemaProblems, sizeProblems, namedLists, tooDeep } from "./limits.ts"
+import { isExportName } from "./export-name.ts"
 import { isPluginId, isSegment } from "./ids.ts"
 import { manifestSchema } from "./schema.ts"
 import type { Manifest, Problem } from "./types.ts"
@@ -11,7 +12,7 @@ export type ManifestReading =
   | { readonly ok: true; readonly manifest: Manifest; readonly ignored: readonly string[] }
   | { readonly ok: false; readonly problems: readonly Problem[] }
 
-const refused = (...problems: readonly Problem[]): ManifestReading => ({ ok: false, problems })
+const refused = (problems: readonly Problem[]): ManifestReading => ({ ok: false, problems: problems.slice(0, manifestLimits.problems) })
 const rebuild = "build the plugin again with the kit"
 
 const isManifest = (value: unknown): value is Manifest => Value.Check(manifestSchema, value)
@@ -65,6 +66,7 @@ function schemas(manifest: Manifest): Problem[] {
   const { places, operations, events } = manifest.opens
   return [
     ...places.flatMap((place, i) => schemaProblems(place.input, `/opens/places/${i}/input`)),
+    ...manifest.opens.items.flatMap((item, i) => schemaProblems(item.input, `/opens/items/${i}/input`)),
     ...operations.flatMap((operation, i) => [
       ...schemaProblems(operation.input, `/opens/operations/${i}/input`),
       ...schemaProblems(operation.output, `/opens/operations/${i}/output`),
@@ -126,6 +128,44 @@ const repeated = (at: string, entries: readonly { readonly id: string }[]): Prob
   })
 }
 
+/** A spot, and the copy of it on an item, lists its ways; no other place does. */
+function spotWays(manifest: Manifest): Problem[] {
+  const { places, items } = manifest.opens
+  return [{ at: "/opens/places", entries: places }, { at: "/opens/items", entries: items }]
+    .flatMap(({ at, entries }) => entries.flatMap((entry, i) => (entry.kind === "spot") === (entry.at !== undefined)
+      ? []
+      : [problem("bad-shape", `${at}/${i}/at`, "`at` belongs to a spot and only to a spot", rebuild)]))
+}
+
+/** A generator writes these names into code, so they are judged here and not only by the builder. */
+function exportNames(manifest: Manifest): Problem[] {
+  const seen = new Set<string>()
+  const claim = (at: string, name: string): Problem[] => {
+    if (!isExportName(name)) {
+      return [problem("bad-export-name", at, `"${name}" cannot name an export`, "use a plain name that is not a reserved word")]
+    }
+    if (seen.has(name)) {
+      return [problem("duplicate-export", at, `"${name}" is exported twice`, "give each definition its own name")]
+    }
+    seen.add(name)
+    return []
+  }
+  const { places, items, operations, events } = manifest.opens
+  return [
+    ...[
+      { at: "/opens/places", entries: places }, { at: "/opens/items", entries: items },
+      { at: "/opens/operations", entries: operations }, { at: "/opens/events", entries: events },
+    ].flatMap(({ at, entries }) => entries.flatMap((entry, i) => claim(`${at}/${i}/exportName`, entry.exportName))),
+    ...manifest.state.flatMap((state, i) => {
+      const at = `/state/${i}/exportName`
+      if ((state.exportName !== undefined) !== state.allow.includes("read")) {
+        return [problem("bad-shape", at, "exactly a state others may read has an export name", rebuild)]
+      }
+      return state.exportName === undefined ? [] : claim(at, state.exportName)
+    }),
+  ]
+}
+
 function duplicates(manifest: Manifest): Problem[] {
   const { places, items, operations, events } = manifest.opens
   const taken = new Set([places, operations, events, manifest.state].flatMap((list) => list.map((entry) => entry.id)))
@@ -139,6 +179,7 @@ function duplicates(manifest: Manifest): Problem[] {
     ...repeated("/contributes", manifest.contributes),
     ...namedLists(manifest).flatMap(({ at, entries }) => repeated(at, entries)),
     ...clashes,
+    ...exportNames(manifest),
   ]
 }
 
@@ -179,6 +220,10 @@ function header(document: unknown): Problem[] {
   if (tooDeep(document)) {
     return [problem("too-deep", "", `nested deeper than ${manifestLimits.documentDepth}`, "flatten the manifest")]
   }
+  const unreadable = notCanonical(document, "")
+  if (unreadable.length > 0) {
+    return unreadable
+  }
   if (!isRecord(document)) {
     return [problem("bad-shape", "", "not an object", rebuild)]
   }
@@ -186,8 +231,9 @@ function header(document: unknown): Problem[] {
     return [problem("unsupported-format", "/format", "only format 1 is read", "build for format 1 or update the Host")]
   }
   // Format 1 defines no critical names.
-  return (Array.isArray(document.critical) ? document.critical : []).map((name, i) =>
-    problem("critical-field", `/critical/${i}`, `unknown critical field "${String(name)}"`, "update the Host"))
+  return (Array.isArray(document.critical) ? document.critical : []).map((name, i) => typeof name === "string"
+    ? problem("critical-field", `/critical/${i}`, `unknown critical field "${name}"`, "update the Host")
+    : problem("bad-shape", `/critical/${i}`, "not a name", rebuild))
 }
 
 function judge(manifest: Manifest): Problem[] {
@@ -203,23 +249,27 @@ function judge(manifest: Manifest): Problem[] {
 export function readManifest(bytes: Uint8Array): ManifestReading {
   const decoded = decode(bytes)
   if (!("document" in decoded)) {
-    return refused(decoded)
+    return refused([decoded])
   }
   const { document } = decoded
   const early = header(document)
   if (early.length > 0) {
-    return refused(...early)
+    return refused(early)
   }
   const names = reserved(document, "")
   if (names.length > 0) {
-    return refused(...names)
+    return refused(names)
   }
   if (!isManifest(document)) {
-    return refused(...Value.Errors(manifestSchema, document)
+    return refused(Value.Errors(manifestSchema, document).slice(0, manifestLimits.shapeProblems)
       .map((error) => problem("bad-shape", error.instancePath, error.message, rebuild)))
+  }
+  const ways = spotWays(document)
+  if (ways.length > 0) {
+    return refused(ways)
   }
   const problems = judge(document)
   return problems.length > 0
-    ? refused(...problems)
+    ? refused(problems)
     : { ok: true, manifest: document, ignored: unknownFields(manifestSchema, document, "").toSorted() }
 }
