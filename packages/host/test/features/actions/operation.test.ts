@@ -327,7 +327,7 @@ test("the answerer is told whether the operation is declared read-only", async (
       }),
     })
     await withActions(state, (actions) => Effect.gen(function* () {
-      yield* actions.refresh("team", active(app(extra)), { revision: 1, picked: {}, order: {} })
+      yield* actions.refresh("team", active(app(extra)), { revision: 1, picked: {}, order: {} }, new Set())
       yield* actions.run({ area: "team", target: op, input, cause: cause() })
     }))
     return seen
