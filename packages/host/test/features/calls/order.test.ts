@@ -133,6 +133,30 @@ test("a sender that changes its input while access decides changes nothing", asy
 
 test("the caller reaches access and the owner of the operation", async () => {
   const fakes = neighbours()
-  await withCalls(fakes, (calls) => calls.call({ ...request(), caller: "acme/other" }))
-  assert.deepEqual([fakes.seen.decided[0]?.caller, fakes.seen.ran[0]?.caller], ["acme/other", "acme/other"])
+  const caller = { plugin: "acme/other", version: "1.0.0", contribution: "acme/other/c" }
+  await withCalls(fakes, (calls) => calls.call({ ...request(), caller }))
+  assert.deepEqual([fakes.seen.decided[0]?.caller, fakes.seen.ran[0]?.caller], [caller, caller])
+})
+
+test("a refused caller learns whether a grant would help", async () => {
+  for (const retry of ["after-grant", "never"] as const) {
+    const fakes = neighbours({ decide: () => Effect.succeed(retry === "never" ? "denied" : retry) })
+    for (const target of [operation, capability]) {
+      const failure = await withCalls(fakes, (calls) => Effect.flip(calls.call(request(target))))
+      assert.deepEqual([failure.code, failure.retry], ["denied", retry])
+    }
+    assert.equal(fakes.seen.ran.length + fakes.seen.answered.length, 0)
+  }
+})
+
+test("a capability is told the area, the caller and the limits of the decision", async () => {
+  const fakes = neighbours({ limits: [{ max: 1 }] })
+  const caller = { plugin: "acme/other", version: "1.0.0", contribution: "acme/other/c" }
+  await withCalls(fakes, (calls) => calls.call({ ...request(capability), caller }))
+  await withCalls(fakes, (calls) => calls.call(request(capability)))
+  const told = fakes.seen.origins.map(({ area, caller, limits }) => ({ area, caller, limits }))
+  assert.deepEqual(told, [
+    { area: "team", caller, limits: [{ max: 1 }] },
+    { area: "team", caller: undefined, limits: [{ max: 1 }] },
+  ])
 })

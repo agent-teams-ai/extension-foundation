@@ -1093,6 +1093,7 @@ boundaries:
     roots:
       - packages/host/src/features/installations
     entrypoints:
+      - packages/host/src/features/installations/contracts/object.ts
       - packages/host/src/features/installations/composition/plugin-states.module.ts
       - packages/host/src/features/installations/composition/plugin-states.declaration.ts
       - packages/host/src/features/installations/composition/installations.module.ts
@@ -1190,6 +1191,8 @@ boundaries:
       - packages/host/src/features/access/composition/access.module.ts
     allow:
       boundaries:
+        - package.extension.host.feature.questions
+        - package.extension.host.feature.rights
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.installations
         - package.extension.core
@@ -1281,6 +1284,118 @@ boundaries:
         - "@extension-foundation/core"
         - effect
         - typebox
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.rights
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/rights
+    entrypoints:
+      - packages/host/src/features/rights/index.ts
+      - packages/host/src/features/rights/contracts/rights.ts
+      - packages/host/src/features/rights/composition/rights.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.guarded-states
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/guarded-states
+    entrypoints:
+      - packages/host/src/features/guarded-states/index.ts
+      - packages/host/src/features/guarded-states/contracts/guarded-states.ts
+      - packages/host/src/features/guarded-states/composition/guarded-states.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.installations
+        - package.extension.host.feature.plugin-instance
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.grants
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/grants
+    entrypoints:
+      - packages/host/src/features/grants/index.ts
+      - packages/host/src/features/grants/contracts/grants.ts
+      - packages/host/src/features/grants/composition/grants.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.questions
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/questions
+    entrypoints:
+      - packages/host/src/features/questions/index.ts
+      - packages/host/src/features/questions/contracts/errors.ts
+      - packages/host/src/features/questions/contracts/questions.ts
+      - packages/host/src/features/questions/composition/questions.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.history
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/history
+    entrypoints:
+      - packages/host/src/features/history/index.ts
+      - packages/host/src/features/history/contracts/history.ts
+      - packages/host/src/features/history/composition/history.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.settings
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/settings
+    entrypoints:
+      - packages/host/src/features/settings/index.ts
+      - packages/host/src/features/settings/contracts/settings.ts
+      - packages/host/src/features/settings/composition/settings.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
       builtins: []
       runtimeReferences: []
   - id: package.extension.host.composition
@@ -1501,6 +1616,7 @@ boundaries:
     roots:
       - packages/host/src/features/commands
     entrypoints:
+      - packages/host/src/features/commands/composition/plugin-ports.ts
       - packages/host/src/features/commands/index.ts
       - packages/host/src/features/commands/contracts/commands.ts
       - packages/host/src/features/commands/contracts/host.ts
@@ -1536,11 +1652,18 @@ boundaries:
     dependencyMode: development
     roots:
       - packages/host/test/features/commands
-    entrypoints: []
+    entrypoints:
+      - packages/host/test/features/commands/plugin-ports.test.ts
     allow:
       boundaries:
         - package.extension.host.feature.commands
-      packages: []
+        - package.extension.host.feature.calls
+        - package.extension.host.feature.installations
+        - package.extension.host.feature.plugin-instance
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - effect
       builtins:
         - node:assert/strict
         - node:test
@@ -1564,8 +1687,6 @@ boundaries:
         - package.extension.host
         - package.extension.host.feature.commands.test
         - package.extension.host.feature.access
-        - package.extension.host.feature.actions
-        - package.extension.host.feature.calls
         - package.extension.host.feature.diagnostics
         - package.extension.host.feature.relation-graph
         - package.extension.host.feature.commands

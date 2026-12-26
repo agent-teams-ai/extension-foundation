@@ -60,11 +60,16 @@ async function answerOf(run: () => Promise<Json>): Promise<Answer> {
   return { refusal: applicationRefusal(result.code, retry, result.detail) }
 }
 
-function runCapability<Failure>(dependencies: CallDependencies<Failure>, request: Request): Effect.Effect<Json, Failure> {
-  const { activity, subject, deadline } = request.cause
+function runCapability<Failure>(
+  dependencies: CallDependencies<Failure>,
+  request: Request,
+  limits: readonly Json[],
+): Effect.Effect<Json, Failure> {
+  const { area, caller, cause: { activity, subject, deadline } } = request
+  const origin = { activity, subject, area, limits, ...(caller === undefined ? {} : { caller }) }
   const work = Effect.tryPromise({
     try: (signal) => answerOf(() =>
-      dependencies.capabilities.run(request.target, request.input, { activity, subject, signal })),
+      dependencies.capabilities.run(request.target, request.input, { ...origin, signal })),
     catch: () => dependencies.refused(refusals.failed),
   }).pipe(Effect.flatMap((answer) =>
     "refusal" in answer ? Effect.fail(dependencies.refused(answer.refusal)) : Effect.succeed(answer.value)))
@@ -74,7 +79,7 @@ function runCapability<Failure>(dependencies: CallDependencies<Failure>, request
 // A decision that breaks never allows; one that does not come in time is a timeout.
 function decide<Failure>(dependencies: CallDependencies<Failure>, request: Request) {
   const decision = Effect.suspend(() => dependencies.access.decide(request)).pipe(
-    Effect.catchDefect(() => Effect.succeed("denied" as const)),
+    Effect.catchDefect(() => Effect.succeed({ allowed: false, retry: "never" } as const)),
   )
   return dependencies.deadline.within(decision, request.cause.deadline, () => dependencies.refused(refusals.timeout))
 }
@@ -116,14 +121,14 @@ export function runCall<Failure>(
     const { input, target } = admitted
     const accepted = { ...request, input }
     const decision = yield* decide(dependencies, accepted)
-    if (decision !== "allowed") {
-      return yield* refuse(refusals.denied)
+    if (!decision.allowed) {
+      return yield* refuse({ ...refusals.denied, retry: decision.retry })
     }
     if (yield* dependencies.deadline.passed(accepted.cause.deadline)) {
       return yield* refuse(refusals.timeout)
     }
     if (target.kind === "capability") {
-      return yield* checked(dependencies, runCapability(dependencies, accepted), target.output)
+      return yield* checked(dependencies, runCapability(dependencies, accepted, decision.limits), target.output)
     }
     return yield* target.long
       ? runLong(dependencies, accepted, target.output)

@@ -5,10 +5,11 @@ import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import test from "node:test"
 import type { DescribedContribution, Plugin } from "../../../src/features/contract/index.ts"
-import { describePlugin } from "../../../src/features/describe/index.ts"
+import { describeCapability, describePlugin } from "../../../src/features/describe/index.ts"
 import type { BuiltView, DescribeInput } from "../../../src/features/describe/index.ts"
 import { canonicalJson } from "../../../src/features/manifest/index.ts"
 import type { Json, Manifest } from "../../../src/features/manifest/index.ts"
+import { issues } from "./chain/app.ts"
 import * as history from "./chain/history/contract.ts"
 import historyPlugin from "./chain/history/plugin.ts"
 import meetingsPlugin from "./chain/meetings/plugin.ts"
@@ -84,4 +85,15 @@ test("describing calls no file loader", () => {
   const plugins = [projectsPlugin, historyPlugin, rulesPlugin, meetingsPlugin, readablePlugin, universalPlugin]
   for (const plugin of plugins) describePlugin(inputFor(spied(plugin, loader), []))
   assert.equal(calls, 0)
+})
+
+test("a described capability has the contract fingerprint of the manifest that needs it", () => {
+  const result = describePlugin(inputFor(projectsPlugin, Object.entries(projects)))
+  assert.ok(result.ok)
+  const { manifest } = result
+  const described = describeCapability(issues.create, (text) => createHash("sha256").update(text).digest("hex"))
+  assert.equal(described.contract, manifest.needs.find(({ id }) => id === "acme/issues.create")?.contract)
+  assert.equal(described.effect, "send")
+  assert.deepEqual(described.object, { type: "acme/project", id: ["project"] })
+  assert.ok(!("listed" in described) && !("only" in described) && !("returns" in described))
 })

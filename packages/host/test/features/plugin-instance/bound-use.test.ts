@@ -38,9 +38,10 @@ test("every part must match, and one entry that allows is enough", () => {
   assert.ok(call([two, { id: target, on: { board: "boardId" } }], input, { projectId: 9, boardId: 2 }))
 })
 
-test("limits and settings are refused until their meaning exists, an empty map binds nothing", () => {
-  assert.ok(!call([{ id: target, only: {} }], {}))
-  assert.ok(!call([{ id: target, on: "every", only: { max: 1 } }], {}))
+test("a limit is left to the decision about access; settings are refused and an empty map binds nothing", () => {
+  assert.ok(call([{ id: target, only: {} }], {}))
+  assert.ok(call([{ id: target, on: "every", only: { max: 1 } }], {}))
+  assert.ok(!call([{ id: target, on: { project: "projectId" }, only: {} }], { project: "other" }))
   assert.ok(!call([{ id: target, on: { project: { setting: "project" } } }], { project: "p" }))
   assert.ok(!call([{ id: target, on: {} }], {}))
 })

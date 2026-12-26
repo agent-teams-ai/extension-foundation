@@ -75,8 +75,25 @@ const unreadableSettings = (): object => new Proxy(Object.freeze({}), {
   },
 })
 
-export function createContext(options: { readonly uses: readonly NeedUse[]; readonly ports: RunPorts; readonly signal: Signal }): { readonly ctx: object; readonly close: () => void } {
-  const { uses, ports, signal } = options
+// A frozen copy of JSON. Not from `contract`: this part runs in a page without TypeBox.
+const frozenValue = (value: Json): Json => {
+  if (typeof value !== "object" || value === null) {
+    return value
+  }
+  const items: readonly Json[] | undefined = Array.isArray(value) ? value : undefined
+  return Object.freeze(items === undefined
+    ? Object.fromEntries(Object.entries(value).map(([name, entry]) => [name, frozenValue(entry)]))
+    : items.map(frozenValue))
+}
+
+export function createContext(options: {
+  readonly uses: readonly NeedUse[]
+  readonly ports: RunPorts
+  readonly signal: Signal
+  /** The values of the settings of the plugin; without them every field of `ctx.settings` refuses. */
+  readonly settings?: { readonly [name: string]: Json }
+}): { readonly ctx: object; readonly close: () => void } {
+  const { uses, ports, signal, settings } = options
   let closed = false
   const guard: Guard = (work) => closed ? refused() : whileLive(signal, work)
   const call = (id: string) => (input: Json) => guard(() => ports.call(id, input))
@@ -94,7 +111,7 @@ export function createContext(options: { readonly uses: readonly NeedUse[]; read
     },
     state: stateHandle(guard, ports),
     signal,
-    ...(ids.includes(settingsId) ? { settings: unreadableSettings() } : {}),
+    ...(ids.includes(settingsId) ? { settings: settings === undefined ? unreadableSettings() : frozenValue(settings) } : {}),
   })
   return Object.freeze({
     ctx,

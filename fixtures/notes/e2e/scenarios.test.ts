@@ -132,7 +132,7 @@ test("the application capabilities answer from the project list and store issues
       [["app/projects.read", "read"], ["app/issues.create", "send"]]);
     for (const { contract } of capabilities.list()) assert.match(contract, /^sha256:[0-9a-f]{64}$/u);
     const origin = { activity: "a", subject: { kind: "person", id: "local" } as const,
-      signal: new AbortController().signal };
+      signal: new AbortController().signal, area: "notes", limits: [] };
     assert.deepEqual(await capabilities.run("app/projects.read", { id: "p1" }, origin), { name: "First" });
     const issue = await capabilities.run("app/issues.create", { project: "p1", title: "abcd" }, origin);
     assert.deepEqual(await notesIn(orm).list(), [{ ...(issue as object), project: "p1", title: "abcd", text: "" }]);

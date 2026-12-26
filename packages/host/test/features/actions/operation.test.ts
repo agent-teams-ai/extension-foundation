@@ -158,13 +158,13 @@ for (const caller of ["x/caller", undefined]) {
     const state = setup({ "x/w/p": (invocation) => callNext(invocation, { title: "secret" }) })
     const asked: AccessRequest[] = []
     state.decide = (request) => {
-      if (request.target !== op) {
+      if (request.takesPart !== undefined) {
         return "allowed"
       }
       asked.push(request)
       return titled(request.input) === "secret" ? "denied" : "allowed"
     }
-    const request = { area: "team", target: op, input, cause: cause(), ...(caller === undefined ? {} : { caller }) }
+    const request = { area: "team", target: op, input, cause: cause(), ...(caller === undefined ? {} : { caller: { plugin: caller, version: "1.0.0", contribution: `${caller}/c` } }) }
     const error = await withActions(state, (actions) =>
       Effect.gen(function* () {
         yield* actions.refresh("team", active(app(), plugin("w", "wrap")), { revision: 1, picked: {}, order: {} })
@@ -183,8 +183,8 @@ test("a participant refused on the changed input is skipped, the call goes on", 
     "x/c/p": answer({ refuse: "no" }),
     "x/r/p": answer({ title: "replaced" }),
   })
-  state.decide = ({ target, input: seen }) =>
-    ["x/c/p", "x/r/p"].includes(target) && titled(seen) === "b" ? "denied" : "allowed"
+  state.decide = ({ caller, input: seen }) =>
+    ["x/c/p", "x/r/p"].includes(caller?.contribution ?? "") && titled(seen) === "b" ? "denied" : "allowed"
   const manifests = [app(), plugin("w", "wrap"), plugin("c", "check"), plugin("r", "replace")]
   const exit = await withActions(state, (actions) =>
     Effect.gen(function* () {
@@ -231,10 +231,10 @@ test("a wrapper result of the wrong shape is replaced by what `next` returned", 
 
 test("a participant without a grant is skipped, a denied handler refuses the call", async () => {
   const state = setup({ "x/c/p": answer({ refuse: "no" }) })
-  state.decide = ({ target }) => (target === "x/c/p" ? "denied" : "allowed")
+  state.decide = ({ caller }) => (caller?.contribution === "x/c/p" ? "denied" : "allowed")
   assert.deepEqual((await value(state, [app(), plugin("c", "check")])).output, { title: "saved:a" })
   assert.deepEqual(codes(state), ["participant-denied"])
-  state.decide = ({ target }) => (target === "acme/app/h" ? "denied" : "allowed")
+  state.decide = ({ caller }) => (caller?.contribution === "acme/app/h" ? "denied" : "allowed")
   const refused = await value(state, [app()])
   assert.deepEqual([refused.code, refused.retry], ["denied", "never"])
 })
@@ -301,3 +301,18 @@ for (const [kind, answerer] of [["handler", "acme/app/h"], ["replacement", "x/r/
     assert.deepEqual(state.journal, [first, `${answerer} {"title":"a"}`])
   })
 }
+
+test("a refused handler gives its own retry, a refused wrapper is skipped", async () => {
+  for (const retry of ["after-grant", "never"] as const) {
+    const refusal = retry === "never" ? "denied" : retry
+    const state = setup({})
+    state.decide = ({ caller }) => (caller?.contribution === "acme/app/h" ? refusal : "allowed")
+    const error = await value(state, [app()])
+    assert.deepEqual([error.code, error.retry], ["denied", retry])
+    const wrapped = setup({ "x/w/p": prefixing("W") })
+    wrapped.decide = ({ caller }) => (caller?.contribution === "x/w/p" ? refusal : "allowed")
+    assert.deepEqual((await value(wrapped, [app(), plugin("w", "wrap")])).output, { title: "saved:a" })
+    assert.ok(wrapped.journal.every((line) => !line.startsWith("x/w/p ")))
+    assert.deepEqual(codes(wrapped), ["participant-denied"])
+  }
+})

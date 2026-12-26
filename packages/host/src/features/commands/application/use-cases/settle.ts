@@ -63,8 +63,8 @@ const startMissing = <Ports, Relations, Entry>(
         state.inactive = selection.inactive
         return started
       }
-      const { running, ports } = settling.neighbours
-      const exit = yield* Effect.exit(running.start(item, manifest, ports))
+      const { running, portsOf } = settling.neighbours
+      const exit = yield* Effect.exit(running.start(item, manifest, portsOf(state.area)))
       if (Exit.isSuccess(exit)) {
         state.running.set(next, item.digest)
         started.push(next)

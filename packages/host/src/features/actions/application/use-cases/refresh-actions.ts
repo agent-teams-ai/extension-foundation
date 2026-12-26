@@ -1,12 +1,14 @@
-import type { Manifest } from "@extension-foundation/core"
+import type { EffectKind, Manifest } from "@extension-foundation/core"
 import { planActions } from "../../domain/participants.ts"
 import type { ActionPlan, PlanChoices, PlannedOperation } from "../../domain/participants.ts"
 import { effectOf } from "../../domain/effect-rank.ts"
+import { accessFacts } from "../../domain/facts.ts"
 import { matcher } from "../operation/values.ts"
 import type { Matches } from "../operation/values.ts"
 import type { Capabilities } from "../ports/access.ts"
 
 export interface ReadyOperation extends PlannedOperation {
+  readonly effect: EffectKind
   readonly strict: boolean
   readonly input: Matches
   readonly output: Matches
@@ -28,19 +30,28 @@ const ready = (plan: ActionPlan, capabilities: Capabilities): ReadonlyMap<string
       const effect = effectOf(id, sources)
       const { declared } = operation
       const strict = effect === "send" || effect === "run" || declared.onWrapError === "stop"
-      return [id, { ...operation, strict, input: matcher(declared.input), output: matcher(declared.output) }]
+      return [id, { ...operation, effect, strict, input: matcher(declared.input), output: matcher(declared.output) }]
     }),
   )
 }
 
 /** Computes the whole new set and swaps it in one assignment: running operations keep the old one. */
 export function refreshActions(
-  state: { readonly sets: Sets; readonly capabilities: Capabilities },
+  state: { readonly sets: Sets; readonly capabilities: Capabilities; readonly applicationEvents: readonly string[] },
   area: string,
   installed: { readonly manifests: readonly Manifest[]; readonly choices: PlanChoices },
 ) {
-  const plan = planActions(installed.manifests, installed.choices)
+  const { manifests, choices } = installed
+  const plan = planActions(manifests, choices)
   const events = new Map([...plan.events].map(([id, event]) => [id, matcher(event.data)]))
   state.sets.set(area, { plan, events, operations: ready(plan, state.capabilities) })
-  return plan.conflicts
+  const known = new Map(state.capabilities.list().map((capability) => [capability.id, capability]))
+  const facts = accessFacts({
+    plan,
+    manifests,
+    applicationEvents: state.applicationEvents,
+    effects: (id) => known.get(id)?.effect,
+    importance: (id) => (known.get(id)?.importance === "ordinary" ? "ordinary" : "important"),
+  })
+  return { conflicts: plan.conflicts, facts }
 }

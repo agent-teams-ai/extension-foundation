@@ -9,7 +9,7 @@ const MAXIMUM_PATHS = 10
 
 export const LONG_DEADLINE_MS = 300_000
 
-export interface Refusal { readonly code: string; readonly retry: "never" | "later"; readonly detail?: Json }
+export interface Refusal { readonly code: string; readonly retry: "after-grant" | "never" | "later"; readonly detail?: Json }
 export interface Target {
   readonly kind: "operation" | "capability"
   readonly input: JsonSchema

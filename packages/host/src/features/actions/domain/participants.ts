@@ -10,6 +10,7 @@ export interface PlanChoices {
 
 export interface Participant extends ManifestContribution {
   readonly plugin: string
+  readonly version: string
 }
 
 export interface PlannedOperation {
@@ -123,7 +124,7 @@ export function planActions(manifests: readonly Manifest[], given: PlanChoices):
     order: new Map(Object.entries(given.order)),
   }
   const sorted = manifests.toSorted((left, right) => (left.id < right.id ? -1 : 1))
-  const all = sorted.flatMap((m) => m.contributes.map((c): Participant => ({ ...c, plugin: m.id })))
+  const all = sorted.flatMap((m) => m.contributes.map((c): Participant => ({ ...c, plugin: m.id, version: m.version })))
   const found = opened(sorted, all)
   const targeted = byTarget(all.filter((entry) => allowed(entry, found)))
   const refused = all

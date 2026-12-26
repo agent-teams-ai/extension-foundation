@@ -85,6 +85,12 @@
         "calls",
         "relation-graph",
         "diagnostics",
+        "rights",
+        "guarded-states",
+        "grants",
+        "questions",
+        "history",
+        "settings",
         "packages",
         "commands"
       ]

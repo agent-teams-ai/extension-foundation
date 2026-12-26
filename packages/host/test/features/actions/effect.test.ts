@@ -13,6 +13,7 @@ const uses = (...ids: readonly string[]): readonly NeedUse[] => ids.map((id) => 
 const who = (...ids: readonly string[]): Participant => ({
   ...contribution("x/p/c", "handle", "acme/app/op", { uses: uses(...ids) }),
   plugin: "x/p",
+  version: "1.0.0",
 })
 
 const planned = (

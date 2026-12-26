@@ -6,6 +6,7 @@ import { required } from "@get-modular/core"
 import { effectFor, implement } from "@get-modular/effect"
 import { Context, Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
+import { testAllowAll } from "../../src/features/access/adapters/test-allow-all.ts"
 import { instancesGroup } from "../../src/composition/instances.group.ts"
 import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
 import {
@@ -60,7 +61,7 @@ const fakes = (diagnostics: string[], files: PluginFiles) => {
     }),
     () => {
       const value = {
-        decide: () => Effect.succeed("allowed" as const),
+        ...testAllowAll,
         list: () => [],
         run: () => Promise.reject(new Error("not used")),
       }
@@ -180,7 +181,7 @@ async function cascade(long: boolean, starts: number) {
       const given: PluginPorts = {
         ...ports,
         call: (caller, target, value, why) =>
-          host.calls.call({ area: caller.area, target, input: value, caller: caller.plugin, cause: why }),
+          host.calls.call({ area: "team", target, input: value, caller, cause: why }),
       }
       yield* host.running.start(installation("acme/app", "team"), app(long), given)
       yield* host.running.start(installation("x/o", "team"), observer, given)

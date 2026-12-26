@@ -103,14 +103,14 @@ test("a plugin calls its own operation through the Host", async () => {
   const seen = world({
     behaviour: async (contribution, _i, why, _s, given) =>
       contribution === "outer"
-        ? await Effect.runPromise(given.call(key(), "inner", null, why))
+        ? await Effect.runPromise(given.call({ plugin: "acme/projects", version: "1.0.0", contribution: "outer" }, "inner", null, why))
         : "inner answered",
   })
   await scenario(seen, ({ running }) =>
     Effect.gen(function* () {
       yield* running.start(installation(), manifest(), {
         ...ports,
-        call: (caller, target, input, why) => running.invoke(caller, target, { input }, why).pipe(Effect.map((output) => String(output))),
+        call: (_caller, target, input, why) => running.invoke(key(), target, { input }, why).pipe(Effect.map((output) => String(output))),
       })
       assert.equal(yield* running.invoke(key(), "outer", {}, cause), "inner answered")
     }),

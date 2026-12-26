@@ -1,4 +1,5 @@
 export type { Choices, Installation, Installations, PluginKey } from "./contracts/installations.ts"
+export type { ObjectId } from "./contracts/object.ts"
 export type { PluginStates, StateRef, StateValue } from "./contracts/plugin-states.ts"
 export type { PluginStorage, RecordKind, StoredRecord } from "./contracts/storage.ts"
 export type { Subject } from "./contracts/subject.ts"

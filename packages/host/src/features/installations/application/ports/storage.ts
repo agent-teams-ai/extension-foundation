@@ -1,6 +1,6 @@
 import type { Json } from "@extension-foundation/core"
 
-export type RecordKind = "installation" | "manifest" | "state" | "choices"
+export type RecordKind = "installation" | "manifest" | "state" | "choices" | "grants" | "questions" | "events" | "settings"
 export interface StoredRecord {
   readonly key: string
   readonly revision: number

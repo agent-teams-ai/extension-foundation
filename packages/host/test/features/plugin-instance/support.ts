@@ -15,6 +15,7 @@ import {
   portsInputDeclaration,
 } from "../../../src/features/plugin-instance/composition/plugin-instance.declaration.ts"
 import { pluginInstanceModule } from "../../../src/features/plugin-instance/composition/plugin-instance.module.ts"
+import { CallFailed } from "../../../src/features/plugin-instance/index.ts"
 import type { Cause, PluginFiles, PluginInstance, PluginPorts } from "../../../src/features/plugin-instance/index.ts"
 export const installation = () => ({
   key: { area: "w1", plugin: "acme/projects" },
@@ -49,7 +50,24 @@ export const ports: PluginPorts = {
     write: () => Effect.die(new Error("unexpected write")),
     watch: () => Effect.die(new Error("unexpected watch")),
     removeAll: () => Effect.die(new Error("unexpected removeAll")),
+    objectOf: () => Effect.die(new Error("unexpected objectOf")),
+    moveObject: () => Effect.die(new Error("unexpected moveObject")),
   },
+  readForeign: () => Effect.die(new Error("unexpected readForeign")),
+}
+
+/** Reads a foreign state as the Host does without permissions: straight from `states`. */
+const readFrom = (states: PluginPorts["states"]): PluginPorts["readForeign"] => (_caller, state, itemKey, cause) => {
+  const ref = {
+    key: { area: installation().key.area, plugin: state.split("/").slice(0, 2).join("/") },
+    state,
+    subject: cause.subject,
+    ...(itemKey === undefined ? {} : { itemKey }),
+  }
+  return states.read(ref).pipe(
+    Effect.map(({ value }) => value),
+    Effect.mapError(() => new CallFailed({ code: "failed", retry: "never" })),
+  )
 }
 
 /** A barrier: `entered` resolves when code reaches it, `release` lets the code through. */
@@ -147,7 +165,7 @@ export async function instanceOf(given: Given) {
   const inputs = {
     installation: { [InstallationContract.id]: installation() },
     manifest: { [ManifestContract.id]: manifestOf(given) },
-    ports: { [PluginPortsContract.id]: { ...ports, ...given.ports } },
+    ports: { [PluginPortsContract.id]: { ...ports, readForeign: readFrom(given.ports?.states ?? ports.states), ...given.ports } },
     files: { [PluginFilesContract.id]: filesOf(given) },
   }
   const built = await Effect.runPromise(

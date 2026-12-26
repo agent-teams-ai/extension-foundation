@@ -1,6 +1,6 @@
 import type { Json } from "@extension-foundation/core"
 import { Clock, Effect } from "effect"
-import { activityOf, stillAdmitted } from "../operation/context.ts"
+import { activityOf, admit, stillAdmitted } from "../operation/context.ts"
 import type { Activity, Neighbours } from "../operation/context.ts"
 import { terminalStep } from "../operation/terminal.ts"
 import { wrapped } from "../operation/wrappers.ts"
@@ -19,9 +19,9 @@ const prepare = (activity: Activity, operation: ReadyOperation, input: Json) =>
   Effect.gen(function* () {
     const { handler, replacement, checks, wraps } = operation
     const candidates = [replacement, handler].filter((p) => p !== undefined)
-    const answerers = yield* stillAdmitted(activity, candidates, input)
+    const { granted: answerers, refused } = yield* admit(activity, candidates, input)
     if (answerers.length === 0) {
-      return yield* activity.failures.call("denied", "never")
+      return yield* activity.failures.call("denied", refused)
     }
     const allowedChecks = yield* stillAdmitted(activity, checks, input)
     const allowedWraps = yield* stillAdmitted(activity, wraps, input)
@@ -73,7 +73,9 @@ export function runOperation(operations: Operations, request: AccessRequest): Ef
     const activity = activityOf(operations, area, cause)
     const work = withDeadline(activity, (settle) => perform(activity, { operation, request, settle }))
     const observed = Effect.tap(work, ({ result, finalInput }) =>
-      operations.deliveries.observed({ area, target, payload: { input: finalInput, output: result }, cause }),
+      operations.deliveries.observed({
+        area, target, payload: { input: finalInput, output: result }, asked: finalInput, cause,
+      }),
     )
     // The cascade counter of the first cause stays while the operation runs.
     return Effect.map(operations.deliveries.keeping(area, cause, observed), ({ result }) => result)

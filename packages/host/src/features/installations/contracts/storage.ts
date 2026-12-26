@@ -1,6 +1,6 @@
 import type { Json } from "@extension-foundation/core"
 
-export type RecordKind = "installation" | "manifest" | "state" | "choices"
+export type RecordKind = "installation" | "manifest" | "state" | "choices" | "grants" | "questions" | "events" | "settings"
 export interface StoredRecord { readonly key: string; readonly revision: number; readonly value: Json }
 /** Keys are ASCII text made by the Host. Ranges compare them byte by byte (PostgreSQL: COLLATE "C"). */
 export interface PluginStorage {

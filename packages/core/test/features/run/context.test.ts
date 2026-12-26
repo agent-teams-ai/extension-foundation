@@ -116,3 +116,16 @@ test("a refused call that nobody awaits is not an unhandled rejection", async ()
   }
   await new Promise(setImmediate)
 })
+
+test("given settings are a frozen object; without them a field refuses", () => {
+  const controller = new AbortController()
+  const ports = { call: async () => null, state: { read: async () => null, write: async () => {}, update: async () => null } }
+  const make = (settings?: { readonly [name: string]: Json }) =>
+    createContext({ uses: [{ id: "host/settings" }], ports, signal: controller.signal, ...(settings === undefined ? {} : { settings }) }).ctx as Ctx
+  const ctx = make({ name: "Ann", tags: ["a"] })
+  assert.deepEqual(ctx.settings, { name: "Ann", tags: ["a"] })
+  assert.ok(Object.isFrozen(ctx.settings) && Object.isFrozen(ctx.settings["tags"]))
+  assert.throws(() => make().settings["name"], refused("unavailable"))
+  const without = createContext({ uses: [], ports, signal: controller.signal, settings: { name: "Ann" } }).ctx
+  assert.ok(!("settings" in without))
+})

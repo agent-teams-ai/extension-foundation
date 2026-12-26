@@ -156,8 +156,8 @@ export function wrapped(chain: Chain, level: Level): Effect.Effect<Json, CallFai
     return around(chain, participant, level)
   }
   // Admitted for the original input only: asked again before it sees another one.
-  return Effect.flatMap(permitted(chain.activity, participant, level.input), (granted) => {
-    if (granted) {
+  return Effect.flatMap(permitted(chain.activity, participant, level.input), (decision) => {
+    if (decision.allowed) {
       return around(chain, participant, level)
     }
     return Effect.andThen(

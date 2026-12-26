@@ -1,9 +1,9 @@
 import type { Json } from "@extension-foundation/core"
 import { Effect, Exit } from "effect"
 import type { Participant } from "../../domain/participants.ts"
-import type { AccessRequest } from "../ports/access.ts"
+import type { AccessRequest, Retry } from "../ports/access.ts"
 import type { CallFailure } from "../ports/failures.ts"
-import { allowed, invoke, report, stillAdmitted } from "./context.ts"
+import { admit, decide, invoke, report, stillAdmitted } from "./context.ts"
 import type { Activity } from "./context.ts"
 import { sameJson } from "./values.ts"
 import type { Matches } from "./values.ts"
@@ -18,22 +18,25 @@ export interface Terminal {
   readonly final: (input: Json) => void
 }
 
-const deny = (activity: Activity) => Effect.fail(activity.failures.call("denied", "never"))
+const deny = (activity: Activity, retry: Retry) => Effect.fail(activity.failures.call("denied", retry))
 
 const onInput = (terminal: Terminal, input: Json) =>
   Effect.gen(function* () {
     const { activity, request, answerers, checks } = terminal
     if (sameJson(input, request.input)) {
-      return { answerers, checks }
+      return { answerers, checks, refused: "never" as const }
     }
     // The wrappers may have moved the call: the caller is asked again, as the same caller.
     const { target, caller } = request
-    if (!(yield* allowed(activity, { target, input, ...(caller === undefined ? {} : { caller }) }))) {
-      return yield* deny(activity)
+    const decision = yield* decide(activity, { target, input, ...(caller === undefined ? {} : { caller }) })
+    if (!decision.allowed) {
+      return yield* deny(activity, decision.retry)
     }
+    const still = yield* admit(activity, answerers, input)
     return {
-      answerers: yield* stillAdmitted(activity, answerers, input),
+      answerers: still.granted,
       checks: yield* stillAdmitted(activity, checks, input),
+      refused: still.refused,
     }
   })
 
@@ -64,10 +67,10 @@ const check = (activity: Activity, participant: Participant, input: Json) =>
 export const terminalStep = (terminal: Terminal) => (input: Json): Effect.Effect<Json, CallFailure> =>
   Effect.gen(function* () {
     const { activity } = terminal
-    const { answerers, checks } = yield* onInput(terminal, input)
+    const { answerers, checks, refused } = yield* onInput(terminal, input)
     const answerer = answerers.at(0)
     if (answerer === undefined) {
-      return yield* deny(activity)
+      return yield* deny(activity, refused)
     }
     const answers = yield* Effect.forEach(checks, (p) => check(activity, p, input), { concurrency: 8 })
     const refusals = answers.filter((answer) => answer !== null)

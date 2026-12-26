@@ -3,6 +3,7 @@ import type { Json, Manifest, ManifestContribution, NeedUse } from "@extension-f
 import { createContext } from "@extension-foundation/core/run"
 import type { RunPorts } from "@extension-foundation/core/run"
 import { Cause as EffectCause, Exit } from "effect"
+import type { Effect } from "effect"
 import { mayCall, outerInputOf } from "../../domain/bound-use.ts"
 import type * as Port from "../ports/instance.ts"
 
@@ -18,6 +19,8 @@ export interface InstanceSources {
 interface Call {
   readonly sources: InstanceSources
   readonly uses: readonly NeedUse[]
+  /** The contribution that runs. */
+  readonly caller: Port.Caller
   readonly cause: Port.Cause
   readonly signal: AbortSignal
   /** A copy of the input of the operation this run serves, never what the plugin holds. */
@@ -48,8 +51,20 @@ function toPlugin(failures: Port.Failures, error: unknown): CallError {
   return failures.isCall(error) ? new CallError(error.code, error.retry, error.detail) : broken()
 }
 
+/** The answer of a port, as plugin code sees it. */
+async function fromPort<A>(call: Call, effect: Effect.Effect<A, Port.CallFailure>): Promise<A> {
+  const exit = await call.sources.run(effect, call.signal)
+  if (Exit.isSuccess(exit)) {
+    return structuredClone(exit.value)
+  }
+  if (EffectCause.hasInterruptsOnly(exit.cause)) {
+    throw new CallError("cancelled", "later")
+  }
+  throw toPlugin(call.sources.failures, EffectCause.squash(exit.cause))
+}
+
 async function callOut(call: Call, target: string, input: Json): Promise<Json> {
-  const { sources, cause, signal } = call
+  const { sources, cause } = call
   requireLive(call)
   // What is checked is what is sent.
   const sent = structuredClone(input)
@@ -57,15 +72,7 @@ async function callOut(call: Call, target: string, input: Json): Promise<Json> {
     throw new CallError("denied", "never", { reason: "not-bound", target })
   }
   const deeper = { ...cause, depth: cause.depth + 1 }
-  const effect = sources.ports.call(sources.installation.key, target, sent, deeper)
-  const exit = await sources.run(effect, signal)
-  if (Exit.isSuccess(exit)) {
-    return structuredClone(exit.value)
-  }
-  if (EffectCause.hasInterruptsOnly(exit.cause)) {
-    throw new CallError("cancelled", "later")
-  }
-  throw toPlugin(sources.failures, EffectCause.squash(exit.cause))
+  return await fromPort(call, sources.ports.call(call.caller, target, sent, deeper))
 }
 
 /** The first two segments of a state ID name the plugin that owns it. */
@@ -123,7 +130,12 @@ function contextPorts(call: Call): RunPorts {
         if (!own && !declared.has(id)) {
           throw unavailable()
         }
-        return structuredClone((await stored(call, ref)).value)
+        if (own) {
+          return structuredClone((await stored(call, ref)).value)
+        }
+        // Another plugin's state: the Host decides whether this contribution may read it.
+        requireLive(call)
+        return await fromPort(call, call.sources.ports.readForeign(call.caller, id, key, call.cause))
       },
       write: async (id, key, value) => {
         await store(call, writable(call, id, key), structuredClone(value))
@@ -295,7 +307,9 @@ export function createInstance(sources: InstanceSources): Port.PluginInstance {
         throw sources.failures.call("failed", "never")
       })
       const uses = usesOf(sources.manifest, entry)
-      return await runIn({ sources, uses, cause, signal }, entry, invocation, run)
+      const { installation: { key }, manifest } = sources
+      const caller = { plugin: key.plugin, version: manifest.version, contribution: entry.id }
+      return await runIn({ sources, uses, caller, cause, signal }, entry, invocation, run)
     },
   })
 }

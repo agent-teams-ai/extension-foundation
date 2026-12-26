@@ -57,7 +57,8 @@ export interface Diagnostics<Entry> {
 /** Everything a command works with. */
 export interface Neighbours<Ports, Relations, Entry> {
   readonly running: Running<Ports>
-  readonly ports: Ports
+  /** The ports the plugin instances of one area get. */
+  readonly portsOf: (area: string) => Ports
   readonly actions: Actions
   readonly calls: Calls
   readonly relations: RelationGraph<Relations>

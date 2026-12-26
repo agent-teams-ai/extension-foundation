@@ -1,4 +1,3 @@
-import type { PluginPorts } from "../../plugin-instance/contracts/instance-factory.ts"
 import { newActivity } from "../adapters/activity.ts"
 import type { Capabilities } from "../../access/contracts/capabilities.ts"
 import type { Actions } from "../../actions/contracts/actions.ts"
@@ -11,6 +10,7 @@ import type { PluginFiles } from "../../plugin-instance/contracts/files.ts"
 import type { RelationGraph } from "../../relation-graph/contracts/relation-graph.ts"
 import type { Running } from "../../running/contracts/running.ts"
 import { failures } from "./failures.ts"
+import { pluginPorts } from "./plugin-ports.ts"
 
 export interface Dependencies {
   readonly installations: Installations
@@ -29,14 +29,10 @@ export interface Dependencies {
 export function wire(dependencies: Dependencies) {
   const { installations, running, actions, calls, diagnostics, packages, files, capabilities } = dependencies
   const { "plugin-states": states, "relation-graph": relations } = dependencies
-  const ports: PluginPorts = Object.freeze({
-    call: (caller, target, input, cause) =>
-      calls.call({ area: caller.area, target, input, caller: caller.plugin, cause }),
-    states,
-  } satisfies PluginPorts)
+  const portsOf = (area: string) => pluginPorts(area, { calls, states, installations })
   const neighbours = {
     running,
-    ports,
+    portsOf,
     actions,
     calls,
     relations,
