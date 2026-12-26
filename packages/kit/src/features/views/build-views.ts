@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises"
-import { extname, join, relative, resolve, sep } from "node:path"
+import { basename, extname, join, relative, resolve, sep } from "node:path"
 import type { BuiltView } from "@extension-foundation/core"
 import { build } from "esbuild"
-import type { BuildOptions } from "esbuild"
+import type { BuildOptions, Plugin } from "esbuild"
 import { parseSync } from "oxc-parser"
 import { mountModules, viewKind } from "./entry.ts"
 import { reactRange } from "./react-range.ts"
@@ -23,6 +23,18 @@ export interface BuiltViews { readonly files: ReadonlyMap<string, Uint8Array>; r
 
 const inlined = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".woff", ".woff2", ".ttf", ".otf"]
 const sharedExternals = ["react", "react/jsx-runtime", "@extension-foundation/core/ui/react"]
+
+/** An external stays an `import`; a `require` of it, as CommonJS code makes, would throw when `shared.js` loads. */
+const importedExternals: Plugin = {
+  name: "kit-shared-externals",
+  setup(build) {
+    build.onResolve({ filter: /^(react|react\/jsx-runtime|@extension-foundation\/core\/ui\/react)$/ }, ({ path, kind, importer }) =>
+      kind !== "require-call" ? undefined : {
+        errors: [{ text: `shared-require: \`require("${path}")\` in ${basename(importer)} cannot run in shared.js; ` +
+          "a component must not use `react-dom` or a CommonJS package that needs React" }],
+      })
+  },
+}
 
 interface Bundle { readonly js: Uint8Array; readonly css?: Uint8Array }
 
@@ -92,7 +104,7 @@ async function forms(root: string, prefix: string, file: string, component: bool
   if (!component) return { web: await bundle(root, prefix, file, { minify: true }) }
   const react = await authorReact(root)
   const web = await bundle(root, prefix, "kit:mount", { minify: true, plugins: [mountModules(root, `./${file}`)] })
-  return { react, web, shared: await bundle(root, prefix, file, { external: sharedExternals }) }
+  return { react, web, shared: await bundle(root, prefix, file, { external: sharedExternals, plugins: [importedExternals] }) }
 }
 
 export async function buildViews(entry: string, options: BuildViewsOptions): Promise<BuiltViews> {

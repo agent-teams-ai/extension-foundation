@@ -80,3 +80,17 @@ test("web.js of a simple view is small", async (context) => {
   context.diagnostic(`web.js gzip: ${size} bytes`)
   assert.ok(size <= 80 * 1024, `web.js is ${size} bytes after gzip`)
 })
+
+test("a component whose shared form could not load is refused", async (context) => {
+  const portal = await author({
+    "view.tsx": `import { createPortal } from "react-dom"; export default () => createPortal("x", document.body)`,
+  })
+  const required = await author({
+    "view.tsx": `import { name } from "./old.cjs"; export default () => <p>{name}</p>`,
+    "old.cjs": `exports.name = require("react").version`,
+  })
+  context.after(portal.remove)
+  context.after(required.remove)
+  await assert.rejects(portal.build("view.tsx"), /shared-require/)
+  await assert.rejects(required.build("view.tsx"), /shared-require/)
+})

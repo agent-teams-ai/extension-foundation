@@ -1407,6 +1407,7 @@ boundaries:
       - packages/host/test/features/actions
     entrypoints:
       - packages/host/test/features/actions/support.ts
+      - packages/host/test/features/actions/manifests.ts
     allow:
       boundaries:
         - package.extension.host.feature.actions
@@ -1458,7 +1459,9 @@ boundaries:
       - packages/host/test/composition/open-archive.ts
     allow:
       boundaries:
+        - package.extension.host.feature.actions
         - package.extension.host.feature.actions.test
+        - package.extension.host.feature.calls
         - package.extension.host.feature.diagnostics.test
         - package.extension.host
         - package.extension.host.composition

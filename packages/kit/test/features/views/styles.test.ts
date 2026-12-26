@@ -83,3 +83,28 @@ test("a view without styles has no style file", async (context) => {
   assert.equal(built.view.style, undefined)
   assert.ok(![...built.files.keys()].some((path) => path.endsWith(".css")))
 })
+
+test("a `var()` without a fallback stays beside a renamed name", async () => {
+  const { css: sheet } = await css({
+    "view.tsx": view(`import "./a.css"`),
+    "a.css": `.a { animation: spin var(--duration) }
+      .b { font-family: Own, var(--rest) }
+      .c { font: var(--size) Own }
+      @keyframes spin { to { rotate: 1turn } }
+      @font-face { font-family: Own; src: local("Arial") }`,
+  })
+  assert.match(sheet, /animation:\s*p[0-9a-f]{8}_spin var\(--duration\)/)
+  assert.match(sheet, /font-family:\s*p[0-9a-f]{8}_Own, var\(--rest\)/)
+  assert.match(sheet, /font:\s*var\(--size\) p[0-9a-f]{8}_Own/)
+})
+
+test("`composes` is followed through every step", async () => {
+  const { css: sheet, shared } = await css({
+    "view.tsx": `import s from "./a.module.css"; export default () => <p className={s.top} />`,
+    "a.module.css": `.base { color: red } .middle { composes: base; margin: 0 } .top { composes: middle; padding: 0 }`,
+  })
+  const name = (local: string) => new RegExp(`\\.(p[0-9a-f]{8}_[\\w-]+_${local})`).exec(sheet)?.[1]
+  const all = [name("top"), name("middle"), name("base")]
+  assert.ok(all.every((one) => one !== undefined), sheet)
+  assert.ok(shared.includes(`"${all.join(" ")}"`), shared)
+})
