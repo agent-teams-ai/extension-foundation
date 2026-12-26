@@ -69,12 +69,13 @@ const started = (env: EventEnv, activity: Activity, open: Open, participant: Par
 }
 
 // The history has the start before the code runs, and the end however the delivery ends; nothing if not started.
-const recorded = (env: EventEnv, activity: Activity, open: Open, participant: Participant, payload: Json) =>
+const recorded = (env: EventEnv, activity: Activity, open: Open, participant: Participant) =>
   Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       if (!(yield* started(env, activity, open, participant))) {
-        return undefined
+        return null
       }
+      const { payload } = payloadOf(open)
       const work = invoke(activity, participant, { input: structuredClone(payload) }).pipe(
         Effect.timeoutOrElse({
           duration: DELIVERY_MILLIS,
@@ -88,13 +89,13 @@ const recorded = (env: EventEnv, activity: Activity, open: Open, participant: Pa
 
 const perform = (env: EventEnv, activity: Activity, open: Open, participant: Participant) =>
   Effect.gen(function* () {
-    const { payload, asked } = payloadOf(open)
+    const { asked } = payloadOf(open)
     if (!(yield* permitted(activity, participant, structuredClone(asked))).allowed) {
       yield* report(activity, "participant-denied", { contribution: participant.id })
       return "gone"
     }
-    const exit = yield* recorded(env, activity, open, participant, payload)
-    if (exit === undefined) {
+    const exit = yield* recorded(env, activity, open, participant)
+    if (exit === null) {
       return "failed"
     }
     if (Exit.hasInterrupts(exit)) {
