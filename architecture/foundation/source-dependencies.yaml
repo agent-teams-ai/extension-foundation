@@ -1225,6 +1225,7 @@ boundaries:
       - packages/host/src/features/actions/domain/effect-rank.ts
     allow:
       boundaries:
+        - package.extension.host.feature.history
         - package.extension.host.feature.access
         - package.extension.host.feature.running
         - package.extension.host.feature.plugin-instance
@@ -1674,6 +1675,7 @@ boundaries:
       - packages/host/test/features/actions/manifests.ts
     allow:
       boundaries:
+        - package.extension.host.feature.history
         - package.extension.host.feature.actions
         - package.extension.host.feature.access
         - package.extension.host.feature.running

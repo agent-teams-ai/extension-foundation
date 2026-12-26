@@ -22,8 +22,14 @@ const eventsWorld = (...ids: readonly string[]): World => {
   return state
 }
 
+// Every publication is another event: the same id would be one delivery.
+const published = new Map<string, number>()
 const publish = (actions: Actions, name: string, from: Cause = cause()) =>
-  actions.emit("team", { name, id: `${name}-1`, data: { n: 1 } }, from)
+  Effect.suspend(() => {
+    const n = (published.get(name) ?? 0) + 1
+    published.set(name, n)
+    return actions.emit("team", { name, id: `${name}-${n}`, data: { n: 1 } }, from)
+  })
 
 /** Lets the workers run until the deliveries stop changing. */
 const settle = (state: World) =>
