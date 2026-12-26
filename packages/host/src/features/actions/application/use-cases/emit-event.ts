@@ -71,7 +71,8 @@ const deliver = (state: DeliveryState, area: string, delivery: Delivery, stopped
       return
     }
     if (status === "stopped" || status === "stopping") {
-      return stoppedInPlan()
+      stoppedInPlan()
+      return
     }
     const activity = activityOf(state, area, cause)
     if (!(yield* permitted(activity, participant, payload))) {
