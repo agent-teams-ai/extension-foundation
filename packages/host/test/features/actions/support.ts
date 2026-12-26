@@ -2,7 +2,7 @@ import type { Json, JsonSchema, Manifest } from "@extension-foundation/core"
 import { declareModule, input } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, implement } from "@get-modular/effect"
-import { Context, Effect, Layer } from "effect"
+import { Context, Effect, Layer, Logger } from "effect"
 import { TestClock } from "effect/testing"
 import type { AccessRequest } from "../../../src/features/access/contracts/access.ts"
 import type { CapabilityInfo } from "../../../src/features/access/contracts/capabilities.ts"
@@ -151,6 +151,7 @@ export const eventsValue = (events: World["events"]) => ({ "extension-foundation
 export const withActions = async <A, E>(
   state: World,
   program: (actions: Actions) => Effect.Effect<A, E>,
+  log: (message: unknown) => void = () => {},
 ): Promise<A> => {
   const result = await prepareActions(state)
   if (result.status !== "prepared") {
@@ -161,6 +162,7 @@ export const withActions = async <A, E>(
     Effect.flatMap(Feature, ({ app }) => program(app.actions)).pipe(
       Effect.provide(Layer.provideMerge(layer, TestClock.layer())),
       Effect.scoped,
+      Effect.provide(Logger.layer([Logger.make(({ message }) => log(message))])),
     ),
   )
 }

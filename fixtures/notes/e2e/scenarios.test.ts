@@ -235,8 +235,10 @@ async function scenarioThree(data: string): Promise<readonly Reply[]> {
     call("abcd"), request("note.list")]) {
     replies.push(await app.send(one));
   }
-  // Each round trip lets the process go on; no time is waited for.
-  for (let turn = 0; turn < 500 && await lastTask(data) !== "local-1"; turn += 1) {
+  // Waits for the row itself, at most 10 s; a queued observation does not outlive `close`.
+  const until = performance.now() + 10_000;
+  while (await lastTask(data) !== "local-1") {
+    assert.ok(performance.now() < until, "the observation was not stored");
     await app.send(request("note.list"));
   }
   await app.send(request("close"));
