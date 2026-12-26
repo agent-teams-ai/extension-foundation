@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { exit, stderr, stdout } from "node:process"
+import nodeProcess, { exit, stderr, stdout } from "node:process"
 import { parseArgs } from "node:util"
 import { checkPlugin, createPlugin, packPlugin } from "./features/authoring/index.ts"
 import type { Answer } from "./features/authoring/index.ts"
@@ -51,12 +51,11 @@ const isKind = (kind: string | undefined): kind is DescribedKind | undefined =>
 const run = async (): Promise<number> => {
   const { values, positionals } = parseArgs({ options, allowPositionals: true })
   const [command, folder = "."] = positionals
-  const { id, place, universal, out = ".", json = false, kind, find } = values
-  const trustProject = values["trust-project"]
+  const { id, place, universal, out = ".", json = false, kind, find, "trust-project": trustProject } = values
   const controller = new AbortController()
   if (["check", "pack", "describe"].includes(command ?? "")) {
-    process.once("SIGINT", () => controller.abort())
-    process.once("SIGTERM", () => controller.abort())
+    nodeProcess.once("SIGINT", () => controller.abort())
+    nodeProcess.once("SIGTERM", () => controller.abort())
   }
   const { signal } = controller
   const [, ...named] = positionals

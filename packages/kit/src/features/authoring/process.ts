@@ -21,15 +21,18 @@ export interface NodeRun {
 // The adapter replaces the environment. No shell paths, preloads, proxies or credentials.
 const environment = (registry: boolean): Record<string, string> => {
   const temp = tmpdir()
-  const result: Record<string, string> = { PATH: dirname(execPath), TMPDIR: temp, TEMP: temp, TMP: temp }
-  if (platform === "win32" && env["SystemRoot"]) result["SystemRoot"] = env["SystemRoot"]
-  if (registry) {
-    for (const key of ["npm_config_registry", "npm_config_cache"]) {
-      const value = env[key]
-      if (value !== undefined) result[key] = value
-    }
+  const { SystemRoot } = env
+  const base = {
+    PATH: dirname(execPath), TMPDIR: temp, TEMP: temp, TMP: temp,
+    ...(platform === "win32" && SystemRoot ? { SystemRoot } : {}),
   }
-  return result
+  if (!registry) return base
+  const { npm_config_registry, npm_config_cache } = env
+  return {
+    ...base,
+    ...(npm_config_registry === undefined ? {} : { npm_config_registry }),
+    ...(npm_config_cache === undefined ? {} : { npm_config_cache }),
+  }
 }
 
 /** Runs Node and waits until the process is gone. `undefined`: it did not end within the limit. */

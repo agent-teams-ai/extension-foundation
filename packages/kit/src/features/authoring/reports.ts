@@ -46,7 +46,7 @@ export type ProbeResult = { readonly reported: unknown } | { readonly problems: 
 /** The marker separates console output. Only the parent's decoder decides what can be used. */
 export function readReport(stdout: string, marker: string, at: string): ProbeResult {
   const start = stdout.indexOf(marker)
-  if (start > 0 && stdout[start - 1] === "\n" && start === stdout.lastIndexOf(marker)) {
+  if (start > 0 && stdout.at(start - 1) === "\n" && start === stdout.lastIndexOf(marker)) {
     try {
       const reported: unknown = JSON.parse(stdout.slice(start + marker.length))
       if (bounded(reported)) return { reported }
