@@ -39,7 +39,7 @@ const opens = (uses: readonly { readonly id: string }[]) =>
   manifest("a/b", { opens: { operations: [operation("a/b/open", { uses, input: schema() })] } })
 const theirSave = manifest("c/d", { opens: { operations: [operation("c/d/save", { object: ["id"], input: schema("id") })] } })
 const answering = manifest("a/b", {
-  contributes: [contribution("a/b/main", "a/b/open", [{ id: readNote.id }], "handle")],
+  contributes: [contribution("a/b/main", "a/b/open", [{ id: "app/notes.read" }], "handle")],
   opens: { operations: [operation("a/b/open", { input: schema("id"), allow: ["replace"] })] },
 })
 
@@ -51,15 +51,15 @@ test("the wrong examples of the builder get the same decision from the manifest"
   }
   // @ts-expect-error the types ask for `.on(...)` as well
   const inner = defineOperation("a/b/open", { input: empty, output, uses: [readNote] })
-  same(described([], [inner]), opens([{ id: readNote.id }]))
+  same(described([], [inner]), opens([{ id: "app/notes.read" }]))
   // @ts-expect-error the types ask for `.on(...)` as well
   const outer = defineOperation("a/b/open", { input: empty, output, uses: [theirs] })
-  same(described([], [outer]), opens([{ id: theirs.id }]), [theirSave])
+  same(described([], [outer]), opens([{ id: "c/d/save" }]), [theirSave])
   same(described([open.handle("main", { uses: defineNeeds(readNote), run: load })], [open]), answering)
   // @ts-expect-error `only` is required
   const needs = defineNeeds(request.with({ why: "Load the list" }))
   same(
     described([place.add("page", { title: "Page", uses: needs, view })], [place]),
-    manifest("a/b", { contributes: [contribution("a/b/page", "a/b/tabs", [{ id: request.id }])] }),
+    manifest("a/b", { contributes: [contribution("a/b/page", "a/b/tabs", [{ id: "app/net.request" }])] }),
   )
 })
