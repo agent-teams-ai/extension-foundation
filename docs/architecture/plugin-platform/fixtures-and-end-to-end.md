@@ -56,13 +56,14 @@ Each is small, separate and uses installed archives only.
 
 | Application | Built with | Proves |
 | --- | --- | --- |
-| Workspace | Web, desktop and phone; server; PostgreSQL; React and Tamagui; two organizations | The main journey; its own features are plugins |
+| Workspace | Web and desktop, server, PostgreSQL, React and Tamagui, two organizations. Phone later | The main journey; its own features are plugins |
 | Notes | Until step 8a a program without a window, then desktop; no server; SQLite through MikroORM; one user | No server, login or network is needed. It is not a pattern for products, where the organization uses PostgreSQL |
 | Worker | Server and background work, no interface | The platform does not bring an interface with it |
 | Existing site | Vue with another component library, own menus | Plugins can be added to a finished application |
 
-Workspace has only the installation area and the default "one owner" port at first.
-Roles are added with the first real application that has teams.
+E1 uses two areas, an application-owned membership check and one manager
+role in the fixture. Notes uses one owner. Neither defines a product role
+model. A second writer attempting to use the same Host storage must fail.
 
 ## Plugins
 
@@ -77,7 +78,7 @@ Roles are added with the first real application that has teams.
    Host; one source of a view from standard components for React, Vue, no
    implementation and the phone; one connector written as a separate plugin by another author.
 7. With `change`, `check`, `wrap` and `replace`.
-8. Own components with four UI libraries, one of which needs a frame.
+8. Own components and standard controls in the supported page adapters. A frame-only view selects a supported fallback or reports unsupported until step 9.
 9. Hostile: hangs, uses memory, reaches for the network, local addresses, files outside its
    folder, other data, consent windows and the page; wraps a foreign operation to change
    its object or to carry data out; claims a foreign old name.
@@ -105,9 +106,49 @@ Roles are added with the first real application that has teams.
 | No network, old client with a new server | 11 |
 | Hostile plugin; every working bypass is recorded | 11 |
 
+### Step 11 dependencies
+
+| Work | Start after | Record before completion |
+| --- | --- | --- |
+| E1 Workspace | I7, I8c and H2–H4 | Both organizations, membership changes, duplicate writer refusal, late commit, crash and restart on persistent storage |
+| E2 Worker and existing site | I7 and I8c | Same supported artifact in a headless app and an existing UI, offline and reconnect cases, no private imports |
+| E3 Hostile fixture | I7, I8c, H1 and the integrated permission path | Protected Host operations refuse invalid requests. Record known in-process and page limits separately from enforcement. |
+| E4 Scale | I7, I8a and H5 | Population and active counts, budget evidence, ownership after repeated change and cleanup |
+| E5 Candidate | Private preparation can overlap E1–E4. Eligibility waits for all four, H1–H5, D6, I8a–I8c and step 10 | Packed identity, migration guide, API surface, working examples and supported platform matrix |
+| E6 Independent authors | The exact E5 archives | The six tasks below, including corrections and reasons. No publication needed to start. |
+| E7 Release decision | E1–E6 and final review | Evidence for the candidate, remaining limits, authorization and [release conditions](releases.md#first-host-and-kit-release) |
+
+A changed archive invalidates results that consume those bytes. Reconcile
+unaffected results by identity. Keep incomplete and skipped runs visible.
+Differentiate the step 11 E labels from the deferred execution work.
+
+### Critical journeys
+
+1. Add a tab and a nested menu contribution to an existing feature using
+   only its contract. Introduce a business rule through a permitted check.
+   Disable the middle plugin. Its dependants report the cause, the original
+   remains useful, and trusted product validation still runs.
+2. Confirm one question, change its revision, replay the obsolete approval,
+   revoke during a watch and attempt access in another area. No new grant,
+   hidden payload, late frame or authorization leak.
+3. Rotate a token, lose the reply and restart. Confirm the active binding,
+   removal of the retired value and a separate refusal for a mixed-owner
+   save. Do not expose actual tokens in retained evidence.
+4. Hold an old call across a compatible change. Separately exercise a
+   migration requiring drain, a failed preparation, a lost first response,
+   a late commit after the caller deadline and cleanup debt. Record the
+   original receipt, useful new output and the old owner's final outcome.
+5. Reject stale rollback, preserve untouched records, refuse ambiguous
+   projection, remove and later reintroduce a state name, and reinstall
+   with the same bytes. Exercise indefinite retention and explicit expiry
+   racing reuse. No old grants, secrets or deleted objects return.
+6. Replace one view with a draft open, delay its mount and file transfer,
+   cancel a subscription and reconnect as another subject. Preserve
+   unaffected focus, reject stale work and keep a trusted management page.
+
 ## Independent author
 
-Two fresh agents that did not build the platform receive only the published packages,
+Two fresh agents that did not build the platform receive only the E5 packed candidates,
 their documentation and a user's request in plain words. Each completes three tasks:
 
 1. a tab, a command and stored data with one permission;
@@ -119,6 +160,12 @@ rounds of correction, no question to a developer and no reading of platform sour
 person then installs the plugin, sees the correct permission page and uses it. Every
 failure is recorded and corrected in the tool or documentation, then a fresh agent
 repeats the task.
+
+Record time to the first useful result, corrections, first wrong assumption,
+changes outside the extension and private imports. A contribution to a
+supported point needs no shell registration edit. For the second app record
+product-specific adapters separately from any copied planning, permission
+or recovery code. Shared behavior duplicated in a fixture is a finding.
 
 ## Scale
 
@@ -137,6 +184,25 @@ CI machine for desktop fixtures. First budgets:
 
 These are goals chosen before measurement, not results. A budget may change only with a
 recorded measurement and reason in the same pull request.
+
+### Measurements for E4
+
+Keep 1,000 installed, 200 connected and 50 active as a named case.
+Scheduled jobs are a separate count. Include a second case with 50
+schedules and log the actual active population. Also measure zero active
+plugins and increasing active populations. Report installed, eligible,
+running, connected, scheduled and watched counts separately. Never infer
+capacity for 1,000 running plugins from an inventory of 1,000.
+
+Use a fixed seed, install through the public API, warm up and collect ten
+runs per case. Compare medians to the budgets above and show the worst run
+and raw observations. Split cold start, no-change settle, a long chain,
+a cycle, a wide fan-out, one failed provider and a change affecting 100
+dependants. Report selection passes, storage reads, first reply bytes,
+remaining subscriptions, old generations and memory after repeated changes.
+Keep the first page within the protocol budget. One failed independent
+plugin leaves 999 usable. Required dependants of a failed provider wait
+with a reason. Profile a missed budget before changing the algorithm.
 
 ## Rules for honest results
 

@@ -8,7 +8,7 @@ summary: Assesses plugin Host and kit readiness, live updates, data safety and s
 
 # Plugin Platform Readiness Review 2026-12-26
 
-**Design every user-facing feature for deliberate extension.** Where a
+**Design deliberate extension into each feature, including backend operations.** Where a
 useful default exists, the application should contribute it through the
 same point. A team can
 then add another contribution without changing the feature owner or
@@ -37,10 +37,17 @@ storage, running work and an already open page.
 This is a review of [EF at 431f549](https://github.com/agent-teams-ai/extension-foundation/tree/431f549ccfa12c2de674e4016b8b3c6aa3b64044)
 on 2026-12-26. File links below refer to that tree. The working plans also
 included edits based on `edd343a` and the planning cards for steps 7, 8, 10 and
-11. Those working notes have no immutable public revision here. Each card
-reference below includes the rule being reviewed. Later card decisions take
-precedence over older plan text for this comparison. No proposed change below
-alters an accepted decision, qualifies a profile or implements a fix.
+11. The [carried-forward plans](https://github.com/agent-teams-ai/extension-foundation/tree/16a416f7b9dce9d7333e2bc8b10d3dd60d01d13b/docs/architecture/plugin-platform)
+preserve the five pending document changes before these amendments.
+The working cards are separate. Each finding records the rule as reviewed.
+Later card decisions took precedence over older plan text in that comparison.
+
+The findings and scores describe the original snapshot. Read the
+[feature design rule](../architecture/plugin-platform/README.md#feature-design-rule)
+and [revised order of work](../architecture/plugin-platform/README.md#order-of-work)
+for the proposed response. Where this report quotes a contradictory earlier
+rule, use the revised plan for future work. Updating a plan leaves the
+implementation, accepted decisions and qualification status unchanged.
 
 The baseline already contains permission features, migration step definitions
 and contract tools. Its [public Host input](https://github.com/agent-teams-ai/extension-foundation/blob/431f549ccfa12c2de674e4016b8b3c6aa3b64044/packages/host/src/features/commands/contracts/host.ts#L26)
@@ -1125,8 +1132,10 @@ effect, explain how to inspect its outcome before any intentional repeat.
 
 ### Amend these documents and cards in order
 
-This table identifies edits for later owners. This research PR leaves the working cards,
-plans and accepted decisions unchanged.
+This table connects the original findings to the proposed plan amendments.
+The public plans in this draft incorporate the recommendations. The working
+cards remain outside the public repository. Each implementation owner still
+needs to demonstrate the outcome against the relevant revision.
 
 | Delivery | Current implementation to revisit | Proposed change to plans and cards |
 | --- | --- | --- |

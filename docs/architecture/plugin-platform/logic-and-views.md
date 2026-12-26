@@ -158,6 +158,27 @@ way:
   application's composition. The slots between modules inside the application stay
   private: they are not automatically open to plugins.
 
+### Adoption by a second application
+
+Use the [feature design rule](README.md#feature-design-rule) when adding
+a workflow to the application itself. Start from a typed operation, one
+owner of its state and the smallest eligible extension points. Keep the
+default contribution in the same action plan as installed alternatives.
+A static Get Modular feature needs no installer solely to offer a place.
+The application may distribute a managed built-in artifact when it actually
+needs independent installation or versioning.
+
+Exercise one packaged contribution in a headless Host and another application
+with a different page and storage adapter. Only the concrete adapters and
+the presentation should change. Carry the same typed meanings, operation
+inputs, permission needs and version rules. Reuse no grants, subjects or
+installation records across apps. If a needed capability is absent, identify
+the affected contribution and leave independent behavior usable.
+
+An authoring agent must be able to explain which named input is missing.
+When the desired point is absent, propose an owner contract change. Never
+select a private element, monkey-patch a method or obtain a service by name.
+
 ## Views
 
 The author may give several views for one contribution, best first. The Host takes the first

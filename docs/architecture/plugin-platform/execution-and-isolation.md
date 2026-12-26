@@ -40,6 +40,27 @@ application can read, bypass permissions and act for the user. The installation
 page states this. A shared server or plugins from unknown authors must wait for
 OD-004.
 
+## Kit profiles
+
+| Input | Permitted path | Required observation |
+| --- | --- | --- |
+| Inert package metadata | Validate without evaluation | A corrupt archive fails before any import. |
+| Explicitly trusted local author project | Separate process, least environment, declared files and limits, explicit cooperative trust warning | A parent-only marker is absent. Invalid reports are contained. |
+| Unknown project requiring evaluation | Separately qualified boundary or refusal before import | No implicit downgrade based on local Node version, filenames or a manifest declaration. |
+
+The Host runtime range and a supported probe profile are different promises.
+The review observed different network behavior on Node 24 and 26. The
+[Node permission model](https://nodejs.org/api/permissions.html) cannot
+establish hostile-code isolation. Use the same decision for steps and
+contract imports. Keep the Notes launcher and both supported runtime lines
+in the profile matrix. Record explicit refusal as refusal, never as proof
+that an unsupported path works. The fixture for hostile plugins must
+separate checks of mediated behavior from the known limits of co-location.
+
+Step 9 evaluates later execution choices. The E labels in its historical
+table refer to execution experiments. E1–E7 in the release plan always
+mean the step 11 fixtures and publication sequence.
+
 ## How plugins stay movable
 
 | Rule | How it is held |
@@ -47,7 +68,7 @@ OD-004.
 | No direct `node:*`, `process`, network, or page outside the element | Types without Node and DOM; the packer refuses direct use |
 | Data only, asynchronous | Types; copying in process |
 | No state in module memory | `kit check` restarts between calls |
-| Works in another environment | `kit check` tries logic in QuickJS and the component in a frame and **warns** with the exact reason |
+| Works in another environment | Deferred step 9 probes try logic in QuickJS and the component in a frame and warn with the exact reason |
 | Message and time limits | Active from the first release |
 
 The two trial ways of running show portability, not safety. A plugin that works only in

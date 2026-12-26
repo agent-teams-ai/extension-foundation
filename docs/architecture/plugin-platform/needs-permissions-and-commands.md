@@ -131,6 +131,43 @@ If plugins read tokens now, forbidding it later would break them. Signing with a
 secret is not supported in the first version; it will be a Host operation, so
 existing plugins are unaffected.
 
+### Saving settings
+
+H2 changes `settings/application/use-cases/save.ts`, `secret.ts` and
+`remove.ts` together. Show separate personal and shared sections and save
+one owner at a time. Resolve ownership from the installed declaration and
+authenticated person. Check `host/manage` for the shared section. Reject
+a mixed request, invalid value or changed consent before any mutation,
+including a vault write. The client displays the exact effective origins
+and the Host re-evaluates them. Warn before changing a shared address that
+personal tokens bound to another address will become unavailable. Each
+person must approve the new destination independently.
+
+1. Ordinary values need one conditional save. Keep address and secret
+   changes together for a single owner. Serialize competing changes for
+   that owner and revalidate the relevant destination revision.
+2. Before a secret put, record a bounded intent with a fresh reference,
+   expected record identity and operation ID. Keep the old binding live.
+   The vault alone receives the secret. No stored diagnostic, intent,
+   history or reply may contain the secret text.
+3. Publish the approved values, new references and pending retirement of
+   displaced references together in the same conditional record. After
+   definite rejection retain the old binding. After a lost reply recover
+   using the original intent and selected references. A failed read is
+   inconclusive. Never delete a possibly active or still arriving value.
+4. Retry idempotent vault removal for unheld references on open, save and
+   uninstall. Include staged and retired references in deletion. Keep the
+   last cleanup obligation until completion, including a late put. Bound
+   pending work and report pressure instead of silently dropping it.
+5. For a future combined Save require conditional publication of both
+   owners together after both revisions are compared. Add that operation
+   only when a consumer needs it. Sequential saves cannot promise atomicity.
+
+Exercise lost replies before and after commit, failed deletion, restart,
+a missing displayed origin, a mixed-owner request and remove during
+recovery. Require one approved active pair or a visible refusal, eventual
+removal of retired references and no expansion of consent.
+
 ### Operations that a plugin opens
 
 An opened operation declares what it does inside and which object it touches:
@@ -542,6 +579,30 @@ This decision works for calls through the Host. While plugins run inside the
 application, malicious code can bypass it. Installation and permission pages say
 so.
 
+## Activity lifetime and history pages
+
+H3 updates P2a and P3a. A one-time decision binds to the first authorized
+root and exact final input. A root stays active while admitted descendants
+or retained deliveries can use it. Interleaving A using X, B using Y and
+A using X again must preserve A's decision without making X available to B.
+Check revocation on each use. Do not evict an active binding from `add`,
+`use` or capacity cleanup. Recover pending roots before pruning. Refuse a
+new grant at capacity rather than expanding an existing one.
+
+Choose the newest matching activities by their start time and stable ID.
+The activity store must support finding a match on either line, then loading
+its start and finish together. Give the query a stable continuation across
+equal times. A bounded scan must report incompleteness and continuation.
+A fixed multiple of a line limit cannot guarantee a page. Decisions have a
+separate budget. Preserve a missing finish as running or unknown as appropriate.
+Only managers see simple history. Viewer-specific history stays deferred.
+
+Retain the pre-effect start record and stable activity ID. Exclude input
+text from questions, grants, diagnostics and history. Pending observer
+delivery may require a payload. Limit its audience, lifetime and size in
+event storage and remove it when delivery is settled. Do not use that
+exception to copy payloads into diagnostics.
+
 ## Questions to the user
 
 | Action | Behavior |
@@ -550,7 +611,7 @@ so.
 | Ordinary | Not interrupted; the question waits in "Needs your decision" |
 | Important: delete, pay, publish, new recipient, start a program | Visible window with the exact action on the button |
 
-- Answers: once, always here, no, closed without an answer. The last one is not a
+- Answers include session, always here, no, an eligible one-time choice and close. Closing is not a
   refusal.
 - Equal questions merge. Many objects are one question. One window at a time.
 - Before an operation starts, the Host checks everything that it declares as necessary
@@ -558,7 +619,9 @@ so.
   middle.
 - After consent the user sees "Repeat", if nothing was done yet. The Host never replays
   an old changing action, because its data may be stale. A one-time consent is valid only
-  for the same final input.
+  for the same final input. If a preview of an inner call lacks any part of
+  that input, including an optional field, omit the digest and never offer
+  or match a one-time answer. All items must be complete and eligible.
 - If a step fails or is refused after another step has already changed or sent something,
   the user sees **"Partly done"** with the list of finished steps and no "Repeat", which
   would do them twice. The caller receives the error with `done` and `retry: "never"`. The
@@ -567,6 +630,17 @@ so.
 - "Trust completely" answers yes only to ordinary questions.
 - An application may raise importance, not lower it.
 - Headless state and commands are in [interface](interface-and-places.md).
+
+### Answering the question that was shown
+
+The authenticated connection supplies the actor and area. Decode the
+question, revision, answer and optional wider choice as closed data.
+Allow only the offered object scope and audience, and recheck management
+rights. Neither request fields nor plugin data may replace the actor, the
+stored input identity or the effect. Reject obsolete revisions and recheck
+permissions at use. A manager-wide decision explicitly names its audience.
+Never offer one-time consent for managers or everyone. A service or agent
+cannot answer, widen, save a secret or grant itself a right.
 
 ### Choices at installation
 
@@ -578,7 +652,7 @@ including read-send pairs, and offers:
 | Ask when needed, allow ordinary actions now, or trust completely | Ask when needed |
 | Each optional capability on or off | Off until used |
 | Area for a capability: this object, its container or everything | The narrowest that works |
-| Update automatically | On |
+| New version | Notify only. The person explicitly reviews and applies it. |
 
 All of them can be changed later on the plugin's page. `host/client` supplies the data
 and commands, the application draws the page.

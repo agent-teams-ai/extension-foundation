@@ -20,7 +20,7 @@ files in a second commit.
 ## Decision
 
 [ADR-0027](../../decisions/0027-release-platform-packages-from-checked-archives.md)
-proposes one version for all packages of this repository and this path on `main`:
+specifies one version for all packages of this repository and this path on `main`:
 
 | Job | Workflow | Does | Rights |
 | --- | --- | --- | --- |
@@ -66,6 +66,28 @@ upload is interactive, as npm requires, from the recorded archive.
 
 `core` may be released between steps 2 and 11 as an ordinary `0.x` breaking release with
 its migration guide.
+
+### First Host and Kit release
+
+1. E5 may prepare documentation, baselines and local candidate archives
+   in parallel. Keep both packages private and outside the publish list
+   until [E1–E4](fixtures-and-end-to-end.md#step-11-dependencies) and the
+   required integrations qualify. Follow [ADR-0030](../../decisions/0030-author-kit-package.md).
+2. Reconcile legacy exports and their qualification consumers. Include
+   the changelog, migration path for the next 0.x minor, React peer ranges
+   in the archive and the matching browser export inventory. Prove the
+   packed set installs without workspace paths or catalog placeholders.
+3. E6 uses those exact packed candidates. Resolve material issues before
+   E7. Identify the candidate by source revision and archive digests.
+   Report platform gaps and blocked or skipped scenarios separately.
+4. Do not merge a version proposal without the owner's explicit release
+   decision. Require both the candidate's applicable CI and conformance
+   evidence and the first-upload confirmation by the owner for Host and
+   Kit. A decision to continue development does not authorize publication.
+5. Publish recorded bytes through the existing route, verify registry
+   bytes and clean consumption, then promote only when eligible.
+   Reconcile uncertain uploads before retrying. A later consumer adoption
+   decision remains separate from this package release.
 
 ## Boundaries
 

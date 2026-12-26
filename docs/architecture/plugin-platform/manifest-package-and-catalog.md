@@ -34,7 +34,7 @@ trusts the manifest, not the running code, and refuses code that does not match.
 | `settings` | Schema of user settings; for a secret, `sendTo` with addresses or `{ setting }` |
 | `state` | Records with schema, key, `for` with its object, lifetime and whether others may read them; names of migration steps |
 | `views` | For each contribution the views in order: form, built files, accepted range of React, whether it uses HTML, special components |
-| `environment` | Environment features found in the built code. Empty until E2, which means "not examined" |
+| `environment` | Environment features found in the built code. Empty means unexamined until the deferred execution work, never proof of portability |
 | `files` | Every file with its digest and purpose: logic, view, style, asset |
 
 Reading rules, so that the format can grow:
@@ -68,6 +68,23 @@ because it calls `new Function`.
 - A file is loaded when its contribution is first needed. Titles and menus come
   from the manifest and start no code.
 
+### One structural decision
+
+H1 places the deterministic checks beside EF core's package layout.
+Both the Kit archive reader and the Host entry gate apply them before
+a map can hide duplicate entries. Check normalized file/directory claims,
+entry kind, portable path, case collisions, count and byte limits while
+reading. Then verify canonical manifest bytes, declared inventory,
+sizes, digests, package name and version and forbidden package metadata.
+No dependency on Host from Kit. Keep Node, tar, file IO and hashing adapters
+outside the pure rules. Signature, catalog and installation policy remain
+separate from structural validity.
+
+Use one corpus with an accepted minimal package and each conflicting
+case. Require the same structural result from `use` and Host preview.
+An unreadable package cannot produce a contract dependency. The portable
+browser entry must stay independent of Node.
+
 ## Contract package
 
 A plugin that opens places or operations publishes a small second package with
@@ -79,6 +96,14 @@ not maintain it.
   published package it writes the same files from the manifest.
 - Generated files record the contract fingerprint. From step 10 `kit check` reports a difference in files that `kit use` wrote for a local plugin (`contract-outdated`): it generates them again in memory and compares the bytes.
 - A plugin that opens nothing has no second package.
+
+For local contracts encode owner and plugin as distinct portable segments
+with an exact validated version and immutable bytes. The IDs `acme-p/test`
+and `acme/p-test` must never select the same archive. A second request with
+identical bytes is a no-op. Conflicting bytes at an occupied identity require
+a visible conflict. Stage exclusively owned temporary files beside their
+destination, publish the archive first, and serialize manifest edits or
+retry against the current file. Keep unrelated files and dependencies.
 
 ## Compatibility
 

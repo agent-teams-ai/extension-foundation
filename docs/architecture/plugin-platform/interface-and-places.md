@@ -65,20 +65,79 @@ become packages when a second user needs them. A framework that can give a DOM e
 
 ## State and commands
 
-| Part | State | Commands |
-| --- | --- | --- |
-| `approvals` | current question, waiting questions | `answer` |
-| `permissions` | grants and last use | `set`, `revoke` |
-| `plugins` | list, state, errors, updates | `install`, `enable`, `disable`, `update`, `remove` |
-| `places` | contributions in final order | `hide`, `move` |
-| `graph` | answers to relation queries | `resolveConflict` |
-| `history` | activities, decisions and the path of data, already filtered for this person | - |
+S8 defines one client protocol for all presentation adapters. The application
+supplies the transport and authenticates the person at connection time.
+The Host filters each reply for that area and person before sending it.
 
-- The Host is the source of truth; the client has a copy. The application provides
-  the transport.
-- A question carries text keys and parameters, so the application translates it.
-- Accepting an important question requires the client to name the exact action that
-  was shown.
+| Surface | Read | Request |
+| --- | --- | --- |
+| Questions | Eligible answers and the revision shown | `answer` with an offered choice and scope |
+| Permissions | Visible needs, grants and trust | `allow`, `revoke`, `trust` subject to rights |
+| Plugins | Installation, current generation status, pending operation and cleanup | Preview, install, enable, disable, update, roll back or remove with the required consent |
+| Places | Items in resolved order | Personal `arrange`, or authorized area choice and order |
+| Settings | Personal and shared values with secret placeholders | One owner per save with the approved destinations |
+| History | Bounded activity pages for managers | Query the permitted page. Viewer-specific paths are deferred. |
+
+Clients never receive the complete internal graph or a service locator.
+Keep raw application operations and object lifecycle commands out of the
+page command table. Delegate a view call through `callFrom` and the same
+access decision as a non-UI call. An agent cannot answer a person's question.
+
+### Connection and cancellation
+
+1. After the format handshake, use increasing positive safe IDs for new asks
+   and watches only. `stop` points to an existing ID. An already settled
+   ID is a harmless late stop. A future ID is malformed. Stop a watch without
+   another value and complete a cancelled ask once. A late reply loses the race.
+2. Scope IDs and preview references to the connection. Keep a bounded table
+   for install, update and rollback. Use [the common consent rule](contract-host-and-data.md#updates).
+   Disconnect invalidates local references. An accepted operation still
+   belongs to its Host attempt. Reconnect queries its status without replay.
+3. Coalesce only state changes. Read once per authorized topic at a time.
+   A signal during that read schedules one more read. Ignore replies from
+   old connections. Reconnect with fresh authentication before showing
+   protected data. Clear it immediately on revocation, explicit refusal,
+   subject change or loss of the underlying view.
+4. The ordinary message envelope is at most 1 MB including encoding.
+   S9's larger view files use bounded ordered chunks with declared total
+   bytes, file identity and final integrity check, or a separately authorized
+   file URL. Never pass a 5 MB string as an ordinary 1 MB reply. A partial,
+   oversized, mismatched or cancelled load never reaches the module cache.
+
+### View lifetime
+
+Use a Host-issued reference that binds area, connection, authenticated
+subject, installation lifetime, running generation and contribution.
+Validate it for calls, state watches and file requests, including after
+asynchronous work. Check current rights and declared uses. A client cannot
+name an arbitrary contribution as authority. This handles stale views.
+Code in a shared page remains cooperative under OD-004.
+
+Use digest and path for immutable bytes. Use a distinct mount identity for
+each instance. A built-in must also match its registered build and contribution.
+A new installation with the same name, version or bytes cannot inherit the
+previous reference. A timed-out mount that resolves late cleans up only its
+own subscriptions, overlays and styles. Changing one item never remounts an
+unrelated sibling. A failed component leaves the application fallback and
+the trusted management route usable.
+
+V3 owns the client-side state projection. V4 and W1–W3 render it. Pass new
+input explicitly to `Mounted.update` and compare by canonical value. Keep
+text, selection and focus on the page. A local edit revision distinguishes
+an acknowledgement from an explicit reset. An old acknowledgement cannot
+erase later typing. Preserve a compatible draft across an authorized update
+of the same field and object. Clear on access loss. Never move a draft to
+another person, installation or incompatible field. Do not persist secrets.
+
+### Nested places and windows
+
+Deliver Y1 and Y2 in step 8c. Keep `before` and `after` as explicit
+positions, `around` as a reversible move of the original element, and
+`instead` as an owner-permitted choice with the same conflict rule as
+replacement. Restore focus and the original element on failure. A window
+and a nested place close with the view that opened them. A placement cycle
+stops only its branch. Keep authorization prompts above contributed windows.
+An empty point remains discoverable through the contract even with no views.
 
 ## Standard components
 
@@ -690,6 +749,11 @@ their code.
 
 ## Work cards
 
+The U labels group design topics. Use S8, V1–V4 and I8a for U3–U4,
+S9, W1–W3 and I8b for U5–U7 and the web part of U10, then Y1, Y2
+and I8c for U8. U9, U11 and phone evidence are deferred. Earlier estimates
+do not include all integration and recovery work.
+
 | Card | Result | Out of scope | Lines |
 | --- | --- | --- | ---: |
 | U1, step 2 | `core/ui`: names, properties, parameters and schemas of 13 kinds, types of both forms of a view | Drawing | 250-400 |
@@ -699,15 +763,18 @@ their code.
 | U5, step 8b | `host/dom`: attachment with `shared` and `own` styles, theme and sheet, default look | Isolation claims | 400-700 |
 | U6, step 8b | 13 kinds at run time: unfolding, form state, `checkBlocks` | Charts, more kinds | 500-850 |
 | U7, step 8b | `core/ui/react` at run time, the bridge, content inside components, `defineComponent`, next view on failure | A ready component library | 400-700 |
-| U8, step 8c | Spots, windows, nested places | Frame | 300-500 |
+| U8, step 8c | Spots, windows, nested places | Frame | 1,100–1,850 including integration |
 | U9, later | `host/describe`: view to data, calls back, limits for open views; native table | Code loaded on a phone | 250-400 |
 | U10, step 8b | Tamagui table for the web, Vue adapter, in fixtures; the table for a phone comes with U9 | Publishing them | in fixtures |
 | U11, later | Frame for a view | Isolation claims | 100-300 |
 
 ## Checks
 
-1. The same plugin shows in React with Tamagui, in Vue with another library, on a
-   phone, and in an application that supplied no components.
+Use these checks for the supported profile. Phone and described views
+belong to U9. A frame belongs to U11. Neither is a step 8 dependency.
+
+1. The same plugin shows in React with Tamagui, in Vue with another
+   library and in an application that supplied no components.
 2. Text being typed, focus and selection survive an update from the plugin and an
    update of the plugin.
 3. A new composite kind appears in an application built before it existed.
@@ -715,7 +782,7 @@ their code.
    their elements.
 5. Ten plugins in one place, narrow screen, keyboard only, right-to-left.
 6. Questions work in React, Vue and a terminal from one state.
-7. One view from standard components works on web, desktop and phone, built in and described. A
+7. Later in U9, one view from standard components works on web, desktop and phone, built in and described. A
    view with HTML is skipped on a phone with a reason.
 8. A chain of three own components from three plugins and frameworks: use, update of the
    middle one, failure and removal.
@@ -731,8 +798,17 @@ their code.
     After a change of the application's button style the plugin's button follows.
 13. One source gives two files. The `web` file works in three web applications: another React version,
     Vue, and no implementation. Typing with a slow plugin, theme change, content inside a
-    component, `shared` and `own` styles are covered. The `shared` file gives the same content through
+    component, `shared` and `own` styles are covered. Later in U9, the `shared` file gives the same content through
     `host/describe` and on a phone, and is refused with an unfit React version.
 14. A view with a special component is skipped in an application that lacks it, before its code
     loads, and the next view appears.
 15. `instead` returns the default content after failure, disabling and removal.
+
+16. Cancel watch 1 with stop 1, repeat stop 1 and then open watch 2.
+    Exactly one watch remains and no connection error occurs.
+17. Reinstall with the same version while an old call, mount and file read
+    are pending. Old results cannot alter the new page or authorize a call.
+18. Submit after typing, type again before the acknowledgement, then receive
+    a stale echo and a reset. Preserve the newer edit in all three adapters.
+19. Revoke access during reconnect. A delayed value and a previously cached
+    result are both unavailable. An interrupted file transfer is discarded.
