@@ -114,7 +114,7 @@ const inspect = async (folder: string, execution: ProjectExecution): Promise<Che
   return { answer: answerOf([], noted), built: { manifest: complete, files: output.files } }
 }
 
-interface CheckRequest extends ProjectExecution { readonly folder: string; readonly against?: string }
+interface CheckRequest extends ProjectExecution { readonly folder: string; readonly against?: string | undefined }
 
 export async function inspectPlugin({ folder, trustProject, signal }: CheckRequest): Promise<Checked> {
   const execution = { trustProject, signal }

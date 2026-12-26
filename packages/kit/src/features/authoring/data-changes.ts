@@ -1,12 +1,12 @@
 import { compareSchemas, dataPlan, stateMapping } from "@extension-foundation/core"
-import type { DataProblem, Manifest, ManifestState, Problem } from "@extension-foundation/core"
+import type { Manifest, ManifestState, Problem } from "@extension-foundation/core"
 import { readArchive } from "../packing/index.ts"
 import { problem } from "./answer.ts"
 
 const guide = "https://github.com/agent-teams-ai/extension-foundation/blob/main/docs/architecture/changing-stored-data.md"
 const at = (state: string): string => `/state/${state}`
 
-const correction = (entry: DataProblem): Problem => {
+const correction = (entry: ReturnType<typeof dataPlan>["problems"][number]): Problem => {
   const location = at(entry.state)
   switch (entry.code) {
     case "value-changed": return problem("state-needs-step", location,
