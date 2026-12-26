@@ -4,8 +4,8 @@ import type { CapabilityInfo } from "../../src/index.ts"
 import { ann, code } from "./host-support.ts"
 import { bound, fixture, info, installed, only, opened, post } from "./permission-support.ts"
 
-const refusedOnceThenSession = async (capability: CapabilityInfo) => {
-  const given = fixture(bound, { capability })
+const refusedOnceThenSession = async (capability: CapabilityInfo, options: Parameters<typeof fixture>[1] = {}) => {
+  const given = fixture(bound, { ...options, capability })
   const { host, area } = await opened(given)
   await installed(area)
   assert.equal(await code(post(area)), "denied")
@@ -27,9 +27,29 @@ test("an optional field that is not known counts like a required one", async () 
   await refusedOnceThenSession({ ...info, input: { ...info.input, required: ["project"] } })
 })
 
+const closedInput = {
+  type: "object", properties: { project: { type: "string" } }, required: ["project"], additionalProperties: false,
+} as const
+
+test("an open, patterned or composed schema does not prove the final input before the call", async (t) => {
+  const { additionalProperties: _closed, ...open } = closedInput
+  const schemas: readonly { readonly name: string; readonly input: CapabilityInfo["input"] }[] = [
+    { name: "omitted additionalProperties", input: open },
+    { name: "open additionalProperties", input: { ...open, additionalProperties: true } },
+    { name: "schema additionalProperties", input: { ...open, additionalProperties: { type: "string" } } },
+    { name: "patternProperties", input: { ...closedInput, patternProperties: { "^text$": { type: "string" } } } },
+    { name: "anyOf", input: { ...closedInput, anyOf: [{ required: ["project"] }] } },
+    { name: "allOf", input: { ...closedInput, allOf: [{ required: ["project"] }] } },
+    { name: "oneOf", input: { ...closedInput, oneOf: [{ required: ["project"] }] } },
+    { name: "reference", input: { ...closedInput, $ref: "#/$defs/input", $defs: { input: closedInput } } },
+  ]
+  for (const { name, input } of schemas) {
+    await t.test(name, () => refusedOnceThenSession({ ...info, input }, { add: ({ projectId }) => ({ project: projectId }) }))
+  }
+})
+
 test("a check that knows the whole input may be answered once, and the real call takes that answer", async () => {
-  const input = { type: "object", properties: { project: { type: "string" } }, required: ["project"] } as const
-  const given = fixture(bound, { capability: { ...info, input }, add: ({ projectId }) => ({ project: projectId }) })
+  const given = fixture(bound, { capability: { ...info, input: closedInput }, add: ({ projectId }) => ({ project: projectId }) })
   const { host, area } = await opened(given)
   await installed(area)
   assert.equal(await code(post(area)), "denied")

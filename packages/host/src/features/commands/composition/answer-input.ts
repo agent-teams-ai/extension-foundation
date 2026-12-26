@@ -60,6 +60,7 @@ export function answerInput(...[question, answer, by, wider]: Parameters<AreaCom
     if (choice !== undefined) {
       return Object.freeze({ ...choice, id, revision, answer, by: actor })
     }
+    return
   } catch {
     // An unreadable record cannot supply an answer.
     return

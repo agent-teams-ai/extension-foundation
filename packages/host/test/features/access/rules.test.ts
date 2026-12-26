@@ -110,7 +110,7 @@ test("6: a one-time grant taken meanwhile counts as if it did not exist", async 
 
 test("6: a look ahead at an inner need takes no one-time grant", async () => {
   const once = grant({ id: "once", target: write, contribution: handling, lasts: "once", input: digest({ projectId: "p1" }) })
-  const input = { type: "object", properties: { projectId: { type: "string" } } } as const
+  const input = { type: "object", properties: { projectId: { type: "string" } }, additionalProperties: false } as const
   const whole = capabilities.map((entry) => (entry.id === write ? { ...entry, input } : entry))
   const found = await decisions({ capabilities: whole, grants: [grant({ target: creating }), once] }, chain, [
     request(creating, { root: "r1" }), request(creating, { root: "r2" }),

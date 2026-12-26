@@ -51,14 +51,19 @@ export function innerNeed(
 }
 
 /**
- * Whether the known fields are the whole input: the schema names its fields, allows no other ones explicitly and
- * every named field, also an optional one, is known. A wrong "no" costs a second question, never a wider consent.
+ * Only a plain, explicitly closed object proves the whole input before execution. More complex schemas wait for
+ * the actual call. Every named field, also an optional one, must be known; no extra field may be inferred away.
  */
 export function knowsAll(schema: JsonSchema | undefined, known: Fields): boolean {
   if (schema === undefined || !isFields(schema)) {
     return false
   }
-  const { properties, additionalProperties: others } = schema
-  return properties !== undefined && isFields(properties) && (others === undefined || others === false)
+  const plain = ["type", "properties", "required", "additionalProperties", "minProperties", "maxProperties",
+    "enum", "const", "title", "description", "default", "examples"]
+  const { properties } = schema
+  return schema.type === "object" && schema.additionalProperties === false
+    && Object.keys(schema).every((word) => plain.includes(word))
+    && properties !== undefined && isFields(properties)
     && Object.keys(properties).every((name) => Object.hasOwn(known, name))
+    && Object.keys(known).every((name) => Object.hasOwn(properties, name))
 }
