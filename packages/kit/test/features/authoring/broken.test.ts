@@ -77,6 +77,24 @@ broken("missing-contract", "missing-contract", async ({ folder, write }) => {
   await write("plugin.ts", `import { title } from "../shared.ts"\n${text.replace("title: \"Count up\"", "title")}`)
 })
 
+test("page-style", async () => {
+  const created = await plugin()
+  await created.write("page.tsx", `import "./page.css"\nexport default () => null\n`)
+  await created.write("page.css", "body { color: red }\n")
+  await created.write("css.d.ts", `declare module "*.css"\n`)
+  await created.write("contract.ts", `${await read(created.folder, "contract.ts")}
+import { definePoint, tab } from "@extension-foundation/core"
+export const tabs = definePoint("acme/sample/tabs", { kind: tab, input: Type.Object({}) })
+`)
+  const manifest = JSON.parse(await read(created.folder, "package.json")) as { devDependencies: Record<string, string> }
+  Object.assign(manifest.devDependencies, { react: "19.3.1", "react-dom": "19.3.1" })
+  await created.write("package.json", JSON.stringify(manifest))
+  const text = await read(created.folder, "plugin.ts")
+  await created.write("plugin.ts", `import { tabs } from "./contract.ts"
+${text.replace("contributes: [", `contributes: [\n    tabs.add("page", { title: "Page", view: () => import("./page.tsx") }),`)}`)
+  only(await checkPlugin(created), "page-style")
+})
+
 test("unknown-loader", async () => {
   const created = await plugin()
   const text = await read(created.folder, "plugin.ts")

@@ -1837,6 +1837,7 @@ boundaries:
       boundaries:
         - package.extension.core
         - package.extension.kit.feature.packing
+        - package.extension.kit.feature.views
       packages:
         - "@extension-foundation/core"
         - esbuild

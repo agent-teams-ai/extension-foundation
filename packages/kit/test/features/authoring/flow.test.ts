@@ -1,7 +1,9 @@
 import assert from "node:assert/strict"
-import { mkdir, readFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import test from "node:test"
+import { readManifest } from "@extension-foundation/core"
+import { generateContract } from "../../../src/features/packing/index.ts"
 import { checkPlugin, checkWith, packPlugin } from "../../../src/features/authoring/index.ts"
 import { codes, openArchive, plugin, read } from "./support.ts"
 
@@ -56,3 +58,29 @@ test("more than a hundred problems are cut and marked incomplete", async () => {
   assert.equal(answer.problems.length, 100)
   assert.equal(answer.complete, false)
 })
+
+/** The contract package of the `projects` plugin of the chain, installed beside the other packages. */
+const projectsContract = async (folder: string): Promise<void> => {
+  const fixture = new URL("../../../../core/test/features/manifest/projects.manifest.json", import.meta.url)
+  const reading = readManifest(await readFile(fixture))
+  assert.ok(reading.ok)
+  const target = join(folder, "node_modules", "@acme", "projects-contract")
+  await mkdir(target, { recursive: true })
+  for (const [path, bytes] of generateContract(reading.manifest)) await writeFile(join(target, path), bytes)
+  const manifest = JSON.parse(await read(folder, "package.json")) as { devDependencies: Record<string, string> }
+  manifest.devDependencies["@acme/projects-contract"] = reading.manifest.version
+  await writeFile(join(folder, "package.json"), JSON.stringify(manifest))
+}
+
+for (const universal of [false, true]) {
+  test(`a plugin with a view on a place checks and packs (universal: ${universal})`, async () => {
+    const { folder } = await plugin({ universal, place: "@acme/projects-contract#projectTabs" })
+    await projectsContract(folder)
+    assert.deepEqual(await checkPlugin({ folder }), passed)
+    const out = join(folder, "..", "out")
+    const { file = "", ok } = await packPlugin({ folder, out })
+    assert.ok(ok)
+    const opened = await openArchive(file)
+    assert.deepEqual(opened.files, ["logic/main.js", "views/view.1.shared.js", "views/view.1.web.js"])
+  })
+}

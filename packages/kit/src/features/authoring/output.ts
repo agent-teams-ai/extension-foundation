@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { build } from "esbuild"
-import type { Manifest, Problem } from "@extension-foundation/core"
-import type { Source } from "./probe.ts"
+import type { BuiltView, Manifest, Problem } from "@extension-foundation/core"
+import { buildViews } from "../views/index.ts"
 import { problem } from "./answer.ts"
+import type { Source } from "./probe.ts"
 
 export interface Output {
+  /** The manifest with its files and with the built views. */
+  readonly manifest: Manifest
   readonly files: ReadonlyMap<string, Uint8Array>
-  readonly list: Manifest["files"]
   readonly problems: readonly Problem[]
 }
 
@@ -22,22 +24,60 @@ const logicFile = async (folder: string, file: string): Promise<Uint8Array> => {
   return built.contents
 }
 
-const entryOf = (path: string, bytes: Uint8Array): Manifest["files"][number] =>
-  ({ path, size: bytes.length, digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`, purpose: "logic" })
+const purposeOf = (path: string): Manifest["files"][number]["purpose"] => {
+  if (path.startsWith("logic/")) return "logic"
+  return path.endsWith(".css") ? "style" : "view"
+}
 
-export async function buildOutput(folder: string, sources: readonly Source[]): Promise<Output> {
-  const files = new Map<string, Uint8Array>()
-  const problems: Problem[] = []
-  for (const { contribution, file, view } of sources) {
-    if (view !== undefined) throw new Error("views cannot be built yet")
+const entryOf = (path: string, bytes: Uint8Array): Manifest["files"][number] => ({
+  path, size: bytes.length, digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`, purpose: purposeOf(path),
+})
+
+const failureOf = (file: string, error: unknown): Problem => {
+  if (!(error instanceof Error)) throw error
+  return error.message.startsWith("page-style")
+    ? problem("page-style", file, error.message, "give the view its own styles, or style only its elements")
+    : problem("load-failed", file, error.message, "import only what a plugin may use")
+}
+
+interface Sources { readonly folder: string; readonly manifest: Manifest; readonly sources: readonly Source[] }
+
+interface Built {
+  readonly files: Map<string, Uint8Array>
+  /** By the full contribution ID and the position of the view. */
+  readonly views: Map<string, BuiltView>
+  readonly problems: Problem[]
+}
+
+const buildOne = async ({ folder, manifest }: Sources, { contribution, file, view }: Source, built: Built) => {
+  if (view === undefined) {
+    built.files.set(`logic/${contribution}.js`, await logicFile(folder, file))
+    return
+  }
+  const made = await buildViews(file, {
+    packageRoot: folder, pluginId: manifest.id, name: contribution, index: view.index, styles: view.styles,
+  })
+  for (const [path, bytes] of made.files) built.files.set(path, bytes)
+  built.views.set(`${manifest.id}/${contribution}#${view.index}`, made.view)
+}
+
+const withViews = (manifest: Manifest, views: ReadonlyMap<string, BuiltView>): Manifest["contributes"] =>
+  manifest.contributes.map((entry) => entry.views === undefined ? entry : {
+    ...entry,
+    views: entry.views.map((view, index) => ({ ...views.get(`${entry.id}#${index + 1}`) ?? view, styles: view.styles })),
+  })
+
+export async function buildOutput(input: Sources): Promise<Output> {
+  const built: Built = { files: new Map(), views: new Map(), problems: [] }
+  for (const source of input.sources) {
     try {
-      files.set(`logic/${contribution}.js`, await logicFile(folder, file))
+      await buildOne(input, source, built)
     } catch (error) {
-      if (!(error instanceof Error && "errors" in error)) throw error
-      problems.push(problem("load-failed", file, error.message, "import only what a plugin may use"))
+      built.problems.push(failureOf(source.file, error))
     }
   }
-  const list = [...files].map(([path, bytes]) => entryOf(path, bytes))
+  const files = [...built.files].map(([path, bytes]) => entryOf(path, bytes))
     .toSorted((left, right) => (left.path < right.path ? -1 : 1))
-  return { files, list, problems }
+  const manifest = { ...input.manifest, contributes: withViews(input.manifest, built.views), files }
+  return { manifest, files: built.files, problems: built.problems }
 }

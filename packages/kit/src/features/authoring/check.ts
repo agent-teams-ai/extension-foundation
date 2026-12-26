@@ -36,10 +36,12 @@ const inspect = async (folder: string, { limitMs }: Limits): Promise<Checked> =>
   const described = await describeInSandbox({ folder, project, limitMs })
   if ("problems" in described) return refused(described.problems, warnings)
   const { manifest, sources } = described.probed
-  const output = await buildOutput(folder, sources)
-  const complete: Manifest = { ...manifest, files: output.list }
+  const output = await buildOutput({ folder, manifest, sources })
+  const complete = output.manifest
   const read = readManifest(new TextEncoder().encode(manifestText(complete)))
-  const problems = [...output.problems, ...(read.ok ? [] : read.problems), ...await graphProblems(folder)]
+  // A file that was not built is missing from the manifest; its own problem says why.
+  const unreadable = read.ok || output.problems.length > 0 ? [] : read.problems
+  const problems = [...output.problems, ...unreadable, ...await graphProblems(folder)]
   const noted = [...warnings, ...await unusedNeeds({ folder, manifest: complete, sources, contracts: project.contracts })]
   if (problems.length > 0) return refused(problems, noted)
   return { answer: answerOf([], noted), built: { manifest: complete, files: output.files } }

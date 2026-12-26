@@ -22,9 +22,12 @@ const exists = (path: string): Promise<boolean> => stat(path).then(() => true, (
 const loaders = (folder: string): BuildPlugin => ({
   name: "kit-loaders",
   setup: (builder) => {
-    builder.onResolve({ filter: /^\./ }, ({ kind, importer, path }) => {
+    builder.onResolve({ filter: /^\./ }, async ({ kind, importer, path }) => {
       if (kind !== "dynamic-import" || importer.includes("node_modules")) return undefined
-      return { path: relative(folder, resolve(dirname(importer), path)).replaceAll("\\", "/"), namespace: "kit-load" }
+      // The file that the path means, also without an extension.
+      const found = await builder.resolve(path, { resolveDir: dirname(importer), kind: "import-statement" })
+      const file = found.errors.length === 0 ? found.path : resolve(dirname(importer), path)
+      return { path: relative(folder, file).replaceAll("\\", "/"), namespace: "kit-load" }
     })
     builder.onLoad({ filter: /.*/, namespace: "kit-load" }, ({ path }) =>
       ({ contents: `export default ${JSON.stringify({ kitLoad: path })}`, loader: "js" }))

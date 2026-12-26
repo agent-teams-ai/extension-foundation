@@ -43,7 +43,10 @@ const install = async (): Promise<string> => {
   assert.ok(archive !== undefined)
   await writeFile(join(root, "package.json"), JSON.stringify({
     name: "author", private: true, type: "module",
-    dependencies: { "@extension-foundation/core": `file:${join(tarballs, archive)}`, typebox: "1.4.12", typescript: "7.0.2" },
+    dependencies: {
+      "@extension-foundation/core": `file:${join(tarballs, archive)}`, typebox: "1.4.12", typescript: "7.0.2",
+      react: "19.3.1", "react-dom": "19.3.1", "@types/react": "19.3.4",
+    },
   }))
   await pnpm(["install", "--prefer-offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], root)
   return join(root, "node_modules")
@@ -84,9 +87,11 @@ export const writer = (folder: string): Plugin => ({
   },
 })
 
-export const plugin = async (options: { readonly universal?: boolean; readonly name?: string } = {}): Promise<Plugin> => {
+export const plugin = async (
+  options: { readonly universal?: boolean; readonly name?: string; readonly place?: string } = {},
+): Promise<Plugin> => {
   const folder = join(await temporary(), options.name ?? "plugin")
-  const created = await createPlugin({ folder, id: "acme/sample", universal: options.universal ?? false })
+  const created = await createPlugin({ folder, id: "acme/sample", universal: options.universal, place: options.place })
   assert.ok(created.ok, JSON.stringify(created))
   await link(folder)
   return writer(folder)
