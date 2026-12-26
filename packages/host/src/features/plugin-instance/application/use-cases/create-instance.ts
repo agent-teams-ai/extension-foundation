@@ -52,7 +52,7 @@ function toPlugin(failures: Port.Failures, error: unknown): CallError {
 }
 
 /** The answer of a port, as plugin code sees it. */
-async function answered<A>(call: Call, effect: Effect.Effect<A, Port.CallFailure>): Promise<A> {
+async function fromPort<A>(call: Call, effect: Effect.Effect<A, Port.CallFailure>): Promise<A> {
   const exit = await call.sources.run(effect, call.signal)
   if (Exit.isSuccess(exit)) {
     return structuredClone(exit.value)
@@ -72,7 +72,7 @@ async function callOut(call: Call, target: string, input: Json): Promise<Json> {
     throw new CallError("denied", "never", { reason: "not-bound", target })
   }
   const deeper = { ...cause, depth: cause.depth + 1 }
-  return await answered(call, sources.ports.call(call.caller, target, sent, deeper))
+  return await fromPort(call, sources.ports.call(call.caller, target, sent, deeper))
 }
 
 /** The first two segments of a state ID name the plugin that owns it. */
@@ -135,7 +135,7 @@ function contextPorts(call: Call): RunPorts {
         }
         // Another plugin's state: the Host decides whether this contribution may read it.
         requireLive(call)
-        return await answered(call, call.sources.ports.readForeign(call.caller, id, key, call.cause))
+        return await fromPort(call, call.sources.ports.readForeign(call.caller, id, key, call.cause))
       },
       write: async (id, key, value) => {
         await store(call, writable(call, id, key), structuredClone(value))

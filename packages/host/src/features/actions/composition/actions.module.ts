@@ -40,11 +40,12 @@ export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (depe
       items: (area, place) => structuredClone(sets.get(area)?.plan.places.get(place) ?? []),
       describe: (area, operation) => {
         const found = sets.get(area)?.operations.get(operation)
-        if (found === undefined) {
-          return undefined
-        }
-        const { declared: { input, output, long }, effect } = found
-        return structuredClone({ input, output, long: long === true, effect })
+        return found && structuredClone({
+          input: found.declared.input,
+          output: found.declared.output,
+          long: found.declared.long === true,
+          effect: found.effect,
+        })
       },
       emit: deliveries.emit,
     } satisfies Actions)

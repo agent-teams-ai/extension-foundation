@@ -37,12 +37,12 @@ const usesOf = (manifest: Manifest, entry: ManifestContribution): readonly NeedU
 }
 
 // A read target of its own: no code runs when it is read or emitted.
-const readTarget = (
-  id: string,
-  kind: "event" | "state",
-  plugin: string | undefined,
-  object: ManifestObject | undefined,
-): Target => ({
+const readTarget = ({ id, kind, plugin, object }: {
+  readonly id: string
+  readonly kind: "event" | "state"
+  readonly plugin?: string
+  readonly object?: ManifestObject
+}): Target => ({
   id,
   kind,
   ...(plugin === undefined ? {} : { plugin }),
@@ -90,11 +90,11 @@ export function accessFacts(sources: FactSources) {
   const targets: readonly Target[] = [
     ...[...plan.operations.values()].map((operation) => operationTarget(sources, operation, needsOf(operation))),
     ...manifests.flatMap((manifest) => [
-      ...manifest.opens.events.map((event) => readTarget(event.id, "event", manifest.id, event.object)),
+      ...manifest.opens.events.map((event) => readTarget({ ...event, kind: "event", plugin: manifest.id })),
       ...manifest.state.filter(({ allow }) => allow.includes("read"))
-        .map((state) => readTarget(state.id, "state", manifest.id, state.object)),
+        .map((state) => readTarget({ ...state, kind: "state", plugin: manifest.id })),
     ]),
-    ...sources.applicationEvents.map((id) => readTarget(id, "event", undefined, undefined)),
+    ...sources.applicationEvents.map((id) => readTarget({ id, kind: "event" })),
   ]
   return { targets, contributions }
 }
