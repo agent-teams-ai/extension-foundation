@@ -93,12 +93,16 @@ test("what answers a read-only operation, of this plugin or an active one, stays
     assert.deepEqual(check(answering({ id: "host/notify" })), [["read-only", "a/b/main", "host/notify"]])
     assert.deepEqual(check(answering({ id: read.id })), [])
   }
-  // The handler of an operation with its own `uses` gets those, not the ones it writes itself.
+  // A foreign handler gets its own `uses`, also when the operation declares some.
   const fixed = manifest("c/d", { opens: { operations: [operation("c/d/look", { readOnly: true, uses: [{ id: read.id }] })] } })
-  assert.deepEqual(check({ contributes: [contribution("a/b/main", look.id, [send], "handle")] }, [fixed]), [])
-  // A `replace` with a view stands for an item.
+  assert.deepEqual(check({ contributes: [contribution("a/b/main", look.id, [send], "handle")] }, [fixed]), [["read-only", "a/b/main", issues.id]])
+  // The handler of an own operation that declares `uses` gets those.
+  const own = operation("a/b/look", { readOnly: true, uses: [{ id: read.id }] })
+  assert.deepEqual(check({ opens: { operations: [own] }, contributes: [contribution("a/b/main", own.id, [send], "handle")] }), [])
+  // A `replace` of a known operation is its replacement, with a view or without.
   const view = { web: "w.js", styles: "shared" as const, html: false }
-  assert.deepEqual(check({ contributes: [{ ...contribution("a/b/main", look.id, [send], "replace"), views: [view] }] }), [])
+  const withView = { contributes: [{ ...contribution("a/b/main", look.id, [send], "replace"), views: [view] }] }
+  assert.deepEqual(check(withView), [["read-only", "a/b/main", issues.id]])
   // An inner read-only operation counts with what its known handler needs.
   const sending = manifest("c/d", {
     opens: { operations: [look] }, contributes: [contribution("c/d/main", look.id, [send], "handle")],
@@ -123,5 +127,24 @@ test("a replace of an operation nobody offers yet asks for the object; one with 
   const replacing = { ...contribution("a/b/main", "c/d/save", [{ id: issues.id }], "replace") }
   const of = (entry: typeof replacing) => found(names.check(manifest("a/b", { contributes: [entry] }), []))
   assert.deepEqual(of(replacing), [["need-without-object", "a/b/main", issues.id]])
+  // Nobody offers the target: a view says that it is an item.
   assert.deepEqual(of({ ...replacing, views: [{ web: "w.js", styles: "shared", html: false }] }), [])
+})
+
+test("a group is judged by its parts", async () => {
+  const limited = capability("app/a.get", {
+    only: { schema: { type: "object", required: ["to"], properties: { to: { type: "array" } } }, required: true },
+  })
+  const group = capability("app/all.read", { parts: [limited.id, issues.id] })
+  const names = await namesOf([group, limited, issues])
+  const view = (use: NeedUse) => found(names.check(viewing(use), []))
+  assert.deepEqual(view({ id: group.id }), [["open-capability", "a/b/page", group.id]])
+  assert.deepEqual(view({ id: group.id, only: { to: 1 } }), [["bad-limit", "a/b/page", group.id]])
+  const bound = (on: NeedUse["on"]) => found(names.check(answering([{ id: group.id, only: { to: [] }, ...(on === undefined ? {} : { on }) }]), []))
+  assert.deepEqual(bound({ project: "projectId" }), [])
+  assert.deepEqual(bound({ other: "projectId" }), [["bad-on", "a/b/open", group.id]])
+  const inner = (readOnly: boolean) => operation("a/b/look", { uses: [{ id: group.id, only: { to: [] } }], ...(readOnly ? { readOnly: true as const } : {}) })
+  const check = (readOnly: boolean) => found(names.check(manifest("a/b", { opens: { operations: [inner(readOnly)] } }), []))
+  assert.deepEqual(check(false), [["need-without-object", "a/b/look", group.id]])
+  assert.deepEqual(check(true), [["need-without-object", "a/b/look", group.id], ["read-only", "a/b/look", group.id]])
 })

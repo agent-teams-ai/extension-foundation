@@ -7,5 +7,6 @@ export interface NeedProblem {
 }
 export interface Names {
   readonly current: (manifests: readonly Manifest[]) => { readonly manifests: readonly Manifest[]; readonly rename: (id: string) => string }
+  /** `manifest` and `active`: all with current names. */
   readonly check: (manifest: Manifest, active: readonly Manifest[]) => readonly NeedProblem[]
 }

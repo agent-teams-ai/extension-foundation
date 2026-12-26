@@ -5,6 +5,9 @@ import type {
 import { Compile } from "typebox/compile"
 import { onePerPlugin, renamesOf } from "./current-names.ts"
 
+/** `parts`: a group. */
+type Capability = DescribedCapability & { readonly parts?: readonly string[] }
+
 export interface Problem {
   readonly code: "need-without-object" | "open-capability" | "bad-limit" | "bad-on" | "read-only" | "name-taken"
   readonly at: string
@@ -13,9 +16,11 @@ export interface Problem {
 
 /** What somebody offers under an ID. A target that is not here is left to the preview. */
 interface Target {
+  /** The capabilities that a group stands for. */
+  readonly parts?: readonly string[]
   readonly object?: readonly string[]
   readonly only?: DescribedCapability["only"]
-  readonly capability?: DescribedCapability
+  readonly capability?: Capability
   readonly operation?: ManifestOperation
 }
 
@@ -36,7 +41,7 @@ interface Known {
   readonly settings: ReadonlyMap<string, ManifestSetting>
 }
 
-const targetsOf = (capabilities: readonly DescribedCapability[], manifests: readonly Manifest[]): ReadonlyMap<string, Target> => {
+const targetsOf = (capabilities: readonly Capability[], manifests: readonly Manifest[]): ReadonlyMap<string, Target> => {
   const plain = manifests.flatMap(({ opens, state }) => [...opens.places, ...opens.items, ...opens.events, ...state])
   const operations = manifests.flatMap(({ opens }) => opens.operations)
   return new Map<string, Target>([
@@ -46,20 +51,21 @@ const targetsOf = (capabilities: readonly DescribedCapability[], manifests: read
       return [id, { operation, ...(typeof object === "object" ? { object } : {}) }]
     }),
     ...capabilities.map((capability): [string, Target] => {
-      const { id, object, only } = capability
-      return [id, { capability, ...(object === undefined ? {} : { object: object.id }), ...(only === undefined ? {} : { only }) }]
+      const { id, object, only, parts } = capability
+      return [id, { capability, ...(parts === undefined ? {} : { parts }), ...(object === undefined ? {} : { object: object.id }), ...(only === undefined ? {} : { only }) }]
     }),
   ])
 }
 
-/** A `replace` with views stands for an item, one without for an operation, whether the target is known or not. */
-const replacesOperation = ({ action, views = [] }: ManifestContribution): boolean => action === "replace" && views.length === 0
+/** A `replace` of a known operation runs as its replacement; of an unknown target, one with views stands for an item. */
+const replacesOperation = ({ action, views = [] }: ManifestContribution, offered: Target | undefined): boolean =>
+  action === "replace" && (offered === undefined ? views.length === 0 : offered.operation !== undefined)
 
 const writtenBy = (contribution: ManifestContribution, targets: Known["targets"]): readonly Written[] => {
   const { id, action, target, uses } = contribution
   const offered = targets.get(target)
-  const answers = action === "handle" || replacesOperation(contribution)
-  const none = action === "add" || action === "change" || (action === "replace" && !replacesOperation(contribution))
+  const answers = action === "handle" || replacesOperation(contribution, offered)
+  const none = action === "add" || action === "change" || (action === "replace" && !replacesOperation(contribution, offered))
     || (offered !== undefined && offered.operation === undefined)
   const input = offered?.operation?.input
   const outer = none ? { outer: null } : input === undefined ? {} : { outer: input }
@@ -76,14 +82,25 @@ const hasField = (schema: JsonSchema, field: string): boolean => {
   return typeof properties === "object" && properties !== null && Object.hasOwn(properties, field)
 }
 
-const badOn = ({ use, outer }: Written, target: Target, settings: Known["settings"]): boolean => {
+/** What is offered under an ID and, for a group, under each of its parts. */
+const membersOf = (id: string, targets: Known["targets"], visited: Set<string> = new Set()): readonly Target[] => {
+  const target = targets.get(id)
+  if (target === undefined || visited.has(id)) {
+    return []
+  }
+  visited.add(id)
+  return [target, ...(target.parts ?? []).flatMap((part) => membersOf(part, targets, visited))]
+}
+
+const badOn = ({ use, outer }: Written, members: readonly Target[], settings: Known["settings"]): boolean => {
   const { on } = use
   if (on === undefined || on === "every") {
     return false
   }
   const bindings = Object.entries(on)
-  const fields = new Set(target.object)
-  if (target.object === undefined || bindings.length !== fields.size || !bindings.every(([part]) => fields.has(part))) {
+  const objects = members.flatMap(({ object }) => object === undefined ? [] : [new Set(object)])
+  const fits = (fields: ReadonlySet<string>): boolean => bindings.length === fields.size && bindings.every(([part]) => fields.has(part))
+  if (objects.length === 0 || !objects.every(fits)) {
     return true
   }
   return bindings.some(([, value]) => {
@@ -119,43 +136,54 @@ const withDefaults = (value: Json, settings: Known["settings"]): Json | undefine
   return isList(value) ? entries.map(([, child]) => child as Json) : Object.fromEntries(entries) as Json
 }
 
-const badLimit = (only: Json, target: Target, settings: Known["settings"]): boolean => {
-  if (target.only === undefined) {
-    return true
-  }
+const badLimit = (only: Json, members: readonly Target[], settings: Known["settings"]): boolean => {
+  const limits = members.flatMap((member) => member.only === undefined ? [] : [member.only])
   const limit = withDefaults(only, settings)
-  return limit === undefined || !Compile(target.only.schema).Check(limit)
+  return limits.length === 0 || limit === undefined || !limits.every(({ schema }) => Compile(schema).Check(limit))
 }
 
 const codesOf = (need: Written, { targets, settings }: Known): readonly Problem["code"][] => {
   const { use, answers } = need
-  const target = targets.get(use.id)
-  if (target === undefined) {
+  const members = membersOf(use.id, targets)
+  if (members.length === 0) {
     return []
   }
   const { only } = use
   return [
-    ...(answers && target.object !== undefined && use.on === undefined ? ["need-without-object" as const] : []),
-    ...(badOn(need, target, settings) ? ["bad-on" as const] : []),
-    ...(target.only?.required === true && only === undefined ? ["open-capability" as const] : []),
-    ...(only !== undefined && badLimit(only, target, settings) ? ["bad-limit" as const] : []),
+    ...(answers && members.some(({ object }) => object !== undefined) && use.on === undefined ? ["need-without-object" as const] : []),
+    ...(badOn(need, members, settings) ? ["bad-on" as const] : []),
+    ...(members.some((member) => member.only?.required === true) && only === undefined ? ["open-capability" as const] : []),
+    ...(only !== undefined && badLimit(only, members, settings) ? ["bad-limit" as const] : []),
   ]
 }
 
 // An application need not list what the platform itself offers; only the effect is read here.
-const platform = new Map([describeCapability(notify, () => "")].map((capability) => [capability.id, capability]))
+const platform = new Map<string, Capability>([describeCapability(notify, () => "")].map((capability) => [capability.id, capability]))
+
+const samePlugin = (left: string, right: string): boolean =>
+  left.slice(0, left.lastIndexOf("/")) === right.slice(0, right.lastIndexOf("/"))
 
 /** Whether this contribution is code that runs for the operation: its `uses` are what the code really gets. */
-const answersFor = (contribution: ManifestContribution, { id, uses }: ManifestOperation): boolean =>
-  contribution.target === id
-  && (replacesOperation(contribution) || (contribution.action === "handle" && uses.length === 0))
+// Only a handler of an operation of its own plugin gets the `uses` of the operation instead of its own.
+const answersFor = (contribution: ManifestContribution, operation: ManifestOperation): boolean => {
+  const { id, action, target } = contribution
+  if (target !== operation.id) {
+    return false
+  }
+  return action === "replace" || (action === "handle" && !(operation.uses.length > 0 && samePlugin(id, operation.id)))
+}
 
 /** An operation without `readOnly` starts at `change`; one with it has what it raises and what runs for it needs. */
 const aboveRead = (id: string, known: Known, visited: Set<string>): boolean => {
   const target = known.targets.get(id)
   const capability = target === undefined ? platform.get(id) : target.capability
   if (capability !== undefined) {
-    return capability.effect !== "read"
+    const parts = capability.parts ?? []
+    if (capability.effect !== "read" || visited.has(id)) {
+      return capability.effect !== "read"
+    }
+    visited.add(id)
+    return parts.some((part) => aboveRead(part, known, visited))
   }
   const operation = target?.operation
   if (operation === undefined || visited.has(id)) {
@@ -189,7 +217,7 @@ const writes = (manifest: Manifest, known: Known): readonly Problem[] => {
 
 /** For a manifest and the other active ones, all with current names. */
 export function needProblems(
-  capabilities: readonly DescribedCapability[], manifest: Manifest, active: readonly Manifest[],
+  capabilities: readonly Capability[], manifest: Manifest, active: readonly Manifest[],
 ): readonly Problem[] {
   const manifests = onePerPlugin([...active, manifest])
   const known: Known = {
