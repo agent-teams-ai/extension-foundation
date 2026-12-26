@@ -1,1 +1,1 @@
-export type { GuardedStates } from "./contracts/guarded-states.ts"
+export type { ForeignState, GuardedStates } from "./contracts/guarded-states.ts"

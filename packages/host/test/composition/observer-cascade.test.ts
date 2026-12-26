@@ -30,6 +30,7 @@ import type { PluginPorts } from "../../src/features/plugin-instance/index.ts"
 import type { RunningPorts } from "../../src/features/running/composition/running.contracts.ts"
 import { runningModule } from "../../src/features/running/composition/running.module.ts"
 import type { Running } from "../../src/features/running/contracts/running.ts"
+import { standInHistoryModule, standInRightsModule } from "../../src/features/running/composition/temporary-stand-ins.module.ts"
 import { contribution, manifest, operation } from "../features/actions/manifests.ts"
 import { active, cause } from "../features/actions/support.ts"
 import { installation, key, ports } from "../features/running/support.ts"
@@ -125,7 +126,10 @@ const prepare = (diagnostics: string[], files: PluginFiles) => {
   )
   return effectFor<Ports>().prepare({
     profileId: "test/observer-cascade",
-    modules: [actionsGroup, callsGroup, runningModule, instancesGroup, ...fakes(diagnostics, files), root],
+    modules: [
+      actionsGroup, callsGroup, runningModule, standInHistoryModule, standInRightsModule, instancesGroup,
+      ...fakes(diagnostics, files), root,
+    ],
     inputs: {
       events: input<Ports>()(
         declareModule({

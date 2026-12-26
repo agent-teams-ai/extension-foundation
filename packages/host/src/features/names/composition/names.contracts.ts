@@ -1,0 +1,11 @@
+import { defineContract } from "@get-modular/assembly"
+import type { CapabilitiesOf } from "@get-modular/assembly"
+import { CapabilitiesContract } from "../../access/composition/access.contracts.ts"
+import type { Names } from "../contracts/names.ts"
+
+/** The slot of `names`. */
+export { CapabilitiesContract }
+
+export const NamesContract = defineContract<Names>()({ id: "extension-foundation/host/names", revision: 1 })
+
+export interface NamesPorts extends CapabilitiesOf<typeof NamesContract | typeof CapabilitiesContract> {}
