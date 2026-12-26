@@ -62,6 +62,7 @@ boundaries:
     entrypoints:
       - fixtures/notes/src/main.ts
       - fixtures/notes/src/app.ts
+      - fixtures/notes/src/db/kill.ts
       - fixtures/notes/src/db/notes.ts
       - fixtures/notes/src/db/orm.ts
       - fixtures/notes/src/db/plugin-files.ts
