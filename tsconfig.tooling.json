@@ -18,7 +18,6 @@
     "architecture/checks/**/*.mts",
     "architecture/tooling/npm-release/*.ts",
     "tests/*.ts",
-    "fixtures/plugins/build/build.ts",
     "packages/*/test/**/*.ts",
     "packages/node-artifact/qualification/**/*.ts",
     "packages/artifact-planner/tooling/build.ts"
