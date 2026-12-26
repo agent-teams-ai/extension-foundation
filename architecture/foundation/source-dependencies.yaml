@@ -1659,8 +1659,6 @@ boundaries:
         - package.extension.host
         - package.extension.host.feature.commands.test
         - package.extension.host.feature.access
-        - package.extension.host.feature.actions
-        - package.extension.host.feature.calls
         - package.extension.host.feature.diagnostics
         - package.extension.host.feature.relation-graph
         - package.extension.host.feature.commands
