@@ -56,12 +56,13 @@ const entryOf = async ({ folder, project }: Sandbox, marker: string): Promise<st
 export interface ProbeRun extends Imported {
   readonly folder: string
   readonly limitMs: number
-  readonly entry: (marker: string) => string | Promise<string>
+  /** `effects` is the module whose `effects` lists what the imported code tried to do. */
+  readonly entry: (marker: string, effects: string) => string | Promise<string>
 }
 
 const bundle = async ({ folder, entry }: ProbeRun, marker: string, out: string): Promise<void> => {
   await build({
-    stdin: { contents: await entry(marker), resolveDir: folder, loader: "ts", sourcefile: "kit-probe.ts" },
+    stdin: { contents: await entry(marker, sibling("guard")), resolveDir: folder, loader: "ts", sourcefile: "kit-probe.ts" },
     bundle: true, format: "esm", platform: "node", outfile: out, absWorkingDir: folder, logLevel: "silent",
     banner: { js: "import { createRequire } from \"node:module\"; const require = createRequire(import.meta.url);" },
     plugins: [loaders(folder)], inject: [sibling("guard")],

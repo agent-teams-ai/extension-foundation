@@ -104,7 +104,8 @@
       "features": [
         "authoring",
         "packing",
-        "views"
+        "views",
+        "contracts"
       ]
     }
   ],

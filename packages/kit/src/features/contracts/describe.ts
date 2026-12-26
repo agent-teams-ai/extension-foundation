@@ -65,10 +65,11 @@ const refused = (problems: readonly Problem[]): Read => ({ described: [], proble
 const readPackage = async (folder: string, name: string, { find, kind }: DescribeRequest): Promise<Read> => {
   const result = await runProbe({
     folder, limitMs, at: name, subject: `the package ${name}`, files: "it",
-    entry: (marker) => [
+    entry: (marker, guard) => [
+      `import { effects } from ${JSON.stringify(guard)}`,
       `import { report } from ${JSON.stringify(probe)}`,
       `import * as exports from ${JSON.stringify(name)}`,
-      `report({ exports, ...${JSON.stringify({ marker, find, kind })} })`,
+      `report({ exports, effects, ...${JSON.stringify({ marker, find, kind })} })`,
     ].join("\n"),
   })
   if ("problems" in result) return refused(result.problems)

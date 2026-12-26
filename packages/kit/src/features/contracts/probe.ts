@@ -4,12 +4,12 @@ import { defineCapability, describeCapability, describePlugin, isDescribed } fro
 import type { Described, DescribedCapability, JsonSchema, Manifest, Plugin, Problem } from "@extension-foundation/core"
 import { Type } from "typebox"
 import type { TSchema } from "typebox"
-import { effects } from "../authoring/guard.ts"
 import type { DescribedKind, Found, Report } from "./types.ts"
 
 export interface ProbeInput {
   readonly exports: Readonly<Record<string, unknown>>
   readonly marker: string
+  readonly effects: readonly string[]
   readonly find?: string | undefined
   readonly kind?: DescribedKind | undefined
 }
@@ -173,7 +173,7 @@ const reportOf = (input: ProbeInput): Report => {
     if (bytes > maximumBytes) break
     kept.push(cut)
   }
-  return { effects, problems: groups.flatMap((group) => group.problems), found: kept, cut: kept.length < wanted.length }
+  return { effects: input.effects, problems: groups.flatMap((group) => group.problems), found: kept, cut: kept.length < wanted.length }
 }
 
 export function report(input: ProbeInput): void {
