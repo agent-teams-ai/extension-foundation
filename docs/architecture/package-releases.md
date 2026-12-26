@@ -10,6 +10,8 @@ code_anchors:
   - enforcement: required
     pattern: architecture/tooling/npm-release/prepare.ts
   - enforcement: required
+    pattern: architecture/tooling/npm-release/release-manifest.ts
+  - enforcement: required
     pattern: architecture/foundation/public-api-compatibility.yaml
 ---
 
@@ -169,16 +171,16 @@ Refusal codes: <added, removed or renamed codes, or "unchanged">.
 | API compatibility | Foundation `package.public-api-compatibility`, [config](../../architecture/foundation/public-api-compatibility.yaml), baselines in `architecture/public-api/` |
 | Baseline and changelog edits outside a release | Refused by [release-owned-files.ts](../../architecture/checks/release-owned-files.ts) in pull-request CI |
 | Package identity (`0.x`, license, repository, engines, publishConfig) | [Topology check](../../architecture/checks/package-topology.mjs) |
-| Qualified archive bytes | Package conformance push run and [evidence policy](https://github.com/agent-teams-ai/extension-foundation/blob/566057324114690c8a66cc35eab2f258598445a6/architecture/package-evidence-policy.json) |
-| Selection of the admitted bytes | [prepare.ts](../../architecture/tooling/npm-release/prepare.ts) |
+| Packed archives and `release.json` | Job `pack` of Package conformance, [pack.ts](../../architecture/tooling/npm-release/pack.ts); the tests install these bytes |
+| Rebuild comparison and release decision | [prepare.ts](../../architecture/tooling/npm-release/prepare.ts) and [record.ts](../../architecture/tooling/npm-release/record.ts) |
+| Recorded bytes | GitHub Release `v<version>`, created by `npm release` before the first upload |
 | Registry writes, readback and `latest` | The organization's reviewed `npm-publish.yml`, called by [npm-release.yml](../../.github/workflows/npm-release.yml) |
 | Clean install from npm and consumer run | [verify-registry.ts](../../architecture/tooling/npm-release/verify-registry.ts) with [registry-consumer.ts](../../architecture/tooling/npm-release/registry-consumer.ts) |
 
 ## Operational implications
 
-Releases are paused until the checked-archive release flow of
-[ADR-0027](../decisions/0027-release-platform-packages-from-checked-archives.md) is
-merged; the runbook below describes the retired byte-pinning flow.
+All released packages share one version ([ADR-0027](../decisions/0027-release-platform-packages-from-checked-archives.md)),
+and the first common version is `0.3.0`.
 
 ### Release a new version
 
@@ -192,25 +194,25 @@ merged; the runbook below describes the retired byte-pinning flow.
    commits the result and pushes `changeset-release/<main commit>`. It never
    publishes. A maintainer can run the same command on a local branch instead.
 3. Fetch that branch and push it under your own name, for example
-   `git push origin FETCH_HEAD:refs/heads/release/<name>`. A push made by
-   Actions starts no workflows, and the repository does not let Actions open
-   pull requests. Your push starts `Package conformance`, which qualifies the
-   new archives; its `collect-evidence` job prints one
-   `EF_COLLECTED_CONFORMANCE_V1` line per package. Delete the generated branch
-   once yours exists, together with any older `changeset-release/*` branches.
-4. In a second commit, update [`package-evidence-policy.json`](https://github.com/agent-teams-ai/extension-foundation/blob/566057324114690c8a66cc35eab2f258598445a6/architecture/package-evidence-policy.json)
-   (workflow and conformance digests, archive name and SHA-256)
-   and each [admission record](https://github.com/agent-teams-ai/extension-foundation/tree/566057324114690c8a66cc35eab2f258598445a6/architecture/package-admissions) evidence reference and
-   source revision from those lines. Open the pull request; `package-admission`
-   verifies the evidence online. If `main` changes a qualification source
-   input before the merge, the evidence is stale: close the old pull request,
-   take the newer generated branch, push it under a new name and repeat steps 3
-   and 4.
-5. After review and merge, `npm release` starts when both `CI` and
-   `Package conformance` have succeeded for the main commit. It publishes absent
-   versions under a candidate tag, verifies the registry bytes and a clean
-   install, then promotes `latest`. A main commit that changed package bytes
-   without new versions is reported in the run summary and publishes nothing.
+   `git push origin FETCH_HEAD:refs/heads/release/<name>`, because a push made by
+   Actions starts no workflows. Open the pull request and merge it after review.
+   Delete the generated branch and any older `changeset-release/*` branches.
+4. `npm release` starts when both `CI` and `Package conformance` have succeeded
+   for the main commit. It rebuilds the packages on a clean machine, requires
+   the bytes to equal the tested archives, records them in the pre-release
+   `v<version>`, publishes them under a candidate tag, verifies the registry
+   bytes and a clean install, promotes `latest` and then removes the
+   pre-release mark. A main commit that changed package bytes without new
+   versions is reported in the run summary and publishes nothing.
+
+### Retry a release
+
+Start `npm release` again with a new manual run on the same `main` commit, never
+by rerunning jobs. It takes the archives from the GitHub Release, checks each
+against its `release.json`, builds only for comparison and publishes the missing
+packages. An asset of a release is never replaced. If `main` has moved, the
+recorded release of another commit ends with "nothing to release" only when
+every version is already published and `latest`; otherwise bump the version.
 
 ### First version of a new package
 
@@ -222,18 +224,16 @@ npm needs a package to exist before a Trusted Publisher can be configured.
    environment.
 2. Run `npm release` manually on `main`. Its prepare job uploads the
    `npm-release-<run>-<attempt>` artifact and stops at the bootstrap message.
-3. Download it and check the archives against the evidence policy of the same
-   `main` commit, not against the artifact's own manifest. In the artifact
-   directory, with `$EF` pointing at a checkout of that commit:
+3. Download it and check each archive against the `sha256` in its
+   `release.json`, which the job compared with the tested archives:
 
    ```sh
-   jq -r '.packages[] | "\(.artifactSha256 | ltrimstr("sha256:"))  \(.artifactName)"' \
-     "$EF/architecture/package-evidence-policy.json" | shasum -a 256 -c -
+   jq -r '.packages[] | "\(.sha256)  \(.file)"' release.json | shasum -a 256 -c -
    ```
 
 4. The owner publishes each new package once from that archive, with an
    interactive npm login, for example
-   `npm publish ./extension-foundation-catalog-0.1.0.tgz --access public --tag bootstrap --provenance=false --ignore-scripts`.
+   `npm publish ./extension-foundation-catalog-0.3.0.tgz --access public --tag bootstrap --provenance=false --ignore-scripts`.
    Publish `catalog` before `node-catalog`. npm may also point `latest` at the
    new version, so finish step 6 right away.
 5. For every package, configure the Trusted Publisher in its npm package settings:
@@ -246,22 +246,38 @@ npm expires a new Trusted Publisher configuration that has no successful
 publication within two days. If the next release comes later, recreate the
 configuration just before it.
 
+### After a half-finished publication
+
+The shared publisher refuses to upload packages listed in the earlier upload
+intent. Only the owner repairs this, never an agent and never our workflow:
+
+1. The failed run has ended and nothing is running.
+2. For each package in `absent` of the intent, `npm view <name>@<version>` says
+   it does not exist, checked again after 30 minutes. If it exists, do not
+   delete the intent: start the workflow again and it reconciles that package.
+3. Save `intent.json` and the two answers as a comment in the release pull
+   request.
+4. Delete this one `npm-upload-intent` artifact and start the workflow on the
+   same `main` commit.
+
+If `main` has moved, release the next version instead, but still remove the old
+intent by steps 1 to 4: an intent expires after 90 days and the publisher then
+refuses every publication until it is gone.
+
 ### Failure behavior
 
-- An archive whose bytes differ from the evidence policy stops the release
-  before any registry write. A version already on npm with other bytes is an
-  unreleased change: the automatic run publishes nothing and a manual run fails.
-- A full rerun can reconcile already published bytes, but a later attempt cannot
-  upload an absent version. Artifact names carry the run attempt, so "Re-run
-  failed jobs" cannot find the first attempt's files. After a pre-upload failure,
-  inspect the durable upload intents and registry state using the recovery guide.
-  Once no unresolved intent applies, a fresh manual dispatch can upload an absent
-  version. A fresh dispatch does not authorize replay of an uncertain upload.
-- A new attempt reconciles versions that already exist with identical bytes, but
-  it never uploads a version that is still absent after an uncertain upload; the
-  publisher keeps an upload intent and asks for operator reconciliation. Follow
-  "Qualification and recovery" in the organization's
-  [npm trusted publishing guide](https://github.com/agent-teams-ai/.github/blob/main/docs/npm-trusted-publishing.md).
+- A rebuild that differs from the tested archives, or a release asset that does
+  not match its `release.json`, stops the release before any registry write. A
+  version already on npm with other bytes is an unreleased change: the automatic
+  run publishes nothing and a manual run fails. One case differs: when the
+  GitHub Release of that version was recorded for another commit and every
+  version is already published and `latest`, any run, manual included, succeeds
+  with "nothing to release".
+- A package whose peer is an exact version, or whose `react` peer is not
+  `>=19.0.0 <20`, is packed and tested but never published: `npm release` fails
+  in its prepare step, before the GitHub Release and the upload.
+- A later attempt of the same run cannot upload an absent version. A fresh
+  dispatch does not authorize replay of an uncertain upload.
 - If `main` moves during a release, the publisher stops further registry writes.
   The next release covers the new commit.
 - For an automated release, a consumer failure stops promotion of its candidate
@@ -271,13 +287,13 @@ configuration just before it.
   passes, including a failed or uncertain upload or preparation, stop further
   release writes and inspect `npm dist-tag ls <package>` for every package in
   the release, including one whose upload outcome is uncertain; record missing
-  packages separately. If
-  `latest` points to a version in the unverified bootstrap set, remove that tag with
-  `npm dist-tag rm <package> latest`, then read the tags again to verify the
-  result. Coordinate other publishers before changing a tag; leave a confirmed
-  good `latest` untouched. Removing the tag does not remove the immutable
-  version or prevent explicit installation. Fix forward with a new version and
-  complete the registry consumer check before promoting it.
+  packages separately. If `latest` points to a version in the unverified
+  bootstrap set, remove that tag with `npm dist-tag rm <package> latest`, then
+  read the tags again to verify the result. Coordinate other publishers before
+  changing a tag; leave a confirmed good `latest` untouched. Removing the tag
+  does not remove the immutable version or prevent explicit installation. Fix
+  forward with a new version and complete the registry consumer check before
+  promoting it.
 - An uncertain bootstrap upload is not settled by a missing package or a
   timeout: registry publication can become visible later. Keep the attempt in
   operator reconciliation, do not replay it, and periodically recheck the exact
@@ -286,6 +302,25 @@ configuration just before it.
   Remove an unverified `latest` whenever it appears, as above. Until the outcome
   settles, a delayed tag can briefly expose the version to default installs;
   an absence observed once cannot rule that out.
+
+## Tooling adoption
+
+Foundation 4.4.0 offers more capabilities than this repository turns on. Each one
+that is not used has one reason:
+
+- Docs Protocol stays at `0.7.1` and `0.8.0`: the organization admits its
+  versions only through reviewed cohorts, and the newer ones are not admitted here.
+- `quality.suppression-governance`: adopted for `packages/*/src` and
+  `architecture`, without waivers. Tests and fixtures are outside on purpose,
+  because negative type probes need `@ts-expect-error`. A new package adds its
+  `src` folder to the governed roots.
+- `quality.source-coverage`: not adopted, lint does not cover all packages yet.
+- `repository.ci-workflow`: not adopted, the workflows carry release and
+  qualification jobs that the generated cadence does not own.
+- `quality.gate-runner`: not adopted, the `check` scripts in `package.json`
+  already order the gates.
+- `repository.security-baseline`: not adopted, it requires a dependency review
+  workflow and an SBOM workflow that this repository does not have.
 
 ## Related decisions
 
