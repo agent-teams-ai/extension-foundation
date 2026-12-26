@@ -1,0 +1,143 @@
+import assert from "node:assert/strict"
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
+import { createServer } from "node:http"
+import { join } from "node:path"
+import test, { after, before } from "node:test"
+import { fileURLToPath } from "node:url"
+import { checkPlugin, createPlugin, packPlugin } from "../../../src/features/authoring/index.ts"
+import { useContract } from "../../../src/features/contracts/index.ts"
+import { packArchive } from "../../../src/features/packing/index.ts"
+import { codes, plugin, temporary, writer } from "../authoring/support.ts"
+import { fixtureManifest, pnpm, run } from "./support.ts"
+
+const core = fileURLToPath(new URL("../../../../core/", import.meta.url))
+const PACKAGE = "@acme/projects-contract"
+
+let latest = "1.2.0"
+// A registry that knows one package.
+const registry = createServer((request, response) => {
+  const name = decodeURIComponent(request.url?.slice(1) ?? "")
+  const version = { name, version: latest, dist: { tarball: "http://127.0.0.1/none.tgz" } }
+  const known = name === PACKAGE
+  response.writeHead(known ? 200 : 404, { "content-type": "application/json" })
+  response.end(JSON.stringify(known ? { name, "dist-tags": { latest }, versions: { [latest]: version } } : { error: "Not found" }))
+})
+const saved = { registry: process.env["npm_config_registry"], cache: process.env["npm_config_cache"] }
+const restore = (name: string, value: string | undefined): void => {
+  if (value === undefined) delete process.env[name]
+  else process.env[name] = value
+}
+
+before(async () => {
+  await new Promise<void>((resolve) => registry.listen(0, "127.0.0.1", resolve))
+})
+after(() => { registry.close() })
+
+const withRegistry = async (body: () => Promise<void>): Promise<void> => {
+  const address = registry.address()
+  assert.ok(typeof address === "object" && address !== null)
+  process.env["npm_config_registry"] = `http://127.0.0.1:${address.port}/`
+  process.env["npm_config_cache"] = await temporary()
+  try {
+    await body()
+  } finally {
+    restore("npm_config_registry", saved.registry)
+    restore("npm_config_cache", saved.cache)
+  }
+}
+
+const manifestText = async (folder: string): Promise<string> => readFile(join(folder, "package.json"), "utf8")
+
+const bare = async (): Promise<string> => {
+  const folder = await temporary()
+  await writeFile(join(folder, "package.json"), `${JSON.stringify({ name: "p", version: "1.0.0", devDependencies: { zod: "1.0.0" } }, null, 4)}\n`)
+  return folder
+}
+
+test("use writes the dependency once, replaces another version and keeps order and indent", async () => {
+  const folder = await bare()
+  // The nearest lockfile decides the command, so the folder brings its own.
+  await writeFile(join(folder, "package-lock.json"), "{}")
+  await withRegistry(async () => {
+    latest = "1.2.0"
+    const first = await useContract({ folder, target: "acme/projects" })
+    assert.deepEqual(first, {
+      ok: true, complete: true, problems: [], warnings: [], name: PACKAGE, version: "1.2.0",
+      next: `npm install && extension-kit describe ${PACKAGE}`,
+    })
+    const written = await manifestText(folder)
+    assert.equal(written, `${JSON.stringify({ name: "p", version: "1.0.0", devDependencies: { zod: "1.0.0", [PACKAGE]: "1.2.0" } }, null, 4)}\n`)
+
+    assert.deepEqual(await useContract({ folder, target: "acme/projects" }), first)
+    assert.equal(await manifestText(folder), written)
+
+    await writeFile(join(folder, "pnpm-lock.yaml"), "")
+    const other = await useContract({ folder, target: "acme/projects@1.3.0" })
+    assert.deepEqual(other.replaced, { from: "1.2.0", to: "1.3.0" })
+    assert.equal(other.next, `pnpm install && extension-kit describe ${PACKAGE}`)
+
+    const unknown = await useContract({ folder, target: "acme/absent" })
+    assert.deepEqual(codes(unknown), ["unknown-package"], JSON.stringify(unknown))
+    assert.equal(unknown.problems[0]?.at, "@acme/absent-contract")
+  })
+})
+
+test("use refuses a damaged archive, a plugin that opens nothing and a bad argument", async () => {
+  const folder = await bare()
+  const before = await manifestText(folder)
+  const damaged = join(folder, "damaged.tgz")
+  await writeFile(damaged, "not an archive")
+  const projects = await fixtureManifest("projects")
+  const closed = join(folder, "closed.tgz")
+  await writeFile(closed, await packArchive({
+    manifest: {
+      ...projects, contributes: [], needs: [], state: [], files: [],
+      opens: { places: [], items: [], operations: [], events: [] },
+    },
+    files: new Map(),
+  }))
+  for (const [target, code] of [[damaged, "bad-archive"], [closed, "nothing-opened"], ["Acme", "bad-shape"],
+    [join(folder, "absent.tgz"), "bad-archive"], ["acme/projects@latest", "bad-shape"]] as const) {
+    const answer = await useContract({ folder, target })
+    assert.deepEqual(codes(answer), [code], JSON.stringify(answer))
+    assert.ok((answer.problems[0]?.fix.length ?? 0) > 0)
+  }
+  assert.equal(await manifestText(folder), before)
+  assert.deepEqual((await readdir(folder)).toSorted(), ["closed.tgz", "damaged.tgz", "package.json"])
+})
+
+test("a plugin extends the plugin of a local archive after npm install", async () => {
+  const produced = await plugin()
+  const out = join(produced.folder, "..", "out")
+  await mkdir(out)
+  const packed = await packPlugin({ folder: produced.folder, out })
+  assert.ok(packed.ok && packed.file !== undefined, JSON.stringify(packed))
+
+  const folder = join(await temporary(), "consumer")
+  assert.ok((await createPlugin({ folder, id: "bob/other" })).ok)
+  const tarballs = await temporary()
+  await pnpm(["pack", "--config.ignore-scripts=true", "--pack-destination", tarballs], core)
+  const [archive] = await readdir(tarballs)
+  assert.ok(archive !== undefined)
+  const data = JSON.parse(await manifestText(folder)) as { devDependencies: Record<string, string> }
+  data.devDependencies["@extension-foundation/core"] = `file:${join(tarballs, archive)}`
+  await writeFile(join(folder, "package.json"), JSON.stringify(data, null, 2))
+
+  const used = await useContract({ folder, target: packed.file })
+  assert.ok(used.ok, JSON.stringify(used))
+  assert.equal(used.file, join(folder, "contracts", "acme-sample-contract-1.0.0.tgz"))
+  assert.equal(used.version, "file:contracts/acme-sample-contract-1.0.0.tgz")
+  assert.deepEqual((await useContract({ folder, target: packed.file })).replaced, undefined)
+
+  const npm = process.platform === "win32"
+    ? join(process.execPath, "..", "node_modules", "npm", "bin", "npm-cli.js")
+    : join(process.execPath, "..", "..", "lib", "node_modules", "npm", "bin", "npm-cli.js")
+  await run([npm, "install", "--ignore-scripts", "--no-audit", "--no-fund"], folder)
+
+  const { write } = writer(folder)
+  const source = await readFile(join(folder, "plugin.ts"), "utf8")
+  await write("plugin.ts", `import { countUp as theirs } from "@acme/sample-contract"\n${source.replace(
+    "contributes: [", "contributes: [\n    commands.add(\"theirs\", { title: \"Theirs\", run: theirs }),")}`)
+  const checked = await checkPlugin({ folder })
+  assert.deepEqual(codes(checked), [], JSON.stringify(checked))
+})
