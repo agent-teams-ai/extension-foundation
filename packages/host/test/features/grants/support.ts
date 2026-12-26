@@ -1,0 +1,68 @@
+import { declareModule } from "@get-modular/assembly"
+import { required } from "@get-modular/core"
+import { effectFor, group, implement } from "@get-modular/effect"
+import { Context, Effect } from "effect"
+import { GrantsContract } from "../../../src/features/grants/composition/grants.contracts.ts"
+import { grantsGroup } from "../../../src/features/grants/composition/grants.group.ts"
+import type { GrantsPorts } from "../../../src/features/grants/composition/grants.module.ts"
+import type { Grant, Grants } from "../../../src/features/grants/contracts/grants.ts"
+import { PluginStorageContract } from "../../../src/features/installations/composition/installations.contracts.ts"
+import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
+
+export const storageDeclaration = declareModule({
+  moduleId: "extension-foundation/host/storage",
+  implementationId: "extension-foundation/host/storage/memory",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [PluginStorageContract.provide()],
+  slots: [],
+})
+
+const rootDeclaration = declareModule({
+  moduleId: "extension-foundation/host/test-root",
+  implementationId: "extension-foundation/host/test-root/default",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [],
+  slots: [GrantsContract.slot("grants", required())],
+})
+
+export const prepareFeature = (provider: Effect.Effect<PluginStorage, Error>) => {
+  const storage = implement<GrantsPorts>()(storageDeclaration, () =>
+    Effect.map(provider, (value) => ({ instance: value, capabilities: { [PluginStorageContract.id]: value } })),
+  )
+  const root = implement<GrantsPorts>()(rootDeclaration, (dependencies) =>
+    Effect.succeed({ instance: dependencies, capabilities: {} }),
+  )
+  return effectFor<GrantsPorts>().prepare({
+    profileId: "extension-foundation/host/grants/test",
+    modules: [storage, group("extension-foundation/host/test", [grantsGroup, root])],
+    roots: { feature: root },
+  })
+}
+
+export class Roots extends Context.Service<Roots, { readonly feature: { readonly grants: Grants } }>()("test/Roots") {}
+
+/** Runs the program over a new grants module on the given storage. */
+export const withGrants = async <A, E>(storage: PluginStorage, program: (grants: Grants) => Effect.Effect<A, E>): Promise<A> => {
+  const result = await prepareFeature(Effect.succeed(storage))
+  if (result.status !== "prepared") {
+    throw new Error(JSON.stringify(result))
+  }
+  return Effect.runPromise(
+    Effect.provide(Effect.flatMap(Roots, ({ feature }) => program(feature.grants)), result.prepared.layer(Roots)),
+  )
+}
+
+export const key = { area: "team", plugin: "acme/notes" }
+
+export const grant = (id: string, over: Partial<Grant> = {}): Grant => ({
+  id,
+  contribution: "acme/notes/sync",
+  target: "app/issues.create",
+  object: { type: "app/project", id: ["x"] },
+  for: "person:alice",
+  answer: "yes",
+  lasts: "always",
+  by: { kind: "person", id: "alice" },
+  at: 1,
+  ...over,
+})
