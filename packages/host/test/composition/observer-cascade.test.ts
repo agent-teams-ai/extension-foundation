@@ -202,7 +202,7 @@ async function cascade(long: boolean, starts: number) {
       }
       yield* host.running.start(installation("acme/app", "team"), app(long), given)
       yield* host.running.start(installation("x/o", "team"), observer, given)
-      yield* host.actions.refresh("team", active(app(long), observer), { revision: 1, picked: {}, order: {} })
+      yield* host.actions.refresh("team", active(app(long), observer), { revision: 1, picked: {}, order: {} }, new Set())
       const save = (root: string) =>
         host.calls.call({ area: "team", target: op, input: title, cause: cause({ activity: root, root }) })
       yield* save("first")

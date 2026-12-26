@@ -51,6 +51,10 @@ const schema = Type.Object(
 export const parseEventRecord = (value: Json): EventRecord | undefined =>
   Value.Check(schema, value) ? value : undefined
 
+/** Whether one of the ids belongs to an idle plugin: the listener, or the owner of the event or operation. */
+export const isHeld = (idle: ReadonlySet<string>, ...ids: readonly string[]): boolean =>
+  [...idle].some((plugin) => ids.some((id) => id.startsWith(`${plugin}/`)))
+
 // The key format of `installations`, whose domain other features may not import. Every part ends with "/"
 // and never contains one, so a prefix range holds exactly the records below the prefix.
 export const recordKey = (...parts: readonly string[]): string =>

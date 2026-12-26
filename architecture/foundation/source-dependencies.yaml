@@ -1728,6 +1728,8 @@ boundaries:
       - packages/host/src/features/commands/composition/commands.group.ts
       - packages/host/src/features/commands/composition/commands.module.ts
       - packages/host/src/features/commands/domain/select-active.ts
+      - packages/host/src/features/commands/application/use-cases/settle.ts
+      - packages/host/src/features/commands/application/records/area-state.ts
     allow:
       boundaries:
         - package.extension.host.feature.installations
@@ -1756,6 +1758,7 @@ boundaries:
       - packages/host/test/features/commands
     entrypoints:
       - packages/host/test/features/commands/plugin-ports.test.ts
+      - packages/host/test/features/commands/settle.test.ts
     allow:
       boundaries:
         - package.extension.host.feature.commands

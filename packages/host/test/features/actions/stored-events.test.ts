@@ -29,7 +29,7 @@ const publish = (actions: Actions, id: string, name: string = event, from: Cause
   actions.emit("team", { name, id, data: { n: 1 } }, from)
 
 const listen = (actions: Actions, ...names: readonly string[]) =>
-  actions.refresh("team", active(...names.map((name) => listener(name, event))), choices)
+  actions.refresh("team", active(...names.map((name) => listener(name, event))), choices, new Set())
 
 const events = (state: World) => state.store.records("events")
 const waitingOf = (state: World) => (events(state)[0]?.value as { waiting: Record<string, { tries: number }> }).waiting
@@ -148,7 +148,7 @@ test("an operation stays successful when its observation cannot be stored", asyn
   state.store.down = true
   const result = await withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* actions.refresh("team", active(app, observer), choices)
+      yield* actions.refresh("team", active(app, observer), choices, new Set())
       const output = yield* actions.run({ area: "team", target: op, input: { title: "a" }, cause: cause() })
       yield* settle(state)
       return output
@@ -233,7 +233,7 @@ test("the cascade of two plugins stops at 1,000 deliveries, also over a restart"
       Effect.gen(function* () {
         state.handlers.set("x/a/on0", answering(actions, "acme/app/b", limit))
         state.handlers.set("x/b/on0", answering(actions, "acme/app/a", limit))
-        yield* actions.refresh("team", active(listener("a", "acme/app/a"), listener("b", "acme/app/b")), choices)
+        yield* actions.refresh("team", active(listener("a", "acme/app/a"), listener("b", "acme/app/b")), choices, new Set())
         if (sent === 0) {
           yield* publish(actions, "first", "acme/app/a")
         }
@@ -297,7 +297,7 @@ test("two runs of one operation in one activity are observed twice", async () =>
   const observer = manifest("x/o", { contributes: [contribution("x/o/p", "observe", op)] })
   await withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* actions.refresh("team", active(app, observer), choices)
+      yield* actions.refresh("team", active(app, observer), choices, new Set())
       for (const title of ["a", "b"]) {
         yield* actions.run({ area: "team", target: op, input: { title }, cause: cause() })
       }
@@ -305,4 +305,58 @@ test("two runs of one operation in one activity are observed twice", async () =>
     }),
   )
   assert.equal(count(state, "x/o/p"), 2)
+})
+
+const loading = (state: World, run: (actions: Actions) => Effect.Effect<unknown, unknown>) =>
+  withActions(state, (actions) => Effect.orDie(Effect.andThen(run(actions), settle(state))))
+
+for (const [what, idle, installed] of [
+  ["the listener", "x/a", []],
+  ["the owner of the event", "acme/app", ["a"]],
+] as const) {
+  test(`a stored delivery is held while ${what} is idle`, async () => {
+    const state = eventsWorld(event)
+    state.handlers.set("x/a/on0", () => Effect.never)
+    await loading(state, (actions) => Effect.andThen(listen(actions, "a"), publish(actions, "1")))
+    const stored = JSON.stringify(events(state))
+    state.handlers.set("x/a/on0", () => Effect.void)
+    await loading(state, (actions) =>
+      Effect.gen(function* () {
+        const plan = active(...installed.map((name) => listener(name, event)))
+        yield* actions.refresh("team", plan, choices, new Set([idle]))
+        yield* after(state, 24 * 60 * 60 * 1_000)
+        assert.equal(count(state, "x/a/on0"), 1)
+        assert.equal(JSON.stringify(events(state)), stored)
+        yield* listen(actions, "a")
+      }),
+    )
+    assert.equal(count(state, "x/a/on0"), 2)
+    assert.deepEqual(events(state), [])
+  })
+}
+
+test("held deliveries do not fill the queue, and are dropped after 30 days", async () => {
+  const state = eventsWorld(event)
+  state.handlers.set("x/a/on0", () => Effect.never)
+  state.handlers.set("x/b/on0", () => Effect.void)
+  await loading(state, (actions) =>
+    Effect.andThen(
+      listen(actions, "a"),
+      Effect.forEach(Array.from({ length: 1_000 }, (_, index) => `${index}`), (id) => publish(actions, id)),
+    ),
+  )
+  await loading(state, (actions) =>
+    Effect.gen(function* () {
+      const without = () => actions.refresh("team", active(listener("b", event)), choices, new Set(["x/a"]))
+      yield* without()
+      yield* publish(actions, "new", event, cause({ root: "another" }))
+      yield* settle(state)
+      assert.equal(count(state, "x/b/on0"), 1)
+      assert.equal(events(state).length, 1_000)
+      yield* TestClock.adjust(30 * 24 * 60 * 60 * 1_000 + 1)
+      yield* without()
+    }),
+  )
+  assert.equal(state.diagnostics.filter(({ code }) => code === "event-dropped").length, 1_000)
+  assert.deepEqual(events(state), [])
 })

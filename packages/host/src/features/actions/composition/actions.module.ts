@@ -31,10 +31,10 @@ export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (depe
     const deliveries = makeDeliveries({ ...neighbours, ...stored, applicationEvents, newActivity, lanes })
     const operations = { ...neighbours, deliveries }
     const actions: Actions = Object.freeze({
-      refresh: (area, active, choices) =>
+      refresh: (area, active, choices, idle) =>
         Effect.suspend(() => {
           const known = { sets, capabilities, applicationEvents: events.map(({ id }) => id) }
-          const installed = { manifests: active.map((p) => p.manifest), choices }
+          const installed = { manifests: active.map((p) => p.manifest), choices, idle }
           const { conflicts, facts } = refreshActions(known, area, installed)
           // Stored deliveries go on only with the new plan and its rights.
           return access.refresh(area, facts).pipe(Effect.andThen(deliveries.replanned(area)), Effect.as(conflicts))

@@ -24,7 +24,7 @@ const closedAfter = async (
     state,
     (actions) =>
       Effect.gen(function* () {
-        yield* actions.refresh("team", active(listener), choices)
+        yield* actions.refresh("team", active(listener), choices, new Set())
         for (const id of ["1", "2", "3"]) {
           yield* Effect.orDie(actions.emit("team", { name: event, id, data: {} }, cause()))
         }
@@ -51,7 +51,7 @@ test("a delivery is removed when the plan no longer counts on the listener", asy
     (state) => void state.stopped.add("x/a"),
     (actions) =>
       Effect.gen(function* () {
-        yield* actions.refresh("team", active(), choices)
+        yield* actions.refresh("team", active(), choices, new Set())
         for (let turn = 0; turn < 200; turn += 1) {
           yield* Effect.yieldNow
         }

@@ -1,6 +1,7 @@
-import { Effect } from "effect"
+import { Clock, Effect } from "effect"
 import type { Deferred, Scope, Semaphore } from "effect"
 import { LONGEST_DELAY, retryDelay } from "../../domain/retry-times.ts"
+import { isHeld } from "../../domain/event-record.ts"
 import type { EventRecord } from "../../domain/event-record.ts"
 import type { Neighbours } from "../operation/context.ts"
 import type { Matches } from "../operation/values.ts"
@@ -11,6 +12,7 @@ import type { Sets } from "../use-cases/refresh-actions.ts"
 export const WAITING_LIMIT = 1_000
 export const CASCADE_LIMIT = 1_000
 export const WORKERS = 4
+const HELD_MILLIS = 30 * 24 * 60 * 60 * 1_000
 
 /** One delivery of a stored event, by the key of its record. */
 export interface Delivery {
@@ -33,7 +35,7 @@ export interface EventEnv extends Neighbours {
   readonly scope: Scope.Scope
 }
 
-/** `sleeping` waits for its time, `parked` for the next plan: its plugin is stopped. */
+/** `sleeping` waits for its time; `parked`, for the next plan and not counted as waiting: held or stopped. */
 export interface Entry {
   tries: number
   next: number
@@ -59,7 +61,7 @@ export interface Area {
   readonly name: string
   readonly open: Map<string, Open>
   readonly lanes: Lanes
-  /** Deliveries of the area that are stored or reserved and not running. */
+  /** Deliveries of the area that are stored or reserved, and neither running nor parked. */
   waiting: number
   loaded: boolean
   wake: () => void
@@ -162,5 +164,35 @@ export const keep = (env: EventEnv, area: Area, open: Open): Effect.Effect<void>
     if (open.unsaved && !open.retrying) {
       open.retrying = true
       yield* Effect.forkIn(saveAgain(env, area, open), env.scope)
+    }
+  })
+
+/** Parks what an idle plugin holds back, lets the rest go on, and drops what was held for too long. */
+export const applyIdle = (env: EventEnv, counters: Roots, area: Area): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const idle = env.sets.get(area.name)?.idle ?? new Set<string>()
+    const now = yield* Clock.currentTimeMillis
+    for (const open of area.open.values()) {
+      let dropped = false
+      for (const [contribution, entry] of open.waiting) {
+        if (entry.phase !== "sleeping" && entry.phase !== "parked") {
+          continue
+        }
+        const held = isHeld(idle, open.name, contribution)
+        if (entry.phase === (held ? "sleeping" : "parked")) {
+          area.waiting += held ? -1 : 1
+          entry.phase = held ? "parked" : "sleeping"
+        }
+        if (held && now - open.record.at > HELD_MILLIS) {
+          open.waiting.delete(contribution)
+          counters.release(area.name, open.record.cause.root, 1)
+          const activity = env.newActivity()
+          yield* env.diagnostics.record(area.name, { code: "event-dropped", contribution, activity })
+          dropped = true
+        }
+      }
+      if (dropped) {
+        yield* keep(env, area, open)
+      }
     }
   })
