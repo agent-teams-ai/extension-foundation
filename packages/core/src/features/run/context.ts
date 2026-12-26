@@ -75,8 +75,22 @@ const unreadableSettings = (): object => new Proxy(Object.freeze({}), {
   },
 })
 
-export function createContext(options: { readonly uses: readonly NeedUse[]; readonly ports: RunPorts; readonly signal: Signal }): { readonly ctx: object; readonly close: () => void } {
-  const { uses, ports, signal } = options
+const frozen = (value: Json): Json => {
+  if (typeof value === "object" && value !== null) {
+    Object.values(value).forEach(frozen)
+    Object.freeze(value)
+  }
+  return value
+}
+
+export function createContext(options: {
+  readonly uses: readonly NeedUse[]
+  readonly ports: RunPorts
+  readonly signal: Signal
+  /** The values of the settings of the plugin; without them every field of `ctx.settings` refuses. */
+  readonly settings?: { readonly [name: string]: Json }
+}): { readonly ctx: object; readonly close: () => void } {
+  const { uses, ports, signal, settings } = options
   let closed = false
   const guard: Guard = (work) => closed ? refused() : whileLive(signal, work)
   const call = (id: string) => (input: Json) => guard(() => ports.call(id, input))
@@ -94,7 +108,7 @@ export function createContext(options: { readonly uses: readonly NeedUse[]; read
     },
     state: stateHandle(guard, ports),
     signal,
-    ...(ids.includes(settingsId) ? { settings: unreadableSettings() } : {}),
+    ...(ids.includes(settingsId) ? { settings: settings === undefined ? unreadableSettings() : frozen(structuredClone(settings)) } : {}),
   })
   return Object.freeze({
     ctx,

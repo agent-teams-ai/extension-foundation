@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import type { Static, TSchema, TUnsafe } from "typebox";
-import { described, frozenCopy, toUse, useOf, withOptions } from "./descriptors.ts";
+import { described, frozenCopy, markListed, toUse, useOf, withOptions } from "./descriptors.ts";
 import type { Link } from "./places.ts";
 import type { ReadableState } from "./state.ts";
 import type { Settings } from "./settings.ts";
@@ -54,10 +54,10 @@ export const defineCapability: <const Id extends `${string}/${string}.${string}`
   })
 }
 export type Listed<T> = { readonly complete: true; readonly items: readonly T[] } | { readonly complete: false; readonly visible: readonly T[] }
-export const listed: <T extends TSchema>(item: T) => TUnsafe<Listed<Static<T>>> = <T extends TSchema>(item: T) => Type.Unsafe<Listed<Static<T>>>(Type.Union([
+export const listed: <T extends TSchema>(item: T) => TUnsafe<Listed<Static<T>>> = <T extends TSchema>(item: T) => markListed(Type.Unsafe<Listed<Static<T>>>(Type.Union([
   Type.Object({ complete: Type.Literal(true), items: Type.Array(item) }),
   Type.Object({ complete: Type.Literal(false), visible: Type.Array(item) }),
-]))
+])))
 export type AnyCap = Ready<string, string, any, any>
 export type AnyOp = { readonly op: string; readonly in?: any; readonly out?: any }
 // a capability of the platform is called by its bare name: ctx.notify

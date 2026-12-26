@@ -10,7 +10,7 @@ import { byId, problem, sorted, sortProblems } from "./problems.ts"
 import type { ProblemCode } from "./problems.ts"
 import { requiresOf } from "./requires.ts"
 import type { Installed, Link } from "./requires.ts"
-import { fingerprint, forbiddenWords, jsonSchemaOf } from "./schemas.ts"
+import { contractOf, forbiddenWords, jsonSchemaOf } from "./schemas.ts"
 
 export interface BuiltFile { readonly path: string; readonly purpose: "logic" | "view" | "style" | "asset" }
 export interface BuiltView { readonly web: string; readonly shared?: string; readonly style?: string; readonly react?: string; readonly html: boolean }
@@ -173,13 +173,6 @@ const innerUses = (scope: Scope): readonly Use[] => listed(scope, "operation").f
     return { use, source }
   }))
 
-const contractOf = (scope: Scope, source: Described): string => {
-  const { kind, input, output, effect, key, value } = source as Needed
-  // A readable state is read like a capability that takes the key and gives the value.
-  const shape = kind === "state" ? { input: key ?? {}, output: value, effect: "read" as const } : { input, output }
-  return fingerprint(scope.input.sha256, effect === undefined ? shape : { ...shape, effect })
-}
-
 const needsOf = (scope: Scope, uses: readonly Use[]): readonly ManifestNeed[] => {
   const needed = uses.filter(({ source }) => source.kind !== "settings")
   return sorted(needed.map(({ use }) => use.id)).flatMap((id) => {
@@ -187,8 +180,8 @@ const needsOf = (scope: Scope, uses: readonly Use[]): readonly ManifestNeed[] =>
     const first = same.at(0)
     if (first === undefined) return []
     const optional = same.every(({ use }) => use.optional === true)
-    const contract = contractOf(scope, first.source)
-    if (same.some(({ source }) => contractOf(scope, source) !== contract)) {
+    const contract = contractOf(scope.input.sha256, first.source as Needed)
+    if (same.some(({ source }) => contractOf(scope.input.sha256, source as Needed) !== contract)) {
       scope.report("duplicate-id", id, `two needed contracts have the ID "${id}"`)
     }
     return [{ id, contract, ...(optional ? { optional: true as const } : {}) }]

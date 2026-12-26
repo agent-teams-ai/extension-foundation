@@ -19,6 +19,18 @@ export interface DescribedNeeds extends Described { readonly kind: "needs"; read
 // Two copies of the package in one process must recognize each other's objects.
 const mark = Symbol.for("extension-foundation.described")
 
+// A symbol: the manifest keeps the schema as JSON, which does not see the mark.
+const listedMark = Symbol.for("extension-foundation.listed")
+
+export function markListed<T extends object>(schema: T): T {
+  return Object.defineProperty(schema, listedMark, { value: true })
+}
+
+/** Whether a schema was made with `listed(...)`: a list of the same shape made by hand is not one. */
+export function isListed(schema: unknown): boolean {
+  return typeof schema === "object" && schema !== null && Object.getOwnPropertyDescriptor(schema, listedMark)?.value === true
+}
+
 export function described<T>(value: object): T {
   Object.defineProperty(value, mark, { value: true })
   return Object.freeze(value) as T

@@ -1,5 +1,6 @@
 import { canonicalJson, schemaWords } from "../manifest/index.ts"
 import type { EffectKind, Json, JsonSchema } from "../manifest/index.ts"
+import type { Needed } from "./definitions.ts"
 
 type Change = (schema: JsonSchema) => JsonSchema
 
@@ -67,4 +68,11 @@ export const fingerprint = (sha256: (text: string) => string, { input, output, e
     ...(effect === undefined ? {} : { effect }),
   }
   return `sha256:${sha256(canonicalJson(shape))}`
+}
+
+/** The fingerprint of what a need points to: equal in the manifest of a plugin and in a described capability. */
+export const contractOf = (sha256: (text: string) => string, { kind, input, output, effect, key, value }: Needed): string => {
+  // A readable state is read like a capability that takes the key and gives the value.
+  const shape = kind === "state" ? { input: key ?? {}, output: value, effect: "read" as const } : { input, output }
+  return fingerprint(sha256, effect === undefined ? shape : { ...shape, effect })
 }
