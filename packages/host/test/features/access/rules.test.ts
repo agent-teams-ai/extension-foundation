@@ -407,7 +407,7 @@ test("15: a sending wrapper of a read-only operation sends only with its own gra
   const requests = [
     request(reading), request(reading, { caller: wrapper, takesPart: true }), request(send, { caller: wrapper }),
   ]
-  const taking = [grant({ target: reading }), grant({ target: reading, contribution: wrapper })]
+  const taking = [grant({ target: reading }), grant({ target: reading, contribution: wrapper, takesPart: true })]
   const without = await decisions({ grants: taking }, given, requests)
   assert.deepEqual(without.answers, [true, true, "after-grant"])
   const granted = await decisions({ grants: [...taking, grant({ target: send, contribution: wrapper })] }, given, requests)
@@ -423,4 +423,20 @@ test("a no for everything takes back the pair consent of a yes", async () => {
   const no = grant({ target: list, answer: "no" })
   const taken = await decisions({ grants: [yes, row, no] }, user, [request(list, { input: {} })], flows)
   assert.deepEqual(taken.answers, ["after-grant"])
+})
+
+test("a consent to take part is no consent to call, and the other way round", async () => {
+  const taking = "acme/notes/both"
+  const given = facts({
+    targets: [operation(foreign)],
+    contributions: [contributionOf(taking, [uses(foreign)], { action: "observe", target: foreign })],
+  })
+  const requests = [request(foreign, { caller: taking }), request(foreign, { caller: taking, takesPart: true })]
+  const run = (grants: Grant[]) => decisions({ grants }, given, requests)
+  const call = (answer: Grant["answer"]) => grant({ target: foreign, contribution: taking, answer })
+  const part = (answer: Grant["answer"]) => grant({ target: foreign, contribution: taking, answer, takesPart: true })
+  assert.deepEqual((await run([call("yes")])).answers, [true, "after-grant"])
+  assert.deepEqual((await run([part("yes")])).answers, ["after-grant", true])
+  assert.deepEqual((await run([call("yes"), part("no")])).answers, [true, "never"])
+  assert.deepEqual((await run([part("yes"), call("no")])).answers, ["never", true])
 })

@@ -18,12 +18,16 @@ export interface Grant {
   readonly sends?: readonly string[]
   readonly input?: string
   readonly root?: string
+  /** Consent to take part in the target, not to call it. */
+  readonly takesPart?: true
 }
 
 /** What a grant has to fit: one use of one contribution, for one input of one root activity. */
 export interface Wanted {
   readonly contribution: string
   readonly target: string
+  /** Taking part in the target, not calling it. */
+  readonly takesPart: boolean
   readonly who: readonly string[]
   readonly digest: string
   readonly root: string
@@ -48,8 +52,9 @@ export function whoOf(subject: Subject): readonly string[] {
 /** Who is asked: the person, or whoever manages the installation. */
 export const askedFor = (subject: Subject): string => personOf(subject) ?? "managers"
 
+/** A grant to take part says nothing about calling, and the other way round: neither "yes" nor "no". */
 export const about = (grant: Grant, wanted: Wanted): boolean =>
-  grant.target === wanted.target && wanted.who.includes(grant.for)
+  grant.target === wanted.target && (grant.takesPart === true) === wanted.takesPart && wanted.who.includes(grant.for)
 
 function usable(grant: Grant, wanted: Wanted): boolean {
   if (grant.lasts === "session" || grant.lasts === "always") {

@@ -114,6 +114,7 @@ function verdictOf(run: Run, step: Step, on: { readonly unit: Target; readonly u
     wanted: {
       contribution: step.caller.contribution,
       target: unit.id,
+      takesPart: step.takesPart,
       who: whoOf(cause.subject),
       digest: ready.digest,
       root: cause.root,
