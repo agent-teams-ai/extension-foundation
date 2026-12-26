@@ -13,8 +13,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  pack:
+    name: pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - run: rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+      - run: pnpm --recursive --filter "./packages/**" build
+      - run: node architecture/tooling/npm-release/pack.ts "$RUNNER_TEMP/release-archives"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives
+          if-no-files-found: error
+          retention-days: 30
+
   package-conformance:
     name: package-conformance
+    needs: pack
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
@@ -68,6 +95,18 @@ jobs:
           printf 'EF_QUALIFICATION_BROWSER=%s\n' "$RUNNER_TEMP/ef-browser/chrome-linux64/chrome" >> "$GITHUB_ENV"
       - run: pnpm --recursive --filter "./packages/**" check && pnpm tooling:typecheck && pnpm qualification:check
       - run: mkdir -p "$EF_QUALIFICATION_ARTIFACT_DIR"
+      - name: Download the packed release archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives
+      - name: Install exactly these bytes in every packed qualification
+        shell: bash
+        run: |
+          printf 'EF_CORE_INPUT_ARCHIVE=%s/release-archives/%s\n' "$RUNNER_TEMP" "$EF_ARCHIVE_CORE" >> "$GITHUB_ENV"
+          printf 'EF_QUALIFICATION_INPUT_ARCHIVE=%s/release-archives/%s\n' "$RUNNER_TEMP" "$EF_ARCHIVE_NODE_ARTIFACT" >> "$GITHUB_ENV"
+          printf 'EF_CATALOG_INPUT_ARCHIVE_DIR=%s/release-archives\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'EF_PLANNER_INPUT_ARCHIVE=%s/release-archives/%s\n' "$RUNNER_TEMP" "$EF_ARCHIVE_ARTIFACT_PLANNER" >> "$GITHUB_ENV"
       - name: Qualify independently installed core consumers
         run: pnpm qualification:core-packed:check
       - name: Qualify independently installed catalog and strict TUF consumers on Node 26
@@ -140,6 +179,8 @@ jobs:
         env:
           EF_PROJECT_POSTGRES_BIN: /usr/lib/postgresql/19/bin
           EF_QUALIFICATION_ARTIFACT_DIR: ${{ runner.temp }}/ef-qualified-packages-node24
+          # This replay compares with the producer run, whose directory holds the same release bytes.
+          EF_CORE_INPUT_ARCHIVE: ""
           EF_QUALIFICATION_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/${{ env.EF_ARCHIVE_NODE_ARTIFACT }}
           EF_CATALOG_INPUT_ARCHIVE_DIR: ${{ runner.temp }}/ef-qualified-packages
           EF_PLANNER_INPUT_ARCHIVE: ${{ runner.temp }}/ef-qualified-packages/${{ env.EF_ARCHIVE_ARTIFACT_PLANNER }}

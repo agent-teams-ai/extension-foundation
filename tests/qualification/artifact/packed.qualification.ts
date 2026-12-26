@@ -249,8 +249,17 @@ test("packed Node artifact consumer verifies a real signed OCI closure before ty
     const desktop = await qualifyElectronHost(repository, temporary, directory, registry, tools, source);
     context.diagnostic(`Electron installed artifact consumer ${JSON.stringify(desktop)}`);
   }
-  const retainedCore = inputArchive === undefined ? undefined : join(dirname(inputArchive), qualifiedArchiveName("packages/core"));
-  const authorJourney = await qualifyIndependentAuthor(repository, temporary, registry, pnpm, archive, types.version, tools, retainedCore);
+  const releasedCore = env.EF_CORE_INPUT_ARCHIVE;
+  const releasedPlanner = env.EF_PLANNER_INPUT_ARCHIVE;
+  let released: { core: string; planner: string } | undefined;
+  if (releasedCore) {
+    assert.ok(isAbsolute(releasedCore) && releasedPlanner && isAbsolute(releasedPlanner), "Packed release archives need absolute paths");
+    released = { core: releasedCore, planner: releasedPlanner };
+  }
+  const retainedCore = released !== undefined || inputArchive === undefined ? undefined
+    : join(dirname(inputArchive), qualifiedArchiveName("packages/core"));
+  const authorJourney = await qualifyIndependentAuthor(repository, temporary, registry, pnpm, archive, types.version, tools,
+    retainedCore, released);
   context.diagnostic(`independent Configure + Add TEST author journey ${JSON.stringify(authorJourney)}`);
   await registry.close();
   closeRegistry = undefined;
