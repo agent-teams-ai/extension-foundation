@@ -134,9 +134,9 @@ export default definePlugin({
   ],
 })
 
-// title.ts: check
+// title.ts: check, sees the title that prefix.ts has changed
 export async function run(input: In<typeof createTask>): Promise<Verdict> {
-  return input.title.length > 3 ? true : { refuse: "The title is too short" }
+  return input.title.length <= 40 ? true : { refuse: "The title is too long" }
 }
 // prefix.ts: wrap
 export async function run(input: In<typeof createTask>, next: Next<typeof createTask>) {

@@ -25,7 +25,7 @@ interface Reply {
   readonly id: number | null;
   readonly ok: boolean;
   readonly result?: unknown;
-  readonly error?: { readonly code: string; readonly message: string };
+  readonly error?: { readonly code: string; readonly message: string; readonly detail?: unknown };
 }
 interface Request { readonly cmd: string; readonly args?: object }
 const request = (cmd: string, args: object = {}): Request => ({ cmd, args });
@@ -160,7 +160,7 @@ test("scenario 2: the install order changes nothing", waits, async () => {
 
 /** The state after scenario 3: all installed, one task before the choice and one after it. */
 function scenarioThree(data: string): readonly Reply[] {
-  return session(data, ...pluginIds.map(install), call("abc"), call("abcd"),
+  return session(data, ...pluginIds.map(install), call("a".repeat(40)), call("abcd"),
     items("acme/projects/tabs"), items("bob/history/entry-panels"),
     request("choose", { target: createTask, contribution: "carol/rules/local" }), call("abcd"),
     request("note.list"), request("close"));
@@ -181,7 +181,8 @@ async function lastTask(data: string): Promise<unknown> {
 test("scenario 3: the chain changes, checks, wraps, replaces and observes", waits, () => withData(async data => {
   const [refused, first, tabs, panels, chosen, local, notes] = scenarioThree(data).slice(pluginIds.length);
   assert.equal(refused?.error?.code, "failed");
-  assert.match(refused?.error?.message ?? "", /The title is too short/u);
+  assert.deepEqual(refused?.error?.detail,
+    { reason: "refused", refusals: [{ contribution: "carol/rules/title", text: "The title is too long" }] });
   const { title } = result<{ id: string; title: string }>(first);
   assert.equal(title, "[Team] abcd");
   assert.deepEqual(result<Item[]>(tabs).map(one => [one.id, one.fields.title]),
