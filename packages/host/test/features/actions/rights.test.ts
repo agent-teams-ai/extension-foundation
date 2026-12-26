@@ -1,0 +1,103 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { Effect } from "effect"
+import type { AccessRequest } from "../../../src/features/access/contracts/access.ts"
+import { answer, callNext, titled } from "./behaviors.ts"
+import { app, codes, plugin, refresh, request, runs, setup } from "./scene.ts"
+import { withActions } from "./support.ts"
+import type { Handler, World } from "./support.ts"
+
+const passing: Handler = (invocation) => callNext(invocation, { title: titled(invocation.input) })
+const changing: Handler = (invocation) => callNext(invocation, { title: "secret" })
+const manifests = [app(), plugin("a", "wrap"), plugin("b", "wrap")]
+
+const forbid = (state: World, ...targets: readonly string[]) => {
+  state.decide = ({ target, input }) => (targets.includes(target) && titled(input) === "secret" ? "denied" : "allowed")
+}
+
+const call = (state: World, installed = manifests) =>
+  withActions(state, (actions) =>
+    Effect.gen(function* () {
+      yield* refresh(actions, ...installed)
+      return yield* Effect.exit(actions.run(request()))
+    }),
+  )
+
+const output = (exit: Awaited<ReturnType<typeof call>>) => (exit._tag === "Success" ? exit.value : undefined)
+
+test("an inner wrapper without a grant for the changed input does not run", async () => {
+  const state = setup({ "x/a/p": changing, "x/b/p": passing })
+  forbid(state, "x/b/p")
+  assert.deepEqual(output(await call(state)), { title: "saved:secret" })
+  assert.deepEqual(runs(state, "x/b/p"), [])
+  assert.deepEqual(codes(state), ["participant-denied"])
+})
+
+for (const [who, denied, changer] of [
+  ["the wrapper that changes the input", "x/a/p", "x/a/p"],
+  ["a wrapper outside of it", "x/a/p", "x/b/p"],
+] as const) {
+  test(`${who} may not see the object: the change is dropped`, async () => {
+    const state = setup({ "x/a/p": passing, "x/b/p": passing, [changer]: changing })
+    forbid(state, denied)
+    assert.deepEqual(output(await call(state)), { title: "saved:a" })
+    assert.deepEqual(runs(state, "acme/app/h"), [`acme/app/h {"title":"a"}`])
+    assert.equal(codes(state)[0], "participant-denied")
+    assert.equal(state.diagnostics[0]?.contribution, denied)
+  })
+
+  test(`${who} may not see the object, strict: the operation does not start`, async () => {
+    const state = setup({ "x/a/p": passing, "x/b/p": passing, [changer]: changing })
+    forbid(state, denied)
+    const exit = await call(state, [app({ onWrapError: "stop" }), plugin("a", "wrap"), plugin("b", "wrap")])
+    assert.equal(exit._tag, "Failure")
+    assert.deepEqual(runs(state, "acme/app/h"), [])
+  })
+}
+
+test("every participant is asked as its plugin; a failing decision is a refusal", async () => {
+  const state = setup({ "x/a/p": passing, "x/c/p": answer(true) })
+  const asked: AccessRequest[] = []
+  state.decide = (decision) => {
+    asked.push(decision)
+    if (decision.target === "x/a/p") {
+      throw new Error("no access service")
+    }
+    return "allowed"
+  }
+  const installed = [app(), plugin("a", "wrap"), plugin("c", "check")]
+  assert.deepEqual(output(await call(state, installed)), { title: "saved:a" })
+  assert.deepEqual(asked.map(({ target, caller }) => `${target} ${caller}`).toSorted(), [
+    "acme/app/h acme/app",
+    "x/a/p x/a",
+    "x/c/p x/c",
+  ])
+  assert.deepEqual(runs(state, "x/a/p"), [])
+  assert.deepEqual(codes(state), ["participant-denied"])
+})
+
+test("a wrapper without any grant never runs", async () => {
+  const state = setup({ "x/a/p": changing })
+  state.decide = ({ target }) => (target === "x/a/p" ? "denied" : "allowed")
+  assert.deepEqual(output(await call(state, [app(), plugin("a", "wrap")])), { title: "saved:a" })
+  assert.deepEqual(runs(state, "x/a/p"), [])
+})
+
+test("a failing decision for the caller on the changed input denies, never to be retried", async () => {
+  const state = setup({ "x/a/p": changing })
+  state.decide = ({ target, input }) => {
+    if (target === "acme/app/save" && titled(input) === "secret") {
+      throw new Error("no access service")
+    }
+    return "allowed"
+  }
+  const error = await withActions(state, (actions) =>
+    Effect.gen(function* () {
+      yield* refresh(actions, app(), plugin("a", "wrap"))
+      return yield* Effect.flip(actions.run(request()))
+    }),
+  )
+  assert.equal(error.code, "denied")
+  assert.equal(error.retry, "never")
+  assert.deepEqual(runs(state, "acme/app/h"), [])
+})
