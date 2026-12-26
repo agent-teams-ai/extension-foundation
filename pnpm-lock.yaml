@@ -180,6 +180,9 @@ importers:
       '@extension-foundation/core':
         specifier: workspace:*
         version: link:packages/core
+      '@extension-foundation/kit':
+        specifier: workspace:*
+        version: link:packages/kit
       '@extension-foundation/node-artifact':
         specifier: workspace:*
         version: link:packages/node-artifact
@@ -276,6 +279,9 @@ importers:
       '@mikro-orm/sqlite':
         specifier: 'catalog:'
         version: 7.2.14(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9))
+      '@notes/app-contract':
+        specifier: workspace:*
+        version: link:../notes-contract
       typebox:
         specifier: 'catalog:'
         version: 1.4.12
@@ -286,6 +292,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
+
+  fixtures/notes-contract:
+    dependencies:
+      '@extension-foundation/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      typebox:
+        specifier: 'catalog:'
+        version: 1.4.12
 
   fixtures/pubgrub-wasm-spike:
     devDependencies:

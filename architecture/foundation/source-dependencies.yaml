@@ -16,6 +16,10 @@ packageRoots:
   - fixtures/packaged-browser
   - fixtures/independent-scale-host
   - fixtures/notes
+  - fixtures/notes-contract
+  - fixtures/plugins/acme-projects
+  - fixtures/plugins/bob-history
+  - fixtures/plugins/carol-rules
 rootPackage: true
 governedRoots:
   - fixtures/independent-scale-host
@@ -45,6 +49,11 @@ governedRoots:
   - packages/kit/test
   - fixtures/notes/src
   - fixtures/notes/e2e
+  - fixtures/notes-contract/src
+  - fixtures/plugins/acme-projects
+  - fixtures/plugins/bob-history
+  - fixtures/plugins/carol-rules
+  - fixtures/plugins/build
 boundaries:
   - id: repository.fixture-notes
     dependencyMode: development
@@ -52,6 +61,8 @@ boundaries:
       - fixtures/notes/src
     entrypoints:
       - fixtures/notes/src/main.ts
+      - fixtures/notes/src/app.ts
+      - fixtures/notes/src/db/notes.ts
       - fixtures/notes/src/db/orm.ts
       - fixtures/notes/src/db/plugin-files.ts
       - fixtures/notes/src/db/plugin-storage.ts
@@ -65,6 +76,7 @@ boundaries:
         - node:readline
         - node:url
       packages:
+        - "@notes/app-contract"
         - "@extension-foundation/core"
         - "@extension-foundation/host"
         - "@mikro-orm/core"
@@ -80,10 +92,12 @@ boundaries:
     allow:
       boundaries:
         - repository.fixture-notes
+        - repository.fixture-plugins-build
       builtins:
         - node:assert/strict
         - node:child_process
         - node:fs
+        - node:fs/promises
         - node:os
         - node:path
         - node:test
@@ -91,6 +105,84 @@ boundaries:
       packages:
         - "@extension-foundation/host"
       runtimeReferences: []
+  - id: repository.fixture-notes-contract
+    dependencyMode: development
+    roots:
+      - fixtures/notes-contract/src
+    entrypoints:
+      - fixtures/notes-contract/src/index.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/core"
+        - typebox
+      runtimeReferences: []
+  - id: repository.fixture-plugin.acme-projects
+    dependencyMode: development
+    roots:
+      - fixtures/plugins/acme-projects
+    entrypoints:
+      - fixtures/plugins/acme-projects/plugin.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/core"
+        - typebox
+        - "@notes/app-contract"
+      runtimeReferences: []
+  - id: repository.fixture-plugin.bob-history
+    dependencyMode: development
+    roots:
+      - fixtures/plugins/bob-history
+    entrypoints:
+      - fixtures/plugins/bob-history/plugin.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/core"
+        - typebox
+        - "@notes/app-contract"
+        - "@acme/projects-contract"
+      runtimeReferences: []
+  - id: repository.fixture-plugin.carol-rules
+    dependencyMode: development
+    roots:
+      - fixtures/plugins/carol-rules
+    entrypoints:
+      - fixtures/plugins/carol-rules/plugin.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/core"
+        - typebox
+        - "@notes/app-contract"
+        - "@acme/projects-contract"
+        - "@bob/history-contract"
+      runtimeReferences: []
+  - id: repository.fixture-plugins-build
+    dependencyMode: development
+    roots:
+      - fixtures/plugins/build
+    entrypoints:
+      - fixtures/plugins/build/build.ts
+    allow:
+      boundaries: []
+      builtins:
+        - node:crypto
+        - node:fs/promises
+        - node:path
+        - node:url
+      packages:
+        - "@extension-foundation/core"
+        - "@extension-foundation/kit"
+        - esbuild
+        - node-or-bun
+      runtimeReferences:
+        - dynamic
   - id: repository.architecture-checks
     dependencyMode: development
     roots:

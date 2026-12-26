@@ -1,0 +1,25 @@
+{
+  "name": "@notes/app-contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Definitions of the capabilities, objects and events of the Notes TEST application.",
+  "scripts": {
+    "build": "tsc --project tsconfig.json --pretty false",
+    "clean": "node -e \"const fs=require('node:fs'); for (const path of ['dist','.cache']) fs.rmSync(path, { recursive: true, force: true })\"",
+    "prepack": "pnpm run clean && pnpm run build"
+  },
+  "dependencies": {
+    "@extension-foundation/core": "workspace:*",
+    "typebox": "catalog:"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  }
+}
