@@ -5,7 +5,7 @@ import { packageDigest } from "@extension-foundation/core"
 import type { Manifest } from "@extension-foundation/core"
 import { packArchive, packContract } from "../packing/index.ts"
 import type { PackAnswer } from "./answer.ts"
-import { defaultLimits, inspectPlugin } from "./check.ts"
+import { inspectPlugin } from "./check.ts"
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
 
@@ -15,7 +15,7 @@ const opensSomething = ({ opens, state }: Manifest): boolean =>
 
 /** Checks first and writes nothing when there are problems. */
 export async function packPlugin({ folder, out }: { readonly folder: string; readonly out: string }): Promise<PackAnswer> {
-  const { answer, built } = await inspectPlugin(folder, defaultLimits)
+  const { answer, built } = await inspectPlugin(folder)
   if (built === undefined) return answer
   const { manifest, files } = built
   const target = resolve(out)

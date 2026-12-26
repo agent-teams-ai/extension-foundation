@@ -4,7 +4,9 @@ import { join } from "node:path"
 import test from "node:test"
 import { readManifest } from "@extension-foundation/core"
 import { generateContract } from "../../../src/features/packing/index.ts"
-import { checkPlugin, checkWith, packPlugin } from "../../../src/features/authoring/index.ts"
+import { checkPlugin, packPlugin } from "../../../src/features/authoring/index.ts"
+import { readProject } from "../../../src/features/authoring/project.ts"
+import { describeInSandbox } from "../../../src/features/authoring/sandbox.ts"
 import { codes, openArchive, plugin, read } from "./support.ts"
 
 const passed = { ok: true, complete: true, problems: [], warnings: [] }
@@ -44,10 +46,13 @@ test("pack writes nothing when there are problems", async () => {
 test("a plugin that never ends is stopped", async () => {
   const { folder, write } = await plugin()
   await write("state.ts", `${await read(folder, "state.ts")}while (Math.random() >= 0) {}\n`)
+  const project = await readProject(folder)
+  // Only the import gets the short limit: the compiler alone may need longer on a slow machine.
   const started = performance.now()
-  const answer = await checkWith({ folder }, { limitMs: 2_000 })
-  assert.deepEqual(codes(answer), ["load-failed"], JSON.stringify(answer))
-  assert.match(answer.problems[0]?.message ?? "", /2 seconds/u)
+  const result = await describeInSandbox({ folder, project, limitMs: 2_000 })
+  assert.ok("problems" in result, JSON.stringify(result))
+  assert.deepEqual(result.problems.map(({ code }) => code), ["load-failed"], JSON.stringify(result))
+  assert.match(result.problems[0]?.message ?? "", /2 seconds/u)
   assert.ok(performance.now() - started < 30_000)
 })
 
