@@ -62,6 +62,8 @@ export async function qualifyIndependentAuthor(
   repository: string, temporary: string, registry: Registry, pnpm: Pnpm,
   artifactArchive: string, typesVersion: string, tools: Pick<Awaited<ReturnType<typeof selectedTools>>, "oras" | "cosign">,
   retainedCore: string | undefined,
+  /** Packed release archives to install; no earlier producer fixtures are retained beside them. */
+  released?: { readonly core: string; readonly planner: string },
 ) {
   const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
   const artifactTools = { oras: tools.oras, cosign: tools.cosign };
@@ -72,7 +74,7 @@ export async function qualifyIndependentAuthor(
     return retained;
   };
   const fixtures = join(repository, "tests", "fixtures", "packaged-artifact");
-  let coreArchive = retainedCore;
+  let coreArchive = retainedCore ?? released?.core;
   if (coreArchive === undefined) {
     const destination = join(temporary, "review-core-archives");
     await mkdir(destination);
@@ -278,7 +280,8 @@ export async function qualifyIndependentAuthor(
   ], casesPerAuthor: 14, totalCases: 28, actualEvaluations: 2, actualEffects: 2, stagingEmpty: true });
   assert.deepEqual(await readdir(stagingRoot), []);
   let plannerArchive: string;
-  if (retainedCore === undefined) {
+  if (released !== undefined) plannerArchive = released.planner;
+  else if (retainedCore === undefined) {
     const archives = join(temporary, "project-planner-archives");
     await mkdir(archives);
     await pnpm(["--dir", "packages/artifact-planner", "pack", "--pack-destination", archives], repository);

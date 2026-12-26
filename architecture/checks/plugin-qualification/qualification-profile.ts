@@ -18,6 +18,28 @@ export function qualifiedPackageVersion(packageRoot: `packages/${string}`): stri
   return version;
 }
 
+export interface ReleasedPackage {
+  readonly packageId: string;
+  readonly packageRoot: `packages/${string}`;
+  readonly name: string;
+}
+
+function catalogJson(root: URL, path: string): unknown {
+  return JSON.parse(readFileSync(new URL(path, root), "utf8"));
+}
+
+/** The publish list: the entries of the policy catalog that are marked released. */
+export function releasedPackages(root: URL = new URL("../../../", import.meta.url)): readonly ReleasedPackage[] {
+  const policy = catalogJson(root, "architecture/package-policy-catalog.json") as { packages: Record<string, { released: boolean }> };
+  const catalog = catalogJson(root, "architecture/package-catalog.json") as
+    { packages: { id: string; path: `packages/${string}`; package_name: string }[] };
+  return Object.entries(policy.packages).filter(([, entry]) => entry.released).map(([id]) => {
+    const found = catalog.packages.find(entry => entry.id === id);
+    if (found === undefined) throw new Error(`${id} is released but is not in the package catalog`);
+    return { packageId: id, packageRoot: found.path, name: found.package_name };
+  });
+}
+
 export function qualifiedArchiveName(packageRoot: `packages/${string}`): string {
   return `extension-foundation-${packageRoot.slice("packages/".length)}-${qualifiedPackageVersion(packageRoot)}.tgz`;
 }
