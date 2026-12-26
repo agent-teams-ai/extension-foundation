@@ -70,3 +70,12 @@ test("a name that is not an export name is never written into code", () => {
   const places = value.opens.places.map((place) => ({ ...place, exportName: "x = 1; globalThis.evil()" }))
   assert.throws(() => generateContract({ ...value, opens: { ...value.opens, places } }), /export name/u)
 })
+
+test("a const or enum of objects and arrays is typed by its values, sorted", () => {
+  const input = { type: "object", properties: { mode: { const: { b: [1, "x"], a: null } }, pick: { enum: [[], {}] } } }
+  const value = manifest("one")
+  const events = [{ id: "acme/projects/moved", exportName: "moved", data: input }]
+  const types = text(generateContract({ ...value, opens: { ...value.opens, events } }), "index.d.ts")
+  assert.ok(types.includes(`"mode"?: { "a": null; "b": [1, "x"] }`), types)
+  assert.ok(types.includes(`"pick"?: ([]) | ({ [key: string]: never })`), types)
+})

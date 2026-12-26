@@ -312,7 +312,12 @@ test("one exact core archive supports independent strict installed consumers and
   await pnpm(["--dir", "packages/core", "build"], repository);
   const archives = join(temporary, "archives");
   await mkdir(archives);
-  await pnpm(["--dir", "packages/core", "pack", "--pack-destination", archives], repository);
+  const supplied = process.env["EF_CORE_INPUT_ARCHIVE"];
+  if (supplied === undefined) await pnpm(["--dir", "packages/core", "pack", "--pack-destination", archives], repository);
+  else {
+    assert.ok(isAbsolute(supplied), "The supplied core archive must have an absolute path");
+    await copyFile(supplied, join(archives, qualifiedArchiveName("packages/core")), constants.COPYFILE_EXCL);
+  }
   const names = (await readdir(archives)).filter(name => name.endsWith(".tgz"));
   assert.equal(names.length, 1);
   const archive = join(archives, names[0]!);

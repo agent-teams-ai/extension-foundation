@@ -190,7 +190,7 @@ the [process execution rule](https://github.com/agent-teams-ai/.github/blob/main
 for the supported contract and qualification.
 
 Engineering Foundation is an exact development dependency and must never enter
-production dependencies. The repository currently pins Foundation 4.0.3. The
+production dependencies. The repository currently pins Foundation 4.4.0. The
 supported tooling runtimes are Node 24.22.1 or newer within Node 24, and
 Node 26.12.1 or newer within Node 26, with Node 26.12.1 as the default. Run
 `pnpm tooling:qualified:check` before invoking installed Foundation commands.
