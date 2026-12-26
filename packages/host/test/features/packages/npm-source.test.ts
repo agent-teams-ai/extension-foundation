@@ -39,7 +39,7 @@ const registry = async (t: TestContext, options: Registry = {}): Promise<Package
   origin = await listen(t, (request, response) => {
     options.seen?.push(request.url ?? "")
     options.headers?.push(request.headers)
-    if (request.url === "/@acme/projects/1.2.0") {
+    if (["/@acme/projects/1.0.0", "/@acme/projects/1.2.0", "/@acme/other/1.0.0"].includes(request.url ?? "")) {
       const tarball = options.tarball?.(origin) ?? `${origin}/files/plugin.tgz`
       response.end(JSON.stringify({ dist: { tarball, integrity: options.integrity ?? integrity } }))
     } else if (request.url === "/files/plugin.tgz") {
@@ -54,14 +54,14 @@ const registry = async (t: TestContext, options: Registry = {}): Promise<Package
 
 // The built-in npm source cannot be replaced, so the stub registry is added under another name.
 const stubbed = (source: PackageSource): PackageSource => ({ ...source, name: "stub" })
-const reference = "stub:@acme/projects@1.2.0"
+const reference = "stub:@acme/projects@1.0.0"
 
 test("an exact version is downloaded and verified, without credentials", async (t) => {
   const seen: string[] = []
   const headers: IncomingMessage["headers"][] = []
   const source = stubbed(await registry(t, { seen, headers }))
   assert.equal(await outcome(reference, [source]), "opened")
-  assert.deepEqual(seen, ["/@acme/projects/1.2.0", "/files/plugin.tgz"])
+  assert.deepEqual(seen, ["/@acme/projects/1.0.0", "/files/plugin.tgz"])
   assert.equal(headers[0]?.accept, "application/json")
   assert.equal(headers.some((entry) => entry.authorization !== undefined || entry.cookie !== undefined), false)
 })
@@ -83,6 +83,12 @@ test("a missing package, a bad name, a wrong integrity and a foreign origin are 
   assert.equal(await outcome(reference, [none]), "digest-mismatch")
   const other = stubbed(await registry(t, { tarball: () => "http://example.invalid/plugin.tgz" }))
   assert.equal(await outcome(reference, [other]), "unknown-source")
+})
+
+test("a package of another name or version than the requested one is refused", async (t) => {
+  const source = stubbed(await registry(t))
+  assert.equal(await outcome("stub:@acme/other@1.0.0", [source]), "name-mismatch")
+  assert.equal(await outcome("stub:@acme/projects@1.2.0", [source]), "version-mismatch")
 })
 
 test("a redirect to another origin is refused and one to the same origin is followed", async (t) => {

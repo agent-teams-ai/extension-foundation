@@ -46,6 +46,11 @@ test("hostile paths and entry types are refused", async () => {
     assert.equal(await extra({ path, bytes: logic }), "bad-path", path)
   }
   assert.equal(await extra({ path: "package/A.js", bytes: logic }, { path: "package/a.js", bytes: logic }), "bad-path")
+  // A name cannot be a file and a folder of another file, whatever comes first.
+  for (const [first, second] of [["a", "a/b"], ["a/b", "a"], ["A", "a/b"], ["x/Y/z", "x/y"]]) {
+    const both = [first, second].map((name) => ({ path: `package/${name}`, bytes: logic }))
+    assert.equal(await extra(...both), "bad-path", `${first} and ${second}`)
+  }
   assert.equal(await extra({ path: "package/link", type: "SymbolicLink" }), "bad-archive")
   assert.equal(await extra({ path: "package/../up", type: "Directory" }), "bad-path")
 })
