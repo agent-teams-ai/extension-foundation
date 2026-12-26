@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto"
-import { mkdtemp, realpath, rm, stat } from "node:fs/promises"
+import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, extname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { build } from "esbuild"
-import type { Plugin as BuildPlugin } from "esbuild"
+import type { BuildOptions, Plugin as BuildPlugin } from "esbuild"
 import type { Problem } from "@extension-foundation/core"
 import { problem } from "./answer.ts"
 import type { PluginProject } from "./project.ts"
 import { runNode } from "./process.ts"
-import type { Probed } from "./probe.ts"
+import type { Probed, StepFinding, StepsOfState } from "./probe.ts"
 
 export interface Sandbox { readonly folder: string; readonly project: PluginProject; readonly limitMs: number }
 
@@ -52,14 +52,30 @@ const entryOf = async ({ folder, project }: Sandbox, marker: string): Promise<st
   ].join("\n")
 }
 
-const bundle = async (sandbox: Sandbox, marker: string, out: string): Promise<void> => {
-  const { folder } = sandbox
+/** One script that runs without `node_modules` and records what it is not allowed to do. */
+const bundle = async (folder: string, contents: string, out: string, options: BuildOptions = {}): Promise<void> => {
   await build({
-    stdin: { contents: await entryOf(sandbox, marker), resolveDir: folder, loader: "ts", sourcefile: "kit-probe.ts" },
+    ...options,
+    stdin: { contents, resolveDir: folder, loader: "ts", sourcefile: "kit-probe.ts" },
     bundle: true, format: "esm", platform: "node", outfile: out, absWorkingDir: folder, logLevel: "silent",
     banner: { js: "import { createRequire } from \"node:module\"; const require = createRequire(import.meta.url);" },
-    plugins: [loaders(folder)], inject: [sibling("guard")],
+    inject: [sibling("guard")],
   })
+}
+
+/** The script may read its own directory and what is named, and nothing else. */
+const execute = (directory: string, script: string, limitMs: number, readable: readonly string[] = []) => runNode({
+  args: ["--permission", ...[directory, ...readable].map((path) => `--allow-fs-read=${path}`), script],
+  cwd: directory, limitMs,
+})
+
+const inDirectory = async <T>(use: (directory: string) => Promise<T>): Promise<T> => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), "kit-check-")))
+  try {
+    return await use(directory)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 }
 
 const loadFailed = (message: string): Problem =>
@@ -84,9 +100,8 @@ const read = (stdout: string, marker: string): SandboxResult | undefined => {
 const run = async (sandbox: Sandbox, directory: string): Promise<SandboxResult> => {
   const marker = `kit-${randomUUID()}:`
   const script = join(directory, "probe.mjs")
-  await bundle(sandbox, marker, script)
-  const args = ["--permission", `--allow-fs-read=${directory}`, `--allow-fs-read=${sandbox.folder}`, script]
-  const result = await runNode({ args, cwd: directory, limitMs: sandbox.limitMs })
+  await bundle(sandbox.folder, await entryOf(sandbox, marker), script, { plugins: [loaders(sandbox.folder)] })
+  const result = await execute(directory, script, sandbox.limitMs, [sandbox.folder])
   if (result === undefined) {
     return { problems: [loadFailed(`importing the plugin did not end within ${sandbox.limitMs / 1000} seconds`)] }
   }
@@ -101,13 +116,62 @@ const run = async (sandbox: Sandbox, directory: string): Promise<SandboxResult> 
 
 /** Imports `plugin.ts`, `contract.ts` and `state.ts` in a process of their own and describes the plugin there. */
 export async function describeInSandbox(sandbox: Sandbox): Promise<SandboxResult> {
-  const directory = await realpath(await mkdtemp(join(tmpdir(), "kit-check-")))
   try {
-    return await run(sandbox, directory)
+    return await inDirectory((directory) => run(sandbox, directory))
   } catch (error) {
     if (error instanceof Error && "errors" in error) return { problems: [loadFailed(error.message)] }
     throw error
-  } finally {
-    await rm(directory, { recursive: true, force: true })
   }
 }
+
+export type StepsResult =
+  | { readonly findings: readonly StepFinding[] }
+  | { readonly problems: readonly Problem[] }
+
+export interface Stepped {
+  readonly states: readonly (Omit<StepsOfState, "steps"> & { readonly steps: readonly { readonly name: string; readonly file: string }[] })[]
+  readonly files: ReadonlyMap<string, Uint8Array>
+  readonly limitMs: number
+}
+
+/** A process without an answer ended in the step that it named last. */
+const unanswered = (stdout: string, marker: string, limitMs: number): StepsResult => {
+  const at = stdout.lastIndexOf(`${marker}at:`)
+  const message = `it did not answer within ${limitMs / 1000} seconds`
+  if (at < 0) return { problems: [loadFailed(`running the steps: ${message}`)] }
+  const last = JSON.parse(stdout.slice(at + marker.length + 3)) as Omit<StepFinding, "code" | "message">
+  return { findings: [{ ...last, code: "step-example", message }] }
+}
+
+/** The program that runs the steps: every built file is imported under its own literal path. */
+const stepsEntry = (states: Stepped["states"], marker: string): string => {
+  const step = ({ name, file }: Stepped["states"][number]["steps"][number]): string =>
+    `{ name: ${JSON.stringify(name)}, file: ${JSON.stringify(file)}, load: () => import(${JSON.stringify(`./${file}`)}) }`
+  const written = states.map(({ state, schema, steps }) =>
+    `{ state: ${JSON.stringify(state)}, schema: ${JSON.stringify(schema)}, steps: [${steps.map(step).join(", ")}] }`)
+  return [
+    `import { runSteps } from ${JSON.stringify(sibling("probe"))}`,
+    `await runSteps({ marker: ${JSON.stringify(marker)}, states: [${written.join(", ")}] })`,
+  ].join("\n")
+}
+
+const runBuilt = async ({ states, files, limitMs }: Stepped, directory: string): Promise<StepsResult> => {
+  await writeFile(join(directory, "package.json"), JSON.stringify({ type: "module" }))
+  for (const { file } of states.flatMap(({ steps }) => steps)) {
+    await mkdir(dirname(join(directory, file)), { recursive: true })
+    await writeFile(join(directory, file), files.get(file) ?? "")
+  }
+  const marker = `kit-${randomUUID()}:`
+  const script = join(directory, "steps.mjs")
+  await bundle(directory, stepsEntry(states, marker), script, { external: ["./steps/*"] })
+  const stdout = (await execute(directory, script, limitMs))?.stdout ?? ""
+  const answered = stdout.lastIndexOf(`\n${marker}{`)
+  if (answered < 0) return unanswered(stdout, marker, limitMs)
+  const { findings, effects } = JSON.parse(stdout.slice(answered + marker.length + 1)) as
+    { readonly findings: readonly StepFinding[]; readonly effects: readonly string[] }
+  return effects.length === 0 ? { findings } : { problems: [effectAtImport(`called ${[...new Set(effects)].join(", ")}`)] }
+}
+
+/** Runs the examples of the built steps in a process of their own. */
+export const runStepsInSandbox = (stepped: Stepped): Promise<StepsResult> =>
+  inDirectory((directory) => runBuilt(stepped, directory))

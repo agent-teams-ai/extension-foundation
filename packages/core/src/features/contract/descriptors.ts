@@ -3,7 +3,7 @@ import type { Logic } from "./plugin.ts";
 import type { Settings } from "./settings.ts";
 
 export type Load<T> = () => Promise<T>
-export interface Described { readonly kind: "capability" | "use" | "needs" | "object" | "place" | "item" | "operation" | "event" | "state" | "settings" | "setting" | "secret" | "logic" | "contribution" | "plugin" }
+export interface Described { readonly kind: "capability" | "use" | "needs" | "object" | "place" | "item" | "operation" | "event" | "state" | "settings" | "setting" | "secret" | "logic" | "contribution" | "plugin" | "step" }
 export interface DescribedView { readonly load: () => Promise<unknown>; readonly styles: "shared" | "own" | "frame" }
 export interface DescribedContribution extends Described {
   readonly kind: "contribution"; readonly action: ManifestAction; readonly target: string; readonly name: string

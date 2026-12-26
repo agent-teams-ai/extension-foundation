@@ -7,7 +7,7 @@ declare const TextEncoder: new () => { encode(text: string): Uint8Array }
 export const manifestLimits = Object.freeze({
   bytes: 256 * 1024, documentDepth: 32,
   schemaBytes: 32 * 1024, schemaDepth: 16, schemaNodes: 2000,
-  contributes: 500, opens: 500, needs: 200, state: 200, settings: 50, files: 2000,
+  contributes: 500, opens: 500, needs: 200, state: 200, steps: 100, settings: 50, files: 2000,
   renamedFrom: 8, id: 200, title: 200, why: 500,
   // What a refusal reports: the first problems are enough to act on.
   shapeProblems: 8, problems: 100,
@@ -86,6 +86,7 @@ const listCounts = (manifest: Manifest): Problem[] => [
   ...count("/contributes", manifest.contributes.length, manifestLimits.contributes),
   ...count("/needs", manifest.needs.length, manifestLimits.needs),
   ...count("/state", manifest.state.length, manifestLimits.state),
+  ...manifest.state.flatMap((state, index) => count(`/state/${index}/steps`, state.steps?.length ?? 0, manifestLimits.steps)),
   ...count("/settings", manifest.settings.length, manifestLimits.settings),
   ...count("/files", manifest.files.length, manifestLimits.files),
   ...count("/opens", openLists(manifest).reduce((total, list) => total + list.entries.length, 0), manifestLimits.opens),

@@ -1,5 +1,5 @@
 import { isDescribed } from "../contract/index.ts"
-import type { Described, OpAllow } from "../contract/index.ts"
+import type { Described, Load, OpAllow } from "../contract/index.ts"
 import { isExportName } from "../manifest/index.ts"
 import type { EffectKind, Json, ManifestObject, ManifestPlace, NeedUse } from "../manifest/index.ts"
 import type { ProblemCode } from "./problems.ts"
@@ -19,6 +19,7 @@ export interface StateDefinition extends Named {
   readonly kind: "state"; readonly key?: unknown; readonly value: unknown; readonly initial: Json
   readonly keep: "always" | "session"; readonly for: "person" | "object" | "everyone"
   readonly object?: ManifestObject; readonly allow: readonly "read"[]
+  readonly steps?: { readonly [name: string]: Load<unknown> }
 }
 export type Definition = PlaceDefinition | ItemDefinition | OperationDefinition | EventDefinition | StateDefinition
 /** What a need points to: a capability, an operation, a readable state or the settings of the plugin. */

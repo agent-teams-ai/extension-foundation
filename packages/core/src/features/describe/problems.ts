@@ -2,7 +2,7 @@ import type { Problem } from "../manifest/index.ts"
 
 export type ProblemCode =
   | "not-exported" | "duplicate-id" | "foreign-name" | "action-not-allowed" | "unknown-loader"
-  | "schema-not-allowed" | "need-without-object" | "open-capability" | "bad-export-name" | "duplicate-export"
+  | "schema-not-allowed" | "need-without-object" | "open-capability" | "bad-export-name" | "duplicate-export" | "step-not-allowed"
 
 const fixOf = (code: ProblemCode): string => {
   switch (code) {
@@ -16,6 +16,7 @@ const fixOf = (code: ProblemCode): string => {
     case "open-capability": return "limit the need with .with({ only })"
     case "bad-export-name": return "export it under a plain name: letters, digits and _, not a reserved word"
     case "duplicate-export": return "give the exports of contract.ts and state.ts different names"
+    case "step-not-allowed": return "remove steps: such a state starts from initial in every session"
   }
 }
 

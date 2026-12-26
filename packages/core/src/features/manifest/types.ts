@@ -69,6 +69,7 @@ export interface ManifestState extends Named {
   readonly key?: JsonSchema; readonly value: JsonSchema; readonly initial: Json
   readonly keep: "always" | "session"; readonly for: "person" | "object" | "everyone"
   readonly object?: ManifestObject; readonly allow: readonly "read"[]
+  readonly steps?: readonly { readonly name: string; readonly file: string; readonly oneWay?: true }[]   // in the order to run them; oneWay: there is no way back
 }
 export type ManifestSetting =
   | { readonly kind: "secret"; readonly name: string; readonly title: string; readonly sendTo: readonly (string | { readonly setting: string })[]; readonly for: "person" | "everyone" }

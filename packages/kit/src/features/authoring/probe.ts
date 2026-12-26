@@ -1,16 +1,21 @@
 import { createHash } from "node:crypto"
 import { stdout } from "node:process"
-import { describePlugin } from "@extension-foundation/core"
-import type { DescribeInput, Manifest, Plugin, Problem } from "@extension-foundation/core"
+import { canonicalJson, describePlugin, isDescribed } from "@extension-foundation/core"
+import type { DescribeInput, Json, JsonSchema, Manifest, Plugin, Problem, Step } from "@extension-foundation/core"
+import { Compile } from "typebox/compile"
 import { effects } from "./guard.ts"
 
-/** A file of the plugin that a contribution loads, as `plugin.ts` names it. */
-export interface Source {
-  readonly contribution: string
-  /** Relative to the plugin folder. */
-  readonly file: string
-  readonly view?: { readonly index: number; readonly styles: "shared" | "own" | "frame" }
-}
+/** A file of the plugin that a contribution or a step of a state loads, as the plugin names it. */
+export type Source =
+  | {
+    readonly kind: "contribution"
+    readonly contribution: string
+    /** Relative to the plugin folder. */
+    readonly file: string
+    readonly view?: { readonly index: number; readonly styles: "shared" | "own" | "frame" }
+  }
+  /** `state` is the last part of the state ID. */
+  | { readonly kind: "step"; readonly state: string; readonly step: string; readonly file: string }
 
 export type Probed =
   | { readonly ok: true; readonly manifest: Manifest; readonly sources: readonly Source[]; readonly effects: readonly string[] }
@@ -29,8 +34,23 @@ const fileNamed = async (load: Loader): Promise<string | undefined> => {
   return typeof mark === "string" ? mark : undefined
 }
 
-const sourcesOf = async (plugin: Plugin): Promise<ReadonlyMap<Loader, Source>> => {
+interface Stepped { readonly id: string; readonly steps: Readonly<Record<string, Loader>> }
+const isStepped = (value: unknown): value is Stepped =>
+  isDescribed(value) && value.kind === "state" && "steps" in value
+
+const stepSources = async (definitions: DescribeInput["definitions"], sources: Map<Loader, Source>): Promise<void> => {
+  for (const { id, steps } of definitions.map(([, value]) => value).filter(isStepped)) {
+    const state = id.slice(id.lastIndexOf("/") + 1)
+    for (const [step, load] of Object.entries(steps)) {
+      const file = await fileNamed(load)
+      if (file !== undefined) sources.set(load, { kind: "step", state, step, file })
+    }
+  }
+}
+
+const sourcesOf = async ({ plugin, definitions }: ProbeInput): Promise<ReadonlyMap<Loader, Source>> => {
   const sources = new Map<Loader, Source>()
+  await stepSources(definitions, sources)
   for (const { name, load, views = [] } of plugin.contributes) {
     const loaders = [
       ...(load === undefined ? [] : [{ load, view: undefined }]),
@@ -38,27 +58,32 @@ const sourcesOf = async (plugin: Plugin): Promise<ReadonlyMap<Loader, Source>> =
     ]
     for (const { load, view } of loaders) {
       const file = await fileNamed(load)
-      if (file !== undefined) sources.set(load, { contribution: name, file, ...(view === undefined ? {} : { view }) })
+      if (file !== undefined) sources.set(load, { kind: "contribution", contribution: name, file, ...(view === undefined ? {} : { view }) })
     }
   }
   return sources
 }
 
-const viewPath = ({ contribution, view }: Source): string => `views/${contribution}.${view?.index ?? 1}.web.js`
+const logicPath = (source: Source): string =>
+  source.kind === "step" ? `steps/${source.state}.${source.step}.js` : `logic/${source.contribution}.js`
+
+const viewPath = (source: Source): string | undefined =>
+  source.kind === "step" ? undefined : `views/${source.contribution}.${source.view?.index ?? 1}.web.js`
 
 const describe = async (input: ProbeInput): Promise<Probed> => {
   const { plugin, definitions, identity, installed } = input
-  const sources = await sourcesOf(plugin)
+  const sources = await sourcesOf(input)
   const described = describePlugin({
     plugin, definitions, installed,
     identity: { ...identity, title: identity.title || plugin.id.split("/").at(-1) || plugin.id },
     fileOf: (load) => {
       const source = sources.get(load)
-      return source === undefined ? undefined : `logic/${source.contribution}.js`
+      return source === undefined ? undefined : logicPath(source)
     },
     viewOf: (load) => {
       const source = sources.get(load)
-      return source === undefined ? undefined : { web: viewPath(source), html: false }
+      const web = source === undefined ? undefined : viewPath(source)
+      return web === undefined ? undefined : { web, html: false }
     },
     environment: [], files: [], sha256: (text) => createHash("sha256").update(text).digest("hex"),
   })
@@ -70,4 +95,111 @@ const describe = async (input: ProbeInput): Promise<Probed> => {
 export async function report(input: ProbeInput): Promise<void> {
   const probed = await describe(input)
   stdout.write(`\n${input.marker}${JSON.stringify(probed)}`)
+}
+
+export interface StepsOfState {
+  readonly state: string
+  /** The present schema of the values. */
+  readonly schema: JsonSchema
+  /** `file` is the path in the package; `load` imports the built file at that path. */
+  readonly steps: readonly { readonly name: string; readonly file: string; readonly load: Loader }[]
+}
+
+export interface StepFinding {
+  readonly code: "step-shape" | "step-example" | "step-result" | "step-one-way"
+  readonly state: string
+  readonly step: string
+  /** The built file of the step. */
+  readonly file: string
+  readonly message: string
+}
+
+interface Loaded { readonly name: string; readonly file: string; readonly step: Step<Json, Json> | undefined; readonly why: string }
+
+const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+
+/** A value as the Host would store it and read it again. */
+const stored = (value: unknown): Json => {
+  const text: string | undefined = JSON.stringify(value)
+  if (text === undefined) throw new TypeError("the step answers no JSON value")
+  return JSON.parse(text) as Json
+}
+
+const isStep = (value: unknown): value is Step<Json, Json> => isDescribed(value) && value.kind === "step"
+  && "up" in value && typeof value.up === "function"
+  && "down" in value && (typeof value.down === "function" || value.down === "not-possible")
+  && "examples" in value && Array.isArray(value.examples) && value.examples.length > 0
+
+const loadStep = async ({ name, file, load }: StepsOfState["steps"][number]): Promise<Loaded> => {
+  try {
+    const module = await load() as { readonly default?: unknown }
+    const step = isStep(module.default) ? module.default : undefined
+    return { name, file, step, why: "the default export is not made by defineStep" }
+  } catch (error) {
+    return { name, file, step: undefined, why: `it cannot be loaded: ${messageOf(error)}` }
+  }
+}
+
+/** What is wrong with one example on the way there and back. */
+const roundTrip = async ({ up, down }: Step<Json, Json>, example: Json): Promise<string | undefined> => {
+  try {
+    const now = stored(await up(stored(example), {}))
+    if (down === "not-possible") return undefined
+    const back = stored(await down(now, {}))
+    return canonicalJson(back) === canonicalJson(stored(example))
+      ? undefined : `down(up(${JSON.stringify(example)})) gives ${JSON.stringify(back)}`
+  } catch (error) {
+    return `the example ${JSON.stringify(example)} fails: ${messageOf(error)}`
+  }
+}
+
+/** What is wrong with one example taken through this step and all later ones; a failure of its own `up` is not. */
+const result = async (chain: readonly Loaded[], fits: (value: Json) => boolean, example: Json) => {
+  let value = stored(example)
+  for (const [index, { name, step }] of chain.entries()) {
+    if (step === undefined) return undefined
+    try {
+      value = stored(await step.up(value, {}))
+    } catch (error) {
+      return index === 0 ? undefined : `the example ${JSON.stringify(example)} fails in the later step "${name}": ${messageOf(error)}`
+    }
+  }
+  return fits(value) ? undefined : `the example ${JSON.stringify(example)} ends as ${JSON.stringify(value)}, which the schema refuses`
+}
+
+const firstOf = async (examples: readonly Json[], judge: (example: Json) => Promise<string | undefined>) => {
+  for (const example of examples) {
+    const found = await judge(example)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
+const findingsOf = async (chain: readonly Loaded[], fits: (value: Json) => boolean) => {
+  const [{ step, why } = { step: undefined, why: "" }] = chain
+  if (step === undefined) return [{ code: "step-shape" as const, message: why }]
+  const example = await firstOf(step.examples, (value) => roundTrip(step, value))
+  const unfit = await firstOf(step.examples, (value) => result(chain, fits, value))
+  return [
+    ...(example === undefined ? [] : [{ code: "step-example" as const, message: example }]),
+    ...(unfit === undefined ? [] : [{ code: "step-result" as const, message: unfit }]),
+    ...(step.down === "not-possible"
+      ? [{ code: "step-one-way" as const, message: "a person who goes back loses what was written since the update" }] : []),
+  ]
+}
+
+/** Runs the examples of every step. It says which step it is at, so that one that never ends is named. */
+export async function runSteps({ states, marker }: { readonly states: readonly StepsOfState[]; readonly marker: string }) {
+  const findings: StepFinding[] = []
+  for (const { state, schema, steps } of states) {
+    const validator = Compile(schema)
+    const loaded: Loaded[] = []
+    for (const step of steps) loaded.push(await loadStep(step))
+    for (const [index, { name, file }] of loaded.entries()) {
+      stdout.write(`\n${marker}at:${JSON.stringify({ state, step: name, file })}`)
+      const found = await findingsOf(loaded.slice(index), (value) => validator.Check(value))
+      findings.push(...found.map((finding) => ({ ...finding, state, step: name, file })))
+    }
+  }
+  stdout.write(`\n${marker}${JSON.stringify({ findings, effects })}`)
 }

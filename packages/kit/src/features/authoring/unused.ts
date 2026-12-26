@@ -38,7 +38,8 @@ export async function unusedNeeds({ folder, manifest, sources, contracts }: Need
   const foreign = (await usageOf(contracts.map((contract) => join(contract, "index.js")))).defined
   for (const { id, uses } of manifest.contributes) {
     const name = id.slice(id.lastIndexOf("/") + 1)
-    const files = sources.filter(({ contribution }) => contribution === name).map(({ file }) => file)
+    const files = sources.filter((source) => source.kind === "contribution" && source.contribution === name)
+      .map(({ file }) => file)
     if (files.length === 0 || uses.length === 0) continue
     const usage = await usageOf((await reached(folder, files)).map((file) => join(folder, file)))
     if (usage.computed) continue
