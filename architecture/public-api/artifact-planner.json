@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@extension-foundation/artifact-planner",
-  "packageVersion": "0.2.0",
+  "packageVersion": "0.3.0",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
@@ -554,6 +554,13 @@
           "signature": "export interface Requirement"
         },
         {
+          "canonicalReference": "@extension-foundation/artifact-planner!affectedChain:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function affectedChain(releases: readonly Release[], changed: readonly string[]): readonly Release[];"
+        },
+        {
           "canonicalReference": "@extension-foundation/artifact-planner!artifactPlannerPolicy:var",
           "kind": "Variable",
           "parentReference": "@extension-foundation/artifact-planner!",
@@ -573,6 +580,20 @@
           "parentReference": "@extension-foundation/artifact-planner!",
           "parentKind": "EntryPoint",
           "signature": "export declare function readReleaseManifest(encoded: string, digest: string): Release;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!releaseFrom:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function releaseFrom(manifest: Manifest, digest: string): Release;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/artifact-planner!releaseManifest:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/artifact-planner!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function releaseManifest(release: Release): string;"
         }
       ]
     }
