@@ -1,4 +1,5 @@
 import type { Json, NeedUse } from "../manifest/index.ts"
+import { frozenCopy } from "../contract/index.ts"
 import type { Signal } from "../contract/index.ts"
 import { refused, unavailable, whileLive } from "./signal.ts"
 
@@ -75,14 +76,6 @@ const unreadableSettings = (): object => new Proxy(Object.freeze({}), {
   },
 })
 
-const frozen = (value: Json): Json => {
-  if (typeof value === "object" && value !== null) {
-    Object.values(value).forEach(frozen)
-    Object.freeze(value)
-  }
-  return value
-}
-
 export function createContext(options: {
   readonly uses: readonly NeedUse[]
   readonly ports: RunPorts
@@ -108,7 +101,7 @@ export function createContext(options: {
     },
     state: stateHandle(guard, ports),
     signal,
-    ...(ids.includes(settingsId) ? { settings: settings === undefined ? unreadableSettings() : frozen(structuredClone(settings)) } : {}),
+    ...(ids.includes(settingsId) ? { settings: settings === undefined ? unreadableSettings() : frozenCopy(settings) } : {}),
   })
   return Object.freeze({
     ctx,

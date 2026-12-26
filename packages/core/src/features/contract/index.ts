@@ -21,4 +21,4 @@ export type { FitsHandle, HandleUses, ObjectRule, OpAllow, OpOn, RequestRule, Ve
 export type { KeyArg, StateBase, Whose } from "./state.ts";
 export type { Load, LimitedOptions, UseOptions } from "./descriptors.ts";
 export type { Options, Parts } from "./contributions.ts";
-export { isDescribed, isListed } from "./descriptors.ts";
+export { frozenCopy, isDescribed, isListed } from "./descriptors.ts";
