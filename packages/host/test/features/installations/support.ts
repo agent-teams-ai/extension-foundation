@@ -103,6 +103,11 @@ export const manifest: Manifest = {
     counter("acme/notes/count"),
     counter("acme/notes/session", { keep: "session" }),
     counter("acme/notes/shared", { for: "everyone" }),
+    {
+      ...counter("acme/notes/shape"),
+      value: { type: "object", properties: { n: { type: "integer" } }, required: ["n"], additionalProperties: false },
+      initial: { n: 0 },
+    },
     { ...counter("acme/notes/text"), value: { type: "string" }, initial: "" },
     counter("acme/notes/tally", {
       for: "object",
