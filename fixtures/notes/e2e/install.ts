@@ -7,6 +7,8 @@ export interface Installation {
   /** The application, installed from archives only. */
   readonly app: string;
   readonly plugins: readonly BuiltPlugin[];
+  /** `dave/sender`, `eve/hostile`, `eve/leak` and `dave/sender` 2.0.0. */
+  readonly extra: readonly BuiltPlugin[];
   readonly dispose: () => Promise<void>;
 }
 
@@ -78,14 +80,14 @@ export async function installNotes(): Promise<Installation> {
   const dispose = () => rm(work, { recursive: true, force: true });
   try {
     const archives = await pack(work);
-    const plugins = await buildPlugins(join(work, "plugins"), archives);
+    const { plugins, extra } = await buildPlugins(join(work, "plugins"), archives);
     const app = join(work, "app");
     await mkdir(app);
     await copyApplication(app, archives);
     await pnpm(installFlags, app);
     await isolated(app);
     await run([join(app, "node_modules/typescript/bin/tsc"), "--project", "tsconfig.json", "--pretty", "false"], app);
-    return { app, plugins, dispose };
+    return { app, plugins, extra, dispose };
   } catch (error) {
     await dispose();
     throw error;

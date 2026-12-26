@@ -1,0 +1,12 @@
+{
+  "name": "@eve/leak",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@extension-foundation/core": "workspace:*",
+    "@notes/app-contract": "workspace:*",
+    "@dave/sender-contract": "1.0.0",
+    "typebox": "1.4.12"
+  }
+}

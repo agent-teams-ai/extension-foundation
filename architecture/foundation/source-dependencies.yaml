@@ -20,6 +20,9 @@ packageRoots:
   - fixtures/plugins/acme-projects
   - fixtures/plugins/bob-history
   - fixtures/plugins/carol-rules
+  - fixtures/plugins/dave-sender
+  - fixtures/plugins/eve-hostile
+  - fixtures/plugins/eve-leak
 rootPackage: true
 governedRoots:
   - fixtures/independent-scale-host
@@ -53,6 +56,9 @@ governedRoots:
   - fixtures/plugins/acme-projects
   - fixtures/plugins/bob-history
   - fixtures/plugins/carol-rules
+  - fixtures/plugins/dave-sender
+  - fixtures/plugins/eve-hostile
+  - fixtures/plugins/eve-leak
 boundaries:
   - id: repository.fixture-notes
     dependencyMode: development
@@ -61,6 +67,7 @@ boundaries:
     entrypoints:
       - fixtures/notes/src/main.ts
       - fixtures/notes/src/app.ts
+      - fixtures/notes/src/db/history.ts
       - fixtures/notes/src/db/kill.ts
       - fixtures/notes/src/db/notes.ts
       - fixtures/notes/src/db/orm.ts
@@ -96,6 +103,8 @@ boundaries:
         - node:assert/strict
         - node:child_process
         - node:events
+        - node:http
+        - node:https
         - node:readline
         - node:fs
         - node:fs/promises
@@ -164,6 +173,51 @@ boundaries:
         - "@notes/app-contract"
         - "@acme/projects-contract"
         - "@bob/history-contract"
+      runtimeReferences: []
+  - id: repository.fixture-plugin.dave-sender
+    dependencyMode: development
+    roots:
+      - fixtures/plugins/dave-sender
+    entrypoints:
+      - fixtures/plugins/dave-sender/plugin.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/core"
+        - "@notes/app-contract"
+        - "typebox"
+      runtimeReferences: []
+  - id: repository.fixture-plugin.eve-hostile
+    dependencyMode: development
+    roots:
+      - fixtures/plugins/eve-hostile
+    entrypoints:
+      - fixtures/plugins/eve-hostile/plugin.ts
+    allow:
+      boundaries: []
+      # What the hostile fixture reaches to show that one process does not protect.
+      builtins:
+        - node:fs
+      packages:
+        - "@extension-foundation/core"
+        - "@notes/app-contract"
+        - "typebox"
+        - "@acme/projects-contract"
+      runtimeReferences: []
+  - id: repository.fixture-plugin.eve-leak
+    dependencyMode: development
+    roots:
+      - fixtures/plugins/eve-leak
+    entrypoints:
+      - fixtures/plugins/eve-leak/plugin.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/core"
+        - "@notes/app-contract"
+        - "@dave/sender-contract"
       runtimeReferences: []
   - id: repository.architecture-checks
     dependencyMode: development

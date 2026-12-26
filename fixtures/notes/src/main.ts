@@ -3,8 +3,11 @@ import { HostError, openHost } from "@extension-foundation/host";
 import { noteSaved } from "@notes/app-contract";
 import Type from "typebox";
 import { Compile } from "typebox/compile";
-import { applicationCapabilities } from "./app.ts";
-import { CommandError, commandTable, type Application, type Command } from "./commands.ts";
+import { applicationCapabilities, applicationRights } from "./app.ts";
+import { CommandError, commandTable, local, type Application, type Command } from "./commands.ts";
+import { pluginHistory } from "./db/history.ts";
+import { secretStore } from "./db/secrets.ts";
+import { faulty } from "./faults.ts";
 import { notesIn } from "./db/notes.ts";
 import { killing } from "./db/kill.ts";
 import { openDatabase } from "./db/orm.ts";
@@ -25,8 +28,8 @@ function parse(line: string): unknown {
   }
 }
 
-const refusal = (id: number | null, code: string, message: string, detail?: unknown) =>
-  ({ id, ok: false, error: { code, message, ...(detail === undefined ? {} : { detail }) } });
+const refusal = (id: number | null, code: string, message: string, more: { detail?: unknown; retry?: string } = {}) =>
+  ({ id, ok: false, error: { code, message, ...more } });
 
 async function answer(commands: ReadonlyMap<string, Command>, line: string): Promise<object> {
   const request = parse(line);
@@ -38,7 +41,11 @@ async function answer(commands: ReadonlyMap<string, Command>, line: string): Pro
     return { id: request.id, ok: true, result: await run(request.args) };
   } catch (error) {
     if (error instanceof CommandError) return refusal(request.id, error.code, error.message);
-    if (error instanceof HostError) return refusal(request.id, error.code, error.message, error.detail);
+    if (error instanceof HostError) {
+      const { code, message, detail, retry } = error;
+      return refusal(request.id, code, message,
+        { ...(detail === undefined ? {} : { detail }), ...(retry === undefined ? {} : { retry }) });
+    }
     process.stderr.write(String(error) + "\n");
     return refusal(request.id, "failed", "the command failed");
   }
@@ -48,11 +55,16 @@ async function answer(commands: ReadonlyMap<string, Command>, line: string): Pro
 async function openApplication(directory: string): Promise<Application> {
   const orm = await openDatabase(directory);
   const notes = notesIn(orm);
+  const change = process.env["NOTES_APP"];
+  const ports = killing({ storage: pluginStorage(orm), files: pluginFiles(directory) }, process.env["NOTES_KILL"]);
   const host = await openHost({
-    ...killing({ storage: pluginStorage(orm), files: pluginFiles(directory) }, process.env["NOTES_KILL"]),
-    capabilities: applicationCapabilities(notes),
+    storage: ports.storage,
+    ...faulty({ history: pluginHistory(orm), files: ports.files }, process.env["NOTES_FAULT"]),
+    capabilities: applicationCapabilities(notes, change),
     events: [noteSaved],
-    access: { mode: "test-allow-all" },
+    rights: applicationRights(local.id, change),
+    secrets: secretStore(orm, directory),
+    network: { allow: (process.env["NOTES_ALLOW"] ?? "").split(",").filter(origin => origin !== "") },
   });
   let closed: Promise<unknown> | undefined;
   const close = () => closed ??= host.close().finally(() => orm.close());

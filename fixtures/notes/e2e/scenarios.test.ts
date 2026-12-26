@@ -1,90 +1,18 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync }
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync }
   from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import { applicationCapabilities } from "../src/app.ts";
 import { notesIn } from "../src/db/notes.ts";
 import { openDatabase } from "../src/db/orm.ts";
 import { pluginStorage } from "../src/db/plugin-storage.ts";
-import { installNotes, type Installation } from "./install.ts";
+import { grants } from "./grants.ts";
+import { conversation, encoded, installation, installOnce, lines, request, result, session, start, withData,
+  type Reply, type Request } from "./process.ts";
 
-let installation: Installation;
-before(async () => {
-  installation = await installNotes();
-});
-after(async () => {
-  await installation?.dispose();
-});
-
-interface Reply {
-  readonly id: number | null;
-  readonly ok: boolean;
-  readonly result?: unknown;
-  readonly error?: { readonly code: string; readonly message: string; readonly detail?: unknown };
-}
-interface Request { readonly cmd: string; readonly args?: object }
-const request = (cmd: string, args: object = {}): Request => ({ cmd, args });
-
-function start(data: string, input: string, env: Readonly<Record<string, string>> = {}) {
-  return spawnSync(process.execPath, [join(installation.app, "src/main.ts"), data], {
-    input, encoding: "utf8", timeout: 10_000, env: { ...process.env, ...env },
-  });
-}
-
-const parsed = (stdout: string): readonly Reply[] =>
-  stdout.split("\n").filter(line => line !== "").map(line => JSON.parse(line) as Reply);
-
-/** One process: every line is sent, stdin ends and the process must exit by itself. */
-function lines(data: string, sent: readonly string[]): readonly Reply[] {
-  const run = start(data, sent.map(line => line + "\n").join(""));
-  assert.equal(run.status, 0, run.stderr);
-  return parsed(run.stdout);
-}
-
-const encoded = (requests: readonly Request[]): readonly string[] =>
-  requests.map(({ cmd, args }, index) => JSON.stringify({ id: index + 1, cmd, args }));
-const session = (data: string, ...requests: readonly Request[]): readonly Reply[] => lines(data, encoded(requests));
-
-function result<T>(reply: Reply | undefined): T {
-  assert.equal(reply?.ok, true, JSON.stringify(reply?.error));
-  return reply.result as T;
-}
-
-async function withData(body: (data: string) => void | Promise<void>): Promise<void> {
-  const data = mkdtempSync(join(tmpdir(), "ef-notes-"));
-  try {
-    await body(data);
-  } finally {
-    rmSync(data, { recursive: true, force: true });
-  }
-}
-
-/** A process that answers one request at a time, so that a test can act between two of them. */
-function conversation(data: string) {
-  const child = spawn(process.execPath, [join(installation.app, "src/main.ts"), data],
-    { stdio: ["pipe", "pipe", "inherit"], timeout: 60_000 });
-  const replies = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-  let id = 0;
-  return {
-    async send({ cmd, args }: Request): Promise<Reply> {
-      child.stdin.write(JSON.stringify({ id: ++id, cmd, args }) + "\n");
-      const next = await replies.next();
-      assert.ok(next.done !== true, "the process ended");
-      return JSON.parse(next.value) as Reply;
-    },
-    async end(): Promise<void> {
-      const exited = once(child, "exit");
-      child.stdin.end();
-      const [code] = await exited;
-      assert.equal(code, 0);
-    },
-  };
-}
+installOnce();
 
 const pluginIds = ["acme/projects", "bob/history", "carol/rules"];
 const archiveOf = (plugin: string): string => {
@@ -200,9 +128,9 @@ test("scenario 2: the install order changes nothing", async () => {
   const observed: unknown[] = [];
   for (const order of orders) {
     await withData(data => {
-      const replies = session(data, ...order.map(install), items("acme/projects/tabs"),
+      const replies = session(data, ...order.map(install), ...grants, items("acme/projects/tabs"),
         items("bob/history/entry-panels"), ...pluginIds.map(plugin => request("explain", { plugin })), call("abcd"));
-      const answers = replies.slice(order.length).map(reply => result<unknown>(reply));
+      const answers = replies.slice(order.length + grants.length).map(reply => result<unknown>(reply));
       observed.push(JSON.parse(JSON.stringify(answers, (key, value: unknown) => key === "id" &&
         typeof value === "string" && !value.includes("/") ? "note" : value)));
     });
@@ -230,7 +158,7 @@ async function lastTask(data: string): Promise<unknown> {
 async function scenarioThree(data: string): Promise<readonly Reply[]> {
   const app = conversation(data);
   const replies: Reply[] = [];
-  for (const one of [...pluginIds.map(install), call("a".repeat(40)), call("abcd"), items("acme/projects/tabs"),
+  for (const one of [...pluginIds.map(install), ...grants, call("a".repeat(40)), call("abcd"), items("acme/projects/tabs"),
     items("bob/history/entry-panels"), request("choose", { target: createTask, contribution: "carol/rules/local" }),
     call("abcd"), request("note.list")]) {
     replies.push(await app.send(one));
@@ -247,7 +175,7 @@ async function scenarioThree(data: string): Promise<readonly Reply[]> {
 }
 
 test("scenario 3: the chain changes, checks, wraps, replaces and observes", () => withData(async data => {
-  const [refused, first, tabs, panels, chosen, local, notes] = (await scenarioThree(data)).slice(pluginIds.length);
+  const [refused, first, tabs, panels, chosen, local, notes] = (await scenarioThree(data)).slice(pluginIds.length + grants.length);
   assert.equal(refused?.error?.code, "failed");
   assert.match(refused?.error?.message ?? "", /The title is too long/u);
   assert.deepEqual(refused?.error?.detail,
@@ -312,7 +240,7 @@ test("scenario 6: a killed installation is complete or absent", async () => {
 });
 
 test("scenario 7: close leaves no debt and the process ends by itself", () => withData(data => {
-  const replies = session(data, ...pluginIds.map(install), call("abcd"), request("close"));
+  const replies = session(data, ...pluginIds.map(install), ...grants, call("abcd"), request("close"));
   const report = result<{ complete: boolean; debts: unknown }>(replies.at(-1));
   assert.equal(report.complete, true);
   assert.deepEqual(report.debts, []);
