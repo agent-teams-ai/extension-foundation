@@ -2,6 +2,8 @@ export { isContributionOperation } from "./point-contracts.ts";
 export { createPointContribution } from "./create-point-contribution.ts";
 export { contributionsForBinding, matchPointContributions } from "./match-point-contributions.ts";
 export { contributionLimits } from "./contracts.ts";
+export { snapshotMetadata } from "./inert-metadata.ts";
+export type { MetadataValue, MetadataRecord } from "./inert-metadata.ts";
 export type {
   OwnerContract,
   ReadonlyMetadata,

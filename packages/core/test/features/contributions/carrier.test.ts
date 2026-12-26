@@ -1,4 +1,5 @@
-import { deepEqual, equal, ok } from "node:assert/strict";
+import { deepEqual, equal, ok, throws } from "node:assert/strict";
+import { snapshotMetadata } from "../../../src/index.ts";
 import test from "node:test";
 import { contributionLimits, matchPointContributions, type OwnerExtensionPoint } from "../../../src/features/contributions/index.ts";
 
@@ -8,6 +9,24 @@ const entry = (payload: unknown, id = "test/entry") => ({
   contract: { id: "test/value", revision: 1 }, operation: "add", required: true, payload,
 });
 const invalid = { ok: false, reason: "invalid-contribution-carrier" };
+
+test("the public inert snapshot detaches plain inputs and refuses accessors before reading", () => {
+  const source = { nested: [null, true, 1, "text", {}] };
+  const snapshot = snapshotMetadata(source);
+  deepEqual(snapshot, source);
+  equal(Object.isFrozen(snapshot), true);
+  source.nested.push("later");
+  deepEqual(snapshot, { nested: [null, true, 1, "text", {}] });
+  deepEqual(snapshotMetadata(Object.assign(Object.create(null), { safe: true })), { safe: true });
+  let reads = 0;
+  const accessor = { get value() { reads += 1; return "hidden"; } };
+  for (const value of [accessor, undefined, new Array(1), Object.defineProperty({}, "hidden", { value: true }),
+    Object.fromEntries([[Symbol("hidden"), true]]), new Date(), "x".repeat(contributionLimits.textUnits + 1)]) {
+    throws(() => snapshotMetadata(value));
+  }
+  equal(reads, 0);
+  deepEqual(snapshotMetadata({}), {});
+});
 
 test("metadata getters and toJSON hooks are not executed", () => {
   let calls = 0;

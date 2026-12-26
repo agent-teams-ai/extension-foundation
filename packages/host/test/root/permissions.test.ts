@@ -59,15 +59,27 @@ test("a malformed answer never changes the shown question, actor, grants or audi
   assert.ok(question !== undefined)
   const decisions = () => given.history.query({ area: "notes" }, 20)
   const before = await decisions()
+  let accessorReads = 0
   const malformed: readonly Record<string, unknown>[] = [
     { everyone: true, by: ann }, { by: bob }, { everyone: "true" }, { everyone: false },
     { answer: "always" }, { id: "other" }, { revision: 1 }, { limit: null }, { unknown: true },
     { object: { ...p1, extra: "hidden" } }, { object: { type: p1.type, id: [1] } },
     { get object(): never { throw new Error("must not read an accessor") } },
+    { get object() { accessorReads += 1; return p1 } },
+    Object.defineProperty({}, "everyone", { value: true }),
+    Object.fromEntries([[Symbol("hidden"), true]]),
+    { object: null }, { object: undefined },
+    { object: new class { readonly type = p1.type; readonly id = ["p1"] } },
+    { object: { type: p1.type, id: new Array<string>(1) } },
+    { object: { type: p1.type, id: Object.assign(["p1"], { extra: true }) } },
+    { object: { type: p1.type, id: Object.defineProperty(["p1"], "0", {
+      enumerable: true, get() { accessorReads += 1; return "p1" },
+    }) } },
   ]
   for (const wider of malformed) {
     assert.equal(await code(area.answer(question, "always", bob, wider)), "bad-value")
   }
+  assert.equal(accessorReads, 0)
   const unseen = { type: p1.type, id: ["p2"] }
   assert.equal(await code(area.answer(question, "always", bob, { object: unseen })), "invalid-value")
   assert.equal(await code(area.answer(question, "always", bob, { everyone: true })), "not-allowed")

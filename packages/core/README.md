@@ -410,6 +410,17 @@ the authoritative architecture and implementation entrypoints.
 
 ### Constructing author metadata
 
+Receivers can use `snapshotMetadata(value: unknown)` to detach and recursively
+freeze decoded plain data before applying their own schemas and field rules.
+Its `MetadataValue` and `MetadataRecord` types describe the result. It preserves
+absent fields and accepts JSON primitives, dense arrays and ordinary or null-prototype
+records. Accessors, hidden or symbol properties, custom prototypes, cycles,
+non-finite numbers and non-JSON values throw an error without invoking getters
+or `toJSON`. The existing `contributionLimits` node, depth and text budgets apply;
+callers must not depend on error message text. Bound decoding before this call.
+Candidate-created Proxy objects remain outside this contract because reflective
+Proxy traps execute code. This copier grants no authority and owns no product policy.
+
 Use `createPointContribution(point, binding, { id, payload, required? })` in the
 contract owner's named author constructors. The binding must be an exact member
 of the point's contracts. Payload types come from that binding; coordinates and

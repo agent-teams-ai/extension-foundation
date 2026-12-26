@@ -1,50 +1,44 @@
+import { snapshotMetadata } from "@extension-foundation/core"
+import type { MetadataRecord, MetadataValue } from "@extension-foundation/core"
 import type { Given } from "../application/ports/permissions.ts"
 import type { AreaCommands } from "../contracts/commands.ts"
 import type { Wider } from "../contracts/host.ts"
 
-// At the untyped edge even a non-enumerable property or an accessor is not a choice.
-const closed = (value: unknown, keys: readonly string[]): boolean =>
-  typeof value === "object" && value !== null &&
-  (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) &&
-  Reflect.ownKeys(value).every((key) => {
-    const field = Object.getOwnPropertyDescriptor(value, key)
-    return typeof key === "string" && keys.includes(key) && field?.enumerable === true && "value" in field
-  })
+const record = (value: MetadataValue): value is MetadataRecord =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const array = (value: MetadataValue): value is readonly MetadataValue[] => Array.isArray(value)
+
+// The shared snapshot has already refused non-inert properties without reading accessors.
+const closed = (value: MetadataRecord, keys: readonly string[]): boolean =>
+  Object.keys(value).every((key) => keys.includes(key))
 
 const selection = (wider: Wider): Wider | undefined => {
-  if (!closed(wider, ["object", "everyone"])) {
+  const value = snapshotMetadata(wider)
+  if (!record(value) || !closed(value, ["object", "everyone"])) {
     return
   }
-  const everyone = Object.hasOwn(wider, "everyone")
-  if (everyone && wider.everyone !== true) {
+  const everyone = Object.hasOwn(value, "everyone")
+  if (everyone && value.everyone !== true) {
     return
   }
   const audience = everyone ? { everyone: true as const } : {}
-  if (!Object.hasOwn(wider, "object")) {
+  if (!Object.hasOwn(value, "object")) {
     return audience
   }
-  const { object } = wider
+  const { object } = value
   if (object === "every") {
     return { ...audience, object }
   }
-  if (object === undefined || !closed(object, ["type", "id"]) ||
+  if (object === undefined || !record(object) || !closed(object, ["type", "id"]) ||
     !Object.hasOwn(object, "type") || !Object.hasOwn(object, "id")) {
     return
   }
   const { type, id } = object
-  if (typeof type !== "string" || !Array.isArray(id) || Object.getPrototypeOf(id) !== Array.prototype ||
-    Reflect.ownKeys(id).length !== id.length + 1) {
+  if (typeof type !== "string" || id === undefined || !array(id) || !id.every((part): part is string => typeof part === "string")) {
     return
   }
-  const parts: string[] = []
-  for (let index = 0; index < id.length; index += 1) {
-    const field = Object.getOwnPropertyDescriptor(id, index)
-    if (field?.enumerable !== true || typeof field.value !== "string") {
-      return
-    }
-    parts.push(field.value)
-  }
-  return { ...audience, object: Object.freeze({ type, id: Object.freeze(parts) }) }
+  return { ...audience, object: Object.freeze({ type, id }) }
 }
 
 /** Snapshot the authenticated actor and the exact question reference before an asynchronous decision. */
