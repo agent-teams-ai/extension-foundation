@@ -125,7 +125,7 @@ test("a version that is not semver is refused and nothing is written", async () 
   await created.write("package.json", JSON.stringify({ ...manifest, version: "1/../../x" }))
   only(await checkPlugin(created), "bad-shape")
   const out = join(await temporary(), "out")
-  assert.equal((await packPlugin({ folder: created.folder, out })).ok, false)
+  assert.equal((await packPlugin({ trustProject: true, folder: created.folder, out })).ok, false)
   await assert.rejects(readdir(out))
 })
 

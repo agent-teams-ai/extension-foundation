@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto"
+import { lstat } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "esbuild"
 import type { BuiltView, Manifest, Problem } from "@extension-foundation/core"
 import { buildViews } from "../views/index.ts"
 import { problem } from "./answer.ts"
+import { destination } from "./reports.ts"
 import type { Source } from "./probe.ts"
 
 export interface Output {
@@ -52,13 +54,13 @@ interface Built {
 
 const buildOne = async ({ folder, manifest }: Sources, source: Source, built: Built) => {
   if (source.kind === "step") {
-    built.files.set(`steps/${source.state}.${source.step}.js`, (await logicFile(folder, source.file)).bytes)
+    built.files.set(destination(source), (await logicFile(folder, source.file)).bytes)
     return
   }
   const { contribution, file, view } = source
   if (view === undefined) {
     const { bytes, runs } = await logicFile(folder, file)
-    built.files.set(`logic/${contribution}.js`, bytes)
+    built.files.set(destination(source), bytes)
     // The Host calls `run` of this file.
     if (!runs) built.problems.push(problem("contribution-without-run", file, `${file} exports no run function`, "export a function named run"))
     return
@@ -76,8 +78,28 @@ const withViews = (manifest: Manifest, views: ReadonlyMap<string, BuiltView>): M
     views: entry.views.map((view, index) => ({ ...views.get(`${entry.id}#${index + 1}`) ?? view, styles: view.styles })),
   })
 
+/** A loader may name a regular source in the admitted project. Check every component before bundling. */
+const projectFile = async (folder: string, file: string): Promise<boolean> => {
+  const parts = file.split("/")
+  if (parts.some((part) => !part || part === "." || part === ".." || part === "node_modules" || /[:\\\u0000]/u.test(part))) return false
+  let path = folder
+  for (const [index, part] of parts.entries()) {
+    path = join(path, part)
+    const entry = await lstat(path).catch(() => undefined)
+    if (!entry || (index + 1 === parts.length ? !entry.isFile() || entry.nlink !== 1 : !entry.isDirectory())) return false
+  }
+  return true
+}
+
 export async function buildOutput(input: Sources): Promise<Output> {
   const built: Built = { files: new Map(), views: new Map(), problems: [] }
+  for (const { file } of input.sources) {
+    if (!await projectFile(input.folder, file)) {
+      const invalid = problem("bad-report", "plugin.ts", "a loader names a missing, linked or external source",
+        "import a regular source file inside the project")
+      return { manifest: input.manifest, files: built.files, problems: [invalid] }
+    }
+  }
   for (const source of input.sources) {
     try {
       await buildOne(input, source, built)

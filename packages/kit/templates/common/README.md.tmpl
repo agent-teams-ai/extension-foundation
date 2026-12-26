@@ -1,9 +1,10 @@
 # __ID__
 
-Install the dependencies with your package manager, then:
+Review the project, tools and dependencies before installing them or using
+`--trust-project`. Kit executes local code without hostile-code isolation.
 
 ```sh
 extension-kit create <folder> --id __ID__   # how this folder was made
-extension-kit check                         # types, manifest, needs
-extension-kit pack --out dist               # the package of the plugin
+extension-kit check --trust-project          # types, manifest, needs
+extension-kit pack --trust-project --out dist
 ```

@@ -2,13 +2,13 @@ import { realpath } from "node:fs/promises"
 import { extname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { Problem } from "@extension-foundation/core"
-import { answerOf, installedPackage, isPackageName, problem, readJson, runProbe } from "../authoring/index.ts"
-import type { PackageData } from "../authoring/index.ts"
+import { answerOf, executionProblem, installedPackage, isPackageName, problem, readJson, runProbe } from "../authoring/index.ts"
+import type { PackageData, ProjectExecution } from "../authoring/index.ts"
 import { exampleOf } from "./examples.ts"
 import { isReport, shortened } from "./report.ts"
 import type { DescribeAnswer, Described, DescribedKind } from "./types.ts"
 
-export interface DescribeRequest {
+export interface DescribeRequest extends ProjectExecution {
   readonly folder: string
   /** Without names: every direct dependency that depends on `core`. */
   readonly packages?: readonly string[] | undefined
@@ -63,9 +63,9 @@ interface Read { readonly described: readonly Described[]; readonly problems: re
 
 const refused = (problems: readonly Problem[]): Read => ({ described: [], problems, cut: false })
 
-const readPackage = async (folder: string, name: string, { find, kind }: DescribeRequest): Promise<Read> => {
+const readPackage = async (folder: string, name: string, { find, kind, trustProject, signal }: DescribeRequest): Promise<Read> => {
   const result = await runProbe({
-    folder, limitMs, at: name, subject: `the package ${name}`, files: "it",
+    folder, limitMs, trustProject, signal, at: name, subject: `the package ${name}`, files: "it",
     entry: (marker, guard) => [
       `import { effects } from ${JSON.stringify(guard)}`,
       `import { report } from ${JSON.stringify(probe)}`,
@@ -75,7 +75,7 @@ const readPackage = async (folder: string, name: string, { find, kind }: Describ
   })
   if ("problems" in result) return refused(result.problems)
   const { reported } = result
-  if (!isReport(reported)) {
+  if (!isReport(reported) || (kind !== undefined && reported.found.some((entry) => entry.kind !== kind))) {
     return refused([problem("bad-report", name, "importing the package did not give a readable list",
       "import it without changing what belongs to JavaScript itself")])
   }
@@ -110,6 +110,8 @@ const answered = (read: readonly Read[], { problems, warnings }: Wanted): Descri
 }
 
 export async function describePackages(request: DescribeRequest): Promise<DescribeAnswer> {
+  const refusal = executionProblem(request)
+  if (refusal) return { ...answerOf([refusal]), described: [] }
   const data = await readJson(join(request.folder, "package.json"))
   if (data === undefined) {
     const missing = problem("no-package", "--folder", `there is no package.json in ${request.folder}`,
@@ -121,6 +123,11 @@ export async function describePackages(request: DescribeRequest): Promise<Descri
   const wanted = packages.length === 0 ? await dependencies(folder, data) : await asked(folder, packages)
   const read: Read[] = []
   // One after another: each import runs in a process of its own.
-  for (const name of wanted.names) read.push(await readPackage(folder, name, request))
+  for (const name of wanted.names) {
+    if (request.signal?.aborted) break
+    read.push(await readPackage(folder, name, request))
+  }
+  const stopped = executionProblem(request)
+  if (stopped) return { ...answerOf([stopped]), described: [] }
   return answered(read, wanted)
 }

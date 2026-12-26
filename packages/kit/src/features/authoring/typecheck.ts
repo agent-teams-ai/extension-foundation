@@ -43,7 +43,7 @@ const problemsOf = (output: string): readonly Problem[] => {
 }
 
 /** Runs the compiler that the author installed, never the one of the kit. */
-export async function typecheck(folder: string, limitMs: number): Promise<Typecheck> {
+export async function typecheck(folder: string, limitMs: number, signal?: AbortSignal): Promise<Typecheck> {
   const compiler = await installedPackage(folder, "typescript")
   if (compiler === undefined) {
     const found = problem("typescript-missing", "package.json", "TypeScript is not installed",
@@ -54,7 +54,7 @@ export async function typecheck(folder: string, limitMs: number): Promise<Typech
   const warnings = version === typescriptVersion ? [] : [problem("typescript-version", "package.json",
     `TypeScript ${version} is installed`, `use typescript ${typescriptVersion}`)]
   const tsc = join(compiler.folder, "bin", "tsc")
-  const result = await runNode({ args: [tsc, "--project", "tsconfig.json", "--noEmit", "--pretty", "false"], cwd: folder, limitMs })
+  const result = await runNode({ args: [tsc, "--project", "tsconfig.json", "--noEmit", "--pretty", "false"], cwd: folder, limitMs, signal })
   if (result === undefined || result.exitCode !== 0) {
     const problems = problemsOf(result?.stdout ?? "")
     const failed = problem("type-error", "tsconfig.json", "the compiler did not finish", "run tsc in the plugin folder")

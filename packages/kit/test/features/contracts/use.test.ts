@@ -60,7 +60,7 @@ test("use writes the dependency once, replaces another version and keeps order a
     const first = await useContract({ folder, target: "acme/projects" })
     assert.deepEqual(first, {
       ok: true, complete: true, problems: [], warnings: [], name: PACKAGE, version: "1.2.0",
-      next: `npm install && extension-kit describe ${PACKAGE}`,
+      next: `npm install\nAfter reviewing the project and its dependencies, run extension-kit describe --trust-project ${PACKAGE}`,
     })
     const written = await manifestText(folder)
     assert.equal(written, `${JSON.stringify({ name: "p", version: "1.0.0", devDependencies: { zod: "1.0.0", [PACKAGE]: "1.2.0" } }, null, 4)}\n`)
@@ -71,7 +71,7 @@ test("use writes the dependency once, replaces another version and keeps order a
     await writeFile(join(folder, "pnpm-lock.yaml"), "")
     const other = await useContract({ folder, target: "acme/projects@1.3.0" })
     assert.deepEqual(other.replaced, { from: "1.2.0", to: "1.3.0" })
-    assert.equal(other.next, `pnpm install && extension-kit describe ${PACKAGE}`)
+    assert.equal(other.next, `pnpm install\nAfter reviewing the project and its dependencies, run extension-kit describe --trust-project ${PACKAGE}`)
 
     const unknown = await useContract({ folder, target: "acme/absent" })
     assert.deepEqual(codes(unknown), ["unknown-package"], JSON.stringify(unknown))
@@ -107,7 +107,7 @@ test("a plugin extends the plugin of a local archive after npm install", async (
   const produced = await plugin()
   const out = join(produced.folder, "..", "out")
   await mkdir(out)
-  const packed = await packPlugin({ folder: produced.folder, out })
+  const packed = await packPlugin({ trustProject: true, folder: produced.folder, out })
   assert.ok(packed.ok && packed.file !== undefined, JSON.stringify(packed))
 
   const folder = join(await temporary(), "consumer")
@@ -118,8 +118,8 @@ test("a plugin extends the plugin of a local archive after npm install", async (
 
   const used = await useContract({ folder, target: packed.file })
   assert.ok(used.ok, JSON.stringify(used))
-  assert.equal(used.file, join(folder, "contracts", "acme-sample-contract-1.0.0.tgz"))
-  assert.equal(used.version, "file:contracts/acme-sample-contract-1.0.0.tgz")
+  assert.equal(used.file, join(folder, "contracts", "owner-acme", "plugin-sample", "v-1.0.0", "contract.tgz"))
+  assert.equal(used.version, "file:contracts/owner-acme/plugin-sample/v-1.0.0/contract.tgz")
   assert.deepEqual((await useContract({ folder, target: packed.file })).replaced, undefined)
 
   const npm = process.platform === "win32"
@@ -131,8 +131,15 @@ test("a plugin extends the plugin of a local archive after npm install", async (
   const source = await readFile(join(folder, "plugin.ts"), "utf8")
   await write("plugin.ts", `import { countUp as theirs } from "@acme/sample-contract"\n${source.replace(
     "contributes: [", "contributes: [\n    commands.add(\"theirs\", { title: \"Theirs\", run: theirs }),")}`)
-  const checked = await checkPlugin({ folder })
+  const checked = await checkPlugin({ trustProject: true, folder })
   assert.deepEqual(codes(checked), [], JSON.stringify(checked))
+
+  // Installed imports still work. Only the recorded archive has changed.
+  assert.ok(used.file)
+  await writeFile(used.file, "different")
+  const drift = await checkPlugin({ trustProject: true, folder })
+  assert.deepEqual(codes(drift), ["contract-outdated"], JSON.stringify(drift))
+  assert.equal(await readFile(used.file, "utf8"), "different")
 })
 
 test("an archive whose version is a path writes nothing anywhere", async () => {

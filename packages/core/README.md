@@ -29,6 +29,35 @@ different owners. See the [delivery responsibilities](../../docs/architecture/pl
 and [system map](../../docs/architecture/live-extension-system-map.md) for their
 integration boundaries.
 
+### Reading a plugin package
+
+Host adapters and author tools share `packageLimits`, `createPackageEntryGate`
+and `checkPackageContents` from the public root. These APIs have no Node or tar
+dependency and do not evaluate plugin code.
+
+Create one entry gate per archive. Feed every decoded `PackageEntryHeader`
+before collecting a body or inserting a file into a map. The gate accepts
+portable files and directories under `package/`, including empty files and
+an explicit root directory. It rejects duplicate or case-equivalent names,
+file/directory conflicts, unsupported kinds, unsafe paths, malformed sizes
+and exceeded entry or byte bounds. `undefined` means that header passed;
+a `PackageStructureCode` is terminal for the entire archive, including
+later calls to that gate.
+
+After all headers pass, call `checkPackageContents(files, sha256)` with the
+complete file map keyed by paths below `package/`. The trusted hash adapter
+returns lowercase SHA-256 hex for bytes or UTF-8 text. The result contains
+either `contents` (`PackageContents`: digest, manifest and declared payload
+files) or `refusal` (code and optional manifest problems). The check requires
+canonical manifest bytes, exact listed sizes and digests, no undeclared
+payload, and inert `package.json` metadata naming that plugin and version.
+
+The reader still owns packed-byte and decompression bounds, framing,
+stream termination and IO. Discard the whole candidate on any refusal;
+building a map first loses evidence of duplicate headers. Structural success
+does not establish source trust, signature validity or permission to install
+or execute. Those decisions remain with the Host.
+
 ## Installation
 
 Install a released version from npm:

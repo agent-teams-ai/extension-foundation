@@ -13,6 +13,8 @@
     "typebox": "catalog:"
   },
   "devDependencies": {
+    "@extension-foundation/kit": "workspace:*",
+    "tar": "catalog:",
     "@types/better-sqlite3": "catalog:",
     "@types/node": "catalog:",
     "node-or-bun": "catalog:"

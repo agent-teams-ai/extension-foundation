@@ -39,7 +39,7 @@ const parsed = (text: string): unknown => {
 export async function latestVersion(folder: string, name: string): Promise<Latest> {
   const npm = await npmScript()
   if (npm === undefined) return failed("npm-missing", name, "npm was not found", "add the version: <owner>/<name>@<version>")
-  const result = await runNode({ args: [npm, "view", name, "version", "--json"], cwd: folder, limitMs })
+  const result = await runNode({ registry: true, args: [npm, "view", name, "version", "--json"], cwd: folder, limitMs })
   const version = result?.exitCode === 0 ? parsed(result.stdout) : undefined
   if (typeof version === "string" && isVersion(version)) return { version }
   if (`${result?.stdout}${result?.stderr}`.includes("E404")) {

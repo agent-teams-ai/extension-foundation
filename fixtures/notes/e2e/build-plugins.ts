@@ -120,7 +120,7 @@ async function prepare(folder: string, { id, title, view, version: own = "1.0.0"
 /** `extension-kit pack` of the installed kit; `run` expects the exit code 0. */
 async function pack(folder: string, out: string): Promise<Answer> {
   const command = join(folder, "node_modules/@extension-foundation/kit/dist/cli.js");
-  const answer = JSON.parse(await run([command, "pack", "--out", out, "--json"], folder)) as Answer;
+  const answer = JSON.parse(await run([command, "pack", "--trust-project", "--out", out, "--json"], folder)) as Answer;
   if (!answer.ok) throw new Error(JSON.stringify(answer));
   return answer;
 }

@@ -5,7 +5,7 @@ import type { Manifest } from "@extension-foundation/core"
 import { checkPlugin } from "../../../src/features/authoring/index.ts"
 import { describePackages } from "../../../src/features/contracts/index.ts"
 import type { DescribeAnswer, Described } from "../../../src/features/contracts/index.ts"
-import { addContract, addPackage, addSourcePackage, codes, fixtureManifest, notesSource, plugin, run } from "./support.ts"
+import { addContract, addPackage, addSourcePackage, codes, fixtureManifest, notesSource, plugin, run, temporary, writer } from "./support.ts"
 
 const cli = fileURLToPath(new URL("../../../src/cli.ts", import.meta.url))
 
@@ -57,6 +57,15 @@ const EXPECTED = [
 
 const STUB = "export async function run(): Promise<never> { throw new Error(\"not written\") }\n"
 
+test("a project cannot authorize its own package imports", async () => {
+  const { folder, write } = writer(await temporary())
+  await write("package.json", JSON.stringify({ version: "1.0.0", trustProject: true }))
+  const answer = await describePackages({ folder })
+  assert.deepEqual(codes(answer), ["project-trust-required"])
+  assert.equal(answer.ok, false)
+  assert.deepEqual(answer.described, [])
+})
+
 test("describe lists what the contracts of a folder open, with examples that compile", async () => {
   const { folder, write } = await plugin()
   await addContract(folder, await fixtureManifest("projects"))
@@ -64,7 +73,7 @@ test("describe lists what the contracts of a folder open, with examples that com
   await addSourcePackage(folder, "@notes/app-contract", await notesSource())
   await addSourcePackage(folder, "tool-contract", EXTRA)
 
-  const answer = await describePackages({ folder })
+  const answer = await describePackages({ trustProject: true, folder })
   assert.deepEqual({ ok: answer.ok, complete: answer.complete, problems: answer.problems }, { ok: true, complete: true, problems: [] })
   assert.deepEqual(listed(answer.described), EXPECTED)
 
@@ -80,17 +89,17 @@ test("describe lists what the contracts of a folder open, with examples that com
   for (const [index, { example }] of answer.described.entries()) await write(`example-${index}.ts`, `${example}\n`)
   await write("view.tsx", "export const mount = (): void => {}\n")
   for (const name of ["check", "wrap", "observe", "replace", "handle"]) await write(`${name}.ts`, STUB)
-  const checked = await checkPlugin({ folder })
+  const checked = await checkPlugin({ trustProject: true, folder })
   assert.deepEqual(codes(checked), [], JSON.stringify(checked))
 
-  const found = await describePackages({ folder, find: "ENTRY", kind: "place" })
+  const found = await describePackages({ trustProject: true, folder, find: "ENTRY", kind: "place" })
   assert.deepEqual(found.described.map(({ id }) => id), ["bob/history/entry-panels"])
-  const named = await describePackages({ folder, packages: ["tool-contract"], kind: "component" })
+  const named = await describePackages({ trustProject: true, folder, packages: ["tool-contract"], kind: "component" })
   assert.deepEqual(named.described.map(({ id }) => id), ["tool/chart"])
 
-  const printed = await run([cli, "describe", "@notes/app-contract", "--folder", folder, "--json"], folder)
+  const printed = await run([cli, "describe", "--trust-project", "@notes/app-contract", "--folder", folder, "--json"], folder)
   const parsed = JSON.parse(printed) as DescribeAnswer
-  assert.deepEqual(parsed, await describePackages({ folder, packages: ["@notes/app-contract"] }))
+  assert.deepEqual(parsed, await describePackages({ trustProject: true, folder, packages: ["@notes/app-contract"] }))
 })
 
 const effectful = (code: string) => [
@@ -106,7 +115,7 @@ for (const [what, code] of [
   test(`a package that ${what} at import is refused`, async () => {
     const { folder } = await plugin()
     await addPackage(folder, "loud", effectful(code))
-    const answer = await describePackages({ folder })
+    const answer = await describePackages({ trustProject: true, folder })
     assert.deepEqual(codes(answer), ["effect-at-import"], JSON.stringify(answer))
     assert.equal(answer.problems[0]?.at, "loud")
     assert.deepEqual(answer.described, [])
@@ -115,15 +124,19 @@ for (const [what, code] of [
 
 test("a report that a package has forged is refused", async () => {
   const { folder } = await plugin()
-  const forged = JSON.stringify({
-    effects: [], problems: [], cut: false,
-    found: [{ id: "a/b.c", kind: "operation", path: ["x"], allow: ["handle(); evil"] }],
-  })
-  await addPackage(folder, "loud", effectful(`JSON.stringify = () => ${JSON.stringify(forged)}`))
-  const answer = await describePackages({ folder })
-  assert.deepEqual(codes(answer), ["bad-report"], JSON.stringify(answer))
-  assert.equal(answer.problems[0]?.at, "loud")
-  assert.deepEqual(answer.described, [])
+  const operation = { id: "a/b.c", kind: "operation", input: {}, output: {}, path: ["x"], allow: ["handle"] }
+  for (const entry of [
+    { ...operation, allow: ["handle(); evil"] }, { ...operation, allow: ["before"] },
+    { ...operation, output: undefined }, { ...operation, extra: true },
+    { id: "a/b.c", kind: "component", input: {}, path: ["x"] },
+  ]) {
+    const forged = JSON.stringify({ effects: [], problems: [], cut: false, found: [entry] })
+    await addPackage(folder, "loud", effectful(`JSON.stringify = () => ${JSON.stringify(forged)}`))
+    const answer = await describePackages({ trustProject: true, folder, kind: "operation" })
+    assert.deepEqual(codes(answer), ["bad-report"], JSON.stringify(answer))
+    assert.equal(answer.problems[0]?.at, "loud")
+    assert.deepEqual(answer.described, [])
+  }
 })
 
 test("a long list is cut below 256 KB", async () => {
@@ -134,7 +147,7 @@ const shape = { input: Type.Object({ id: Type.String() }), output: Type.String()
 export const all: Record<string, unknown> = Object.fromEntries(Array.from({ length: 2000 }, (_, index) =>
   [\`c\${index}\`, defineCapability(\`app/many.c\${index}\`, shape)]))
 `)
-  const answer = await describePackages({ folder })
+  const answer = await describePackages({ trustProject: true, folder })
   assert.ok(answer.ok, JSON.stringify(answer.problems))
   assert.equal(answer.complete, false)
   assert.ok(Buffer.byteLength(JSON.stringify(answer)) <= 256 * 1024)
@@ -145,7 +158,7 @@ export const all: Record<string, unknown> = Object.fromEntries(Array.from({ leng
 
 test("a package that is not installed is named with the command that installs it", async () => {
   const { folder } = await plugin()
-  const answer = await describePackages({ folder, packages: ["absent-contract"] })
+  const answer = await describePackages({ trustProject: true, folder, packages: ["absent-contract"] })
   assert.deepEqual(codes(answer), ["package-missing"])
   assert.match(answer.problems[0]?.fix ?? "", /npm install --save-dev absent-contract/u)
 })

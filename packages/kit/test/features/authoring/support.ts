@@ -77,10 +77,10 @@ export const link = async (folder: string): Promise<void> => {
   await symlink(await installed, join(folder, "node_modules"), "junction")
 }
 
-export interface Plugin { readonly folder: string; readonly write: (path: string, text: string) => Promise<void> }
+export interface Plugin { readonly trustProject: true; readonly folder: string; readonly write: (path: string, text: string) => Promise<void> }
 
 export const writer = (folder: string): Plugin => ({
-  folder,
+  folder, trustProject: true,
   write: async (path, text) => {
     await mkdir(dirname(join(folder, path)), { recursive: true })
     await writeFile(join(folder, path), text)

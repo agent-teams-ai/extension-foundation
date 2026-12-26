@@ -1,2 +1,6 @@
 export { isBadPackagePath, packageLayout, pluginPackageName } from "./format.ts"
 export { manifestText, packageDigest } from "./digest.ts"
+export { packageLimits } from "./limits.ts"
+export { createPackageEntryGate } from "./entry-gate.ts"
+export { checkPackageContents } from "./contents.ts"
+export type { PackageContents, PackageEntryHeader, PackageStructureCode } from "./types.ts"

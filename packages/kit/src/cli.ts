@@ -7,12 +7,13 @@ import { describedKinds, describePackages, useContract } from "./features/contra
 import type { Described, DescribedKind, UseAnswer } from "./features/contracts/index.ts"
 
 const usage = `extension-kit create <folder> --id <owner>/<name> [--place <package>#<export>] [--universal]
-extension-kit check [<folder>] [--json]
-extension-kit pack [<folder>] [--out <folder>] [--json]
-extension-kit describe [<package> ...] [--folder <folder>] [--kind ${describedKinds.join("|")}] [--find <text>] [--json]
+extension-kit check --trust-project [<folder>] [--json]
+extension-kit pack --trust-project [<folder>] [--out <folder>] [--json]
+extension-kit describe --trust-project [<package> ...] [--folder <folder>] [--kind ${describedKinds.join("|")}] [--find <text>] [--json]
 extension-kit use <owner>/<name>[@<version>] | <archive.tgz> [--folder <folder>] [--json]`
 
 const options = {
+  "trust-project": { type: "boolean" },
   id: { type: "string" }, place: { type: "string" }, universal: { type: "boolean" },
   out: { type: "string" }, json: { type: "boolean" },
   folder: { type: "string" }, kind: { type: "string" }, find: { type: "string" },
@@ -20,7 +21,7 @@ const options = {
 
 const next = (folder: string, place: string | undefined): string => {
   const added = place === undefined ? "" : ` && npm install --save-dev ${place.split("#").at(0)}`
-  return `Next: cd ${JSON.stringify(folder)} && npm install${added} && extension-kit check`
+  return `Next: cd ${JSON.stringify(folder)} && npm install${added}\nAfter reviewing this project and its dependencies, run extension-kit check --trust-project`
 }
 
 const text = (answer: Answer): string => {
@@ -51,6 +52,13 @@ const run = async (): Promise<number> => {
   const { values, positionals } = parseArgs({ options, allowPositionals: true })
   const [command, folder = "."] = positionals
   const { id, place, universal, out = ".", json = false, kind, find } = values
+  const trustProject = values["trust-project"]
+  const controller = new AbortController()
+  if (["check", "pack", "describe"].includes(command ?? "")) {
+    process.once("SIGINT", () => controller.abort())
+    process.once("SIGTERM", () => controller.abort())
+  }
+  const { signal } = controller
   const [, ...named] = positionals
   let answer: Answer
   let after = ""
@@ -58,11 +66,11 @@ const run = async (): Promise<number> => {
     answer = await createPlugin({ folder, id, place, universal })
     after = answer.ok ? `\n${next(folder, place)}` : ""
   } else if (command === "check") {
-    answer = await checkPlugin({ folder })
+    answer = await checkPlugin({ folder, trustProject, signal })
   } else if (command === "pack") {
-    answer = await packPlugin({ folder, out })
+    answer = await packPlugin({ folder, out, trustProject, signal })
   } else if (command === "describe" && isKind(kind)) {
-    const described = await describePackages({ folder: values.folder ?? ".", packages: named, kind, find })
+    const described = await describePackages({ folder: values.folder ?? ".", packages: named, kind, find, trustProject, signal })
     if (!json) after = `\n${listing(described.described)}`
     answer = described
   } else if (command === "use" && positionals.length === 2) {

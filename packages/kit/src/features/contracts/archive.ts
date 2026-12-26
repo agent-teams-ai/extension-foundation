@@ -2,73 +2,67 @@ import { createHash } from "node:crypto"
 import { readFile, stat } from "node:fs/promises"
 import { promisify } from "node:util"
 import { gunzip } from "node:zlib"
-import { isBadPackagePath, packageLayout, readManifest } from "@extension-foundation/core"
-import type { Manifest, Problem } from "@extension-foundation/core"
+import { checkPackageContents, createPackageEntryGate, packageLayout, packageLimits } from "@extension-foundation/core"
+import type { Manifest, PackageEntryHeader, PackageStructureCode, Problem } from "@extension-foundation/core"
 import { Parser } from "tar"
 import { problem } from "../authoring/index.ts"
 
 const unzip = promisify(gunzip)
-
-// Far above a plugin of this kit; a larger file is not read into memory.
-const maximumPacked = 32 * 1024 * 1024
-const maximumUnpacked = 128 * 1024 * 1024
+// Bodies plus bounded tar headers, padding and the last record. Framing stays in the adapter.
+const maximumTar = packageLimits.unpackedBytes + packageLimits.entries * 2_048 + 1_048_576
 
 export type ArchiveReading = { readonly manifest: Manifest } | { readonly problems: readonly Problem[] }
 
 const damaged = (file: string, message: string): ArchiveReading =>
   ({ problems: [problem("bad-archive", file, message, "pack the plugin again with extension-kit pack")] })
 
-const entriesOf = (tar: Uint8Array): ReadonlyMap<string, Uint8Array> => {
-  const entries = new Map<string, Uint8Array>()
+const typeOf = (type: string): PackageEntryHeader["type"] =>
+  type === "Directory" ? "directory" : type === "File" || type === "OldFile" ? "file" : "other"
+
+type Entries = { readonly files: ReadonlyMap<string, Uint8Array> } | { readonly code: PackageStructureCode }
+
+const entriesOf = (tar: Uint8Array): Entries => {
+  const files = new Map<string, Uint8Array>()
+  const gate = createPackageEntryGate()
   const parser = new Parser({ strict: true })
-  parser.push(Buffer.from(tar))
+  parser.push(tar)
   parser.end()
-  let path = ""
-  let chunks: Uint8Array[] = []
+  let body: { readonly path: string; readonly chunks: Uint8Array[] } | undefined
   for (let event = parser.next(); event !== undefined && event.type !== "end"; event = parser.next()) {
     if (event.type === "entry") {
-      path = event.entry.type === "File" ? event.entry.path : `${event.entry.type}:${event.entry.path}`
-      chunks = []
-    } else if (event.type === "body") chunks.push(event.data)
-    else entries.set(path, Buffer.concat(chunks))
+      const { path, size } = event.entry
+      const type = typeOf(event.entry.type)
+      const code = gate({ path, size, type })
+      if (code !== undefined) return { code }
+      body = type === "file" ? { path: path.slice(packageLayout.root.length + 1), chunks: [] } : undefined
+      if (body !== undefined && size === 0) {
+        files.set(body.path, new Uint8Array())
+        body = undefined
+      }
+    } else if (event.type === "body") body?.chunks.push(event.data)
+    else if (body !== undefined) {
+      files.set(body.path, Buffer.concat(body.chunks))
+      body = undefined
+    }
   }
-  return entries
+  return { files }
 }
 
-/** The files of a package by their path below its root; `undefined` for an entry that a package may not hold. */
-const filesOf = (entries: ReadonlyMap<string, Uint8Array>): ReadonlyMap<string, Uint8Array> | undefined => {
-  const root = `${packageLayout.root}/`
-  const files = new Map<string, Uint8Array>()
-  for (const [path, bytes] of entries) {
-    const inner = path.slice(root.length)
-    if (!path.startsWith(root) || isBadPackagePath(inner)) return undefined
-    files.set(inner, bytes)
-  }
-  return files
-}
+const sha256 = (bytes: Uint8Array | string): string => createHash("sha256").update(bytes).digest("hex")
 
-const digest = (bytes: Uint8Array): string => `sha256:${createHash("sha256").update(bytes).digest("hex")}`
-
-const judged = (file: string, files: ReadonlyMap<string, Uint8Array>): ArchiveReading => {
-  const text = files.get(packageLayout.manifest)
-  if (text === undefined) return damaged(file, `there is no ${packageLayout.manifest} in it`)
-  const reading = readManifest(text)
-  if (!reading.ok) return { problems: reading.problems.map((entry) => ({ ...entry, at: `${file}${entry.at}` })) }
-  const wrong = reading.manifest.files.find((entry) => {
-    const bytes = files.get(entry.path)
-    return bytes === undefined || bytes.length !== entry.size || digest(bytes) !== entry.digest
-  })
-  return wrong === undefined ? { manifest: reading.manifest }
-    : damaged(file, `"${wrong.path}" is missing or is not the file that the manifest lists`)
-}
-
-/** Reads a plugin package as `check` reads its own: the manifest and the files that it lists. */
+/** Reads the same structural package format as the Host, without evaluating plugin code. */
 export async function readArchive(file: string): Promise<ArchiveReading> {
   try {
-    if ((await stat(file)).size > maximumPacked) return damaged(file, "the file is too large for a plugin")
-    const tar = await unzip(await readFile(file), { maxOutputLength: maximumUnpacked })
-    const files = filesOf(entriesOf(tar))
-    return files === undefined ? damaged(file, "it holds an entry that a package may not hold") : judged(file, files)
+    if ((await stat(file)).size > packageLimits.archiveBytes) return damaged(file, "the file is too large for a plugin")
+    const archive = await readFile(file)
+    if (archive.length > packageLimits.archiveBytes) return damaged(file, "the file is too large for a plugin")
+    const entries = entriesOf(await unzip(archive, { maxOutputLength: maximumTar }))
+    if ("code" in entries) return damaged(file, `it violates the package format (${entries.code})`)
+    const checked = checkPackageContents(entries.files, sha256)
+    if ("contents" in checked) return { manifest: checked.contents.manifest }
+    const { code, problems } = checked.refusal
+    return problems === undefined ? damaged(file, `it violates the package format (${code})`)
+      : { problems: problems.map((entry) => ({ ...entry, at: `${file}${entry.at}` })) }
   } catch (error) {
     return damaged(file, error instanceof Error ? error.message : String(error))
   }

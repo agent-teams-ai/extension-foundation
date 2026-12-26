@@ -101,6 +101,8 @@ boundaries:
         - repository.fixture-notes
       builtins:
         - node:assert/strict
+        - node:crypto
+        - node:zlib
         - node:child_process
         - node:events
         - node:http
@@ -114,6 +116,9 @@ boundaries:
         - node:url
       packages:
         - "@extension-foundation/host"
+        - "@extension-foundation/core"
+        - "@extension-foundation/kit"
+        - tar
         - node-or-bun
       runtimeReferences: []
   - id: repository.fixture-notes-contract
@@ -2535,6 +2540,19 @@ boundaries:
       packages: []
       builtins: []
       runtimeReferences: []
+  - id: package.extension.core.feature.package.test
+    dependencyMode: development
+    roots:
+      - packages/core/test/features/package
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.core.feature.package
+      packages: []
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.feature.packages
     dependencyMode: runtime
     roots:
@@ -2629,6 +2647,9 @@ boundaries:
         - tar
       builtins:
         - node:crypto
+        - node:fs
+        - node:fs/promises
+        - node:path
         - node:util
         - node:zlib
       runtimeReferences: []

@@ -1,9 +1,8 @@
 import { promisify } from "node:util"
 import { gunzip } from "node:zlib"
-import { packageLayout } from "@extension-foundation/core"
+import { createPackageEntryGate, packageLayout } from "@extension-foundation/core"
+import type { PackageEntryHeader } from "@extension-foundation/core"
 import { Parser } from "tar"
-import { createEntryGate } from "../domain/entry-gate.ts"
-import type { EntryHeader } from "../domain/entry-gate.ts"
 import { packageLimits } from "../domain/limits.ts"
 import type { Unpack } from "../application/ports/sources.ts"
 
@@ -12,7 +11,7 @@ const decompress = promisify(gunzip)
 // The files, their headers and padding, and the padding of the last record.
 const tarBytes = packageLimits.unpackedBytes + packageLimits.entries * 2_048 + 1_048_576
 
-const typeOf = (type: string): EntryHeader["type"] => {
+const typeOf = (type: string): PackageEntryHeader["type"] => {
   if (type === "Directory") {
     return "directory"
   }
@@ -26,7 +25,7 @@ interface Body {
 
 const collect = (tar: Uint8Array): Awaited<ReturnType<Unpack>> => {
   const parser = new Parser({ strict: true })
-  const gate = createEntryGate()
+  const gate = createPackageEntryGate()
   const files = new Map<string, Uint8Array>()
   let body: Body | undefined
   parser.push(tar)

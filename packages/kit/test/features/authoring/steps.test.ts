@@ -30,7 +30,7 @@ test("a state with two steps is packed with two files", async () => {
   await stepped(created, { second: STEP, first: STEP })
   const out = join(created.folder, "..", "out")
   await mkdir(out)
-  const { file = "", ok, problems } = await packPlugin({ folder: created.folder, out })
+  const { file = "", ok, problems } = await packPlugin({ trustProject: true, folder: created.folder, out })
   assert.ok(ok, JSON.stringify(problems))
   const opened = await openArchive(file)
   const manifest = opened.manifest as unknown as {
@@ -82,7 +82,7 @@ test("a one-way step is a warning and says so in the manifest", async () => {
   assert.deepEqual(answer.warnings.map(({ code, at }) => [code, at]), [["step-one-way", "steps/first.ts"]])
   const out = join(created.folder, "..", "out")
   await mkdir(out)
-  const { file = "" } = await packPlugin({ folder: created.folder, out })
+  const { file = "" } = await packPlugin({ trustProject: true, folder: created.folder, out })
   const opened = await openArchive(file)
   const manifest = opened.manifest as unknown as { readonly state: readonly { readonly id: string; readonly steps?: unknown }[] }
   assert.deepEqual(manifest.state.find(({ id }) => id === "acme/sample/board")?.steps, [
@@ -109,7 +109,7 @@ export default Object.defineProperty(step, Symbol.for("extension-foundation.desc
 `)
 
 const run = (files: Readonly<Record<string, string>>, limitMs: number) => runStepsInSandbox({
-  limitMs,
+  trustProject: true, limitMs,
   files: new Map(Object.entries(files).map(([name, up]) => [`steps/s.${name}.js`, built(up)])),
   states: [{ state: "a/p/s", schema: {}, steps: Object.keys(files).map((name) => ({ name, file: `steps/s.${name}.js` })) }],
 })

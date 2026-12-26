@@ -1,3 +1,5 @@
 export { packArchive, packContract } from "./archive.ts"
 export type { PackArchiveInput } from "./archive.ts"
 export { generateContract } from "./contract.ts"
+export { artifactDirectory, hasCode, OutputConflict, outputDirectory, publishFile, regularBytes } from "./file-output.ts"
+export { contractInput, localContractProblems, maximumContractInput } from "./drift.ts"

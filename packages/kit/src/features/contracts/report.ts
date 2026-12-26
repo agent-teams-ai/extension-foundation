@@ -1,35 +1,40 @@
 import { Type } from "typebox"
 import { Value } from "typebox/value"
-import { describedKinds } from "./types.ts"
+import { reportEffects, reportProblem } from "../authoring/index.ts"
 import type { Report } from "./types.ts"
 
 const maximumText = 200
 
+const closed = { additionalProperties: false }
 const name = Type.String({ maxLength: maximumText })
 const schema = Type.Record(Type.String(), Type.Unknown())
-// The words of `allow` are written into the example as code.
-const action = Type.Enum(["handle", "check", "wrap", "observe", "replace", "change", "before", "after", "around", "instead"])
+const exported = { id: name, path: Type.Array(name, { minItems: 1, maxItems: 2 }) }
+const placed = { ...exported, input: schema, placeKind: name, fields: Type.Array(Type.Enum(["title", "icon", "at"])) }
 
-const found = Type.Object({
-  id: name,
-  kind: Type.Enum([...describedKinds]),
-  path: Type.Array(name, { minItems: 1, maxItems: 2 }),
-  input: Type.Optional(schema),
-  output: Type.Optional(schema),
-  effect: Type.Optional(Type.Enum(["read", "change", "send", "run"])),
-  object: Type.Optional(Type.Unknown()),
-  only: Type.Optional(Type.Unknown()),
-  allow: Type.Optional(Type.Array(action)),
-  placeKind: Type.Optional(name),
-  fields: Type.Optional(Type.Array(name)),
-}, { additionalProperties: false })
+// These variants are exactly what the probe emits. In particular, only operation names can become action calls in examples.
+const found = Type.Union([
+  Type.Object({ ...placed, kind: Type.Literal("place"),
+    allow: Type.Optional(Type.Array(Type.Enum(["before", "after", "around", "instead"]))) }, closed),
+  Type.Object({ ...placed, kind: Type.Literal("item"), allow: Type.Array(Type.Enum(["change", "replace"])) }, closed),
+  Type.Object({ ...exported, kind: Type.Literal("operation"), input: schema, output: schema,
+    object: Type.Optional(Type.Union([Type.Literal("none"), Type.Array(name, { minItems: 1 })])),
+    allow: Type.Array(Type.Enum(["handle", "check", "wrap", "observe", "replace"])) }, closed),
+  Type.Object({ ...exported, kind: Type.Literal("event"), input: schema,
+    object: Type.Optional(Type.Object({ type: Type.Optional(name), id: Type.Array(name), revision: Type.Optional(name) }, closed)) }, closed),
+  Type.Object({ ...exported, kind: Type.Literal("state"), input: Type.Optional(schema), output: schema }, closed),
+  Type.Object({ ...exported, kind: Type.Literal("capability"), input: schema, output: schema,
+    effect: Type.Enum(["read", "change", "send", "run"]),
+    object: Type.Optional(Type.Object({ type: name, id: Type.Array(name) }, closed)),
+    only: Type.Optional(Type.Object({ schema, required: Type.Boolean() }, closed)) }, closed),
+  Type.Object({ ...exported, kind: Type.Literal("component"), input: schema }, closed),
+])
 
 const report = Type.Object({
-  effects: Type.Array(name),
-  problems: Type.Array(Type.Object({ code: name, at: Type.String(), message: Type.String(), fix: Type.String() })),
+  effects: reportEffects,
+  problems: Type.Array(reportProblem),
   found: Type.Array(found),
   cut: Type.Boolean(),
-})
+}, closed)
 
 /** The imported code shares the process of the probe, so what it printed is checked before it is used. */
 export const isReport = (value: unknown): value is Report => Value.Check(report, value)

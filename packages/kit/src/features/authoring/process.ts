@@ -1,4 +1,6 @@
-import { env, execPath } from "node:process"
+import { tmpdir } from "node:os"
+import { dirname } from "node:path"
+import { env, execPath, platform } from "node:process"
 import { createProcessExecutor, isProcessRuntimeError } from "node-or-bun"
 import type { ProcessRunResult } from "node-or-bun"
 import { createNodeProcessAdapter } from "node-or-bun/node"
@@ -9,21 +11,35 @@ export interface NodeRun {
   readonly args: readonly string[]
   readonly cwd: string
   readonly limitMs: number
+  readonly signal?: AbortSignal | undefined
+  /** Only an explicit registry lookup needs npm's registry and cache settings. */
+  readonly registry?: true
   /** Gets what the process wrote before the limit ended it. */
   readonly onTimeout?: (stdout: string) => void
 }
 
-const environment = (): Record<string, string> =>
-  Object.fromEntries(Object.entries(env).flatMap(([name, value]) => value === undefined ? [] : [[name, value] as const]))
+// The adapter replaces the environment. No shell paths, preloads, proxies or credentials.
+const environment = (registry: boolean): Record<string, string> => {
+  const temp = tmpdir()
+  const result: Record<string, string> = { PATH: dirname(execPath), TMPDIR: temp, TEMP: temp, TMP: temp }
+  if (platform === "win32" && env["SystemRoot"]) result["SystemRoot"] = env["SystemRoot"]
+  if (registry) {
+    for (const key of ["npm_config_registry", "npm_config_cache"]) {
+      const value = env[key]
+      if (value !== undefined) result[key] = value
+    }
+  }
+  return result
+}
 
 /** Runs Node and waits until the process is gone. `undefined`: it did not end within the limit. */
-export async function runNode({ args, cwd, limitMs, onTimeout }: NodeRun): Promise<ProcessRunResult | undefined> {
+export async function runNode({ args, cwd, limitMs, onTimeout, signal, registry }: NodeRun): Promise<ProcessRunResult | undefined> {
   try {
-    const result = await executor.run({
-      command: execPath, args, cwd, environment: environment(),
+    return await executor.run({
+      command: execPath, args, cwd, environment: environment(registry === true),
+      strictUtf8: true, ...(signal === undefined ? {} : { signal }),
       timeoutMs: limitMs, maxCaptureBytesTotal: 4 * 1024 * 1024,
     })
-    return result
   } catch (error) {
     if (isProcessRuntimeError(error) && error.code === "timeout") {
       onTimeout?.(error.output?.stdout ?? "")

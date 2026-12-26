@@ -1,5 +1,5 @@
+import { checkPackageContents } from "@extension-foundation/core"
 import { Effect } from "effect"
-import { checkContents } from "../../domain/contents.ts"
 import type { Contents } from "../../domain/contents.ts"
 import { packageLimits } from "../../domain/limits.ts"
 import type { Failures, PackageFailure } from "../ports/failures.ts"
@@ -56,7 +56,7 @@ export const openPackage = (
     if ("code" in unpacked) {
       return yield* Effect.fail(failures.refuse(unpacked.code))
     }
-    const checked = checkContents(unpacked.files, sha256)
+    const checked = checkPackageContents(unpacked.files, sha256)
     if ("refusal" in checked) {
       return yield* Effect.fail(failures.refuse(checked.refusal.code, checked.refusal.problems))
     }

@@ -203,6 +203,7 @@ const findingsOf = async (chain: readonly Loaded[], fits: (value: Json) => boole
 /** Runs the examples of every step. Before it runs a step it says which, so that one that never ends is named. */
 export async function runSteps({ states, marker }: { readonly states: readonly StepsOfState[]; readonly marker: string }) {
   const findings: StepFinding[] = []
+  const checked: string[] = []
   for (const [stateAt, { state, schema, steps }] of states.entries()) {
     const validator = Compile(schema)
     const loaded: Loaded[] = []
@@ -212,10 +213,11 @@ export async function runSteps({ states, marker }: { readonly states: readonly S
     for (const [index, { name, file, enter }] of loaded.entries()) {
       enter()
       const found = await findingsOf(loaded.slice(index), (value) => validator.Check(value))
+      checked.push(file)
       findings.push(...found.map((finding) => ({ ...finding, state, step: name, file })))
     }
   }
   // The guard does not say which step called: a step is data to data, so any call is one too many.
   const calls = [...new Set(effects)]
-  stdout.write(`\n${marker}${JSON.stringify({ findings, calls })}`)
+  stdout.write(`\n${marker}result:${JSON.stringify({ findings, calls, checked })}`)
 }

@@ -1,11 +1,10 @@
-import { mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
-import { isPluginId, isVersion, pluginPackageName } from "@extension-foundation/core"
+import { isPluginId, isVersion, pluginPackageName, readManifest } from "@extension-foundation/core"
 import type { Manifest, Problem } from "@extension-foundation/core"
 import { answerOf, opensSomething, problem, readJson } from "../authoring/index.ts"
-import { packContract } from "../packing/index.ts"
+import { artifactDirectory, contractInput, maximumContractInput, OutputConflict, outputDirectory, packContract, publishFile, regularBytes } from "../packing/index.ts"
 import { readArchive } from "./archive.ts"
-import { declareDependency, installCommand } from "./manifest-file.ts"
+import { declareDependency, installCommand, ManifestConflict } from "./manifest-file.ts"
 import { latestVersion } from "./registry.ts"
 import type { UseAnswer } from "./types.ts"
 
@@ -19,7 +18,7 @@ interface Chosen {
   readonly name: string
   readonly version: string
   /** The contract package to write first, for an archive. */
-  readonly contract?: { readonly path: string; readonly bytes: Uint8Array }
+  readonly contract?: { readonly directory: string; readonly bytes: Uint8Array; readonly input: Uint8Array }
 }
 
 type Choice = Chosen | { readonly problems: readonly Problem[] }
@@ -50,7 +49,7 @@ const contractBytes = async (file: string, manifest: Manifest): Promise<Uint8Arr
   }
 }
 
-const fromArchive = async (folder: string, file: string): Promise<Choice> => {
+const fromArchive = async (file: string): Promise<Choice> => {
   const reading = await readArchive(resolve(file))
   if ("problems" in reading) return reading
   const { manifest } = reading
@@ -64,21 +63,51 @@ const fromArchive = async (folder: string, file: string): Promise<Choice> => {
   }
   const bytes = await contractBytes(file, manifest)
   if ("problems" in bytes) return bytes
-  const path = `contracts/${manifest.id.replace("/", "-")}-contract-${manifest.version}.tgz`
-  return { name: contractName(manifest.id), version: `file:${path}`, contract: { path: join(folder, path), bytes } }
+  const input = contractInput(manifest)
+  if (input.length > maximumContractInput) {
+    return refused("contract-input-too-large", file, "the reproducible contract input exceeds 1 MiB",
+      "reduce the opened contract before using this archive")
+  }
+  const directory = `contracts/${artifactDirectory(manifest.id, manifest.version)}`
+  return { name: contractName(manifest.id), version: `file:${directory}/contract.tgz`, contract: { directory, bytes, input } }
+}
+
+const publishInput = async (path: string, input: Uint8Array, contract: Uint8Array): Promise<void> => {
+  try { await publishFile(path, input) } catch (error) {
+    if (!(error instanceof OutputConflict)) throw error
+    // Unchanged contract bytes may have a different incidental source title or file inventory.
+    let same = false
+    try {
+      const read = readManifest(await regularBytes(path, maximumContractInput))
+      same = read.ok && Buffer.from(await packContract(read.manifest)).equals(contract)
+    } catch { /* Invalid or unreadable recorded input remains a conflict. */ }
+    if (!same) throw error
+  }
 }
 
 const write = async (folder: string, { name, version, contract }: Chosen): Promise<UseAnswer> => {
-  if (contract !== undefined) {
-    await mkdir(join(folder, "contracts"), { recursive: true })
-    await writeFile(contract.path, contract.bytes)
-  }
-  const { from } = await declareDependency(folder, name, version)
-  return {
-    ...answerOf([]), name, version,
-    ...(from === undefined || from === version ? {} : { replaced: { from, to: version } }),
-    ...(contract === undefined ? {} : { file: contract.path }),
-    next: `${await installCommand(folder)} && extension-kit describe ${name}`,
+  let path: string | undefined
+  try {
+    if (contract !== undefined) {
+      const directory = await outputDirectory(folder, contract.directory)
+      path = join(directory, "contract.tgz")
+      // Publish both complete files before a dependency can point at the archive.
+      await publishFile(path, contract.bytes)
+      await publishInput(join(directory, "source.json"), contract.input, contract.bytes)
+    }
+    const { from } = await declareDependency(folder, name, version)
+    return {
+      ...answerOf([]), name, version,
+      ...(from === undefined || from === version ? {} : { replaced: { from, to: version } }),
+      ...(path === undefined ? {} : { file: path }),
+      next: `${await installCommand(folder)}\nAfter reviewing the project and its dependencies, run extension-kit describe --trust-project ${name}`,
+    }
+  } catch (error) {
+    if (error instanceof OutputConflict) return answerOf([problem("contract-conflict", error.path, error.message,
+      "choose a new version or resolve the conflicting local file explicitly; no dependency was changed")])
+    if (error instanceof ManifestConflict) return answerOf([problem("manifest-conflict", error.path, error.message,
+      "retry after the competing edit finishes; only remove a Kit lock after confirming its writer has stopped")])
+    throw error
   }
 }
 
@@ -88,6 +117,6 @@ export async function useContract({ folder, target }: UseRequest): Promise<UseAn
   if (await readJson(join(root, "package.json")) === undefined) {
     return answerOf([problem("no-package", "--folder", `there is no package.json in ${root}`, "name the folder of a plugin")])
   }
-  const chosen = /\.(?:tgz|tar\.gz)$/u.test(target) ? await fromArchive(root, target) : await fromRegistry(root, target)
+  const chosen = /\.(?:tgz|tar\.gz)$/u.test(target) ? await fromArchive(target) : await fromRegistry(root, target)
   return "problems" in chosen ? answerOf(chosen.problems) : await write(root, chosen)
 }
