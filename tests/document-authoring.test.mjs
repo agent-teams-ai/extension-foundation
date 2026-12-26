@@ -28,21 +28,38 @@ async function exists(path) {
   }
 }
 
-function execute(consumerRoot, ...args) {
+function invoke(consumerRoot, args, timeout) {
   return spawnSync(cli, [...args, "--consumer", consumerRoot, "--profile", profile, "--json"], {
     cwd: consumerRoot,
     encoding: "utf8",
-    timeout: 120_000,
+    timeout,
   });
 }
 
-function run(consumerRoot, ...args) {
-  const result = execute(consumerRoot, ...args);
-  assert.equal(result.status, 0, result.error?.message || result.stderr || result.stdout);
+function execute(consumerRoot, ...args) {
+  return invoke(consumerRoot, args, 120_000);
+}
+
+function successfulEnvelope(result) {
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
   const envelope = JSON.parse(result.stdout);
   assert.deepEqual(envelope.protocol, { id: "agent-teams.docs-protocol", version: 1 });
   assert.equal(envelope.outcome, "success");
   return envelope;
+}
+
+function run(consumerRoot, ...args) {
+  return successfulEnvelope(execute(consumerRoot, ...args));
+}
+
+function applyPreview(consumerRoot, args, preview) {
+  assert.equal(args[0], "new");
+  assert.equal(preview.result.writeState, "preview");
+  // Approved writes replay the plan and rebuild the full catalog after publication.
+  // Even when the file is already visible, verification can run past 120 seconds.
+  const command = [...args, "--apply", "--expect", preview.result.planDigest];
+  return successfulEnvelope(invoke(consumerRoot, command, 240_000));
 }
 
 async function disposableRepository() {
@@ -153,6 +170,19 @@ test("catalog preserves reciprocal supersession and resolved-decision evidence",
   assert.ok(resolver.metadata.related.includes("OD-001"));
 });
 
+test("a CLI timeout rejects even a zero exit status and a successful apply envelope", () => {
+  const error = Object.assign(new Error("spawnSync ETIMEDOUT"), { code: "ETIMEDOUT" });
+  const stdout = JSON.stringify({
+    protocol: { id: "agent-teams.docs-protocol", version: 1 },
+    outcome: "success",
+    result: { writeState: "applied" },
+  });
+  assert.throws(
+    () => successfulEnvelope({ error, status: 0, stdout }),
+    { code: "ERR_ASSERTION", actual: error },
+  );
+});
+
 test("new previews and applies every supported type only inside a disposable repository", async () => {
   const fixture = await disposableRepository();
   try {
@@ -196,12 +226,12 @@ test("new previews and applies every supported type only inside a disposable rep
     assert.equal(await exists(adrTarget), false);
     assert.equal(await readFile(indexPath, "utf8"), indexBefore);
 
-    const applied = run(fixture, ...adrArgs, "--apply", "--expect", preview.result.planDigest);
+    const applied = applyPreview(fixture, adrArgs, preview);
     assert.equal(applied.result.writeState, "applied");
     assert.equal(await exists(adrTarget), true);
     assert.equal(await readFile(indexPath, "utf8"), indexBefore);
 
-    const repeated = run(fixture, ...adrArgs, "--apply", "--expect", preview.result.planDigest);
+    const repeated = applyPreview(fixture, adrArgs, preview);
     assert.equal(repeated.result.writeState, "already-applied");
 
     const openDecisionArgs = [
@@ -223,13 +253,7 @@ test("new previews and applies every supported type only inside a disposable rep
       "docs/open-decisions/OD-099-disposable-open-choice.md",
     );
     assert.equal(openDecision.result.reachability.indexPath, "docs/open-decisions/README.md");
-    const appliedOpenDecision = run(
-      fixture,
-      ...openDecisionArgs,
-      "--apply",
-      "--expect",
-      openDecision.result.planDigest,
-    );
+    const appliedOpenDecision = applyPreview(fixture, openDecisionArgs, openDecision);
     assert.equal(appliedOpenDecision.result.writeState, "applied");
     assert.equal(await exists(join(fixture, appliedOpenDecision.result.documentPath)), true);
 
@@ -249,13 +273,7 @@ test("new previews and applies every supported type only inside a disposable rep
     const architecture = run(fixture, ...architectureArgs, "--dry-run");
     assert.equal(architecture.result.documentPath, "docs/architecture/disposable-architecture.md");
     assert.equal(architecture.result.reachability.indexPath, "docs/README.md");
-    const appliedArchitecture = run(
-      fixture,
-      ...architectureArgs,
-      "--apply",
-      "--expect",
-      architecture.result.planDigest,
-    );
+    const appliedArchitecture = applyPreview(fixture, architectureArgs, architecture);
     assert.equal(appliedArchitecture.result.writeState, "applied");
     assert.equal(await exists(join(fixture, appliedArchitecture.result.documentPath)), true);
 
@@ -275,7 +293,7 @@ test("new previews and applies every supported type only inside a disposable rep
     const research = run(fixture, ...researchArgs, "--dry-run");
     assert.equal(research.result.documentPath, "docs/research/disposable-research.md");
     assert.equal(research.result.reachability.indexPath, "docs/README.md");
-    const appliedResearch = run(fixture, ...researchArgs, "--apply", "--expect", research.result.planDigest);
+    const appliedResearch = applyPreview(fixture, researchArgs, research);
     assert.equal(appliedResearch.result.writeState, "applied");
     const researchText = await readFile(join(fixture, appliedResearch.result.documentPath), "utf8");
     assert.match(researchText, /^type: research$/mu);
