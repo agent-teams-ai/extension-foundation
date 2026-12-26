@@ -97,6 +97,7 @@ export const contribution = (
 
 export const operation = (uses: readonly NeedUse[]): ManifestOperation => ({
   id: "acme/projects/list",
+  exportName: "list",
   input: {},
   output: {},
   allow: ["handle"],

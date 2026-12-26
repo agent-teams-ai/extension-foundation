@@ -49,9 +49,12 @@ export interface ManifestNeed { readonly id: string; readonly contract: string; 
 export interface Named { readonly id: string; readonly renamedFrom?: readonly string[] }
 export interface ManifestObject { readonly type?: string; readonly id: readonly string[]; readonly revision?: string }
 export interface ManifestOpens { readonly places: readonly ManifestPlace[]; readonly items: readonly ManifestItem[]; readonly operations: readonly ManifestOperation[]; readonly events: readonly ManifestEvent[] }
-export interface ManifestPlace extends Named { readonly kind: string; readonly input: JsonSchema }
-export interface ManifestItem extends Named { readonly place: string; readonly allow: readonly ("change" | "replace")[] }
-export interface ManifestOperation extends Named {
+/** A definition that a contract package exports under the name that the author gave it. */
+export interface Opened extends Named { readonly exportName: string }
+export interface ManifestPlace extends Opened { readonly kind: string; readonly input: JsonSchema; readonly at?: readonly ("before" | "after" | "around" | "instead")[] }   // at: only for kind "spot"
+/** `kind`, `input` and `at` copy the place, which may belong to another plugin. */
+export interface ManifestItem extends Opened { readonly place: string; readonly kind: string; readonly input: JsonSchema; readonly at?: ManifestPlace["at"]; readonly allow: readonly ("change" | "replace")[] }
+export interface ManifestOperation extends Opened {
   readonly input: JsonSchema; readonly output: JsonSchema
   readonly allow: readonly ("handle" | "check" | "wrap" | "observe" | "replace")[]
   readonly uses: readonly NeedUse[]
@@ -60,8 +63,9 @@ export interface ManifestOperation extends Named {
   readonly raise?: { readonly effect?: "change" | "send" | "run"; readonly importance?: "important" }
   readonly onWrapError?: "stop"
 }
-export interface ManifestEvent extends Named { readonly data: JsonSchema; readonly object?: ManifestObject }
+export interface ManifestEvent extends Opened { readonly data: JsonSchema; readonly object?: ManifestObject }
 export interface ManifestState extends Named {
+  readonly exportName?: string   // present exactly when `allow` has "read"
   readonly key?: JsonSchema; readonly value: JsonSchema; readonly initial: Json
   readonly keep: "always" | "session"; readonly for: "person" | "object" | "everyone"
   readonly object?: ManifestObject; readonly allow: readonly "read"[]
