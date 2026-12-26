@@ -226,12 +226,23 @@ const opensOf = (scope: Scope): ManifestOpens => ({
     ({ ...exported(scope, definition), ...renamed(definition), data: schemaOf(scope, definition.id, definition.data), ...objectOf(definition.object) })),
 })
 
+const stepsOf = (scope: Scope, { id, keep, steps = {} }: StateDefinition): Pick<ManifestState, "steps"> => {
+  const entries = Object.entries(steps)
+  if (entries.length === 0) return {}
+  if (keep === "session") {
+    scope.report("step-not-allowed", id, "a state with keep \"session\" has steps")
+    return {}
+  }
+  return { steps: entries.map(([name, load]) => ({ name, file: fileOf(scope, id, load).file ?? "" })) }
+}
+
 const stateOf = (scope: Scope, state: StateDefinition): ManifestState => {
   const { id, key, value, initial, keep, object, allow } = state
   return {
     id, ...(isOpened(state) ? exported(scope, state) : {}), ...renamed(state), value: schemaOf(scope, id, value), initial, keep, for: state.for, allow,
     ...(key === undefined ? {} : { key: schemaOf(scope, id, key) }),
     ...objectOf(object),
+    ...stepsOf(scope, state),
   }
 }
 

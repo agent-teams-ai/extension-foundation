@@ -5,13 +5,19 @@ import { createNodeProcessAdapter } from "node-or-bun/node"
 
 const executor = createProcessExecutor(createNodeProcessAdapter())
 
-export interface NodeRun { readonly args: readonly string[]; readonly cwd: string; readonly limitMs: number }
+export interface NodeRun {
+  readonly args: readonly string[]
+  readonly cwd: string
+  readonly limitMs: number
+  /** Gets what the process wrote before the limit ended it. */
+  readonly onTimeout?: (stdout: string) => void
+}
 
 const environment = (): Record<string, string> =>
   Object.fromEntries(Object.entries(env).flatMap(([name, value]) => value === undefined ? [] : [[name, value] as const]))
 
 /** Runs Node and waits until the process is gone. `undefined`: it did not end within the limit. */
-export async function runNode({ args, cwd, limitMs }: NodeRun): Promise<ProcessRunResult | undefined> {
+export async function runNode({ args, cwd, limitMs, onTimeout }: NodeRun): Promise<ProcessRunResult | undefined> {
   try {
     const result = await executor.run({
       command: execPath, args, cwd, environment: environment(),
@@ -19,7 +25,10 @@ export async function runNode({ args, cwd, limitMs }: NodeRun): Promise<ProcessR
     })
     return result
   } catch (error) {
-    if (isProcessRuntimeError(error) && error.code === "timeout") return undefined
+    if (isProcessRuntimeError(error) && error.code === "timeout") {
+      onTimeout?.(error.output?.stdout ?? "")
+      return undefined
+    }
     throw error
   }
 }

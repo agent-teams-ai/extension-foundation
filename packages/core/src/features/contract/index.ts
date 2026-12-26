@@ -1,7 +1,7 @@
 export { defineObject, defineCapability, listed, notify, defineNeeds } from "./capabilities.ts";
 export type { Ready, Unlimited, Cap, Bound, Limit, LimitOf, Refinements, ObjectRef, Listed, Platform, Needs } from "./capabilities.ts";
 export { http } from "./http.ts";
-export { defineState, defineReadableState } from "./state.ts";
+export { defineState, defineReadableState, defineStep } from "./state.ts";
 export type { State, ReadableState } from "./state.ts";
 export { secret, setting, defineSettings } from "./settings.ts";
 export type { Secret, SettingValue, Settings, SecretHeader } from "./settings.ts";
@@ -19,7 +19,7 @@ export type { AnyCap, AnyOp, AnyReadable, Api, Field, Need, OnField, PartOf, Pla
 export type { Bare, Calls, FromPage, InputOf, NeededSettings, NeedUnion, Reads, ReadInRun, ReadInView, NeedsOf, OpNeeds, SettingOf, SettingsOf } from "./context.ts";
 export type { Fits, FitsRun, InputMap, ItemAllow, Mapped, Uses, View } from "./places.ts";
 export type { FitsHandle, HandleUses, ObjectRule, OpAllow, OpOn, RequestRule, Verbs } from "./operations.ts";
-export type { KeyArg, StateBase, Whose } from "./state.ts";
+export type { KeyArg, StateBase, Step, StepAbout, Whose } from "./state.ts";
 export type { Load, LimitedOptions, UseOptions } from "./descriptors.ts";
 export type { Options, Parts } from "./contributions.ts";
 export { isDescribed, isListed } from "./descriptors.ts";
