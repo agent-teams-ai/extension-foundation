@@ -90,7 +90,8 @@
     {
       "package": "packages/kit",
       "features": [
-        "packing"
+        "packing",
+        "views"
       ]
     }
   ],
