@@ -95,3 +95,21 @@ export const currentValue = (
         )
   })
 }
+
+/** The declaration of a state as installed now; `undefined` when the plugin is not installed. */
+export const declaredState = (
+  states: States,
+  key: StateRef["key"],
+  state: string,
+): Effect.Effect<ManifestState | undefined, StorageFailure> =>
+  Effect.gen(function* () {
+    const stored = yield* readRecord(states.records, "installation", recordKey(key.area, key.plugin))
+    if (stored === undefined) {
+      return void 0
+    }
+    const ref = { key, state, subject: { kind: "service", id: "" } } as const
+    const manifest = yield* manifestOf(states, ref).pipe(
+      Effect.catchTag("InvalidValue", (error) => Effect.fail(states.records.failures.storage(error))),
+    )
+    return manifest.state.find((entry) => entry.id === state)
+  })

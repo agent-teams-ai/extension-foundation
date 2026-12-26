@@ -13,11 +13,14 @@ import { failures } from "./failures.ts"
 import type { RunningPorts } from "./running.contracts.ts"
 import { runningDeclaration } from "./running.declaration.ts"
 
-function engine(context: Context.Context<never>, factory: Engine<PluginPorts>["factory"]): Plugins<PluginPorts> {
+type Given = Pick<Engine<PluginPorts>, "factory" | "background">
+
+function engine(context: Context.Context<never>, { factory, background }: Given): Plugins<PluginPorts> {
   const openOwner = (build: Build) => openInstanceOwner(build, context, failures)
   return {
     failures,
     factory,
+    background,
     openOwner,
     openRuntime: (options) => openRuntime({ ...options, context, failures, openOwner: () => openOwner(options.build) }),
     interval,
@@ -50,9 +53,11 @@ function runningOf(plugins: Plugins<PluginPorts>): Running {
   } satisfies Running)
 }
 
-export const runningModule = implement<RunningPorts>()(runningDeclaration, ({ "instance-factory": factory }) =>
+export const runningModule = implement<RunningPorts>()(runningDeclaration, (dependencies) =>
   Effect.gen(function* () {
-    const plugins = engine(yield* Effect.context(), factory)
+    const { "instance-factory": factory, rights, history, diagnostics } = dependencies
+    const background = { rights, history, diagnostics }
+    const plugins = engine(yield* Effect.context(), { factory, background })
     yield* Effect.addFinalizer(() => closeAll(plugins))
     const running = runningOf(plugins)
     return { instance: running, capabilities: { "extension-foundation/host/running": running } }

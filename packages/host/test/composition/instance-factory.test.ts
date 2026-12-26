@@ -27,6 +27,10 @@ import {
   portsInputDeclaration,
 } from "../../src/features/plugin-instance/composition/plugin-instance.declaration.ts"
 import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
+import { standInHistoryDeclaration, standInRightsDeclaration } from "../../src/features/running/composition/stand-ins.declaration.ts"
+import { diagnosticsDeclaration } from "../../src/features/diagnostics/composition/diagnostics.declaration.ts"
+import { diagnosticsModule } from "../../src/features/diagnostics/composition/diagnostics.module.ts"
+import { standInHistoryModule, standInRightsModule } from "../../src/features/running/composition/stand-ins.module.ts"
 import type { Running } from "../../src/features/running/contracts/running.ts"
 import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
 
@@ -50,7 +54,9 @@ const filesModule = (files: PluginFiles) =>
 const prepare = (files: PluginFiles) =>
   effectFor<Ports>().prepare({
     profileId: "test/instances",
-    modules: [runningModule, instancesGroup, filesModule(files)],
+    modules: [
+      runningModule, standInHistoryModule, standInRightsModule, diagnosticsModule, instancesGroup, filesModule(files),
+    ],
     roots: { running: runningModule },
   })
 
@@ -59,7 +65,11 @@ test("the Host modules are wired as the bindings say", async () => {
   if (result.status !== "prepared") {
     assert.fail("the Host modules do not compose")
   }
-  checkBindings(result.composition, [runningDeclaration, instanceFactoryDeclaration, filesDeclaration], {
+  const declarations = [
+    runningDeclaration, instanceFactoryDeclaration, filesDeclaration, diagnosticsDeclaration,
+    standInHistoryDeclaration, standInRightsDeclaration,
+  ]
+  checkBindings(result.composition, declarations, {
     bindings: [...runningBindings, ...instanceFactoryBindings],
     roots: [runningDeclaration.implementationId],
     unused: { "extension-foundation/host/running": runningDeclaration.implementationId },
