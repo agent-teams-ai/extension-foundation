@@ -251,8 +251,7 @@ Execution order of an operation:
    wrapper cannot move the call to an object that the user did not allow.
 4. `check`, in parallel, on the final input. One refusal or a broken check stops
    the operation. All reasons are shown together.
-5. The question to the user, if one is needed, with exactly the final input. No plugin
-   code runs between the answer and the operation.
+5. A missing permission for the final input ends the call here with `denied` and stores a question. Nothing waits for the answer; the person repeats the action.
 6. The operation or its replacement, once.
 7. `wrap` from inside out, may change the output within its schema.
 8. `observe` after success. Its failure affects nobody.
@@ -313,6 +312,45 @@ await host.emit(meetingEnded, { meetingId }, { eventId, subject })
 
 `defineOperation(..., { long: true })` allows up to 5 minutes instead of 10 seconds. The work continues
 when the view closes. `ctx.signal` reports cancellation, and progress is ordinary state.
+
+### Delivery and shutdown
+
+H4 belongs to `actions/application/records/events.ts` and the existing
+delivery owner. Keep the reservation for an event until its authoritative
+read and transition have finished. A repeated emit joins the existing
+reservation. After a lost acknowledgement, recover the stored pending
+listeners before deciding whether to enqueue. Repeating persistence must
+never deliberately invoke an already completed listener.
+
+Keep at most one unresolved write per record. Wait outside the short
+uninterruptible transition, retain the original completion and apply its
+result only to that record and expected revision. New changes queue behind
+the pending write or coalesce into the next snapshot. A timeout stops the
+wait. It does not prove rejection. Persist a recovery obligation or retain
+the live owner until the outcome is known. Report incomplete shutdown
+with the outstanding identity and no event payload. Do not drop the lock
+and issue a conflicting write merely to make close return.
+
+Distinguish temporary storage failure from a missing or permanently refused
+target. Retry a failed restore through the existing schedule. Recover stored
+roots before pruning their grants. Record the boundary of at-least-once
+delivery across crashes. External effects need the existing activity ID and
+the capability owner's repeat protection. Exercise a delayed read racing
+a duplicate emit, a lost save reply and a never-settling write during close.
+
+#### Delivery decisions under interruption
+
+| Interruption | Resume at | Must not happen |
+| --- | --- | --- |
+| Restore is incomplete when a duplicate event arrives | Join the existing load for that area and event identity, then compare the retained event | Starting two listener queues from a stale empty read |
+| A listener is done but its acknowledgement is uncertain | Retain the finished result and persist the remaining waiting set under the same owner | Calling the listener again just to repair a storage write |
+| One listener is temporarily unavailable | Keep only its outstanding work according to the declared hold and expiry rules. Other listeners can progress | Reopening every completed listener or treating an access outage as permanent removal |
+| A process dies after the external effect but before recording success | Resume with the original activity identity and the capability owner's repeat policy. Surface uncertainty when safe replay is unavailable | Claiming exactly-once delivery from an in-memory lock |
+| Close begins with a write still outstanding | Reject new delivery, detach inputs, account for pending roots and report the outstanding identity | Reporting successful release or allowing an old completion to remove a newer record |
+
+The event owner retains roots through actual completion. A root with a
+sleeping delivery can outlive its outer call. Grant cleanup consults the
+same lifetime. Recovery does not require an additional event bus.
 
 ## Host engine
 
@@ -379,11 +417,11 @@ be killed: a call that ignores the signal for 5 seconds is left behind and repor
 - A capability receives `origin.activity`, a stable ID for its own protection from sending
   twice. After "result unknown" a repeat is only started by a person, with a warning, and carries
   `origin.repeats`.
-- Storage is a record with a revision: read, and save if the revision is
-  unchanged. Applications implement it with their own ORM in about 60-100 lines
-  and run the supplied conformance checks.
+- Basic storage reads records and saves by expected revision. Live
+  publication also requires the [adapter guarantees](#what-the-current-storage-adapter-has-to-change)
+  below. Estimate effort for the actual adapter and its conformance cases.
 - History is a **separate** port, because it grows by lines and is not one record:
-  `append(line)`, `query(filter, page)` and `prune(rule)`, about 50-80 lines more. See
+  `append(line)`, a bounded activity query and `prune(rule)`. See
   [who changed what](needs-permissions-and-commands.md#who-changed-what-and-from-what).
 - No plugin code runs inside an application database transaction.
 - The stored records are the truth. What runs, the actions and the graph follow from them. So a command
@@ -436,23 +474,190 @@ Not used: `PubSub` as a common bus, `Stream` before plugins have streams, `effec
 TypeBox, `Effect.retry` around an operation, because the Host never repeats it. Ports that an application
 implements return a `Promise`.
 
+### One activation plan
+
+H5 starts in `commands/application/use-cases/settle.ts`. Read the area
+and choices once for a change. Derive one ordered active selection for a
+successful pass. Stop unwanted plugins in reverse start order and walk
+the missing entries in dependency order. A successful start changes only
+the running map. Recompute when a failure or an actual input change alters
+eligibility. Preserve the nearest cause and deterministic cycle diagnostic.
+
+In `actions/application/use-cases/refresh-actions.ts` build operations,
+events, conflict choices, idle entries and access facts from the same
+candidate before exposing it. Bind them to the same plan revision through
+declared slots. Keep actual rights and grants current at each decision.
+The relation graph explains the selection. It does not choose a provider.
+Notify after releasing the area permit.
+
+When a generation changes, block affected admissions while the plan and
+running generation disagree. Preserve unrelated work. On failure after
+publication, keep the affected entry unavailable and rebuild from the
+selected installation. Report the adoption failure separately. Never
+apply old permissions to new code. Do not add a second generation pointer.
+
+Count selection passes and storage reads in the scale fixture. Deduplicate
+manifest reads within one area listing. Consider bounded storage batches
+or a strongly connected component pass only where the measured bottleneck
+justifies them. Preserve unknown and corrupt records as distinct outcomes.
+
+#### Decision order during a partial start
+
+1. Derive selection and ordering once from the listing and choices.
+   Distinguish a missing manifest from a storage outage. A missing entry
+   can be reported as broken. A failed read cannot justify uninstalling it.
+2. With A required by B and unrelated C, stop B before A when both leave.
+   Start A before B when both enter. If A fails, invalidate that selection
+   and recompute with A failed for that digest. B waits with a reason.
+   C remains usable. Repeating a settle with no changed facts must not
+   restart C or duplicate its subscriptions.
+3. Compute action readiness, permission flows and conflict information
+   together from the eligible set. An affected source cannot call B with
+   the previous plan's permissions while this work is in progress.
+   Recheck mutable authorization at the operation. Notify observers only
+   after the change permit is released.
+4. A successful replacement already adopted by LMU must update the
+   matching running entry before ordinary settle compares old and new
+   digests. Do not stop B and start it a second time. A failed adoption
+   leaves affected entry points unavailable pending reconciliation. Keep
+   unrelated admissions open.
+
+The useful measurements are selection calls per successful change, reads
+per distinct digest, unexpected restarts and outstanding work. Indexing or
+incremental graph algorithms belong only to a measured bottleneck.
+
 ### Who stores state
 
-The Host is the only writer of one record per installation: active version and digest,
-settings, grants, data version, and the head and receipts of the last switch.
+One installation record selects the active version, artifact digest, data
+set and authoritative head together. Settings, grants, questions and stored
+events remain separate. The Host implements LMU's `UpdateAuthority` on that
+record. The reviewed fixed adapter refuses replacement until D4. Use the
+installed authority contract cases against EF's adapter. The existing LMU
+durable implementations have their own requirements and cannot silently
+become a second canonical record for EF.
 
-- Each running plugin is one Live Module Updates runtime. The Host implements its
-  `UpdateAuthority` port (`read`, `publish`, `lookup`) over the same record, so a
-  switch and its data version cannot disagree. Until step 7 there is one generation, named by the
-  digest, and `publish` refuses. From step 7 the supplied
-  `live-module-updates/testing` contract cases check this implementation. `read` must
-  answer at once, so the Host keeps the last committed record in memory.
-- The ready `/postgres` and `/browser` stores of that library are not used. The first
-  requires exactly PostgreSQL 19 on Linux, and they would be a second record about the
-  same plugin. SQLite needs no addition there.
-- After a restart the runtime is created from the record. The skeleton of step 4 already
-  starts, disables and removes through it, so there is no temporary switch to replace
-  later.
+| Meaning | Contract |
+| --- | --- |
+| Plugin ID and contribution | Stable contract names across compatible releases. |
+| Installation | Fresh identity on every create, even with the same ID and bytes after removal. |
+| Selected head | Persist the generation ID and revision that publication actually selected. Restart can recover that head without manufacturing a different receipt. |
+| Running instance | Recreate its scope, cancellation and page references on restart. Even the same head cannot revive a process-local handle. |
+| Data set | Persistent identity of the selected state. Old and new code may share it only on the safe path below. |
+| Revision and basis | Owner-issued conditional facts. A pending write for an older installation cannot succeed on a recreated key. |
+| Attempt | One exact request, candidate, expected head and basis across retries and reconciliation. |
+| View reference | Host-issued binding to a live connection, authorized installation, generation and contribution. Separate from the immutable file cache. |
+
+### Conditional publication and recovery
+
+S7 defines the persisted shapes. D4 adapts LMU. I7 coordinates data and
+user consent. One application process owns the Host. Require exclusive
+ownership and protection against late requests from a previous owner.
+A second process must refuse to take authority while the first holds it.
+
+1. Reserve at most one unresolved transition per installation. Retain the
+   original request identity, old and staged data references and room for
+   a terminal receipt. Reservation leaves the selected head unchanged.
+   Issue the expected basis consistently with the reservation so writing
+   bookkeeping does not invalidate its own request.
+2. LMU owns preparation, admission and retirement. Its synchronous `read`
+   returns a detached snapshot of the authoritative local projection.
+   Fence affected admissions if a storage change may have reached the
+   durable record while that projection is uncertain.
+3. In one conditional mutation compare ownership, attempt, head and
+   required basis, then save the selected package, data pointer and exact
+   original receipt. Run no plugin code there. Repeating the identical
+   request returns its result. An attempt ID with another payload is refused.
+4. Start the caller deadline when starting the operation. A missing first
+   response and an explicit unknown response both require recovery.
+   The caller can receive a pending reference. Retain the original handle,
+   release the area command permit and reconcile through LMU. Do not infer
+   failure from a timeout, success from the current generation or either
+   outcome from an absent receipt. A definitive rejection must preclude
+   a later commit of that exact request.
+5. Recover unresolved requests before conflicting commands after restart.
+   Keep both possible sets and the original receipt while needed. Bounded
+   history can evict only settled entries outside the supported replay
+   window. If capacity is exhausted, refuse fresh changes with a reason.
+   Never stop a healthy plugin just to bypass capacity.
+6. A committed update, useful output on the new data, and retirement of
+   old work are three observations. Record them separately. Switch schedules
+   once. An old disposer closes only its own registration. Cleanup debt is
+   visible even after the new version becomes useful.
+
+An adapter must demonstrate how an outstanding request is resolved or
+fenced. Conditional rejection against the same reservation is one option
+if it wins atomically against a late commit. Otherwise retain uncertainty.
+If the existing port cannot enforce the required condition, narrow the
+supported profile or extend that port with the missing condition before
+claiming live replacement. Do not substitute a sequence of independent
+writes. See [the authority decision table](../../research/plugin-platform-readiness-review-2026-12-26.md#d4-and-i7-one-live-switch-and-one-recovery-rule).
+
+### What the current storage adapter has to change
+
+Use this sequence to size S7 and D2. The existing `PluginStorage` contract
+compares a record key and a numeric revision or absence. The
+[Notes adapter](../../../fixtures/notes/src/db/plugin-storage.ts) and
+[memory adapter](../../../packages/host/src/features/installations/testing/memory-storage.ts)
+both start a newly inserted key at revision 1. Suppose A prepares a save
+against revision 1, A is removed, and an unrelated B is installed under
+the same name at revision 1. A delayed save or delete from A can satisfy
+that comparison. A fresh ID inside the incoming JSON cannot by itself
+protect B.
+
+1. In S7 distinguish a condition the adapter enforces at mutation from
+   metadata the Host can only inspect earlier. For the fixture profile,
+   use an installation identity in the conditional mutation or a revision
+   that cannot repeat while earlier writes remain possible. Protect both
+   save and remove. Old create-if-absent work must also finish or be
+   excluded before that name becomes free again. A preceding read leaves
+   an interval for a competing write.
+2. Keep one selected record. The schema in `installations/domain/records.ts`
+   is closed. Both `create-installation.ts` and `save-installation.ts`
+   reconstruct it from named fields. Update all three together. Preserve
+   the fields across enable, disable and an ordinary settings change.
+   Reject a corrupt or inconsistent selection and protect its reachable
+   data. Never fill in missing authority fields on an existing row.
+3. In D2 apply the same rule to state, archive and cleanup. Use unique
+   data set identities across installations, including the first one.
+   Protect a whole-set deletion from racing an adoption. A key prefix
+   identifies candidates to inspect, without proving who still owns them.
+4. Exercise a stale save, stale remove and delayed first insert after
+   removal and recreation. Demonstrate a legitimate new write as a
+   positive control. Repeat across a durable restart, including an old
+   writer whose reply is still missing. Record which operations are
+   conditional in the actual adapter. A single-process permit cannot
+   exclude a previous process.
+5. If the profile cannot establish exclusion, refuse the affected live
+   operation before staging. Document the limitation for that profile.
+   Do not introduce a second database, general transaction API or another
+   switch just to make the fixture pass.
+
+### One update observed at three boundaries
+
+| Point | What a caller can conclude | What must still happen |
+| --- | --- | --- |
+| Preparation stops before publication | The target was never selected by this attempt | Drain its writers, release its own resources and retain A |
+| Publication returns unknown or no reply | The operation reference names an unresolved attempt | Reconcile that exact attempt. Block conflicting work and retain both possible sets |
+| Exact committed receipt for B | Storage selected B at that transition | Check the current selection before admission. A later change may already have superseded B |
+| B returns a useful result under the matching policy | B was usable for that request | Confirm A's actual work ended and record any cleanup debt |
+| A's release completes | Its reported resources can be accounted for | Leave all resources owned by B untouched |
+
+D4 uses the installed LMU handle. A replay rejoins the same handle.
+`firstPublication` is the first observation and does not change later.
+Use `inspect` and `reconcile` for later knowledge. A preparation still
+running can have no publication request yet. Do not turn a missing request
+into a final rejection. A definitive refusal of a particular publication
+differs from a refused start and from a stored rejected receipt. Preserve
+the original reason. After a process restart recover from the durable
+record and writer exclusion. A JavaScript handle cannot survive restart.
+
+In the reviewed `running/adapters/runtime.ts` a cancelled caller may leave
+after five seconds while its underlying invocation is still in the
+`abandoned` set. A return to the caller cannot release that invocation's
+write hold. With a copying migration, time out as busy if this work does
+not drain. With unchanged shared data, keep the predecessor's work bounded
+by its actual lifetime and recheck authority at effects. Keep one-way
+cancellation and admission for unrelated work independent.
 
 ### Relation graph
 
@@ -490,7 +695,7 @@ margin, not a capacity claim.
   watchers see one confirmed value. Each value keeps its revision and the ID of the activity that
   wrote it.
 - Reading, writing and watching exist from step 4, because logic and views need them.
-  Migrations, export and keeping data after removal come in step 7.
+  Migrations and retention after removal come in step 7. Export is deferred.
 - `for` says whose a record is:
 
   | `for` | Who sees it |
@@ -508,28 +713,165 @@ margin, not a capacity claim.
   permission, like any other.
 - Data belongs to the user or the installation area, not to the plugin author.
   A plugin reads only its own data and only through the Host.
-- A migration is a list of named steps. The Host finishes old calls, copies the
-  data, runs missing steps, then switches. On failure the old version and old data
-  remain.
-- Disabling keeps data. After removal data is kept for 30 days by default and can
-  be exported or deleted at once.
-- A secret setting never reaches plugin code; see
-  [needs](needs-permissions-and-commands.md#secrets).
+
+### Choosing a data set
+
+Use the same pure decision in `kit check --against`, preview and execution.
+Include the complete persistent state inventory, ownership, object and key
+bindings, schemas, step names and any retained branch. Preserve the named
+`defineStep` mechanism. Released steps are immutable. A semantic change
+can need an explicit step even when its schema has the same shape.
+
+| Change | Decision |
+| --- | --- |
+| Identical inventory and meaning, no branch to merge, safe overlap | Share the set. Keep current authorization on every protected effect. |
+| Added or removed state, renamed state, compatible expansion, new step or retained branch | Copy mapped records to a fresh set. A compatible optional field requires no author step. |
+| Owner, key or object semantics changed | Require a distinct state or an explicitly authorized transfer. Never guess the owner. |
+| Incompatible shape without steps, ambiguous mapping or changed step prefix | Refuse before publication and report the state and reason. |
+
+Check the entire inventory even when no pairs match. If A stores
+`filters`, B removes it and C reuses the name, C starts with its declared
+initial value. An old record cannot reappear simply because its name matches.
+
+Hold new calls and schedules before copying. Let admitted work drain,
+including nested calls and pending writes. A caller's timeout cannot free
+its write hold. On `busy` with no switch, queued calls resume against the
+original version within their own deadlines. Bind a write to the authorized
+installation and set through commit. A key re-read alone cannot detect a
+reinstall. Apply ordered steps to copies, check the final schema and size
+and keep the old set intact on failure.
+
+### Returning to an earlier version
+
+1. Keep the exact prior set. A record copied during replacement carries
+   `madeFrom`. Any normal write clears it, even when the value is equal.
+   An object rename preserves it. A deleted record stays deleted.
+2. On a preserving rollback use the exact earlier record when lineage and
+   identity prove it is untouched. For changed or new records run the
+   newer artifact's `down` steps in reverse order. A needed one-way step
+   blocks this choice. Offer the earlier snapshot only with explicit
+   confirmation of which subsequent changes will become invisible.
+3. Keep a valid value unchanged. On a copy only, remove fields excluded
+   by closed old objects. Preserve open-object fields. For `anyOf` accept
+   projection only when every successful branch yields the same canonical
+   value. On disagreement, excess work or invalid output refuse before
+   publication. Require an explicit reverse step or snapshot choice.
+4. Keep the newer set as `later`. On a compatible subsequent upgrade,
+   restore a newer record when the current record still points to it.
+   A genuine edit since rollback wins. If newer-only data cannot be carried
+   forward, show that fact before approval. Never merge independent edits
+   by guessing or promise that all incompatible information survives.
+5. Calculate cleanup from current, previous, later, archive, unresolved
+   attempts and actual runtime holds. An interrupted cleanup must re-read
+   those facts before removing anything. Apply object removals and renames
+   across retained sets so a rollback cannot restore revoked access.
+
+### Worked example for the migration owner
+
+A stores three saved filters under one person's account. B adds a field
+through a named step. The update creates a separate set. B edits the second
+filter, deletes a third existing record and adds a fourth. A later rollback
+offers preserving edits or explicitly restoring the earlier snapshot.
+
+| Record when rolling B back to A with edits | Required result |
+| --- | --- |
+| First filter still points at A's retained record | Copy that exact A value, even if B's reverse step is unavailable |
+| Second filter was written, including a write of equal bytes | Run the required reverse steps in reverse order, validate the old shape and check the size |
+| Third filter was deleted in B | Keep it absent. Do not iterate A and resurrect omitted rows |
+| Fourth filter exists only in B under a state A understands | Apply the reverse path as for a changed record. If unavailable, refuse this choice before staging any output |
+| A whole state was absent in B | Restore from A's protected snapshot only on explicit rollback, respecting later object deletion |
+| Only B knows a state | Keep it on the later branch and show whether a subsequent upgrade can take it |
+
+After preserving edits, a record that still points to B can recover B's
+richer representation on a compatible upgrade. An edit made in A since
+rollback wins over B. An ordinary deletion in A stays deleted. A later
+release that merely reuses the name of an earlier dropped state is a new
+state unless an explicit, compatible lineage connects it. Never consult a
+random retained set by matching just the state name.
+
+Preflight the whole plan for missing reverse steps, ambiguous ownership
+and one-way edits. Recheck after drain. An unexpected failed transformation
+mid-copy discards only staging after its writers stop. Report the state,
+step and failure category without the user's record. No failed attempt
+silently selects the snapshot alternative.
+
+### Removal and retention
+
+Disable stops work and keeps state. Remove and keep retires the installation,
+questions, grants and secrets. It retains ordinary user data without an
+automatic deadline by default. The application may require a finite policy.
+Show the actual expiry before confirmation, persist its absolute deadline
+and display it with the archive. A later default cannot shorten that
+promise silently. Zero days is deletion and requires that explicit choice.
+
+Delete only the approved archive identity after rechecking ownership under
+the area permit. Retry interrupted deletion safely. Reinstall races must
+never delete newly adopted data. Reuse requires an informed choice about
+the origin and archived data. A new lifetime gets no previous grants or
+secrets. If capacity prevents safe retention, report it before removal.
+Export and declarative field transformations remain deferred.
+
+### Removal, interrupted cleanup and reuse
+
+| Last durable fact | Resume under the installation owner |
+| --- | --- |
+| No keep or delete decision recorded | Leave the installation intact. Never infer consent from missing files |
+| Removal accepted and the installation still exists | Refuse new work for that lifetime. Finish retiring questions, grants, secrets and admitted writes. Repeating an already completed step is harmless |
+| Archive and old installation both exist | Check the matching removal intent. Resume retiring the old owner without opening its archive to a second writer |
+| Archive exists and a new installation is adopting it | Require the exact authorized transfer. When adoption committed, preserve the new owner. Remove only the obsolete archive reference |
+| Deletion interrupted | Resume only the recorded identity. Re-read current owners before destructive work. A newer installation or unresolved adoption stops that pass |
+
+Keep the distinction between a removal and a reuse in the existing
+installation or archive record. If neither record proves the outcome,
+preserve the data and surface recovery. An archive with an old source ID
+does not establish that the current publisher is authorized to receive it.
+No extra data service, background export or automatic reuse is required.
 
 ## Updates
 
-- Live Module Updates owns the switch of a running generation, for updates, for
-  another way of running and for rollback. The Host has no second switch
-  operation, and does not use the Get Modular lifecycle kernel directly.
-- Automatic updates are on by default and can be turned off per plugin. A new
-  version waits one day after publication by the source's own clock.
-- The Host asks instead of updating when permissions grow, when the author or
-  signing key changes, or when the update would disable another plugin's
-  contribution.
-- If one shared plugin changes, the user sees one question with the list of
-  dependents, not one question per dependent.
-- A version blocked as dangerous stops at once, also when automatic updates are
-  off. Blocking is by content digest.
+D5 announces available versions. It never downloads and installs an update
+by itself. Show the affected contributions, waiting plugins, new needs,
+read/send pairs and data choices once for the whole change. Authorization
+to install a version grants no new capability. Automatic installation and
+digest blocking need separate origin and blocking policies.
+
+The Host keeps the reviewed preview for install, update and rollback.
+Bind it to the authenticated caller, area, action, installation lifetime,
+expected revision, source and target digests, selected data, offered choices
+and permission impact. A page returns an opaque reference and an allowed
+choice. Recompute before mutation and again after draining when eligibility
+can change. A stale transition requires a fresh preview. A lost reply
+uses the original attempt, never a second publication. Disable and revoke
+remain available and cannot be undone by a late result.
+
+The review carries an operation identity before submission. Bind the
+first accepted choice to it. A preview reference expires with its page
+session. Knowledge of an operation ID grants no rights. On reconnect,
+authorize status against the area and original actor before returning a
+safe outcome. If no accepted change can be established within the retained
+history, disclose that limit and inspect the current installation. Never
+automatically retry a mutation just because its reply disappeared.
+
+LMU coordinates every live switch, including rollback. A disabled plugin
+uses the same storage conditions without starting a runtime. Keep the
+[recovery rule](#conditional-publication-and-recovery) in one place.
+
+### Discovery without installation
+
+D5 reads only eligible source metadata. Use the existing source adapter's
+reference rules, enforce the response and time limits and isolate failures
+between sources. A source without listing support reports no hint.
+Distinguish that from an attempted request that failed. A valid result
+from another source remains visible.
+
+Compare exact semantic versions. Ignore deprecated, future-dated or
+undated entries. Require 24 hours since publication. A stable installation
+never advances to a prerelease. A prerelease may advance along its own
+base version or to a higher eligible stable release. Re-evaluate age
+and the installed version when using cached metadata. Limit cached
+visibility to the same trusted source context. On selection I7 reads
+the actual artifact again. A moving tag or old hint is insufficient for
+admission.
 
 ## Relation to accepted safety decisions
 
@@ -557,7 +899,7 @@ its deployment.
 | Root of a chain disappeared | One cause, not one error per dependent |
 | Contribution crashes | Its name and "disable" in its own area; neighbors work |
 | Incompatible update | Which contributions would stop, before the update |
-| Application stopped during an update | Either the old or the new version, never a mixture |
+| Application stopped during an update | One coherent version and set after reconciliation. A pending change stays visibly pending until then. |
 
 ## Work cards
 
@@ -567,12 +909,9 @@ its deployment.
 | C2, step 4 | The runner `core/run` and the engine skeleton: storage and update authority over one record, a scope per plugin, areas, in-process start, call, long call, disable, remove, restart; read, write and watch of `defineState`; composition root and its checks | Permissions, interface, migrations | 1,500-2,400 |
 | C3, step 5 | Execution of six actions, events in memory, conflicts, user order | Drawing the graph, stored events | 800-1,400 |
 | C4, step 5 | `RelationGraph` port and queries | Editor | 300-500 |
-| C5, step 7 | Migrations, export and removal of data, updates through Live Module Updates, rollback | Remote catalog | 850-1,450 |
+| C5, step 7 | D1, S7, D2–D6 and I7 implement named migrations, update, explicit rollback and removal | Export, automatic installation and remote catalog | See step breakdown |
 
-Removed in step 2: the old point and revision fields in `core`, their planner inputs,
-and qualification fixtures that only serve them. A fixture that must stay for its
-evidence uses the published archives it was recorded with. The project templates stay on
-their published set until step 10. History documents stay.
+Retire any remaining legacy exports only after migrating their qualification consumers and documenting the break. Preserve historical evidence against its recorded versions.
 
 ## Acceptance of step 2
 
@@ -607,8 +946,7 @@ changes the example and names the reason.
    run.
 4. Two plugins change one field differently: the original stays, the user's choice
    survives an update of both.
-5. The application is killed at each update step and restarts with one consistent
-   version and its data.
+5. Kill the application at each update step. Recover to one consistent version and set. A late response or unresolved receipt cannot trigger another switch.
 6. A failed migration leaves the old version working with old data.
 7. Changing an object received from the Host does not change application data.
 8. After each scenario all plugin scopes are closed and nothing remains open.

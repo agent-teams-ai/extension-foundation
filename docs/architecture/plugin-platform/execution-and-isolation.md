@@ -40,27 +40,66 @@ application can read, bypass permissions and act for the user. The installation
 page states this. A shared server or plugins from unknown authors must wait for
 OD-004.
 
+## Kit profiles
+
+| Input | Permitted path | Required observation |
+| --- | --- | --- |
+| Inert package metadata | Validate without evaluation | A corrupt archive fails before any import. |
+| Explicitly trusted local author project | Separate process, least environment, declared files and limits, explicit cooperative trust warning | A parent-only marker is absent. Invalid reports are contained. |
+| Unknown project requiring evaluation | Separately qualified boundary or refusal before import | No implicit downgrade based on local Node version, filenames or a manifest declaration. |
+
+The Host runtime range and a supported probe profile are different promises.
+The review observed different network behavior on Node 24 and 26. The
+[Node permission model](https://nodejs.org/api/permissions.html) cannot
+establish hostile-code isolation. Use the same decision for steps and
+contract imports. Keep the Notes launcher and both supported runtime lines
+in the profile matrix. Record explicit refusal as refusal, never as proof
+that an unsupported path works. The fixture for hostile plugins must
+separate checks of mediated behavior from the known limits of co-location.
+
+Step 9 evaluates later execution choices. The E labels in its historical
+table refer to execution experiments. E1–E7 in the release plan always
+mean the step 11 fixtures and publication sequence.
+
+### Interpreting a refusal
+
+For each path record input class, selected execution profile, code that
+could execute, enforced boundary and the result of a harmless positive
+control. A rejected unknown project before evaluation is the expected
+result of the restricted profile. A cooperative local run shows the
+author workflow only. Use deliberately harmless fixture markers to
+establish absence of inherited data. No real credentials or personal
+files are needed.
+
+Keep three questions separate. Did a Host-mediated call respect its
+permissions? Did the process adapter constrain its inputs, output and
+lifetime? Could co-located code bypass the Host entirely? The first two
+can succeed while the last remains an unsupported trust model. Describe
+unqualified behavior as a limit. Never depend on a particular unsafe
+behavior continuing to work. An improvement can retire a limitation only
+with new evidence for the claimed scope.
+
 ## How plugins stay movable
 
 | Rule | How it is held |
 | --- | --- |
 | No direct `node:*`, `process`, network, or page outside the element | Types without Node and DOM; the packer refuses direct use |
 | Data only, asynchronous | Types; copying in process |
-| No state in module memory | `kit check` restarts between calls |
-| Works in another environment | `kit check` tries logic in QuickJS and the component in a frame and **warns** with the exact reason |
+| State needed after replacement belongs to the Host or application | Exercise a fresh instance and restart with retained storage. A normal type check cannot prove this property |
+| Works in another environment | Deferred step 9 probes try logic in QuickJS and the component in a frame and warn with the exact reason |
 | Message and time limits | Active from the first release |
 
-The two trial ways of running show portability, not safety. A plugin that works only in
+The proposed step 9 trials would demonstrate portability only. A plugin that works only in
 process is valid today: isolation is not chosen, so the author gets a warning and the
-manifest records it. Undeclared direct access to Node or the page is an error. All
-fixtures except two, one with `directAccess` and one with a library that QuickJS cannot
-run, pass without warnings.
+manifest records it. Undeclared direct access to Node or the page is an error. The later target is for ordinary fixtures to pass without warnings. Keep explicit exceptions for the direct access example and the unsupported library.
 
 A plugin that truly needs Node or the page writes `directAccess: "reason"` in
 `definePlugin`. The user sees it, and `previewRun` lists such plugins separately,
 because they may need edits later.
 
 ## Changing the way of running
+
+The following is a deferred step 9 interface sketch. It is outside I7, I8 and K2.
 
 ```ts
 const preview = await host.previewRun(quickjs())

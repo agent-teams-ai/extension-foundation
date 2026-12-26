@@ -3,7 +3,7 @@ id: architecture.plugin-platform-overview
 type: architecture
 status: proposed
 owner: architecture
-summary: Entry point for the plugin platform plans, with the outcome, owners, vocabulary, pull request order, size and deferred scope.
+summary: Defines how applications expose extension points and orders the existing Host corrections, planned features and qualification work.
 related:
   - ADR-0024
   - ADR-0025
@@ -11,6 +11,7 @@ related:
   - ADR-0027
   - ADR-0028
   - ADR-0029
+  - OD-003
   - OD-004
 ---
 
@@ -29,6 +30,80 @@ permissions, data and appearance.
 These documents are plans. They authorize no production Host and claim no
 finished code. Real applications are connected only after the whole platform
 passes on fixtures ([ADR-0028](../../decisions/0028-qualify-the-plugin-platform-on-fixtures-before-applications.md)).
+
+## Feature design rule
+
+Treat an application as an extensible platform from its first feature.
+This makes the [live application vision](../../open-decisions/OD-003-module-runtime-and-public-spi-choices.md#owner-prioritized-live-application-platform-vision-2026-11-18)
+part of normal feature work. A user or agent should be able to add behavior,
+see it take effect, retain choices after restart and reuse the result in a
+compatible application. This applies to backend workflows as well as UI.
+
+For every coherent feature, answer these questions in the existing feature
+contract or design. A private helper needs no separate document or lifetime.
+
+1. What should another team be able to add, check, change or observe without
+   editing this feature? Declare the smallest useful typed place or operation.
+   Give a reason when a whole feature must remain fixed.
+2. What happens with no contributions, a conflict, missing permission or a
+   broken contribution? Use the application's own default as the first
+   contribution where one exists. Keep recovery and disable controls reachable.
+3. Who owns the data and makes the final business decision? Keep authentication,
+   grants, canonical writes and integrity checks with the trusted owner.
+   An optional check can tighten policy. Removing it cannot remove an invariant.
+4. Which unit can be disabled or replaced, what stays alive and how can the
+   user tell the new behavior works? Name the owner of state, subscriptions,
+   admitted calls, drafts and cleanup. Declare a bounded restart fallback
+   wherever the live profile is still unqualified.
+5. Can an independent author discover this point from the contract, add a
+   contribution and diagnose a refusal without reading the app's source?
+   Require no new shell imports, global registration rows or hand-written
+   manifest entries for another contribution to a supported point.
+
+For example, Projects opens tabs and a create-task operation. Its own
+Overview uses that tab contract. History adds a tab and opens an entry
+menu. A third plugin contributes there. A team can also add a title check
+before creation. The product capability still checks authority and writes
+the task exactly once. Disabling History removes its menu, leaves Overview
+usable and explains the missing dependency. A built-in can share this
+contract without becoming an independently published artifact.
+
+See [the worked example and boundary choices](../../research/plugin-platform-readiness-review-2026-12-26.md#designing-applications-around-extension-points).
+The review records the problems found. These plans specify the proposed
+delivery and the observations needed to claim support.
+
+## Start with the task in front of you
+
+Use one row and its linked plan. Each row names the first decision that
+can change the design. The original stage estimates below are background.
+
+| Assignment | First concrete decision | Where to stop |
+| --- | --- | --- |
+| Expose a feature to other authors | [Choose a call, read, place or event](logic-and-views.md#where-to-put-a-requested-extension). Identify the trusted owner and a useful default | One typed extension and the failure behavior. No generic plugin manager |
+| Connect the current Host | [Complete I6](#how-to-close-the-integration-work) and [trace one answer](needs-permissions-and-commands.md#decision-examples-for-i6) through the actual connector | No permissions bypass, secret in evidence or speculative policy language |
+| Correct the Kit | [Select the execution profile](execution-and-isolation.md#kit-profiles), [compare archive readers](manifest-package-and-catalog.md#structural-cases-for-both-readers) and [protect the project edit](author-and-agent-tools.md#editing-a-dependency-safely) | No publication, third-party execution claim or new package |
+| Preserve user data | [Check adapter guarantees](contract-host-and-data.md#what-the-current-storage-adapter-has-to-change), [walk four records](contract-host-and-data.md#worked-example-for-the-migration-owner) and [resume removal](contract-host-and-data.md#removal-interrupted-cleanup-and-reuse) | No migration for another owner, automatic expiry or implicit destructive fallback |
+| Replace running behavior | [Distinguish publication, useful output and cleanup](contract-host-and-data.md#one-update-observed-at-three-boundaries) | One LMU switch. No duplicate start, guessed result or automatic installation |
+| Add a client or renderer | [Pick the responsible step](interface-and-places.md#what-each-step-delivers) and [trace a reconnect](interface-and-places.md#follow-one-request-through-a-reconnect) | One shared client, one current source and one owner per mount |
+| Deliver the first usable package set | [Choose the fixture](fixtures-and-end-to-end.md#how-to-read-a-fixture-result), then [identify the candidate](releases.md#decisions-on-the-candidate) | Eligibility, publication and product adoption are separate decisions |
+
+### When the implementation differs from the plan
+
+Start with the installed contract, its accepted decision and the current
+source. A card's type fragment illustrates intent. When it omits a
+required field, preserve the contract and fix the fragment at its owner.
+For an existing correction, find the working path and identify what still
+fails before changing it. A completed behavior needs a reference to its
+evidence, not a second implementation. When the source contradicts an
+accepted decision, resolve that discrepancy explicitly before relying on it.
+
+Keep a change small by following one request from its typed input through
+the owner to the observable result. Include the costly failure case. For
+an update, for example, distinguish a failed preparation from an uncertain
+write. A short helper inside the owner can handle both. A new shared
+mechanism needs an actual invariant and a named consumer. Preserve the
+existing split between Get Modular, LMU, EF and the application described
+[below](#owners).
 
 ## Plans
 
@@ -84,47 +159,173 @@ Effect types never appear in a public signature; CI checks this.
 | Package | Contents | Who installs it |
 | --- | --- | --- |
 | `@extension-foundation/core` | `definePlugin`, `definePoint`, `defineOperation`, `defineCapability`, `defineNeeds`, `defineState`, `defineSettings`, manifest schema; `core/run` runs logic without a Host; `core/ui` standard components, `core/ui/react` for views in React | Plugin authors, applications |
-| `@extension-foundation/host` | Engine at the root; `host/client`, `host/dom`, `host/react`, `host/describe`, `host/testing` | Applications |
+| `@extension-foundation/host` | Engine and `host/testing`. Planned client, DOM, DOM testing, React and trial entries. `host/describe` is deferred | Applications |
 | `@extension-foundation/kit` | Author commands and library | Plugin authors, as a development dependency |
 
-The five existing packages stay. `core` changes in place: no second API remains.
+Keep one author API. Retire legacy exports only with the affected qualification inputs and a migration guide. The release list and public entry points are separate decisions.
 
 ## Order of work
 
-The owner put the main stage first: a plugin, a plugin on top of it and a third one on top of
-that, running in one application. Everything else follows it. Numbers of steps are names used in
-the other plans; inside a stage the work is parallel.
+### Baseline and next steps
 
-| Stage | Steps | Result | Lines with tests |
-| --- | --- | --- | ---: |
-| Documents | 0 | Paper fit of the contract to three waiting applications; done | - |
-| Main | 1-5 | A chain of three plugins works in "Notes" without an interface and without permissions | 6,800-11,550 |
-| Second | 6, 7, 8a, 8b, 8c, 10, 11 | Permissions, updates, interface, tools for authors, first public `0.x` release | 5,800-9,900 |
-| Later | 9 and the [deferred parts](#deferred-with-a-prepared-seam) | Added when their reason appears | 1,900-3,750 |
+As of [431f549](https://github.com/agent-teams-ai/extension-foundation/tree/431f549ccfa12c2de674e4016b8b3c6aa3b64044)
+steps 1–5, the individual step 6 features, D1 and K2a have landed. The
+public Host still uses test access. [I6](https://github.com/agent-teams-ai/extension-foundation/pull/161)
+must connect the actual permission path. The rows below describe future
+work, not completed qualification. Reconcile against the integration head
+before assigning a correction. Keep a single evidence link where a newer
+change already satisfies it.
 
-Fixture applications, plugins and end-to-end checks are about 4,300-7,200 lines more, of which the
-main stage needs 1,000-1,700. All numbers are estimates, not quotas. Roughly 60 percent of the main
-stage is implementation, about 4,100-6,900 lines, and 40 percent tests, about 2,700-4,650.
+| Order | Work and dependency | Observable result |
+| --- | --- | --- |
+| 1 | I6 after the feature implementations | Authenticated commands, real permission decisions, settings, history and delivery work together. No permissive stand-in remains. |
+| 2 | H1 Kit after D1 and K2a. H2 settings, H3 grants and history, H4 delivery and H5 activation after I6 | Correct existing defects at their owners. H1 may proceed independently of the Host integration in Kit. Coordinate shared package rules with Host. |
+| 3a | S7 after I6 and D1. D2–D5 after S7. D6 after D1 and D3. I7 joins D2–D5, H2, H4 and H5 with the root lifetime agreed in H3 | Installation, data, exact attempt and recovery agree through restart. D6 supplies author evidence before qualification. |
+| 3b | S8 after I6, sharing identity meanings with S7. V1–V4 after S8, then I8a. S9 → W1–W3 → I8b. Y2 contract → Y1 and Y2 → I8c | One client model on three UI hosts. Nested places, windows and spots are in scope. Run the update-dependent cases after I7. |
+| 3c | K2b after I6 and K2a, using H1 before accepting probe results. K2c after K2b, I7 and I8b | A packaged trial first without a page, then with a page. No trial approval persists into a real installation. |
+| 4 | E1–E4 as their fixture prerequisites arrive. Join all corrections, I7, D6, I8a–I8c, K2b and K2c before E5 eligibility | Persistent recovery, independent applications, honest trust limits, platform matrix and scale figures on the candidate. |
+| 5 | E5 packaging → E6 independent authors → E7 release decision | Correct missing platform evidence, resolve material findings and obtain the owner's release decision before merging a version proposal. |
+| Later | Step 9 and [deferred work](#deferred-with-a-prepared-seam) | Keep mobile, new execution profiles, data export and declarative migration helpers outside the first release claim. |
 
-| Step | Result | Needs | Lines |
-| --- | --- | --- | ---: |
-| 1 | New packages without evidence files (R0); current Engineering Foundation and the simpler release flow (R1) | ADR-0027 accepted | 550-1,100 |
-| 2 | Contract, manifest, planner input, types of `core/ui` and of views | R0; ADR-0024, ADR-0025, ADR-0026, ADR-0028 and ADR-0029 accepted | 2,350-3,950 |
-| 3 | `kit create`, static `kit check`, packing, sources, contract package, two files of a view, shared styles | 2 | 1,300-2,200 |
-| 4 | Host skeleton: install, call, state, disable, remove, restart | Skeleton of 2, X1, X2 | 1,500-2,400 |
-| 5 | Six actions at run time and the relation graph | Skeleton of 2 | 1,100-1,900 |
-| 6 | Permissions, pending questions, simple history | Main stage | 2,200-3,700 |
-| 7 | Data migration, updates, rollback | 6 | 750-1,250 |
-| 8a | `host/client`, `host/react`: questions, permissions, history, 7 places, built-in views | Main stage; its questions need 6 | 850-1,500 |
-| 8b | `host/dom`, 13 standard components at run time, installed views in React, Vue and without an implementation | Main stage, U1, U2 | 1,300-2,250 |
-| 8c | Spots, windows, nested places | 8b | 300-500 |
-| 10 | `kit describe`, `try`, `use` | Main stage | 400-700 |
-| 11 | Full end-to-end run on four fixtures, first public release | All above | in fixtures |
+### Parallel implementation and local integration
 
-In the second stage three lines run side by side: permissions and updates (6, 7), interface
-(8b, 8a, 8c) and tools (10). They meet in step 11.
+Start with two independent changes. One owner finishes [I6](https://github.com/agent-teams-ai/extension-foundation/pull/161)
+on the actual permission path. A second owner takes the Kit process and
+archive cases of H1. The first available reviewer takes I6 as soon as
+there is a concrete change. Continue with the Kit cases while a change to
+the common package reader is being reconciled. Neither a proposed plan
+nor a public branch with a known authorization gap is a usable Host base.
+
+**What “after” means for development.** The upstream change has a named
+commit, an independent review appropriate to its risk and a locally
+observed outcome at the boundary the consumer needs. Use that exact
+commit on a local integration branch. A dependent author can proceed
+before the upstream PR is merged. Independent authors keep the narrowest
+base that contains their inputs. Landing on the default branch, proving
+platform support and publishing each have their own conditions.
+
+| When work becomes available | Dispatch immediately | What can wait |
+| --- | --- | --- |
+| While I6 is open | H1, plus a joint example for S7 and S8. Describe the same installation before and after reinstall, a reviewed change, a lost reply, a new page and a stale source. Prepare inputs for private guides. | Changes consuming the permission path. No temporary authorization or alternative protocol. |
+| I6 accepted locally | Give S7 and S8 the agreed example. In parallel dispatch H2–H5 to their feature owners and K2b to the trial owner as capacity allows. | S8 need not wait for all storage work. The K2b owner may develop the adapter while H1 is open. Trust its result only after H1. |
+| S7 available | D2 and D4 cover storage and live replacement. D3 also opens D6. D5 can use the agreed source contract. Start I7 on the inputs in row 3a. | D6 does not delay I7. Keep the shared installation conditions in S7 and the only live switch in Live Module Updates. |
+| S8 available | Start V1–V4. Supply the V3 surface to V4 first. Join in I8a. Move immediately to S9, then W1–W3 and I8b. | Rendering can proceed without I7. The later of I7 and I8a owns the real update, disconnect and recovery journey. |
+| I7 and I8a available | E4 can measure with H5. Run it independently of the UI work on an uncontended machine. | Preliminary timings guide profiling. Keep qualification on the specified machine open. |
+| I8b available | Deliver the small Y2 contract first. Split Y1 and the rest of Y2, then join in I8c. In parallel, K2c can proceed with I7 and K2b. | K2c and I8c have no mutual dependency. Neither can be omitted from qualification. |
+| I7 and I8c available | Start E2. Start E1 with H2–H4 and E3 with H1 and I6. Prepare private examples and packaging while the fixtures mature. | E1–E3 do not wait for each other or for E4. Apply the [candidate conditions](fixtures-and-end-to-end.md#step-11-dependencies) before changing eligibility. |
+
+**Allocate people to the next dependency.** With two implementers,
+finish I6 and H1, then keep one on the storage path and one on the page
+path. Fold required corrections into their owning work before each join.
+Schedule K2b on the first available turn. With four, keep a third on
+Host corrections and a fourth on Kit, then D3 or the current missing
+input to I7. With more capacity split the independent D and V work first,
+then W and E. Keep a reviewer available for permissions, data and
+concurrency. These are scheduling examples. Give the next person the
+oldest missing input to a join before starting another downstream branch.
+
+**Avoid repeating integration work.** Each feature owner supplies its
+contract and one useful outcome including a failure. One integrator
+orders edits to the same composition root, export list, bindings, package
+policy and lockfile. Include any new runtime export of core in
+`fixtures/pubgrub-wasm-spike/ts/browser.ts` in the same change. Coordinate
+the following overlaps before assigning a second writer.
+
+| Shared surface | Who changes what |
+| --- | --- |
+| Host commands and access | I6 establishes the authenticated route. H3 owns grant lifetime, H5 the selection result, V2 the page-facing operation and I7 the update. Preserve one decision at each owner. |
+| Installation state and events | S7 defines the conditions. D2 changes sets, H2 handles secret references and H4 owns delivery completion. Integrate removal once through I7. |
+| Kit | H1 owns execution and archive agreement. D6 adds comparison. K2b/c use trial entry points. Coordinate the CLI and the contract generator with one writer. |
+| Applications | I6, I7 and I8a each contribute their Notes scenarios. One person assembles the shared setup. Transfer the Workspace fixture from I8b to I8c and then E1. Give E2 and E3 separate entry points. |
+
+Keep the existing I6 change independently reviewable. Group related
+follow-ups by observable behavior. Separate permissions and data risks
+from unrelated presentation work. A card is a unit of assignment, so a
+few related cards can share one delivery. Avoid a long stack of tiny PRs.
+Keep independent changes on a common accepted base where possible.
+Review a dependent change relative to its actual parent. If the parent
+lands by squash, compare the resulting content with the original input
+and submit only the outstanding delta against the new base.
+
+For example, if the storage agreement changes while V3 renders the
+page, the S7 owner identifies the changed outcome and updates the shared
+example with S8. Revisit the affected I7 and V1 mapping. Keep unrelated
+rendering and Kit work moving. If an authorization decision is uncertain,
+stop consumption of that decision. Never fill the gap with a permissive
+provider. Follow [local feedback and final CI](fixtures-and-end-to-end.md#local-feedback-and-final-ci)
+for the handoff, integrated local runs and the final platform pass.
+
+### Corrections to the existing implementation
+
+The [review](../../research/plugin-platform-readiness-review-2026-12-26.md#changes-to-the-existing-implementation)
+uses C1–C11 for observations. The H labels below identify follow-up work,
+distinct from the older C labels in the contract design.
+
+| Work | Locations and decision | Acceptance before relying on it |
+| --- | --- | --- |
+| H1, C1–C3, C6, C10 | [Kit execution](author-and-agent-tools.md#authoring-trust-boundary) and [package rules](manifest-package-and-catalog.md#one-structural-decision) | No ambient credentials or invalid child evidence. Both readers agree. Two contract IDs cannot overwrite one another. |
+| H2, C4–C5 | [Settings and recovery](needs-permissions-and-commands.md#saving-settings) | One owner per save. Lost replies and restart leave a usable binding and discoverable cleanup. |
+| H3, C7–C8 | [Grants and history](needs-permissions-and-commands.md#activity-lifetime-and-history-pages) | A second active root cannot erase the first grant. A page of decisions cannot hide earlier activities. |
+| H4, C11 | [Delivery and shutdown](contract-host-and-data.md#delivery-and-shutdown) | A late read or save does not duplicate work, overwrite a successor or imply successful close. |
+| H5, C9 | [Activation](contract-host-and-data.md#one-activation-plan) | One ordered selection on the successful start path and consistent action and access facts. |
+
+### How to close the integration work
+
+1. **I6 connects the real boundary.** In the permission command decode
+   only the supported scope fields. Construct the trusted actor from the
+   authenticated request. The question owner claims the shown revision.
+   The grant owner persists only an eligible audience. Never let a page
+   change the actor by echoing a larger object. Reject a stale or
+   incomplete answer before any effect. Clear pending questions before
+   grants when retiring an installation.
+2. **Exercise the protected path.** Run a positive operation and then a
+   refused one through the installed fixture. Observe the precise refusal
+   and the absence of any protected write, request, secret delivery or
+   grant. Include a changed wrapper input, undeclared object, missing
+   limit, read-only replacement and a call retained after close. A plugin
+   throwing an unrelated error cannot satisfy this scenario.
+3. **Carry existing obligations forward.** Verify object removal and
+   rename across every retained set. A changed owner mapping cannot
+   inherit old values. Preserve retry when loading a stored event fails.
+   Keep emergency revoke and disable available during an audit outage.
+   Exercise the existing record key encoders with the same valid and
+   invalid examples. Keep domain ownership local until a shared meaning
+   is established. Inspect actual integration changes before assigning
+   a duplicate repair.
+4. **Give failures a useful owner.** The integration owner resolves
+   shared signatures, bindings and package policy. A feature owner fixes
+   its own decision. A new core runtime export must also reach the
+   browser inventory in `fixtures/pubgrub-wasm-spike/ts/browser.ts`.
+   Record unresolved platform coverage next to its intended qualification
+   scenario. A local success does not establish support on another OS.
+
+### When another application can rely on this
+
+| Decision | Minimum evidence | What remains outside that claim |
+| --- | --- | --- |
+| Author a new contribution | A fresh author discovers an empty point, adds a useful contribution and corrects one refusal from public materials | Trust in arbitrary code |
+| Reuse a feature | A second fixture application supplies its own policy, adapters and appearance with the same contract and plugin archive | Support for every product or a stable cross-consumer runtime |
+| Enable live replacement | A persistent adapter proves conditional publication, recovery after response loss, useful new output and release of old work | Another backend or concurrent independent writers |
+| Depend on scale | [E4 measurements](fixtures-and-end-to-end.md#measurements-for-e4) include actual active counts and recovery after repeated changes | A larger active population than the one measured |
+| Adopt in a product | Complete the fixture decision first. Review that application's pins, storage, authority and rollback path separately | Automatic adoption of later versions or new execution profiles |
+
+The [score targets](../../research/plugin-platform-readiness-review-2026-12-26.md#evidence-that-would-move-each-score-to-nine)
+translate each weakness into observable evidence. Keep the least capable
+supported profile explicit. A missing safety guarantee blocks the affected
+profile even if unrelated scores improve. Repeated success across independent
+applications and upgrades is stronger evidence than a single demonstration.
+
+Earlier estimates describe the original decomposition. In particular the
+old 7,400–11,900 second-stage estimate predates the detailed cards. The
+eight step 7 cards alone estimated 4,150–6,850 lines with tests. The three
+8c cards estimated 1,100–1,850. H1–H5 and the recovery changes require
+separate estimates. Use feature outcomes to split delivery. Keep estimates
+with the detailed work breakdown instead of summing overlapping tables.
 
 ### Main stage in parallel
+
+This is the original breakdown of the baseline, kept for ownership and
+estimates. Use [the current order](#baseline-and-next-steps) for new work.
 
 One small pull request, S0, fixes what the parts say to each other. After it nobody waits for
 somebody else's code: each piece works against the types of S0 and against the three manifests
@@ -198,24 +399,16 @@ The decision point stands before each call from the start, so step 6 does not ch
 
 | Item | Owner | Needed by |
 | --- | --- | --- |
-| X1: release of Live Module Updates 0.5.1. The wider Node range is merged and waits for publication; the published 0.5.0 accepts only Node 24.22.3 and 26.12.1 | Live Module Updates | B2 |
-| X2: release of `@get-modular/effect` 0.2.0 for Effect 4.2.2. The change is merged and waits for publication | Get Modular | B2 |
-| X3: `smoke` and `isolate` for native Effect modules, as an entry `@get-modular/effect/testing`; about 250-450 lines | Get Modular | I1; does not hold it back |
+| X1, LMU | Live Module Updates | B2 already consumes the workspace pin. Use its authority contract in D4. |
+| X2, Effect integration | Get Modular | B2 already uses the adapter. Preserve the independently owned version pin. |
+| X3, module test support | Get Modular | Use the released test entry when admitted by the consumer pin. Do not duplicate it. |
 
-Until X3 is released, a module test builds one module with declared inputs through the public
-`effectFor` and `Effect.scoped`, and the root test repeats failure and interruption by hand. This is
-one exception in the profile, removed with the release of X3. No own copy of the kit is written here.
-
-Until X1 and X2 are published, B2 is written against archives packed from their merged commits. It is
-merged only with the published versions. The integrator of the main stage owns this and removes the
-archives. No own switch of generations is written.
-
-No new storage is requested from Live Module Updates; see
-[who stores state](contract-host-and-data.md#who-stores-state).
+Read the [authority and recovery requirements](contract-host-and-data.md#conditional-publication-and-recovery)
+before selecting a storage profile. No second switch belongs in the application.
 
 ## Rules for every step
 
-- One pull request, one result that a user or author can see, or one piece of the main stage.
+- Group related corrections by one observable outcome. A contract change includes its direct consumers and rejecting cases.
 - Unit tests only for permission decisions, data migration, update recovery and
   non-trivial algorithms. Everything else is proved by the end-to-end scenarios.
 - Installed archives, not neighboring source folders, are used in fixtures.
@@ -245,7 +438,7 @@ No new storage is requested from Live Module Updates; see
 | Isolated execution | One start port, copied data, `environment` in the manifest | [OD-004](../../open-decisions/OD-004-isolated-execution-of-plugins.md) |
 | Views on a phone and `host/describe` | Views from standard components contain no HTML | An application with a phone client, after [OD-005](../../open-decisions/OD-005-installed-plugins-on-a-phone.md) |
 | Frame for a view | `styles: "frame"` is in the types; the Host answers "not supported yet" | A view that breaks in `shared` and `own` |
-| `kit discover`, `preview`, `update`, `explain`, `showSpots` | The Host already answers `explain` and previews | Authors outside our projects |
+| `kit discover`, `preview`, `update`, `explain`, `showSpots` | Use existing relation facts and preview results where available | Authors outside our projects |
 | Source checks and blocking of bad versions | Digest and source in each installation record | Before the first plugin of an unknown author |
 | Extended history: path of data, encrypted IDs, names by the viewer | Activity ID, its parent and revisions in each line | An application with several people in one area, or plugins of unknown authors |
 | Teams, roles, administrator rules | Installation area and one "may this person do it here" port | First application with teams |

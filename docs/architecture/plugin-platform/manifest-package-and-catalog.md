@@ -26,7 +26,7 @@ trusts the manifest, not the running code, and refuses code that does not match.
 | Part | Contents |
 | --- | --- |
 | `format` | Major version of the format, now 1. A Host refuses a version it does not know |
-| Identity | Plugin ID, publisher, version, title, icon, `core` version used to build |
+| Identity | Plugin ID, version, title, `core` version used to build; publisher and icon come with M7 |
 | `contributes` | Action, place, contribution ID, fields, file with code, needs of this contribution |
 | `needs` | One row for each needed ID with its contract fingerprint, and `optional` when every use is optional. Limits, objects and reasons stay in `uses` |
 | `opens` | Places, operations and events with JSON Schema, allowed actions and inner `uses` with `on` |
@@ -34,7 +34,7 @@ trusts the manifest, not the running code, and refuses code that does not match.
 | `settings` | Schema of user settings; for a secret, `sendTo` with addresses or `{ setting }` |
 | `state` | Records with schema, key, `for` with its object, lifetime and whether others may read them; names of migration steps |
 | `views` | For each contribution the views in order: form, built files, accepted range of React, whether it uses HTML, special components |
-| `environment` | Environment features found in the built code |
+| `environment` | Environment features found in the built code. Empty means unexamined until the deferred execution work, never proof of portability |
 | `files` | Every file with its digest and purpose: logic, view, style, asset |
 
 Reading rules, so that the format can grow:
@@ -60,13 +60,56 @@ because it calls `new Function`.
 - One plugin is one package with several parts and one digest. Logic and view are
   separate files and share no memory.
 - Dependencies are bundled. Installation runs no scripts.
-- Sources: a file, a URL, an npm package, an OCI registry. All pass the same
-  checks. A local file works on every operating system without a registry.
-- The signature is checked at installation. At start the digest is compared.
-  Signature checks take about 0.36 seconds each, so doing them at every start
-  would block an application with many plugins.
+- For the current fixture stage qualify the local file and exact npm
+  references, plus any separately supplied application source under its
+  declared limits. URL and OCI delivery require their own admission
+  evidence before being advertised. All sources pass the same structural
+  checks. Keep offline file install possible.
+- Verify the selected digest at use. Report origin evidence separately.
+  A structurally valid archive or matching digest alone cannot establish
+  who produced it. Apply any required signature and source policy before
+  admission. A profile lacking required evidence must refuse the package.
+  Do not imply every fixture performs signature verification.
+
 - A file is loaded when its contribution is first needed. Titles and menus come
   from the manifest and start no code.
+
+### One structural decision
+
+H1 places the deterministic checks beside EF core's package layout.
+Both the Kit archive reader and the Host entry gate apply them before
+a map can hide duplicate entries. Check normalized file/directory claims,
+entry kind, portable path, case collisions, count and byte limits while
+reading. Then verify canonical manifest bytes, declared inventory,
+sizes, digests, package name and version and forbidden package metadata.
+No dependency on Host from Kit. Keep Node, tar, file IO and hashing adapters
+outside the pure rules. Signature, catalog and installation policy remain
+separate from structural validity.
+
+Use one corpus with an accepted minimal package and each conflicting
+case. Require the same structural result from `use` and Host preview.
+An unreadable package cannot produce a contract dependency. The portable
+browser entry must stay independent of Node.
+
+### Structural cases for both readers
+
+Use the same minimal archive as the positive control. Change one fact
+per negative example and observe the boundary that rejects it.
+
+| Input | First owner to decide | Result |
+| --- | --- | --- |
+| Unsupported entry kind, unsafe path or second entry under an equivalent name | Streaming reader using core entry rules | Reject before extraction or conversion to a map |
+| A file also appears as a parent directory of another entry, in either order | Shared inventory rule | Reject independently of archive order |
+| Too many files or expanded bytes, even with a small container | Bounded reader | Stop consuming input, release temporary resources, report the relevant limit |
+| An undeclared payload, missing file, wrong content or altered canonical manifest | Complete inventory and digest comparison | Neither contract generation nor installation may proceed |
+| Different plugin ID or version from the exact request | Source and package identity check | Reject substitution. A selected version is never a moving tag |
+| Valid structure with missing product trust evidence | Host admission | Preserve structural success separately and refuse unsupported installation |
+| Valid archive opening no public contract | Kit contract command | Explain that there is no dependency to add. No project file changes |
+
+Adapt error names at the CLI or Host boundary. The invariant is the same
+acceptance decision for the same structural facts. Keep decompression,
+files, credentials and platform policy out of the pure rules. Do not
+copy an archive reader into every application.
 
 ## Contract package
 
@@ -77,9 +120,16 @@ not maintain it.
 
 - `kit use acme/projects` adds that package. For a local plugin without a
   published package it writes the same files from the manifest.
-- Generated files record the contract fingerprint. `kit check` reports a
-  difference: it generates the files again in memory and compares the bytes.
+- Generated files record the contract fingerprint. From step 10 `kit check` reports a difference in files that `kit use` wrote for a local plugin (`contract-outdated`): it generates them again in memory and compares the bytes.
 - A plugin that opens nothing has no second package.
+
+For local contracts encode owner and plugin as distinct portable segments
+with an exact validated version and immutable bytes. The IDs `acme-p/test`
+and `acme/p-test` must never select the same archive. A second request with
+identical bytes is a no-op. Conflicting bytes at an occupied identity require
+a visible conflict. Stage exclusively owned temporary files beside their
+destination, publish the archive first, and serialize manifest edits or
+retry against the current file. Keep unrelated files and dependencies.
 
 ## Compatibility
 
@@ -114,14 +164,16 @@ application reads only installed plugins.
 
 ## Check before installation
 
-Shown to the user: author, source, what the plugin can do, what changed since the
-installed version, known vulnerabilities from OSV. An external scanner connects
-through one port and only advises. Blocked digests come from the source and from
-the application.
+Show the claimed author separately from verified origin, the source,
+the requested capabilities and what changed. Mark missing information
+as unknown. Required admission checks remain mandatory for the selected
+profile. A later scanner may advise on reported vulnerabilities. Absence
+of a scanner result is not a clean scan. Remote block lists, broad trust
+policy and automatic updates remain separate later work.
 
 ## Later: catalog
 
-Plugins install from a file, URL or npm without any catalog. A catalog is not built now.
+The supported file and npm paths do not require a catalog service. A catalog is deferred.
 
 Direction to work out later: a **headless catalog**. Its common logic, such as search,
 versions, installation, updates and trust information, is one library; each application
@@ -146,8 +198,8 @@ The accepted authority and trust decisions (ADR-0003 to ADR-0005) remain.
 | M1, step 2 | Manifest schema, reading rules, allowed schema keywords | Packing | 350-600 |
 | M2, step 2 | Planner input from manifests, compatibility by schema, limits per plugin | New solver | 700-1,200 |
 | M3, step 3 | Package of parts, digest, local file and npm sources | Catalog service | 250-450 |
-| M4, step 3 | Generating the contract package and comparing it in `kit check` | Other languages | 100-150 |
-| M6, step 10 | Contract files for a local plugin, used by `kit use` | Other languages | 50-100 |
+| M4, step 3 | Generating the contract package, the same bytes for the same manifest | Other languages | 100-150 |
+| M6, step 10 | Contract files for a local plugin, used by `kit use`, and their comparison in `kit check` (`contract-outdated`) | Other languages | 50-100 |
 | M5, later | OSV check, scanner port, blocked digests | Own scanner | 200-400 |
 
 ## Checks

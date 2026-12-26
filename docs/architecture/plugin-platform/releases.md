@@ -20,7 +20,7 @@ files in a second commit.
 ## Decision
 
 [ADR-0027](../../decisions/0027-release-platform-packages-from-checked-archives.md)
-proposes one version for all packages of this repository and this path on `main`:
+specifies one version for all packages of this repository and this path on `main`:
 
 | Job | Workflow | Does | Rights |
 | --- | --- | --- | --- |
@@ -66,6 +66,65 @@ upload is interactive, as npm requires, from the recorded archive.
 
 `core` may be released between steps 2 and 11 as an ordinary `0.x` breaking release with
 its migration guide.
+
+### First Host and Kit release
+
+1. E5 may prepare documentation, baselines and local candidate archives
+   in parallel. Keep both packages private and outside the publish list
+   until [E1–E4](fixtures-and-end-to-end.md#step-11-dependencies) and the
+   required integrations qualify. Follow [ADR-0030](../../decisions/0030-author-kit-package.md).
+2. Reconcile legacy exports and their qualification consumers. Include
+   the changelog, migration path for the next 0.x minor, React peer ranges
+   in the archive and the matching browser export inventory. Prove the
+   packed set installs without workspace paths or catalog placeholders.
+3. E6 uses those exact packed candidates. Resolve material issues before
+   E7. Identify the candidate by source revision and archive digests.
+   Report platform gaps and blocked or skipped scenarios separately.
+4. Do not merge a version proposal without the owner's explicit release
+   decision. Require both the candidate's applicable CI and conformance
+   evidence and the first-upload confirmation by the owner for Host and
+   Kit. A decision to continue development does not authorize publication.
+5. Publish recorded bytes through the existing route, verify registry
+   bytes and clean consumption, then promote only when eligible.
+   Reconcile uncertain uploads before retrying. A later consumer adoption
+   decision remains separate from this package release.
+
+### From local integration to a release commit
+
+Postponing CI review shortens the development loop. It leaves the
+release decision in this order.
+
+| Target | Work that can proceed | Evidence still required |
+| --- | --- | --- |
+| Integrated development revision | Prepare guides, API comparisons and private packed examples. Exercise all available applications locally. | Final platform coverage and reference measurements for E1–E4. Keep the packages private. |
+| Qualified fixtures and integrations | Complete E5 packaging. Use the actual archives in clean projects and hand the same bytes to the independent authors in E6. | Resolve findings and repeat affected cases for any new bytes. Require both independent reviews of the integrated candidate. |
+| Proposed version and protected branches | Reconcile the reviewed changes with the actual target of each merge. | Required results and permissions for that target, including the owner's decision on the version proposal. An earlier integration commit cannot waive them. |
+| Release commit | Follow the existing prepare and publish workflow. | Green CI and Package conformance on that commit, byte equality with the qualified archives and the separate first-publication confirmation. |
+
+See [when to open CI](fixtures-and-end-to-end.md#when-to-open-ci).
+For example, if packaging changes a peer range after the fixture run,
+rebuild, identify the new archives and repeat the affected clean installs
+and author journeys before accepting the candidate. Reuse unaffected
+observations with their original scope. Do not promote an intermediate
+private archive or select a product during this process.
+
+### Decisions on the candidate
+
+| Situation | Next step | Evidence that remains valid |
+| --- | --- | --- |
+| E1–E4 incomplete | Keep Host and Kit private. Prepare local documentation or example projects only | Completed observations for the same inputs stay labeled with their actual coverage |
+| Installation needs a workspace path, undocumented peer or hidden import | Correct the package or example at its owner. Produce a new candidate and repeat affected consumers | Results for a different archive do not qualify this one |
+| A fresh author cannot discover or use a supported point | Correct public types, generated example or diagnostic at the first wrong assumption. Repeat the affected task with a fresh author | Keep the original failure and correction count |
+| A platform or profile was skipped | Report it explicitly. Do not advertise support or count a skipped required scenario as success | Unrelated platform evidence remains scoped |
+| Version proposal approved, first upload still unconfirmed | Prepare archive identities and wait for the separate first-upload confirmation | The version decision does not confer publication authority |
+| Registry response is ambiguous | Preserve the recorded archive, inspect the exact package and version through the existing release route, then reconcile | Do not build different bytes or promote while uncertain |
+
+For each release decision retain the candidate commit, exact archive
+identities, supported profiles, required results and unresolved limits
+in the existing release record. Reuse prior evidence only when the inputs
+and behavior it establishes still match. A later product supplies its own
+admission, authority, recovery and compatibility evidence. Registry success
+alone cannot approve a product or a more permissive trust profile.
 
 ## Boundaries
 

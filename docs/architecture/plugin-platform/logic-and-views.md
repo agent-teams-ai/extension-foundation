@@ -158,6 +158,54 @@ way:
   application's composition. The slots between modules inside the application stay
   private: they are not automatically open to plugins.
 
+### Adoption by a second application
+
+Use the [feature design rule](README.md#feature-design-rule) when adding
+a workflow to the application itself. Start from a typed operation, one
+owner of its state and the smallest eligible extension points. Keep the
+default contribution in the same action plan as installed alternatives.
+A static Get Modular feature needs no installer solely to offer a place.
+The application may distribute a managed built-in artifact when it actually
+needs independent installation or versioning.
+
+Exercise one packaged contribution in a headless Host and another application
+with a different page and storage adapter. Only the concrete adapters and
+the presentation should change. Carry the same typed meanings, operation
+inputs, permission needs and version rules. Reuse no grants, subjects or
+installation records across apps. If a needed capability is absent, identify
+the affected contribution and leave independent behavior usable.
+
+An authoring agent must be able to explain which named input is missing.
+When the desired point is absent, propose an owner contract change. Never
+select a private element, monkey-patch a method or obtain a service by name.
+
+### Where to put a requested extension
+
+| Author's request | Smallest suitable change | Stop at this boundary |
+| --- | --- | --- |
+| Add a second view of the same data | Contribute a view to the existing typed place and declare its reads | No new store or duplicate owner command |
+| Display a value computed by another module | Read an immutable snapshot. Watch only if a later change matters to this view | No write into the provider's state and no parallel polling path |
+| Add a rule before a protected operation | Use the existing decision point with its documented failure policy | A rule cannot remove product validation, authorization or the final owner write |
+| Support another product's issue tracker | Implement the narrow connector in the product or a declared bridge | No new branch in portable logic for that product |
+| React to every distinct completed operation | Use the owner's declared event if several independent reactors need it. Otherwise use a direct call | Never disguise a command as a notification |
+| Change behavior with no eligible point | Ask the feature owner for a precise contract, conflict rule and default, or keep the invariant closed | No private import, global lookup or patching the renderer |
+
+Example. The portable History operation asks for entries with a stable
+subject ID and renders the result. In the page application a connector
+maps that ID to the product's project and checks current membership.
+In a headless fixture a different connector returns the same public
+shape. A missing optional contribution should be explained locally.
+A declared required connector that fails construction is a failure,
+even if the page could render an empty table. A real successful empty
+response displays the empty state. Keep these outcomes distinguishable.
+
+The adoption record should identify the reusable plugin and contract
+versions, the entry points the application supplied, and changes outside
+the connector. If the second adopter had to copy authorization, update or
+renderer coordination from another app, move the proven shared behavior
+to its existing owner before presenting this as reuse. Leave presentation,
+identity systems and concrete storage in the application.
+
 ## Views
 
 The author may give several views for one contribution, best first. The Host takes the first

@@ -83,7 +83,7 @@ projectTabs.add("history", { title: "History", uses: readOnly, view })
 ```
 
 - If the application has no such capability or place, only that contribution is
-  off, with a reason. A plugin installs when at least one contribution works.
+  off, with a reason. A plugin installs when at least one contribution works. A need that touches an object without `on` where it is required, or an open-ended one without `only`, refuses the whole installation.
 - Its `ctx` contains only its own needs. State and settings of the plugin itself need no permission.
   A file that reads settings has them in its `uses`, `defineNeeds(settings)`, so that the types know
   them; the user is not asked. The plugin registers them once: `definePlugin({ settings })`.
@@ -130,6 +130,74 @@ another service (OAuth) will be a Host operation later.
 If plugins read tokens now, forbidding it later would break them. Signing with a
 secret is not supported in the first version; it will be a Host operation, so
 existing plugins are unaffected.
+
+### Saving settings
+
+H2 changes `settings/application/use-cases/save.ts`, `secret.ts` and
+`remove.ts` together. Show separate personal and shared sections and save
+one owner at a time. Resolve ownership from the installed declaration and
+authenticated person. Check `host/manage` for the shared section. Reject
+a mixed request, invalid value or changed consent before any mutation,
+including a vault write. The client displays the exact effective origins
+and the Host re-evaluates them. Warn before changing a shared address that
+personal tokens bound to another address will become unavailable. Each
+person must approve the new destination independently.
+
+1. Ordinary values need one conditional save. Keep address and secret
+   changes together for a single owner. Serialize competing changes for
+   that owner and revalidate the relevant destination revision.
+2. Before a secret put, record a bounded intent with a fresh reference,
+   expected record identity and operation ID. Keep the old binding live.
+   The vault alone receives the secret. No stored diagnostic, intent,
+   history or reply may contain the secret text.
+3. Publish the approved values, new references and pending retirement of
+   displaced references together in the same conditional record. After
+   definite rejection retain the old binding. After a lost reply recover
+   using the original intent and selected references. A failed read is
+   inconclusive. Never delete a possibly active or still arriving value.
+4. Retry idempotent vault removal for unheld references on open, save and
+   uninstall. Include staged and retired references in deletion. Keep the
+   last cleanup obligation until completion, including a late put. Bound
+   pending work and report pressure instead of silently dropping it.
+5. For a future combined Save require conditional publication of both
+   owners together after both revisions are compared. Add that operation
+   only when a consumer needs it. Sequential saves cannot promise atomicity.
+
+Exercise lost replies before and after commit, failed deletion, restart,
+a missing displayed origin, a mixed-owner request and remove during
+recovery. Require one approved active pair or a visible refusal, eventual
+removal of retired references and no expansion of consent.
+
+#### What to do after a failed save
+
+For one owner the settings record already names active references. Keep
+its bounded pending and retirement information there. An intent records
+the intended names and fresh opaque references. It is not a second copy
+of the form. Never record tokens or unredacted vault exceptions.
+
+| Observation after saving a new token | Action at the settings owner |
+| --- | --- |
+| Cannot reserve an intent or retirement space | Reject before putting a secret. Leave the old binding untouched |
+| Intent confirmed, no put could have started | Cancel this intent conditionally. Retain the previous values |
+| One of several puts fails or might still complete | Publish none of the new bindings. Keep all new references discoverable until their writes are excluded or complete. Retire them together |
+| Shared origin changed after the user saw the form | Recompute against the new effective settings, refuse stale consent and show the new address. Never redirect the token automatically |
+| Reply to publication lost | Read the selected record and intent. If the exact new binding won, preserve it and retire displaced references. If a competing write won, retire only references proven unselected |
+| Vault deletion fails after publication | Keep the new binding usable. Resume retirement from the same record. A retry cannot replace an active secret |
+| Uninstall races a put | Close that lifetime to new saves and retire its credentials. A late put remains an obligation until completion or an adapter fence rules it out |
+
+A vault offering only put, get and remove cannot prove that an outstanding
+put will never arrive. In the local fixture join the actual write before
+declaring cleanup complete. A persistent profile must state what excludes
+the former writer on restart. If neither is possible, expose pending
+cleanup and withhold the stronger guarantee. No polling interval proves
+that a missing value can never arrive.
+
+For example, a manager changes a shared server from A to B. Alice's
+existing reference was approved for A. Saving the shared URL cannot send
+Alice's secret to B or grant the manager access to it. Alice sees B in
+her own form. If the server becomes C before her save, reject that save
+and show C. Do not automatically undo the shared change or transfer the
+draft to another account.
 
 ### Operations that a plugin opens
 
@@ -542,6 +610,60 @@ This decision works for calls through the Host. While plugins run inside the
 application, malicious code can bypass it. Installation and permission pages say
 so.
 
+## Activity lifetime and history pages
+
+H3 updates P2a and P3a. A one-time decision binds to the first authorized
+root and exact final input. A root stays active while admitted descendants
+or retained deliveries can use it. Interleaving A using X, B using Y and
+A using X again must preserve A's decision without making X available to B.
+Check revocation on each use. Do not evict an active binding from `add`,
+`use` or capacity cleanup. Recover pending roots before pruning. Refuse a
+new grant at capacity rather than expanding an existing one.
+
+Choose the newest matching activities by their start time and stable ID.
+The activity store must support finding a match on either line, then loading
+its start and finish together. Give the query a stable continuation across
+equal times. A bounded scan must report incompleteness and continuation.
+A fixed multiple of a line limit cannot guarantee a page. Decisions have a
+separate budget. Preserve a missing finish as running or unknown as appropriate.
+Only managers see simple history. Viewer-specific history stays deferred.
+
+Retain the pre-effect start record and stable activity ID. Exclude input
+text from questions, grants, diagnostics and history. Pending observer
+delivery may require a payload. Limit its audience, lifetime and size in
+event storage and remove it when delivery is settled. Do not use that
+exception to copy payloads into diagnostics.
+
+### Recovering a claimed answer and reading history
+
+`questions/application/records/finish.ts` can finish a claimed answer
+again after a crash. The existing claim and deterministic grant IDs are
+the recovery inputs. Use the same IDs for each retry. A repeated decision
+must have the same audit identity. If the grant has already been revoked,
+the retry may finish cleanup but cannot recreate that access. The bounded
+`added` history in `grants/domain/grant-list.ts` is a cache of recent IDs.
+Protect IDs still owed to unfinished claims or finish those claims before
+allowing eviction. At capacity refuse additional admission with a reason.
+Do not turn the cache size into a guarantee that a slow claim has finished.
+
+For H3 change the existing history filter, store and readers together.
+An activity page is ordered by descending start time with a deterministic
+activity ID tie breaker. A continuation is exclusive of the last start
+returned and scoped to the same area and filter. Select matching IDs,
+then join finishes even when the filter matches only the finish. Use the
+same ordering in the memory and persistent adapters. A page whose scan
+budget is exhausted reports that it is partial, with a cursor that advances
+even if the page is empty. Do not silently drop earlier starts or expose
+a cursor as an authorization credential.
+
+Example with page size two. Three activities have the same start time.
+Twenty newer decision rows and one late finish precede them in storage.
+Return the first two starts by the agreed ID ordering, then the third once.
+A finish without a retained start cannot synthesize a new activity. A
+still-open activity is running. After a restart without a corresponding
+finish its outcome is unknown. A subsequent read may know more. This path
+does not promise a frozen snapshot of history across separate reads.
+
 ## Questions to the user
 
 | Action | Behavior |
@@ -550,7 +672,7 @@ so.
 | Ordinary | Not interrupted; the question waits in "Needs your decision" |
 | Important: delete, pay, publish, new recipient, start a program | Visible window with the exact action on the button |
 
-- Answers: once, always here, no, closed without an answer. The last one is not a
+- Answers include session, always here, no, an eligible one-time choice and close. Closing is not a
   refusal.
 - Equal questions merge. Many objects are one question. One window at a time.
 - Before an operation starts, the Host checks everything that it declares as necessary
@@ -558,7 +680,9 @@ so.
   middle.
 - After consent the user sees "Repeat", if nothing was done yet. The Host never replays
   an old changing action, because its data may be stale. A one-time consent is valid only
-  for the same final input.
+  for the same final input. If a preview of an inner call lacks any part of
+  that input, including an optional field, omit the digest and never offer
+  or match a one-time answer. All items must be complete and eligible.
 - If a step fails or is refused after another step has already changed or sent something,
   the user sees **"Partly done"** with the list of finished steps and no "Repeat", which
   would do them twice. The caller receives the error with `done` and `retry: "never"`. The
@@ -567,6 +691,35 @@ so.
 - "Trust completely" answers yes only to ordinary questions.
 - An application may raise importance, not lower it.
 - Headless state and commands are in [interface](interface-and-places.md).
+
+### Answering the question that was shown
+
+The authenticated connection supplies the actor and area. Decode the
+question, revision, answer and optional wider choice as closed data.
+Allow only the offered object scope and audience, and recheck management
+rights. Neither request fields nor plugin data may replace the actor, the
+stored input identity or the effect. Reject obsolete revisions and recheck
+permissions at use. A manager-wide decision explicitly names its audience.
+Never offer one-time consent for managers or everyone. A service or agent
+cannot answer, widen, save a secret or grant itself a right.
+
+#### Decision examples for I6
+
+| Situation | Expected behavior |
+| --- | --- |
+| A person answers their own complete request for a known input | Offer the allowed scopes. A once grant binds to this input and one root, including admitted descendants |
+| The actor is a manager answering a request addressed to managers | Explicitly identify everyone as the audience. Never offer once. Verify current management rights |
+| A manager answers on behalf of a named person | Keep the named audience unless a distinct supported wider choice was shown and approved. Record who acted |
+| Look-ahead contains an unknown optional input, or the question omitted items | Do not offer once. A later real call with the complete input can ask for itself. Never silently convert a once response to broader consent |
+| A second device, stale revision or edited object arrives | Reject the stale or malformed answer. Reload the current question. Never issue two grants from competing choices |
+| A wrapper changes the destination object | Resolve the effective target and check rights, bindings and declared limits again before the protected effect |
+| An audit start fails before an effect | No effect. Preserve the separate emergency revoke and disable paths |
+| Audit completion fails after the effect | Preserve the activity ID and unknown outcome. Do not repeat the protected effect automatically |
+
+Use a real accepted call as a positive control. For each refusal observe
+both its reason and the protected boundary, such as the unchanged row,
+zero outbound requests or no delivered state value. A broken adapter
+that never served a valid call proves nothing about its authorization.
 
 ### Choices at installation
 
@@ -578,7 +731,7 @@ including read-send pairs, and offers:
 | Ask when needed, allow ordinary actions now, or trust completely | Ask when needed |
 | Each optional capability on or off | Off until used |
 | Area for a capability: this object, its container or everything | The narrowest that works |
-| Update automatically | On |
+| New version | Notify only. The person explicitly reviews and applies it. |
 
 All of them can be changed later on the plugin's page. `host/client` supplies the data
 and commands, the application draws the page.
@@ -610,10 +763,10 @@ application or to Management, never to the platform.
 | Card | Result | Out of scope | Lines |
 | --- | --- | --- | ---: |
 | P1, step 2 | `defineCapability`, `defineNeeds`, `defineSettings`, manifest part | Decisions | in C1 |
-| P2, step 6 | Grants, decision function, three kinds of subject, containers, removed and renamed objects, chain, groups, renames | Policy language | 750-1,250 |
-| P3, step 6 | Pending questions, answers, restart; simple history: port, two lines for an activity, two limits; stored events | Drawing, field names, values, undo | 900-1,450 |
+| P2, step 6; cards P2a-P2d | Grants, decision function, three kinds of subject, containers, removed and renamed objects, chain, groups, renames | Policy language | 750-1,250 |
+| P3, step 6; cards P2a, P3a, P3b | Pending questions, answers, restart; simple history: port, two lines for an activity, two limits; stored events | Drawing, field names, values, undo | 900-1,450 |
 | P5, later | Extended history: path, encrypted IDs, names port, filter for the viewer | Drawing | 200-500 |
-| P4, step 6 | Address, file and program limits, secret insertion, read-send pairs also through handlers, comparison of permissions | Signing with secrets | 550-1,000 |
+| P4, step 6; cards P4a-P4c | Address, file and program limits, secret insertion, read-send pairs also through handlers, comparison of permissions | Signing with secrets | 550-1,000 |
 
 A separate security review of `on`, groups, foreign handlers, read-send pairs, privacy of the
 history and the address and file limits
