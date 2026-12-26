@@ -34,3 +34,7 @@ export interface StateValue {
   readonly value: Json
   readonly activity: string | undefined
 }
+export interface ObjectId {
+  readonly type: string
+  readonly id: readonly string[]
+}

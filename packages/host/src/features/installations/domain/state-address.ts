@@ -96,3 +96,71 @@ export function stateAddress(state: ManifestState, subject: StateSubject, itemKe
   const owner = objectOwner(state, item.key)
   return typeof owner === "string" ? { owner, item: item.text } : owner
 }
+
+/** A part of an object ID as text: text stays, a safe integer is written in decimals. */
+export const objectPart = (value: Json | undefined): string | undefined => {
+  if (typeof value === "string") {
+    return value
+  }
+  return typeof value === "number" && Number.isSafeInteger(value) ? String(value) : undefined
+}
+
+export interface NamedObject {
+  readonly type: string
+  readonly id: readonly string[]
+}
+
+/** The object that the key of a state `for: "object"` names. */
+export function objectOfKey(
+  state: ManifestState,
+  itemKey: Json | undefined,
+): NamedObject | { readonly problems: readonly string[] } {
+  const type = state.object?.type
+  if (state.object === undefined || type === undefined || !isObject(itemKey)) {
+    return refused("key names no object")
+  }
+  const fields = new Map(Object.entries(itemKey))
+  const id: string[] = []
+  for (const field of state.object.id) {
+    const part = objectPart(fields.get(field))
+    if (part === undefined) {
+      return refused(`key field ${field} is not text or a safe integer`)
+    }
+    id.push(part)
+  }
+  return { type, id }
+}
+
+const sameParts = (left: readonly (string | undefined)[], right: readonly string[]): boolean =>
+  left.length === right.length && left.every((part, index) => part === right.at(index))
+
+/** Whether the owner part of a record key names this object. */
+export function ownsObject(owner: string, object: NamedObject): boolean {
+  if (!owner.startsWith(`${object.type}:[`)) {
+    return false
+  }
+  const values = parseJson(owner.slice(object.type.length + 1))
+  return Array.isArray(values) && sameParts(values.map(objectPart), object.id)
+}
+
+// An integer field stays an integer, else the key would no longer match its schema.
+const renamedValue = (old: Json | undefined, part: string): Json =>
+  typeof old === "number" && objectPart(Number(part)) === part ? Number(part) : part
+
+/** The address of the same item after its object got another ID; `undefined` if the key cannot be rewritten. */
+export function renamedAddress(
+  object: { readonly type: string; readonly id: readonly string[] },
+  item: string,
+  to: NamedObject,
+): { readonly owner: string; readonly item: string } | undefined {
+  const key = parseJson(item)
+  if (!isObject(key) || to.type !== object.type || to.id.length !== object.id.length) {
+    return undefined
+  }
+  const next = new Map(Object.entries(key))
+  const values = object.id.map((field, index) => renamedValue(next.get(field), to.id.at(index) ?? ""))
+  object.id.forEach((field, index) => next.set(field, values.at(index) ?? ""))
+  const owner = canonical(values)
+  const text = canonical(Object.fromEntries(next))
+  return owner === undefined || text === undefined ? undefined : { owner: `${object.type}:${owner}`, item: text }
+}

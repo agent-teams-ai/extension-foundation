@@ -2,6 +2,7 @@ import type { Manifest, ManifestContribution } from "@extension-foundation/core"
 import { Deferred, Effect } from "effect"
 import type { Build, Installation, Plugins, PluginRecord, StartFailure } from "../ports/instance.ts"
 import { recordId, stopRecord } from "../records/plugin-records.ts"
+import { backgroundRun } from "./background-run.ts"
 
 interface Start<Ports> {
   readonly value: Installation
@@ -38,7 +39,8 @@ function buildOf<Ports>(plugins: Plugins<Ports>, start: Start<Ports>): Build {
             : Effect.fail(plugins.failures.call("unavailable", "never"))
         })
       const alive = () => plugins.records.get(recordId(value.key))?.state === "running"
-      const loop = plugins.schedule({ every, alive, subject: value.runsAs, call })
+      const run = backgroundRun(plugins, { value, contribution: id, call })
+      const loop = plugins.schedule({ every, alive, run })
       yield* Effect.forkScoped(Deferred.await(started).pipe(Effect.andThen(loop)))
     }
     return instance

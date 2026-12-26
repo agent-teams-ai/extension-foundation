@@ -30,5 +30,8 @@ export const hostBindings: readonly Binding[] = [
   row("plugin-states", "storage", "storage/application"),
   row("instance-factory", "files", "files/application"),
   row("packages", "sources", "package-sources/application"),
+  row("running", "diagnostics", "diagnostics/default"),
+  row("running", "history", "history/stand-in"),
   row("running", "instance-factory", "instance-factory/default"),
+  row("running", "rights", "rights/stand-in"),
 ]

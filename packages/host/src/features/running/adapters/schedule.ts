@@ -20,9 +20,8 @@ export function schedule(run: ScheduledRun): Effect.Effect<void> {
       yield* Effect.sleep(next - (yield* Clock.currentTimeMillis))
       const activity = randomUUID()
       const deadline = (yield* Clock.currentTimeMillis) + limit
-      const cause = { activity, root: activity, depth: 0, subject: run.subject, deadline }
       // A failed or timed out run does not end the schedule, whatever its code; a plugin that is gone does.
-      yield* Effect.exit(run.call(cause).pipe(Effect.timeoutOption(limit)))
+      yield* Effect.exit(run.run(activity, deadline))
       if (!run.alive()) {
         return
       }
