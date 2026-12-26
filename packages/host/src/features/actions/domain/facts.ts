@@ -1,5 +1,5 @@
 import type { EffectKind, Manifest, ManifestContribution, ManifestObject, NeedUse } from "@extension-foundation/core"
-import { effectOf, importanceOf } from "./effect-rank.ts"
+import { effectOf, importanceOf, SETTINGS } from "./effect-rank.ts"
 import type { Importance } from "./effect-rank.ts"
 import type { ActionPlan, PlannedOperation } from "./participants.ts"
 
@@ -19,6 +19,7 @@ export interface Target {
   readonly effect: EffectKind
   readonly importance: Importance
   readonly object?: TargetObject
+  readonly readOnly?: true
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]
 }
 
@@ -57,7 +58,7 @@ const operationTarget = (
   operation: PlannedOperation,
   needs: Target["needs"],
 ): Target => {
-  const { id, object } = operation.declared
+  const { id, object, readOnly } = operation.declared
   const { operations } = sources.plan
   const plugin = sources.manifests.find((m) => m.opens.operations.some((o) => o.id === id))?.id
   return {
@@ -65,6 +66,7 @@ const operationTarget = (
     kind: "operation",
     ...(plugin === undefined ? {} : { plugin }),
     effect: effectOf(id, { operations, capability: sources.effects }),
+    ...(readOnly === true ? { readOnly } : {}),
     importance: importanceOf(id, { operations, capability: sources.importance }),
     // The fields of the object have no type of their own, so the operation is the type.
     ...(object === undefined || object === "none" ? {} : { object: { type: id, id: object } }),
@@ -85,7 +87,10 @@ export function accessFacts(sources: FactSources) {
   const needsOf = ({ handler, replacement }: PlannedOperation): Target["needs"] => {
     const answerer = replacement ?? handler
     const entry = answerer === undefined ? undefined : usesById.get(answerer.id)
-    return entry === undefined ? [] : entry.uses.map((use) => ({ caller: entry.caller, use }))
+    // The settings are read, not called: there is nothing to grant.
+    return entry === undefined
+      ? []
+      : entry.uses.filter(({ id }) => id !== SETTINGS).map((use) => ({ caller: entry.caller, use }))
   }
   const targets: readonly Target[] = [
     ...[...plan.operations.values()].map((operation) => operationTarget(sources, operation, needsOf(operation))),

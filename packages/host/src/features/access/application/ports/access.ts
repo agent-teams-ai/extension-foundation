@@ -1,0 +1,43 @@
+import type { Json, ManifestAction, NeedUse, EffectKind } from "@extension-foundation/core"
+import type { Subject } from "../../domain/covers.ts"
+import type { Pairs } from "../../domain/judge.ts"
+import type { ObjectId, ObjectSpec } from "../../domain/objects.ts"
+
+export interface Caller { readonly plugin: string; readonly version: string; readonly contribution: string }
+export interface Cause {
+  readonly activity: string
+  readonly root: string
+  readonly subject: Subject
+  readonly open?: readonly ObjectId[]
+}
+export interface AccessRequest {
+  readonly area: string
+  readonly target: string
+  readonly input: Json
+  readonly cause: Cause
+  readonly caller?: Caller
+  readonly takesPart?: true
+}
+export type Decision =
+  | { readonly allowed: true; readonly limits: readonly Json[]; readonly objects: "every" | readonly ObjectId[] }
+  | { readonly allowed: false; readonly retry: "after-grant" | "never"; readonly reason: string }
+export interface TargetFacts {
+  readonly id: string
+  readonly kind: "operation" | "event" | "state"
+  readonly plugin?: string
+  readonly effect: EffectKind
+  readonly importance: "ordinary" | "important"
+  readonly object?: ObjectSpec
+  readonly readOnly?: true
+  readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]
+}
+export interface AccessFacts {
+  readonly targets: readonly TargetFacts[]
+  readonly contributions: readonly {
+    readonly caller: Caller
+    readonly action: ManifestAction
+    readonly target: string
+    readonly uses: readonly NeedUse[]
+  }[]
+}
+export type Flows = ReadonlyMap<string, readonly (Pairs & { readonly target: string })[]>
