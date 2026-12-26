@@ -17,10 +17,16 @@ export interface StoredGrant {
   readonly sends?: readonly string[]
   readonly input?: string
   readonly root?: string
+  readonly takesPart?: true
   readonly by: StoredSubject
   readonly at: number
 }
-export interface GrantList { readonly grants: readonly StoredGrant[]; readonly trusted: readonly string[] }
+/** `added`: the latest ids ever added. A used or revoked grant stays known, so a replay does not give it again. */
+export interface GrantList {
+  readonly grants: readonly StoredGrant[]
+  readonly trusted: readonly string[]
+  readonly added: readonly string[]
+}
 
 const closed = { additionalProperties: false }
 const text = Type.String()
@@ -45,12 +51,13 @@ const grant = Type.Object(
     sends: Type.Optional(texts),
     input: Type.Optional(text),
     root: Type.Optional(text),
+    takesPart: Type.Optional(Type.Literal(true)),
     by: subject,
     at: Type.Number(),
   },
   closed,
 )
-const list = Type.Object({ grants: Type.Array(grant), trusted: texts }, closed)
+const list = Type.Object({ grants: Type.Array(grant), trusted: texts, added: texts }, closed)
 
 const isList = (value: unknown): value is GrantList => Value.Check(list, value)
 
@@ -67,6 +74,8 @@ export const grantRecord = (held: GrantList): Json | undefined => {
 
 /** At most this many stored grants of one plugin. */
 export const STORED_LIMIT = 2000
+/** How many added ids are remembered; an unfinished answer is repeated long before this many others. */
+const ADDED_KEPT = 2000
 
 export const sameObject = (left: GrantObject | "every", right: GrantObject | "every"): boolean =>
   left === "every" || right === "every"
@@ -75,32 +84,39 @@ export const sameObject = (left: GrantObject | "every", right: GrantObject | "ev
 
 const replaces = (next: StoredGrant, old: StoredGrant): boolean =>
   next.input === undefined && old.input === undefined && next.contribution === old.contribution &&
-  next.target === old.target && next.for === old.for && next.lasts === old.lasts && sameObject(next.object, old.object)
+  next.target === old.target && next.takesPart === old.takesPart && next.for === old.for && next.lasts === old.lasts && sameObject(next.object, old.object)
 
 /** A once grant that a root activity has used. */
 const used = (value: StoredGrant): boolean => value.lasts === "once" && value.root !== undefined
 
-/** Both lists after `add`. A known id changes nothing; used once grants go; an equal answer is replaced. */
+/**
+ * Both lists after `add`. An id added before changes nothing; an equal answer is replaced. A used once
+ * grant may belong to a root that still runs, so it goes only when the stored limit needs the room.
+ */
 export function addGrants(
-  held: { readonly stored: readonly StoredGrant[]; readonly session: readonly StoredGrant[] },
-  added: readonly StoredGrant[],
-): { readonly stored: readonly StoredGrant[]; readonly session: readonly StoredGrant[] } {
-  const known = new Set([...held.stored, ...held.session].map(({ id }) => id))
-  let stored = held.stored.filter((value) => !used(value))
-  let session = held.session
-  for (const next of added) {
-    if (known.has(next.id)) {
+  held: { readonly stored: readonly StoredGrant[]; readonly session: readonly StoredGrant[]; readonly added: readonly string[] },
+  next: readonly StoredGrant[],
+): { readonly stored: readonly StoredGrant[]; readonly session: readonly StoredGrant[]; readonly added: readonly string[] } {
+  const known = new Set([...held.added, ...[...held.stored, ...held.session].map(({ id }) => id)])
+  const added = [...held.added]
+  let { stored, session } = held
+  for (const grant of next) {
+    if (known.has(grant.id)) {
       continue
     }
-    known.add(next.id)
-    const keep = (values: readonly StoredGrant[]) => values.filter((old) => !replaces(next, old))
-    if (next.lasts === "session") {
-      session = [...keep(session), next]
+    known.add(grant.id)
+    added.push(grant.id)
+    const keep = (values: readonly StoredGrant[]) => values.filter((old) => !replaces(grant, old))
+    if (grant.lasts === "session") {
+      session = [...keep(session), grant]
     } else {
-      stored = [...keep(stored), next]
+      stored = [...keep(stored), grant]
     }
   }
-  return { stored, session }
+  if (stored.length > STORED_LIMIT) {
+    stored = stored.filter((value) => !used(value))
+  }
+  return { stored, session, added: added.slice(-ADDED_KEPT) }
 }
 
 /**

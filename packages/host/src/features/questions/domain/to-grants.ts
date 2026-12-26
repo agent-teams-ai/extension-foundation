@@ -14,9 +14,14 @@ export interface AnswerGrant {
   readonly reads?: readonly string[]
   readonly sends?: readonly string[]
   readonly input?: string
+  readonly takesPart?: true
   readonly by: Person
   readonly at: number
 }
+
+/** Whom the grants of an answer are for. Managers have no person of their own: their answer is for everyone. */
+export const audienceOf = (question: { readonly for: string }, everyone: true | undefined): string =>
+  everyone || question.for === "managers" ? "everyone" : question.for
 
 /** The objects the answer is about: the one the person chose, else each item object once. */
 function objectsOf(question: StoredQuestion, given: Given): readonly (AskedObject | "every")[] {
@@ -43,6 +48,7 @@ export function grantsOfAnswer(id: string, question: StoredQuestion, given: Give
     lasts,
     by: given.by,
     at: given.at,
+    ...(question.takesPart && { takesPart: question.takesPart }),
     ...(question.limit !== undefined && { limit: question.limit }),
     ...(question.reads && { reads: question.reads }),
     ...(question.sends && { sends: question.sends }),

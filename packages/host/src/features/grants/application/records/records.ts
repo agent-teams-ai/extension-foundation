@@ -39,7 +39,7 @@ export const parsedList = (env: Env, record: StoredRecord): Effect.Effect<GrantL
 export const readHeld = (env: Env, key: string): Effect.Effect<Held, StorageFailure> =>
   Effect.gen(function* () {
     const record = yield* call(env, () => env.storage.read("grants", key))
-    const list = record === undefined ? { grants: [], trusted: [] } : yield* parsedList(env, record)
+    const list = record === undefined ? { grants: [], trusted: [], added: [] } : yield* parsedList(env, record)
     return { record, list, session: env.session.get(key) ?? [] }
   })
 

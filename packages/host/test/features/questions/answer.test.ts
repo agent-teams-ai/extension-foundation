@@ -144,3 +144,27 @@ test("a failing or silent rights port refuses", async () => {
     }),
   )
 })
+
+test("consent to take part stays marked so", async () => {
+  await withQuestions(world(), ({ questions, grants }) =>
+    Effect.gen(function* () {
+      yield* questions.ask(asked({ takesPart: true }))
+      const shown = yield* open(questions)
+      yield* questions.answer("team", { id: shown.id, revision: shown.revision, answer: "always", by: alice })
+      assert.deepEqual((yield* grants.of(key)).grants.map((grant) => grant.takesPart), [true])
+    }),
+  )
+})
+
+test("once is refused for a question of managers: its grants would be for everyone", async () => {
+  await withQuestions(world(), ({ questions, grants }) =>
+    Effect.gen(function* () {
+      yield* questions.ask(asked({ for: "managers" }))
+      const shown = yield* open(questions)
+      const error = yield* Effect.flip(questions.answer("team", { id: shown.id, revision: shown.revision, answer: "once", by: boss }))
+      assert.equal(error._tag, "InvalidValue")
+      assert.deepEqual((yield* grants.of(key)).grants, [])
+      assert.equal((yield* questions.list("team")).items.length, 1)
+    }),
+  )
+})

@@ -39,11 +39,21 @@ export const readQuestion = (env: Env, key: string): Effect.Effect<Held | undefi
     (record) => (record === undefined ? Effect.succeed(void 0) : parsed(env, record)),
   )
 
+export const listRaw = (env: Env, ...parts: readonly string[]) =>
+  call(env, () => env.storage.list("questions", rangeOf(...parts)))
+
+/** A corrupt record is left out, so that it does not block the other questions of the area. */
 export const listQuestions = (env: Env, ...parts: readonly string[]) =>
-  Effect.flatMap(
-    call(env, () => env.storage.list("questions", rangeOf(...parts))),
-    (records) => Effect.forEach(records, (record) => parsed(env, record)),
-  )
+  Effect.flatMap(listRaw(env, ...parts), (records) =>
+    Effect.map(
+      Effect.forEach(records, (record) =>
+        parsed(env, record).pipe(
+          Effect.map((held) => [held]),
+          Effect.catchTag("StorageFailed", () =>
+            Effect.as(Effect.logWarning("corrupt question left out", { key: record.key }), [])),
+        )),
+      (held) => held.flat(),
+    ))
 
 /** `false` for a lost race. What is written must be what a later read accepts. */
 export const saveQuestion = (env: Env, key: string, question: StoredQuestion, expected: number | "absent") => {

@@ -1,5 +1,6 @@
 import { Effect, Option } from "effect"
 import type { Person, StoredQuestion } from "../../domain/merge.ts"
+import { audienceOf } from "../../domain/to-grants.ts"
 import type { Env } from "../records/records.ts"
 import { shown } from "../records/shown.ts"
 import type { Reply } from "../records/shown.ts"
@@ -21,7 +22,7 @@ const allowed = (env: Env, area: string, reply: Reply, question: StoredQuestion)
     if (others && !(yield* manages(env, reply.by, area))) {
       return yield* env.failures.value("answer", ["not allowed"])
     }
-    if (reply.everyone && reply.answer === "once") {
+    if (reply.answer === "once" && audienceOf(question, reply.everyone) === "everyone") {
       return yield* env.failures.value("answer", ["everyone cannot be once"])
     }
   })

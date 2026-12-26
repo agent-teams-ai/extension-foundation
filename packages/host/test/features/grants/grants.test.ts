@@ -113,3 +113,48 @@ test("a corrupt record fails and is never read as no grants", async () => {
     }),
   )
 })
+
+test("a repeated add gives back neither a used, a revoked nor a session grant", async () => {
+  const storage = memoryStorage()
+  const once = grant("q#7#0", { lasts: "once", input: "d1" })
+  const other = grant("q#8#0", { target: "app/other" })
+  const session = grant("q#9#0", { lasts: "session", target: "app/third" })
+  await withGrants(storage, (grants) =>
+    Effect.gen(function* () {
+      yield* grants.add(key, [once, other, session])
+      assert.equal(yield* grants.use(key, once.id, "root-1"), true)
+      yield* grants.add(key, [once])
+      assert.equal(yield* grants.use(key, once.id, "root-2"), false)
+      yield* grants.revoke(key, [other.id])
+      yield* grants.add(key, [once, other])
+      assert.deepEqual(ids(yield* grants.of(key)), [session.id])
+    }),
+  )
+  await withGrants(storage, (grants) =>
+    Effect.gen(function* () {
+      yield* grants.add(key, [session])
+      assert.deepEqual(ids(yield* grants.of(key)), [])
+    }),
+  )
+})
+
+test("add keeps the used grant of a running root", async () => {
+  await withGrants(memoryStorage(), (grants) =>
+    Effect.gen(function* () {
+      yield* grants.add(key, [grant("a", { lasts: "once", input: "d1" })])
+      assert.equal(yield* grants.use(key, "a", "root-1"), true)
+      yield* grants.add(key, [grant("b")])
+      assert.equal(yield* grants.use(key, "a", "root-1"), true)
+    }),
+  )
+})
+
+test("an answer about taking part does not replace one about calling", async () => {
+  await withGrants(memoryStorage(), (grants) =>
+    Effect.gen(function* () {
+      yield* grants.add(key, [grant("call", { answer: "no" })])
+      yield* grants.add(key, [grant("part", { takesPart: true })])
+      assert.deepEqual(ids(yield* grants.of(key)), ["call", "part"])
+    }),
+  )
+})

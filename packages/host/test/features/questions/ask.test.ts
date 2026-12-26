@@ -126,3 +126,18 @@ test("the text of an input is nowhere in the storage", async () => {
   )
   assert.ok(!JSON.stringify(all).includes("secret text"))
 })
+
+test("a corrupt record blocks neither the area nor removeAll", async () => {
+  const neighbours = world()
+  const broken = "team/acme%2Fnotes/broken/"
+  await neighbours.memory.save({ kind: "questions", key: broken, value: { target: 1 }, expected: "absent" })
+  await withQuestions(neighbours, ({ questions }) =>
+    Effect.gen(function* () {
+      yield* questions.ask(asked())
+      assert.equal((yield* questions.list("team")).items.length, 1)
+      yield* questions.moveObject("team", project("x"), project("y"))
+      yield* questions.removeAll(asked().key)
+    }),
+  )
+  assert.deepEqual(await neighbours.memory.list("questions", { from: "", to: "~" }), [])
+})
