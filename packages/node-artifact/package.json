@@ -1,6 +1,6 @@
 {
   "name": "@extension-foundation/node-artifact",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Digest-pinned OCI retrieval, direct-key Cosign verification and captured ESM and Wasm evaluation for trusted Node Hosts.",
   "license": "Apache-2.0",
   "repository": {
