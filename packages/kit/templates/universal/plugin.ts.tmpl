@@ -1,0 +1,10 @@
+import { commands, definePlugin } from "@extension-foundation/core"
+import { countUp } from "./logic/contract.ts"
+__VIEW_IMPORTS__
+export default definePlugin({
+  id: "__ID__",
+  contributes: [
+    countUp.handle("main", { run: () => import("./logic/count-up.ts") }),
+    commands.add("count-command", { title: "Count up", run: countUp }),
+__VIEW__  ],
+})

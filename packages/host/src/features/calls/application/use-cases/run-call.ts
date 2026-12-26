@@ -93,7 +93,9 @@ function runLong<Failure>(
   return Effect.gen(function* () {
     const deadline = yield* dependencies.deadline.after(LONG_DEADLINE_MS)
     const run = dependencies.actions.run({ ...request, cause: { ...request.cause, deadline } })
-    const fiber = yield* Effect.forkIn(checked(dependencies, run, schema), dependencies.scope)
+    // The run takes hold of its root before the caller can leave.
+    const work = checked(dependencies, run, schema)
+    const fiber = yield* Effect.forkIn(work, dependencies.scope, { startImmediately: true })
     const exit = yield* dependencies.deadline.within(
       Fiber.await(fiber),
       request.cause.deadline,

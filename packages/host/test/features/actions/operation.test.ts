@@ -235,7 +235,8 @@ test("a participant without a grant is skipped, a denied handler refuses the cal
   assert.deepEqual((await value(state, [app(), plugin("c", "check")])).output, { title: "saved:a" })
   assert.deepEqual(codes(state), ["participant-denied"])
   state.decide = ({ caller }) => (caller?.contribution === "acme/app/h" ? "denied" : "allowed")
-  assert.equal((await value(state, [app()])).code, "denied")
+  const refused = await value(state, [app()])
+  assert.deepEqual([refused.code, refused.retry], ["denied", "never"])
 })
 
 test("an operation nobody answers is described and refused; an unknown one is neither", async () => {

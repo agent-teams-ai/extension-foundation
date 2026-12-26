@@ -51,7 +51,7 @@ test("Notes inputs select only the notes profile, while core and unknown inputs 
   const all = (selection: Selections) => [...flags(selection), selection.notes.selected];
   const select = (path: string) => selectProfiles([...initial, leaf(path)], [...initial, leaf(path, "2".repeat(40))]);
   for (const path of ["fixtures/notes/src/main.ts", "fixtures/notes-contract/src/index.ts",
-    "fixtures/plugins/build.ts", "packages/host/src/index.ts", "packages/kit/package.json"]) {
+    "fixtures/plugins/acme-projects/plugin.ts", "packages/host/src/index.ts", "packages/kit/package.json"]) {
     assert.deepEqual(all(select(path)), [false, false, false, true], path);
   }
   for (const path of ["packages/core/src/index.ts", "packages/unknown/x.ts", "fixtures/notes-other/x.ts",

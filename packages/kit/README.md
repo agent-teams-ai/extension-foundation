@@ -7,3 +7,10 @@ The author kit of [ADR-0024](../../docs/decisions/0024-shared-plugin-host-and-si
 `generateContract` writes the contract package `<plugin name>-contract` of a manifest: `index.js`, `index.d.ts`,
 `package.json` and `contract.json` with the fingerprint of what others rely on. The same manifest gives the same
 bytes. The exports carry the names the author gave them, which the manifest keeps as `exportName`.
+
+The command `extension-kit` creates a plugin (`create`), checks it (`check`) and packs it (`pack`). The library
+functions behind it are `createPlugin`, `checkPlugin` and `packPlugin`.
+
+`buildViews` writes the files of one view: `web.js` with its own React, `shared.js` for an application that has React,
+and one style file. Names of animations, fonts and `*.module.css` classes get a prefix of the plugin. A name that the
+author writes as a string in JSX (`style={{ animationName: "spin" }}`) is not renamed.

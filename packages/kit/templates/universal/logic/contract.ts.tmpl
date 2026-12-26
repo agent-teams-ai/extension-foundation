@@ -1,0 +1,4 @@
+import { defineOperation } from "@extension-foundation/core"
+import { Type } from "typebox"
+
+export const countUp = defineOperation("__ID__/count-up", { input: Type.Object({}), output: Type.Integer(), object: "none" })
