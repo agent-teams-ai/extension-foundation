@@ -58,6 +58,7 @@ catalog:
   "@mikro-orm/sqlite": 7.2.14
   "@types/better-sqlite3": 9.6.0
   typebox: 1.4.12
+  tar: 8.2.1
 
 overrides:
   "@microsoft/api-extractor@7.58.12>minimatch": "11.0.10"

@@ -130,7 +130,8 @@ async function consumer(directory: string, archive: string, fixture: string, own
     ...["index", "definitions", "describe-plugin", "problems", "requires", "schemas"].map(name => `features/describe/${name}`),
     "ui", "ui-react",
     ...["index", "components", "properties", "unfold", "view-host"].map(name => `features/ui/${name}`),
-    ...["index", "components", "hooks"].map(name => `features/ui-react/${name}`)]
+    ...["index", "components", "hooks"].map(name => `features/ui-react/${name}`),
+    ...["index", "digest", "format"].map(name => `features/package/${name}`)]
     .flatMap(name => [`${name}.js`, `${name}.d.ts`, `${name}.d.ts.map`]).sort());
   await assert.rejects(runFile(process.execPath, ["--input-type=module", "-e",
     'await import("@extension-foundation/core/dist/features/contributions/match-contributions.js");'], {

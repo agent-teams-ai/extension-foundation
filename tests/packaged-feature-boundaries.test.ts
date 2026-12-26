@@ -13,7 +13,7 @@ const sourcePolicyPath = "architecture/foundation/source-dependencies.yaml";
 const cli = fileURLToPath(new URL("./cli.js", import.meta.resolve("@agent-teams/engineering-foundation")));
 const execute = promisify(execFile);
 const packagePaths = ["packages/core", "packages/node-artifact", "packages/catalog", "packages/node-catalog",
-  "packages/artifact-planner", "packages/host"];
+  "packages/artifact-planner", "packages/host", "packages/kit"];
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 function object(value: unknown): Record<string, unknown> {

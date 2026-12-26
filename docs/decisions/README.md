@@ -41,6 +41,7 @@ None.
 - [ADR-0027: Release platform packages from checked archives](0027-release-platform-packages-from-checked-archives.md)
 - [ADR-0028: Qualify the plugin platform on fixtures before applications](0028-qualify-the-plugin-platform-on-fixtures-before-applications.md)
 - [ADR-0029: Separate plugin logic from views](0029-separate-plugin-logic-from-views.md)
+- [ADR-0030: Author kit package](0030-author-kit-package.md)
 
 ## Superseded decisions
 
