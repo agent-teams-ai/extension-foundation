@@ -37,17 +37,21 @@ export function createInstallation(
   const { key, version, digest, source, enabled, runsAs } = installation
   const record = { key, version, digest, source, enabled, runsAs }
   return Effect.gen(function* () {
+    // Each input is read once. The copy that was checked is what gets written, and the keys come from it too.
     // What could not be read back is not written: it would leave a plugin that cannot be removed.
     const value = jsonCopy(record)
-    if (parseInstallation(value) === undefined || parseManifest(jsonCopy(manifest)) === undefined) {
-      return yield* records.failures.storage(new Error(`invalid installation of ${key.plugin}`))
+    const checked = parseInstallation(value)
+    const kept = parseManifest(jsonCopy(manifest))
+    if (checked === undefined || kept === undefined) {
+      return yield* records.failures.storage(new Error("invalid installation"))
     }
+    const { area, plugin } = checked.key
     // Both keys are made before the first write: a part that cannot be a key must not leave a manifest behind.
     const at = yield* Effect.try({
-      try: () => recordKey(key.area, key.plugin),
+      try: () => recordKey(area, plugin),
       catch: records.failures.storage,
     })
-    yield* keepManifest(records, { area: key.area, digest }, manifest)
+    yield* keepManifest(records, { area, digest: checked.digest }, kept)
     const written = yield* saveRecord(records, {
       kind: "installation",
       key: at,
@@ -55,8 +59,8 @@ export function createInstallation(
       expected: "absent",
     })
     if (!written.saved) {
-      return yield* records.failures.revision(key.plugin)
+      return yield* records.failures.revision(plugin)
     }
-    return { ...record, revision: written.revision }
+    return { ...checked, revision: written.revision }
   })
 }

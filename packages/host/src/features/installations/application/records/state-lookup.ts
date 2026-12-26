@@ -1,6 +1,6 @@
 import type { Json, Manifest, ManifestState } from "@extension-foundation/core"
 import { Effect } from "effect"
-import { jsonCopy } from "../../domain/json.ts"
+import { jsonCopy, parseJson } from "../../domain/json.ts"
 import { recordKey, stateRecordKey } from "../../domain/record-key.ts"
 import { parseInstallation, parseManifest, parseState } from "../../domain/records.ts"
 import { stateAddress } from "../../domain/state-address.ts"
@@ -65,7 +65,10 @@ export const findState = (states: States, ref: StateRef): Effect.Effect<StateTar
     if ("problems" in address) {
       return yield* states.records.failures.value(ref.state, address.problems)
     }
-    return { ref, declared, key: stateRecordKey(ref.key, ref.state, address) }
+    // Later steps work from the copy of the item key that was checked, never from the caller's object again.
+    const { itemKey: _read, ...rest } = ref
+    const pinned = address.item === "" ? rest : { ...rest, itemKey: parseJson(address.item) }
+    return { ref: pinned, declared, key: stateRecordKey(ref.key, ref.state, address) }
   })
 
 export const initialValue = (initial: Json): StateValue =>
