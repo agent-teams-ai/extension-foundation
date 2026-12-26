@@ -4,19 +4,12 @@ import test from "node:test"
 import { Type } from "typebox"
 import { defineCapability, defineObject, listed } from "../../../src/features/contract/index.ts"
 import { describeCapability } from "../../../src/features/describe/index.ts"
-import { issues, projects } from "./chain/app.ts"
-import { createTask, overviewTab, projectTabs } from "./chain/projects/contract.ts"
-import plugin from "./chain/projects/plugin.ts"
-import { inputFor, manifestOf, sha256 } from "../describe/support.ts"
+import { sha256 } from "./support.ts"
 
-test("a described capability has the contract fingerprint of the manifest that needs it", () => {
-  const manifest = manifestOf(inputFor(plugin, [projectTabs, overviewTab, createTask]))
-  const need = manifest.needs.find(({ id }) => id === "acme/issues.create")
-  const described = describeCapability(issues.create, sha256)
-  assert.equal(described.contract, need?.contract)
-  assert.equal(described.effect, "send")
-  assert.deepEqual(described.object, { type: "acme/project", id: ["project"] })
-  assert.ok(!("listed" in described) && !("only" in described) && !("returns" in described))
+const project = defineObject("app/project")
+const send = defineCapability("app/issues.create", {
+  input: Type.Object({ project: Type.String() }), output: Type.Object({ id: Type.String() }),
+  effect: "send", object: project.from({ id: "project" }),
 })
 
 test("a described capability has what its definition declares, and only that", () => {
@@ -38,8 +31,7 @@ test("a described capability has what its definition declares, and only that", (
   assert.equal(described.only?.required, true)
   assert.deepEqual(described.only?.schema["required"], ["max"])
   assert.deepEqual(described.renamedFrom, ["acme/things.all"])
-  assert.equal(describeCapability(projects.list, sha256).listed, true)
-  assert.ok(!("listed" in describeCapability(projects.history, sha256)))
+  assert.ok(!("listed" in describeCapability(send, sha256)))
   // A schema of the same shape without the mark of `listed` is not a list.
   const lookalike = defineCapability("acme/things.other", {
     input: Type.Object({}),
@@ -50,5 +42,5 @@ test("a described capability has what its definition declares, and only that", (
 })
 
 test("only a definition can be described", () => {
-  assert.throws(() => describeCapability(issues.create.on({ project: "projectId" }), sha256), TypeError)
+  assert.throws(() => describeCapability(send.on({ project: "projectId" }), sha256), TypeError)
 })

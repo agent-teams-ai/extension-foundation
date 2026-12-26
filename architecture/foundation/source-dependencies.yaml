@@ -1140,8 +1140,6 @@ boundaries:
       - packages/host/src/features/plugin-instance/composition/plugin-instance.group.ts
     allow:
       boundaries:
-        - package.extension.host.feature.access
-        - package.extension.host.feature.guarded-states
         - package.extension.host.feature.installations
         - package.extension.core
       packages:
@@ -1284,7 +1282,6 @@ boundaries:
       - packages/host/src/features/guarded-states/composition/guarded-states.contracts.ts
     allow:
       boundaries:
-        - package.extension.host.feature.access
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
         - package.extension.core
@@ -1323,7 +1320,6 @@ boundaries:
       - packages/host/src/features/questions/composition/questions.contracts.ts
     allow:
       boundaries:
-        - package.extension.host.feature.access
         - package.extension.host.feature.grants
         - package.extension.host.feature.installations
         - package.extension.core
@@ -1343,7 +1339,6 @@ boundaries:
       - packages/host/src/features/history/composition/history.contracts.ts
     allow:
       boundaries:
-        - package.extension.host.feature.access
         - package.extension.host.feature.installations
         - package.extension.core
       packages:

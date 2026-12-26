@@ -1,8 +1,6 @@
 import type { DescribedCapability, Json } from "@extension-foundation/core"
-import type { Subject } from "../../installations/contracts/subject.ts"
+import type { Caller, Subject } from "../../installations/contracts/subject.ts"
 
-// Declared here and not in `access.ts`: the types of the application must not reach Effect.
-export interface Caller { readonly plugin: string; readonly version: string; readonly contribution: string }
 /** No `importance`: important. `parts`: a group. */
 export interface CapabilityInfo extends DescribedCapability { readonly importance?: "ordinary" | "important"; readonly parts?: readonly string[] }
 export interface CapabilityOrigin {

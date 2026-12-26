@@ -1,9 +1,8 @@
 import type { EffectKind, Json } from "@extension-foundation/core"
 import type { Effect } from "effect"
-import type { Caller } from "../../access/contracts/capabilities.ts"
 import type { StorageFailed } from "../../installations/contracts/errors.ts"
 import type { ObjectId } from "../../installations/contracts/object.ts"
-import type { Subject } from "../../installations/contracts/subject.ts"
+import type { Caller, Subject } from "../../installations/contracts/subject.ts"
 
 export interface HistoryObject { readonly type: string; readonly id: readonly string[]; readonly revision?: string }
 export type HistoryLine =

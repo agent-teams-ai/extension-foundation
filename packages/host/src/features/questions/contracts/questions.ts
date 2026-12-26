@@ -1,11 +1,10 @@
 import type { EffectKind, Json } from "@extension-foundation/core"
 import type { Effect } from "effect"
-import type { Caller } from "../../access/contracts/capabilities.ts"
 import type { Grants } from "../../grants/contracts/grants.ts"
 import type { InvalidValue, StorageFailed } from "../../installations/contracts/errors.ts"
 import type { PluginKey } from "../../installations/contracts/installations.ts"
 import type { ObjectId } from "../../installations/contracts/object.ts"
-import type { Subject } from "../../installations/contracts/subject.ts"
+import type { Caller, Subject } from "../../installations/contracts/subject.ts"
 import type { QuestionGone } from "./errors.ts"
 
 export interface QuestionItem { readonly object: ObjectId | "every"; readonly input: string }

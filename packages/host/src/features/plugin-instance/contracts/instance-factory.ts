@@ -1,11 +1,9 @@
 import type { Json, Manifest } from "@extension-foundation/core"
 import type { Effect, Scope } from "effect"
-import type { Caller } from "../../access/contracts/capabilities.ts"
-import type { GuardedStates } from "../../guarded-states/contracts/guarded-states.ts"
 import type { Installation } from "../../installations/contracts/installations.ts"
 import type { ObjectId } from "../../installations/contracts/object.ts"
 import type { PluginStates } from "../../installations/contracts/plugin-states.ts"
-import type { Subject } from "../../installations/contracts/subject.ts"
+import type { Caller, Subject } from "../../installations/contracts/subject.ts"
 import type { CallFailed, StartFailed } from "./errors.ts"
 
 export interface Cause { readonly activity: string; readonly root: string; readonly depth: number; readonly deadline: number; readonly subject: Subject; readonly open?: readonly ObjectId[] }  // deadline: ms of the Effect Clock; open: objects open on the screen, only from the entry point
@@ -14,7 +12,8 @@ export interface PluginPorts {
   /** The area comes from the closure that builds the ports. */
   readonly call: (caller: Caller, target: string, input: Json, cause: Cause) => Effect.Effect<Json, CallFailed>
   readonly states: PluginStates
-  readonly readForeign: GuardedStates["readForeign"]
+  /** A state of another plugin, read as the contribution: `GuardedStates.readForeign`. */
+  readonly readForeign: (caller: Caller, state: string, itemKey: Json | undefined, cause: Cause) => Effect.Effect<Json, CallFailed>
 }
 export interface PluginInstance { readonly invoke: (contribution: string, invocation: Invocation, cause: Cause, signal: AbortSignal) => Promise<unknown> }  // rejects with CallFailed
 export interface InstanceFactory { readonly create: (value: Installation, manifest: Manifest, ports: PluginPorts) => Effect.Effect<PluginInstance, StartFailed, Scope.Scope> }

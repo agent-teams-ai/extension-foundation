@@ -2,9 +2,9 @@ import type { EffectKind, Json, ManifestAction, NeedUse } from "@extension-found
 import type { Effect } from "effect"
 import type { ObjectId } from "../../installations/contracts/object.ts"
 import type { Cause } from "../../plugin-instance/contracts/instance-factory.ts"
-import type { Caller } from "./capabilities.ts"
+import type { Caller } from "../../installations/contracts/subject.ts"
 
-export type { Caller } from "./capabilities.ts"
+export type { Caller } from "../../installations/contracts/subject.ts"
 
 export interface AccessRequest {
   readonly area: string; readonly target: string; readonly input: Json; readonly cause: Cause
