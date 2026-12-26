@@ -135,11 +135,11 @@ const addAll = (into: Set<string>, from: ReadonlySet<string>): boolean => {
 export function joinedSources(sources: Sources): ReadonlyMap<string, Joined> {
   const world = worldOf(sources)
   const joined = new Map(sources.manifests.map((manifest) => [manifest.id, gather(world, manifest)]))
-  const linked = (kind: "calls" | "wraps") => [...joined.values()].flatMap((own) =>
-    [...own[kind].values()].flatMap((plugins) => [...plugins].map((plugin) => [own, joined.get(plugin)] as const)))
+  const linked = (targets: (own: Joined) => Joined["calls"]) => [...joined.values()].flatMap((own) =>
+    [...targets(own).values()].flatMap((plugins) => [...plugins].map((plugin) => [own, joined.get(plugin)] as const)))
   // A caller gets the answer back; a wrapper only puts into the input, so it takes over no reads.
-  const calls = linked("calls")
-  const links = [...calls, ...linked("wraps")]
+  const calls = linked((own) => own.calls)
+  const links = [...calls, ...linked((own) => own.wraps)]
   let grown = true
   while (grown) {
     grown = false
