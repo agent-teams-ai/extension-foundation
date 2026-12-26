@@ -14,4 +14,9 @@ export const callsBindings = [
     slot: "capabilities",
     provider: "extension-foundation/host/capabilities/memory",
   },
+  {
+    module: "extension-foundation/host/calls/default",
+    slot: "history",
+    provider: "extension-foundation/host/history/memory",
+  },
 ]

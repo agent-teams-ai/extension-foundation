@@ -1,34 +1,23 @@
 import { attempt } from "@extension-foundation/core"
 import type { Json, JsonSchema } from "@extension-foundation/core"
 import { Effect, Exit, Fiber } from "effect"
-import type { Scope } from "effect"
 import { admit, applicationRefusal, checkOutput, LONG_DEADLINE_MS, refusals } from "../../domain/call-order.ts"
 import type { Refusal, Target } from "../../domain/call-order.ts"
-import type { AccessPort, Request } from "../ports/access.ts"
-import type { ActionsPort } from "../ports/actions.ts"
-import type { CapabilitiesPort } from "../ports/capabilities.ts"
-
-export interface Deadline {
-  readonly passed: (at: number) => Effect.Effect<boolean>
-  readonly after: (milliseconds: number) => Effect.Effect<number>
-  /** Interrupts `work` at `at` and fails with `late` instead. */
-  readonly within: <A, E, L>(work: Effect.Effect<A, E>, at: number, late: () => L) => Effect.Effect<A, E | L>
-}
-
-export interface CallDependencies<Failure> {
-  readonly actions: ActionsPort<Failure>
-  readonly access: AccessPort
-  readonly capabilities: CapabilitiesPort
-  readonly deadline: Deadline
-  readonly refused: (refusal: Refusal) => Failure
-  /** Long work lives here, not in the fiber of its caller. */
-  readonly scope: Scope.Scope
-}
+import type { Allowed, Request } from "../ports/access.ts"
+import type { CallDependencies, CallFailureShape } from "../ports/call.ts"
+import { filterList } from "./filter-list.ts"
+import { recordCall } from "./record-call.ts"
 
 function findTarget<Failure>(dependencies: CallDependencies<Failure>, request: Request): Target | undefined {
   const capability = dependencies.capabilities.list().find((entry) => entry.id === request.target)
   if (capability !== undefined) {
-    return { kind: "capability", input: capability.input, output: capability.output, long: false }
+    const { input, output, effect, object, returns, listed } = capability
+    return {
+      kind: "capability", input, output, effect, long: false,
+      ...(object === undefined ? {} : { object }),
+      ...(returns === undefined ? {} : { returns }),
+      ...(listed === undefined ? {} : { listed }),
+    }
   }
   const operation = dependencies.actions.describe(request.area, request.target)
   return operation === undefined ? undefined : { kind: "operation", ...operation }
@@ -88,14 +77,12 @@ function decide<Failure>(dependencies: CallDependencies<Failure>, request: Reque
 function runLong<Failure>(
   dependencies: CallDependencies<Failure>,
   request: Request,
-  schema: JsonSchema,
+  work: (request: Request) => Effect.Effect<Json, Failure>,
 ): Effect.Effect<Json, Failure> {
   return Effect.gen(function* () {
     const deadline = yield* dependencies.deadline.after(LONG_DEADLINE_MS)
-    const run = dependencies.actions.run({ ...request, cause: { ...request.cause, deadline } })
-    // The run takes hold of its root before the caller can leave.
-    const work = checked(dependencies, run, schema)
-    const fiber = yield* Effect.forkIn(work, dependencies.scope, { startImmediately: true })
+    const whole = work({ ...request, cause: { ...request.cause, deadline } })
+    const fiber = yield* Effect.forkIn(whole, dependencies.scope, { startImmediately: true })
     const exit = yield* dependencies.deadline.within(
       Fiber.await(fiber),
       request.cause.deadline,
@@ -108,7 +95,47 @@ function runLong<Failure>(
   })
 }
 
-export function runCall<Failure>(
+// Steps 6b to 7a; a start of the history may have used up the time that was left.
+function perform<Failure extends CallFailureShape>(
+  dependencies: CallDependencies<Failure>,
+  request: Request,
+  target: Target,
+  decision: Allowed,
+): Effect.Effect<Json, Failure> {
+  // Suspended: nothing of the target starts before the history has its "started".
+  const run = Effect.suspend(() =>
+    target.kind === "capability"
+      ? runCapability(dependencies, request, decision.limits)
+      : dependencies.actions.run(request))
+  return Effect.flatMap(dependencies.deadline.passed(request.cause.deadline), (late) =>
+    late
+      ? Effect.fail(dependencies.refused(refusals.timeout))
+      : checked(dependencies, run, target.output).pipe(
+        Effect.flatMap(filterList(dependencies, request, target, decision.objects)),
+      ))
+}
+
+// Steps 6a and 8 around the work of a target that may change, send or run.
+function execute<Failure extends CallFailureShape>(
+  dependencies: CallDependencies<Failure>,
+  accepted: Request,
+  target: Target,
+  decision: Allowed,
+): Effect.Effect<Json, Failure> {
+  const changes = target.effect !== "read"
+  const { cause } = accepted
+  // A nested change is an activity of its own, so the application can tell two of them apart.
+  const nested = changes && cause.depth > 0
+  const request = nested ? { ...accepted, cause: { ...cause, activity: dependencies.newActivity() } } : accepted
+  const work = (running: Request) => {
+    const performed = perform(dependencies, running, target, decision)
+    const recorded = { request: running, target, ...(nested ? { outer: cause.activity } : {}) }
+    return changes ? recordCall(dependencies, recorded, performed) : performed
+  }
+  return target.long ? runLong(dependencies, request, work) : work(request)
+}
+
+export function runCall<Failure extends CallFailureShape>(
   dependencies: CallDependencies<Failure>,
   request: Request,
 ): Effect.Effect<Json, Failure> {
@@ -127,11 +154,6 @@ export function runCall<Failure>(
     if (yield* dependencies.deadline.passed(accepted.cause.deadline)) {
       return yield* refuse(refusals.timeout)
     }
-    if (target.kind === "capability") {
-      return yield* checked(dependencies, runCapability(dependencies, accepted, decision.limits), target.output)
-    }
-    return yield* target.long
-      ? runLong(dependencies, accepted, target.output)
-      : checked(dependencies, dependencies.actions.run(accepted), target.output)
+    return yield* execute(dependencies, accepted, target, decision)
   })
 }

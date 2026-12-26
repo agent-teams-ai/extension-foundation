@@ -30,8 +30,11 @@ import { relationGraphDeclaration } from "../../src/features/relation-graph/comp
 import { relationGraphModule } from "../../src/features/relation-graph/composition/relation-graph.module.ts"
 import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
 import { runningModule } from "../../src/features/running/composition/running.module.ts"
-import { standInHistoryDeclaration, standInRightsDeclaration } from "../../src/features/running/composition/temporary-stand-ins.declaration.ts"
-import { standInHistoryModule, standInRightsModule } from "../../src/features/running/composition/temporary-stand-ins.module.ts"
+import { historyDeclaration } from "../../src/features/history/composition/history.declaration.ts"
+import { historyModule } from "../../src/features/history/composition/history.module.ts"
+import type { HistoryPorts } from "../../src/features/history/composition/history.contracts.ts"
+import { standInPluginHistoryDeclaration, standInRightsDeclaration } from "../../src/features/running/composition/temporary-stand-ins.declaration.ts"
+import { standInPluginHistoryModule, standInRightsModule } from "../../src/features/running/composition/temporary-stand-ins.module.ts"
 import type { AccessPorts } from "../../src/features/access/composition/access.contracts.ts"
 import type { ActionsPorts } from "../../src/features/actions/composition/actions.contracts.ts"
 import type { CallsPorts } from "../../src/features/calls/composition/calls.contracts.ts"
@@ -52,7 +55,7 @@ const declarations = [
   installationsDeclaration, pluginStatesDeclaration, instanceFactoryDeclaration, packagesDeclaration,
   relationGraphDeclaration, runningDeclaration, storageInputDeclaration, filesInputDeclaration,
   capabilitiesInputDeclaration, eventsInputDeclaration, sourcesInputDeclaration,
-  standInHistoryDeclaration, standInRightsDeclaration,
+  historyDeclaration, standInPluginHistoryDeclaration, standInRightsDeclaration,
 ]
 
 const inputs = {
@@ -95,6 +98,9 @@ test("commands is released before calls, actions and running, in that order", as
   used("commands", "running")
   used("calls", "actions")
   used("actions", "running")
+  used("calls", "history")
+  used("running", "history")
+  used("history", "installations")
 })
 
 // Every module in turn fails or is interrupted while it is built: what was acquired is released.
@@ -119,8 +125,11 @@ const chosenModules = (index: number, construction: Effect.Effect<never>) =>
     index === 7 ? implement<PackagesPorts>()(packagesDeclaration, () => construction) : packagesModule,
     index === 8 ? implement<RelationGraphPorts>()(relationGraphDeclaration, () => construction) : relationGraphModule,
     index === 9 ? implement<RunningPorts>()(runningDeclaration, () => construction) : runningModule,
-    index === 11 ? implement<RunningPorts>()(standInHistoryDeclaration, () => construction) : standInHistoryModule,
+    index === 11
+      ? implement<RunningPorts>()(standInPluginHistoryDeclaration, () => construction)
+      : standInPluginHistoryModule,
     index === 12 ? implement<RunningPorts>()(standInRightsDeclaration, () => construction) : standInRightsModule,
+    index === 13 ? implement<HistoryPorts>()(historyDeclaration, () => construction) : historyModule,
   ] as const
 
 async function buildWith(index: number, construction: Effect.Effect<never>) {
@@ -135,11 +144,11 @@ async function buildWith(index: number, construction: Effect.Effect<never>) {
         }),
         () => Effect.sync(() => void (counts.released += 1)),
       ))
-  const [actions, calls, commands, diagnostics, installations, states, factory, packages, graph, running, history, rights] =
+  const [actions, calls, commands, diagnostics, installations, states, factory, packages, graph, running, pluginHistory, rights, history] =
     chosenModules(index, construction)
   const result = await effectFor<HostPorts>().prepare({
     profileId: "test/host",
-    modules: [actions, calls, commands, diagnostics, installations, states, factory, packages, graph, running, history, rights, access],
+    modules: [actions, calls, commands, diagnostics, installations, states, factory, packages, graph, running, pluginHistory, rights, history, access],
     roots: { commands },
     inputs: {
       storage: input<HostPorts>()(storageInputDeclaration),
@@ -159,7 +168,7 @@ async function buildWith(index: number, construction: Effect.Effect<never>) {
 }
 
 test("a construction that fails or is interrupted leaves nothing open", async () => {
-  for (let index = 0; index <= 12; index += 1) {
+  for (let index = 0; index <= 13; index += 1) {
     for (const [construction, isInterrupt] of [[dead, false], [interrupted, true]] as const) {
       const { exit, counts } = await buildWith(index, construction)
       assert.ok(Exit.isFailure(exit))

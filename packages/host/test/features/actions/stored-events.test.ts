@@ -267,6 +267,21 @@ test("a listener is not called while history cannot store its start, and a try i
   assert.deepEqual(events(state), [])
 })
 
+test("a delivery that the closing Host interrupts is finished as cancelled", async () => {
+  const state = eventsWorld(event)
+  state.handlers.set("x/a/on0", () => Effect.never)
+  await withActions(state, (actions) =>
+    Effect.gen(function* () {
+      yield* listen(actions, "a")
+      yield* publish(actions, "1")
+      yield* settle(state)
+    }),
+  )
+  assert.deepEqual(state.history.map((line) => line.replace(/^start .*/, "start")), ["start", "finish cancelled"])
+  // The delivery was not lost: it is repeated after the restart.
+  assert.equal(events(state).length, 1)
+})
+
 test("a corrupt record is reported, stays and does not disturb the others", async () => {
   const state = eventsWorld(event)
   state.handlers.set("x/a/on0", () => Effect.never)

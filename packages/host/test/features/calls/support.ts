@@ -1,21 +1,24 @@
-import type { Json, JsonSchema } from "@extension-foundation/core"
+import type { EffectKind, Json, JsonSchema } from "@extension-foundation/core"
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect } from "effect"
 import { TestClock } from "effect/testing"
-import type { Access, AccessRequest, CapabilityOrigin, Decision } from "../../../src/features/access/index.ts"
+import type { Access, AccessRequest, CapabilityInfo, CapabilityOrigin, Decision } from "../../../src/features/access/index.ts"
 import type { Actions } from "../../../src/features/actions/index.ts"
 import {
   AccessContract,
   ActionsContract,
   CallsContract,
   CapabilitiesContract,
+  HistoryContract,
 } from "../../../src/features/calls/composition/calls.contracts.ts"
 import type { CallsPorts } from "../../../src/features/calls/composition/calls.contracts.ts"
 import { callsGroup } from "../../../src/features/calls/composition/calls.group.ts"
 import type { Calls } from "../../../src/features/calls/index.ts"
 import { CallFailed } from "../../../src/features/plugin-instance/index.ts"
+import type { History, Started } from "../../../src/features/history/index.ts"
+import type { ObjectId } from "../../../src/features/installations/index.ts"
 
 export const operation = "acme/notes/add"
 export const capability = "acme/projects.read"
@@ -30,6 +33,13 @@ export interface Script {
   readonly limits?: readonly Json[]
   readonly run?: (request: AccessRequest) => Effect.Effect<Json, CallFailed>
   readonly answer?: (input: Json, signal: AbortSignal) => Promise<Json>
+  /** The effect of the operation; `change` when absent. */
+  readonly effect?: EffectKind
+  /** Capabilities beside the reading one. */
+  readonly offered?: readonly CapabilityInfo[]
+  /** What an allowing decision says about objects. */
+  readonly objects?: "every" | readonly ObjectId[]
+  readonly visible?: (rows: readonly ObjectId[]) => readonly boolean[]
 }
 
 export const neighbours = (script: Script = {}) => {
@@ -39,6 +49,13 @@ export const neighbours = (script: Script = {}) => {
     ran: [] as AccessRequest[],
     answered: [] as Json[],
     origins: [] as CapabilityOrigin[],
+    started: [] as Started[],
+  }
+  const history: History = {
+    start: (line) => Effect.sync(() => void seen.started.push(line)),
+    finish: () => Effect.succeed({ done: [] }),
+    decided: () => Effect.void,
+    activities: () => Effect.succeed([]),
   }
   const actions: Actions = {
     refresh: () => Effect.die("unused"),
@@ -46,7 +63,7 @@ export const neighbours = (script: Script = {}) => {
     emit: () => Effect.die("unused"),
     describe: (_area, target) => {
       seen.described += 1
-      return target === operation ? { input, output: script.output ?? output, long: script.long ?? false, effect: "change" } : undefined
+      return target === operation ? { input, output: script.output ?? output, long: script.long ?? false, effect: script.effect ?? "change" } : undefined
     },
     run: (request) => {
       seen.ran.push(request)
@@ -55,26 +72,27 @@ export const neighbours = (script: Script = {}) => {
   }
   const decisionOf = (answer: "allowed" | "denied" | "after-grant"): Decision =>
     answer === "allowed"
-      ? { allowed: true, limits: script.limits ?? [], objects: "every" }
+      ? { allowed: true, limits: script.limits ?? [], objects: script.objects ?? "every" }
       : { allowed: false, retry: answer === "after-grant" ? "after-grant" : "never", reason: "fake" }
   const access: Access = {
     decide: (request) => {
       seen.decided.push(request)
       return Effect.map(script.decide?.(request) ?? Effect.succeed("allowed" as const), decisionOf)
     },
-    visible: (_request, rows) => Effect.succeed(rows.map(() => true)),
+    visible: (_request, rows) => Effect.succeed(script.visible?.(rows) ?? rows.map(() => true)),
     refresh: () => Effect.void,
     setFlows: () => Effect.void,
   }
   const capabilities = {
-    list: () => [{ id: capability, effect: "read" as const, input, output, contract: "c1" }],
+    list: (): readonly CapabilityInfo[] =>
+      [{ id: capability, effect: "read", input, output, contract: "c1" }, ...(script.offered ?? [])],
     run: (_id: string, value: Json, origin: CapabilityOrigin) => {
       seen.answered.push(value)
       seen.origins.push(origin)
       return script.answer?.(value, origin.signal) ?? Promise.resolve(1)
     },
   }
-  return { actions, access, capabilities, seen }
+  return { actions, access, capabilities, history, seen }
 }
 
 const owner = { authority: "extension-foundation", path: ["host"] }
@@ -90,6 +108,10 @@ export const capabilitiesDeclaration = declareModule({
   moduleId: "extension-foundation/host/capabilities", implementationId: "extension-foundation/host/capabilities/memory",
   owner, provides: [CapabilitiesContract.provide()], slots: [],
 })
+export const historyDeclaration = declareModule({
+  moduleId: "extension-foundation/host/history", implementationId: "extension-foundation/host/history/memory",
+  owner, provides: [HistoryContract.provide()], slots: [],
+})
 const rootDeclaration = declareModule({
   moduleId: "extension-foundation/host/test-root", implementationId: "extension-foundation/host/test-root/default",
   owner, provides: [], slots: [CallsContract.slot("calls", required())],
@@ -104,11 +126,13 @@ export const prepareFeature = (fakes: ReturnType<typeof neighbours>, access: Eff
     Effect.map(access, () => ({ instance: fakes.access, capabilities: { [AccessContract.id]: fakes.access } })))
   const host = implement<CallsPorts>()(capabilitiesDeclaration, () =>
     Effect.succeed({ instance: fakes.capabilities, capabilities: { [CapabilitiesContract.id]: fakes.capabilities } }))
+  const history = implement<CallsPorts>()(historyDeclaration, () =>
+    Effect.succeed({ instance: fakes.history, capabilities: { [HistoryContract.id]: fakes.history } }))
   const root = implement<CallsPorts>()(rootDeclaration, (dependencies) =>
     Effect.succeed({ instance: dependencies, capabilities: {} }))
   return effectFor<CallsPorts>().prepare({
     profileId: "extension-foundation/host/calls/test",
-    modules: [actions, decisions, host, group("extension-foundation/host/test", [callsGroup, root])],
+    modules: [actions, decisions, host, history, group("extension-foundation/host/test", [callsGroup, root])],
     roots: { feature: root },
   })
 }

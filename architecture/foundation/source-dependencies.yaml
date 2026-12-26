@@ -1081,6 +1081,7 @@ boundaries:
         - package.extension.host.feature.commands
         - package.extension.host.composition
         - package.extension.core
+        - package.extension.host.feature.history
       packages:
         - effect
         - "@extension-foundation/core"
@@ -1292,6 +1293,7 @@ boundaries:
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.installations
         - package.extension.core
+        - package.extension.host.feature.history
       packages:
         - "@get-modular/assembly"
         - "@get-modular/core"
@@ -1299,7 +1301,8 @@ boundaries:
         - "@extension-foundation/core"
         - effect
         - typebox
-      builtins: []
+      builtins:
+        - node:crypto
       runtimeReferences: []
   - id: package.extension.host.feature.rights
     dependencyMode: runtime
@@ -1405,15 +1408,24 @@ boundaries:
       - packages/host/src/features/history/index.ts
       - packages/host/src/features/history/contracts/history.ts
       - packages/host/src/features/history/composition/history.contracts.ts
+      - packages/host/src/features/history/composition/history.group.ts
+      - packages/host/src/features/history/composition/history.declaration.ts
+      - packages/host/src/features/history/composition/history.module.ts
+      - packages/host/src/features/history/testing/memory-history.ts
+      - packages/host/src/features/history/testing/history-checks.ts
     allow:
       boundaries:
         - package.extension.host.feature.installations
         - package.extension.core
+        - package.extension.host.feature.diagnostics
       packages:
         - "@get-modular/assembly"
         - "@extension-foundation/core"
         - effect
-      builtins: []
+        - "@get-modular/core"
+        - "@get-modular/effect"
+      builtins:
+        - node:crypto
       runtimeReferences: []
   - id: package.extension.host.feature.settings
     dependencyMode: runtime
@@ -1523,6 +1535,7 @@ boundaries:
         - package.extension.host.feature.relation-graph
         - package.extension.host.feature.packages
         - package.extension.host.feature.commands
+        - package.extension.host.feature.history
       packages:
         - "@get-modular/assembly"
         - "@get-modular/core"
@@ -1622,6 +1635,28 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
+  - id: package.extension.host.feature.history.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/history
+    entrypoints:
+      - packages/host/test/features/history/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.history
+        - package.extension.host.feature.installations
+        - package.extension.host.feature.diagnostics
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.feature.calls.test
     dependencyMode: development
     roots:
@@ -1635,6 +1670,8 @@ boundaries:
         - package.extension.host.feature.access
         - package.extension.host.feature.plugin-instance
         - package.extension.core
+        - package.extension.host.feature.history
+        - package.extension.host.feature.installations
       packages:
         - "@extension-foundation/core"
         - "@get-modular/assembly"
@@ -2092,6 +2129,8 @@ boundaries:
         - package.extension.host.feature.names.test
         - package.extension.core
         - package.extension.host.feature.relation-graph.test
+        - package.extension.host.feature.history
+        - package.extension.host.feature.history.test
         - package.extension.host.feature.permission-summary
         - package.extension.host.feature.permission-summary.test
       packages:

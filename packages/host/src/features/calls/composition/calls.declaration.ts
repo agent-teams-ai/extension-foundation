@@ -1,6 +1,12 @@
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
-import { AccessContract, ActionsContract, CallsContract, CapabilitiesContract } from "./calls.contracts.ts"
+import {
+  AccessContract,
+  ActionsContract,
+  CallsContract,
+  CapabilitiesContract,
+  HistoryContract,
+} from "./calls.contracts.ts"
 
 export const callsDeclaration = declareModule({
   moduleId: "extension-foundation/host/calls",
@@ -11,5 +17,6 @@ export const callsDeclaration = declareModule({
     ActionsContract.slot("actions", required()),
     AccessContract.slot("access", required()),
     CapabilitiesContract.slot("capabilities", required()),
+    HistoryContract.slot("history", required()),
   ],
 })

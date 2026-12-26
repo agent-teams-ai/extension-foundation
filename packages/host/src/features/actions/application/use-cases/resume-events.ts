@@ -41,6 +41,9 @@ const codeOf = (exit: Exit.Exit<unknown, { readonly code: string }>): string => 
   if (Exit.isSuccess(exit)) {
     return "done"
   }
+  if (Exit.hasInterrupts(exit)) {
+    return "cancelled"
+  }
   const error = Failure.findErrorOption(exit.cause)
   return Option.isSome(error) ? error.value.code : "failed"
 }
@@ -59,31 +62,45 @@ const started = (env: EventEnv, activity: Activity, open: Open, participant: Par
     effect: "change" as const,
     objects: [],
   }
-  return env.history.start(line).pipe(Effect.as(true), Effect.catchCause(() => Effect.succeed(false)))
+  return env.history.start(line).pipe(
+    Effect.as(true),
+    Effect.catchCause((failure) => (Failure.hasInterruptsOnly(failure) ? Effect.interrupt : Effect.succeed(false))),
+  )
 }
 
-const perform = (env: EventEnv, activity: Activity, open: Open, participant: Participant) =>
-  Effect.gen(function* () {
-    const { payload, asked } = payloadOf(open)
-    if (!(yield* permitted(activity, participant, structuredClone(asked))).allowed) {
-      yield* report(activity, "participant-denied", { contribution: participant.id })
-      return "gone"
-    }
-    if (!(yield* started(env, activity, open, participant))) {
-      return "failed"
-    }
-    const exit = yield* Effect.exit(
-      invoke(activity, participant, { input: structuredClone(payload) }).pipe(
+// The history has the start before the code runs, and the end however the delivery ends; nothing if not started.
+const recorded = (env: EventEnv, activity: Activity, open: Open, participant: Participant) =>
+  Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* () {
+      if (!(yield* started(env, activity, open, participant))) {
+        return null
+      }
+      const { payload } = payloadOf(open)
+      const work = invoke(activity, participant, { input: structuredClone(payload) }).pipe(
         Effect.timeoutOrElse({
           duration: DELIVERY_MILLIS,
           orElse: () => Effect.fail(env.failures.call("timeout", "later")),
         }),
-      ),
-    )
+      )
+      const exit = yield* Effect.exit(restore(work))
+      yield* env.history.finish(activity.cause.activity, { code: codeOf(exit) })
+      return exit
+    }))
+
+const perform = (env: EventEnv, activity: Activity, open: Open, participant: Participant) =>
+  Effect.gen(function* () {
+    const { asked } = payloadOf(open)
+    if (!(yield* permitted(activity, participant, structuredClone(asked))).allowed) {
+      yield* report(activity, "participant-denied", { contribution: participant.id })
+      return "gone"
+    }
+    const exit = yield* recorded(env, activity, open, participant)
+    if (exit === null) {
+      return "failed"
+    }
     if (Exit.hasInterrupts(exit)) {
       return yield* Effect.interrupt
     }
-    yield* env.history.finish(activity.cause.activity, { code: codeOf(exit) })
     if (Exit.isSuccess(exit)) {
       return "done"
     }
