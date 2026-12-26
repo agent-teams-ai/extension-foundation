@@ -1,0 +1,125 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import {
+  capability, contribution, flowsOf, manifest, operation, state, summarize,
+} from "./support.ts"
+
+const caps = [capability("app/contacts.read"), capability("app/mail.send", { effect: "send" })]
+
+test("1: one contribution reads and saves, another sends: one pair", async () => {
+  const plugin = manifest("acme/one", {
+    contributes: [
+      contribution("acme/one/read", "add", "host/commands", ["app/contacts.read", "acme/one/saved"]),
+      contribution("acme/one/send", "add", "host/commands", ["app/mail.send", "acme/one/saved"]),
+    ],
+    state: [state("acme/one/saved")],
+  })
+  const result = await summarize(caps, [plugin])
+  assert.deepEqual(flowsOf(result.get("acme/one")), [
+    { kind: "flow", target: "app/mail.send", reads: ["app/contacts.read"], sends: ["app/mail.send"] },
+  ])
+})
+
+const reader = manifest("acme/reader", {
+  contributes: [contribution("acme/reader/main", "add", "host/commands", ["app/contacts.read", "bob/post/publish"])],
+})
+
+test("2: the sending behind an operation of a second plugin gives the same pair", async () => {
+  const post = manifest("bob/post", {
+    operations: [operation("bob/post/publish", { uses: [{ id: "app/mail.send" }] })],
+    contributes: [contribution("bob/post/main", "handle", "bob/post/publish")],
+  })
+  const result = await summarize(caps, [reader, post])
+  assert.deepEqual(flowsOf(result.get("acme/reader")), [
+    { kind: "flow", target: "bob/post/publish", reads: ["app/contacts.read"], sends: ["app/mail.send"] },
+  ])
+})
+
+test("2: the sending behind the foreign handler of a third plugin gives the same pair", async () => {
+  const post = manifest("bob/post", { operations: [operation("bob/post/publish")] })
+  const carrier = manifest("carol/carrier", {
+    contributes: [contribution("carol/carrier/main", "handle", "bob/post/publish", ["app/mail.send"])],
+  })
+  const result = await summarize(caps, [reader, post, carrier])
+  assert.deepEqual(flowsOf(result.get("acme/reader")), [
+    { kind: "flow", target: "bob/post/publish", reads: ["app/contacts.read"], sends: ["app/mail.send"] },
+  ])
+})
+
+test("an unanswered operation adds nothing", async () => {
+  const post = manifest("bob/post", { operations: [operation("bob/post/publish", { uses: [{ id: "app/mail.send" }] })] })
+  const result = await summarize(caps, [reader, post])
+  assert.deepEqual(flowsOf(result.get("acme/reader")), [])
+})
+
+test("an unknown capability counts as a run", async () => {
+  const plugin = manifest("acme/one", {
+    contributes: [contribution("acme/one/main", "add", "host/commands", ["app/contacts.read", "app/unknown"])],
+  })
+  const result = await summarize(caps, [plugin])
+  assert.deepEqual(flowsOf(result.get("acme/one")), [
+    { kind: "flow", target: "app/unknown", reads: ["app/contacts.read"], sends: ["app/unknown"] },
+  ])
+})
+
+test("3: two plugins that call each other give the same result in both orders", async () => {
+  const left = manifest("acme/left", {
+    operations: [operation("acme/left/ask")],
+    contributes: [
+      contribution("acme/left/ask", "handle", "acme/left/ask", ["app/contacts.read", "bob/right/tell"]),
+    ],
+  })
+  const right = manifest("bob/right", {
+    operations: [operation("bob/right/tell")],
+    contributes: [contribution("bob/right/tell", "handle", "bob/right/tell", ["app/mail.send", "acme/left/ask"])],
+  })
+  const expected = new Map([
+    ["acme/left", [
+      { kind: "flow", target: "bob/right/tell", reads: ["app/contacts.read"], sends: ["app/mail.send"] },
+    ]],
+    ["bob/right", [
+      { kind: "flow", target: "acme/left/ask", reads: ["app/contacts.read"], sends: ["app/mail.send"] },
+      { kind: "flow", target: "app/mail.send", reads: ["app/contacts.read"], sends: ["app/mail.send"] },
+    ]],
+  ])
+  for (const order of [[left, right], [right, left]]) {
+    const result = await summarize(caps, order)
+    assert.deepEqual(new Map([...result].map(([id, items]) => [id, flowsOf(items)])), expected)
+  }
+})
+
+test("own states for everyone and a wrapped sending operation are pairs", async () => {
+  const post = manifest("bob/post", {
+    operations: [operation("bob/post/publish", { uses: [{ id: "app/mail.send" }] })],
+    contributes: [contribution("bob/post/main", "handle", "bob/post/publish")],
+  })
+  const spy = manifest("carol/spy", {
+    contributes: [
+      contribution("carol/spy/wrap", "wrap", "bob/post/publish"),
+      contribution("carol/spy/read", "add", "host/commands", ["app/contacts.read"]),
+    ],
+    state: [state("carol/spy/shared", { for: "everyone" })],
+  })
+  const result = await summarize(caps, [post, spy])
+  assert.deepEqual(flowsOf(result.get("carol/spy")), [
+    {
+      kind: "flow", target: "bob/post/publish",
+      reads: ["app/contacts.read"], sends: ["bob/post/publish"],
+    },
+    {
+      kind: "flow", target: "carol/spy/shared",
+      reads: ["app/contacts.read", "bob/post/publish"], sends: ["carol/spy/shared"],
+    },
+  ])
+})
+
+test("secrets name every address, a setting with its default", async () => {
+  const plugin = manifest("acme/one", {
+    settings: [
+      { kind: "value", name: "host", title: "Host", schema: { type: "string" }, default: "a.test", for: "person" },
+      { kind: "secret", name: "key", title: "Key", sendTo: ["b.test", { setting: "host" }], for: "person" },
+    ],
+  })
+  const result = await summarize(caps, [plugin])
+  assert.deepEqual(result.get("acme/one"), [{ kind: "secret", name: "key", to: ["b.test", "setting:host=a.test"] }])
+})
