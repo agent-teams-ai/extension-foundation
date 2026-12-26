@@ -67,6 +67,7 @@ export function wire(dependencies: Dependencies) {
     neighbours,
     sources: { installations, packages, capabilities },
     files,
+    capabilities,
     data: states,
     permissions: { grants, questions, history, rights, settings },
     failures,

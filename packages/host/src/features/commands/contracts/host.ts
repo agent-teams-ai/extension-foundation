@@ -3,10 +3,14 @@ import type { Capabilities } from "../../access/contracts/capabilities.ts"
 import type { Conflict, PlacedItem } from "../../actions/contracts/items.ts"
 import type { DiagnosticEntry } from "../../diagnostics/contracts/entry.ts"
 import type { PluginStorage } from "../../installations/contracts/storage.ts"
-import type { PluginHistory } from "../../history/contracts/lines.ts"
+import type { Activity, PluginHistory } from "../../history/contracts/lines.ts"
 import type { NeedProblem } from "../../names/contracts/names.ts"
+import type { Grant } from "../../grants/contracts/grant.ts"
+import type { ObjectId } from "../../installations/contracts/object.ts"
+import type { PermissionItem } from "../../permission-summary/contracts/items.ts"
+import type { Answer, Question } from "../../questions/contracts/question.ts"
 import type { Rights } from "../../rights/contracts/rights.ts"
-import type { SecretStore } from "../../settings/contracts/secrets.ts"
+import type { SecretStore, ShownOrigins } from "../../settings/contracts/secrets.ts"
 import type { Subject } from "../../installations/contracts/subject.ts"
 import type { PackageSource } from "../../packages/contracts/source.ts"
 import type { PluginFiles } from "../../plugin-instance/contracts/files.ts"
@@ -14,6 +18,11 @@ import type { Relations } from "../../relation-graph/contracts/relations.ts"
 import type { CleanupReport } from "../../running/contracts/report.ts"
 
 export type { NeedProblem } from "../../names/contracts/names.ts"
+export type { Grant } from "../../grants/contracts/grant.ts"
+export type { Activity } from "../../history/contracts/lines.ts"
+export type { ObjectId } from "../../installations/contracts/object.ts"
+export type { PermissionItem } from "../../permission-summary/contracts/items.ts"
+export type { Answer as QuestionAnswer, Question } from "../../questions/contracts/question.ts"
 export type { Conflict, PlacedItem } from "../../actions/contracts/items.ts"
 export type { DiagnosticEntry } from "../../diagnostics/contracts/entry.ts"
 export type { Answer, GraphLink, GraphNode, LinkKind, NodeKind, Relations } from "../../relation-graph/contracts/relations.ts"
@@ -42,20 +51,78 @@ export interface Host {
   readonly close: () => Promise<CleanupReport>
 }
 
+export interface Questionnaire {
+  readonly items: readonly Question[]
+  readonly limited: readonly string[]
+}
+export interface Permissions {
+  readonly items: readonly PermissionItem[]
+  readonly grants: readonly Grant[]
+  readonly trusted: readonly string[]
+}
+export interface Allowed {
+  readonly contribution: string
+  readonly target: string
+  readonly object: ObjectId | "every"
+  readonly lasts: "session" | "always"
+  readonly everyone?: true
+}
+/** What an answer covers beyond the items of the question. */
+export interface Wider {
+  readonly object?: ObjectId | "every"
+  readonly everyone?: true
+}
+export interface HistoryFilter {
+  readonly plugin?: string
+  readonly object?: ObjectId
+  readonly before?: number
+}
+export interface CallOptions {
+  readonly signal?: AbortSignal
+  /** Objects open on the screen. */
+  readonly open?: readonly ObjectId[]
+}
+
+/** Every command that changes something takes the person or agent who asks as its last argument. */
 export interface Area {
   readonly preview: (source: string) => Promise<InstallPreview>
   readonly install: (preview: InstallPreview, by: Subject) => Promise<Changed>
-  readonly enable: (plugin: string, revision: number) => Promise<Changed>
-  readonly disable: (plugin: string, revision: number) => Promise<Changed>
-  readonly remove: (plugin: string, revision: number, data: "keep" | "delete") => Promise<Changed>
-  readonly choose: (target: string, contribution: string | undefined) => Promise<Changed>
-  readonly order: (target: string, contributions: readonly string[]) => Promise<Changed>
+  readonly enable: (plugin: string, revision: number, by: Subject) => Promise<Changed>
+  readonly disable: (plugin: string, revision: number, by: Subject) => Promise<Changed>
+  readonly remove: (plugin: string, revision: number, data: "keep" | "delete", by: Subject) => Promise<Changed>
+  readonly choose: (target: string, contribution: string | undefined, by: Subject) => Promise<Changed>
+  readonly order: (target: string, contributions: readonly string[], by: Subject) => Promise<Changed>
   readonly list: () => Promise<readonly PluginView[]>
   readonly items: (place: string) => readonly PlacedItem[]
-  readonly call: (operation: string, input: Json, by: Subject, signal?: AbortSignal) => Promise<Json>
+  readonly call: (operation: string, input: Json, by: Subject, options?: CallOptions) => Promise<Json>
   readonly emit: (event: string, data: Json, options: { readonly eventId: string; readonly by: Subject }) => Promise<void>
   readonly relations: () => Promise<Relations>
   readonly diagnostics: () => Promise<readonly DiagnosticEntry[]>
+  /** The questions of `by`, and for who manages the area those for managers. */
+  readonly questions: (by: Subject) => Promise<Questionnaire>
+  /** A `no` or `once` of a manager to a question for managers applies to everyone. */
+  readonly answer: (
+    question: { readonly id: string; readonly revision: number },
+    answer: Answer,
+    by: Subject,
+    wider?: Wider,
+  ) => Promise<void>
+  readonly permissions: (plugin: string, by: Subject) => Promise<Permissions>
+  readonly allow: (plugin: string, grants: readonly Allowed[], by: Subject) => Promise<void>
+  readonly revoke: (plugin: string, grants: readonly string[], by: Subject) => Promise<void>
+  readonly trust: (plugin: string, on: boolean, by: Subject, everyone?: true) => Promise<void>
+  readonly settings: (plugin: string, by: Subject) => Promise<{ readonly [name: string]: Json }>
+  /** `shown`: for every entered secret the origins the person saw; without them the secret is refused. */
+  readonly saveSettings: (
+    plugin: string,
+    values: { readonly [name: string]: Json },
+    by: Subject,
+    shown?: ShownOrigins,
+  ) => Promise<void>
+  readonly history: (filter: HistoryFilter, limit: number, by: Subject) => Promise<readonly Activity[]>
+  /** The application removed an object: what plugins and persons stored about it goes. Repeating is allowed. */
+  readonly objectRemoved: (object: ObjectId) => Promise<void>
+  readonly objectRenamed: (from: ObjectId, to: ObjectId) => Promise<void>
 }
 
 export interface InstallPreview {
@@ -63,6 +130,10 @@ export interface InstallPreview {
   readonly digest: string
   readonly manifest: Manifest
   readonly missing: readonly Missing[]
+  /** Not empty: `install` refuses with `need-problems`. */
+  readonly problems: readonly NeedProblem[]
+  /** What the plugin asks for, to show before it is installed. */
+  readonly permissions: readonly PermissionItem[]
   readonly replaces?: { readonly version: string; readonly revision: number }
 }
 export interface Missing {

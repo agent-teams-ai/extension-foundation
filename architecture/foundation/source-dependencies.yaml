@@ -1351,6 +1351,7 @@ boundaries:
     roots:
       - packages/host/src/features/grants
     entrypoints:
+      - packages/host/src/features/grants/contracts/grant.ts
       - packages/host/src/features/grants/composition/grants.declaration.ts
       - packages/host/src/features/grants/composition/grants.module.ts
       - packages/host/src/features/grants/composition/grants.group.ts
@@ -1375,6 +1376,7 @@ boundaries:
     roots:
       - packages/host/src/features/questions
     entrypoints:
+      - packages/host/src/features/questions/contracts/question.ts
       - packages/host/src/features/questions/composition/questions.declaration.ts
       - packages/host/src/features/questions/composition/questions.module.ts
       - packages/host/src/features/questions/composition/questions.group.ts
@@ -1766,6 +1768,7 @@ boundaries:
     roots:
       - packages/host/src/features/permission-summary
     entrypoints:
+      - packages/host/src/features/permission-summary/contracts/items.ts
       - packages/host/src/features/permission-summary/composition/permission-summary.module.ts
       - packages/host/src/features/permission-summary/composition/permission-summary.declaration.ts
       - packages/host/src/features/permission-summary/composition/permission-summary.group.ts

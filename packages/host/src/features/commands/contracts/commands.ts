@@ -5,7 +5,11 @@ import type { InvalidValue, NotFound, RevisionChanged, StorageFailed } from "../
 import type { PackageRefused } from "../../packages/contracts/errors.ts"
 import type { CallFailed } from "../../plugin-instance/contracts/errors.ts"
 import type { HostError } from "./host-error.ts"
-import type { Changed, CleanupReport, DiagnosticEntry, InstallPreview, PlacedItem, PluginView, Relations } from "./host.ts"
+import type {
+  Activity, Allowed, CallOptions, Changed, CleanupReport, DiagnosticEntry, HistoryFilter, InstallPreview, ObjectId,
+  Permissions, PlacedItem, PluginView, Questionnaire, QuestionAnswer as Answer, Relations, Wider,
+} from "./host.ts"
+import type { ShownOrigins } from "../../settings/contracts/secrets.ts"
 
 export type CommandFailure =
   | StorageFailed | RevisionChanged | NotFound | InvalidValue | PackageRefused | CallFailed | HostError
@@ -15,17 +19,38 @@ type Outcome<A> = Effect.Effect<A, CommandFailure>
 export interface AreaCommands {
   readonly preview: (source: string) => Outcome<InstallPreview>
   readonly install: (preview: InstallPreview, by: Subject) => Outcome<Changed>
-  readonly enable: (plugin: string, revision: number) => Outcome<Changed>
-  readonly disable: (plugin: string, revision: number) => Outcome<Changed>
-  readonly remove: (plugin: string, revision: number, data: "keep" | "delete") => Outcome<Changed>
-  readonly choose: (target: string, contribution: string | undefined) => Outcome<Changed>
-  readonly order: (target: string, contributions: readonly string[]) => Outcome<Changed>
+  readonly enable: (plugin: string, revision: number, by: Subject) => Outcome<Changed>
+  readonly disable: (plugin: string, revision: number, by: Subject) => Outcome<Changed>
+  readonly remove: (plugin: string, revision: number, data: "keep" | "delete", by: Subject) => Outcome<Changed>
+  readonly choose: (target: string, contribution: string | undefined, by: Subject) => Outcome<Changed>
+  readonly order: (target: string, contributions: readonly string[], by: Subject) => Outcome<Changed>
   readonly list: () => Outcome<readonly PluginView[]>
   readonly items: (place: string) => readonly PlacedItem[]
-  readonly call: (operation: string, input: Json, by: Subject) => Outcome<Json>
+  readonly call: (operation: string, input: Json, by: Subject, open?: CallOptions["open"]) => Outcome<Json>
   readonly emit: (event: string, data: Json, options: { readonly eventId: string; readonly by: Subject }) => Outcome<void>
   readonly relations: () => Outcome<Relations>
   readonly diagnostics: () => Outcome<readonly DiagnosticEntry[]>
+  readonly questions: (by: Subject) => Outcome<Questionnaire>
+  readonly answer: (
+    question: { readonly id: string; readonly revision: number },
+    answer: Answer,
+    by: Subject,
+    wider?: Wider,
+  ) => Outcome<void>
+  readonly permissions: (plugin: string, by: Subject) => Outcome<Permissions>
+  readonly allow: (plugin: string, grants: readonly Allowed[], by: Subject) => Outcome<void>
+  readonly revoke: (plugin: string, grants: readonly string[], by: Subject) => Outcome<void>
+  readonly trust: (plugin: string, on: boolean, by: Subject, everyone?: true) => Outcome<void>
+  readonly settings: (plugin: string, by: Subject) => Outcome<{ readonly [name: string]: Json }>
+  readonly saveSettings: (
+    plugin: string,
+    values: { readonly [name: string]: Json },
+    by: Subject,
+    shown?: ShownOrigins,
+  ) => Outcome<void>
+  readonly history: (filter: HistoryFilter, limit: number, by: Subject) => Outcome<readonly Activity[]>
+  readonly objectRemoved: (object: ObjectId) => Outcome<void>
+  readonly objectRenamed: (from: ObjectId, to: ObjectId) => Outcome<void>
 }
 
 export interface Commands {

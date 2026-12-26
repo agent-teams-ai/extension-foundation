@@ -16,3 +16,4 @@ export interface PluginHistory {
   // Decisions of a plugin in `installed` have no age; of another one all go when its newest decision is older than `before`.
   readonly prune: (rule: { readonly area: string; readonly decisions: boolean; readonly before: number; readonly keep: number; readonly installed: readonly string[] }) => Promise<void>
 }
+export interface Activity { readonly started: Extract<HistoryLine, { kind: "started" }>; readonly result: string; readonly objects: readonly HistoryObject[] }  // result: "running", "unknown", "done" or a code

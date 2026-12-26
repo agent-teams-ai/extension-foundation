@@ -55,6 +55,11 @@ export interface Packages {
   readonly open: (source: string, signal: AbortSignal) => Effect.Effect<Opened, Failure>
 }
 export interface Capabilities {
-  readonly list: () => readonly { readonly id: string; readonly contract: string }[]
+  readonly list: () => readonly {
+    readonly id: string
+    readonly contract: string
+    /** A group: the capabilities a grant for it is made of. */
+    readonly parts?: readonly string[]
+  }[]
 }
 export type Payload = Json

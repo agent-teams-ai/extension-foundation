@@ -117,3 +117,12 @@ export interface Activities<Entry> {
     limit: number,
   ) => Effect.Effect<readonly Entry[], Failure>
 }
+
+/** The neighbours of the commands that are about who may do what. */
+export interface Permissions<Held extends Grant = Grant, Open extends Question = Question, Entry = unknown> {
+  readonly grants: Grants<Held>
+  readonly questions: Questions<Open>
+  readonly history: Activities<Entry>
+  readonly rights: Rights
+  readonly settings: Settings
+}

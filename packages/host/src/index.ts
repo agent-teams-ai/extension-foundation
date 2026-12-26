@@ -11,14 +11,25 @@ export type { PluginHistory, HistoryLine } from "./features/history/contracts/li
 export type { ObjectId } from "./features/installations/contracts/object.ts"
 export { HostError } from "./features/commands/contracts/host-error.ts"
 export type {
+  Activity,
+  Allowed,
   Area,
   Because,
+  CallOptions,
   Changed,
+  Grant,
+  HistoryFilter,
   Host,
   HostOptions,
   InstallPreview,
   Missing,
   NeedProblem,
+  PermissionItem,
+  Permissions,
+  Question,
+  QuestionAnswer,
+  Questionnaire,
+  Wider,
   PluginView,
 } from "./features/commands/contracts/host.ts"
 export type { Conflict, PlacedItem } from "./features/actions/contracts/items.ts"
