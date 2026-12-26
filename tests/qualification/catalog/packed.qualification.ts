@@ -9,6 +9,7 @@ import { installCatalogConsumer } from "./install-consumer.ts";
 import { qualifyCatalogMigration } from "./migration.ts";
 import { qualifyCatalogCustody } from "./custody-qualification.ts";
 import { qualifiedArchiveName } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
+import { publishedPackArguments } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const compiler = join(repository, "node_modules", "typescript", "bin", "tsc");
@@ -82,7 +83,8 @@ test("one exact catalog pair supports portable and strict TUF consumers on the s
   await mkdir(archives);
   const installed: Record<string, string> = {};
   for (const name of names) {
-    if (input === undefined) await pnpm(["--dir", "packages/" + name, "pack", "--pack-destination", archives], repository);
+    if (input === undefined) await pnpm(["--dir", "packages/" + name, "pack", "--pack-destination", archives,
+      ...publishedPackArguments], repository);
     else {
       assert.ok(isAbsolute(input));
       await copyFile(join(input, archiveName(name)), join(archives, archiveName(name)), constants.COPYFILE_EXCL);
