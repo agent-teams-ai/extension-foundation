@@ -42,6 +42,11 @@ for (const row of rows) {
         for (let step = 0; step < 4; step += 1) {
           yield* settle(state)
           yield* TestClock.adjust(row.wrappers.length === 2 ? "1 second" : row.wait)
+          if (step === 0 && row.deadline < 2_000) {
+            // The grace never passes the deadline.
+            yield* settle(state)
+            assert.notEqual(fiber.pollUnsafe(), undefined)
+          }
         }
         return yield* Fiber.join(fiber)
       }),

@@ -4,11 +4,21 @@ const object = { type: "object", properties: { title: { type: "string" } }, requ
 
 export const operation = (id: string, extra: Partial<ManifestOperation> = {}): ManifestOperation => ({
   id,
+  exportName: "operation",
   input: object,
   output: object,
   allow: ["handle", "check", "wrap", "observe", "replace"],
   uses: [],
   ...extra,
+})
+
+export const item = (id: string, place: string, allow: ManifestItem["allow"]): ManifestItem => ({
+  id,
+  exportName: "item",
+  place,
+  kind: "tab",
+  input: object,
+  allow,
 })
 
 export const contribution = (

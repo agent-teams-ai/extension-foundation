@@ -3,7 +3,7 @@ import test from "node:test"
 import type { Manifest } from "@extension-foundation/core"
 import { planActions } from "../../../src/features/actions/domain/participants.ts"
 import type { PlanChoices } from "../../../src/features/actions/domain/participants.ts"
-import { contribution, manifest, operation } from "./manifests.ts"
+import { contribution, item, manifest, operation } from "./manifests.ts"
 
 const op = "acme/app/save"
 const tab = "acme/app/tab"
@@ -12,7 +12,7 @@ const place = "acme/app/tabs"
 const owner = (extra: Parameters<typeof manifest>[1] = {}): Manifest =>
   manifest("acme/app", {
     operations: [operation(op, { allow: ["handle", "wrap", "observe", "replace"] })],
-    items: [{ id: tab, place, allow: ["change", "replace"] }],
+    items: [item(tab, place, ["change", "replace"])],
     ...extra,
     contributes: [
       contribution(tab, "add", place, { fields: { title: "Tab", icon: "a" } }),
