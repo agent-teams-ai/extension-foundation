@@ -7,6 +7,7 @@
   "dependencies": {
     "@extension-foundation/core": "workspace:*",
     "@extension-foundation/host": "workspace:*",
+    "@notes/app-contract": "workspace:*",
     "@mikro-orm/core": "catalog:",
     "@mikro-orm/sqlite": "catalog:",
     "typebox": "catalog:"

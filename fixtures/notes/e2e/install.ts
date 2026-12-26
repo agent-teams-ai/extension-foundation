@@ -1,7 +1,7 @@
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
-import { buildPlugins, pnpm, repository, run, workspaceFile, type BuiltPlugin } from "../../plugins/build.ts";
+import { buildPlugins, pnpm, repository, run, workspaceFile, type BuiltPlugin } from "../../plugins/build/build.ts";
 
 export interface Installation {
   /** The application, installed from archives only. */
