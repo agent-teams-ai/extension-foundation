@@ -24,12 +24,20 @@
   },
   "dependencies": {
     "@extension-foundation/core": "workspace:*",
+    "esbuild": "catalog:",
+    "lightningcss": "catalog:",
+    "oxc-parser": "catalog:",
     "tar": "catalog:",
     "typebox": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "node-or-bun": "catalog:"
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "node-or-bun": "catalog:",
+    "playwright": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "files": [
     "dist",
