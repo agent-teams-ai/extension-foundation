@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Json, Manifest, NeedUse } from "@extension-foundation/core"
+import { HostError } from "../../src/index.ts"
 import type { Area, CapabilityInfo, PluginHistory, PluginStorage, Subject } from "../../src/index.ts"
 import { ann, archiveOf, code, data, open, revisionOf, write } from "./host-support.ts"
 import type { Data } from "./host-support.ts"
@@ -108,7 +109,9 @@ test("a call without a grant is refused and asked; the answer lets the next call
   assert.deepEqual(preview.problems, [])
   assert.deepEqual(preview.permissions.filter((item) => item.kind === "need").map((item) => item.target), [info.id])
   await area.install(preview, ann)
-  assert.equal(await code(post(area, "p1", "private words")), "denied")
+  const words = post(area, "p1", "private words")
+  await assert.rejects(words, (error) => error instanceof HostError && error.retry === "after-grant")
+  assert.equal(await code(words), "denied")
   assert.deepEqual(given.sent, [])
   const question = await only(area)
   assert.deepEqual([question.target, question.items.map((item) => item.object)], [info.id, [p1]])

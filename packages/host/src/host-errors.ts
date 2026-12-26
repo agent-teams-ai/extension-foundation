@@ -16,7 +16,8 @@ const said = (detail: Json | undefined): readonly string[] =>
 /** What the application sees of a failure. A defect stays what it is. */
 export function hostError(failure: unknown): unknown {
   if (failure instanceof CallFailed) {
-    return new HostError(failure.code, failure.detail, [failure.code, ...said(failure.detail)].join(": "))
+    const message = [failure.code, ...said(failure.detail)].join(": ")
+    return new HostError(failure.code, failure.detail, message, failure.retry)
   }
   if (failure instanceof RevisionChanged) {
     return new HostError("revision-changed")
