@@ -22,8 +22,14 @@ const eventsWorld = (...ids: readonly string[]): World => {
   return state
 }
 
+// Every publication is another event: the same id would be one delivery.
+const published = new Map<string, number>()
 const publish = (actions: Actions, name: string, from: Cause = cause()) =>
-  actions.emit("team", { name, id: `${name}-1`, data: { n: 1 } }, from)
+  Effect.suspend(() => {
+    const n = (published.get(name) ?? 0) + 1
+    published.set(name, n)
+    return actions.emit("team", { name, id: `${name}-${n}`, data: { n: 1 } }, from)
+  })
 
 /** Lets the workers run until the deliveries stop changing. */
 const settle = (state: World) =>
@@ -43,7 +49,7 @@ test("an emit is validated, queued and delivered with a child cause", async () =
   state.handlers.set("x/a/on0", (_invocation, from) => Effect.sync(() => void causes.push(from)))
   const outcome = await withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* actions.refresh("team", active(listener("a", "acme/app/ping")), choices)
+      yield* actions.refresh("team", active(listener("a", "acme/app/ping")), choices, new Set())
       const unknown = yield* Effect.flip(publish(actions, "acme/app/nothing"))
       const invalid = yield* Effect.flip(
         actions.emit("team", { name: "acme/app/ping", id: "1", data: { n: "x" } }, cause()),
@@ -76,7 +82,7 @@ test("two plugins answering each other stop at `cascade-limit`, a third keeps wo
       state.handlers.set("x/a/on0", answering("acme/app/b"))
       state.handlers.set("x/b/on0", answering("acme/app/a"))
       const installed = [listener("a", "acme/app/a"), listener("b", "acme/app/b"), listener("c", "acme/app/c")]
-      yield* actions.refresh("team", active(...installed), choices)
+      yield* actions.refresh("team", active(...installed), choices, new Set())
       yield* publish(actions, "acme/app/a")
       yield* settle(state)
       yield* publish(actions, "acme/app/c", cause({ root: "root-2" }))
@@ -98,7 +104,7 @@ test("the cascade counter of a root is dropped once nothing of it waits or runs"
   }
   await withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* actions.refresh("team", active(many), choices)
+      yield* actions.refresh("team", active(many), choices, new Set())
       yield* publish(actions, "acme/app/ping")
       yield* settle(state)
       yield* publish(actions, "acme/app/ping")
@@ -116,7 +122,7 @@ test("a full queue answers `limited` and takes no delivery of the event", async 
     Effect.gen(function* () {
       const gate = yield* Deferred.make<void>()
       state.handlers.set("x/a/on0", () => Deferred.await(gate))
-      yield* actions.refresh("team", active(...installed), choices)
+      yield* actions.refresh("team", active(...installed), choices, new Set())
       yield* publish(actions, "acme/app/ping", cause({ root: "r0" }))
       yield* settle(state)
       for (let index = 1; index <= 999; index += 1) {
@@ -151,7 +157,7 @@ test("deliveries of one contribution are one at a time and in order", async () =
   )
   await withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* actions.refresh("team", active(listener("a", "acme/app/ping")), choices)
+      yield* actions.refresh("team", active(listener("a", "acme/app/ping")), choices, new Set())
       for (let n = 1; n <= 10; n += 1) {
         yield* actions.emit("team", { name: "acme/app/ping", id: `${n}`, data: { n } }, cause())
       }
@@ -174,7 +180,7 @@ test("a failing, a denied and a stopped listener do not reach the others", async
   const installed = ["a", "b", "c", "d"].map((name) => listener(name, "acme/app/ping"))
   await withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* actions.refresh("team", active(...installed), choices)
+      yield* actions.refresh("team", active(...installed), choices, new Set())
       yield* publish(actions, "acme/app/ping")
       yield* settle(state)
     }),
@@ -195,7 +201,7 @@ test("observers of an operation run after the result, with input and output", as
   const observer = manifest("x/o", { contributes: [contribution("x/o/p", "observe", op)] })
   const result = await withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* actions.refresh("team", active(app, observer), choices)
+      yield* actions.refresh("team", active(app, observer), choices, new Set())
       const output = yield* actions.run({ area: "team", target: op, input: { title: "a" }, cause: cause() })
       yield* settle(state)
       return output
@@ -217,7 +223,7 @@ test("closing with deliveries in the queue leaves nothing running", async () => 
   )
   await withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* actions.refresh("team", active(listener("a", "acme/app/ping")), choices)
+      yield* actions.refresh("team", active(listener("a", "acme/app/ping")), choices, new Set())
       for (let n = 0; n < 5; n += 1) {
         yield* publish(actions, "acme/app/ping")
       }

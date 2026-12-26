@@ -60,7 +60,7 @@ const factsOf = (...manifests: readonly Manifest[]) => chosenFactsOf({}, ...mani
 
 const chosenFactsOf = async (picked: Record<string, string>, ...manifests: readonly Manifest[]): Promise<AccessFacts> => {
   const state = known()
-  await withActions(state, (actions) => actions.refresh("team", active(...manifests), { ...none, picked }).pipe(Effect.asVoid))
+  await withActions(state, (actions) => actions.refresh("team", active(...manifests), { ...none, picked }, new Set()).pipe(Effect.asVoid))
   assert.deepEqual(state.refreshed.map(({ area }) => area), ["team"])
   const { targets = [], contributions = [] } = state.refreshed[0]?.facts ?? {}
   return {
@@ -139,4 +139,36 @@ test("a cycle of operations ends", async () => {
   assert.deepEqual(facts.targets.filter(({ kind }) => kind === "operation").map(({ id, importance }) => [id, importance]), [
     ["x/a/op", "important"], ["x/b/op", "important"],
   ])
+})
+
+test("a read-only operation is marked, and its effect is that of whoever answers it", async () => {
+  const facts = await factsOf(
+    nested("a", [{ id: "acme/issues.create" }], { readOnly: true }),
+    nested("b", [{ id: "host/notify" }], { readOnly: true }),
+    nested("c", [{ id: "acme/projects.read" }], { readOnly: true }),
+    nested("d", []),
+  )
+  const of = (name: string) => {
+    const found = target(facts, `x/${name}/op`)
+    return [found?.readOnly, found?.effect]
+  }
+  assert.deepEqual(of("a"), [true, "send"])
+  assert.deepEqual(of("b"), [true, "run"])
+  assert.deepEqual(of("c"), [true, "read"])
+  assert.deepEqual(of("d"), [undefined, "change"])
+})
+
+test("the settings of a plugin are no need of an operation", async () => {
+  const facts = await factsOf(nested("a", [{ id: "host/settings" }, { id: "acme/projects.read" }]))
+  assert.deepEqual(target(facts, "x/a/op")?.needs.map(({ use }) => use.id), ["acme/projects.read"])
+  // The contribution still declares them: they build its `ctx`.
+  assert.deepEqual(facts.contributions[0]?.uses.map(({ id }) => id), ["host/settings", "acme/projects.read"])
+})
+
+test("a sending wrapper does not raise the effect of a read-only operation", async () => {
+  const reading = nested("a", [{ id: "acme/projects.read" }], { readOnly: true })
+  const wrapper = manifest("y/w", {
+    contributes: [contribution("y/w/send", "wrap", "x/a/op", { uses: [{ id: "acme/issues.create" }] })],
+  })
+  assert.equal(target(await factsOf(reading, wrapper), "x/a/op")?.effect, "read")
 })

@@ -15,6 +15,7 @@ import {
   ApplicationEventsContract,
   CapabilitiesContract,
   DiagnosticsContract,
+  PluginStorageContract,
   RunningContract,
 } from "../../src/features/actions/composition/actions.contracts.ts"
 import type { ActionsPorts } from "../../src/features/actions/composition/actions.contracts.ts"
@@ -31,6 +32,7 @@ import type { RunningPorts } from "../../src/features/running/composition/runnin
 import { runningModule } from "../../src/features/running/composition/running.module.ts"
 import type { Running } from "../../src/features/running/contracts/running.ts"
 import { standInHistoryModule, standInRightsModule } from "../../src/features/running/composition/temporary-stand-ins.module.ts"
+import { createMemoryStorage } from "../../src/testing.ts"
 import { contribution, manifest, operation } from "../features/actions/manifests.ts"
 import { active, cause } from "../features/actions/support.ts"
 import { installation, key, ports } from "../features/running/support.ts"
@@ -98,7 +100,18 @@ const fakes = (diagnostics: string[], files: PluginFiles) => {
     }),
     () => Effect.succeed({ instance: files, capabilities: { [PluginFilesContract.id]: files } }),
   )
-  return [access, records, stored] as const
+  const storage = createMemoryStorage()
+  const events = implement<Ports>()(
+    declareModule({
+      moduleId: "extension-foundation/host/storage",
+      implementationId: "extension-foundation/host/storage/memory",
+      owner,
+      provides: [PluginStorageContract.provide()],
+      slots: [],
+    }),
+    () => Effect.succeed({ instance: storage, capabilities: { [PluginStorageContract.id]: storage } }),
+  )
+  return [access, records, stored, events] as const
 }
 
 interface Host {
@@ -189,7 +202,7 @@ async function cascade(long: boolean, starts: number) {
       }
       yield* host.running.start(installation("acme/app", "team"), app(long), given)
       yield* host.running.start(installation("x/o", "team"), observer, given)
-      yield* host.actions.refresh("team", active(app(long), observer), { revision: 1, picked: {}, order: {} })
+      yield* host.actions.refresh("team", active(app(long), observer), { revision: 1, picked: {}, order: {} }, new Set())
       const save = (root: string) =>
         host.calls.call({ area: "team", target: op, input: title, cause: cause({ activity: root, root }) })
       yield* save("first")

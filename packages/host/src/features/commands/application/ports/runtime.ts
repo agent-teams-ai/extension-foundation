@@ -35,7 +35,12 @@ export interface PlacedItem {
   readonly fields: { readonly [name: string]: Json }
 }
 export interface Actions {
-  readonly refresh: (area: string, active: readonly ActivePlugin[], choices: Choices) => Effect.Effect<readonly Conflict[]>
+  readonly refresh: (
+    area: string,
+    active: readonly ActivePlugin[],
+    choices: Choices,
+    idle: ReadonlySet<string>,
+  ) => Effect.Effect<readonly Conflict[]>
   readonly items: (area: string, place: string) => readonly PlacedItem[]
   readonly emit: (area: string, event: { readonly name: string; readonly id: string; readonly data: Json }, cause: Cause) => Effect.Effect<void, Failure>
 }

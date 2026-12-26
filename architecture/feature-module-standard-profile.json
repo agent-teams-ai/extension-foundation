@@ -92,6 +92,8 @@
         "questions",
         "history",
         "settings",
+        "network",
+        "capabilities",
         "packages",
         "commands"
       ]
