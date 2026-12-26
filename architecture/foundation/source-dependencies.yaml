@@ -1839,7 +1839,9 @@ boundaries:
     allow:
       boundaries:
         - package.extension.kit.feature.authoring
+        - package.extension.kit.feature.packing
       packages:
+        - "@extension-foundation/core"
         - node-or-bun
       builtins:
         - node:assert/strict

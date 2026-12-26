@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
-import { readdir } from "node:fs/promises"
+import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { dirname } from "node:path"
+import { dirname, join } from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
@@ -116,14 +116,33 @@ test("a compression bomb is refused while it is unpacked", async () => {
   assert.equal(await openBytes(gzipSync(new Uint8Array(200 * MB))), "too-large")
 })
 
+// Other test runs write to the system temporary folder at any moment, so this process gets one of its own.
+const temporaryVariables = ["TMPDIR", "TEMP", "TMP"]
+
+async function withOwnTemporaryFolder(body: (folder: string) => Promise<void>): Promise<void> {
+  const folder = await mkdtemp(join(tmpdir(), "ef-packages-temporary-"))
+  const previous = temporaryVariables.map((name) => [name, process.env[name]] as const)
+  for (const name of temporaryVariables) process.env[name] = folder
+  try {
+    await body(folder)
+  } finally {
+    for (const [name, value] of previous) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+    await rm(folder, { recursive: true, force: true })
+  }
+}
+
 test("the source is chosen by the prefix and nothing is written to disk", async () => {
   assert.equal(await outcome("oci:ghcr.io/x"), "unknown-source")
   assert.equal(await outcome("no-prefix"), "unknown-source")
   assert.equal(await outcome("file:///no/such/archive.tgz"), "not-found")
   const source = await writeArchive(packageBytes({ extra: [{ path: "package/../x", bytes: logic }] }))
   const folder = dirname(fileURLToPath(source))
-  const before = await readdir(tmpdir())
-  assert.equal(await outcome(source), "bad-path")
-  assert.deepEqual(await readdir(folder), ["plugin.tgz"])
-  assert.deepEqual((await readdir(tmpdir())).filter((name) => !before.includes(name)), [])
+  await withOwnTemporaryFolder(async (temporary) => {
+    assert.equal(await outcome(source), "bad-path")
+    assert.deepEqual(await readdir(folder), ["plugin.tgz"])
+    assert.deepEqual(await readdir(temporary), [])
+  })
 })
