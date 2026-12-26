@@ -154,11 +154,11 @@ importers:
         specifier: 0.8.0
         version: 0.8.0
       '@agent-teams/engineering-foundation':
-        specifier: 4.0.3
-        version: 4.0.3(@types/node@24.13.3)
+        specifier: 4.4.0
+        version: 4.4.0
       '@agent-teams/feature-module-standard':
         specifier: 0.4.17
-        version: 0.4.17(@agent-teams/engineering-foundation@4.0.3(@types/node@24.13.3))
+        version: 0.4.17(@agent-teams/engineering-foundation@4.4.0)
       '@changesets/cli':
         specifier: 'catalog:'
         version: 3.2.0
@@ -469,12 +469,16 @@ packages:
     engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
     hasBin: true
 
+  '@agent-teams/document-authoring@0.3.10':
+    resolution: {integrity: sha512-GwwoWOwBD61qi0mnyCNGUxSmx+iaH8iA9C0UirnoUm8M2XoIWbJL6MoLQ8ZRXnFcN46gI64bandjLLGnDDTuqg==}
+    engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
+
   '@agent-teams/document-authoring@0.3.9':
     resolution: {integrity: sha512-a6SOuytNOoKJVW+pp51AUMhrjzTvbYvro6nUuAFqmu0l0G63xkSAnhpwlaPJbHSbSBvoIawm8z+nL8OVMFIY3A==}
     engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
 
-  '@agent-teams/engineering-foundation@4.0.3':
-    resolution: {integrity: sha512-D/q979O6OOhsS3IpkwKwb1wNDcXcJESKbYATz7Gk8biiXYxC2tIGi5S9er/DQDbghOnzrilipKxvTMJZ1GGolg==}
+  '@agent-teams/engineering-foundation@4.4.0':
+    resolution: {integrity: sha512-Bw1Y/ELTB/fkkI/niclyS+G6FtqAZCzvlQn7sZrYwRQeMSHF4/iY1TbNTmFkVFop0mcCbwMAGY5yAgVpKuw9tA==}
     engines: {node: ^24.18.0 || ^26.0.0, pnpm: '>=11.17.0 <12'}
     hasBin: true
 
@@ -3213,18 +3217,25 @@ snapshots:
       minisearch: 7.2.0
       yaml: 2.9.0
 
+  '@agent-teams/document-authoring@0.3.10':
+    dependencies:
+      '@agent-teams/repository-mutation': 0.5.2
+      ajv: 8.20.0
+      yaml: 2.9.0
+
   '@agent-teams/document-authoring@0.3.9':
     dependencies:
       '@agent-teams/repository-mutation': 0.5.2
       ajv: 8.20.0
       yaml: 2.9.0
 
-  '@agent-teams/engineering-foundation@4.0.3(@types/node@24.13.3)':
+  '@agent-teams/engineering-foundation@4.4.0':
     dependencies:
-      '@agent-teams/document-authoring': 0.3.9
+      '@agent-teams/document-authoring': 0.3.10
       '@agent-teams/repository-mutation': 0.5.2
       '@microsoft/api-extractor-model': 7.33.10(@types/node@24.13.3)
       '@microsoft/tsdoc': 0.16.0
+      '@types/node': 24.13.3
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       jsonc-parser: 3.3.1
@@ -3233,12 +3244,10 @@ snapshots:
       proper-lockfile: 4.1.2
       typescript: 7.0.2
       yaml: 2.9.0
-    transitivePeerDependencies:
-      - '@types/node'
 
-  '@agent-teams/feature-module-standard@0.4.17(@agent-teams/engineering-foundation@4.0.3(@types/node@24.13.3))':
+  '@agent-teams/feature-module-standard@0.4.17(@agent-teams/engineering-foundation@4.4.0)':
     optionalDependencies:
-      '@agent-teams/engineering-foundation': 4.0.3(@types/node@24.13.3)
+      '@agent-teams/engineering-foundation': 4.4.0
 
   '@agent-teams/repository-mutation@0.5.2': {}
 
