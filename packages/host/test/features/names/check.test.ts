@@ -27,6 +27,7 @@ const cases: readonly (readonly [string, Manifest, Manifest])[] = [
   ["bad-on", answering([{ id: issues.id, on: { project: "missing" } }]), answering([{ id: issues.id, on: { project: { setting: "home" } } }])],
   ["bad-on", answering([{ id: issues.id, on: { project: { setting: "token" } } }]), answering([{ id: issues.id, on: "every" }])],
   ["bad-on", answering([{ id: read.id, on: { project: "projectId" } }]), answering([{ id: read.id, on: "every" }])],
+  ["bad-on", answering([{ id: read.id, on: {} }]), answering([{ id: read.id }])],
   ["open-capability", viewing({ id: net.id }), viewing({ id: net.id, only: { to: ["a.example"] } })],
   ["bad-limit", viewing({ id: read.id, only: {} }), viewing({ id: read.id })],
   ["bad-limit", viewing({ id: net.id, only: { to: [{ setting: "count" }] } }), viewing({ id: net.id, only: { to: [{ setting: "home" }] } })],

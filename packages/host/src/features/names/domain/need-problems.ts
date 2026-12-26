@@ -76,7 +76,7 @@ const badOn = ({ use, outer }: Written, target: Target, settings: Known["setting
   }
   const bindings = Object.entries(on)
   const fields = new Set(target.object)
-  if (bindings.length !== fields.size || !bindings.every(([part]) => fields.has(part))) {
+  if (target.object === undefined || bindings.length !== fields.size || !bindings.every(([part]) => fields.has(part))) {
     return true
   }
   return bindings.some(([, value]) => {
