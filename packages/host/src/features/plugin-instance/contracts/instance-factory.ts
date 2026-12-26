@@ -8,7 +8,8 @@ import type { Caller, Subject } from "../../installations/contracts/subject.ts"
 import type { CallFailed, StartFailed } from "./errors.ts"
 
 export interface Cause { readonly activity: string; readonly root: string; readonly depth: number; readonly deadline: number; readonly subject: Subject; readonly open?: readonly ObjectId[] }  // deadline: ms of the Effect Clock; open: objects open on the screen, only from the entry point
-export interface Invocation { readonly input?: Json; readonly next?: (input: Json) => Promise<Json> }
+/** `readOnly`: the declared one of the operation that is answered; absent means unknown, and unknown is read-only for a foreign target. */
+export interface Invocation { readonly input?: Json; readonly next?: (input: Json) => Promise<Json>; readonly readOnly?: boolean }
 export interface PluginPorts {
   /** The area comes from the closure that builds the ports. */
   readonly call: (caller: Caller, target: string, input: Json, cause: Cause) => Effect.Effect<Json, CallFailed>

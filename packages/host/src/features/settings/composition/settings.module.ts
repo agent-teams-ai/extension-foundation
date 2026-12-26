@@ -16,7 +16,7 @@ export const settingsModule = implement<SettingsPorts>()(settingsDeclaration, (d
     const sources = { storage, installations, secrets, failures, newRef }
     const settings: PluginSettings = Object.freeze({
       read: (key, subject) => readSettings(sources, key, subject),
-      save: (key, subject, values) => saveSettings(sources, key, subject, values),
+      save: (key, subject, values, shown = {}) => saveSettings(sources, { key, subject }, values, shown),
       secret: (key, subject, name) => readSecret(sources, key, subject, name),
       removeAll: (key, what) => removeSettings(sources, key, what),
     } satisfies PluginSettings)

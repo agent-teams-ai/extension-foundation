@@ -316,3 +316,21 @@ test("a refused handler gives its own retry, a refused wrapper is skipped", asyn
     assert.deepEqual(codes(wrapped), ["participant-denied"])
   }
 })
+
+test("the answerer is told whether the operation is declared read-only", async () => {
+  const told = async (extra: Partial<ManifestOperation>) => {
+    const seen: unknown[] = []
+    const state = setup({
+      "acme/app/h": (invocation) => Effect.sync(() => {
+        seen.push(invocation.readOnly)
+        return { title: "a" }
+      }),
+    })
+    await withActions(state, (actions) => Effect.gen(function* () {
+      yield* actions.refresh("team", active(app(extra)), { revision: 1, picked: {}, order: {} })
+      yield* actions.run({ area: "team", target: op, input, cause: cause() })
+    }))
+    return seen
+  }
+  assert.deepEqual([await told({}), await told({ readOnly: true })], [[false], [true]])
+})

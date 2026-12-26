@@ -10,6 +10,7 @@ import type { Sources } from "../records/records.ts"
 const writeAttempts = 16
 
 type Declared = ReadonlyMap<string, ManifestSetting>
+type Shown = { readonly [secret: string]: readonly string[] }
 /** One checked change of one setting. `value` is `null` to remove. */
 interface Change {
   readonly setting: ManifestSetting
@@ -25,6 +26,8 @@ interface Request {
   readonly key: PluginKey
   readonly subject: Subject
   readonly declared: Declared
+  /** The origins the person saw, by the name of the secret. */
+  readonly shown: Shown
 }
 
 /** Names of the settings that are used as an address of a secret. */
@@ -59,10 +62,14 @@ function changesOf({ declared, subject }: Request, values: { readonly [name: str
   return { changes, refused }
 }
 
+/** Whether the person saw exactly the addresses the secret would be bound to. */
+const agreed = (shown: readonly string[] | undefined, sendTo: readonly string[]): boolean =>
+  JSON.stringify(shown?.map(originOf)) === JSON.stringify(sendTo)
+
 /** The new secrets, bound to the addresses as they are when the person enters them. */
 const secretsOf = (sources: Sources, request: Request, changes: readonly Change[]) =>
   Effect.gen(function* () {
-    const { key, subject, declared } = request
+    const { key, subject, declared, shown } = request
     const records = yield* loadRecords(sources, key, subject, declared.values())
     const address = (name: string): Json | undefined => {
       const setting = declared.get(name)
@@ -79,7 +86,7 @@ const secretsOf = (sources: Sources, request: Request, changes: readonly Change[
     for (const { setting, value } of changes) {
       if (setting.kind === "secret" && typeof value === "string") {
         const sendTo = originsOf(setting.sendTo, address)
-        if (sendTo === undefined) {
+        if (sendTo === undefined || !agreed(entryOf(shown, setting.name), sendTo)) {
           refused.push(setting.name)
         } else {
           entered.set(setting.name, { ref: sources.newRef(), value, sendTo })
@@ -169,9 +176,9 @@ const commit = (
 
 export const saveSettings = (
   sources: Sources,
-  key: PluginKey,
-  subject: Subject,
+  { key, subject }: { readonly key: PluginKey; readonly subject: Subject },
   values: { readonly [name: string]: Json },
+  shown: Shown,
 ) =>
   Effect.gen(function* () {
     const refuse = (problems: readonly string[]) => Effect.fail(sources.failures.value(key.plugin, problems))
@@ -182,7 +189,7 @@ export const saveSettings = (
     if (declared === undefined) {
       return yield* refuse(["not installed"])
     }
-    const request = { key, subject, declared }
+    const request = { key, subject, declared, shown }
     const { changes, refused } = changesOf(request, values)
     if (refused.length > 0) {
       return yield* refuse(refused)

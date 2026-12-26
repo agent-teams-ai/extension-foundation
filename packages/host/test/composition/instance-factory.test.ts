@@ -123,7 +123,7 @@ test("a call that ignores the signal is left, and its later write is refused", a
         write: () => Effect.sync(() => ({ revision: ++writes, value: null, activity: undefined })),
       },
     })
-    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", {}, cause)))
+    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", { readOnly: false }, cause)))
     yield* gate.entered
     const stopping = yield* Effect.forkChild(running.stop(key()), { startImmediately: true })
     yield* TestClock.adjust("5 seconds")
@@ -175,7 +175,7 @@ test("a write in flight keeps a plugin from a clean stop, and its nested port ca
           ),
       },
     })
-    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", {}, cause)))
+    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", { readOnly: false }, cause)))
     yield* gate.entered
     yield* nested.entered
     const stopping = yield* Effect.forkChild(running.stop(key()), { startImmediately: true })

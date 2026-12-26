@@ -9,6 +9,8 @@ import { ann, bob, createMemoryStorage, key, run, secretSetting, value, world } 
 
 const agent = { kind: "agent" as const, id: "bot", for: "ann" }
 const service = { kind: "service" as const, id: "cron" }
+const api = ["https://api.example.com"]
+const shown = { token: api, team: api }
 const problemsOf = <A>(effect: Effect.Effect<A, unknown>) =>
   Effect.map(Effect.flip(effect), (failure) =>
     typeof failure === "object" && failure !== null && "problems" in failure ? failure.problems : failure)
@@ -38,7 +40,7 @@ test("2: a stored value that no longer matches the schema gives the default; a d
 test("3: a secret answers only while the addresses are those it was entered for", async () => {
   const given = world([value("server"), secretSetting("token", [{ setting: "server" }])])
   const seen = await run(given, (settings) => Effect.gen(function* () {
-    yield* settings.save(key, ann, { server: "https://one.example.com", token: "token-123" })
+    yield* settings.save(key, ann, { server: "https://one.example.com", token: "token-123" }, { token: ["https://one.example.com"] })
     const first = yield* settings.secret(key, ann, "token")
     yield* settings.save(key, ann, { server: "https://two.example.com" })
     const changed = yield* settings.secret(key, ann, "token")
@@ -66,19 +68,19 @@ test("4: a failure at any step of save leaves the old or the new secret, never n
   const current = (settings: PluginSettings) =>
     Effect.map(settings.secret(key, ann, "token"), (found) => found?.value)
   await run(given, (settings) => Effect.gen(function* () {
-    yield* settings.save(key, ann, { token: "old" })
+    yield* settings.save(key, ann, { token: "old" }, shown)
     given.secrets.failing.add("put")
-    yield* Effect.flip(settings.save(key, ann, { token: "new" }))
+    yield* Effect.flip(settings.save(key, ann, { token: "new" }, shown))
     given.secrets.failing.clear()
     assert.equal(yield* current(settings), "old")
     assert.equal(given.secrets.refs.size, 1)
     state.fail = true
-    yield* Effect.flip(settings.save(key, ann, { token: "new" }))
+    yield* Effect.flip(settings.save(key, ann, { token: "new" }, shown))
     state.fail = false
     assert.equal(yield* current(settings), "old")
     assert.equal(given.secrets.refs.size, 1)
     given.secrets.failing.add("remove")
-    yield* settings.save(key, ann, { token: "new" })
+    yield* settings.save(key, ann, { token: "new" }, shown)
     given.secrets.failing.clear()
     assert.equal(yield* current(settings), "new")
   }))
@@ -90,14 +92,14 @@ test("5: the text of a secret is in no record, error or answer of read", async (
   const given = world([value("server", { default: "https://a.example.com" }), secretSetting("token")], failingSaves(inner, state))
   const seen: unknown[] = []
   await run(given, (settings) => Effect.gen(function* () {
-    yield* settings.save(key, ann, { token: "token-123" })
+    yield* settings.save(key, ann, { token: "token-123" }, shown)
     seen.push(yield* settings.read(key, ann))
     given.secrets.failing.add("put")
-    seen.push(yield* Effect.flip(settings.save(key, ann, { token: "token-123" })))
+    seen.push(yield* Effect.flip(settings.save(key, ann, { token: "token-123" }, shown)))
     given.secrets.failing.clear()
     state.fail = true
-    seen.push(yield* Effect.flip(settings.save(key, ann, { token: "token-123" })))
-    seen.push(yield* Effect.flip(settings.save(key, ann, { token: "token-123".repeat(2000) })))
+    seen.push(yield* Effect.flip(settings.save(key, ann, { token: "token-123" }, shown)))
+    seen.push(yield* Effect.flip(settings.save(key, ann, { token: "token-123".repeat(2000) }, shown)))
   }))
   for (const kind of ["installation", "state", "choices", "settings"] satisfies RecordKind[]) {
     seen.push(await inner.list(kind, { from: "", to: "~" }))
@@ -109,12 +111,12 @@ test("an unknown name or a wrong value changes nothing; only a person saves", as
   const given = world([value("mine"), secretSetting("token")])
   await run(given, (settings) => Effect.gen(function* () {
     assert.deepEqual(yield* problemsOf(settings.save(key, ann, { mine: "a", other: 1 })), ["other"])
-    assert.deepEqual(yield* problemsOf(settings.save(key, ann, { mine: 2, token: "" })), ["mine", "token"])
-    assert.deepEqual(yield* problemsOf(settings.save(key, ann, { token: "x".repeat(10_001) })), ["token"])
+    assert.deepEqual(yield* problemsOf(settings.save(key, ann, { mine: 2, token: "" }, shown)), ["mine", "token"])
+    assert.deepEqual(yield* problemsOf(settings.save(key, ann, { token: "x".repeat(10_001) }, shown)), ["token"])
     assert.deepEqual(yield* problemsOf(settings.save(key, agent, { mine: "a" })), ["not a person"])
     assert.deepEqual(yield* settings.read(key, ann), { mine: "", token: { secret: true, name: "token" } })
     assert.equal(given.secrets.refs.size, 0)
-    yield* settings.save(key, ann, { mine: "a", token: "t" })
+    yield* settings.save(key, ann, { mine: "a", token: "t" }, shown)
     yield* settings.save(key, ann, { mine: null, token: null })
     assert.deepEqual(yield* settings.read(key, ann), { mine: "", token: { secret: true, name: "token" } })
     assert.equal(yield* settings.secret(key, ann, "token"), undefined)
@@ -126,10 +128,10 @@ test("8: an origin has no path, user name or wildcard and is written in its norm
   const given = world([value("server"), secretSetting("token", [{ setting: "server" }])])
   await run(given, (settings) => Effect.gen(function* () {
     for (const server of ["https://a.example.com/api", "https://*.example.com", "https://u@example.com"]) {
-      assert.deepEqual(yield* problemsOf(settings.save(key, ann, { server, token: "t" })), ["server"], server)
+      assert.deepEqual(yield* problemsOf(settings.save(key, ann, { server, token: "t" }, shown)), ["server"], server)
     }
     for (const [server, origin] of [["HTTPS://A.Example.com", "https://a.example.com"], ["http://a.example.com:80", "http://a.example.com"]] satisfies [string, string][]) {
-      yield* settings.save(key, ann, { server, token: "t" })
+      yield* settings.save(key, ann, { server, token: "t" }, { token: [server] })
       assert.deepEqual((yield* settings.secret(key, ann, "token"))?.sendTo, [origin])
     }
   }))
@@ -138,8 +140,8 @@ test("8: an origin has no path, user name or wildcard and is written in its norm
 test("removeAll forgets the secrets first and then, for all, the records", async () => {
   const given = world([value("mine"), secretSetting("token"), secretSetting("team", undefined, "everyone")])
   await run(given, (settings) => Effect.gen(function* () {
-    yield* settings.save(key, ann, { mine: "a", token: "t", team: "u" })
-    yield* settings.save(key, bob, { token: "v" })
+    yield* settings.save(key, ann, { mine: "a", token: "t", team: "u" }, shown)
+    yield* settings.save(key, bob, { token: "v" }, shown)
     given.secrets.failing.add("remove")
     yield* Effect.flip(settings.removeAll(key, "secrets"))
     given.secrets.failing.clear()
@@ -151,4 +153,18 @@ test("removeAll forgets the secrets first and then, for all, the records", async
     assert.deepEqual((yield* settings.read(key, ann)).mine, "" satisfies Json)
   }))
   assert.deepEqual(await given.storage.list("settings", { from: "", to: "~" }), [])
+})
+
+test("a secret is refused unless the person was shown exactly where it goes", async () => {
+  const given = world([value("server", { default: "https://one.example.com" }), secretSetting("token", [{ setting: "server" }])])
+  await run(given, (settings) => Effect.gen(function* () {
+    // Somebody changed the address after the form was drawn.
+    yield* settings.save(key, ann, { server: "https://two.example.com" })
+    for (const seen of [undefined, {}, { token: ["https://one.example.com"] }, { token: [] }]) {
+      assert.deepEqual(yield* problemsOf(settings.save(key, ann, { token: "t" }, seen)), ["token"])
+    }
+    assert.equal(given.secrets.refs.size, 0)
+    yield* settings.save(key, ann, { token: "t" }, { token: ["HTTPS://two.example.com"] })
+    assert.equal((yield* settings.secret(key, ann, "token"))?.value, "t")
+  }))
 })

@@ -293,7 +293,7 @@ export function createInstance(sources: InstanceSources): Port.PluginInstance {
       const { installation: { key }, manifest } = sources
       const caller = { plugin: key.plugin, version: manifest.version, contribution: entry.id }
       const settings = await loadSettings(sources, uses, { key, subject: cause.subject }, signal)
-      const readOnly = answersReadOnly(manifest, entry)
+      const readOnly = answersReadOnly(manifest, entry, invocation.readOnly)
       return await runIn({ sources, uses, caller, cause, signal, settings, readOnly }, entry, invocation, run)
     },
   })

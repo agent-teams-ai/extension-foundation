@@ -120,3 +120,27 @@ test("7: a read-only operation reads a state and writes none", async () => {
   assert.deepEqual(seen, [5, refused, refused])
   assert.equal(writes, 0)
 })
+
+test("7: a foreign operation is read-only as its caller declares it, and also when nobody says", async () => {
+  const written = async (readOnly: boolean | undefined, action: "handle" | "replace") => {
+    let writes = 0
+    const instance = await instanceOf({
+      contributes: [contribution({ action, target: "bob/history/list" })],
+      ports: {
+        states: {
+          ...ports.states,
+          write: (_ref, change) => Effect.sync(() => ({ revision: (writes += 1), value: change.value, activity: change.activity })),
+        },
+      },
+      run: async (_input: Json, ctx: Ctx) => {
+        await ctx.state({ id: "acme/projects/selected" }).set(1).catch(() => {})
+        return null
+      },
+    })
+    await instance.invoke(id, { input: {}, ...(readOnly === undefined ? {} : { readOnly }) }, why, signal())
+    return writes
+  }
+  for (const action of ["handle", "replace"] as const) {
+    assert.deepEqual([await written(false, action), await written(true, action), await written(undefined, action)], [1, 0, 0])
+  }
+})

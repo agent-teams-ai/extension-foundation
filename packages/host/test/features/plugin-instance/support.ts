@@ -133,7 +133,7 @@ export interface Given {
 
 const manifestOf = (given: Given): Manifest => {
   const base = manifest(given.contributes ?? [contribution()])
-  return { ...base, opens: { ...base.opens, operations: given.operations ?? [] } }
+  return { ...base, opens: { ...base.opens, operations: given.operations ?? [operation([])] } }
 }
 
 const filesOf = (given: Given): PluginFiles => ({

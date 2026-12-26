@@ -24,6 +24,7 @@ export interface Cause {
 export interface Invocation {
   readonly input?: Json
   readonly next?: (input: Json) => Promise<Json>
+  readonly readOnly?: boolean
 }
 export type CallFailure = EffectCause.YieldableError & {
   readonly _tag: "CallFailed"
