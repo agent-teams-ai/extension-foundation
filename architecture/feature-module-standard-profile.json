@@ -92,6 +92,7 @@
         "questions",
         "history",
         "settings",
+        "permission-summary",
         "network",
         "capabilities",
         "packages",

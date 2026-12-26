@@ -252,6 +252,7 @@ const mine = facts({
     contributionOf(contribution, [uses(own), uses("acme/notes/count")]),
     contributionOf("acme/notes/watch", [], { action: "observe", target: own }),
     contributionOf("acme/notes/spy", [], { action: "observe", target: foreign }),
+    contributionOf("acme/notes/wrap", [], { action: "wrap", target: foreign }),
   ],
 })
 
@@ -266,6 +267,10 @@ test("14: the plugin's own things need no question, a foreign operation and a fl
     (access) => access.setFlows("team", new Map([["acme/notes", [{ target: own, reads: ["a"], sends: ["b"] }]]])))
   assert.deepEqual(flowing.answers, ["after-grant"])
   assert.deepEqual([flowing.seen.asked[0]?.reads, flowing.seen.asked[0]?.sends], [["a"], ["b"]])
+  const wrapping = await decisions({}, mine, [request(foreign, { caller: "acme/notes/wrap", takesPart: true })],
+    (access) => access.setFlows("team", new Map([["acme/notes", [{ target: foreign, reads: ["a"], sends: ["b"] }]]])))
+  assert.deepEqual(wrapping.answers, ["after-grant"])
+  assert.deepEqual([wrapping.seen.asked[0]?.reads, wrapping.seen.asked[0]?.sends], [["a"], ["b"]])
 })
 
 test("an unknown target, an undeclared one and another plugin's contribution are refused", async () => {
