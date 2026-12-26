@@ -1,4 +1,4 @@
-// Builds the three fixture plugins as an author does: each in a folder of its own, with the installed command.
+// Builds the fixture plugins as an author does: each in a folder of its own, with the installed command.
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,17 +64,26 @@ export async function workspaceFile(folder: string, archives: Readonly<Record<st
     ["catalog", ...blocks].map((name) => workspaceBlock(own, name)).join(""));
 }
 
-interface Fixture {
+export interface Fixture {
   readonly id: string;
+  /** "1.0.0" when absent. */
+  readonly version?: string;
   readonly title: string;
   readonly view: boolean;
 }
 
 // The order of their dependencies: a later plugin sees the contract packages of the earlier ones.
-const fixtures: readonly Fixture[] = [
+export const fixtures: readonly Fixture[] = [
   { id: "acme/projects", title: "Projects", view: true },
   { id: "bob/history", title: "History", view: true },
   { id: "carol/rules", title: "Rules", view: false },
+];
+/** The plugins of the permission scenarios; "dave/sender" also as another archive of the same ID. */
+export const extraFixtures: readonly Fixture[] = [
+  { id: "dave/sender", title: "Sender", view: false },
+  { id: "eve/hostile", title: "Hostile", view: false },
+  { id: "eve/leak", title: "Leak", view: false },
+  { id: "dave/sender", title: "Sender", view: false, version: "2.0.0" },
 ];
 
 const compilerOptions = {
@@ -90,7 +99,7 @@ interface Answer {
 }
 
 /** A copy of the sources of one plugin, installed with nothing but archives and the registry. */
-async function prepare(folder: string, { id, title, view }: Fixture,
+async function prepare(folder: string, { id, title, view, version: own = "1.0.0" }: Fixture,
   archives: Readonly<Record<string, string>>): Promise<void> {
   await cp(join(repository, "fixtures/plugins", id.replace("/", "-")), folder, { recursive: true });
   // A view needs a written lower bound of React, which "catalog:" does not give.
@@ -100,7 +109,7 @@ async function prepare(folder: string, { id, title, view }: Fixture,
     ? { react: version("react"), "react-dom": version("react-dom"), "@types/react": "catalog:" }
     : {};
   await writeFile(join(folder, "package.json"), JSON.stringify({
-    name: "@" + id, displayName: title, version: "1.0.0", private: true, type: "module",
+    name: "@" + id, displayName: title, version: own, private: true, type: "module",
     devDependencies: { ...archives, ...react, typebox: "catalog:", typescript: "catalog:" },
   }));
   await writeFile(join(folder, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["*.ts", "*.tsx"] }));
@@ -118,20 +127,20 @@ async function pack(folder: string, out: string): Promise<Answer> {
 
 /** Builds the chain inside `work`, outside the repository; no plugin sees the sources of another. */
 export async function buildPlugins(work: string,
-  archives: Readonly<Record<string, string>>): Promise<readonly BuiltPlugin[]> {
+  archives: Readonly<Record<string, string>>): Promise<{ plugins: readonly BuiltPlugin[]; extra: readonly BuiltPlugin[] }> {
   const needed = ["@extension-foundation/core", "@extension-foundation/kit", "@notes/app-contract"];
   const installed: Record<string, string> = Object.fromEntries(needed.map((name) => [name, archives[name] ?? ""]));
   const built: BuiltPlugin[] = [];
-  for (const fixture of fixtures) {
-    const folder = join(work, fixture.id.replace("/", "-"));
+  for (const fixture of [...fixtures, ...extraFixtures]) {
+    const folder = join(work, fixture.id.replace("/", "-") + "-" + (fixture.version ?? "1.0.0"));
     await mkdir(folder, { recursive: true });
     await prepare(folder, fixture, installed);
-    const { file, contract } = await pack(folder, join(work, "packed"));
+    const { file, contract } = await pack(folder, join(work, "packed", fixture.version ?? "1.0.0"));
     if (file === undefined) throw new Error("no archive of " + fixture.id);
     // A relative name: some `tar` programs read `C:` in a path as a host.
     const manifest = await execute("tar", ["-xzOf", basename(file), "package/plugin.json"], dirname(file));
     built.push({ id: fixture.id, archive: file, manifest: JSON.parse(manifest) as Manifest });
-    if (contract !== undefined) installed["@" + fixture.id + "-contract"] = "file:" + contract;
+    if (contract !== undefined) installed["@" + fixture.id + "-contract"] ??= "file:" + contract;
   }
-  return built;
+  return { plugins: built.slice(0, fixtures.length), extra: built.slice(fixtures.length) };
 }

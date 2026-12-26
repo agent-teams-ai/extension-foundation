@@ -17,15 +17,36 @@ const eventsOf = (events: readonly object[]): ApplicationEvents =>
 
 type Run = <A, E>(work: Effect.Effect<A, E>, signal?: AbortSignal) => Promise<A>
 
+type PermissionMethods = Pick<
+  Area,
+  | "questions" | "answer" | "permissions" | "allow" | "revoke" | "trust" | "settings" | "saveSettings" | "history"
+  | "objectRemoved" | "objectRenamed"
+>
+
+const permissionsOf = (run: Run, commands: AreaCommands): PermissionMethods => ({
+  questions: (by) => run(commands.questions(by)),
+  answer: (question, answer, by, wider) => run(commands.answer(question, answer, by, wider)),
+  permissions: (plugin, by) => run(commands.permissions(plugin, by)),
+  allow: (plugin, grants, by) => run(commands.allow(plugin, grants, by)),
+  revoke: (plugin, grants, by) => run(commands.revoke(plugin, grants, by)),
+  trust: (plugin, on, by, everyone) => run(commands.trust(plugin, on, by, everyone)),
+  settings: (plugin, by) => run(commands.settings(plugin, by)),
+  saveSettings: (plugin, values, by, shown) => run(commands.saveSettings(plugin, values, by, shown)),
+  history: (filter, limit, by) => run(commands.history(filter, limit, by)),
+  objectRemoved: (object) => run(commands.objectRemoved(object)),
+  objectRenamed: (from, to) => run(commands.objectRenamed(from, to)),
+})
+
+// The names of the commands are the names of the public methods; only `items` and `call` differ.
 const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Area => {
   const area: Area = {
     preview: (source) => run(commands.preview(source)),
     install: (preview, by) => run(commands.install(preview, by)),
-    enable: (plugin, revision) => run(commands.enable(plugin, revision)),
-    disable: (plugin, revision) => run(commands.disable(plugin, revision)),
-    remove: (plugin, revision, data) => run(commands.remove(plugin, revision, data)),
-    choose: (target, contribution) => run(commands.choose(target, contribution)),
-    order: (target, contributions) => run(commands.order(target, contributions)),
+    enable: (plugin, revision, by) => run(commands.enable(plugin, revision, by)),
+    disable: (plugin, revision, by) => run(commands.disable(plugin, revision, by)),
+    remove: (plugin, revision, data, by) => run(commands.remove(plugin, revision, data, by)),
+    choose: (target, contribution, by) => run(commands.choose(target, contribution, by)),
+    order: (target, contributions, by) => run(commands.order(target, contributions, by)),
     list: () => run(commands.list()),
     items: (place) => {
       if (closed()) {
@@ -33,35 +54,44 @@ const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Area =
       }
       return commands.items(place)
     },
-    call: (operation, input, by, signal) => run(commands.call(operation, input, by), signal),
+    call: (operation, input, by, options) =>
+      run(commands.call(operation, input, by, options?.open), options?.signal),
     emit: (event, data, options) => run(commands.emit(event, data, options)),
     relations: () => run(commands.relations()),
     diagnostics: () => run(commands.diagnostics()),
+    ...permissionsOf(run, commands),
   }
   return Object.freeze(area)
 }
 
-const allowsEverything = (options: unknown): boolean =>
-  typeof options === "object" && options !== null && "access" in options &&
-  typeof options.access === "object" && options.access !== null && "mode" in options.access &&
-  options.access.mode === "test-allow-all"
-
-/** Opens the Host of an application. Only the test access mode exists until the permission step. */
-export async function openHost(options: HostOptions): Promise<Host> {
-  // Checked as a value: JavaScript can call without it, whatever the types say.
-  if (!allowsEverything(options)) {
-    throw new HostError("access-required")
+// Checked as values: JavaScript can call without them, whatever the types say.
+const requirePorts = (options: unknown) => {
+  const given = (options ?? {}) as Partial<Record<"rights" | "history" | "secrets", unknown>>
+  const ports = [["rights", given.rights], ["history", given.history], ["secrets", given.secrets]] as const
+  for (const [port, value] of ports) {
+    if (typeof value !== "object" || value === null) {
+      throw new HostError("port-required", { port })
+    }
   }
+}
+
+/** Opens the Host of an application. */
+export async function openHost(options: HostOptions): Promise<Host> {
+  requirePorts(options)
   const prepared = await prepareHost()
   if (prepared.status !== "prepared") {
     throw new Error("the Host composition is invalid")
   }
-  const { storage, files, capabilities, sources = [], events = [] } = options
+  const { storage, files, capabilities, sources = [], events = [], rights, history, secrets, network } = options
   const applicationEvents = eventsOf(events)
   const inputs = {
     storage: { "extension-foundation/host/storage": storage },
     files: { "extension-foundation/host/files": files },
-    capabilities: { "extension-foundation/host/capabilities": capabilities },
+    capabilities: { "extension-foundation/host/application-capabilities": capabilities },
+    networkAllow: { "extension-foundation/host/network-allow": [...(network?.allow ?? [])] },
+    rights: { "extension-foundation/host/rights": rights },
+    history: { "extension-foundation/host/plugin-history": history },
+    secrets: { "extension-foundation/host/secret-store": secrets },
     events: { "extension-foundation/host/application-events": applicationEvents },
     sources: { "extension-foundation/host/package-sources": sources },
   }

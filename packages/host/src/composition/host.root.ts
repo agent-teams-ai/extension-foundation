@@ -12,6 +12,14 @@ import { installationsGroup } from "../features/installations/composition/instal
 import { packagesGroup } from "../features/packages/composition/packages.group.ts"
 import { relationGraphGroup } from "../features/relation-graph/composition/relation-graph.group.ts"
 import { runningGroup } from "../features/running/composition/running.group.ts"
+import { capabilitiesGroup } from "../features/capabilities/composition/capabilities.group.ts"
+import { grantsGroup } from "../features/grants/composition/grants.group.ts"
+import { guardedStatesGroup } from "../features/guarded-states/composition/guarded-states.group.ts"
+import { namesGroup } from "../features/names/composition/names.group.ts"
+import { networkGroup } from "../features/network/composition/network.group.ts"
+import { permissionSummaryGroup } from "../features/permission-summary/composition/permission-summary.group.ts"
+import { questionsGroup } from "../features/questions/composition/questions.group.ts"
+import { settingsGroup } from "../features/settings/composition/settings.group.ts"
 import { hostInputs } from "./host.inputs.ts"
 import type { HostPorts } from "./host.inputs.ts"
 import { instancesGroup } from "./instances.group.ts"
@@ -27,8 +35,9 @@ export const prepareHost = () =>
   effectFor<HostPorts>().prepare({
     profileId: "extension-foundation/host",
     modules: [
-      accessGroup, actionsGroup, callsGroup, commandsGroup, diagnosticsGroup, historyGroup, installationsGroup,
-      instancesGroup, packagesGroup, relationGraphGroup, runningGroup,
+      accessGroup, actionsGroup, callsGroup, capabilitiesGroup, commandsGroup, diagnosticsGroup, grantsGroup,
+      guardedStatesGroup, historyGroup, installationsGroup, instancesGroup, namesGroup, networkGroup, packagesGroup,
+      permissionSummaryGroup, questionsGroup, relationGraphGroup, runningGroup, settingsGroup,
     ],
     roots: { commands: commandsModule },
     inputs: hostInputs,

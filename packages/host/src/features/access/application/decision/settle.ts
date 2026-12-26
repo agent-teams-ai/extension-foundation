@@ -17,7 +17,7 @@ const takeOnce = (run: Run) =>
   Effect.gen(function* () {
     for (const [id, key] of run.once) {
       // A port answer: only exactly `true` takes it.
-      const taken: unknown = yield* guarded(() => run.env.grants.use(key, id, run.request.cause.root))
+      const taken: unknown = yield* guarded(() => run.env.grants.use(key, id, run.request.cause.root), "storage")
       if (taken !== true) {
         return id
       }

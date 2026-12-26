@@ -4,6 +4,7 @@ import type { ObjectSpec } from "../../domain/objects.ts"
 export interface Capability {
   readonly id: string
   readonly effect: EffectKind
+  readonly input: JsonSchema
   readonly importance?: "ordinary" | "important"
   readonly object?: ObjectSpec
   readonly listed?: true

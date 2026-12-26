@@ -34,26 +34,79 @@ function command<Args extends TSchema>(args: Args, run: (value: Static<Args>) =>
 
 const Plugin = Type.Object({ plugin: Type.String(), revision: Type.Number() });
 const Source = Type.Object({ source: Type.String() });
+const Named = Type.Object({ plugin: Type.String() });
+const ObjectIdSchema = Type.Object({ type: Type.String(), id: Type.Array(Type.String()) }, { additionalProperties: false });
+const Target = Type.Union([ObjectIdSchema, Type.Literal("every")]);
+const Call = Type.Object({ operation: Type.String(), input: Type.Unknown() });
 
 function pluginCommands({ area }: Application): readonly (readonly [string, Command])[] {
   return [
     ["preview", command(Source, ({ source }) => area.preview(source))],
     ["install", command(Source, async ({ source }) => area.install(await area.preview(source), local))],
-    ["enable", command(Plugin, ({ plugin, revision }) => area.enable(plugin, revision))],
-    ["disable", command(Plugin, ({ plugin, revision }) => area.disable(plugin, revision))],
+    ["enable", command(Plugin, ({ plugin, revision }) => area.enable(plugin, revision, local))],
+    ["disable", command(Plugin, ({ plugin, revision }) => area.disable(plugin, revision, local))],
     ["remove", command(Type.Object({ plugin: Type.String(), revision: Type.Number(),
       data: Type.Optional(Type.Union([Type.Literal("keep"), Type.Literal("delete")])) }),
-      ({ plugin, revision, data }) => area.remove(plugin, revision, data ?? "keep"))],
+      ({ plugin, revision, data }) => area.remove(plugin, revision, data ?? "keep", local))],
     ["choose", command(Type.Object({ target: Type.String(), contribution: Type.Optional(Type.String()) }),
-      ({ target, contribution }) => area.choose(target, contribution))],
-    ["call", command(Type.Object({ operation: Type.String(), input: Type.Unknown() }),
-      ({ operation, input }) => area.call(operation, input as Parameters<Area["call"]>[1], local))],
+      ({ target, contribution }) => area.choose(target, contribution, local))],
+    ["call", command(Call, ({ operation, input }) => area.call(operation, input as Parameters<Area["call"]>[1], local))],
     ["emit", command(Type.Object({ event: Type.String(), data: Type.Unknown(), eventId: Type.String() }),
       ({ event, data, eventId }) => area.emit(event, data as Parameters<Area["emit"]>[1], { eventId, by: local }))],
     ["items", command(Type.Object({ place: Type.String() }), ({ place }) => area.items(place))],
     ["state", command(Type.Object({}), () => area.list())],
     ["explain", command(Type.Object({ plugin: Type.String() }),
       async ({ plugin }) => (await area.relations()).explain("plugin:" + plugin))],
+    ["diagnostics", command(Type.Object({}), () => area.diagnostics())],
+  ];
+}
+
+function permissionCommands({ area }: Application): readonly (readonly [string, Command])[] {
+  const Grant = Type.Object({ contribution: Type.String(), target: Type.String(), object: Target,
+    lasts: Type.Union([Type.Literal("session"), Type.Literal("always")]) });
+  return [
+    ["questions", command(Type.Object({}), () => area.questions(local))],
+    ["answer", command(Type.Object({
+      id: Type.String(), revision: Type.Integer({ minimum: 1 }),
+      answer: Type.Union([Type.Literal("once"), Type.Literal("session"), Type.Literal("always"),
+        Type.Literal("no"), Type.Literal("closed")]),
+      wider: Type.Optional(Type.Object({ object: Type.Optional(Target), everyone: Type.Optional(Type.Literal(true)) },
+        { additionalProperties: false })),
+    }, { additionalProperties: false }),
+      ({ id, revision, answer, wider }) => area.answer({ id, revision }, answer, local, wider))],
+    ["permissions", command(Named, ({ plugin }) => area.permissions(plugin, local))],
+    ["allow", command(Type.Object({ plugin: Type.String(), grants: Type.Array(Grant) }),
+      ({ plugin, grants }) => area.allow(plugin, grants as Parameters<Area["allow"]>[1], local))],
+    ["revoke", command(Type.Object({ plugin: Type.String(), grants: Type.Array(Type.String()) }),
+      ({ plugin, grants }) => area.revoke(plugin, grants, local))],
+    ["trust", command(Type.Object({ plugin: Type.String(), on: Type.Boolean() }),
+      ({ plugin, on }) => area.trust(plugin, on, local))],
+    ["history", command(Type.Object({ plugin: Type.Optional(Type.String()) }),
+      ({ plugin }) => area.history(plugin === undefined ? {} : { plugin }, 100, local))],
+    ["saveSettings", command(Type.Object({ plugin: Type.String(), values: Type.Object({}),
+      shown: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))) }),
+      ({ plugin, values, shown }) =>
+        area.saveSettings(plugin, values as Parameters<Area["saveSettings"]>[1], local, shown))],
+  ];
+}
+
+/** A call that a test does not wait for: `begin` starts it, `finish` gives its outcome. */
+function longCalls({ area }: Application): readonly (readonly [string, Command])[] {
+  const running = new Map<number, Promise<() => unknown>>();
+  return [
+    ["begin", command(Call, ({ operation, input }) => {
+      const call = running.size + 1;
+      running.set(call, area.call(operation, input as Parameters<Area["call"]>[1], local).then(
+        value => () => value,
+        (error: unknown) => () => { throw error; },
+      ));
+      return { call };
+    })],
+    ["finish", command(Type.Object({ call: Type.Number() }), async ({ call }) => {
+      const outcome = running.get(call);
+      if (outcome === undefined) throw new CommandError("bad-request", "no such call");
+      return (await outcome)();
+    })],
   ];
 }
 
@@ -69,5 +122,7 @@ export function commandTable(application: Application): ReadonlyMap<string, Comm
     ["note.list", command(Type.Object({}), () => notes.list())],
     ["close", command(Type.Object({}), () => application.close())],
     ...pluginCommands(application),
+    ...permissionCommands(application),
+    ...longCalls(application),
   ]);
 }

@@ -1,5 +1,5 @@
 import { canonicalJson } from "@extension-foundation/core"
-import type { Json, NeedUse } from "@extension-foundation/core"
+import type { Json, JsonSchema, NeedUse } from "@extension-foundation/core"
 import { Effect } from "effect"
 import { Compile } from "typebox/compile"
 import { withSettings } from "../../domain/covers.ts"
@@ -19,6 +19,7 @@ export interface Target {
   readonly readOnly?: true
   readonly object?: ObjectSpec
   readonly needs: TargetFacts["needs"]
+  readonly input?: JsonSchema
   readonly capability?: Capability
 }
 
@@ -26,6 +27,7 @@ const ofCapability = (capability: Capability): Target => ({
   id: capability.id,
   kind: "capability",
   effect: capability.effect,
+  input: capability.input,
   important: capability.importance !== "ordinary",
   ...(capability.object === undefined ? {} : { object: capability.object }),
   needs: [],

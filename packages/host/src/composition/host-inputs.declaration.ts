@@ -1,5 +1,9 @@
 import { declareModule } from "@get-modular/assembly"
-import { CapabilitiesContract } from "../features/access/composition/access.contracts.ts"
+import { ApplicationCapabilitiesContract } from "../features/capabilities/composition/capabilities.contracts.ts"
+import { PluginHistoryContract } from "../features/history/composition/history.contracts.ts"
+import { NetworkAllowContract } from "../features/network/composition/network.contracts.ts"
+import { RightsContract } from "../features/rights/composition/rights.contracts.ts"
+import { SecretStoreContract } from "../features/settings/composition/settings.contracts.ts"
 import { ApplicationEventsContract } from "../features/actions/composition/actions.contracts.ts"
 import { PluginStorageContract } from "../features/installations/composition/installations.contracts.ts"
 import { PackageSourcesContract } from "../features/packages/composition/packages.contracts.ts"
@@ -23,10 +27,38 @@ export const filesInputDeclaration = declareModule({
   slots: [],
 })
 export const capabilitiesInputDeclaration = declareModule({
-  moduleId: "extension-foundation/host/capabilities",
-  implementationId: "extension-foundation/host/capabilities/application",
+  moduleId: "extension-foundation/host/application-capabilities",
+  implementationId: "extension-foundation/host/application-capabilities/application",
   owner,
-  provides: [CapabilitiesContract.provide()],
+  provides: [ApplicationCapabilitiesContract.provide()],
+  slots: [],
+})
+export const networkAllowInputDeclaration = declareModule({
+  moduleId: "extension-foundation/host/network-allow",
+  implementationId: "extension-foundation/host/network-allow/application",
+  owner,
+  provides: [NetworkAllowContract.provide()],
+  slots: [],
+})
+export const rightsInputDeclaration = declareModule({
+  moduleId: "extension-foundation/host/rights",
+  implementationId: "extension-foundation/host/rights/application",
+  owner,
+  provides: [RightsContract.provide()],
+  slots: [],
+})
+export const historyInputDeclaration = declareModule({
+  moduleId: "extension-foundation/host/plugin-history",
+  implementationId: "extension-foundation/host/plugin-history/application",
+  owner,
+  provides: [PluginHistoryContract.provide()],
+  slots: [],
+})
+export const secretsInputDeclaration = declareModule({
+  moduleId: "extension-foundation/host/secret-store",
+  implementationId: "extension-foundation/host/secret-store/application",
+  owner,
+  provides: [SecretStoreContract.provide()],
   slots: [],
 })
 export const eventsInputDeclaration = declareModule({

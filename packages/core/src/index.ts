@@ -1,6 +1,8 @@
 export { isContributionOperation } from "./features/contributions/index.ts";
 export { createPointContribution } from "./features/contributions/index.ts";
 export { contributionLimits, contributionsForBinding, matchPointContributions } from "./features/contributions/index.ts";
+export { snapshotMetadata } from "./features/contributions/index.ts";
+export type { MetadataValue, MetadataRecord } from "./features/contributions/index.ts";
 export type {
   OwnerContract,
   ReadonlyMetadata,

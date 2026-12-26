@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect"
 import type { Person, StoredQuestion } from "../../domain/merge.ts"
-import { audienceOf } from "../../domain/to-grants.ts"
+import { sameObject } from "../../domain/merge.ts"
+import { canAnswerOnce } from "../../domain/to-grants.ts"
 import type { Env } from "../records/records.ts"
 import { shown } from "../records/shown.ts"
 import type { Reply } from "../records/shown.ts"
@@ -22,8 +23,21 @@ const allowed = (env: Env, area: string, reply: Reply, question: StoredQuestion)
     if (others && !(yield* manages(env, reply.by, area))) {
       return yield* env.failures.value("answer", ["not allowed"])
     }
-    if (reply.answer === "once" && audienceOf(question, reply.everyone) === "everyone") {
-      return yield* env.failures.value("answer", ["everyone cannot be once"])
+    const { object, everyone, answer } = reply
+    if (answer === "closed") {
+      if (object !== undefined || everyone !== undefined) {
+        return yield* env.failures.value("answer", ["closing grants nothing"])
+      }
+      return
+    }
+    if (question.for === "managers" && everyone !== true) {
+      return yield* env.failures.value("answer", ["confirm the audience"])
+    }
+    if (answer === "once" && (everyone === true || object !== undefined || !canAnswerOnce(question))) {
+      return yield* env.failures.value("answer", ["one-time consent is not available"])
+    }
+    if (object !== undefined && object !== "every" && !question.items.some((item) => sameObject(object, item.object))) {
+      return yield* env.failures.value("answer", ["object not shown"])
     }
   })
 

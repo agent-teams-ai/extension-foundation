@@ -1,5 +1,5 @@
-import type { Json, NeedUse } from "@extension-foundation/core"
-import { neededObject, ownField } from "./objects.ts"
+import type { Json, JsonSchema, NeedUse } from "@extension-foundation/core"
+import { isFields, neededObject, ownField } from "./objects.ts"
 import type { Fields, Needed, ObjectSpec } from "./objects.ts"
 
 export interface Inner {
@@ -48,4 +48,22 @@ export function innerNeed(
   }
   const known = Object.fromEntries(entries)
   return { known, needed: neededObject(spec, known) }
+}
+
+/**
+ * Only a plain, explicitly closed object proves the whole input before execution. More complex schemas wait for
+ * the actual call. Every named field, also an optional one, must be known; no extra field may be inferred away.
+ */
+export function knowsAll(schema: JsonSchema | undefined, known: Fields): boolean {
+  if (schema === undefined || !isFields(schema)) {
+    return false
+  }
+  const plain = ["type", "properties", "required", "additionalProperties", "minProperties", "maxProperties",
+    "enum", "const", "title", "description", "default", "examples"]
+  const { properties } = schema
+  return schema.type === "object" && schema.additionalProperties === false
+    && Object.keys(schema).every((word) => plain.includes(word))
+    && properties !== undefined && isFields(properties)
+    && Object.keys(properties).every((name) => Object.hasOwn(known, name))
+    && Object.keys(known).every((name) => Object.hasOwn(properties, name))
 }

@@ -1,4 +1,4 @@
-import { contributionsForBinding, matchPointContributions, type OwnerExtensionPoint, type PointContribution } from "@extension-foundation/core";
+import { contributionsForBinding, matchPointContributions, snapshotMetadata, type MetadataValue, type OwnerExtensionPoint, type PointContribution } from "@extension-foundation/core";
 import { labelPoint } from "./point-label-owner.js";
 import { limitPoint } from "./point-limit-owner.js";
 
@@ -31,7 +31,8 @@ export function observe() {
     contract: { id: binding.id, revision: binding.revision }, operation: binding.operation, required: true,
     payload: binding.operation === "add" ? { limit: 80 } : { label: binding.operation },
   }));
-  const compatible = matchPointContributions(metadata, [point]);
+  const inert: MetadataValue = snapshotMetadata(metadata);
+  const compatible = matchPointContributions(inert, [point]);
   if (!compatible.ok) throw new Error(compatible.reason);
   const projectionStart = validatorCalls;
   const projectedLimit = contributionsForBinding(compatible.selected, point, point.contracts[0]);
@@ -67,6 +68,7 @@ export function observe() {
   const malformed = matchPointContributions([{ ...first, id: "../invalid" }], [point]);
   if (malformed.ok) throw new Error("Malformed carrier accepted");
   return {
+    snapshotFrozen: Object.isFrozen(inert), snapshotDetached: !Object.is(inert, metadata),
     diagnostics, malformedAttributed: "contribution" in malformed,
     operations: compatible.selected.map(entry => entry.operation),
     values: compatible.selected.map(({ payload }) => "limit" in payload ? payload.limit : payload.label),

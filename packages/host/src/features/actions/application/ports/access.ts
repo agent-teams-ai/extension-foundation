@@ -18,7 +18,8 @@ export interface AccessRequest {
 export type Retry = "after-grant" | "never"
 export type Decision =
   | { readonly allowed: true }
-  | { readonly allowed: false; readonly retry: Retry }
+  /** `reason` `storage` or `port`: nothing was decided, a port did not answer. */
+  | { readonly allowed: false; readonly retry: Retry; readonly reason?: string }
 export interface TargetFacts {
   readonly id: string
   readonly kind: "operation" | "event" | "state"

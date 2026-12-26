@@ -62,7 +62,7 @@ export function grantsOf(run: Run, key: PluginKey): Effect.Effect<PluginGrants, 
   if (known !== undefined) {
     return Effect.succeed(known)
   }
-  return Effect.flatMap(guarded(() => run.env.grants.of(key)), (found) => {
+  return Effect.flatMap(guarded(() => run.env.grants.of(key), "storage"), (found) => {
     if (!Array.isArray(found.grants) || !Array.isArray(found.trusted)) {
       return refused("port")
     }
@@ -77,7 +77,7 @@ export function settingsOf(run: Run, plugin: string): Effect.Effect<Fields, Refu
     return Effect.succeed(known)
   }
   const { area, cause } = run.request
-  const read = guarded<Json>(() => run.env.settings.read({ area, plugin }, cause.subject))
+  const read = guarded<Json>(() => run.env.settings.read({ area, plugin }, cause.subject), "storage")
   return Effect.flatMap(read, (values) => {
     if (!isFields(values)) {
       return refused("port")

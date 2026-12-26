@@ -11,7 +11,7 @@ import {
   QuestionsContract, RightsContract,
 } from "../../../src/features/access/composition/access.contracts.ts"
 import type { AccessDecisionPorts } from "../../../src/features/access/composition/access.contracts.ts"
-import { accessDecisionGroup } from "../../../src/features/access/composition/access.group.ts"
+import { accessGroup } from "../../../src/features/access/composition/access.group.ts"
 import type { Access, AccessFacts, AccessRequest, CapabilityInfo, ContributionFacts, Decision, TargetFacts } from "../../../src/features/access/index.ts"
 import type { DiagnosticEntry, Diagnostics } from "../../../src/features/diagnostics/index.ts"
 import type { Grant, Grants } from "../../../src/features/grants/index.ts"
@@ -86,7 +86,7 @@ export interface Broken {
   readonly record?: Diagnostics["record"]
 }
 
-type Asked = Omit<Question, "id" | "revision" | "more">
+type Asked = Omit<Question, "id" | "revision" | "more" | "canAnswerOnce">
 
 export const grant = (given: Partial<Grant> & Pick<Grant, "target">): Grant => ({
   id: `g-${Math.random()}`, contribution, object: "every", for: "person:ann", answer: "yes", lasts: "always",
@@ -184,7 +184,7 @@ export const prepareFeature = (fakes: Fakes, rights: Effect.Effect<void, Error> 
       given(declarations.capabilities, CapabilitiesContract.id, fakes.capabilities),
       given(declarations.settings, PluginSettingsContract.id, fakes.settings),
       given(declarations.diagnostics, DiagnosticsContract.id, fakes.diagnostics),
-      group("extension-foundation/host/test", [accessDecisionGroup, root]),
+      group("extension-foundation/host/test", [accessGroup, root]),
     ],
     roots: { feature: root },
   })

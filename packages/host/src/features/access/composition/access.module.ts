@@ -1,17 +1,12 @@
 import { implement } from "@get-modular/effect"
 import { Effect } from "effect"
 import { sha256 } from "../adapters/sha256.ts"
-import { testAllowAll } from "../adapters/test-allow-all.ts"
 import { decide } from "../application/use-cases/decide.ts"
 import type { Env } from "../application/decision/run.ts"
 import { visible } from "../application/use-cases/visible.ts"
 import type { Access } from "../contracts/access.ts"
-import type { AccessDecisionPorts, AccessPorts } from "./access.contracts.ts"
-import { accessDeclaration, testAccessDeclaration } from "./access.declaration.ts"
-
-export const testAccessModule = implement<AccessPorts>()(testAccessDeclaration, () =>
-  Effect.succeed({ instance: testAllowAll, capabilities: { "extension-foundation/host/access": testAllowAll } }),
-)
+import type { AccessDecisionPorts } from "./access.contracts.ts"
+import { accessDeclaration } from "./access.declaration.ts"
 
 export const accessModule = implement<AccessDecisionPorts>()(accessDeclaration, (dependencies) =>
   Effect.sync(() => {

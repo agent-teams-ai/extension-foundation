@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { openHost } from "../../src/index.ts"
+import { HostError, oneOwner, openHost } from "../../src/index.ts"
 import type { Area, HostOptions } from "../../src/index.ts"
 import {
   ann, archiveOf, capabilities, code, data, install, installAll, note, open, place, plugins, revisionOf, write,
@@ -9,12 +9,20 @@ import type { Data } from "./host-support.ts"
 
 const tabs = (area: Area) => area.items(place).map((entry) => entry.plugin)
 
-test("openHost without access is refused", async () => {
+test("openHost without one of the ports of the application is refused and names it", async () => {
   const given = data()
-  const options = { storage: given.storage, files: given.files, capabilities }
-  // What JavaScript can do although the types forbid it.
-  for (const access of [undefined, { mode: "open" }]) {
-    assert.equal(await code(openHost({ ...options, access } as unknown as HostOptions)), "access-required")
+  const options = {
+    storage: given.storage, files: given.files, capabilities,
+    rights: oneOwner(ann.id), history: given.history, secrets: given.secrets,
+  }
+  for (const port of ["rights", "history", "secrets"] as const) {
+    // What JavaScript can do although the types forbid it.
+    const without = { ...options, [port]: undefined } as unknown as HostOptions
+    await assert.rejects(openHost(without), (error: unknown) => {
+      assert.ok(error instanceof HostError)
+      assert.deepEqual([error.code, error.detail], ["port-required", { port }])
+      return true
+    })
   }
 })
 
@@ -23,14 +31,14 @@ test("disabling the middle plugin switches off exactly its dependants, enabling 
   const area = await host.area("notes")
   await installAll(area)
   assert.deepEqual(tabs(area), [...plugins])
-  const changed = await area.disable("bob/b", await revisionOf(area, "bob/b"))
+  const changed = await area.disable("bob/b", await revisionOf(area, "bob/b"), ann)
   const because = { reason: "disabled", plugin: "bob/b" }
   assert.deepEqual(changed.stopped, ["carol/c", "bob/b"])
   assert.deepEqual((await area.list()).map((view) => [view.plugin, view.status, view.because]), [
     ["acme/a", "running", undefined], ["bob/b", "disabled", because], ["carol/c", "waiting", because],
   ])
   assert.deepEqual(tabs(area), ["acme/a"])
-  await area.enable("bob/b", await revisionOf(area, "bob/b"))
+  await area.enable("bob/b", await revisionOf(area, "bob/b"), ann)
   assert.deepEqual(tabs(area), [...plugins])
   assert.equal((await host.close()).complete, true)
 })
@@ -55,7 +63,7 @@ test("two commands with one revision: one succeeds, the other is refused", async
   const area = await host.area("notes")
   await install(area, "acme/a")
   const revision = await revisionOf(area, "acme/a")
-  const both = await Promise.all([code(area.disable("acme/a", revision)), code(area.enable("acme/a", revision))])
+  const both = await Promise.all([code(area.disable("acme/a", revision, ann)), code(area.enable("acme/a", revision, ann))])
   assert.deepEqual(both.toSorted(), ["done", "revision-changed"])
   await host.close()
 })
@@ -141,8 +149,8 @@ test("close waits for the running install and every method is refused afterwards
 
   const refused = [
     host.area("notes"), host.close(), area.preview("mem:acme/a"), area.install(preview, ann),
-    area.enable("acme/a", 1), area.disable("acme/a", 1), area.remove("acme/a", 1, "keep"), area.choose(place, undefined),
-    area.order(place, []), area.list(), area.call(write, {}, ann), area.emit("x/y", null, { eventId: "1", by: ann }),
+    area.enable("acme/a", 1, ann), area.disable("acme/a", 1, ann), area.remove("acme/a", 1, "keep", ann), area.choose(place, undefined, ann),
+    area.order(place, [], ann), area.list(), area.call(write, {}, ann), area.emit("x/y", null, { eventId: "1", by: ann }),
     area.relations(), area.diagnostics(),
   ]
   for (const work of refused) {
@@ -157,10 +165,10 @@ test("state is written by the plugin and kept or deleted on remove", async () =>
   const area = await host.area("notes")
   await install(area, "acme/a")
   assert.equal(await area.call(write, { text: "kept" }, ann), "kept")
-  await area.remove("acme/a", await revisionOf(area, "acme/a"), "keep")
+  await area.remove("acme/a", await revisionOf(area, "acme/a"), "keep", ann)
   await install(area, "acme/a")
   assert.equal(await area.call(write, {}, ann), "kept")
-  await area.remove("acme/a", await revisionOf(area, "acme/a"), "delete")
+  await area.remove("acme/a", await revisionOf(area, "acme/a"), "delete", ann)
   await install(area, "acme/a")
   assert.equal(await area.call(write, {}, ann), "empty")
   assert.ok((await area.relations()).explain("plugin:acme/a").items.length > 0, note)

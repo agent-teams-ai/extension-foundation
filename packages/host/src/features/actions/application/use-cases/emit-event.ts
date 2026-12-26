@@ -169,7 +169,8 @@ const emitWith = (given: Env): Deliveries["emit"] =>
       if (matches === undefined) {
         return yield* env.failures.call("unavailable", "later")
       }
-      if (!matches(event.data)) {
+      // The id is a part of the record key of the event.
+      if (!matches(event.data) || event.id === "" || !event.id.isWellFormed()) {
         return yield* env.failures.call("failed", "never", { reason: "invalid-input" })
       }
       const { name, id } = event

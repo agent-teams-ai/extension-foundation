@@ -4,15 +4,32 @@ export type { PluginFiles } from "./features/plugin-instance/contracts/files.ts"
 export type { CapabilityInfo, Capabilities } from "./features/access/contracts/capabilities.ts"
 export type { PackageSource } from "./features/packages/contracts/source.ts"
 export { openHost } from "./open-host.ts"
+export { oneOwner } from "./features/rights/adapters/one-owner.ts"
+export type { Rights, RightsQuestion } from "./features/rights/contracts/rights.ts"
+export type { SecretStore, ShownOrigins } from "./features/settings/contracts/secrets.ts"
+export type { PluginHistory, HistoryLine } from "./features/history/contracts/lines.ts"
+export type { ObjectId } from "./features/installations/contracts/object.ts"
 export { HostError } from "./features/commands/contracts/host-error.ts"
 export type {
+  Activity,
+  Allowed,
   Area,
   Because,
+  CallOptions,
   Changed,
+  Grant,
+  HistoryFilter,
   Host,
   HostOptions,
   InstallPreview,
   Missing,
+  NeedProblem,
+  PermissionItem,
+  Permissions,
+  Question,
+  QuestionAnswer,
+  Questionnaire,
+  Wider,
   PluginView,
 } from "./features/commands/contracts/host.ts"
 export type { Conflict, PlacedItem } from "./features/actions/contracts/items.ts"

@@ -558,7 +558,8 @@ so.
   middle.
 - After consent the user sees "Repeat", if nothing was done yet. The Host never replays
   an old changing action, because its data may be stale. A one-time consent is valid only
-  for the same final input.
+  for the same final input. If a check before the start does not know the whole input
+  yet, its question offers no one-time answer.
 - If a step fails or is refused after another step has already changed or sent something,
   the user sees **"Partly done"** with the list of finished steps and no "Repeat", which
   would do them twice. The caller receives the error with `done` and `retry: "never"`. The

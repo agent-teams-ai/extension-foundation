@@ -47,7 +47,7 @@ export interface World {
   historyDown: boolean
   readonly capabilities: CapabilityInfo[]
   readonly events: { readonly id: string; readonly data: JsonSchema }[]
-  decide: (request: AccessRequest) => "allowed" | "denied" | "after-grant"
+  decide: (request: AccessRequest) => "allowed" | "denied" | "after-grant" | "undecided"
   readonly refreshed: { readonly area: string; readonly facts: AccessFacts }[]
 }
 
@@ -66,10 +66,15 @@ export const world = (): World => ({
   refreshed: [],
 })
 
-const decisionOf = (answer: ReturnType<World["decide"]>): Decision =>
-  answer === "allowed"
-    ? { allowed: true, limits: [], objects: "every" }
-    : { allowed: false, retry: answer === "after-grant" ? "after-grant" : "never", reason: "fake" }
+const decisionOf = (answer: ReturnType<World["decide"]>): Decision => {
+  if (answer === "allowed") {
+    return { allowed: true, limits: [], objects: "every" }
+  }
+  if (answer === "undecided") {
+    return { allowed: false, retry: "after-grant", reason: "storage" }
+  }
+  return { allowed: false, retry: answer === "after-grant" ? "after-grant" : "never", reason: "fake" }
+}
 
 const fakeRunning = (state: World): Running => ({
   start: () => Effect.void,

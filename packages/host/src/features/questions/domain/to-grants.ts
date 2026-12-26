@@ -19,9 +19,14 @@ export interface AnswerGrant {
   readonly at: number
 }
 
+/** The same eligibility determines the visible choice and whether a submitted choice is valid. */
+export const canAnswerOnce = (question: StoredQuestion): boolean =>
+  question.for.startsWith("person:") && !question.more && question.items.length > 0 &&
+  question.items.every(({ input }) => input !== undefined && input.length > 0)
+
 /** Whom the grants of an answer are for. Managers have no person of their own: their answer is for everyone. */
 export const audienceOf = (question: { readonly for: string }, everyone: true | undefined): string =>
-  everyone || question.for === "managers" ? "everyone" : question.for
+  everyone === true || question.for === "managers" ? "everyone" : question.for
 
 /** The objects the answer is about: the one the person chose, else each item object once. */
 function objectsOf(question: StoredQuestion, given: Given): readonly (AskedObject | "every")[] {
@@ -53,8 +58,9 @@ export function grantsOfAnswer(id: string, question: StoredQuestion, given: Give
     ...(question.reads && { reads: question.reads }),
     ...(question.sends && { sends: question.sends }),
   } as const
+  // Never a one-time grant without its input.
   const parts = given.answer === "once"
-    ? question.items.map(({ object, input }) => ({ object, input }))
+    ? question.items.flatMap(({ object, input }) => (input === undefined ? [] : [{ object, input }]))
     : objectsOf(question, given).map((object) => ({ object }))
   return parts.map((part, index) => ({ ...common, ...part, id: `${id}#${question.revision}#${index}` }))
 }

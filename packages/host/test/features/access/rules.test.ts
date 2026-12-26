@@ -1,3 +1,4 @@
+import { StorageFailed } from "../../../src/features/installations/contracts/errors.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Json } from "@extension-foundation/core"
@@ -109,12 +110,24 @@ test("6: a one-time grant taken meanwhile counts as if it did not exist", async 
 
 test("6: a look ahead at an inner need takes no one-time grant", async () => {
   const once = grant({ id: "once", target: write, contribution: handling, lasts: "once", input: digest({ projectId: "p1" }) })
-  const found = await decisions({ grants: [grant({ target: creating }), once] }, chain, [
+  const input = { type: "object", properties: { projectId: { type: "string" } }, additionalProperties: false } as const
+  const whole = capabilities.map((entry) => (entry.id === write ? { ...entry, input } : entry))
+  const found = await decisions({ capabilities: whole, grants: [grant({ target: creating }), once] }, chain, [
     request(creating, { root: "r1" }), request(creating, { root: "r2" }),
     request(write, { caller: handling, root: "r2" }), request(write, { caller: handling, root: "r3" }),
   ])
   assert.deepEqual(found.answers, [true, true, true, "after-grant"])
   assert.deepEqual(found.seen.used, ["once"])
+})
+
+test("6: a one-time grant of a direct call does not pass a look ahead that does not know the whole input", async () => {
+  const input = { type: "object", properties: { projectId: { type: "string" }, title: { type: "string" } }, additionalProperties: false } as const
+  const titled = capabilities.map((entry) => (entry.id === write ? { ...entry, input } : entry))
+  const once = grant({ id: "once", target: write, contribution: handling, lasts: "once", input: digest({ projectId: "p1" }) })
+  const found = await decisions({ capabilities: titled, grants: [grant({ target: creating }), once] }, chain, [request(creating)])
+  assert.deepEqual(found.answers, ["after-grant"])
+  assert.equal(found.seen.asked.length, 1)
+  assert.deepEqual(found.seen.used, [])
 })
 
 const limited = (only: Json | undefined, required = false) => ({
@@ -444,4 +457,14 @@ test("a consent to take part is no consent to call, and the other way round", as
   assert.deepEqual((await run([part("yes")])).answers, ["after-grant", true])
   assert.deepEqual((await run([call("yes"), part("no")])).answers, [true, "never"])
   assert.deepEqual((await run([part("yes"), call("no")])).answers, ["never", true])
+})
+
+// Actions tell a port that did not answer from a "no" by this reason.
+test("grants that cannot be read refuse with the reason `storage`", async () => {
+  const broken = { of: () => Effect.fail(new StorageFailed({ cause: "down" })) }
+  const found = await withAccess(neighbours({ broken }), (access) => Effect.gen(function* () {
+    yield* access.refresh("team", mine)
+    return yield* access.decide(request(foreign, { caller: "acme/notes/spy", takesPart: true }))
+  }))
+  assert.deepEqual(found, { allowed: false, retry: "never", reason: "storage" })
 })

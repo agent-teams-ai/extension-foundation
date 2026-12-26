@@ -29,7 +29,8 @@ export interface Wanted {
   /** Taking part in the target, not calling it. */
   readonly takesPart: boolean
   readonly who: readonly string[]
-  readonly digest: string
+  /** Absent in a check ahead that does not know the whole input. */
+  readonly digest?: string
   readonly root: string
   /** One-time grants that another root activity took meanwhile. */
   readonly excluded: ReadonlySet<string>
@@ -61,7 +62,8 @@ function usable(grant: Grant, wanted: Wanted): boolean {
     return true
   }
   return !wanted.excluded.has(grant.id)
-    && grant.input === wanted.digest
+    // Two absent values must not be equal.
+    && wanted.digest !== undefined && grant.input === wanted.digest
     && (grant.root === undefined || grant.root === wanted.root)
 }
 

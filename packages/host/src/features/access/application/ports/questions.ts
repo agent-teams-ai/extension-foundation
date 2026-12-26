@@ -16,7 +16,7 @@ export interface Draft {
   readonly noLimit?: true
   readonly reads?: readonly string[]
   readonly sends?: readonly string[]
-  readonly items: readonly { readonly object: Needed; readonly input: string }[]
+  readonly items: readonly { readonly object: Needed; readonly input?: string }[]
   readonly activity: string
 }
 export interface Questions {

@@ -127,7 +127,9 @@ test("a question for managers is answered by a manager and grants everyone", asy
       const shown = yield* open(questions)
       const given = { id: shown.id, revision: shown.revision, answer: "always" as const }
       assert.equal((yield* Effect.flip(questions.answer("team", { ...given, by: alice })))._tag, "InvalidValue")
-      yield* questions.answer("team", { ...given, by: boss })
+      assert.equal(shown.canAnswerOnce, false)
+      assert.equal((yield* Effect.flip(questions.answer("team", { ...given, by: boss })))._tag, "InvalidValue")
+      yield* questions.answer("team", { ...given, by: boss, everyone: true })
       assert.deepEqual((yield* grants.of(key)).grants.map((grant) => grant.for), ["everyone"])
     }),
   )
@@ -139,7 +141,7 @@ test("a failing or silent rights port refuses", async () => {
     Effect.gen(function* () {
       yield* questions.ask(asked({ for: "managers" }))
       const shown = yield* open(questions)
-      const error = yield* Effect.flip(questions.answer("team", { id: shown.id, revision: shown.revision, answer: "always", by: boss }))
+      const error = yield* Effect.flip(questions.answer("team", { id: shown.id, revision: shown.revision, answer: "always", by: boss, everyone: true }))
       assert.equal(error._tag, "InvalidValue")
     }),
   )
@@ -161,10 +163,45 @@ test("once is refused for a question of managers: its grants would be for everyo
     Effect.gen(function* () {
       yield* questions.ask(asked({ for: "managers" }))
       const shown = yield* open(questions)
-      const error = yield* Effect.flip(questions.answer("team", { id: shown.id, revision: shown.revision, answer: "once", by: boss }))
+      const error = yield* Effect.flip(questions.answer("team", { id: shown.id, revision: shown.revision, answer: "once", by: boss, everyone: true }))
       assert.equal(error._tag, "InvalidValue")
       assert.deepEqual((yield* grants.of(key)).grants, [])
       assert.equal((yield* questions.list("team")).items.length, 1)
+    }),
+  )
+})
+
+test("one item without its input takes once from the whole question, and session grants every item", async () => {
+  await withQuestions(world(), ({ questions, grants }) =>
+    Effect.gen(function* () {
+      yield* questions.ask(asked({ items: [{ object: project("x"), input: "d1" }] }))
+      yield* questions.ask(asked({ items: [{ object: project("y") }] }))
+      const shown = yield* open(questions)
+      const given = { id: shown.id, revision: shown.revision, by: alice }
+      const error = yield* Effect.flip(questions.answer("team", { ...given, answer: "once" }))
+      assert.equal(error._tag, "InvalidValue")
+      assert.deepEqual((yield* grants.of(key)).grants, [])
+      yield* questions.answer("team", { ...given, answer: "session" })
+      const held = (yield* grants.of(key)).grants
+      assert.deepEqual(held.map((grant) => [grant.object, grant.lasts]), [[project("x"), "session"], [project("y"), "session"]])
+    }),
+  )
+})
+
+test("a truncated question neither offers nor accepts one-time consent", async () => {
+  const neighbours = world()
+  await withQuestions(neighbours, ({ questions, grants }) =>
+    Effect.gen(function* () {
+      const items = Array.from({ length: 101 }, (_, at) => ({ object: project("x"), input: String(at) }))
+      yield* questions.ask(asked({ items }))
+      const shown = yield* open(questions)
+      assert.equal(shown.more, true)
+      assert.equal(shown.canAnswerOnce, false)
+      const reply = { id: shown.id, revision: shown.revision, by: alice, answer: "once" as const }
+      assert.equal((yield* Effect.flip(questions.answer("team", reply)))._tag, "InvalidValue")
+      assert.deepEqual(yield* open(questions), shown)
+      assert.equal(neighbours.lines.size, 0)
+      assert.deepEqual((yield* grants.of(key)).grants, [])
     }),
   )
 })

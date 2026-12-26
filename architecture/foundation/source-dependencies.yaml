@@ -20,6 +20,9 @@ packageRoots:
   - fixtures/plugins/acme-projects
   - fixtures/plugins/bob-history
   - fixtures/plugins/carol-rules
+  - fixtures/plugins/dave-sender
+  - fixtures/plugins/eve-hostile
+  - fixtures/plugins/eve-leak
 rootPackage: true
 governedRoots:
   - fixtures/independent-scale-host
@@ -53,6 +56,9 @@ governedRoots:
   - fixtures/plugins/acme-projects
   - fixtures/plugins/bob-history
   - fixtures/plugins/carol-rules
+  - fixtures/plugins/dave-sender
+  - fixtures/plugins/eve-hostile
+  - fixtures/plugins/eve-leak
 boundaries:
   - id: repository.fixture-notes
     dependencyMode: development
@@ -61,6 +67,7 @@ boundaries:
     entrypoints:
       - fixtures/notes/src/main.ts
       - fixtures/notes/src/app.ts
+      - fixtures/notes/src/db/history.ts
       - fixtures/notes/src/db/kill.ts
       - fixtures/notes/src/db/notes.ts
       - fixtures/notes/src/db/orm.ts
@@ -96,6 +103,8 @@ boundaries:
         - node:assert/strict
         - node:child_process
         - node:events
+        - node:http
+        - node:https
         - node:readline
         - node:fs
         - node:fs/promises
@@ -164,6 +173,51 @@ boundaries:
         - "@notes/app-contract"
         - "@acme/projects-contract"
         - "@bob/history-contract"
+      runtimeReferences: []
+  - id: repository.fixture-plugin.dave-sender
+    dependencyMode: development
+    roots:
+      - fixtures/plugins/dave-sender
+    entrypoints:
+      - fixtures/plugins/dave-sender/plugin.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/core"
+        - "@notes/app-contract"
+        - "typebox"
+      runtimeReferences: []
+  - id: repository.fixture-plugin.eve-hostile
+    dependencyMode: development
+    roots:
+      - fixtures/plugins/eve-hostile
+    entrypoints:
+      - fixtures/plugins/eve-hostile/plugin.ts
+    allow:
+      boundaries: []
+      # What the hostile fixture reaches to show that one process does not protect.
+      builtins:
+        - node:fs
+      packages:
+        - "@extension-foundation/core"
+        - "@notes/app-contract"
+        - "typebox"
+        - "@acme/projects-contract"
+      runtimeReferences: []
+  - id: repository.fixture-plugin.eve-leak
+    dependencyMode: development
+    roots:
+      - fixtures/plugins/eve-leak
+    entrypoints:
+      - fixtures/plugins/eve-leak/plugin.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/core"
+        - "@notes/app-contract"
+        - "@dave/sender-contract"
       runtimeReferences: []
   - id: repository.architecture-checks
     dependencyMode: development
@@ -1068,6 +1122,7 @@ boundaries:
       - packages/host/src/testing.ts
     allow:
       boundaries:
+        - package.extension.host.feature.rights
         - package.extension.host.feature.settings
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
@@ -1164,8 +1219,6 @@ boundaries:
       - packages/host/src/features/running/composition/failures.ts
       - packages/host/src/features/running/composition/running.declaration.ts
       - packages/host/src/features/running/composition/running.module.ts
-      - packages/host/src/features/running/composition/temporary-stand-ins.declaration.ts
-      - packages/host/src/features/running/composition/temporary-stand-ins.module.ts
     allow:
       boundaries:
         - package.extension.host.feature.plugin-instance
@@ -1189,8 +1242,6 @@ boundaries:
     roots:
       - packages/host/src/features/access
     entrypoints:
-      - packages/host/src/features/access/adapters/test-allow-all.ts
-      - packages/host/src/features/access/adapters/one-owner.ts
       - packages/host/src/features/access/adapters/sha256.ts
       - packages/host/src/features/access/index.ts
       - packages/host/src/features/access/contracts/access.ts
@@ -1224,6 +1275,7 @@ boundaries:
     roots:
       - packages/host/src/features/actions
     entrypoints:
+      - packages/host/src/features/actions/domain/event-record.ts
       - packages/host/src/features/actions/composition/actions.module.ts
       - packages/host/src/features/actions/composition/actions.declaration.ts
       - packages/host/src/features/actions/index.ts
@@ -1310,6 +1362,7 @@ boundaries:
       - packages/host/src/features/rights
     entrypoints:
       - packages/host/src/features/rights/index.ts
+      - packages/host/src/features/rights/adapters/one-owner.ts
       - packages/host/src/features/rights/contracts/rights.ts
       - packages/host/src/features/rights/composition/rights.contracts.ts
     allow:
@@ -1353,6 +1406,8 @@ boundaries:
     roots:
       - packages/host/src/features/grants
     entrypoints:
+      - packages/host/src/features/grants/domain/record-key.ts
+      - packages/host/src/features/grants/contracts/grant.ts
       - packages/host/src/features/grants/composition/grants.declaration.ts
       - packages/host/src/features/grants/composition/grants.module.ts
       - packages/host/src/features/grants/composition/grants.group.ts
@@ -1377,6 +1432,8 @@ boundaries:
     roots:
       - packages/host/src/features/questions
     entrypoints:
+      - packages/host/src/features/questions/domain/record-key.ts
+      - packages/host/src/features/questions/contracts/question.ts
       - packages/host/src/features/questions/composition/questions.declaration.ts
       - packages/host/src/features/questions/composition/questions.module.ts
       - packages/host/src/features/questions/composition/questions.group.ts
@@ -1405,6 +1462,7 @@ boundaries:
     roots:
       - packages/host/src/features/history
     entrypoints:
+      - packages/host/src/features/history/contracts/lines.ts
       - packages/host/src/features/history/index.ts
       - packages/host/src/features/history/contracts/history.ts
       - packages/host/src/features/history/composition/history.contracts.ts
@@ -1432,6 +1490,10 @@ boundaries:
     roots:
       - packages/host/src/features/settings
     entrypoints:
+      - packages/host/src/features/settings/domain/record-key.ts
+      - packages/host/src/features/settings/composition/settings.module.ts
+      - packages/host/src/features/settings/contracts/secrets.ts
+      - packages/host/src/features/settings/composition/settings.declaration.ts
       - packages/host/src/features/settings/index.ts
       - packages/host/src/features/settings/contracts/settings.ts
       - packages/host/src/features/settings/composition/settings.contracts.ts
@@ -1525,6 +1587,15 @@ boundaries:
       - packages/host/src/composition/host.inputs.ts
     allow:
       boundaries:
+        - package.extension.host.feature.settings
+        - package.extension.host.feature.guarded-states
+        - package.extension.host.feature.network
+        - package.extension.host.feature.questions
+        - package.extension.host.feature.permission-summary
+        - package.extension.host.feature.names
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.capabilities
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.access
@@ -1755,6 +1826,7 @@ boundaries:
     roots:
       - packages/host/src/features/permission-summary
     entrypoints:
+      - packages/host/src/features/permission-summary/contracts/items.ts
       - packages/host/src/features/permission-summary/composition/permission-summary.module.ts
       - packages/host/src/features/permission-summary/composition/permission-summary.declaration.ts
       - packages/host/src/features/permission-summary/composition/permission-summary.group.ts
@@ -1942,6 +2014,14 @@ boundaries:
       - packages/host/src/features/commands/application/records/area-state.ts
     allow:
       boundaries:
+        - package.extension.host.feature.guarded-states
+        - package.extension.host.feature.questions
+        - package.extension.host.feature.permission-summary
+        - package.extension.host.feature.names
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.history
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.settings
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.access
@@ -1971,6 +2051,8 @@ boundaries:
       - packages/host/test/features/commands/settle.test.ts
     allow:
       boundaries:
+        - package.extension.host.feature.settings
+        - package.extension.host.feature.guarded-states
         - package.extension.host.feature.commands
         - package.extension.host.feature.calls
         - package.extension.host.feature.installations
@@ -2093,6 +2175,8 @@ boundaries:
       - packages/host/test/composition/open-archive.ts
     allow:
       boundaries:
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.guarded-states
         - package.extension.host.feature.network
         - package.extension.host.feature.network.test
         - package.extension.host.feature.capabilities

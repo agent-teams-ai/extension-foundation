@@ -6,7 +6,7 @@ import { required } from "@get-modular/core"
 import { effectFor, implement } from "@get-modular/effect"
 import { Context, Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
-import { testAllowAll } from "../../src/features/access/adapters/test-allow-all.ts"
+import { openAccess, rightsModule } from "./doubles.ts"
 import { instancesGroup } from "../../src/composition/instances.group.ts"
 import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
 import type { HistoryPorts } from "../../src/features/history/composition/history.contracts.ts"
@@ -32,7 +32,6 @@ import type { PluginPorts } from "../../src/features/plugin-instance/index.ts"
 import type { RunningPorts } from "../../src/features/running/composition/running.contracts.ts"
 import { runningModule } from "../../src/features/running/composition/running.module.ts"
 import type { Running } from "../../src/features/running/contracts/running.ts"
-import { standInRightsModule } from "../../src/features/running/composition/temporary-stand-ins.module.ts"
 import { historyGroup } from "../../src/features/history/composition/history.group.ts"
 import {
   InstallationsContract,
@@ -71,7 +70,7 @@ const fakes = (diagnostics: string[], files: PluginFiles) => {
     }),
     () => {
       const value = {
-        ...testAllowAll,
+        ...openAccess,
         list: () => [],
         run: () => Promise.reject(new Error("not used")),
       }
@@ -177,7 +176,7 @@ const prepare = (diagnostics: string[], files: PluginFiles) => {
   return effectFor<Ports>().prepare({
     profileId: "test/observer-cascade",
     modules: [
-      actionsGroup, callsGroup, runningModule, historyGroup, standInRightsModule, instancesGroup,
+      actionsGroup, callsGroup, runningModule, historyGroup, rightsModule, instancesGroup,
       ...fakes(diagnostics, files), root,
     ],
     inputs: {

@@ -1,7 +1,7 @@
 import { defineContract } from "@get-modular/assembly"
 import type { CapabilitiesOf } from "@get-modular/assembly"
 import { DiagnosticsContract } from "../../diagnostics/composition/diagnostics.contracts.ts"
-import { HistoryContract, PluginHistoryContract } from "../../history/composition/history.contracts.ts"
+import { HistoryContract } from "../../history/composition/history.contracts.ts"
 import { InstanceFactoryContract } from "../../plugin-instance/composition/plugin-instance.contracts.ts"
 import { RightsContract } from "../../rights/composition/rights.contracts.ts"
 import type { Running } from "../contracts/running.ts"
@@ -17,6 +17,5 @@ export interface RunningPorts
     | typeof InstanceFactoryContract
     | typeof RightsContract
     | typeof HistoryContract
-    | typeof PluginHistoryContract
     | typeof DiagnosticsContract
   > {}

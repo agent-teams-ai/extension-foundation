@@ -37,6 +37,11 @@ export interface Installations {
 }
 export interface PluginData {
   readonly removeAll: (key: PluginKey) => Effect.Effect<void, Failure>
+  readonly moveObject: (
+    area: string,
+    from: { readonly type: string; readonly id: readonly string[] },
+    to: { readonly type: string; readonly id: readonly string[] } | undefined,
+  ) => Effect.Effect<void, Failure>
 }
 export interface Files {
   readonly put: (digest: string, files: ReadonlyMap<string, Uint8Array>) => Promise<void>
@@ -50,6 +55,11 @@ export interface Packages {
   readonly open: (source: string, signal: AbortSignal) => Effect.Effect<Opened, Failure>
 }
 export interface Capabilities {
-  readonly list: () => readonly { readonly id: string; readonly contract: string }[]
+  readonly list: () => readonly {
+    readonly id: string
+    readonly contract: string
+    /** A group: the capabilities a grant for it is made of. */
+    readonly parts?: readonly string[]
+  }[]
 }
 export type Payload = Json

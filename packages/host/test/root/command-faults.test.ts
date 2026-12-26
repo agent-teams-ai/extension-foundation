@@ -49,19 +49,19 @@ const revised = (run: (area: Area, revision: number) => Promise<unknown>) => asy
 
 const commands: readonly Command[] = [
   { name: "install", before: async (area) => void (await install(area, "acme/a")), run: (area) => install(area, "bob/b") },
-  { name: "disable", before: installAll, run: revised((area, revision) => area.disable("bob/b", revision)) },
+  { name: "disable", before: installAll, run: revised((area, revision) => area.disable("bob/b", revision, ann)) },
   {
     name: "enable",
     before: async (area) => {
       await installAll(area)
-      await area.disable("bob/b", await revisionOf(area, "bob/b"))
+      await area.disable("bob/b", await revisionOf(area, "bob/b"), ann)
     },
-    run: revised((area, revision) => area.enable("bob/b", revision)),
+    run: revised((area, revision) => area.enable("bob/b", revision, ann)),
   },
-  { name: "remove keeping data", before: installAll, run: revised((area, revision) => area.remove("bob/b", revision, "keep")) },
-  { name: "remove deleting data", before: installAll, run: revised((area, revision) => area.remove("bob/b", revision, "delete")) },
-  { name: "choose", before: installAll, run: (area) => area.choose(place, "acme/a/tab") },
-  { name: "order", before: installAll, run: (area) => area.order(place, ["carol/c/tab", "acme/a/tab"]) },
+  { name: "remove keeping data", before: installAll, run: revised((area, revision) => area.remove("bob/b", revision, "keep", ann)) },
+  { name: "remove deleting data", before: installAll, run: revised((area, revision) => area.remove("bob/b", revision, "delete", ann)) },
+  { name: "choose", before: installAll, run: (area) => area.choose(place, "acme/a/tab", ann) },
+  { name: "order", before: installAll, run: (area) => area.order(place, ["carol/c/tab", "acme/a/tab"], ann) },
 ]
 
 for (const command of commands) {
@@ -101,11 +101,11 @@ test("data asked to be deleted is not read by a new install, wherever the remova
     await area.call(write, { text: "secret" }, ann)
     const revision = await revisionOf(area, "acme/a")
     world.armed.left = step
-    await code(area.remove("acme/a", revision, "delete"))
+    await code(area.remove("acme/a", revision, "delete", ann))
     const hit = world.armed.hit
     world.armed.left = 0
     if ((await area.list()).length > 0) {
-      await area.remove("acme/a", await revisionOf(area, "acme/a"), "delete")
+      await area.remove("acme/a", await revisionOf(area, "acme/a"), "delete", ann)
     }
     await install(area, "acme/a")
     assert.equal(await area.call(write, {}, ann), "empty", `step ${step}`)

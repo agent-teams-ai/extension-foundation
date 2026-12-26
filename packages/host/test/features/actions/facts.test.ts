@@ -77,6 +77,7 @@ test("facts of the chain", async () => {
   assert.deepEqual(facts.targets, [
     {
       id: create, kind: "operation", plugin: "acme/projects", effect: "send", importance: "ordinary",
+      input: operation(create).input,
       object: { type: create, id: ["projectId"] },
       needs: [{ caller: caller("acme/projects", "main"), use: issues }],
     },

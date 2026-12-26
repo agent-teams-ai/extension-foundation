@@ -1,4 +1,4 @@
-import type { EffectKind, Manifest, ManifestContribution, ManifestObject, NeedUse } from "@extension-foundation/core"
+import type { EffectKind, JsonSchema, Manifest, ManifestContribution, ManifestObject, NeedUse } from "@extension-foundation/core"
 import { effectOf, importanceOf, SETTINGS } from "./effect-rank.ts"
 import type { Importance } from "./effect-rank.ts"
 import type { ActionPlan, PlannedOperation } from "./participants.ts"
@@ -20,6 +20,8 @@ export interface Target {
   readonly importance: Importance
   readonly object?: TargetObject
   readonly readOnly?: true
+  /** Of an operation: its input, so that a check ahead knows whether it knows all of it. */
+  readonly input?: JsonSchema
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]
 }
 
@@ -58,12 +60,13 @@ const operationTarget = (
   operation: PlannedOperation,
   needs: Target["needs"],
 ): Target => {
-  const { id, object, readOnly } = operation.declared
+  const { id, input, object, readOnly } = operation.declared
   const { operations } = sources.plan
   const plugin = sources.manifests.find((m) => m.opens.operations.some((o) => o.id === id))?.id
   return {
     id,
     kind: "operation",
+    input,
     ...(plugin === undefined ? {} : { plugin }),
     effect: effectOf(id, { operations, capability: sources.effects }),
     ...(readOnly === true ? { readOnly } : {}),

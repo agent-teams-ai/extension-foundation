@@ -27,10 +27,9 @@ import {
   portsInputDeclaration,
 } from "../../src/features/plugin-instance/composition/plugin-instance.declaration.ts"
 import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
-import { standInRightsDeclaration } from "../../src/features/running/composition/temporary-stand-ins.declaration.ts"
+import { rightsDeclaration, rightsModule } from "./doubles.ts"
 import { diagnosticsDeclaration } from "../../src/features/diagnostics/composition/diagnostics.declaration.ts"
 import { diagnosticsModule } from "../../src/features/diagnostics/composition/diagnostics.module.ts"
-import { standInRightsModule } from "../../src/features/running/composition/temporary-stand-ins.module.ts"
 import type { Running } from "../../src/features/running/contracts/running.ts"
 import { HistoryContract } from "../../src/features/history/composition/history.contracts.ts"
 import type { History } from "../../src/features/history/contracts/history.ts"
@@ -75,7 +74,7 @@ const prepare = (files: PluginFiles) =>
   effectFor<Ports>().prepare({
     profileId: "test/instances",
     modules: [
-      runningModule, historyModule, standInRightsModule, diagnosticsModule, instancesGroup, filesModule(files),
+      runningModule, historyModule, rightsModule, diagnosticsModule, instancesGroup, filesModule(files),
     ],
     roots: { running: runningModule },
   })
@@ -87,7 +86,7 @@ test("the Host modules are wired as the bindings say", async () => {
   }
   const declarations = [
     runningDeclaration, instanceFactoryDeclaration, filesDeclaration, diagnosticsDeclaration,
-    historyDeclaration, standInRightsDeclaration,
+    historyDeclaration, rightsDeclaration,
   ]
   checkBindings(result.composition, declarations, {
     bindings: [...runningBindings, ...instanceFactoryBindings],

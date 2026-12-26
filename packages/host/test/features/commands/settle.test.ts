@@ -24,6 +24,7 @@ const requiring = (...plugins: readonly string[]) =>
 test("what is enabled and does not run is idle for `actions`", async () => {
   const idle: string[][] = []
   const settling: Settling<null, null, never> = {
+    newActivity: () => "activity",
     installations: {
       list: () => Effect.succeed({
         items: [installed("x/a"), installed("x/b"), installed("x/d", false), installed("x/e")],
@@ -50,9 +51,47 @@ test("what is enabled and does not run is idle for `actions`", async () => {
       },
       calls: { call: unused },
       relations: { build: unused },
-      diagnostics: { list: unused },
+      diagnostics: { list: unused, record: () => Effect.void },
+      names: { current: (manifests) => ({ manifests, rename: (id) => id }), check: () => [] },
+      summary: { of: () => new Map() },
+      access: { setFlows: () => Effect.void },
     },
   }
   await Effect.runPromise(settle(settling, createAreaState("team")))
   assert.deepEqual(idle, [["x/a", "x/b", "x/c"]])
+})
+
+test("the needs of the active plugins are checked at every settle, and a changed list is told once", async () => {
+  const told: unknown[] = []
+  const missing = [{ code: "need-without-object", at: "x/a/main", need: "app/x" }] as const
+  let found: readonly (typeof missing)[number][] = missing
+  const settling: Settling<null, null, never> = {
+    newActivity: () => "activity",
+    installations: {
+      list: () => Effect.succeed({ items: [installed("x/a")], broken: [] }),
+      manifest: () => Effect.succeed({ id: "x/a", requires: [] } as unknown as Manifest),
+      choices: () => Effect.succeed({ revision: 0, picked: {}, order: {} }),
+      get: unused, create: unused, save: unused, remove: unused, saveChoices: unused,
+    },
+    neighbours: {
+      running: { start: () => Effect.void, stop: unused },
+      portsOf: () => null,
+      actions: { refresh: () => Effect.succeed([]), items: () => [], emit: unused },
+      calls: { call: unused },
+      relations: { build: unused },
+      diagnostics: { list: unused, record: (_area, entry) => Effect.sync(() => void told.push(entry)) },
+      names: { current: (manifests) => ({ manifests, rename: (id) => id }), check: () => found },
+      summary: { of: () => new Map() },
+      access: { setFlows: () => Effect.void },
+    },
+  }
+  const state = createAreaState("team")
+  await Effect.runPromise(settle(settling, state))
+  await Effect.runPromise(settle(settling, state))
+  assert.deepEqual(state.problems.get("x/a"), missing)
+  assert.equal(told.length, 1)
+  found = []
+  await Effect.runPromise(settle(settling, state))
+  assert.equal(state.problems.size, 0)
+  assert.equal(told.length, 2)
 })

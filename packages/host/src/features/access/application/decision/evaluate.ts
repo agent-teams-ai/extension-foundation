@@ -1,7 +1,7 @@
 import { canonicalJson } from "@extension-foundation/core"
 import type { Json, NeedUse } from "@extension-foundation/core"
 import { Effect } from "effect"
-import { innerNeed, namesObject, namesSettings } from "../../domain/inner-needs.ts"
+import { innerNeed, knowsAll, namesObject, namesSettings } from "../../domain/inner-needs.ts"
 import { isFields, neededObject, objectSource } from "../../domain/objects.ts"
 import type { Fields, Needed } from "../../domain/objects.ts"
 import type { Caller, TargetFacts } from "../ports/access.ts"
@@ -25,7 +25,7 @@ export interface Call {
   readonly takesPart: boolean
   readonly depth: number
   /** Of an inner call: the needed object and the one `needs` entry it comes from. */
-  readonly inner?: { readonly needed: Needed; readonly use: NeedUse }
+  readonly inner?: { readonly needed: Needed; readonly use: NeedUse; readonly whole: boolean }
 }
 
 /** Step 4: the rules of the application. */
@@ -94,7 +94,9 @@ export function check(run: Run, call: Call): Effect.Effect<Granted, Refused> {
     const lookAhead = inner !== undefined
     const granted: Granted = caller === undefined
       ? { limits: [], objects: "every", denied: [] }
-      : yield* grantStep(run, { caller, takesPart, input, target, units, needed, uses, lookAhead })
+      : yield* grantStep(run, {
+        caller, takesPart, input, target, units, needed, uses, lookAhead, whole: inner?.whole !== false,
+      })
     if (target.kind === "operation" && !takesPart) {
       const outer = isFields(input) ? input : {}
       yield* innerStep(run, { needs: target.needs, outer, depth: call.depth })
@@ -136,6 +138,6 @@ function innerStep(run: Run, from: {
     if (depth > DEPTH_LIMIT) {
       return yield* refused("too-deep")
     }
-    yield* check(run, { target: use.id, input: known, caller, takesPart: false, depth, inner: { needed, use } })
+    yield* check(run, { target: use.id, input: known, caller, takesPart: false, depth, inner: { needed, use, whole: knowsAll(target.input, known) } })
   }), { discard: true })
 }
