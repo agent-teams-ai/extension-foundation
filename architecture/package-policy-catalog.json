@@ -63,6 +63,7 @@
         "questions",
         "history",
         "settings",
+        "permission-summary",
         "packages",
         "commands"
       ]

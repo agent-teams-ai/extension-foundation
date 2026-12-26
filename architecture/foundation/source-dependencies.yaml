@@ -1602,6 +1602,56 @@ boundaries:
         - node:fs
         - node:test
       runtimeReferences: []
+  - id: package.extension.host.feature.permission-summary
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/permission-summary
+    entrypoints:
+      - packages/host/src/features/permission-summary/composition/permission-summary.module.ts
+      - packages/host/src/features/permission-summary/composition/permission-summary.declaration.ts
+      - packages/host/src/features/permission-summary/composition/permission-summary.group.ts
+      - packages/host/src/features/permission-summary/composition/permission-summary.contracts.ts
+      - packages/host/src/features/permission-summary/contracts/permission-summary.ts
+      - packages/host/src/features/permission-summary/index.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.access
+        - package.extension.host.feature.actions
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.permission-summary.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/permission-summary
+    entrypoints:
+      - packages/host/test/features/permission-summary/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.permission-summary
+        - package.extension.host.feature.access
+        - package.extension.host.feature.actions
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+        - typebox
+      builtins:
+        - node:assert/strict
+        - node:fs
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.feature.relation-graph
     dependencyMode: runtime
     roots:
@@ -1792,6 +1842,8 @@ boundaries:
         - package.extension.host.feature.names.test
         - package.extension.core
         - package.extension.host.feature.relation-graph.test
+        - package.extension.host.feature.permission-summary
+        - package.extension.host.feature.permission-summary.test
       packages:
         - "@extension-foundation/core"
         - "@get-modular/assembly"
