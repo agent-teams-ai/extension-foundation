@@ -1,105 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import type { Json, Manifest, NeedUse } from "@extension-foundation/core"
 import { HostError } from "../../src/index.ts"
-import type { Area, CapabilityInfo, PluginHistory, PluginStorage, Subject } from "../../src/index.ts"
-import { ann, archiveOf, code, data, open, revisionOf, write } from "./host-support.ts"
-import type { Data } from "./host-support.ts"
+import type { Subject } from "../../src/index.ts"
+import { ann, code, revisionOf, write } from "./host-support.ts"
+import { bound, caller, fixture, info, installed, only, opened, p1, post, shape } from "./permission-support.ts"
 
 const bob: Subject = { kind: "person", id: "bob" }
 const robot: Subject = { kind: "service", id: "robot" }
-const text = { type: "string" } as const
-const info: CapabilityInfo = {
-  id: "app/notes.add",
-  effect: "send",
-  input: { type: "object", properties: { project: text, text }, required: ["project", "text"] },
-  output: { type: "object" },
-  contract: "notes-add-1",
-  object: { type: "app/project", id: ["project"] },
-}
-const p1 = { type: "app/project", id: ["p1"] } as const
-const caller = "acme/a/main"
-
-const shape = (uses: readonly NeedUse[]): Partial<Manifest> => ({
-  needs: [{ id: info.id, contract: info.contract }],
-  contributes: [{ id: caller, action: "handle", target: write, fields: {}, uses, file: "logic/write.js" }],
-  opens: {
-    places: [], items: [], events: [],
-    operations: [{
-      id: write, exportName: "write", output: {}, allow: [], uses: [],
-      input: { type: "object", properties: { projectId: { type: "string" }, text: { type: "string" } } },
-    }],
-  },
-  settings: [
-    { name: "label", kind: "value", title: "Label", for: "everyone", schema: { type: "string" }, default: "a" },
-  ],
-})
-const bound = shape([{ id: info.id, on: { project: "projectId" } }])
-
-interface Fixture extends Data {
-  readonly sent: Json[]
-  /** Every value that was ever saved. */
-  readonly saved: string[]
-  /** The kinds of the records that were removed, in order. */
-  readonly removed: string[]
-  readonly down: { history: boolean }
-}
-
-const fixture = (manifest: Partial<Manifest> = bound): Fixture => {
-  const base = data()
-  const sent: Json[] = []
-  const saved: string[] = []
-  const removed: string[] = []
-  const down = { history: false }
-  const storage: PluginStorage = {
-    ...base.storage,
-    save: async (record) => {
-      saved.push(JSON.stringify(record.value))
-      return base.storage.save(record)
-    },
-    remove: async (kind, key, expected) => {
-      removed.push(kind)
-      return base.storage.remove(kind, key, expected)
-    },
-  }
-  const history: PluginHistory = {
-    ...base.history,
-    append: async (line) => {
-      if (down.history) {
-        throw new Error("history is down")
-      }
-      return base.history.append(line)
-    },
-  }
-  base.archives.set("acme/a", archiveOf("acme/a", manifest))
-  const run = async (input: { readonly projectId: string; readonly text: string }, ctx: {
-    readonly notes: { readonly add: (given: Json) => Promise<Json> }
-  }) => {
-    await ctx.notes.add({ project: input.projectId, text: input.text })
-    return {}
-  }
-  const files = { ...base.files, load: async () => ({ run }) }
-  const capabilities = {
-    list: () => [info],
-    run: async (_id: string, input: Json) => {
-      sent.push(input)
-      return {}
-    },
-  }
-  return { ...base, storage, history, files, capabilities, sent, saved, removed, down }
-}
-
-const opened = async (given: Fixture) => {
-  const host = await open(given)
-  return { host, area: await host.area("notes") }
-}
-const installed = async (area: Area) => area.install(await area.preview("mem:acme/a"), ann)
-const post = (area: Area, projectId = "p1", text = "hello") => area.call(write, { projectId, text }, ann)
-const only = async (area: Area) => {
-  const { items } = await area.questions(ann)
-  assert.equal(items.length, 1)
-  return items[0]!
-}
 const allowP1 = { contribution: caller, target: info.id, object: p1, lasts: "always" } as const
 
 test("a call without a grant is refused and asked; the answer lets the next call through", async () => {

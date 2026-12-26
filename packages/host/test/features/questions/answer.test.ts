@@ -168,3 +168,20 @@ test("once is refused for a question of managers: its grants would be for everyo
     }),
   )
 })
+
+test("one item without its input takes once from the whole question, and session grants every item", async () => {
+  await withQuestions(world(), ({ questions, grants }) =>
+    Effect.gen(function* () {
+      yield* questions.ask(asked({ items: [{ object: project("x"), input: "d1" }] }))
+      yield* questions.ask(asked({ items: [{ object: project("y") }] }))
+      const shown = yield* open(questions)
+      const given = { id: shown.id, revision: shown.revision, by: alice }
+      const error = yield* Effect.flip(questions.answer("team", { ...given, answer: "once" }))
+      assert.equal(error._tag, "InvalidValue")
+      assert.deepEqual((yield* grants.of(key)).grants, [])
+      yield* questions.answer("team", { ...given, answer: "session" })
+      const held = (yield* grants.of(key)).grants
+      assert.deepEqual(held.map((grant) => [grant.object, grant.lasts]), [[project("x"), "session"], [project("y"), "session"]])
+    }),
+  )
+})
