@@ -1,12 +1,12 @@
-import { Clock, Effect } from "effect"
-import type { Deferred, Scope, Semaphore } from "effect"
+import { Clock, Deferred, Effect, Semaphore } from "effect"
+import type { Scope } from "effect"
 import { LONGEST_DELAY, retryDelay } from "../../domain/retry-times.ts"
-import { isHeld } from "../../domain/event-record.ts"
+import { isHeld, keyParts, parseEventRecord } from "../../domain/event-record.ts"
 import type { EventRecord } from "../../domain/event-record.ts"
 import type { Neighbours } from "../operation/context.ts"
 import type { Matches } from "../operation/values.ts"
 import type { History } from "../ports/history.ts"
-import type { Storage } from "../ports/storage.ts"
+import type { Storage, StoredRecord } from "../ports/storage.ts"
 import type { Sets } from "../use-cases/refresh-actions.ts"
 
 export const WAITING_LIMIT = 1_000
@@ -196,3 +196,38 @@ export const applyIdle = (env: EventEnv, counters: Roots, area: Area): Effect.Ef
       }
     }
   })
+
+// One synchronous step: a record that is open already, also one reserved by an `emit`, is not replaced.
+const restore = (counters: Roots, area: Area, found: StoredRecord): boolean => {
+  const parts = keyParts(found.key)
+  const parsed = parseEventRecord(found.value)
+  if (parts === undefined || parsed === undefined) {
+    return false
+  }
+  if (area.open.has(found.key)) {
+    return true
+  }
+  const { waiting, ...record } = parsed
+  const stored = Deferred.makeUnsafe<boolean>()
+  Deferred.doneUnsafe(stored, Effect.succeed(true))
+  const entries = Object.entries(waiting).map(
+    ([id, { tries, next }]): [string, Entry] => [id, { tries, next, phase: "parked" }],
+  )
+  const [, name, id] = parts
+  const root = counters.get(area.name, record.cause.root)
+  root.total = Math.max(root.total, record.chain)
+  counters.hold(area.name, record.cause.root, root, entries.length)
+  area.open.set(found.key, {
+    key: found.key, name, id, record, stored, waiting: new Map(entries), lock: Semaphore.makeUnsafe(1),
+    revision: found.revision, unsaved: false, retrying: false,
+  })
+  return true
+}
+
+/** Takes a stored record into work, parked until `applyIdle`; a corrupt one is reported and stays. */
+export const takeIn = (env: EventEnv, counters: Roots, area: Area, found: StoredRecord): Effect.Effect<void> =>
+  Effect.suspend(() =>
+    restore(counters, area, found)
+      ? Effect.void
+      : env.diagnostics.record(area.name, { code: "event-broken", activity: env.newActivity() }),
+  )

@@ -1,15 +1,14 @@
 import type { Json } from "@extension-foundation/core"
-import { Cause as Failure, Clock, Deferred, Effect, Exit, Option, Semaphore } from "effect"
-import { isHeld, keyParts, parseEventRecord, prefixRange, recordKey } from "../../domain/event-record.ts"
+import { Cause as Failure, Clock, Deferred, Effect, Exit, Option } from "effect"
+import { isHeld, prefixRange, recordKey } from "../../domain/event-record.ts"
 import { retryDelay } from "../../domain/retry-times.ts"
 import type { Participant } from "../../domain/participants.ts"
 import { activityOf, invoke, permitted, report } from "../operation/context.ts"
 import type { Activity } from "../operation/context.ts"
-import { applyIdle, keep } from "../records/events.ts"
+import { applyIdle, keep, takeIn } from "../records/events.ts"
 import type { Area, Delivery, Entry, EventEnv, Open, Roots } from "../records/events.ts"
 import type { Sets } from "./refresh-actions.ts"
 import type { Cause } from "../ports/running.ts"
-import type { StoredRecord } from "../ports/storage.ts"
 
 const DELIVERY_MILLIS = 5 * 60 * 1_000
 
@@ -211,30 +210,6 @@ const sleeper = (area: Area): Effect.Effect<never> =>
     }),
   )
 
-const restore = (counters: Roots, area: Area, found: StoredRecord, parts: readonly [string, string, string]) =>
-  Effect.gen(function* () {
-    const parsed = parseEventRecord(found.value)
-    if (parsed === undefined) {
-      return false
-    }
-    const { waiting, ...record } = parsed
-    const stored = yield* Deferred.make<boolean>()
-    yield* Deferred.succeed(stored, true)
-    const lock = yield* Semaphore.make(1)
-    const entries = Object.entries(waiting).map(
-      ([id, { tries, next }]): [string, Entry] => [id, { tries, next, phase: "parked" }],
-    )
-    const [, name, id] = parts
-    const root = counters.get(area.name, record.cause.root)
-    root.total = Math.max(root.total, record.chain)
-    counters.hold(area.name, record.cause.root, root, entries.length)
-    area.open.set(found.key, {
-      key: found.key, name, id, record, stored, waiting: new Map(entries), lock,
-      revision: found.revision, unsaved: false, retrying: false,
-    })
-    return true
-  })
-
 const load = (env: EventEnv, counters: Roots, area: Area) =>
   Effect.gen(function* () {
     const range = prefixRange(recordKey(area.name))
@@ -244,13 +219,7 @@ const load = (env: EventEnv, counters: Roots, area: Area) =>
       return yield* Effect.logWarning("stored events could not be read", { area: area.name })
     }
     for (const found of listed.value) {
-      if (area.open.has(found.key)) {
-        continue
-      }
-      const parts = keyParts(found.key)
-      if (parts === undefined || !(yield* restore(counters, area, found, parts))) {
-        yield* env.diagnostics.record(area.name, { code: "event-broken", activity: env.newActivity() })
-      }
+      yield* takeIn(env, counters, area, found)
     }
     area.loaded = true
   })
