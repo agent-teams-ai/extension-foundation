@@ -1,5 +1,5 @@
 import { Clock, Effect } from "effect"
-import type { Deadline } from "../application/use-cases/run-call.ts"
+import type { Deadline } from "../application/ports/call.ts"
 
 /** Deadlines are milliseconds of the Effect `Clock`. */
 export const clockDeadline: Deadline = Object.freeze({

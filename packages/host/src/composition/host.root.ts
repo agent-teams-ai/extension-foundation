@@ -7,6 +7,7 @@ import { commandsGroup } from "../features/commands/composition/commands.group.t
 import { commandsModule } from "../features/commands/composition/commands.module.ts"
 import type { Commands } from "../features/commands/contracts/commands.ts"
 import { diagnosticsGroup } from "../features/diagnostics/composition/diagnostics.group.ts"
+import { historyGroup } from "../features/history/composition/history.group.ts"
 import { installationsGroup } from "../features/installations/composition/installations.group.ts"
 import { packagesGroup } from "../features/packages/composition/packages.group.ts"
 import { relationGraphGroup } from "../features/relation-graph/composition/relation-graph.group.ts"
@@ -26,8 +27,8 @@ export const prepareHost = () =>
   effectFor<HostPorts>().prepare({
     profileId: "extension-foundation/host",
     modules: [
-      accessGroup, actionsGroup, callsGroup, commandsGroup, diagnosticsGroup, installationsGroup, instancesGroup,
-      packagesGroup, relationGraphGroup, runningGroup,
+      accessGroup, actionsGroup, callsGroup, commandsGroup, diagnosticsGroup, historyGroup, installationsGroup,
+      instancesGroup, packagesGroup, relationGraphGroup, runningGroup,
     ],
     roots: { commands: commandsModule },
     inputs: hostInputs,

@@ -1,3 +1,7 @@
 export { createMemoryStorage } from "./features/installations/testing/memory-storage.ts"
 export { storageChecks } from "./features/installations/testing/storage-checks.ts"
 export type { StorageCheck } from "./features/installations/testing/storage-checks.ts"
+export { createMemoryHistory } from "./features/history/testing/memory-history.ts"
+export { historyChecks } from "./features/history/testing/history-checks.ts"
+export type { HistoryCheck } from "./features/history/testing/history-checks.ts"
+export type { HistoryLine, PluginHistory } from "./features/history/contracts/history.ts"

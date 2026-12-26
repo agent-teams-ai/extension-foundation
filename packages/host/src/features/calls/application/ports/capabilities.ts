@@ -1,8 +1,17 @@
-import type { Json, JsonSchema } from "@extension-foundation/core"
+import type { EffectKind, Json, JsonSchema } from "@extension-foundation/core"
+import type { ObjectSpec } from "../../domain/touched.ts"
 import type { Caller, Subject } from "./access.ts"
 
 export interface CapabilitiesPort {
-  readonly list: () => readonly { readonly id: string; readonly input: JsonSchema; readonly output: JsonSchema }[]
+  readonly list: () => readonly {
+    readonly id: string
+    readonly effect: EffectKind
+    readonly input: JsonSchema
+    readonly output: JsonSchema
+    readonly object?: ObjectSpec
+    readonly returns?: ObjectSpec
+    readonly listed?: true
+  }[]
   readonly run: (id: string, input: Json, origin: {
     readonly activity: string
     readonly subject: Subject

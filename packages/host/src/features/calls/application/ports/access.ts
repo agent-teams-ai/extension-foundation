@@ -16,7 +16,18 @@ export interface Request {
     readonly subject: Subject
   }
 }
+export interface Allowed {
+  readonly allowed: true
+  readonly limits: readonly Json[]
+  readonly objects: "every" | readonly { readonly type: string; readonly id: readonly string[] }[]
+}
 export type Decision =
-  | { readonly allowed: true; readonly limits: readonly Json[] }
+  | Allowed
   | { readonly allowed: false; readonly retry: "after-grant" | "never" }
-export interface AccessPort { readonly decide: (request: Request) => Effect.Effect<Decision> }
+export interface AccessPort {
+  readonly decide: (request: Request) => Effect.Effect<Decision>
+  readonly visible: (
+    request: Request,
+    rows: readonly { readonly type: string; readonly id: readonly string[] }[],
+  ) => Effect.Effect<readonly boolean[]>
+}

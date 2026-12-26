@@ -1,7 +1,9 @@
 import { declareModule } from "@get-modular/assembly"
-import { HistoryContract, RightsContract } from "./running.contracts.ts"
+import { PluginHistoryContract } from "../../history/composition/history.contracts.ts"
+import { RightsContract } from "./running.contracts.ts"
 
-// Stand-ins until the Host takes rights and history from the application; the card that wires them removes these.
+// Stand-ins until the Host takes rights and the history lines from the application; the card that wires them removes
+// these.
 const owner = { authority: "extension-foundation", path: ["host"] }
 
 export const standInRightsDeclaration = declareModule({
@@ -11,10 +13,10 @@ export const standInRightsDeclaration = declareModule({
   provides: [RightsContract.provide()],
   slots: [],
 })
-export const standInHistoryDeclaration = declareModule({
-  moduleId: "extension-foundation/host/history",
-  implementationId: "extension-foundation/host/history/stand-in",
+export const standInPluginHistoryDeclaration = declareModule({
+  moduleId: "extension-foundation/host/plugin-history",
+  implementationId: "extension-foundation/host/plugin-history/stand-in",
   owner,
-  provides: [HistoryContract.provide()],
+  provides: [PluginHistoryContract.provide()],
   slots: [],
 })
