@@ -209,7 +209,7 @@ jobs:
       actions: read
     name: architecture-windows
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       CARGO_BUILD_JOBS: "2"
     steps:
