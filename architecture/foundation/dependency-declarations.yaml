@@ -10,12 +10,10 @@ policies:
     - "@agent-teams/"
   developmentOnlyPackages:
     - "@changesets/cli"
-    - node-or-bun
     - "@dagrejs/graphlib"
     - "@deepseek-ai/cordis"
     - "@extism/extism"
     - electron
-    - esbuild
     - "@types/semver"
     - "@types/retry"
     - "@tufjs/canonical-json"
