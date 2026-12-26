@@ -1,46 +1,59 @@
-import type { Manifest, ManifestState } from "@extension-foundation/core"
 import { declareModule } from "@get-modular/assembly"
+import type { CapabilitiesOf } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect, Scope } from "effect"
 import { TestClock } from "effect/testing"
-import { AccessContract } from "../../../src/features/access/composition/access.contracts.ts"
 import type { Access, AccessRequest, Decision } from "../../../src/features/access/contracts/access.ts"
+import {
+  AccessContract,
+  GuardedStatesContract,
+  PluginStatesContract,
+  RightsContract,
+} from "../../../src/features/guarded-states/composition/guarded-states.contracts.ts"
 import type { GuardedStatesPorts } from "../../../src/features/guarded-states/composition/guarded-states.contracts.ts"
-import { GuardedStatesContract } from "../../../src/features/guarded-states/composition/guarded-states.contracts.ts"
 import { guardedStatesGroup } from "../../../src/features/guarded-states/composition/guarded-states.group.ts"
 import type { GuardedStates } from "../../../src/features/guarded-states/contracts/guarded-states.ts"
-import { InstallationsContract, PluginStorageContract } from "../../../src/features/installations/composition/installations.contracts.ts"
-import { installationsGroup } from "../../../src/features/installations/composition/installations.group.ts"
-import type { Installations } from "../../../src/features/installations/contracts/installations.ts"
-import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
-import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
-import { RightsContract } from "../../../src/features/rights/composition/rights.contracts.ts"
+import { InvalidValue } from "../../../src/features/installations/contracts/errors.ts"
+import type { PluginStates, StateRef, StateValue } from "../../../src/features/installations/contracts/plugin-states.ts"
 import type { Rights, RightsQuestion } from "../../../src/features/rights/contracts/rights.ts"
+
+/** Everything that the composition of this test names. */
+type Ports = GuardedStatesPorts
 
 export const ann = { kind: "person" as const, id: "ann" }
 export const cause = { activity: "a1", root: "a1", depth: 0, deadline: 0, subject: ann }
 export const caller = { plugin: "bob/reader", version: "1.0.0", contribution: "bob/reader/show" }
 
 const owner = { authority: "extension-foundation", path: ["host"] }
-const input = (name: string, provides: Parameters<typeof declareModule>[0]["provides"]) =>
-  declareModule({
-    moduleId: `extension-foundation/host/${name}`,
-    implementationId: `extension-foundation/host/${name}/memory`,
-    owner,
-    provides,
-    slots: [],
-  })
-const storageDeclaration = input("storage", [PluginStorageContract.provide()])
-const rightsDeclaration = input("rights", [RightsContract.provide()])
-const accessDeclaration = input("access", [AccessContract.provide()])
+const statesDeclaration = declareModule({
+  moduleId: "extension-foundation/host/plugin-states",
+  implementationId: "extension-foundation/host/plugin-states/memory",
+  owner,
+  provides: [PluginStatesContract.provide()],
+  slots: [],
+})
+const rightsDeclaration = declareModule({
+  moduleId: "extension-foundation/host/rights",
+  implementationId: "extension-foundation/host/rights/memory",
+  owner,
+  provides: [RightsContract.provide()],
+  slots: [],
+})
+const accessDeclaration = declareModule({
+  moduleId: "extension-foundation/host/access",
+  implementationId: "extension-foundation/host/access/memory",
+  owner,
+  provides: [AccessContract.provide()],
+  slots: [],
+})
 
 const rootDeclaration = declareModule({
   moduleId: "extension-foundation/host/test-root",
   implementationId: "extension-foundation/host/test-root/default",
   owner,
   provides: [],
-  slots: [InstallationsContract.slot("installations", required()), GuardedStatesContract.slot("guarded", required())],
+  slots: [GuardedStatesContract.slot("guarded", required())],
 })
 
 export interface World {
@@ -76,98 +89,93 @@ const accessOf = (seen: World): Access => ({
   setFlows: () => Effect.void,
 })
 
-export class Roots extends Context.Service<
-  Roots,
-  { readonly feature: { readonly installations: Installations; readonly guarded: GuardedStates } }
->()("test/guarded-states/Roots") {}
+/** In-memory neighbour: counters by plugin, state and key; `acme/notes/tally` belongs to a project. */
+export const memoryStates = (): PluginStates => {
+  const values = new Map<string, StateValue>()
+  const listeners = new Map<string, Set<() => void>>()
+  const keyOf = (ref: StateRef) => JSON.stringify([ref.key, ref.state, ref.itemKey ?? null])
+  const known = (ref: StateRef): Effect.Effect<string, InvalidValue> =>
+    ref.state === "acme/notes/mine" || ref.state === "acme/notes/tally"
+      ? Effect.succeed(keyOf(ref))
+      : Effect.fail(new InvalidValue({ target: ref.state, problems: ["unknown state"] }))
+  const current = (key: string): StateValue => values.get(key) ?? { revision: 0, value: 0, activity: undefined }
+  return {
+    read: (ref) => Effect.map(known(ref), current),
+    write: (ref, change) =>
+      Effect.map(known(ref), (key) => {
+        const next = { revision: current(key).revision + 1, value: change.value, activity: change.activity }
+        values.set(key, next)
+        for (const listener of listeners.get(key) ?? []) {
+          listener()
+        }
+        return next
+      }),
+    watch: (ref, listener) =>
+      Effect.gen(function* () {
+        const key = yield* known(ref)
+        const set = listeners.get(key) ?? new Set()
+        listeners.set(key, set)
+        yield* Effect.acquireRelease(
+          Effect.sync(() => void set.add(listener)),
+          () => Effect.sync(() => void set.delete(listener)),
+        )
+        return { read: () => current(key) }
+      }),
+    removeAll: () => Effect.void,
+    objectOf: (ref) =>
+      Effect.sync(() =>
+        ref.state === "acme/notes/tally"
+          ? { type: "acme/project", id: [String((ref.itemKey as { id: string }).id)] }
+          : void 0,
+      ),
+    moveObject: () => Effect.void,
+  }
+}
 
-export const prepareGuarded = (seen: World, storage: PluginStorage) => {
-  const storageModule = implement<GuardedStatesPorts>()(storageDeclaration, () =>
-    Effect.succeed({ instance: storage, capabilities: { [PluginStorageContract.id]: storage } }),
+export class Roots extends Context.Service<Roots, { readonly feature: { readonly guarded: GuardedStates } }>()(
+  "test/guarded-states/Roots",
+) {}
+
+export const prepareGuarded = (seen: World) => {
+  const states = memoryStates()
+  const statesModule = implement<Ports>()(statesDeclaration, () =>
+    Effect.succeed({ instance: states, capabilities: { [PluginStatesContract.id]: states } }),
   )
   const rights = rightsOf(seen)
-  const rightsModule = implement<GuardedStatesPorts>()(rightsDeclaration, () =>
+  const rightsModule = implement<Ports>()(rightsDeclaration, () =>
     Effect.succeed({ instance: rights, capabilities: { [RightsContract.id]: rights } }),
   )
   const access = accessOf(seen)
-  const accessModule = implement<GuardedStatesPorts>()(accessDeclaration, () =>
+  const accessModule = implement<Ports>()(accessDeclaration, () =>
     Effect.succeed({ instance: access, capabilities: { [AccessContract.id]: access } }),
   )
-  const root = implement<GuardedStatesPorts>()(rootDeclaration, (dependencies) =>
+  const root = implement<Ports>()(rootDeclaration, (dependencies) =>
     Effect.succeed({ instance: dependencies, capabilities: {} }),
   )
-  return effectFor<GuardedStatesPorts>().prepare({
+  return effectFor<Ports>().prepare({
     profileId: "extension-foundation/host/guarded-states/test",
     modules: [
-      storageModule, rightsModule, accessModule,
-      group("extension-foundation/host/test", [installationsGroup, guardedStatesGroup, root]),
+      statesModule, rightsModule, accessModule,
+      group("extension-foundation/host/test", [guardedStatesGroup, root]),
     ],
     roots: { feature: root },
   })
 }
 
-const state = (id: string, change: Partial<ManifestState>): ManifestState => ({
-  id,
-  value: { type: "integer" },
-  initial: 0,
-  keep: "always",
-  for: "person",
-  allow: ["read"],
-  ...change,
-})
-export const manifest: Manifest = {
-  format: 1,
-  id: "acme/notes",
-  version: "1.0.0",
-  title: "Notes",
-  builtWith: "0.0.0",
-  contributes: [],
-  needs: [],
-  opens: { places: [], items: [], operations: [], events: [] },
-  requires: [],
-  state: [
-    state("acme/notes/mine", {}),
-    state("acme/notes/tally", {
-      for: "object",
-      key: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
-      object: { type: "acme/project", id: ["id"] },
-    }),
-  ],
-  settings: [],
-  environment: [],
-  files: [],
-}
+export const installationKey = { area: "team", plugin: "acme/notes" }
+export const tally = (id: string) => ({ key: installationKey, state: "acme/notes/tally", subject: ann, itemKey: { id } })
+export const mine = { key: installationKey, state: "acme/notes/mine", subject: ann }
 
-export const installation = {
-  key: { area: "team", plugin: "acme/notes" },
-  version: "1.0.0",
-  digest: "sha256:notes",
-  source: "file:x",
-  enabled: true,
-  runsAs: ann,
-}
-export const tally = (id: string) => ({
-  key: installation.key,
-  state: "acme/notes/tally",
-  subject: ann,
-  itemKey: { id },
-})
-export const mine = { key: installation.key, state: "acme/notes/mine", subject: ann }
-
-/** Runs `body` against the real modules under a `TestClock`. */
+/** Runs `body` against the real module under a `TestClock`. */
 export async function scenario<A, E>(
   seen: World,
   body: (guarded: GuardedStates) => Effect.Effect<A, E, Scope.Scope | TestClock.TestClock>,
 ): Promise<A> {
-  const prepared = await prepareGuarded(seen, createMemoryStorage())
+  const prepared = await prepareGuarded(seen)
   if (prepared.status !== "prepared") {
     throw new Error(JSON.stringify(prepared))
   }
-  const program = Effect.gen(function* () {
-    const { feature } = yield* Roots
-    yield* feature.installations.create(installation, manifest)
-    return yield* body(feature.guarded)
-  })
+  const program = Effect.flatMap(Roots, ({ feature }) => body(feature.guarded))
   return Effect.runPromise(
     Effect.scoped(program).pipe(Effect.provide(prepared.prepared.layer(Roots)), Effect.provide(TestClock.layer())),
   )

@@ -5,18 +5,20 @@ import { TestClock } from "effect/testing"
 import type { Installation, PluginKey } from "../../../src/features/installations/index.ts"
 import { StartFailed } from "../../../src/features/plugin-instance/index.ts"
 import type { Cause, InstanceFactory, Invocation, PluginPorts } from "../../../src/features/plugin-instance/index.ts"
-import { InstanceFactoryContract } from "../../../src/features/running/composition/running.contracts.ts"
+import {
+  DiagnosticsContract,
+  HistoryContract,
+  InstanceFactoryContract,
+  RightsContract,
+} from "../../../src/features/running/composition/running.contracts.ts"
 import type { RunningPorts } from "../../../src/features/running/composition/running.contracts.ts"
 import { runningModule } from "../../../src/features/running/composition/running.module.ts"
 import type { Running } from "../../../src/features/running/contracts/running.ts"
 import { declareModule } from "@get-modular/assembly"
-import { DiagnosticsContract } from "../../../src/features/diagnostics/composition/diagnostics.contracts.ts"
 import type { DiagnosticEntry } from "../../../src/features/diagnostics/contracts/entry.ts"
-import { HistoryContract } from "../../../src/features/history/composition/history.contracts.ts"
 import type { History, Started } from "../../../src/features/history/contracts/history.ts"
 import { StorageFailed } from "../../../src/features/installations/contracts/errors.ts"
 import type { Subject } from "../../../src/features/installations/contracts/subject.ts"
-import { RightsContract } from "../../../src/features/rights/composition/rights.contracts.ts"
 import type { Rights } from "../../../src/features/rights/contracts/rights.ts"
 import type { Diagnostics } from "../../../src/features/diagnostics/contracts/diagnostics.ts"
 
@@ -142,17 +144,27 @@ const factoryDeclaration = declareModule({
 })
 
 const owner = { authority: "extension-foundation", path: ["host"] }
-const memory = (name: string, provides: Parameters<typeof declareModule>[0]["provides"]) =>
-  declareModule({
-    moduleId: `extension-foundation/host/${name}`,
-    implementationId: `extension-foundation/host/${name}/memory`,
-    owner,
-    provides,
-    slots: [],
-  })
-const rightsDeclaration = memory("rights", [RightsContract.provide()])
-const historyDeclaration = memory("history", [HistoryContract.provide()])
-const diagnosticsDeclaration = memory("diagnostics", [DiagnosticsContract.provide()])
+const rightsDeclaration = declareModule({
+  moduleId: "extension-foundation/host/rights",
+  implementationId: "extension-foundation/host/rights/memory",
+  owner,
+  provides: [RightsContract.provide()],
+  slots: [],
+})
+const historyDeclaration = declareModule({
+  moduleId: "extension-foundation/host/history",
+  implementationId: "extension-foundation/host/history/memory",
+  owner,
+  provides: [HistoryContract.provide()],
+  slots: [],
+})
+const diagnosticsDeclaration = declareModule({
+  moduleId: "extension-foundation/host/diagnostics",
+  implementationId: "extension-foundation/host/diagnostics/memory",
+  owner,
+  provides: [DiagnosticsContract.provide()],
+  slots: [],
+})
 
 /** In-memory neighbours of `running` beside the instance factory. */
 export const neighboursOf = (seen: World) => {
@@ -196,7 +208,7 @@ export const neighboursOf = (seen: World) => {
     implement<RunningPorts>()(diagnosticsDeclaration, () =>
       Effect.succeed({ instance: diagnostics, capabilities: { [DiagnosticsContract.id]: diagnostics } }),
     ),
-  ]
+  ] as const
 }
 
 export const prepareRunning = (seen: World) => {

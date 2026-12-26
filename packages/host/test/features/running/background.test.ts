@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Effect } from "effect"
+import { Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 import { CallFailed } from "../../../src/features/plugin-instance/index.ts"
 import type { Cause } from "../../../src/features/plugin-instance/index.ts"
@@ -96,8 +96,9 @@ test("a run that takes too long or is cancelled says so in the history", async (
       yield* running.start(installation(), manifest([every("1m")]), ports)
       yield* TestClock.adjust("6 minutes")
       yield* TestClock.adjust("1 minute")
-      yield* running.stop(installation().key)
+      const stopping = yield* Effect.forkChild(running.stop(installation().key), { startImmediately: true })
       yield* TestClock.adjust("5 seconds")
+      yield* Fiber.join(stopping)
     }),
   )
   assert.deepEqual(seen.finished.map(({ code }) => code), ["timeout", "cancelled"])

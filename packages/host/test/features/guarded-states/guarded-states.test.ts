@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Effect } from "effect"
+import { Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 import { InvalidValue } from "../../../src/features/installations/contracts/errors.ts"
 import type { CallFailed } from "../../../src/features/plugin-instance/contracts/errors.ts"
@@ -60,7 +60,7 @@ test("the right is asked for the object, with the effect of the call, and no ans
       const reading = yield* Effect.forkChild(Effect.flip(guarded.read(tally("p1"))), { startImmediately: true })
       yield* settle
       yield* TestClock.adjust("5 seconds")
-      assert.ok(noRight(yield* reading))
+      assert.ok(noRight(yield* Fiber.join(reading)))
     }),
   )
 })
@@ -111,7 +111,7 @@ test("the right goes while a watch is open: the listener is not called again", a
 })
 
 const read = (guarded: Parameters<Parameters<typeof scenario>[1]>[0], state: string, key?: { id: string }) =>
-  guarded.readForeign("team", caller, state, key, cause)
+  guarded.readForeign("team", caller, { state, itemKey: key }, cause)
 
 test("another plugin reads a state only when access allows it", async () => {
   const seen = world()

@@ -15,10 +15,12 @@ const ref = (state: string, id: string, area = "team") => ({
   subject: ann,
   itemKey: { id },
 })
+const unkeyed = (state: string) => ({ key: { area: "team", plugin: "acme/notes" }, state: `acme/notes/${state}`, subject: ann })
 const other = (plugin: string, area: string, id: string) => ({ ...ref("tally", id, area), key: { area, plugin } })
-const set = (states: PluginStates, at: ReturnType<typeof ref>, value: number) =>
+type At = Parameters<PluginStates["read"]>[0]
+const set = (states: PluginStates, at: At, value: number) =>
   states.write(at, { value, activity: "a1" })
-const valueOf = (states: PluginStates, at: ReturnType<typeof ref>) => Effect.map(states.read(at), (found) => found.value)
+const valueOf = (states: PluginStates, at: At) => Effect.map(states.read(at), (found) => found.value)
 
 const withPlugins = <A, E>(
   storage: PluginStorage,
@@ -38,7 +40,7 @@ test("objectOf names the object of an object state only", async () => {
   await withPlugins(createMemoryStorage(), (states) =>
     Effect.gen(function* () {
       assert.deepEqual(yield* states.objectOf(ref("tally", "p1")), thing("p1"))
-      assert.equal(yield* states.objectOf({ ...ref("count", "p1"), itemKey: undefined }), undefined)
+      assert.equal(yield* states.objectOf(unkeyed("count")), undefined)
       for (const id of [1.5, true, null, ["x"]]) {
         const bad = { ...ref("tally", "p1"), itemKey: { id } }
         const error = yield* Effect.flip(states.objectOf(bad))
@@ -54,7 +56,7 @@ test("a removed object starts from the initial value, in its area only", async (
       yield* set(states, ref("tally", "p1"), 7)
       yield* set(states, ref("tally", "p2"), 8)
       yield* set(states, ref("tally", "p1", "other"), 9)
-      yield* set(states, other("bob/notes", "team", "p1"), 1).pipe(Effect.flip)
+      yield* set(states, other("bob/notes", "team", "p1"), 1)
       const seen: unknown[] = []
       const watched = yield* Effect.scoped(
         Effect.gen(function* () {
@@ -67,6 +69,7 @@ test("a removed object starts from the initial value, in its area only", async (
       assert.deepEqual(seen, [0])
       assert.equal(yield* valueOf(states, ref("tally", "p1")), 0)
       assert.equal(yield* valueOf(states, ref("tally", "p2")), 8)
+      assert.equal(yield* valueOf(states, other("bob/notes", "team", "p1")), 0)
       assert.equal(yield* valueOf(states, ref("tally", "p1", "other")), 9)
     }),
   )
@@ -75,8 +78,8 @@ test("a removed object starts from the initial value, in its area only", async (
 test("a state for a person or for everyone keeps its record whatever text its key holds", async () => {
   await withPlugins(createMemoryStorage(), (states) =>
     Effect.gen(function* () {
-      const person = { ...ref("count", "p1"), itemKey: undefined }
-      const shared = { ...ref("shared", "p1"), itemKey: undefined }
+      const person = unkeyed("count")
+      const shared = unkeyed("shared")
       yield* set(states, person, 3)
       yield* set(states, shared, 4)
       yield* states.moveObject("team", thing("p1"), undefined)

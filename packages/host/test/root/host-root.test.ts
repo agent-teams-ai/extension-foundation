@@ -30,6 +30,8 @@ import { relationGraphDeclaration } from "../../src/features/relation-graph/comp
 import { relationGraphModule } from "../../src/features/relation-graph/composition/relation-graph.module.ts"
 import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
 import { runningModule } from "../../src/features/running/composition/running.module.ts"
+import { standInHistoryDeclaration, standInRightsDeclaration } from "../../src/features/running/composition/stand-ins.declaration.ts"
+import { standInHistoryModule, standInRightsModule } from "../../src/features/running/composition/stand-ins.module.ts"
 import type { AccessPorts } from "../../src/features/access/composition/access.contracts.ts"
 import type { ActionsPorts } from "../../src/features/actions/composition/actions.contracts.ts"
 import type { CallsPorts } from "../../src/features/calls/composition/calls.contracts.ts"
@@ -50,6 +52,7 @@ const declarations = [
   installationsDeclaration, pluginStatesDeclaration, instanceFactoryDeclaration, packagesDeclaration,
   relationGraphDeclaration, runningDeclaration, storageInputDeclaration, filesInputDeclaration,
   capabilitiesInputDeclaration, eventsInputDeclaration, sourcesInputDeclaration,
+  standInHistoryDeclaration, standInRightsDeclaration,
 ]
 
 const inputs = {
@@ -116,6 +119,8 @@ const chosenModules = (index: number, construction: Effect.Effect<never>) =>
     index === 7 ? implement<PackagesPorts>()(packagesDeclaration, () => construction) : packagesModule,
     index === 8 ? implement<RelationGraphPorts>()(relationGraphDeclaration, () => construction) : relationGraphModule,
     index === 9 ? implement<RunningPorts>()(runningDeclaration, () => construction) : runningModule,
+    index === 11 ? implement<RunningPorts>()(standInHistoryDeclaration, () => construction) : standInHistoryModule,
+    index === 12 ? implement<RunningPorts>()(standInRightsDeclaration, () => construction) : standInRightsModule,
   ] as const
 
 async function buildWith(index: number, construction: Effect.Effect<never>) {
@@ -130,11 +135,11 @@ async function buildWith(index: number, construction: Effect.Effect<never>) {
         }),
         () => Effect.sync(() => void (counts.released += 1)),
       ))
-  const [actions, calls, commands, diagnostics, installations, states, factory, packages, graph, running] =
+  const [actions, calls, commands, diagnostics, installations, states, factory, packages, graph, running, history, rights] =
     chosenModules(index, construction)
   const result = await effectFor<HostPorts>().prepare({
     profileId: "test/host",
-    modules: [actions, calls, commands, diagnostics, installations, states, factory, packages, graph, running, access],
+    modules: [actions, calls, commands, diagnostics, installations, states, factory, packages, graph, running, history, rights, access],
     roots: { commands },
     inputs: {
       storage: input<HostPorts>()(storageInputDeclaration),
@@ -154,7 +159,7 @@ async function buildWith(index: number, construction: Effect.Effect<never>) {
 }
 
 test("a construction that fails or is interrupted leaves nothing open", async () => {
-  for (let index = 0; index <= 10; index += 1) {
+  for (let index = 0; index <= 12; index += 1) {
     for (const [construction, isInterrupt] of [[dead, false], [interrupted, true]] as const) {
       const { exit, counts } = await buildWith(index, construction)
       assert.ok(Exit.isFailure(exit))

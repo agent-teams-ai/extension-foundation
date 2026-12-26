@@ -1161,11 +1161,16 @@ boundaries:
       - packages/host/src/features/running/composition/failures.ts
       - packages/host/src/features/running/composition/running.declaration.ts
       - packages/host/src/features/running/composition/running.module.ts
+      - packages/host/src/features/running/composition/stand-ins.declaration.ts
+      - packages/host/src/features/running/composition/stand-ins.module.ts
     allow:
       boundaries:
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.installations
         - package.extension.core
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.history
+        - package.extension.host.feature.diagnostics
       packages:
         - "@get-modular/assembly"
         - "@extension-foundation/core"
@@ -1312,15 +1317,22 @@ boundaries:
       - packages/host/src/features/guarded-states/index.ts
       - packages/host/src/features/guarded-states/contracts/guarded-states.ts
       - packages/host/src/features/guarded-states/composition/guarded-states.contracts.ts
+      - packages/host/src/features/guarded-states/composition/guarded-states.declaration.ts
+      - packages/host/src/features/guarded-states/composition/guarded-states.module.ts
+      - packages/host/src/features/guarded-states/composition/guarded-states.group.ts
     allow:
       boundaries:
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
         - package.extension.core
+        - package.extension.host.feature.access
+        - package.extension.host.feature.rights
       packages:
         - "@get-modular/assembly"
         - "@extension-foundation/core"
         - effect
+        - "@get-modular/core"
+        - "@get-modular/effect"
       builtins: []
       runtimeReferences: []
   - id: package.extension.host.feature.grants
@@ -1461,6 +1473,33 @@ boundaries:
         - package.extension.host.feature.running
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.installations
+        - package.extension.core
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.history
+        - package.extension.host.feature.diagnostics
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
+  - id: package.extension.host.feature.guarded-states.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/guarded-states
+    entrypoints:
+      - packages/host/test/features/guarded-states/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.guarded-states
+        - package.extension.host.feature.installations
+        - package.extension.host.feature.access
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.plugin-instance
         - package.extension.core
       packages:
         - "@extension-foundation/core"
@@ -1698,6 +1737,7 @@ boundaries:
         - package.extension.host.feature.running.test
         - package.extension.host.feature.installations.test
         - package.extension.host.feature.calls.test
+        - package.extension.host.feature.guarded-states.test
         - package.extension.host.feature.packages
         - package.extension.host.feature.packages.test
         - package.extension.core
