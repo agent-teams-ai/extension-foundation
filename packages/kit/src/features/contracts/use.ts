@@ -3,7 +3,7 @@ import { isPluginId, isVersion, pluginPackageName, readManifest } from "@extensi
 import type { Manifest, Problem } from "@extension-foundation/core"
 import { answerOf, opensSomething, problem, readJson } from "../authoring/index.ts"
 import { artifactDirectory, contractInput, maximumContractInput, OutputConflict, outputDirectory, packContract, publishFile, regularBytes } from "../packing/index.ts"
-import { readArchive } from "./archive.ts"
+import { readArchive } from "../packing/index.ts"
 import { declareDependency, installCommand, ManifestConflict } from "./manifest-file.ts"
 import { latestVersion } from "./registry.ts"
 import type { UseAnswer } from "./types.ts"

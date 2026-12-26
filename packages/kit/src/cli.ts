@@ -8,7 +8,7 @@ import { describedKinds, describePackages, useContract } from "./features/contra
 import type { Described, DescribedKind, UseAnswer } from "./features/contracts/index.ts"
 
 const usage = `extension-kit create <folder> --id <owner>/<name> [--place <package>#<export>] [--universal]
-extension-kit check --trust-project [<folder>] [--json]
+extension-kit check --trust-project [<folder>] [--against <archive.tgz>] [--json]
 extension-kit pack --trust-project [<folder>] [--out <folder>] [--json]
 extension-kit describe --trust-project [<package> ...] [--folder <folder>] [--kind ${describedKinds.join("|")}] [--find <text>] [--json]
 extension-kit try --trust-project [<folder>] [--plan <try.json>] [--with <archive.tgz> ...] [--json]
@@ -16,6 +16,7 @@ extension-kit use <owner>/<name>[@<version>] | <archive.tgz> [--folder <folder>]
 
 const options = {
   "trust-project": { type: "boolean" },
+  against: { type: "string" },
   id: { type: "string" }, place: { type: "string" }, universal: { type: "boolean" },
   plan: { type: "string" }, with: { type: "string", multiple: true },
   out: { type: "string" }, json: { type: "boolean" },
@@ -68,7 +69,7 @@ const run = async (): Promise<number> => {
     answer = await createPlugin({ folder, id, place, universal })
     after = answer.ok ? `\n${next(folder, place)}` : ""
   } else if (command === "check") {
-    answer = await checkPlugin({ folder, trustProject, signal })
+    answer = await checkPlugin({ folder, trustProject, signal, against: values.against })
   } else if (command === "pack") {
     answer = await packPlugin({ folder, out, trustProject, signal })
   } else if (command === "try" && positionals.length <= 2) {

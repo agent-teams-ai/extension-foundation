@@ -155,3 +155,34 @@ confine arbitrary project code. The production `openHost` path keeps its normal
 clock and transport; it does not import the trial or Effect testing services.
 Cross-platform and full platform qualification remain separate required evidence.
 The page-based `try --open` profile is a later integration.
+
+## Check stored-data changes before release
+
+After reviewing the current project and its dependencies, compare it with the
+last released **plugin** archive:
+
+```sh
+extension-kit check --trust-project --against ../releases/plugin.tgz --json
+```
+
+The library call is `checkPlugin({ folder, trustProject: true, against: archive })`.
+The current project follows the normal trusted check, including step examples
+and M6 local contract diagnostics. The old archive is read as inert, structurally
+checked data. Kit neither imports its code nor runs a migration or reads live
+records. An archive for another plugin returns `other-plugin`; damaged input
+fails before comparison. No registry version is fetched as a fallback.
+
+The same `dataPlan` and `stateMapping` as the Host identify incompatible values,
+changed step history, changed ownership/key bindings, ambiguous sources and every
+dropped persistent state, including an inventory with no matched pairs. A renamed
+state is matched through its explicit `renamedFrom`; a name reintroduced after
+removal starts fresh. Changed released-step bytes are a warning because bundling
+can change bytes without changing meaning. Wider values without a new reverse
+step produce `rollback-may-fail`.
+
+Without `--against`, `check` makes no statement about released data. Static schemas
+cannot prove unchanged meaning or whether a live record was edited. See
+[Changing Stored Data](../../docs/architecture/changing-stored-data.md) for named
+steps, examples and the distinction between preserving edits and selecting an
+earlier snapshot. `contract-outdated` separately reports local contract drift;
+it does not decide data compatibility.

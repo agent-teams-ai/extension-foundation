@@ -1,4 +1,5 @@
 import { defineState } from "@extension-foundation/core"
 import { Type } from "typebox"
 
+// Before changing stored data, see https://github.com/agent-teams-ai/extension-foundation/blob/main/docs/architecture/changing-stored-data.md
 export const count = defineState("__ID__/count", { value: Type.Integer(), initial: 0 })

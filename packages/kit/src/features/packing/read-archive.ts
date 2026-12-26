@@ -5,7 +5,6 @@ import { gunzip } from "node:zlib"
 import { checkPackageContents, createPackageEntryGate, packageLayout, packageLimits } from "@extension-foundation/core"
 import type { Manifest, PackageEntryHeader, PackageStructureCode, Problem } from "@extension-foundation/core"
 import { Parser } from "tar"
-import { problem } from "../authoring/index.ts"
 
 const unzip = promisify(gunzip)
 // Bodies plus bounded tar headers, padding and the last record. Framing stays in the adapter.
@@ -14,7 +13,7 @@ const maximumTar = packageLimits.unpackedBytes + packageLimits.entries * 2_048 +
 export type ArchiveReading = { readonly manifest: Manifest } | { readonly problems: readonly Problem[] }
 
 const damaged = (file: string, message: string): ArchiveReading =>
-  ({ problems: [problem("bad-archive", file, message, "pack the plugin again with extension-kit pack")] })
+  ({ problems: [{ code: "bad-archive", at: file, message, fix: "pack the plugin again with extension-kit pack" }] })
 
 const typeOf = (type: string): PackageEntryHeader["type"] =>
   type === "Directory" ? "directory" : type === "File" || type === "OldFile" ? "file" : "other"

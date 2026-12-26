@@ -2805,6 +2805,7 @@ boundaries:
       packages:
         - "@extension-foundation/core"
         - node-or-bun
+        - typebox
       builtins:
         - node:assert/strict
         - node:fs/promises

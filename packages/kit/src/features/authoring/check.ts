@@ -4,6 +4,7 @@ import type { Manifest, Problem } from "@extension-foundation/core"
 import { localContractProblems } from "../packing/index.ts"
 import { answerOf, problem } from "./answer.ts"
 import type { Answer } from "./answer.ts"
+import { againstArchive } from "./data-changes.ts"
 import { badReport, executionProblem, processFailure } from "./execution.ts"
 import type { ProjectExecution } from "./execution.ts"
 import { logicBorder, missingContracts } from "./graph.ts"
@@ -113,7 +114,7 @@ const inspect = async (folder: string, execution: ProjectExecution): Promise<Che
   return { answer: answerOf([], noted), built: { manifest: complete, files: output.files } }
 }
 
-interface CheckRequest extends ProjectExecution { readonly folder: string }
+interface CheckRequest extends ProjectExecution { readonly folder: string; readonly against?: string }
 
 export async function inspectPlugin({ folder, trustProject, signal }: CheckRequest): Promise<Checked> {
   const execution = { trustProject, signal }
@@ -127,5 +128,11 @@ export async function inspectPlugin({ folder, trustProject, signal }: CheckReque
 }
 
 export async function checkPlugin(request: CheckRequest): Promise<Answer> {
-  return (await inspectPlugin(request)).answer
+  const checked = await inspectPlugin(request)
+  if (request.against === undefined || checked.built === undefined) return checked.answer
+  const compared = await againstArchive(request.against, checked.built.manifest)
+  const stopped = executionProblem(request)
+  const answer = answerOf(stopped ? [stopped] : [...checked.answer.problems, ...compared.problems],
+    [...checked.answer.warnings, ...compared.warnings])
+  return { ...answer, complete: answer.complete && checked.answer.complete }
 }
