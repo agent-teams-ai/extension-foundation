@@ -8,6 +8,7 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { qualificationRepository, releasedPackages, type ReleasedPackage } from "../../checks/plugin-qualification/qualification-profile.ts";
+import { publishedPeerRanges } from "../../checks/plugin-qualification/core-peer.ts";
 
 export interface ReleasePackage {
   readonly name: string;
@@ -70,7 +71,7 @@ async function packedManifest(directory: string, file: string): Promise<Record<s
 }
 
 /** Ranges a released package must use for these peers, when it declares them. */
-const requiredPeerRanges = new Map([["react", ">=19.0.0 <20"]]);
+const requiredPeerRanges = new Map<string, string>(Object.entries(publishedPeerRanges));
 const exactVersion = /^[\s=v]*\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?\s*$/u;
 
 /** An exact or narrower peer would force applications onto one version of their own library. */

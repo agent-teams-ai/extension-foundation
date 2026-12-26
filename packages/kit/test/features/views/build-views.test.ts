@@ -25,6 +25,12 @@ test("a default export gives the two forms and the styles", async (context) => {
   assert.ok(!web.includes(plugin.root))
 })
 
+test("React from a pnpm catalog gives the range of the installed version", async (context) => {
+  const plugin = await author(component, { react: "catalog:", "react-dom": "catalog:" })
+  context.after(plugin.remove)
+  assert.equal((await plugin.build("view.tsx")).view.react, ">=19.3.1 <20")
+})
+
 test("a `mount` export gives only web.js and no React range", async (context) => {
   const plugin = await author(mounted, {})
   context.after(plugin.remove)
