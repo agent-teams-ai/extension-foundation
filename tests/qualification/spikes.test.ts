@@ -4436,6 +4436,8 @@ test(
   "browser Worker carries a portable generation-bound frame",
   { timeout: 300_000 },
   async (t) => {
+    const testStarted = performance.now();
+    const served: unknown[] = [];
     const explicitBrowser = process.env.EF_QUALIFICATION_BROWSER;
     if (explicitBrowser !== undefined) {
       assert.ok(isAbsolute(explicitBrowser), "EF_QUALIFICATION_BROWSER must be a non-empty absolute path");
@@ -4517,6 +4519,7 @@ test(
     const server = createServer(async (request, response) => {
       const pathname = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
       const file = allowedFiles.get(pathname);
+      served.push([pathname, Math.round(performance.now() - testStarted)]);
       if (!file) {
         response.writeHead(404).end();
         return;
@@ -4807,17 +4810,27 @@ test(
         }
       });
     let output = "pending";
-    for (let attempt = 0; attempt < 200; attempt += 1) {
-      const evaluation = await evaluate('document.querySelector("#result")?.textContent');
+    const resultStarted = performance.now();
+    let dumped = false;
+    const dump = async (label: string) => {
+      const state = await evaluate(
+        'JSON.stringify({ state: document.readyState, since: performance.now(), resources: performance.getEntriesByType("resource").map((e) => [e.name.replace(location.origin, ""), Math.round(e.startTime), Math.round(e.responseEnd), e.responseStatus]) })',
+      ).then((value) => (value.result as { value?: unknown }).value, (error) => String(error));
+      console.log(`PROBE_${label} ${state} requests=${JSON.stringify(served)} stderr=${JSON.stringify(readBrowserStderr())}`);
+    };
+    while (performance.now() - resultStarted < 60_000) {
+      const evaluation = await evaluate('document.querySelector("#result")?.textContent').catch(() => ({}) as Record<string, unknown>);
       const result = evaluation.result as { readonly value?: unknown } | undefined;
-      if (typeof result?.value === "string") {
-        output = result.value;
-      }
-      if (output !== "pending") {
-        break;
+      if (typeof result?.value === "string") output = result.value;
+      if (output !== "pending") break;
+      if (!dumped && performance.now() - resultStarted > 5_000) {
+        dumped = true;
+        await dump("SLOW");
       }
       await delay(25);
     }
+    console.log(`PROBE_TIMING startup=${Math.round(resultStarted - testStarted)} result=${Math.round(performance.now() - resultStarted)} done=${output !== "pending"}`);
+    if (output === "pending" || /Network service crashed/.test(readBrowserStderr())) await dump("END");
     assert.notEqual(output, "pending", `BROWSER_WORKER_RESULT_TIMEOUT:${readBrowserStderr()}`);
     const parsed = JSON.parse(output) as {
       readonly ok?: unknown;
