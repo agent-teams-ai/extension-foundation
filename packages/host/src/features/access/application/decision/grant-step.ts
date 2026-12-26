@@ -31,6 +31,8 @@ export interface Step {
   readonly uses: readonly Use[]
   /** A look ahead at an inner call takes no one-time grant: the call itself does. */
   readonly lookAhead: boolean
+  /** The input is all of it; only a look ahead may know less. */
+  readonly whole: boolean
 }
 
 const openHere = ({ run, takesPart, unit, needed }: {
@@ -76,7 +78,7 @@ function draftOf(run: Run, step: Step, missing: {
   readonly unit: Target
   readonly use: Use
   readonly pairs: Pairs | undefined
-  readonly digest: string
+  readonly digest: string | undefined
 }): Draft {
   const { area, cause } = run.request
   const { unit, use, pairs, digest } = missing
@@ -92,7 +94,7 @@ function draftOf(run: Run, step: Step, missing: {
     ...(use.only === undefined ? {} : { limit: use.only }),
     ...(use.only === undefined && offered !== undefined && !offered.required ? { noLimit: true as const } : {}),
     ...(pairs === undefined ? {} : { reads: pairs.reads, sends: pairs.sends }),
-    items: [{ object: step.needed, input: digest }],
+    items: [{ object: step.needed, ...(digest === undefined ? {} : { input: digest }) }],
     activity: cause.activity,
   }
 }
@@ -101,7 +103,8 @@ interface Ready {
   readonly grants: readonly Grant[]
   readonly trusted: readonly string[]
   readonly containers: readonly ObjectId[]
-  readonly digest: string
+  /** Absent: no one-time grant fits. */
+  readonly digest: string | undefined
   readonly listed: boolean
 }
 
@@ -116,7 +119,7 @@ function verdictOf(run: Run, step: Step, on: { readonly unit: Target; readonly u
       target: unit.id,
       takesPart: step.takesPart,
       who: whoOf(cause.subject),
-      digest: ready.digest,
+      ...(ready.digest === undefined ? {} : { digest: ready.digest }),
       root: cause.root,
       excluded: run.excluded,
       ...(use.only === undefined ? {} : { only: use.only }),
@@ -171,7 +174,7 @@ export function grantStep(run: Run, step: Step): Effect.Effect<Granted, Refused>
     const containers = yield* containersFor(run, step, grants)
     const { capability } = step.target
     const listed = capability?.listed === true && capability.object === undefined && capability.parts === undefined
-    const digest = run.env.sha256(canonicalJson(step.input))
+    const digest = step.whole ? run.env.sha256(canonicalJson(step.input)) : undefined
     const judged = judgeUses(run, step, { grants, trusted, containers, digest, listed })
     if (judged === null) {
       return yield* refused("refused")

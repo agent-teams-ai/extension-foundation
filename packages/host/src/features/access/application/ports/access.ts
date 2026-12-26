@@ -1,4 +1,4 @@
-import type { Json, ManifestAction, NeedUse, EffectKind } from "@extension-foundation/core"
+import type { Json, JsonSchema, ManifestAction, NeedUse, EffectKind } from "@extension-foundation/core"
 import type { Subject } from "../../domain/covers.ts"
 import type { Pairs } from "../../domain/judge.ts"
 import type { ObjectId, ObjectSpec } from "../../domain/objects.ts"
@@ -29,6 +29,8 @@ export interface TargetFacts {
   readonly importance: "ordinary" | "important"
   readonly object?: ObjectSpec
   readonly readOnly?: true
+  /** Absent: what the input is made of is not known. */
+  readonly input?: JsonSchema
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]
 }
 export interface AccessFacts {

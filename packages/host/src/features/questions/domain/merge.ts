@@ -4,7 +4,7 @@ import { Type } from "typebox"
 import { Value } from "typebox/value"
 
 export interface AskedObject { readonly type: string; readonly id: readonly string[] }
-export interface Item { readonly object: AskedObject | "every"; readonly input: string }
+export interface Item { readonly object: AskedObject | "every"; readonly input?: string }
 export interface Person { readonly kind: "person" | "agent" | "service"; readonly id: string; readonly for?: string }
 export interface Given {
   readonly answer: "once" | "session" | "always" | "no"
@@ -65,7 +65,7 @@ const question = Type.Object(
     noLimit: Type.Optional(Type.Literal(true)),
     reads: Type.Optional(texts),
     sends: Type.Optional(texts),
-    items: Type.Array(Type.Object({ object, input: text }, closed)),
+    items: Type.Array(Type.Object({ object, input: Type.Optional(text) }, closed)),
     more: Type.Boolean(),
     activity: text,
     at: Type.Number(),

@@ -25,6 +25,9 @@ const allowed = (env: Env, area: string, reply: Reply, question: StoredQuestion)
     if (reply.answer === "once" && audienceOf(question, reply.everyone) === "everyone") {
       return yield* env.failures.value("answer", ["everyone cannot be once"])
     }
+    if (reply.answer === "once" && question.items.some(({ input }) => input === undefined)) {
+      return yield* env.failures.value("answer", ["the input is not known yet"])
+    }
   })
 
 /** A person checks first, outside the lock: the rights port may take seconds. */

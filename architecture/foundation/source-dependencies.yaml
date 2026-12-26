@@ -1275,6 +1275,7 @@ boundaries:
     roots:
       - packages/host/src/features/actions
     entrypoints:
+      - packages/host/src/features/actions/domain/event-record.ts
       - packages/host/src/features/actions/composition/actions.module.ts
       - packages/host/src/features/actions/composition/actions.declaration.ts
       - packages/host/src/features/actions/index.ts
@@ -1405,6 +1406,7 @@ boundaries:
     roots:
       - packages/host/src/features/grants
     entrypoints:
+      - packages/host/src/features/grants/domain/record-key.ts
       - packages/host/src/features/grants/contracts/grant.ts
       - packages/host/src/features/grants/composition/grants.declaration.ts
       - packages/host/src/features/grants/composition/grants.module.ts
@@ -1430,6 +1432,7 @@ boundaries:
     roots:
       - packages/host/src/features/questions
     entrypoints:
+      - packages/host/src/features/questions/domain/record-key.ts
       - packages/host/src/features/questions/contracts/question.ts
       - packages/host/src/features/questions/composition/questions.declaration.ts
       - packages/host/src/features/questions/composition/questions.module.ts
@@ -1487,6 +1490,7 @@ boundaries:
     roots:
       - packages/host/src/features/settings
     entrypoints:
+      - packages/host/src/features/settings/domain/record-key.ts
       - packages/host/src/features/settings/composition/settings.module.ts
       - packages/host/src/features/settings/contracts/secrets.ts
       - packages/host/src/features/settings/composition/settings.declaration.ts

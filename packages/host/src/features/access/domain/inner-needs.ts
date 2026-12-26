@@ -1,5 +1,5 @@
-import type { Json, NeedUse } from "@extension-foundation/core"
-import { neededObject, ownField } from "./objects.ts"
+import type { Json, JsonSchema, NeedUse } from "@extension-foundation/core"
+import { isFields, neededObject, ownField } from "./objects.ts"
 import type { Fields, Needed, ObjectSpec } from "./objects.ts"
 
 export interface Inner {
@@ -48,4 +48,17 @@ export function innerNeed(
   }
   const known = Object.fromEntries(entries)
   return { known, needed: neededObject(spec, known) }
+}
+
+/**
+ * Whether the known fields are the whole input: the schema names its fields, allows no other ones explicitly and
+ * every named field, also an optional one, is known. A wrong "no" costs a second question, never a wider consent.
+ */
+export function knowsAll(schema: JsonSchema | undefined, known: Fields): boolean {
+  if (schema === undefined || !isFields(schema)) {
+    return false
+  }
+  const { properties, additionalProperties: others } = schema
+  return properties !== undefined && isFields(properties) && (others === undefined || others === false)
+    && Object.keys(properties).every((name) => Object.hasOwn(known, name))
 }

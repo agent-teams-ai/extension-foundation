@@ -53,8 +53,9 @@ export function grantsOfAnswer(id: string, question: StoredQuestion, given: Give
     ...(question.reads && { reads: question.reads }),
     ...(question.sends && { sends: question.sends }),
   } as const
+  // Never a one-time grant without its input.
   const parts = given.answer === "once"
-    ? question.items.map(({ object, input }) => ({ object, input }))
+    ? question.items.flatMap(({ object, input }) => (input === undefined ? [] : [{ object, input }]))
     : objectsOf(question, given).map((object) => ({ object }))
   return parts.map((part, index) => ({ ...common, ...part, id: `${id}#${question.revision}#${index}` }))
 }
