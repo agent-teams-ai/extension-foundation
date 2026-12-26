@@ -3,6 +3,7 @@ import { gzip } from "node:zlib"
 import { manifestText, packageLayout, pluginPackageName } from "@extension-foundation/core"
 import type { Manifest } from "@extension-foundation/core"
 import { Header, Pax } from "tar"
+import { generateContract } from "./contract.ts"
 
 const compress = promisify(gzip)
 
@@ -40,9 +41,18 @@ const entries = ({ manifest, files, readme, license }: PackArchiveInput): readon
   return named.toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
 }
 
-/** The package as an npm tarball. It does not check the files against the manifest; reading the package does. */
-export async function packArchive(input: PackArchiveInput): Promise<Uint8Array> {
-  const written = entries(input).flatMap(([path, bytes]) => blocks(`${packageLayout.root}/${path}`, bytes))
+const tarball = async (named: readonly (readonly [string, Uint8Array])[]): Promise<Uint8Array> => {
+  const written = named.flatMap(([path, bytes]) => blocks(`${packageLayout.root}/${path}`, bytes))
   // Two empty records end a tar archive.
   return await compress(Buffer.concat([...written, new Uint8Array(2 * record)]))
+}
+
+/** The contract package of a plugin as an npm tarball. */
+export async function packContract(manifest: Manifest): Promise<Uint8Array> {
+  return await tarball([...generateContract(manifest)].toSorted(([left], [right]) => (left < right ? -1 : 1)))
+}
+
+/** The package as an npm tarball. It does not check the files against the manifest; reading the package does. */
+export async function packArchive(input: PackArchiveInput): Promise<Uint8Array> {
+  return await tarball(entries(input))
 }

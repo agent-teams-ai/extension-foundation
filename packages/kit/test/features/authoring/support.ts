@@ -24,9 +24,13 @@ const pnpm = async (args: readonly string[], cwd: string): Promise<void> => {
   assert.equal(result.exitCode, 0, `${args.join(" ")}\n${result.stdout}\n${result.stderr}`)
 }
 
+const roots: string[] = []
+// At the end of the file, not of the test that asked first: the installation is shared.
+after(() => Promise.all(roots.map((root) => rm(root, { recursive: true, force: true }))))
+
 export const temporary = async (): Promise<string> => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "kit-authoring-")))
-  after(() => rm(root, { recursive: true, force: true }))
+  roots.push(root)
   return root
 }
 
@@ -46,6 +50,24 @@ const install = async (): Promise<string> => {
 }
 
 let installed: Promise<string> | undefined
+
+const opener = fileURLToPath(new URL("../../../../host/test/composition/open-archive.ts", import.meta.url))
+
+export interface Opened {
+  readonly digest: string
+  readonly manifest: { readonly contributes: readonly { readonly id: string }[] }
+  readonly files: readonly string[]
+}
+
+/** What the Host reads from a package file. It runs in its own process: the kit does not depend on the Host. */
+export const openArchive = async (file: string): Promise<Opened> => {
+  const result = await executor.run({
+    command: process.execPath, args: [opener, file], cwd: dirname(opener), environment,
+    timeoutMs: 60_000, strictUtf8: true,
+  })
+  assert.equal(result.exitCode, 0, result.stderr)
+  return JSON.parse(result.stdout) as Opened
+}
 
 export const link = async (folder: string): Promise<void> => {
   installed ??= install()

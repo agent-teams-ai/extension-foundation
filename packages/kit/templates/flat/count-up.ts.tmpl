@@ -1,0 +1,7 @@
+import type { Ctx, In } from "@extension-foundation/core"
+import type { countUp } from "./contract.ts"
+import { count } from "./state.ts"
+
+export async function run(_input: In<typeof countUp>, ctx: Ctx<{ operation: typeof countUp }>) {
+  return ctx.state(count).update((current) => current + 1)
+}

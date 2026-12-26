@@ -1,0 +1,53 @@
+import { realpath } from "node:fs/promises"
+import { manifestText, readManifest } from "@extension-foundation/core"
+import type { Manifest, Problem } from "@extension-foundation/core"
+import { answerOf } from "./answer.ts"
+import type { Answer } from "./answer.ts"
+import { logicBorder, missingContracts } from "./graph.ts"
+import { buildOutput } from "./output.ts"
+import { readProject } from "./project.ts"
+import { describeInSandbox } from "./sandbox.ts"
+import { typecheck } from "./typecheck.ts"
+import { unusedNeeds } from "./unused.ts"
+
+export interface Checked {
+  readonly answer: Answer
+  readonly built?: { readonly manifest: Manifest; readonly files: ReadonlyMap<string, Uint8Array> }
+}
+
+export interface Limits { readonly limitMs: number }
+
+export const defaultLimits: Limits = { limitMs: 30_000 }
+
+const refused = (problems: readonly Problem[], warnings: readonly Problem[]): Checked =>
+  ({ answer: answerOf(problems, warnings) })
+
+const graphProblems = async (folder: string): Promise<readonly Problem[]> =>
+  [...await missingContracts(folder, ["plugin.ts"]), ...await logicBorder(folder)]
+
+/** Types first: nothing else means much for a plugin that does not compile. */
+const inspect = async (folder: string, { limitMs }: Limits): Promise<Checked> => {
+  const project = await readProject(folder)
+  const types = await typecheck(folder, limitMs)
+  const { warnings } = types
+  if (types.problems.length > 0) return refused(types.problems, warnings)
+  const described = await describeInSandbox({ folder, project, limitMs })
+  if ("problems" in described) return refused(described.problems, warnings)
+  const { manifest, sources } = described.probed
+  const output = await buildOutput(folder, sources)
+  const complete: Manifest = { ...manifest, files: output.list }
+  const read = readManifest(new TextEncoder().encode(manifestText(complete)))
+  const problems = [...output.problems, ...(read.ok ? [] : read.problems), ...await graphProblems(folder)]
+  const noted = [...warnings, ...await unusedNeeds(folder, complete, sources)]
+  if (problems.length > 0) return refused(problems, noted)
+  return { answer: answerOf([], noted), built: { manifest: complete, files: output.files } }
+}
+
+export const inspectPlugin = async (folder: string, limits: Limits): Promise<Checked> =>
+  inspect(await realpath(folder), limits)
+
+export async function checkWith({ folder }: { readonly folder: string }, limits: Limits): Promise<Answer> {
+  return (await inspectPlugin(folder, limits)).answer
+}
+
+export const checkPlugin = (input: { readonly folder: string }): Promise<Answer> => checkWith(input, defaultLimits)

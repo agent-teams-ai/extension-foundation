@@ -3,8 +3,7 @@ import { mkdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import test from "node:test"
 import { checkPlugin, checkWith, packPlugin } from "../../../src/features/authoring/index.ts"
-import { openArchive } from "../../../../host/test/composition/open-archive.ts"
-import { codes, plugin } from "./support.ts"
+import { codes, openArchive, plugin, read } from "./support.ts"
 
 const passed = { ok: true, complete: true, problems: [], warnings: [] }
 
@@ -14,13 +13,15 @@ for (const universal of [false, true]) {
     assert.deepEqual(await checkPlugin({ folder }), passed)
     const out = join(folder, "..", "out")
     await mkdir(out)
-    const { file, digest, ...answer } = await packPlugin({ folder, out })
+    const { file, digest, contract, ...answer } = await packPlugin({ folder, out })
     assert.deepEqual(answer, passed)
     assert.equal(file, join(out, "acme-sample-1.0.0.tgz"))
+    // The template opens an operation, so the contract package is written too.
+    assert.equal(contract, join(out, "acme-sample-contract-1.0.0.tgz"))
     const opened = await openArchive(file)
     assert.equal(opened.digest, digest)
     assert.deepEqual(opened.manifest.contributes.map(({ id }) => id), ["acme/sample/count-command", "acme/sample/main"])
-    assert.deepEqual([...opened.files.keys()].toSorted(), ["logic/main.js"])
+    assert.deepEqual(opened.files, ["logic/main.js"])
   })
 }
 
@@ -40,10 +41,10 @@ test("pack writes nothing when there are problems", async () => {
 
 test("a plugin that never ends is stopped", async () => {
   const { folder, write } = await plugin()
-  await write("state.ts", `for (;;) {}\nexport const none = 0\n`)
+  await write("state.ts", `${await read(folder, "state.ts")}while (Math.random() >= 0) {}\n`)
   const started = performance.now()
   const answer = await checkWith({ folder }, { limitMs: 2_000 })
-  assert.deepEqual(codes(answer), ["load-failed"])
+  assert.deepEqual(codes(answer), ["load-failed"], JSON.stringify(answer))
   assert.match(answer.problems[0]?.message ?? "", /2 seconds/u)
   assert.ok(performance.now() - started < 30_000)
 })

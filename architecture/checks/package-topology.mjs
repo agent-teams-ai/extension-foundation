@@ -425,6 +425,8 @@ function packageEnvelopeError(entry, repositoryFilePath) {
   if (
     localPath.startsWith("src/") ||
     localPath.startsWith("test/") ||
+    // The author kit publishes the templates it writes for its user.
+    (entry.policy === "platform" && localPath.startsWith("templates/")) ||
     ownedPackageQualificationRoots(entry).some((root) => repositoryFilePath.startsWith(`${root}/`)) ||
     ownedPackageEnvelopeFiles(entry).includes(localPath) ||
     ALLOWED_PACKAGE_ENVELOPE_FILES.has(localPath)
@@ -993,7 +995,9 @@ export async function validatePackageTopology({
         `${packagePath}: package exports differ from the reviewed Foundation materialization plan`,
       );
     }
-    if (!exactStringArray(manifest.files, ["dist", "CHANGELOG.md"])) {
+    // ADR-0027: a platform package may also publish the template files that it writes for its user.
+    const withTemplates = platform && exactStringArray(manifest.files, ["dist", "templates", "CHANGELOG.md"]);
+    if (!withTemplates && !exactStringArray(manifest.files, ["dist", "CHANGELOG.md"])) {
       errors.push(`${packagePath}: package files must contain only dist and CHANGELOG.md`);
     }
     const validExports = platform

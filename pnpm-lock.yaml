@@ -408,6 +408,12 @@ importers:
       '@extension-foundation/core':
         specifier: workspace:*
         version: link:../core
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
+      node-or-bun:
+        specifier: 'catalog:'
+        version: 0.3.0
       tar:
         specifier: 'catalog:'
         version: 8.2.1
@@ -418,9 +424,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      node-or-bun:
-        specifier: 'catalog:'
-        version: 0.3.0
 
   packages/node-artifact:
     dependencies:

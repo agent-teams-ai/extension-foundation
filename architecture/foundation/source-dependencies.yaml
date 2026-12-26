@@ -1301,6 +1301,7 @@ boundaries:
     entrypoints:
       - packages/host/test/bindings/running.ts
       - packages/host/test/bindings/wiring.ts
+      - packages/host/test/composition/open-archive.ts
     allow:
       boundaries:
         - package.extension.host
@@ -1324,6 +1325,7 @@ boundaries:
         - "@get-modular/effect"
         - effect
       builtins:
+        - node:url
         - node:assert/strict
         - node:fs
         - node:test
@@ -1691,14 +1693,17 @@ boundaries:
   - id: package.extension.kit
     dependencyMode: runtime
     roots:
+      - packages/kit/src/cli.ts
       - packages/kit/src/index.ts
     entrypoints:
       - packages/kit/src/index.ts
     allow:
       boundaries:
         - package.extension.kit.feature.packing
+        - package.extension.kit.feature.authoring
       packages: []
-      builtins: []
+      builtins:
+        - node:util
       runtimeReferences: []
     packageExports:
       - .
@@ -1718,6 +1723,46 @@ boundaries:
         - node:crypto
         - node:util
         - node:zlib
+      runtimeReferences: []
+  - id: package.extension.kit.feature.authoring
+    dependencyMode: runtime
+    roots:
+      - packages/kit/src/features/authoring
+    entrypoints:
+      - packages/kit/src/features/authoring/index.ts
+    allow:
+      boundaries:
+        - package.extension.core
+        - package.extension.kit.feature.packing
+      packages:
+        - "@extension-foundation/core"
+        - esbuild
+        - node-or-bun
+      builtins:
+        - node:crypto
+        - node:fs/promises
+        - node:module
+        - node:os
+        - node:path
+        - node:url
+      runtimeReferences: []
+  - id: package.extension.kit.feature.authoring.test
+    dependencyMode: development
+    roots:
+      - packages/kit/test/features/authoring
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.kit.feature.authoring
+      packages:
+        - node-or-bun
+      builtins:
+        - node:assert/strict
+        - node:fs/promises
+        - node:os
+        - node:path
+        - node:test
+        - node:url
       runtimeReferences: []
   - id: package.extension.kit.feature.packing.test
     dependencyMode: development

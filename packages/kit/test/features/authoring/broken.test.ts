@@ -80,7 +80,7 @@ broken("missing-contract", "missing-contract", async ({ folder, write }) => {
 test("unknown-loader", async () => {
   const created = await plugin()
   const text = await read(created.folder, "plugin.ts")
-  await created.write("plugin.ts", text.replace(`import("./count-up.ts")`, `import("./count-up" + ".ts")`))
+  await created.write("plugin.ts", text.replace(`import("./count-up.ts")`, `import(String("./count-up.ts"))`))
   only(await checkPlugin(created), "unknown-loader")
 })
 
