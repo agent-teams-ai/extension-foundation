@@ -11,6 +11,10 @@ packages:
         declarationEntryPoint: packages/core/dist/index.d.ts
       - exportPath: "./run"
         declarationEntryPoint: packages/core/dist/run.d.ts
+      - exportPath: "./ui"
+        declarationEntryPoint: packages/core/dist/ui.d.ts
+      - exportPath: "./ui/react"
+        declarationEntryPoint: packages/core/dist/ui-react.d.ts
     nonTypeExports: []
     tsconfigPath: packages/core/tsconfig.json
     releasedBaselinePath: architecture/public-api/core.json

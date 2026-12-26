@@ -26,8 +26,12 @@
   },
   "devDependencies": {
     "@types/react": "catalog:",
+    "@types/jsdom": "catalog:",
+    "@types/react-dom": "catalog:",
     "esbuild": "catalog:",
-    "react": "catalog:"
+    "jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "files": [
     "dist",
@@ -41,6 +45,14 @@
     "./run": {
       "types": "./dist/run.d.ts",
       "import": "./dist/run.js"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "import": "./dist/ui.js"
+    },
+    "./ui/react": {
+      "types": "./dist/ui-react.d.ts",
+      "import": "./dist/ui-react.js"
     }
   },
   "engines": {
@@ -49,5 +61,13 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
+  },
+  "peerDependencies": {
+    "react": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   }
 }

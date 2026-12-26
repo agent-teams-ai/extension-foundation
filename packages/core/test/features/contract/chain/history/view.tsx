@@ -1,4 +1,4 @@
-import { Action, Place, Stack } from "../../ui-react.ts"
+import { Action, Place, Stack } from "../../../../../src/features/ui-react/index.ts"
 import { createTask } from "../projects/contract.ts"
 import { entryPanels } from "./contract.ts"
 import type { HistoryCtx } from "./needs.ts"

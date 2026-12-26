@@ -69,7 +69,9 @@
         "manifest",
         "errors",
         "run",
-        "package"
+        "package",
+        "ui",
+        "ui-react"
       ]
     },
     {

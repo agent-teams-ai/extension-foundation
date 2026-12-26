@@ -11,7 +11,9 @@
         "manifest",
         "errors",
         "run",
-        "package"
+        "package",
+        "ui",
+        "ui-react"
       ]
     },
     "extension.node-artifact": {
