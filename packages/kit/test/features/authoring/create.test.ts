@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readdir, readFile, writeFile } from "node:fs/promises"
+import { readdir, readFile, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
@@ -65,4 +65,12 @@ test("the templates name the versions of the workspace", async () => {
     if (name === "@extension-foundation/core") assert.equal(version, coreVersion)
     else assert.match(catalog, new RegExp(`^  "?${name}"?: ${version.replaceAll(".", "\\.")}$`, "mu"), name)
   }
+})
+
+test("an empty folder is filled and not replaced: it may be the current one", async () => {
+  const folder = await temporary()
+  const before = await stat(folder)
+  assert.ok((await createPlugin({ folder, id: "acme/projects" })).ok)
+  assert.equal((await stat(folder)).ino, before.ino)
+  assert.deepEqual(await files(folder), flat)
 })

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
-import { rm, unlink, writeFile } from "node:fs/promises"
+import { readdir, rm, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import test from "node:test"
-import { checkPlugin, createPlugin } from "../../../src/features/authoring/index.ts"
+import { checkPlugin, createPlugin, packPlugin } from "../../../src/features/authoring/index.ts"
 import type { Answer } from "../../../src/features/authoring/index.ts"
 import { codes, plugin, read, temporary } from "./support.ts"
 import type { Plugin } from "./support.ts"
@@ -112,4 +112,39 @@ test("another TypeScript is only a warning", async () => {
   const answer = await checkPlugin(created)
   assert.ok(codes(answer).includes("typescript-version"))
   assert.ok(answer.warnings.some(({ code }) => code === "typescript-version"))
+})
+
+broken("logic-border through a file beside logic/", "logic-border", async ({ write }) => {
+  await write("shared.ts", `import "react"\n`)
+  await write("logic/uses.ts", `import "../shared.ts"\n`)
+}, true)
+
+test("a version that is not semver is refused and nothing is written", async () => {
+  const created = await plugin()
+  const manifest = JSON.parse(await read(created.folder, "package.json")) as object
+  await created.write("package.json", JSON.stringify({ ...manifest, version: "1/../../x" }))
+  only(await checkPlugin(created), "bad-shape")
+  const out = join(await temporary(), "out")
+  assert.equal((await packPlugin({ folder: created.folder, out })).ok, false)
+  await assert.rejects(readdir(out))
+})
+
+test("a view may import an image and a font", async () => {
+  const created = await plugin()
+  await created.write("page.tsx", `import image from "./a.png"\nimport font from "./a.woff2"\nexport default () => [image, font].length > 2 ? image : null\n`)
+  await created.write("assets.d.ts", `declare module "*.png"\ndeclare module "*.woff2"\n`)
+  await created.write("a.png", "png")
+  await created.write("a.woff2", "font")
+  const manifest = JSON.parse(await read(created.folder, "package.json")) as { devDependencies: Record<string, string> }
+  Object.assign(manifest.devDependencies, { react: "19.3.1", "react-dom": "19.3.1" })
+  await created.write("package.json", JSON.stringify(manifest))
+  await created.write("contract.ts", `${await read(created.folder, "contract.ts")}
+import { definePoint, tab } from "@extension-foundation/core"
+export const tabs = definePoint("acme/sample/tabs", { kind: tab, input: Type.Object({}) })
+`)
+  const text = await read(created.folder, "plugin.ts")
+  await created.write("plugin.ts", `import { tabs } from "./contract.ts"
+${text.replace("contributes: [", `contributes: [\n    tabs.add("page", { title: "Page", view: () => import("./page.tsx") }),`)}`)
+  const answer = await checkPlugin(created)
+  assert.ok(answer.ok, JSON.stringify(answer))
 })

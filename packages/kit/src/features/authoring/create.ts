@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rename, rm, rmdir, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { isExportName, isPluginId, isSegment } from "@extension-foundation/core"
 import type { Problem } from "@extension-foundation/core"
@@ -37,7 +37,10 @@ const entriesOf = (folder: string): Promise<readonly string[] | undefined> =>
     throw error
   })
 
-/** Written beside the folder and renamed, so that there is never half a plugin. */
+/**
+ * Written beside the folder and renamed, so that there is never half a plugin. A folder that exists is filled
+ * and not replaced: it may be the current one.
+ */
 const writeAll = async (folder: string, files: ReadonlyMap<string, string>, existed: boolean): Promise<void> => {
   await mkdir(dirname(folder), { recursive: true })
   const temporary = await mkdtemp(join(dirname(folder), ".kit-create-"))
@@ -46,8 +49,8 @@ const writeAll = async (folder: string, files: ReadonlyMap<string, string>, exis
       await mkdir(dirname(join(temporary, path)), { recursive: true })
       await writeFile(join(temporary, path), text)
     }
-    if (existed) await rmdir(folder)
-    await rename(temporary, folder)
+    if (!existed) await rename(temporary, folder)
+    else for (const name of await readdir(temporary)) await rename(join(temporary, name), join(folder, name))
   } finally {
     await rm(temporary, { recursive: true, force: true })
   }

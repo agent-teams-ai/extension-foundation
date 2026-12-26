@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { build } from "esbuild"
 import type { Metafile } from "esbuild"
 import type { Problem } from "@extension-foundation/core"
+import { inlined } from "../views/index.ts"
 import { problem } from "./answer.ts"
 
 /** The files that the entries import, by relative paths only; packages stay outside. Paths are from the folder. */
@@ -11,6 +12,7 @@ export async function graphOf(folder: string, entries: readonly string[]): Promi
   const result = await build({
     entryPoints: [...entries], absWorkingDir: folder, outdir: "kit-graph", bundle: true, write: false, metafile: true,
     format: "esm", platform: "node", packages: "external", jsx: "automatic", logLevel: "silent",
+    loader: Object.fromEntries(inlined.map((extension) => [extension, "empty" as const])),
   })
   return result.metafile.inputs
 }
@@ -38,12 +40,12 @@ const sourcesIn = async (folder: string, directory: string): Promise<readonly st
   return entries.filter((name) => /\.tsx?$/u.test(name)).map((name) => `${directory}/${name.replaceAll("\\", "/")}`)
 }
 
-/** `logic/` imports no page, framework, application or Host. */
+/** `logic/` imports no page, framework, application or Host, also not through a file of the author. */
 export async function logicBorder(folder: string): Promise<readonly Problem[]> {
   const logic = await sourcesIn(folder, "logic")
   if (logic.length === 0) return []
   const inputs = await graphOf(folder, logic)
-  return Object.entries(inputs).filter(([file]) => file.startsWith("logic/")).flatMap(([file, { imports }]) => imports
+  return Object.entries(inputs).flatMap(([file, { imports }]) => imports
     .filter(({ external, path }) => forbidden(path, external === true))
     .map(({ original, path }) => problem("logic-border", file, `logic imports "${original ?? path}"`,
       "keep drawing, connectors and Node outside of logic/")))

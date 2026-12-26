@@ -21,7 +21,7 @@ export interface BuildViewsOptions {
 
 export interface BuiltViews { readonly files: ReadonlyMap<string, Uint8Array>; readonly view: BuiltView }
 
-const inlined = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".woff", ".woff2", ".ttf", ".otf"]
+export const inlined = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".woff", ".woff2", ".ttf", ".otf"]
 const sharedExternals = ["react", "react/jsx-runtime", "@extension-foundation/core/ui/react"]
 
 /** An external stays an `import`; a `require` of it, as CommonJS code makes, would throw when `shared.js` loads. */
