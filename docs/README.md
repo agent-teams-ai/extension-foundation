@@ -133,6 +133,7 @@ publish a package, or replace an approved ADR.
 
 ### Executed evidence and independent review
 
+- [Plugin Platform Readiness Review 2026-12-26](research/plugin-platform-readiness-review-2026-12-26.md)
 - [Packed Extension Consumer E2E 2026-11-05](research/packed-extension-consumer-e2e-2026-11-05.md)
 - [Static Composition and Controlled Restart Validation](research/static-composition-and-controlled-restart-validation.md)
 - [Plugin Boundary and Failure Experiments](research/plugin-boundary-and-failure-experiments.md)
