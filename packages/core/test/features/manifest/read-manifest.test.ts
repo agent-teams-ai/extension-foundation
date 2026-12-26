@@ -269,3 +269,13 @@ test("a spot lists at most its four ways", () => {
   const spot = { ...place("a/p/tabs"), kind: "spot", at: ["before", "after", "around", "instead", "before"] }
   assert.deepEqual(hostile(manifest({ opens: opens({ places: [spot] }) })), ["bad-shape"])
 })
+
+test("a version or builtWith that is not an exact version is refused", () => {
+  for (const value of ["../../x", "1.0", "^1.0.0", "1.0.0/..", ""]) {
+    for (const [over, at] of [[{ version: value }, "/version"], [{ builtWith: value }, "/builtWith"]] as const) {
+      const reading = readManifest(encode(manifest(over)))
+      assert.ok(!reading.ok, `${at} ${value}`)
+      assert.deepEqual(reading.problems.map((entry) => [entry.code, entry.at]), [["bad-shape", at]])
+    }
+  }
+})

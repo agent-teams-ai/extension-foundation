@@ -1,7 +1,7 @@
 import { Value } from "typebox/value"
 import { isRecord, manifestLimits, notCanonical, pointer, problem, schemaProblems, sizeProblems, namedLists, tooDeep } from "./limits.ts"
 import { isExportName } from "./export-name.ts"
-import { isPluginId, isSegment, isStepName } from "./ids.ts"
+import { isPluginId, isSegment, isStepName, isVersion } from "./ids.ts"
 import { manifestSchema } from "./schema.ts"
 import type { Manifest, Problem } from "./types.ts"
 
@@ -256,8 +256,14 @@ function header(document: unknown): Problem[] {
     : problem("bad-shape", `/critical/${i}`, "not a name", rebuild))
 }
 
+function versions(manifest: Manifest): Problem[] {
+  const written = [["/version", manifest.version], ["/builtWith", manifest.builtWith]] as const
+  return written.flatMap(([at, value]) => isVersion(value)
+    ? [] : [problem("bad-shape", at, "not an exact version", "use <major>.<minor>.<patch>")])
+}
+
 function judge(manifest: Manifest): Problem[] {
-  for (const group of [sizeProblems, schemas, namespaces, duplicates, files, steps]) {
+  for (const group of [sizeProblems, versions, schemas, namespaces, duplicates, files, steps]) {
     const problems = group(manifest)
     if (problems.length > 0) {
       return problems

@@ -8,6 +8,7 @@ export interface PackageData {
   readonly plugin?: unknown
   readonly dependencies?: unknown
   readonly devDependencies?: unknown
+  readonly peerDependencies?: unknown
 }
 
 export interface InstalledPackage { readonly folder: string; readonly data: PackageData }

@@ -11,6 +11,10 @@ bytes. The exports carry the names the author gave them, which the manifest keep
 The command `extension-kit` creates a plugin (`create`), checks it (`check`) and packs it (`pack`). The library
 functions behind it are `createPlugin`, `checkPlugin` and `packPlugin`.
 
+`describe [<package> ...]` lists what the packages of a folder let a plugin extend, each with an example. `use
+<owner>/<name>[@<version>]` or `use <archive.tgz>` adds the contract package of another plugin to `devDependencies`.
+It installs nothing: the answer says what to run next.
+
 `buildViews` writes the files of one view: `web.js` with its own React, `shared.js` for an application that has React,
 and one style file. Names of animations, fonts and `*.module.css` classes get a prefix of the plugin. A name that the
 author writes as a string in JSX (`style={{ animationName: "spin" }}`) is not renamed.

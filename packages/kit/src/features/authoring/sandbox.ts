@@ -81,50 +81,77 @@ const inDirectory = async <T>(use: (directory: string) => Promise<T>): Promise<T
   }
 }
 
-const loadFailed = (message: string): Problem =>
-  problem("load-failed", "plugin.ts", message, "make importing plugin.ts, contract.ts and state.ts work without doing anything")
+/** What is imported, as the problems of the import name it. */
+export interface Imported { readonly at: string; readonly subject: string; readonly files: string }
 
-const effectAtImport = (what: string): Problem => problem("effect-at-import", "plugin.ts",
-  `importing the plugin ${what}`, "move network, timers and writing into the functions that run")
+const plugin: Imported = { at: "plugin.ts", subject: "the plugin", files: "plugin.ts, contract.ts and state.ts" }
+
+const loadFailed = (message: string, { at, files }: Imported = plugin): Problem =>
+  problem("load-failed", at, message, `make importing ${files} work without doing anything`)
+
+const effectAtImport = (what: string, { at, subject }: Imported = plugin): Problem => problem("effect-at-import", at,
+  `importing ${subject} ${what}`, "move network, timers and writing into the functions that run")
 
 export type SandboxResult =
   | { readonly probed: Probed & { readonly ok: true } }
   | { readonly problems: readonly Problem[] }
 
-const read = (stdout: string, marker: string): SandboxResult | undefined => {
-  const at = stdout.lastIndexOf(marker)
-  if (at < 0) return undefined
-  const probed = JSON.parse(stdout.slice(at + marker.length)) as Probed
-  const effects = probed.effects.length === 0 ? [] : [effectAtImport(`called ${[...new Set(probed.effects)].join(", ")}`)]
-  if (!probed.ok) return { problems: [...probed.problems, ...effects] }
-  return effects.length === 0 ? { probed } : { problems: effects }
+/** A script that imports code of the folder and reports, as JSON after the marker, what it found. */
+export interface ProbeRun extends Imported {
+  readonly folder: string
+  readonly limitMs: number
+  /** `effects` is the module whose `effects` lists what the imported code tried to do. */
+  readonly entry: (marker: string, effects: string) => string | Promise<string>
 }
 
-const run = async (sandbox: Sandbox, directory: string): Promise<SandboxResult> => {
+export type ProbeResult = { readonly reported: unknown } | { readonly problems: readonly Problem[] }
+
+/** The imported code can print too, so the report may be anything. */
+const reportedIn = (probe: ProbeRun, text: string): ProbeResult => {
+  try {
+    return { reported: JSON.parse(text) as unknown }
+  } catch {
+    return { problems: [loadFailed(`importing ${probe.subject} did not give a readable report`, probe)] }
+  }
+}
+
+const run = async (probe: ProbeRun, directory: string): Promise<ProbeResult> => {
   const marker = `kit-${randomUUID()}:`
   const script = join(directory, "probe.mjs")
-  await bundle(sandbox.folder, await entryOf(sandbox, marker), script, { plugins: [loaders(sandbox.folder)] })
-  const result = await execute(directory, script, { limitMs: sandbox.limitMs, readable: [sandbox.folder] })
+  const contents = await probe.entry(marker, sibling("guard"))
+  await bundle(probe.folder, contents, script, { plugins: [loaders(probe.folder)] })
+  const result = await execute(directory, script, { limitMs: probe.limitMs, readable: [probe.folder] })
   if (result === undefined) {
-    return { problems: [loadFailed(`importing the plugin did not end within ${sandbox.limitMs / 1000} seconds`)] }
+    return { problems: [loadFailed(`importing ${probe.subject} did not end within ${probe.limitMs / 1000} seconds`, probe)] }
   }
-  const answer = read(result.stdout, marker)
-  if (answer !== undefined) return answer
+  const at = result.stdout.lastIndexOf(marker)
+  if (at >= 0) return reportedIn(probe, result.stdout.slice(at + marker.length))
   if (result.stderr.includes("ERR_ACCESS_DENIED")) {
-    return { problems: [effectAtImport("tried to reach what a plugin may not reach")] }
+    return { problems: [effectAtImport("tried to reach what a plugin may not reach", probe)] }
   }
   const reason = /^\w*Error.*$/mu.exec(result.stderr)?.at(0) ?? `the process ended with ${result.exitCode}`
-  return { problems: [loadFailed(reason)] }
+  return { problems: [loadFailed(reason, probe)] }
+}
+
+/** Bundles the entry and runs it in a process of its own that may only read. */
+export async function runProbe(probe: ProbeRun): Promise<ProbeResult> {
+  try {
+    return await inDirectory((directory) => run(probe, directory))
+  } catch (error) {
+    if (error instanceof Error && "errors" in error) return { problems: [loadFailed(error.message, probe)] }
+    throw error
+  }
 }
 
 /** Imports `plugin.ts`, `contract.ts` and `state.ts` in a process of their own and describes the plugin there. */
 export async function describeInSandbox(sandbox: Sandbox): Promise<SandboxResult> {
-  try {
-    return await inDirectory((directory) => run(sandbox, directory))
-  } catch (error) {
-    if (error instanceof Error && "errors" in error) return { problems: [loadFailed(error.message)] }
-    throw error
-  }
+  const { folder, limitMs } = sandbox
+  const result = await runProbe({ ...plugin, folder, limitMs, entry: (marker) => entryOf(sandbox, marker) })
+  if ("problems" in result) return result
+  const probed = result.reported as Probed
+  const effects = probed.effects.length === 0 ? [] : [effectAtImport(`called ${[...new Set(probed.effects)].join(", ")}`)]
+  if (!probed.ok) return { problems: [...probed.problems, ...effects] }
+  return effects.length === 0 ? { probed } : { problems: effects }
 }
 
 export type StepsResult =
