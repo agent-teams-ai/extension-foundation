@@ -48,7 +48,8 @@ export interface Joined {
   readonly sendingCapabilities: ReadonlySet<string>
   /** Operation it calls, and the other plugins that own or answer it. */
   readonly calls: ReadonlyMap<string, ReadonlySet<string>>
-  readonly wraps: ReadonlySet<string>
+  /** The same for an operation it wraps: it chooses the input, so it sends where they send. */
+  readonly wraps: ReadonlyMap<string, ReadonlySet<string>>
   readonly everyone: ReadonlySet<string>
 }
 
@@ -60,7 +61,6 @@ const sending = (effect: EffectKind | undefined): boolean => effect === "send" |
 
 interface World extends Sources {
   readonly owners: ReadonlyMap<string, string>
-  readonly effects: ReadonlyMap<string, EffectKind>
   /** State ID and its plugin. */
   readonly states: ReadonlyMap<string, string>
   readonly objectEvents: ReadonlySet<string>
@@ -69,7 +69,6 @@ interface World extends Sources {
 const worldOf = (sources: Sources): World => ({
   ...sources,
   owners: new Map(sources.manifests.flatMap((m) => m.opens.operations.map(({ id }) => [id, m.id]))),
-  effects: new Map(sources.facts.targets.map(({ id, effect }) => [id, effect])),
   states: new Map(sources.manifests.flatMap((m) => m.state.map(({ id }) => [id, m.id]))),
   objectEvents: new Set(sources.manifests.flatMap((m) => m.opens.events.filter((e) => e.object !== undefined).map(({ id }) => id))),
 })
@@ -91,27 +90,37 @@ const joinedPlugins = (world: World, operation: string, caller: string): Readonl
   return new Set(all.filter((plugin): plugin is string => plugin !== undefined && plugin !== caller))
 }
 
+// A group reads what its reading parts read, whatever its own effect is.
+const readingOf = (world: World, id: string): readonly string[] => {
+  const members = world.capabilities.get(id)?.parts ?? [id]
+  return members.filter((member) => world.capabilities.get(member)?.effect === "read")
+}
+
+// An operation that its author raised to `send` or `run` is itself a place where its owner sends.
+const raisedOf = (world: World, manifest: Manifest): readonly string[] =>
+  manifest.opens.operations
+    .filter(({ id, raise }) => sending(raise?.effect) && joinedPlugins(world, id, "").size > 0)
+    .map(({ id }) => id)
+
 const gather = (world: World, manifest: Manifest) => {
   const used = [...usedBy(world, manifest)]
   const capabilities = used.filter(isCapability)
-  const effectOfCapability = (id: string): EffectKind => world.capabilities.get(id)?.effect ?? "run"
-  // A group does what each of its parts does: its own effect alone would hide a reading part.
-  const partsOf = (id: string): readonly string[] => world.capabilities.get(id)?.parts ?? []
   const foreign = manifest.contributes.filter(({ action, target }) =>
     TAKING_PART.has(action) && world.plan.operations.has(target) && world.owners.get(target) !== manifest.id)
-  const wraps = new Set(foreign.filter((c) => c.action === "wrap" && sending(world.effects.get(c.target))).map((c) => c.target))
-  const sendingCapabilities = new Set(capabilities.filter((id) =>
-    [id, ...partsOf(id)].some((member) => sending(effectOfCapability(member)))))
+  const sendingCapabilities = new Set(capabilities.filter((id) => sending(world.capabilities.get(id)?.effect ?? "run")))
   const everyone = new Set(manifest.state.filter((entry) => entry.for === "everyone").map(({ id }) => id))
   const reads = new Set([
-    ...capabilities.flatMap((id) => [id, ...partsOf(id)]).filter((id) => effectOfCapability(id) === "read"),
+    ...capabilities.flatMap((id) => readingOf(world, id)),
     ...used.filter((id) => (world.states.get(id) ?? manifest.id) !== manifest.id),
     ...manifest.contributes.filter((c) => c.action === "observe" && world.objectEvents.has(c.target)).map((c) => c.target),
     ...foreign.map(({ target }) => target),
   ])
-  const calls = new Map(used.filter((id) => world.plan.operations.has(id))
+  const reached = (operations: readonly string[]) => new Map(operations.filter((id) => world.plan.operations.has(id))
     .map((id) => [id, joinedPlugins(world, id, manifest.id)]))
-  return { reads, sends: new Set([...sendingCapabilities, ...wraps, ...everyone]), sendingCapabilities, calls, wraps, everyone }
+  const calls = reached(used)
+  const wraps = reached(manifest.contributes.filter(({ action }) => action === "wrap").map(({ target }) => target))
+  const sends = new Set([...sendingCapabilities, ...raisedOf(world, manifest), ...everyone])
+  return { reads, sends, sendingCapabilities, calls, wraps, everyone }
 }
 
 const addAll = (into: Set<string>, from: ReadonlySet<string>): boolean => {
@@ -126,17 +135,19 @@ const addAll = (into: Set<string>, from: ReadonlySet<string>): boolean => {
 export function joinedSources(sources: Sources): ReadonlyMap<string, Joined> {
   const world = worldOf(sources)
   const joined = new Map(sources.manifests.map((manifest) => [manifest.id, gather(world, manifest)]))
-  const links = [...joined.values()].flatMap((own) =>
-    [...own.calls.values()].flatMap((plugins) => [...plugins].map((plugin) => [own, joined.get(plugin)] as const)))
+  const linked = (kind: "calls" | "wraps") => [...joined.values()].flatMap((own) =>
+    [...own[kind].values()].flatMap((plugins) => [...plugins].map((plugin) => [own, joined.get(plugin)] as const)))
+  // A caller gets the answer back; a wrapper only puts into the input, so it takes over no reads.
+  const calls = linked("calls")
+  const links = [...calls, ...linked("wraps")]
   let grown = true
   while (grown) {
     grown = false
+    for (const [own, other] of calls) {
+      grown = (other !== undefined && addAll(own.reads, other.reads)) || grown
+    }
     for (const [own, other] of links) {
-      if (other !== undefined) {
-        const reads = addAll(own.reads, other.reads)
-        const sends = addAll(own.sends, other.sends)
-        grown = grown || reads || sends
-      }
+      grown = (other !== undefined && addAll(own.sends, other.sends)) || grown
     }
   }
   return joined

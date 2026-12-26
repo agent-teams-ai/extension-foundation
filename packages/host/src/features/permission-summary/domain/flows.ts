@@ -17,10 +17,10 @@ const targetsOf = (own: Joined, joined: ReadonlyMap<string, Joined>): ReadonlyMa
     }
     targets.set(target, known)
   }
-  for (const id of [...own.sendingCapabilities, ...own.wraps, ...own.everyone]) {
+  for (const id of [...own.sendingCapabilities, ...own.everyone]) {
     add(id, [id])
   }
-  for (const [operation, plugins] of own.calls) {
+  for (const [operation, plugins] of [...own.calls, ...own.wraps]) {
     const sends = [...plugins].flatMap((plugin) => [...(joined.get(plugin)?.sends ?? [])])
     if (sends.length > 0) {
       add(operation, sends)

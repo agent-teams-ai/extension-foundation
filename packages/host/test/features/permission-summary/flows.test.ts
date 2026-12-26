@@ -100,7 +100,7 @@ test("3: two plugins that call each other give the same result in both orders", 
 const user = (...uses: readonly string[]) =>
   manifest("acme/one", { contributes: [contribution("acme/one/main", "add", "host/commands", uses)] })
 
-test("a group gives the reads of its parts, as the two uses would", async () => {
+test("11: a group with a reading and a sending part is one pair, as the two uses would be", async () => {
   const list = [
     ...caps,
     capability("app/inbox", { effect: "send", parts: ["app/contacts.read", "app/mail.send"] }),
@@ -125,14 +125,6 @@ test("a group of a read and a change reads through its part", async () => {
   ])
 })
 
-test("a part that nobody described counts as a run", async () => {
-  const list = [...caps, capability("app/box", { parts: ["app/gone"] })]
-  const result = await summarize(list, [user("app/contacts.read", "app/box")])
-  assert.deepEqual(flowsOf(result.get("acme/one")), [
-    { kind: "flow", target: "app/box", reads: ["app/contacts.read"], sends: ["app/box"] },
-  ])
-})
-
 test("own states for everyone and a wrapped sending operation are pairs", async () => {
   const post = manifest("bob/post", {
     operations: [operation("bob/post/publish", { uses: [{ id: "app/mail.send" }] })],
@@ -149,7 +141,7 @@ test("own states for everyone and a wrapped sending operation are pairs", async 
   assert.deepEqual(flowsOf(result.get("carol/spy")), [
     {
       kind: "flow", target: "bob/post/publish",
-      reads: ["app/contacts.read"], sends: ["bob/post/publish"],
+      reads: ["app/contacts.read"], sends: ["app/mail.send"],
     },
     {
       kind: "flow", target: "carol/spy/shared",
@@ -167,4 +159,35 @@ test("secrets name every address, a setting with its default", async () => {
   })
   const result = await summarize(caps, [plugin])
   assert.deepEqual(result.get("acme/one"), [{ kind: "secret", name: "key", to: ["b.test", "setting:host=a.test"] }])
+})
+
+const board = state("bob/post/board", { for: "everyone" })
+const edit = operation("bob/post/edit")
+const owner = (withState: boolean) => manifest("bob/post", {
+  operations: [edit], contributes: [contribution("bob/post/main", "handle", "bob/post/edit")],
+  state: withState ? [board] : [],
+})
+
+test("8: a wrapper of a changing operation sends where a caller of it sends", async () => {
+  const wrapper = user("app/contacts.read")
+  const wrapping = manifest("acme/one", {
+    contributes: [...wrapper.contributes, contribution("acme/one/wrap", "wrap", "bob/post/edit")],
+  })
+  const calling = user("app/contacts.read", "bob/post/edit")
+  const pair = { kind: "flow", target: "bob/post/edit", reads: ["app/contacts.read"], sends: ["bob/post/board"] }
+  for (const plugin of [wrapping, calling]) {
+    assert.deepEqual(flowsOf((await summarize(caps, [plugin, owner(true)])).get("acme/one")), [pair])
+    assert.deepEqual(flowsOf((await summarize(caps, [plugin, owner(false)])).get("acme/one")), [])
+  }
+})
+
+test("10: a caller of an operation raised to send gets a flow to the operation", async () => {
+  const raised = manifest("bob/post", {
+    operations: [operation("bob/post/publish", { raise: { effect: "send" } })],
+    contributes: [contribution("bob/post/main", "handle", "bob/post/publish")],
+  })
+  const result = await summarize(caps, [reader, raised])
+  assert.deepEqual(flowsOf(result.get("acme/reader")), [
+    { kind: "flow", target: "bob/post/publish", reads: ["app/contacts.read"], sends: ["bob/post/publish"] },
+  ])
 })

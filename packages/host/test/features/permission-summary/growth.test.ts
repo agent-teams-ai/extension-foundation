@@ -127,3 +127,19 @@ test("an unreadable period breaks nothing and is always grown", async () => {
   const hourly = items.map((item) => ({ ...item, everyMs: 3_600_000 }))
   assert.deepEqual(await grown(items, hourly), hourly)
 })
+
+test("9: a wrapped operation that gets a handler which sends to a new place grows the flow of the wrapper", async () => {
+  const caps = [capability("app/contacts.read"), capability("app/web.send", { effect: "send" })]
+  const wrapper = manifest("acme/one", { contributes: [
+    contribution("acme/one/read", "add", "host/commands", ["app/contacts.read"]),
+    contribution("acme/one/wrap", "wrap", "bob/post/edit"),
+  ] })
+  const post = manifest("bob/post", { operations: [operation("bob/post/edit")] })
+  const handled = (uses: readonly string[]) =>
+    manifest("carol/handler", { contributes: [contribution("carol/handler/main", "handle", "bob/post/edit", uses)] })
+  const flowsFor = async (uses: readonly string[]) =>
+    (await summarize(caps, [wrapper, post, handled(uses)])).get("acme/one") ?? []
+  assert.deepEqual(await grown(await flowsFor([]), await flowsFor(["app/web.send"])), [
+    { kind: "flow", target: "bob/post/edit", reads: ["app/contacts.read"], sends: ["app/web.send"] },
+  ])
+})

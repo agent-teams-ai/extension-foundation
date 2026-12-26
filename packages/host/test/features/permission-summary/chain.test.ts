@@ -35,7 +35,7 @@ test("4: the chain of the fixtures lists every item", async () => {
     ]],
     ["bob/history", [
       { kind: "background", contribution: "bob/history/refresh", everyMs: 3_600_000 },
-      { kind: "flow", target: task, reads: ["acme/projects.read"], sends: ["acme/issues.create", task] },
+      { kind: "flow", target: task, reads: ["acme/projects.read"], sends: ["acme/issues.create"] },
       {
         kind: "need", contribution: "bob/history/tab", target: "acme/projects.read",
         effect: "read", importance: "ordinary", optional: false,
