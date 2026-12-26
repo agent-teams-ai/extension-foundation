@@ -31,6 +31,7 @@ export interface ManifestContribution {
   readonly input?: { readonly [field: string]: string }
 }
 export interface ManifestView {
+  readonly components?: readonly string[]        // declared special components, sorted; omitted when empty
   readonly web: string
   readonly shared?: string                  // only for a default component
   readonly style?: string

@@ -217,6 +217,17 @@ function steps(manifest: Manifest): Problem[] {
   })
 }
 
+/** Standard kinds are unqualified; special component names are explicitly owner-qualified. */
+function viewComponents(manifest: Manifest): Problem[] {
+  return manifest.contributes.flatMap((entry, i) => (entry.views ?? []).flatMap((view, j) =>
+    (view.components ?? []).flatMap((name, k) => {
+      const parts = name.split("/")
+      return (parts.length === 2 || parts.length === 3) && parts.every(isSegment) ? [] : [
+        problem("bad-shape", `/contributes/${i}/views/${j}/components/${k}`, "a special component has an owner-qualified name", rebuild),
+      ]
+    })))
+}
+
 /** Public defaults enter generated readable contracts, so they must fit the declared value. */
 function initialValues(manifest: Manifest): Problem[] {
   return manifest.state.flatMap((state, index) => Value.Check(state.value, state.initial) ? [] : [
@@ -303,7 +314,7 @@ function versions(manifest: Manifest): Problem[] {
 }
 
 function judge(manifest: Manifest): Problem[] {
-  for (const group of [sizeProblems, versions, schemas, initialValues, namespaces, duplicates, files, steps, presentation]) {
+  for (const group of [sizeProblems, versions, schemas, initialValues, namespaces, duplicates, files, steps, presentation, viewComponents]) {
     const problems = group(manifest)
     if (problems.length > 0) {
       return problems
