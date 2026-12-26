@@ -139,12 +139,14 @@ export interface Stepped {
 
 /** A process without an answer ended in the step that it named last. */
 const unanswered = (stdout: string, marker: string, states: Stepped["states"]): StepsResult => {
+  const nothing: StepsResult = { problems: [loadFailed("running the steps gave no answer")] }
   const at = stdout.lastIndexOf(`${marker}at:`)
-  const [line = ""] = at < 0 ? [] : stdout.slice(at + marker.length + 3).split("\n")
-  const [stateAt, stepAt] = line.split(".").map(Number)
-  const state = states[stateAt ?? -1]
-  const step = state?.steps[stepAt ?? -1]
-  if (state === undefined || step === undefined) return { problems: [loadFailed("running the steps gave no answer")] }
+  if (at < 0) return nothing
+  const [line = ""] = stdout.slice(at + marker.length + 3).split("\n")
+  const [stateAt = -1, stepAt = -1] = line.split(".").map(Number)
+  const state = states.at(stateAt)
+  const step = state?.steps.at(stepAt)
+  if (state === undefined || step === undefined) return nothing
   return { findings: [{
     code: "step-example", state: state.state, step: step.name, file: step.file,
     message: "it never ends or waits for something that never happens",

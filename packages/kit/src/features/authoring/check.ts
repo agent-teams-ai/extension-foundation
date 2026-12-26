@@ -6,7 +6,7 @@ import type { Answer } from "./answer.ts"
 import { logicBorder, missingContracts } from "./graph.ts"
 import { buildOutput } from "./output.ts"
 import { readProject } from "./project.ts"
-import type { Source } from "./probe.ts"
+import type { Source, StepFinding } from "./probe.ts"
 import { describeInSandbox, runStepsInSandbox } from "./sandbox.ts"
 import { typecheck } from "./typecheck.ts"
 import { unusedNeeds } from "./unused.ts"
@@ -22,12 +22,14 @@ const limitMs = 30_000
 const refused = (problems: readonly Problem[], warnings: readonly Problem[]): Checked =>
   ({ answer: answerOf(problems, warnings) })
 
-const stepFixes = {
-  "step-shape": "export default defineStep({ up, down, examples })",
-  "step-example": "make down give back what up was given, or set down to \"not-possible\"",
-  "step-result": "make the steps end in a value that the schema of the state accepts",
-  "step-one-way": "write down, if the old shape can hold the new data",
-} as const
+const stepFix = (code: StepFinding["code"]): string => {
+  switch (code) {
+    case "step-shape": return "export default defineStep({ up, down, examples })"
+    case "step-example": return "make down give back what up was given, or set down to \"not-possible\""
+    case "step-result": return "make the steps end in a value that the schema of the state accepts"
+    case "step-one-way": return "write down, if the old shape can hold the new data"
+  }
+}
 
 interface Judged { readonly manifest: Manifest; readonly problems: readonly Problem[]; readonly warnings: readonly Problem[] }
 
@@ -40,7 +42,7 @@ const judgeSteps = async (manifest: Manifest, sources: readonly Source[], files:
   const written = new Map<string, string>(sources.flatMap((source) =>
     source.kind === "step" ? [[`steps/${source.state}.${source.step}.js`, source.file] as const] : []))
   const found = result.findings.map(({ code, state, step, file, message }) =>
-    problem(code, written.get(file) ?? file, `state "${state}", step "${step}": ${message}`, stepFixes[code]))
+    problem(code, written.get(file) ?? file, `state "${state}", step "${step}": ${message}`, stepFix(code)))
   const oneWay = new Set(result.findings.filter(({ code }) => code === "step-one-way").map(({ state, step }) => `${state}/${step}`))
   const state = manifest.state.map((entry) => entry.steps === undefined ? entry : {
     ...entry,
