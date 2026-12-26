@@ -11,6 +11,10 @@ export interface AccessRequest {
   readonly caller?: Caller            // absent: the application itself
   readonly takesPart?: true           // caller.contribution takes part in `target` and does not call it
 }
+/**
+ * `objects: "every"` does not mean that nothing is filtered: a "no" for single objects is not in it.
+ * Rows of a listing are shown only as `visible` answers.
+ */
 export type Decision =
   | { readonly allowed: true; readonly limits: readonly Json[]; readonly objects: "every" | readonly ObjectId[] }
   | { readonly allowed: false; readonly retry: "after-grant" | "never"; readonly reason: string }   // reason: diagnostics only, never for a plugin
@@ -18,6 +22,7 @@ export interface TargetFacts {
   readonly id: string; readonly kind: "operation" | "event" | "state"; readonly plugin?: string
   readonly effect: EffectKind; readonly importance: "ordinary" | "important"
   readonly object?: { readonly type: string; readonly id: readonly string[] }     // operation: type = its own ID
+  readonly readOnly?: true
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]   // of the active handler or replacement
 }
 export interface ContributionFacts { readonly caller: Caller; readonly action: ManifestAction; readonly target: string; readonly uses: readonly NeedUse[] }
