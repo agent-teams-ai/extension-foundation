@@ -1,0 +1,81 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import type { Manifest, ManifestSetting, NeedUse } from "@extension-foundation/core"
+import { capability, contribution, found, manifest, namesOf, operation, schema } from "./support.ts"
+
+const project = { type: "app/project", id: ["project"] }
+const issues = capability("app/issues.create", { effect: "send", object: project })
+const net = capability("app/net.get", {
+  only: { schema: { type: "object", required: ["to"], properties: { to: { type: "array", items: { type: "string" } } } }, required: true },
+})
+const read = capability("app/notes.read")
+
+const settings: readonly ManifestSetting[] = [
+  { kind: "value", name: "home", title: "Home", schema: {}, default: "a.example", for: "person" },
+  { kind: "value", name: "count", title: "Count", schema: {}, default: 1, for: "person" },
+  { kind: "secret", name: "token", title: "Token", sendTo: [], for: "person" },
+]
+const answering = (uses: readonly NeedUse[], object: "none" | readonly string[] = "none"): Manifest => manifest("a/b", {
+  settings,
+  opens: { operations: [operation("a/b/open", { uses, object, input: schema("projectId") })] },
+})
+const viewing = (use: NeedUse): Manifest => manifest("a/b", { settings, contributes: [contribution("a/b/page", "a/b/tabs", [use])] })
+
+const cases: readonly (readonly [string, Manifest, Manifest])[] = [
+  ["need-without-object", answering([{ id: issues.id }]), answering([{ id: issues.id, on: "every" }])],
+  ["bad-on", answering([{ id: issues.id, on: { wrong: "projectId" } }]), answering([{ id: issues.id, on: { project: "projectId" } }])],
+  ["bad-on", answering([{ id: issues.id, on: { project: "missing" } }]), answering([{ id: issues.id, on: { project: { setting: "home" } } }])],
+  ["bad-on", answering([{ id: issues.id, on: { project: { setting: "token" } } }]), answering([{ id: issues.id, on: "every" }])],
+  ["bad-on", answering([{ id: read.id, on: { project: "projectId" } }]), answering([{ id: read.id, on: "every" }])],
+  ["open-capability", viewing({ id: net.id }), viewing({ id: net.id, only: { to: ["a.example"] } })],
+  ["bad-limit", viewing({ id: read.id, only: {} }), viewing({ id: read.id })],
+  ["bad-limit", viewing({ id: net.id, only: { to: [{ setting: "count" }] } }), viewing({ id: net.id, only: { to: [{ setting: "home" }] } })],
+  ["bad-limit", viewing({ id: net.id, only: { to: [{ setting: "token" }] } }), viewing({ id: net.id, only: { to: [] } })],
+  ["bad-limit", viewing({ id: net.id, only: { to: [{ setting: "none" }] } }), viewing({ id: net.id, only: { to: [] } })],
+]
+
+test("each code is found in a hand-written manifest and not in its corrected twin", async () => {
+  const names = await namesOf([issues, net, read])
+  for (const [code, wrong, right] of cases) {
+    const at = wrong.contributes.at(0)?.id ?? "a/b/open"
+    const need = wrong.contributes.at(0)?.uses.at(0)?.id ?? wrong.opens.operations.at(0)?.uses.at(0)?.id
+    assert.deepEqual(found(names.check(wrong, [])), [[code, at, need]], JSON.stringify(wrong))
+    assert.deepEqual(found(names.check(right, [])), [], JSON.stringify(right))
+  }
+})
+
+test("a read-only operation needs nothing above read, also through inner operations", async () => {
+  const names = await namesOf([issues, read])
+  const inner = (id: string, readOnly: boolean, uses: readonly NeedUse[] = []) =>
+    operation(id, { uses, ...(readOnly ? { readOnly: true as const } : {}) })
+  const outer = (uses: readonly NeedUse[]) => inner("a/b/outer", true, uses)
+  const check = (...operations: ReturnType<typeof inner>[]) =>
+    found(names.check(manifest("a/b", { opens: { operations } }), []))
+  assert.deepEqual(check(outer([{ id: issues.id, on: "every" }])), [["read-only", "a/b/outer", issues.id]])
+  assert.deepEqual(check(outer([{ id: read.id }])), [])
+  assert.deepEqual(check(outer([{ id: "a/b/write" }]), inner("a/b/write", false)), [["read-only", "a/b/outer", "a/b/write"]])
+  const deep = check(
+    outer([{ id: "a/b/look" }]), inner("a/b/look", true, [{ id: "a/b/send" }]),
+    inner("a/b/send", true, [{ id: issues.id, on: "every" }, { id: "a/b/look" }]),
+  )
+  assert.deepEqual(deep.map((problem) => problem.join(" ")).toSorted(), [
+    "read-only a/b/look a/b/send", "read-only a/b/outer a/b/look", `read-only a/b/send ${issues.id}`,
+  ])
+})
+
+test("a target that nobody offers is left to the preview", async () => {
+  const names = await namesOf([])
+  assert.deepEqual(found(names.check(viewing({ id: "app/gone.read", only: {}, on: { x: "y" } }), [])), [])
+})
+
+test("replacing or handling an operation of another plugin asks for the object; a view does not", async () => {
+  const names = await namesOf([issues])
+  const other = manifest("c/d", { opens: { operations: [operation("c/d/save", { input: schema("projectId") })] } })
+  const by = (action: "replace" | "handle" | "observe", use: NeedUse) =>
+    found(names.check(manifest("a/b", { contributes: [contribution("a/b/main", "c/d/save", [use], action)] }), [other]))
+  for (const action of ["replace", "handle"] as const) {
+    assert.deepEqual(by(action, { id: issues.id }), [["need-without-object", "a/b/main", issues.id]])
+    assert.deepEqual(by(action, { id: issues.id, on: { project: "projectId" } }), [])
+  }
+  assert.deepEqual(by("observe", { id: issues.id }), [])
+})
