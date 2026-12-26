@@ -4,9 +4,7 @@ import { join } from "node:path"
 import test from "node:test"
 import { readManifest } from "@extension-foundation/core"
 import { generateContract } from "../../../src/features/packing/index.ts"
-import { checkPlugin, packPlugin } from "../../../src/features/authoring/index.ts"
-import { readProject } from "../../../src/features/authoring/project.ts"
-import { describeInSandbox } from "../../../src/features/authoring/sandbox.ts"
+import { checkPlugin, describeInSandbox, packPlugin, readProject } from "../../../src/features/authoring/index.ts"
 import { codes, openArchive, plugin, read } from "./support.ts"
 
 const passed = { ok: true, complete: true, problems: [], warnings: [] }
