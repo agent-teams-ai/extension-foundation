@@ -1,5 +1,22 @@
 # @extension-foundation/artifact-planner
 
+## 0.3.0
+
+### Minor Changes
+
+- ebd264b: Add `releaseFrom`, `releaseManifest` and `affectedChain`; a release ID may have 200 characters.
+
+### Patch Changes
+
+- Updated dependencies [96d2769]
+- Updated dependencies [62575e2]
+- Updated dependencies [64d195c]
+- Updated dependencies [8561a23]
+- Updated dependencies [bf513f1]
+- Updated dependencies [8561a23]
+- Updated dependencies [dbbe84b]
+  - @extension-foundation/core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
