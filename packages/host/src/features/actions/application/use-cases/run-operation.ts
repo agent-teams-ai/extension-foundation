@@ -21,7 +21,7 @@ const prepare = (activity: Activity, operation: ReadyOperation, input: Json) =>
     const candidates = [replacement, handler].filter((p) => p !== undefined)
     const answerers = yield* stillAdmitted(activity, candidates, input)
     if (answerers.length === 0) {
-      return yield* activity.failures.call("denied", "after-grant")
+      return yield* activity.failures.call("denied", "never")
     }
     const allowedChecks = yield* stillAdmitted(activity, checks, input)
     const allowedWraps = yield* stillAdmitted(activity, wraps, input)
