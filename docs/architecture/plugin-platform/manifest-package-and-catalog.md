@@ -60,11 +60,17 @@ because it calls `new Function`.
 - One plugin is one package with several parts and one digest. Logic and view are
   separate files and share no memory.
 - Dependencies are bundled. Installation runs no scripts.
-- Sources: a file, a URL, an npm package, an OCI registry. All pass the same
-  checks. A local file works on every operating system without a registry.
-- The signature is checked at installation. At start the digest is compared.
-  Signature checks take about 0.36 seconds each, so doing them at every start
-  would block an application with many plugins.
+- For the current fixture stage qualify the local file and exact npm
+  references, plus any separately supplied application source under its
+  declared limits. URL and OCI delivery require their own admission
+  evidence before being advertised. All sources pass the same structural
+  checks. Keep offline file install possible.
+- Verify the selected digest at use. Report origin evidence separately.
+  A structurally valid archive or matching digest alone cannot establish
+  who produced it. Apply any required signature and source policy before
+  admission. A profile lacking required evidence must refuse the package.
+  Do not imply every fixture performs signature verification.
+
 - A file is loaded when its contribution is first needed. Titles and menus come
   from the manifest and start no code.
 
@@ -84,6 +90,26 @@ Use one corpus with an accepted minimal package and each conflicting
 case. Require the same structural result from `use` and Host preview.
 An unreadable package cannot produce a contract dependency. The portable
 browser entry must stay independent of Node.
+
+### Structural cases for both readers
+
+Use the same minimal archive as the positive control. Change one fact
+per negative example and observe the boundary that rejects it.
+
+| Input | First owner to decide | Result |
+| --- | --- | --- |
+| Unsupported entry kind, unsafe path or second entry under an equivalent name | Streaming reader using core entry rules | Reject before extraction or conversion to a map |
+| A file also appears as a parent directory of another entry, in either order | Shared inventory rule | Reject independently of archive order |
+| Too many files or expanded bytes, even with a small container | Bounded reader | Stop consuming input, release temporary resources, report the relevant limit |
+| An undeclared payload, missing file, wrong content or altered canonical manifest | Complete inventory and digest comparison | Neither contract generation nor installation may proceed |
+| Different plugin ID or version from the exact request | Source and package identity check | Reject substitution. A selected version is never a moving tag |
+| Valid structure with missing product trust evidence | Host admission | Preserve structural success separately and refuse unsupported installation |
+| Valid archive opening no public contract | Kit contract command | Explain that there is no dependency to add. No project file changes |
+
+Adapt error names at the CLI or Host boundary. The invariant is the same
+acceptance decision for the same structural facts. Keep decompression,
+files, credentials and platform policy out of the pure rules. Do not
+copy an archive reader into every application.
 
 ## Contract package
 
@@ -138,14 +164,16 @@ application reads only installed plugins.
 
 ## Check before installation
 
-Shown to the user: author, source, what the plugin can do, what changed since the
-installed version, known vulnerabilities from OSV. An external scanner connects
-through one port and only advises. Blocked digests come from the source and from
-the application.
+Show the claimed author separately from verified origin, the source,
+the requested capabilities and what changed. Mark missing information
+as unknown. Required admission checks remain mandatory for the selected
+profile. A later scanner may advise on reported vulnerabilities. Absence
+of a scanner result is not a clean scan. Remote block lists, broad trust
+policy and automatic updates remain separate later work.
 
 ## Later: catalog
 
-Plugins install from a file, URL or npm without any catalog. A catalog is not built now.
+The supported file and npm paths do not require a catalog service. A catalog is deferred.
 
 Direction to work out later: a **headless catalog**. Its common logic, such as search,
 versions, installation, updates and trust information, is one library; each application

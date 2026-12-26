@@ -40,7 +40,7 @@ own answer, and one does not limit the others.
 | Standard components inside the author's HTML | The same | The same | Web, desktop |
 | Own component | An element, theme and window service | A place on the screen | Web, desktop |
 
-The second level is the default of `kit create`: one view for web, desktop and phone. HTML
+The second level is the default of `kit create`. One portable view targets web and desktop now. Phone delivery awaits U9. HTML
 inside it gives more freedom and gives up the phone. A large component library is for editors,
 boards and existing components. A contribution may give
 several views; the Host takes the first that works.
@@ -52,8 +52,9 @@ several views; the Host takes the first that works.
 | `host/client` | Read-only state and typed commands | Get Modular |
 | `host/dom` | Mounts a plugin's view, default look of components, theme, windows | `host/client`, DOM |
 | `host/react` | Thin hooks, `<Place>`, `<Spot>` and the bridge that draws the application's components | `host/client`, React as a peer |
-| `host/describe` | Runs a view without a screen and returns its description as data | `host/client`, React reconciler |
-| `host/testing` | `checkBlocks`, `checkPlace` | test only |
+| `host/describe`, deferred | Runs a view without a screen and returns its description as data | `host/client`, React reconciler |
+| `host/testing` | Host and storage conformance helpers | test only |
+| `host/dom/testing` | Planned `checkBlocks` browser scenarios for the application component table | DOM, test only |
 
 Plugin authors use two entries of the contract package: `core/ui` with names, properties and
 schemas, and `core/ui/react` with components for a view written in React and the small hooks
@@ -62,6 +63,31 @@ schemas, and `core/ui/react` with components for a view written in React and the
 Vue adapters, about 100 lines for an application and 50 for a plugin, live in a fixture. They
 become packages when a second user needs them. A framework that can give a DOM element needs only
 `host/dom`.
+
+### What each step delivers
+
+Follow [ADR-0024](../../decisions/0024-shared-plugin-host-and-six-actions.md)
+for browser composition. Keep plain Get Modular inside the browser client
+where composition is needed. No Effect, Node or React dependency belongs
+in the framework-neutral client. An application using the client supplies
+a transport and components. It need not import the Host's internal assembly
+or use Get Modular for the rest of its own page.
+
+| Stage | Owns and proves | Outside this stage |
+| --- | --- | --- |
+| S8 | State and command shapes, current item source, action inputs and invalidation meanings | No sockets, UI implementation or new policy engine |
+| V1 | Authenticated connection, limits, request lifecycle, explicit list of allowed messages | No application login or business authorization rules |
+| V2 | Recheck the current source, effective input, rights and state. Resolve personal arrangement and affected changes | No transport or renderer |
+| V3 | One read-only projection per client, reconnection, immutable snapshots, typed commands, form and answer choices | No DOM, framework-specific data model or second copy of policy |
+| V4 and I8a | Built-in rendering and the Notes window, trusted management and recovery controls | No automatic import of installed views |
+| S9 and W1–W3 | Authorized file transfer, one mount and cleanup model, DOM components, page drafts and a thin React bridge | No new VM, component library or independent client per framework |
+| I8b | One installed view in React, Vue and a plain page, including failure and replacement | Product-specific appearance stays in fixtures |
+| Y1, Y2 and I8c | Spots, nested places, windows, restoration and focus | Phone, frames, generic window management outside plugin views |
+
+Keep one source of truth for each fact. V1 owns transport sessions, V2
+owns authorization at the effect, V3 owns what the page currently knows,
+and a mounted component owns its temporary resources. A plain value
+formatter, ID decoder or style helper does not require a separate module.
 
 ## State and commands
 
@@ -104,6 +130,30 @@ access decision as a non-UI call. An agent cannot answer a person's question.
    file URL. Never pass a 5 MB string as an ordinary 1 MB reply. A partial,
    oversized, mismatched or cancelled load never reaches the module cache.
 
+#### Follow one request through a reconnect
+
+A page watches a place with ID 4, then sends asks 5 and 6. It can stop
+watch 4 after sending ask 6. A second stop of 4 is harmless. An unknown
+future ID 7 is malformed. If ask 5 completes while its stop is in flight,
+one outcome wins. The listener cannot receive a second answer.
+
+For an update the user first sees the exact review and receives an
+operation identity before submitting. If the connection disappears after
+submission, invalidate the page's preview and do not resubmit. The Host
+still owns accepted work. After fresh authentication read the status of
+the same operation. An expired or missing status is an unresolved report
+to the user, never permission to infer failure or retry an effect.
+An old reply for ask 6 has no authority on a new connection with ID 6.
+
+Use an explicit command allowlist. Do not mechanically expose every
+future method added to the area API. Distinguish an invalid message,
+a valid request denied by current rights and an unavailable source.
+On application-side membership change the application must tell the
+Host to invalidate affected observations or close the affected session.
+Checking only when a value changes can leave sensitive data visible
+indefinitely. An application that cannot notify or revoke sessions
+cannot claim immediate removal of a remote display.
+
 ### View lifetime
 
 Use a Host-issued reference that binds area, connection, authenticated
@@ -128,6 +178,43 @@ an acknowledgement from an explicit reset. An old acknowledgement cannot
 erase later typing. Preserve a compatible draft across an authorized update
 of the same field and object. Clear on access loss. Never move a draft to
 another person, installation or incompatible field. Do not persist secrets.
+
+#### Worked examples for page state
+
+- A local edit produces “A”, then “AB”, then “A” again. The first and
+  third values are identical. A delayed correction for edit two cannot
+  overwrite edit three. A newer explicit clear is honored even when its
+  text equals an earlier value. Keep the edit identity in the page bridge
+  and let the author express a reset deliberately. Do not require a new
+  server store for keystrokes.
+- Losing a transport hides protected values and blocks commands. Keep an
+  ordinary unsent draft in memory only while the same page can reconnect.
+  Show it again only when subject, installation, object, field compatibility
+  and current access are confirmed. On failed reauthorization or revocation
+  discard it. A secret is never kept through disconnect.
+- If mount A times out, revoke its source and remove its owned element.
+  Give fallback B its own element. A late disposer from A may release
+  A's outstanding resources exactly once. It cannot clear B's element,
+  decrement B's style count or return focus to a closed window.
+- For a changed input while loading, keep the latest immutable value.
+  Apply it once when mounting succeeds. Equal canonical input does not
+  trigger another effect. No update is delivered after close.
+
+#### Scope of edit tracking
+
+The current `core/ui` contract in `ui/properties.ts` supplies a value and
+a one-argument change callback. That alone carries no evidence that an
+asynchronous value acknowledges the latest edit. S9 and W2 own this gap.
+Keep ordinary synchronous fields simple. For asynchronous text, pass the
+local edit identity through the typed change path and let the responding
+side return it with an acknowledgement or explicit reset. Keep metadata
+optional for a simple synchronous value. Do not infer a reset from an
+unrelated render or an equality comparison.
+
+Define the field data schema, callback type and corresponding examples
+together. Update the generated bridge only where it fails to forward the
+contract. W1 and W3 consume the same normalized behavior in W2. A field
+without a stable identity must not inherit a draft from a previous mount.
 
 ### Nested places and windows
 
@@ -236,7 +323,7 @@ kind never blocks a plugin.
   and functions that return markup do not cross the border. `near` in
   `ctx.ui.open` accepts a standard component.
 
-`checkBlocks(components)` runs an application's implementation in a real browser:
+`checkBlocks(create, press)` takes the component factory and the browser driver’s keyboard action. It runs an application's implementation in a real browser:
 each kind appears, has an accessible name, works from the keyboard, and shows
 errors, waiting, long text and right-to-left text.
 

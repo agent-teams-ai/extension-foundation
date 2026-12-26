@@ -72,6 +72,39 @@ See [the worked example and boundary choices](../../research/plugin-platform-rea
 The review records the problems found. These plans specify the proposed
 delivery and the observations needed to claim support.
 
+## Start with the task in front of you
+
+Use one row and its linked plan. Each row names the first decision that
+can change the design. The original stage estimates below are background.
+
+| Assignment | First concrete decision | Where to stop |
+| --- | --- | --- |
+| Expose a feature to other authors | [Choose a call, read, place or event](logic-and-views.md#where-to-put-a-requested-extension). Identify the trusted owner and a useful default | One typed extension and the failure behavior. No generic plugin manager |
+| Connect the current Host | [Complete I6](#how-to-close-the-integration-work) and [trace one answer](needs-permissions-and-commands.md#decision-examples-for-i6) through the actual connector | No permissions bypass, secret in evidence or speculative policy language |
+| Correct the Kit | [Select the execution profile](execution-and-isolation.md#kit-profiles), [compare archive readers](manifest-package-and-catalog.md#structural-cases-for-both-readers) and [protect the project edit](author-and-agent-tools.md#editing-a-dependency-safely) | No publication, third-party execution claim or new package |
+| Preserve user data | [Check adapter guarantees](contract-host-and-data.md#what-the-current-storage-adapter-has-to-change), [walk four records](contract-host-and-data.md#worked-example-for-the-migration-owner) and [resume removal](contract-host-and-data.md#removal-interrupted-cleanup-and-reuse) | No migration for another owner, automatic expiry or implicit destructive fallback |
+| Replace running behavior | [Distinguish publication, useful output and cleanup](contract-host-and-data.md#one-update-observed-at-three-boundaries) | One LMU switch. No duplicate start, guessed result or automatic installation |
+| Add a client or renderer | [Pick the responsible step](interface-and-places.md#what-each-step-delivers) and [trace a reconnect](interface-and-places.md#follow-one-request-through-a-reconnect) | One shared client, one current source and one owner per mount |
+| Deliver the first usable package set | [Choose the fixture](fixtures-and-end-to-end.md#how-to-read-a-fixture-result), then [identify the candidate](releases.md#decisions-on-the-candidate) | Eligibility, publication and product adoption are separate decisions |
+
+### When the implementation differs from the plan
+
+Start with the installed contract, its accepted decision and the current
+source. A card's type fragment illustrates intent. When it omits a
+required field, preserve the contract and fix the fragment at its owner.
+For an existing correction, find the working path and identify what still
+fails before changing it. A completed behavior needs a reference to its
+evidence, not a second implementation. When the source contradicts an
+accepted decision, resolve that discrepancy explicitly before relying on it.
+
+Keep a change small by following one request from its typed input through
+the owner to the observable result. Include the costly failure case. For
+an update, for example, distinguish a failed preparation from an uncertain
+write. A short helper inside the owner can handle both. A new shared
+mechanism needs an actual invariant and a named consumer. Preserve the
+existing split between Get Modular, LMU, EF and the application described
+[below](#owners).
+
 ## Plans
 
 | Plan | Owns |
@@ -126,7 +159,7 @@ Effect types never appear in a public signature; CI checks this.
 | Package | Contents | Who installs it |
 | --- | --- | --- |
 | `@extension-foundation/core` | `definePlugin`, `definePoint`, `defineOperation`, `defineCapability`, `defineNeeds`, `defineState`, `defineSettings`, manifest schema; `core/run` runs logic without a Host; `core/ui` standard components, `core/ui/react` for views in React | Plugin authors, applications |
-| `@extension-foundation/host` | Engine and `host/testing`. Planned client, DOM, React and trial entries. `host/describe` is deferred | Applications |
+| `@extension-foundation/host` | Engine and `host/testing`. Planned client, DOM, DOM testing, React and trial entries. `host/describe` is deferred | Applications |
 | `@extension-foundation/kit` | Author commands and library | Plugin authors, as a development dependency |
 
 Keep one author API. Retire legacy exports only with the affected qualification inputs and a migration guide. The release list and public entry points are separate decisions.

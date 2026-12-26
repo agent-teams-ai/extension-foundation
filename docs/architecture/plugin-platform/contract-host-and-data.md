@@ -338,6 +338,20 @@ delivery across crashes. External effects need the existing activity ID and
 the capability owner's repeat protection. Exercise a delayed read racing
 a duplicate emit, a lost save reply and a never-settling write during close.
 
+#### Delivery decisions under interruption
+
+| Interruption | Resume at | Must not happen |
+| --- | --- | --- |
+| Restore is incomplete when a duplicate event arrives | Join the existing load for that area and event identity, then compare the retained event | Starting two listener queues from a stale empty read |
+| A listener is done but its acknowledgement is uncertain | Retain the finished result and persist the remaining waiting set under the same owner | Calling the listener again just to repair a storage write |
+| One listener is temporarily unavailable | Keep only its outstanding work according to the declared hold and expiry rules. Other listeners can progress | Reopening every completed listener or treating an access outage as permanent removal |
+| A process dies after the external effect but before recording success | Resume with the original activity identity and the capability owner's repeat policy. Surface uncertainty when safe replay is unavailable | Claiming exactly-once delivery from an in-memory lock |
+| Close begins with a write still outstanding | Reject new delivery, detach inputs, account for pending roots and report the outstanding identity | Reporting successful release or allowing an old completion to remove a newer record |
+
+The event owner retains roots through actual completion. A root with a
+sleeping delivery can outlive its outer call. Grant cleanup consults the
+same lifetime. Recovery does not require an additional event bus.
+
 ## Host engine
 
 Modules of the engine: installation records, planning, permissions, pending
@@ -403,11 +417,11 @@ be killed: a call that ignores the signal for 5 seconds is left behind and repor
 - A capability receives `origin.activity`, a stable ID for its own protection from sending
   twice. After "result unknown" a repeat is only started by a person, with a warning, and carries
   `origin.repeats`.
-- Storage is a record with a revision: read, and save if the revision is
-  unchanged. Applications implement it with their own ORM in about 60-100 lines
-  and run the supplied conformance checks.
+- Basic storage reads records and saves by expected revision. Live
+  publication also requires the [adapter guarantees](#what-the-current-storage-adapter-has-to-change)
+  below. Estimate effort for the actual adapter and its conformance cases.
 - History is a **separate** port, because it grows by lines and is not one record:
-  `append(line)`, `query(filter, page)` and `prune(rule)`, about 50-80 lines more. See
+  `append(line)`, a bounded activity query and `prune(rule)`. See
   [who changed what](needs-permissions-and-commands.md#who-changed-what-and-from-what).
 - No plugin code runs inside an application database transaction.
 - The stored records are the truth. What runs, the actions and the graph follow from them. So a command
@@ -487,6 +501,31 @@ manifest reads within one area listing. Consider bounded storage batches
 or a strongly connected component pass only where the measured bottleneck
 justifies them. Preserve unknown and corrupt records as distinct outcomes.
 
+#### Decision order during a partial start
+
+1. Derive selection and ordering once from the listing and choices.
+   Distinguish a missing manifest from a storage outage. A missing entry
+   can be reported as broken. A failed read cannot justify uninstalling it.
+2. With A required by B and unrelated C, stop B before A when both leave.
+   Start A before B when both enter. If A fails, invalidate that selection
+   and recompute with A failed for that digest. B waits with a reason.
+   C remains usable. Repeating a settle with no changed facts must not
+   restart C or duplicate its subscriptions.
+3. Compute action readiness, permission flows and conflict information
+   together from the eligible set. An affected source cannot call B with
+   the previous plan's permissions while this work is in progress.
+   Recheck mutable authorization at the operation. Notify observers only
+   after the change permit is released.
+4. A successful replacement already adopted by LMU must update the
+   matching running entry before ordinary settle compares old and new
+   digests. Do not stop B and start it a second time. A failed adoption
+   leaves affected entry points unavailable pending reconciliation. Keep
+   unrelated admissions open.
+
+The useful measurements are selection calls per successful change, reads
+per distinct digest, unexpected restarts and outstanding work. Indexing or
+incremental graph algorithms belong only to a measured bottleneck.
+
 ### Who stores state
 
 One installation record selects the active version, artifact digest, data
@@ -501,7 +540,8 @@ become a second canonical record for EF.
 | --- | --- |
 | Plugin ID and contribution | Stable contract names across compatible releases. |
 | Installation | Fresh identity on every create, even with the same ID and bytes after removal. |
-| Generation | One running lifetime. Never reuse an earlier runtime reference on restart, rollback or reinstall. |
+| Selected head | Persist the generation ID and revision that publication actually selected. Restart can recover that head without manufacturing a different receipt. |
+| Running instance | Recreate its scope, cancellation and page references on restart. Even the same head cannot revive a process-local handle. |
 | Data set | Persistent identity of the selected state. Old and new code may share it only on the safe path below. |
 | Revision and basis | Owner-issued conditional facts. A pending write for an older installation cannot succeed on a recreated key. |
 | Attempt | One exact request, candidate, expected head and basis across retries and reconciliation. |
@@ -551,6 +591,73 @@ If the existing port cannot enforce the required condition, narrow the
 supported profile or extend that port with the missing condition before
 claiming live replacement. Do not substitute a sequence of independent
 writes. See [the authority decision table](../../research/plugin-platform-readiness-review-2026-12-26.md#d4-and-i7-one-live-switch-and-one-recovery-rule).
+
+### What the current storage adapter has to change
+
+Use this sequence to size S7 and D2. The existing `PluginStorage` contract
+compares a record key and a numeric revision or absence. The
+[Notes adapter](../../../fixtures/notes/src/db/plugin-storage.ts) and
+[memory adapter](../../../packages/host/src/features/installations/testing/memory-storage.ts)
+both start a newly inserted key at revision 1. Suppose A prepares a save
+against revision 1, A is removed, and an unrelated B is installed under
+the same name at revision 1. A delayed save or delete from A can satisfy
+that comparison. A fresh ID inside the incoming JSON cannot by itself
+protect B.
+
+1. In S7 distinguish a condition the adapter enforces at mutation from
+   metadata the Host can only inspect earlier. For the fixture profile,
+   use an installation identity in the conditional mutation or a revision
+   that cannot repeat while earlier writes remain possible. Protect both
+   save and remove. Old create-if-absent work must also finish or be
+   excluded before that name becomes free again. A preceding read leaves
+   an interval for a competing write.
+2. Keep one selected record. The schema in `installations/domain/records.ts`
+   is closed. Both `create-installation.ts` and `save-installation.ts`
+   reconstruct it from named fields. Update all three together. Preserve
+   the fields across enable, disable and an ordinary settings change.
+   Reject a corrupt or inconsistent selection and protect its reachable
+   data. Never fill in missing authority fields on an existing row.
+3. In D2 apply the same rule to state, archive and cleanup. Use unique
+   data set identities across installations, including the first one.
+   Protect a whole-set deletion from racing an adoption. A key prefix
+   identifies candidates to inspect, without proving who still owns them.
+4. Exercise a stale save, stale remove and delayed first insert after
+   removal and recreation. Demonstrate a legitimate new write as a
+   positive control. Repeat across a durable restart, including an old
+   writer whose reply is still missing. Record which operations are
+   conditional in the actual adapter. A single-process permit cannot
+   exclude a previous process.
+5. If the profile cannot establish exclusion, refuse the affected live
+   operation before staging. Document the limitation for that profile.
+   Do not introduce a second database, general transaction API or another
+   switch just to make the fixture pass.
+
+### One update observed at three boundaries
+
+| Point | What a caller can conclude | What must still happen |
+| --- | --- | --- |
+| Preparation stops before publication | The target was never selected by this attempt | Drain its writers, release its own resources and retain A |
+| Publication returns unknown or no reply | The operation reference names an unresolved attempt | Reconcile that exact attempt. Block conflicting work and retain both possible sets |
+| Exact committed receipt for B | Storage selected B at that transition | Check the current selection before admission. A later change may already have superseded B |
+| B returns a useful result under the matching policy | B was usable for that request | Confirm A's actual work ended and record any cleanup debt |
+| A's release completes | Its reported resources can be accounted for | Leave all resources owned by B untouched |
+
+D4 uses the installed LMU handle. A replay rejoins the same handle.
+`firstPublication` is the first observation and does not change later.
+Use `inspect` and `reconcile` for later knowledge. A preparation still
+running can have no publication request yet. Do not turn a missing request
+into a final rejection. A definitive refusal of a particular publication
+differs from a refused start and from a stored rejected receipt. Preserve
+the original reason. After a process restart recover from the durable
+record and writer exclusion. A JavaScript handle cannot survive restart.
+
+In the reviewed `running/adapters/runtime.ts` a cancelled caller may leave
+after five seconds while its underlying invocation is still in the
+`abandoned` set. A return to the caller cannot release that invocation's
+write hold. With a copying migration, time out as busy if this work does
+not drain. With unchanged shared data, keep the predecessor's work bounded
+by its actual lifetime and recheck authority at effects. Keep one-way
+cancellation and admission for unrelated work independent.
 
 ### Relation graph
 
@@ -659,6 +766,35 @@ and keep the old set intact on failure.
    those facts before removing anything. Apply object removals and renames
    across retained sets so a rollback cannot restore revoked access.
 
+### Worked example for the migration owner
+
+A stores three saved filters under one person's account. B adds a field
+through a named step. The update creates a separate set. B edits the second
+filter, deletes a third existing record and adds a fourth. A later rollback
+offers preserving edits or explicitly restoring the earlier snapshot.
+
+| Record when rolling B back to A with edits | Required result |
+| --- | --- |
+| First filter still points at A's retained record | Copy that exact A value, even if B's reverse step is unavailable |
+| Second filter was written, including a write of equal bytes | Run the required reverse steps in reverse order, validate the old shape and check the size |
+| Third filter was deleted in B | Keep it absent. Do not iterate A and resurrect omitted rows |
+| Fourth filter exists only in B under a state A understands | Apply the reverse path as for a changed record. If unavailable, refuse this choice before staging any output |
+| A whole state was absent in B | Restore from A's protected snapshot only on explicit rollback, respecting later object deletion |
+| Only B knows a state | Keep it on the later branch and show whether a subsequent upgrade can take it |
+
+After preserving edits, a record that still points to B can recover B's
+richer representation on a compatible upgrade. An edit made in A since
+rollback wins over B. An ordinary deletion in A stays deleted. A later
+release that merely reuses the name of an earlier dropped state is a new
+state unless an explicit, compatible lineage connects it. Never consult a
+random retained set by matching just the state name.
+
+Preflight the whole plan for missing reverse steps, ambiguous ownership
+and one-way edits. Recheck after drain. An unexpected failed transformation
+mid-copy discards only staging after its writers stop. Report the state,
+step and failure category without the user's record. No failed attempt
+silently selects the snapshot alternative.
+
 ### Removal and retention
 
 Disable stops work and keeps state. Remove and keep retires the installation,
@@ -674,6 +810,22 @@ never delete newly adopted data. Reuse requires an informed choice about
 the origin and archived data. A new lifetime gets no previous grants or
 secrets. If capacity prevents safe retention, report it before removal.
 Export and declarative field transformations remain deferred.
+
+### Removal, interrupted cleanup and reuse
+
+| Last durable fact | Resume under the installation owner |
+| --- | --- |
+| No keep or delete decision recorded | Leave the installation intact. Never infer consent from missing files |
+| Removal accepted and the installation still exists | Refuse new work for that lifetime. Finish retiring questions, grants, secrets and admitted writes. Repeating an already completed step is harmless |
+| Archive and old installation both exist | Check the matching removal intent. Resume retiring the old owner without opening its archive to a second writer |
+| Archive exists and a new installation is adopting it | Require the exact authorized transfer. When adoption committed, preserve the new owner. Remove only the obsolete archive reference |
+| Deletion interrupted | Resume only the recorded identity. Re-read current owners before destructive work. A newer installation or unresolved adoption stops that pass |
+
+Keep the distinction between a removal and a reuse in the existing
+installation or archive record. If neither record proves the outcome,
+preserve the data and surface recovery. An archive with an old source ID
+does not establish that the current publisher is authorized to receive it.
+No extra data service, background export or automatic reuse is required.
 
 ## Updates
 
@@ -692,9 +844,34 @@ can change. A stale transition requires a fresh preview. A lost reply
 uses the original attempt, never a second publication. Disable and revoke
 remain available and cannot be undone by a late result.
 
+The review carries an operation identity before submission. Bind the
+first accepted choice to it. A preview reference expires with its page
+session. Knowledge of an operation ID grants no rights. On reconnect,
+authorize status against the area and original actor before returning a
+safe outcome. If no accepted change can be established within the retained
+history, disclose that limit and inspect the current installation. Never
+automatically retry a mutation just because its reply disappeared.
+
 LMU coordinates every live switch, including rollback. A disabled plugin
 uses the same storage conditions without starting a runtime. Keep the
 [recovery rule](#conditional-publication-and-recovery) in one place.
+
+### Discovery without installation
+
+D5 reads only eligible source metadata. Use the existing source adapter's
+reference rules, enforce the response and time limits and isolate failures
+between sources. A source without listing support reports no hint.
+Distinguish that from an attempted request that failed. A valid result
+from another source remains visible.
+
+Compare exact semantic versions. Ignore deprecated, future-dated or
+undated entries. Require 24 hours since publication. A stable installation
+never advances to a prerelease. A prerelease may advance along its own
+base version or to a higher eligible stable release. Re-evaluate age
+and the installed version when using cached metadata. Limit cached
+visibility to the same trusted source context. On selection I7 reads
+the actual artifact again. A moving tag or old hint is insufficient for
+admission.
 
 ## Relation to accepted safety decisions
 

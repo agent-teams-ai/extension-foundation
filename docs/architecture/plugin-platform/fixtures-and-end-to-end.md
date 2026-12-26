@@ -76,7 +76,7 @@ model. A second writer attempting to use the same Host storage must fail.
 5. With background work.
 6. Universal: one logic for all four applications and for an ordinary program without the
    Host; one source of a view from standard components for React, Vue, no
-   implementation and the phone; one connector written as a separate plugin by another author.
+   implementation and, later, the phone. One connector is written as a separate plugin by another author.
 7. With `change`, `check`, `wrap` and `replace`.
 8. Own components and standard controls in the supported page adapters. A frame-only view selects a supported fallback or reports unsupported until step 9.
 9. Hostile: hangs, uses memory, reaches for the network, local addresses, files outside its
@@ -146,6 +146,29 @@ Differentiate the step 11 E labels from the deferred execution work.
    cancel a subscription and reconnect as another subject. Preserve
    unaffected focus, reject stale work and keep a trusted management page.
 
+### How to read a fixture result
+
+Use the smallest useful positive control before the failure case. Keep
+the cause visible. If the example never loaded, a failed operation cannot
+demonstrate an effective permission policy.
+
+| Journey | Control | Disruption | Evidence of the intended outcome |
+| --- | --- | --- | --- |
+| Workspace authorization | Same actor can read the authorized project | Remove membership with the page idle | Protected projection disappears, old source cannot call again, unrelated area stays usable |
+| Workspace recovery | A answers and owns the original set | Interrupt B after publication but before the reply | Reconcile the exact operation, show B output under current rights, account for A's resources |
+| Notes offline | Start and open a known local package | Remove registry access | Local-file workflow works. A failed remote check cannot replace or erase local state |
+| Worker | Run a scheduled operation through its service subject | Withdraw one capability or stop the worker | No new denied effect, no browser dependency, no later schedule after close |
+| Existing page | One authorized subscription and command | Reconnect with an old format or stale source | Negotiate a supported format or stop with an explicit reason. No replay loop or hidden data |
+| E3 trust limits | Verify a harmless Host-mediated call succeeds | Change scope, authority or effective target | Denial at the real effect. Record cooperative process limits separately. No uncontrolled load in a shared process |
+| Cleanup | Observe baseline listeners, pending operations and active generations | Repeat replace, disable and remove | Return to the baseline or identify the exact retained work and owner. A timeout is not a release |
+
+For E1 separately prove refusal while another Host owns the database and
+recovery after exclusion of that former writer. Two storage connections
+exercising a conditional write are not two authorized Hosts. If authority
+is lost while serving, suspend affected operations before taking over again.
+Use a persistent database for the claim. An in-memory replay demonstrates
+algorithm behavior only.
+
 ## Independent author
 
 Two fresh agents that did not build the platform receive only the E5 packed candidates,
@@ -208,8 +231,7 @@ with a reason. Profile a missed budget before changing the algorithm.
 
 - Real database, processes, browsers and restarts. Only outside services are
   replaced.
-- Desktop on macOS, Windows and Linux. Phone on an iOS simulator and an Android
-  emulator; a claim of support also needs devices.
+- Desktop on macOS, Windows and Linux. For the later phone profile use an iOS simulator and an Android emulator. A phone support claim also requires devices.
 - A scenario proves one important result. The same fact is not repeated in unit
   tests.
 - Skipped is reported as skipped.
@@ -221,8 +243,8 @@ The contract stays on `0.x` until the first real application confirms it.
 
 ## Exit
 
-All scenarios that are not marked "later" pass from installed archives on the listed systems, an independent
-reader has reviewed permissions and update recovery, and open limits are written in
+All scenarios that are not marked "later" pass from installed archives on the listed systems, two independent
+reviews cover permissions and update recovery, and open limits are written in
 the release notes. Then the owner chooses the first application.
 
 ## Size

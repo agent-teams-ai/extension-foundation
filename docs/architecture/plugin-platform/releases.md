@@ -89,6 +89,24 @@ its migration guide.
    Reconcile uncertain uploads before retrying. A later consumer adoption
    decision remains separate from this package release.
 
+### Decisions on the candidate
+
+| Situation | Next step | Evidence that remains valid |
+| --- | --- | --- |
+| E1–E4 incomplete | Keep Host and Kit private. Prepare local documentation or example projects only | Completed observations for the same inputs stay labeled with their actual coverage |
+| Installation needs a workspace path, undocumented peer or hidden import | Correct the package or example at its owner. Produce a new candidate and repeat affected consumers | Results for a different archive do not qualify this one |
+| A fresh author cannot discover or use a supported point | Correct public types, generated example or diagnostic at the first wrong assumption. Repeat the affected task with a fresh author | Keep the original failure and correction count |
+| A platform or profile was skipped | Report it explicitly. Do not advertise support or count a skipped required scenario as success | Unrelated platform evidence remains scoped |
+| Version proposal approved, first upload still unconfirmed | Prepare archive identities and wait for the separate first-upload confirmation | The version decision does not confer publication authority |
+| Registry response is ambiguous | Preserve the recorded archive, inspect the exact package and version through the existing release route, then reconcile | Do not build different bytes or promote while uncertain |
+
+For each release decision retain the candidate commit, exact archive
+identities, supported profiles, required results and unresolved limits
+in the existing release record. Reuse prior evidence only when the inputs
+and behavior it establishes still match. A later product supplies its own
+admission, authority, recovery and compatibility evidence. Registry success
+alone cannot approve a product or a more permissive trust profile.
+
 ## Boundaries
 
 - Installed package checks will come from Engineering Foundation's `checkPackedSdk`, which its own plan

@@ -63,6 +63,51 @@ metadata from commands that execute a project's code.
 5. Share the [structural archive rules](manifest-package-and-catalog.md#one-structural-decision).
    Require the same outcome for duplicate entries and mismatched metadata.
 
+### Which stage may execute or write
+
+| Request | Allowed input and work | On failure |
+| --- | --- | --- |
+| Describe an inert archive | Read structural metadata and schemas only | Reject damaged metadata without importing a module |
+| Describe an installed contract, check a project or run step examples | Evaluate only after choosing the eligible profile for that project and dependency code | Decline before import if no supported profile exists. Return the failed stage, stable code and one safe remedy |
+| Use a registry contract | Resolve an exact dependency. A registry read does not require evaluating the project's exports | Preserve the existing dependency on lookup or identity failure |
+| Use a local archive | Verify its inventory, generate deterministic contract bytes and prepare one project edit | Never replace another contract's archive or silently discard concurrent edits |
+| Check against an old package | Read the old archive inertly and run the shared D3 planner over both manifests | Report incompatible state names or missing author steps. Do not run a production migration |
+| Try and try with a page | Start the explicitly trusted disposable trial with the installed Host entry | Discard trial state on exit. Do not install, grant, publish or use production credentials |
+
+H1 keeps the stages separate. Check process completion before consuming
+a report. A successful-looking line followed by a nonzero exit is a failed
+probe. A zero exit with a missing, truncated, duplicate or wrong-kind report
+is also a failure. A supported failure report contributes only allowlisted
+diagnostic fields. Bound captured bytes while reading. Do not use a timeout
+callback's partial output as a success report. If a project returns paths
+or file descriptors, resolve them against the admitted root and expected
+identity again in the parent before any subsequent access.
+
+### Editing a dependency safely
+
+1. In `contracts/use.ts` split owner and plugin name before forming local
+   destination segments. Keep the public package naming convention.
+   Use exact version and validated package identity. Two different IDs
+   must coexist even when joining their segments with a dash would collide.
+2. Publish only a complete immutable contract archive. Identical bytes at
+   that identity can be reused. Different bytes at that identity require a
+   conflict. Never let the last writer rename over another archive.
+3. In `contracts/manifest-file.ts` serialize the read, dependency edit and
+   publication among cooperating Kit writers. Re-read the latest manifest
+   within that ownership. Preserve unrelated edits, the original dependency
+   section and formatting. A unique temporary file alone cannot prevent
+   a lost update. On a competing external edit, fail visibly when the
+   expected file has changed. Do not claim arbitrary editors participate
+   in the Kit writer protocol.
+4. A crash between the two publications may leave an unused complete local
+   file. Retrying should adopt identical bytes and finish the manifest.
+   A broken dependency pointing at an incomplete archive is unacceptable.
+   Remove only scratch files known to belong to this invocation.
+5. M6 regenerates the recorded contract from its matched verified input
+   in memory. Missing inputs are reported separately from changed bytes.
+   Show the current file, exact contract ID and explicit regeneration
+   command. `check` never rewrites an author's dependency choices.
+
 ## Author journey
 
 Use `describe` to locate a supported point, see its owner, input,
@@ -110,6 +155,24 @@ checks: a plugin is one bundled package that `kit check` runs, and a contract pa
 fully generated, so checking the generator once in our CI is enough. The author may use
 npm, pnpm, Yarn or Bun. The general SDK plan has its own owner in Engineering Foundation
 and does not know about plugins.
+
+### Minimal trial for a human or agent
+
+A fixture operation returns an array of projects. In the trial plan
+`{"value":[{"id":"p1"}]}` is one response. A second operation can use
+`{"sequence":[{"value":{"code":"saved"}},{"refusal":"limited"}]}`.
+The first call returns an ordinary object whose field happens to be
+named `code`. The second and subsequent calls are refused. An empty
+sequence or a value outside the output schema is a plan error before
+any action. Distinguish this from a refused capability at runtime.
+
+Prefer a short, useful failure report to a long trace. Preserve the failing
+step, relevant operation or field, safe code, one correction and whether
+the report is complete. Never include secret values, inherited environment
+or unfiltered child log output. The trial process can collect more evidence
+than the CLI returns. The CLI and library still expose the same bounded
+answer. Do not route a larger internal result through an existing smaller
+process capture limit and then parse a truncated report.
 
 ## Work cards
 

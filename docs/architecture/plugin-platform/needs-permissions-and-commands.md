@@ -168,6 +168,37 @@ a missing displayed origin, a mixed-owner request and remove during
 recovery. Require one approved active pair or a visible refusal, eventual
 removal of retired references and no expansion of consent.
 
+#### What to do after a failed save
+
+For one owner the settings record already names active references. Keep
+its bounded pending and retirement information there. An intent records
+the intended names and fresh opaque references. It is not a second copy
+of the form. Never record tokens or unredacted vault exceptions.
+
+| Observation after saving a new token | Action at the settings owner |
+| --- | --- |
+| Cannot reserve an intent or retirement space | Reject before putting a secret. Leave the old binding untouched |
+| Intent confirmed, no put could have started | Cancel this intent conditionally. Retain the previous values |
+| One of several puts fails or might still complete | Publish none of the new bindings. Keep all new references discoverable until their writes are excluded or complete. Retire them together |
+| Shared origin changed after the user saw the form | Recompute against the new effective settings, refuse stale consent and show the new address. Never redirect the token automatically |
+| Reply to publication lost | Read the selected record and intent. If the exact new binding won, preserve it and retire displaced references. If a competing write won, retire only references proven unselected |
+| Vault deletion fails after publication | Keep the new binding usable. Resume retirement from the same record. A retry cannot replace an active secret |
+| Uninstall races a put | Close that lifetime to new saves and retire its credentials. A late put remains an obligation until completion or an adapter fence rules it out |
+
+A vault offering only put, get and remove cannot prove that an outstanding
+put will never arrive. In the local fixture join the actual write before
+declaring cleanup complete. A persistent profile must state what excludes
+the former writer on restart. If neither is possible, expose pending
+cleanup and withhold the stronger guarantee. No polling interval proves
+that a missing value can never arrive.
+
+For example, a manager changes a shared server from A to B. Alice's
+existing reference was approved for A. Saving the shared URL cannot send
+Alice's secret to B or grant the manager access to it. Alice sees B in
+her own form. If the server becomes C before her save, reject that save
+and show C. Do not automatically undo the shared change or transfer the
+draft to another account.
+
 ### Operations that a plugin opens
 
 An opened operation declares what it does inside and which object it touches:
@@ -603,6 +634,36 @@ delivery may require a payload. Limit its audience, lifetime and size in
 event storage and remove it when delivery is settled. Do not use that
 exception to copy payloads into diagnostics.
 
+### Recovering a claimed answer and reading history
+
+`questions/application/records/finish.ts` can finish a claimed answer
+again after a crash. The existing claim and deterministic grant IDs are
+the recovery inputs. Use the same IDs for each retry. A repeated decision
+must have the same audit identity. If the grant has already been revoked,
+the retry may finish cleanup but cannot recreate that access. The bounded
+`added` history in `grants/domain/grant-list.ts` is a cache of recent IDs.
+Protect IDs still owed to unfinished claims or finish those claims before
+allowing eviction. At capacity refuse additional admission with a reason.
+Do not turn the cache size into a guarantee that a slow claim has finished.
+
+For H3 change the existing history filter, store and readers together.
+An activity page is ordered by descending start time with a deterministic
+activity ID tie breaker. A continuation is exclusive of the last start
+returned and scoped to the same area and filter. Select matching IDs,
+then join finishes even when the filter matches only the finish. Use the
+same ordering in the memory and persistent adapters. A page whose scan
+budget is exhausted reports that it is partial, with a cursor that advances
+even if the page is empty. Do not silently drop earlier starts or expose
+a cursor as an authorization credential.
+
+Example with page size two. Three activities have the same start time.
+Twenty newer decision rows and one late finish precede them in storage.
+Return the first two starts by the agreed ID ordering, then the third once.
+A finish without a retained start cannot synthesize a new activity. A
+still-open activity is running. After a restart without a corresponding
+finish its outcome is unknown. A subsequent read may know more. This path
+does not promise a frozen snapshot of history across separate reads.
+
 ## Questions to the user
 
 | Action | Behavior |
@@ -641,6 +702,24 @@ stored input identity or the effect. Reject obsolete revisions and recheck
 permissions at use. A manager-wide decision explicitly names its audience.
 Never offer one-time consent for managers or everyone. A service or agent
 cannot answer, widen, save a secret or grant itself a right.
+
+#### Decision examples for I6
+
+| Situation | Expected behavior |
+| --- | --- |
+| A person answers their own complete request for a known input | Offer the allowed scopes. A once grant binds to this input and one root, including admitted descendants |
+| The actor is a manager answering a request addressed to managers | Explicitly identify everyone as the audience. Never offer once. Verify current management rights |
+| A manager answers on behalf of a named person | Keep the named audience unless a distinct supported wider choice was shown and approved. Record who acted |
+| Look-ahead contains an unknown optional input, or the question omitted items | Do not offer once. A later real call with the complete input can ask for itself. Never silently convert a once response to broader consent |
+| A second device, stale revision or edited object arrives | Reject the stale or malformed answer. Reload the current question. Never issue two grants from competing choices |
+| A wrapper changes the destination object | Resolve the effective target and check rights, bindings and declared limits again before the protected effect |
+| An audit start fails before an effect | No effect. Preserve the separate emergency revoke and disable paths |
+| Audit completion fails after the effect | Preserve the activity ID and unknown outcome. Do not repeat the protected effect automatically |
+
+Use a real accepted call as a positive control. For each refusal observe
+both its reason and the protected boundary, such as the unchanged row,
+zero outbound requests or no delivered state value. A broken adapter
+that never served a valid call proves nothing about its authorization.
 
 ### Choices at installation
 

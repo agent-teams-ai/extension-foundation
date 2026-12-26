@@ -61,27 +61,45 @@ Step 9 evaluates later execution choices. The E labels in its historical
 table refer to execution experiments. E1–E7 in the release plan always
 mean the step 11 fixtures and publication sequence.
 
+### Interpreting a refusal
+
+For each path record input class, selected execution profile, code that
+could execute, enforced boundary and the result of a harmless positive
+control. A rejected unknown project before evaluation is the expected
+result of the restricted profile. A cooperative local run shows the
+author workflow only. Use deliberately harmless fixture markers to
+establish absence of inherited data. No real credentials or personal
+files are needed.
+
+Keep three questions separate. Did a Host-mediated call respect its
+permissions? Did the process adapter constrain its inputs, output and
+lifetime? Could co-located code bypass the Host entirely? The first two
+can succeed while the last remains an unsupported trust model. Describe
+unqualified behavior as a limit. Never depend on a particular unsafe
+behavior continuing to work. An improvement can retire a limitation only
+with new evidence for the claimed scope.
+
 ## How plugins stay movable
 
 | Rule | How it is held |
 | --- | --- |
 | No direct `node:*`, `process`, network, or page outside the element | Types without Node and DOM; the packer refuses direct use |
 | Data only, asynchronous | Types; copying in process |
-| No state in module memory | `kit check` restarts between calls |
+| State needed after replacement belongs to the Host or application | Exercise a fresh instance and restart with retained storage. A normal type check cannot prove this property |
 | Works in another environment | Deferred step 9 probes try logic in QuickJS and the component in a frame and warn with the exact reason |
 | Message and time limits | Active from the first release |
 
-The two trial ways of running show portability, not safety. A plugin that works only in
+The proposed step 9 trials would demonstrate portability only. A plugin that works only in
 process is valid today: isolation is not chosen, so the author gets a warning and the
-manifest records it. Undeclared direct access to Node or the page is an error. All
-fixtures except two, one with `directAccess` and one with a library that QuickJS cannot
-run, pass without warnings.
+manifest records it. Undeclared direct access to Node or the page is an error. The later target is for ordinary fixtures to pass without warnings. Keep explicit exceptions for the direct access example and the unsupported library.
 
 A plugin that truly needs Node or the page writes `directAccess: "reason"` in
 `definePlugin`. The user sees it, and `previewRun` lists such plugins separately,
 because they may need edits later.
 
 ## Changing the way of running
+
+The following is a deferred step 9 interface sketch. It is outside I7, I8 and K2.
 
 ```ts
 const preview = await host.previewRun(quickjs())
