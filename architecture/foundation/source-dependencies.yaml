@@ -1162,8 +1162,8 @@ boundaries:
       - packages/host/src/features/running/composition/failures.ts
       - packages/host/src/features/running/composition/running.declaration.ts
       - packages/host/src/features/running/composition/running.module.ts
-      - packages/host/src/features/running/composition/stand-ins.declaration.ts
-      - packages/host/src/features/running/composition/stand-ins.module.ts
+      - packages/host/src/features/running/composition/temporary-stand-ins.declaration.ts
+      - packages/host/src/features/running/composition/temporary-stand-ins.module.ts
     allow:
       boundaries:
         - package.extension.host.feature.plugin-instance
@@ -1343,6 +1343,9 @@ boundaries:
     roots:
       - packages/host/src/features/grants
     entrypoints:
+      - packages/host/src/features/grants/composition/grants.declaration.ts
+      - packages/host/src/features/grants/composition/grants.module.ts
+      - packages/host/src/features/grants/composition/grants.group.ts
       - packages/host/src/features/grants/index.ts
       - packages/host/src/features/grants/contracts/grants.ts
       - packages/host/src/features/grants/composition/grants.contracts.ts
@@ -1351,6 +1354,9 @@ boundaries:
         - package.extension.host.feature.installations
         - package.extension.core
       packages:
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - typebox
         - "@get-modular/assembly"
         - "@extension-foundation/core"
         - effect
@@ -1361,17 +1367,24 @@ boundaries:
     roots:
       - packages/host/src/features/questions
     entrypoints:
+      - packages/host/src/features/questions/composition/questions.declaration.ts
+      - packages/host/src/features/questions/composition/questions.module.ts
+      - packages/host/src/features/questions/composition/questions.group.ts
       - packages/host/src/features/questions/index.ts
       - packages/host/src/features/questions/contracts/errors.ts
       - packages/host/src/features/questions/contracts/questions.ts
       - packages/host/src/features/questions/composition/questions.contracts.ts
     allow:
       boundaries:
+        - package.extension.host.feature.history
         - package.extension.host.feature.rights
         - package.extension.host.feature.grants
         - package.extension.host.feature.installations
         - package.extension.core
       packages:
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - typebox
         - "@get-modular/assembly"
         - "@extension-foundation/core"
         - effect
@@ -1792,6 +1805,51 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
+  - id: package.extension.host.feature.grants.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/grants
+    entrypoints:
+      - packages/host/test/features/grants/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - "effect"
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
+  - id: package.extension.host.feature.questions.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/questions
+    entrypoints:
+      - packages/host/test/features/questions/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.questions
+        - package.extension.host.feature.history
+        - package.extension.host.feature.installations
+        - package.extension.host.feature.rights
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - "effect"
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.test-support
     dependencyMode: development
     roots:
@@ -1804,6 +1862,10 @@ boundaries:
       - packages/host/test/composition/open-archive.ts
     allow:
       boundaries:
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.grants.test
+        - package.extension.host.feature.questions
+        - package.extension.host.feature.questions.test
         - package.extension.host.feature.actions
         - package.extension.host.feature.actions.test
         - package.extension.host.feature.calls

@@ -27,10 +27,10 @@ import {
   portsInputDeclaration,
 } from "../../src/features/plugin-instance/composition/plugin-instance.declaration.ts"
 import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
-import { standInRightsDeclaration } from "../../src/features/running/composition/stand-ins.declaration.ts"
+import { standInRightsDeclaration } from "../../src/features/running/composition/temporary-stand-ins.declaration.ts"
 import { diagnosticsDeclaration } from "../../src/features/diagnostics/composition/diagnostics.declaration.ts"
 import { diagnosticsModule } from "../../src/features/diagnostics/composition/diagnostics.module.ts"
-import { standInRightsModule } from "../../src/features/running/composition/stand-ins.module.ts"
+import { standInRightsModule } from "../../src/features/running/composition/temporary-stand-ins.module.ts"
 import type { Running } from "../../src/features/running/contracts/running.ts"
 import { HistoryContract } from "../../src/features/history/composition/history.contracts.ts"
 import type { History } from "../../src/features/history/contracts/history.ts"

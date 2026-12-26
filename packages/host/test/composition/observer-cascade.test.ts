@@ -31,7 +31,7 @@ import type { PluginPorts } from "../../src/features/plugin-instance/index.ts"
 import type { RunningPorts } from "../../src/features/running/composition/running.contracts.ts"
 import { runningModule } from "../../src/features/running/composition/running.module.ts"
 import type { Running } from "../../src/features/running/contracts/running.ts"
-import { standInRightsModule } from "../../src/features/running/composition/stand-ins.module.ts"
+import { standInRightsModule } from "../../src/features/running/composition/temporary-stand-ins.module.ts"
 import { historyGroup } from "../../src/features/history/composition/history.group.ts"
 import {
   InstallationsContract,
