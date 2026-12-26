@@ -89,6 +89,25 @@ its migration guide.
    Reconcile uncertain uploads before retrying. A later consumer adoption
    decision remains separate from this package release.
 
+### From local integration to a release commit
+
+Postponing CI review shortens the development loop. It leaves the
+release decision in this order.
+
+| Target | Work that can proceed | Evidence still required |
+| --- | --- | --- |
+| Integrated development revision | Prepare guides, API comparisons and private packed examples. Exercise all available applications locally. | Final platform coverage and reference measurements for E1–E4. Keep the packages private. |
+| Qualified fixtures and integrations | Complete E5 packaging. Use the actual archives in clean projects and hand the same bytes to the independent authors in E6. | Resolve findings and repeat affected cases for any new bytes. Require both independent reviews of the integrated candidate. |
+| Proposed version and protected branches | Reconcile the reviewed changes with the actual target of each merge. | Required results and permissions for that target, including the owner's decision on the version proposal. An earlier integration commit cannot waive them. |
+| Release commit | Follow the existing prepare and publish workflow. | Green CI and Package conformance on that commit, byte equality with the qualified archives and the separate first-publication confirmation. |
+
+See [when to open CI](fixtures-and-end-to-end.md#when-to-open-ci).
+For example, if packaging changes a peer range after the fixture run,
+rebuild, identify the new archives and repeat the affected clean installs
+and author journeys before accepting the candidate. Reuse unaffected
+observations with their original scope. Do not promote an intermediate
+private archive or select a product during this process.
+
 ### Decisions on the candidate
 
 | Situation | Next step | Evidence that remains valid |

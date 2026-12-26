@@ -187,11 +187,73 @@ change already satisfies it.
 | 5 | E5 packaging → E6 independent authors → E7 release decision | Correct missing platform evidence, resolve material findings and obtain the owner's release decision before merging a version proposal. |
 | Later | Step 9 and [deferred work](#deferred-with-a-prepared-seam) | Keep mobile, new execution profiles, data export and declarative migration helpers outside the first release claim. |
 
-The three streams in step 3 can proceed in parallel. Agree on installation
-identity, generation, preview lifetime and the recovery outcomes first.
-One integrator owns changes to shared contracts, composition and exports.
-A UI fixture may exercise the contract before the full update exists. Only
-the integrated path counts as evidence for live changes.
+### Parallel implementation and local integration
+
+Start with two independent changes. One owner finishes [I6](https://github.com/agent-teams-ai/extension-foundation/pull/161)
+on the actual permission path. A second owner takes the Kit process and
+archive cases of H1. The first available reviewer takes I6 as soon as
+there is a concrete change. Continue with the Kit cases while a change to
+the common package reader is being reconciled. Neither a proposed plan
+nor a public branch with a known authorization gap is a usable Host base.
+
+**What “after” means for development.** The upstream change has a named
+commit, an independent review appropriate to its risk and a locally
+observed outcome at the boundary the consumer needs. Use that exact
+commit on a local integration branch. A dependent author can proceed
+before the upstream PR is merged. Independent authors keep the narrowest
+base that contains their inputs. Landing on the default branch, proving
+platform support and publishing each have their own conditions.
+
+| When work becomes available | Dispatch immediately | What can wait |
+| --- | --- | --- |
+| While I6 is open | H1, plus a joint example for S7 and S8. Describe the same installation before and after reinstall, a reviewed change, a lost reply, a new page and a stale source. Prepare inputs for private guides. | Changes consuming the permission path. No temporary authorization or alternative protocol. |
+| I6 accepted locally | Give S7 and S8 the agreed example. In parallel dispatch H2–H5 to their feature owners and K2b to the trial owner as capacity allows. | S8 need not wait for all storage work. The K2b owner may develop the adapter while H1 is open. Trust its result only after H1. |
+| S7 available | D2 and D4 cover storage and live replacement. D3 also opens D6. D5 can use the agreed source contract. Start I7 on the inputs in row 3a. | D6 does not delay I7. Keep the shared installation conditions in S7 and the only live switch in Live Module Updates. |
+| S8 available | Start V1–V4. Supply the V3 surface to V4 first. Join in I8a. Move immediately to S9, then W1–W3 and I8b. | Rendering can proceed without I7. The later of I7 and I8a owns the real update, disconnect and recovery journey. |
+| I7 and I8a available | E4 can measure with H5. Run it independently of the UI work on an uncontended machine. | Preliminary timings guide profiling. Keep qualification on the specified machine open. |
+| I8b available | Deliver the small Y2 contract first. Split Y1 and the rest of Y2, then join in I8c. In parallel, K2c can proceed with I7 and K2b. | K2c and I8c have no mutual dependency. Neither can be omitted from qualification. |
+| I7 and I8c available | Start E2. Start E1 with H2–H4 and E3 with H1 and I6. Prepare private examples and packaging while the fixtures mature. | E1–E3 do not wait for each other or for E4. Apply the [candidate conditions](fixtures-and-end-to-end.md#step-11-dependencies) before changing eligibility. |
+
+**Allocate people to the next dependency.** With two implementers,
+finish I6 and H1, then keep one on the storage path and one on the page
+path. Fold required corrections into their owning work before each join.
+Schedule K2b on the first available turn. With four, keep a third on
+Host corrections and a fourth on Kit, then D3 or the current missing
+input to I7. With more capacity split the independent D and V work first,
+then W and E. Keep a reviewer available for permissions, data and
+concurrency. These are scheduling examples. Give the next person the
+oldest missing input to a join before starting another downstream branch.
+
+**Avoid repeating integration work.** Each feature owner supplies its
+contract and one useful outcome including a failure. One integrator
+orders edits to the same composition root, export list, bindings, package
+policy and lockfile. Include any new runtime export of core in
+`fixtures/pubgrub-wasm-spike/ts/browser.ts` in the same change. Coordinate
+the following overlaps before assigning a second writer.
+
+| Shared surface | Who changes what |
+| --- | --- |
+| Host commands and access | I6 establishes the authenticated route. H3 owns grant lifetime, H5 the selection result, V2 the page-facing operation and I7 the update. Preserve one decision at each owner. |
+| Installation state and events | S7 defines the conditions. D2 changes sets, H2 handles secret references and H4 owns delivery completion. Integrate removal once through I7. |
+| Kit | H1 owns execution and archive agreement. D6 adds comparison. K2b/c use trial entry points. Coordinate the CLI and the contract generator with one writer. |
+| Applications | I6, I7 and I8a each contribute their Notes scenarios. One person assembles the shared setup. Transfer the Workspace fixture from I8b to I8c and then E1. Give E2 and E3 separate entry points. |
+
+Keep the existing I6 change independently reviewable. Group related
+follow-ups by observable behavior. Separate permissions and data risks
+from unrelated presentation work. A card is a unit of assignment, so a
+few related cards can share one delivery. Avoid a long stack of tiny PRs.
+Keep independent changes on a common accepted base where possible.
+Review a dependent change relative to its actual parent. If the parent
+lands by squash, compare the resulting content with the original input
+and submit only the outstanding delta against the new base.
+
+For example, if the storage agreement changes while V3 renders the
+page, the S7 owner identifies the changed outcome and updates the shared
+example with S8. Revisit the affected I7 and V1 mapping. Keep unrelated
+rendering and Kit work moving. If an authorization decision is uncertain,
+stop consumption of that decision. Never fill the gap with a permissive
+provider. Follow [local feedback and final CI](fixtures-and-end-to-end.md#local-feedback-and-final-ci)
+for the handoff, integrated local runs and the final platform pass.
 
 ### Corrections to the existing implementation
 

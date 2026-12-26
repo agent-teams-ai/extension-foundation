@@ -122,6 +122,111 @@ A changed archive invalidates results that consume those bytes. Reconcile
 unaffected results by identity. Keep incomplete and skipped runs visible.
 Differentiate the step 11 E labels from the deferred execution work.
 
+### Local feedback and final CI
+
+Use this schedule during implementation. The plan records no new test
+results. During feature work, make decisions from local evidence and
+review. Leave automated workflows configured and running normally.
+Defer inspecting, waiting on, retrying and repairing remote jobs to the
+final integration phase. Until then use the [parallel work order](README.md#parallel-implementation-and-local-integration).
+Record an unavailable platform as pending, even when every local run
+succeeds.
+
+#### What to run locally
+
+Use the pinned runtime and package manager from the working revision.
+Consult [the repository workflow](../../../AGENTS.md#engineering-workflow)
+and the [root scripts](../../../package.json) again if the base changes.
+Qualify the toolchain with `pnpm tooling:qualified:check` before using
+installed Foundation commands. Prepare a separate worktree and installation
+for each active writer. Reuse them across edits while dependency inputs
+match. Keep build outputs, fixture data, ports and temporary files separate.
+
+| Moment | Owner and minimum useful work | Reuse and escalation |
+| --- | --- | --- |
+| Editing one outcome | The author exercises the smallest affected test or fixture with a useful control and a failure. Use `pnpm check:changed` while editing. | Rebuild changed dependencies before testing built imports. A failure in a prerequisite is a reason to repair it or isolate the affected work. |
+| Handing over a coherent change | Run `pnpm check:fast` on the submitted tree. Send the exact change for review as soon as it is readable. Attach local results when available. | This already runs Foundation, type checks, the fast architecture gate including lint, package checks including the tests of core, Host and Kit, and the packed core check. Do not append the same commands mechanically. |
+| Integrating | One integrator takes reviewed changes in dependency order. Exercise the actual join. Cover the full `pnpm architecture:check` on the integration result and repeat affected checks for changed inputs. | The fast architecture mode alone does not cover full package policy. When `pnpm check` is due it includes the full architecture gate. Lint is already part of both architecture modes. |
+| Complete local run | Run `pnpm check` on the combined tree every three or four accepted changes, earlier for changes to public core exports, fixtures or package policy, and on the final candidate. Apply any stricter repository requirement immediately. | Include full qualification. One current complete result can cover several triggers on the same tree. Reuse only matching inputs. A protocol, archive, runtime or adapter change reopens the affected evidence. |
+
+For a focused package run use `pnpm --filter @extension-foundation/host test`
+or its core or Kit counterpart. The root package checks and the installed
+application answer different questions. For example, a Host authorization
+case in I6 needs the actual installed Notes path. The current
+[Notes job](../../../.github/workflows/plugin-qualification.yml) provides
+these local steps from the repository root after the pinned installation.
+
+```sh
+pnpm --filter "@ef-qualification/notes^..." --filter "@extension-foundation/kit..." build
+pnpm --filter ./fixtures/notes exec tsc --project tsconfig.json --noEmit --pretty false
+node --test --test-concurrency=1 "fixtures/notes/e2e/*.test.ts"
+```
+
+While editing, select the affected file that actually exists in the
+worktree. Use the complete installed journey at integration. Preserve
+a positive operation and the denied effect count. For I7 also interrupt
+the reply and recover the original operation after restart. For I8a–c
+use installed views where applicable, a stale page action, focus and
+draft preservation through replacement. Keep browser and desktop results
+scoped to the actual engines and systems used.
+
+#### Keeping local work moving
+
+- Have one integrator schedule heavy jobs. Package checks clean and build
+  outputs. Do not run two writers against the same checkout or measure
+  E4 while other workloads compete for its machine. Start with one heavy
+  run per constrained machine. Add concurrency only where memory, disk
+  and independent outputs permit it.
+- During a long run review the next change, prepare a failure case or work
+  on an independent feature. Record the tested revision, inputs, command,
+  terminal result and remaining gap in the existing handoff. An interrupted
+  job with no exit result stays unknown. Look for the original process
+  before starting a replacement.
+- If the combined tree fails, keep its last working predecessor available.
+  Identify the smallest conflicting change. Repair it with the responsible
+  owner and repeat the affected journey and required gate. Continue work
+  based on unaffected inputs. A component result cannot prove that two
+  changes work together.
+
+#### When to open CI
+
+1. **Finish local functionality.** Assemble the corrections, data and UI
+   integrations, author tools and E1–E4 scenarios. Close local defects,
+   reconcile the outstanding reviews and complete the integrated local
+   gate. Prepare private E5 materials in parallel. Record remaining
+   platform and reference-machine evidence explicitly. This starts the
+   final phase even if a required observation is only available in CI.
+2. **Identify the target.** Reconcile the actual PR head, base, merge
+   group when used and resulting default-branch commit separately. Inspect
+   the applicable rules and workflow selectors at each required target.
+   Use results already produced for the right inputs. A green summary on
+   another commit or an earlier draft does not cover the submitted tree.
+3. **Divide failures by cause.** One owner handles common build failures,
+   a second handles platform-specific differences and a third handles
+   installed applications when independent. Look first at the earliest
+   failing prerequisite. Reproduce locally where feasible. Correct the
+   responsible source or environment, then consolidate related fixes.
+   Retry a specific job on unchanged inputs only for a transient failure.
+4. **Account for the actual coverage.** Include applicable CI, package
+   conformance, documentation, identity and selected plugin jobs. Check
+   platform, runtime, browser, desktop and installed-package coverage
+   against the promised scenarios. A pull request may select a smaller
+   Notes matrix than a merge group or the default branch. A WebKit job
+   covering another fixture cannot establish this one's behavior. Supply
+   missing required evidence explicitly. Keep intentional exclusions,
+   cancellations and unavailable runs distinguishable.
+5. **Qualify and release separately.** Once the E1–E4 and integration
+   conditions are met, finish E5 and E6 on the exact candidate. Carry
+   results forward only where inputs still match. Resolve required checks
+   before each protected merge. Reconcile any resulting commit and
+   archives through [the release process](releases.md#first-host-and-kit-release).
+   Leave unsupported profiles and unresolved blockers visible at E7.
+
+The final phase can require several revisions. A failed Windows scenario
+may lead to a new archive. Repeat the affected local, platform and author
+evidence on that archive. Never defer a *known local* permission, data or
+integration defect until CI.
+
 ### Critical journeys
 
 1. Add a tab and a nested menu contribution to an existing feature using
