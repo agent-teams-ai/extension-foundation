@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { qualifyBrowser } from "./browser.ts";
 import { preparePortableBrowserConsumer } from "./portable-consumer.ts";
 import { prepareDurableBrowserConsumer } from "./durable-browser-consumer.ts";
-import { assertCorePeer } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
+import { assertCorePeer, publishedPackArguments } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 function object(value: unknown): Record<string, unknown> {
   assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
@@ -53,7 +53,7 @@ try {
     if (resolve(selectedCore) !== resolve(coreArchive)) await copyFile(selectedCore, coreArchive);
   } else {
     await rm(coreArchive, { force: true });
-    const packedCore = await executor.run({ command: "pnpm", args: ["pack", "--pack-destination", packageDirectory],
+    const packedCore = await executor.run({ command: "pnpm", args: ["pack", "--pack-destination", packageDirectory, ...publishedPackArguments],
       cwd: coreRoot, timeoutMs: 60000, strictUtf8: true });
     if (packedCore.exitCode !== 0 || packedCore.signal !== null) throw new Error("planner-core-pack-failed");
   }

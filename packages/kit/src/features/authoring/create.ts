@@ -23,9 +23,11 @@ const idProblem = (id: string): Problem | undefined => {
     "use <owner>/<name> in small letters, digits and -, with an owner other than host")
 }
 
+export const isPackageName = (name: string): boolean => /^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/u.test(name)
+
 const placeOf = (place: string): Written["place"] | Problem => {
   const [name = "", exported = "", ...rest] = place.split("#")
-  if (rest.length === 0 && /^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/u.test(name) && isExportName(exported)) {
+  if (rest.length === 0 && isPackageName(name) && isExportName(exported)) {
     return { package: name, name: exported }
   }
   return problem("bad-shape", "--place", `"${place}" does not name an export of a package`, "use <package>#<export>")

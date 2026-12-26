@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 
-/** The catalog version of React. The intended range needs a dependency policy that allows ranges. */
-const reactPeer = "19.3.1";
+import { publishedPeerRanges } from "./peer-ranges.mjs";
 
-/** Core may declare exactly one peer, an optional React, for its `ui/react` entry. */
+export { publishedPackArguments, publishedPeerRanges } from "./peer-ranges.mjs";
+
+
+/** A packed core may declare exactly one peer, an optional React range, for its `ui/react` entry. */
 export function assertCorePeer(entry: object): void {
   const { peerDependencies, peerDependenciesMeta, optionalDependencies } = entry as Record<string, unknown>;
-  assert.deepEqual(peerDependencies, { react: reactPeer }, "Core may declare only the React peer");
+  assert.deepEqual(peerDependencies, { react: publishedPeerRanges.react }, "Core may declare only the React peer");
   assert.deepEqual(peerDependenciesMeta, { react: { optional: true } }, "The React peer of core must be optional");
   assert.equal(optionalDependencies, undefined, "Core must have no optional implementation dependency");
 }

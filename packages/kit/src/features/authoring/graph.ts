@@ -40,13 +40,13 @@ const sourcesIn = async (folder: string, directory: string): Promise<readonly st
   return entries.filter((name) => /\.tsx?$/u.test(name)).map((name) => `${directory}/${name.replaceAll("\\", "/")}`)
 }
 
-/** `logic/` imports no page, framework, application or Host, also not through a file of the author. */
-export async function logicBorder(folder: string): Promise<readonly Problem[]> {
-  const logic = await sourcesIn(folder, "logic")
+/** `logic/` and the steps import no page, framework, application or Host, also not through a file of the author. */
+export async function logicBorder(folder: string, steps: readonly string[] = []): Promise<readonly Problem[]> {
+  const logic = [...new Set([...await sourcesIn(folder, "logic"), ...steps])]
   if (logic.length === 0) return []
   const inputs = await graphOf(folder, logic)
   return Object.entries(inputs).flatMap(([file, { imports }]) => imports
     .filter(({ external, path }) => forbidden(path, external === true))
     .map(({ original, path }) => problem("logic-border", file, `logic imports "${original ?? path}"`,
-      "keep drawing, connectors and Node outside of logic/")))
+      "keep drawing, connectors and Node outside of logic/ and steps")))
 }

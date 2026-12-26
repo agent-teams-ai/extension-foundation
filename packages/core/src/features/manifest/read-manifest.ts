@@ -1,7 +1,7 @@
 import { Value } from "typebox/value"
 import { isRecord, manifestLimits, notCanonical, pointer, problem, schemaProblems, sizeProblems, namedLists, tooDeep } from "./limits.ts"
 import { isExportName } from "./export-name.ts"
-import { isPluginId, isSegment } from "./ids.ts"
+import { isPluginId, isSegment, isStepName, isVersion } from "./ids.ts"
 import { manifestSchema } from "./schema.ts"
 import type { Manifest, Problem } from "./types.ts"
 
@@ -197,6 +197,26 @@ function files(manifest: Manifest): Problem[] {
   ])
 }
 
+function steps(manifest: Manifest): Problem[] {
+  const logic = new Set(manifest.files.filter((file) => file.purpose === "logic").map((file) => file.path))
+  return manifest.state.flatMap((state, i) => {
+    const at = `/state/${i}/steps`
+    if (state.keep === "session" && state.steps !== undefined) {
+      return [problem("bad-shape", at, "a state of one session has no steps", rebuild)]
+    }
+    const seen = new Set<string>()
+    return (state.steps ?? []).flatMap(({ name, file }, j) => {
+      const repeats = seen.has(name)
+      seen.add(name)
+      return [
+        ...(isStepName(name) ? [] : [problem("bad-shape", `${at}/${j}/name`, `"${name}" cannot name a step`, rebuild)]),
+        ...(repeats ? [duplicate(`${at}/${j}/name`, name)] : []),
+        ...(logic.has(file) ? [] : [problem("unknown-file", `${at}/${j}/file`, `"${file}" is not a logic file in files`, rebuild)]),
+      ]
+    })
+  })
+}
+
 function decode(bytes: Uint8Array): { readonly document: unknown } | Problem {
   if (bytes.byteLength > manifestLimits.bytes) {
     return problem("too-large", "", `larger than ${manifestLimits.bytes} bytes`, "make the manifest smaller")
@@ -236,8 +256,14 @@ function header(document: unknown): Problem[] {
     : problem("bad-shape", `/critical/${i}`, "not a name", rebuild))
 }
 
+function versions(manifest: Manifest): Problem[] {
+  const written = [["/version", manifest.version], ["/builtWith", manifest.builtWith]] as const
+  return written.flatMap(([at, value]) => isVersion(value)
+    ? [] : [problem("bad-shape", at, "not an exact version", "use <major>.<minor>.<patch>")])
+}
+
 function judge(manifest: Manifest): Problem[] {
-  for (const group of [sizeProblems, schemas, namespaces, duplicates, files]) {
+  for (const group of [sizeProblems, versions, schemas, namespaces, duplicates, files, steps]) {
     const problems = group(manifest)
     if (problems.length > 0) {
       return problems

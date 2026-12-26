@@ -8,6 +8,7 @@ import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { releasedPackages } from "../../checks/plugin-qualification/qualification-profile.ts";
 import { buildManifest, fail, manifestFile, repositoryRoot, rootPath, serializeManifest } from "./release-manifest.ts";
+import { publishedPackArguments } from "../../checks/plugin-qualification/core-peer.ts";
 
 const executor = createProcessExecutor(createNodeProcessAdapter());
 
@@ -25,7 +26,8 @@ async function main(): Promise<void> {
   await mkdir(directory, { recursive: true });
   if ((await readdir(directory)).length !== 0) fail("output directory must be empty");
   for (const selected of releasedPackages(repositoryRoot)) {
-    await run("pnpm", ["--dir", selected.packageRoot, "pack", "--pack-destination", directory]);
+    await run("pnpm", ["--dir", selected.packageRoot, "pack", "--pack-destination", directory,
+      ...publishedPackArguments]);
   }
   const source = (await run("git", ["rev-parse", "HEAD"])).trim();
   const manifest = await buildManifest(directory, source);

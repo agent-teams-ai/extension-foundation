@@ -2605,6 +2605,7 @@ boundaries:
         - package.extension.kit.feature.packing
         - package.extension.kit.feature.authoring
         - package.extension.kit.feature.views
+        - package.extension.kit.feature.contracts
       packages: []
       builtins:
         - node:process
@@ -2645,6 +2646,7 @@ boundaries:
         - esbuild
         - node-or-bun
         - oxc-parser
+        - typebox
       builtins:
         - node:crypto
         - node:fs/promises
@@ -2652,6 +2654,53 @@ boundaries:
         - node:os
         - node:path
         - node:process
+        - node:url
+      runtimeReferences: []
+  - id: package.extension.kit.feature.contracts
+    dependencyMode: runtime
+    roots:
+      - packages/kit/src/features/contracts
+    entrypoints:
+      - packages/kit/src/features/contracts/index.ts
+    allow:
+      boundaries:
+        - package.extension.core
+        - package.extension.kit.feature.authoring
+        - package.extension.kit.feature.packing
+      packages:
+        - "@extension-foundation/core"
+        - tar
+        - typebox
+      builtins:
+        - node:crypto
+        - node:fs/promises
+        - node:path
+        - node:process
+        - node:url
+        - node:util
+        - node:zlib
+      runtimeReferences: []
+  - id: package.extension.kit.feature.contracts.test
+    dependencyMode: development
+    roots:
+      - packages/kit/test/features/contracts
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.core
+        - package.extension.kit.feature.authoring
+        - package.extension.kit.feature.contracts
+        - package.extension.kit.feature.packing
+      packages:
+        - "@extension-foundation/core"
+        - node-or-bun
+      builtins:
+        - node:assert/strict
+        - node:fs/promises
+        - node:http
+        - node:os
+        - node:path
+        - node:test
         - node:url
       runtimeReferences: []
   - id: package.extension.kit.feature.authoring.test

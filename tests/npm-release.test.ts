@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -11,6 +11,7 @@ import { parse } from "yaml";
 import { qualificationRepository, releasedPackages } from "../architecture/checks/plugin-qualification/qualification-profile.ts";
 import { prepareRelease, type RegistryState } from "../architecture/tooling/npm-release/prepare.ts";
 import { buildManifest, compareArchives, serializeManifest } from "../architecture/tooling/npm-release/release-manifest.ts";
+import { publishedPackArguments } from "../architecture/checks/plugin-qualification/core-peer.ts";
 
 const root = new URL("../", import.meta.url);
 const source = "a".repeat(40);
@@ -258,6 +259,26 @@ test("a narrower react range and any other exact peer are refused, the accepted 
   const other: Faults = { manifest: (_, manifest) => ({ ...manifest, peerDependencies: { typebox: "1.4.12" } }) };
   await assert.rejects(prepareRelease(await withArchives(context, other)), /peer/u);
   assert.equal((await prepareRelease(await withArchives(context, withPeer(">=19.0.0 <20")))).ready, true);
+});
+
+test("packing turns the exact React peers into the range and leaves dependencies exact", async context => {
+  const directory = await temporary(context);
+  for (const [name, peers] of [["core", ["react"]], ["kit", ["react", "react-dom"]]] as const) {
+    const packageRoot = fileURLToPath(new URL(`../packages/${name}/`, import.meta.url));
+    const run = async (command: string, args: readonly string[]) => {
+      const result = await createProcessExecutor(createNodeProcessAdapter()).run({ command, args, cwd: packageRoot,
+        timeoutMs: 60_000, strictUtf8: true, maxCaptureBytesTotal: 1024 * 1024 });
+      assert.equal(result.exitCode, 0, result.stderr);
+      return result.stdout;
+    };
+    const target = join(directory, name);
+    await run("pnpm", ["pack", "--config.ignore-scripts=true", "--pack-destination", target, ...publishedPackArguments]);
+    const [archive] = await readdir(target);
+    const packed = JSON.parse(await run("tar", ["-xOzf", join(target, archive!), "package/package.json"])) as
+      { peerDependencies: Record<string, string>; dependencies: Record<string, string> };
+    assert.deepEqual(packed.peerDependencies, Object.fromEntries(peers.map(peer => [peer, ">=19.0.0 <20"])));
+    assert.equal(packed.dependencies["typebox"], "1.4.12");
+  }
 });
 
 test("packages that do not share one version publish and record nothing", async context => {

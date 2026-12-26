@@ -3,14 +3,19 @@ import { exit, stderr, stdout } from "node:process"
 import { parseArgs } from "node:util"
 import { checkPlugin, createPlugin, packPlugin } from "./features/authoring/index.ts"
 import type { Answer } from "./features/authoring/index.ts"
+import { describedKinds, describePackages, useContract } from "./features/contracts/index.ts"
+import type { Described, DescribedKind, UseAnswer } from "./features/contracts/index.ts"
 
 const usage = `extension-kit create <folder> --id <owner>/<name> [--place <package>#<export>] [--universal]
 extension-kit check [<folder>] [--json]
-extension-kit pack [<folder>] [--out <folder>] [--json]`
+extension-kit pack [<folder>] [--out <folder>] [--json]
+extension-kit describe [<package> ...] [--folder <folder>] [--kind ${describedKinds.join("|")}] [--find <text>] [--json]
+extension-kit use <owner>/<name>[@<version>] | <archive.tgz> [--folder <folder>] [--json]`
 
 const options = {
   id: { type: "string" }, place: { type: "string" }, universal: { type: "boolean" },
   out: { type: "string" }, json: { type: "boolean" },
+  folder: { type: "string" }, kind: { type: "string" }, find: { type: "string" },
 } as const
 
 const next = (folder: string, place: string | undefined): string => {
@@ -26,10 +31,27 @@ const text = (answer: Answer): string => {
   return [...lines, ...cut, answer.ok ? "ok" : "failed"].join("\n")
 }
 
+const listing = (described: readonly Described[]): string => described.map(({ example, ...entry }) => {
+  const { id, kind, package: from, export: name, ...data } = entry
+  const facts = Object.entries(data).map(([key, value]) => `  ${key}: ${JSON.stringify(value)}`)
+  return [`${kind} ${id} (${from}#${name})`, ...facts, ...example.split("\n").map((line) => `    ${line}`), ""].join("\n")
+}).join("\n")
+
+const used = ({ name, version, replaced, file, next }: UseAnswer): string => [
+  ...(name === undefined ? [] : [`${name}: ${version}`]),
+  ...(replaced === undefined ? [] : [`replaced ${replaced.from} with ${replaced.to}`]),
+  ...(file === undefined ? [] : [`wrote ${file}`]),
+  ...(next === undefined ? [] : [`Next: ${next}`]),
+].map((line) => `\n${line}`).join("")
+
+const isKind = (kind: string | undefined): kind is DescribedKind | undefined =>
+  kind === undefined || (describedKinds as readonly string[]).includes(kind)
+
 const run = async (): Promise<number> => {
   const { values, positionals } = parseArgs({ options, allowPositionals: true })
   const [command, folder = "."] = positionals
-  const { id, place, universal, out = ".", json = false } = values
+  const { id, place, universal, out = ".", json = false, kind, find } = values
+  const [, ...named] = positionals
   let answer: Answer
   let after = ""
   if (command === "create" && id !== undefined && positionals.length === 2) {
@@ -39,6 +61,14 @@ const run = async (): Promise<number> => {
     answer = await checkPlugin({ folder })
   } else if (command === "pack") {
     answer = await packPlugin({ folder, out })
+  } else if (command === "describe" && isKind(kind)) {
+    const described = await describePackages({ folder: values.folder ?? ".", packages: named, kind, find })
+    if (!json) after = `\n${listing(described.described)}`
+    answer = described
+  } else if (command === "use" && positionals.length === 2) {
+    const declared = await useContract({ folder: values.folder ?? ".", target: folder })
+    after = used(declared)
+    answer = declared
   } else {
     throw new Error(usage)
   }

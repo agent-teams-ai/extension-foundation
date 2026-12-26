@@ -58,6 +58,7 @@ const state = Type.Object({
   keep: Type.Union([Type.Literal("always"), Type.Literal("session")]),
   for: Type.Union([Type.Literal("person"), Type.Literal("object"), Type.Literal("everyone")]),
   object: optional(object), allow: list(Type.Literal("read")),
+  steps: optional(list(Type.Object({ name: text, file: text, oneWay: optional(Type.Literal(true)) }, closed))),
 })
 const setting = Type.Union([
   Type.Object({ kind: Type.Literal("secret"), name: text, title: text, sendTo: list(target), for: audience }, closed),

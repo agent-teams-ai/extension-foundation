@@ -14,18 +14,19 @@ export interface Output {
 }
 
 /** One file that runs without `node_modules`; no comments, so that no local path gets into it. */
-const logicFile = async (folder: string, file: string): Promise<Uint8Array> => {
+const logicFile = async (folder: string, file: string) => {
   const result = await build({
     entryPoints: [join(folder, file)], absWorkingDir: folder, bundle: true, write: false, format: "esm",
-    platform: "neutral", mainFields: ["module", "main"], minifyWhitespace: true, legalComments: "none", logLevel: "silent",
+    platform: "neutral", mainFields: ["module", "main"], minifyWhitespace: true, legalComments: "none", logLevel: "silent", metafile: true,
   })
   const [built] = result.outputFiles
   if (built === undefined) throw new Error(`${file} built into nothing`)
-  return built.contents
+  const runs = Object.values(result.metafile.outputs).some(({ exports }) => exports.includes("run"))
+  return { bytes: built.contents, runs }
 }
 
 const purposeOf = (path: string): Manifest["files"][number]["purpose"] => {
-  if (path.startsWith("logic/")) return "logic"
+  if (path.startsWith("logic/") || path.startsWith("steps/")) return "logic"
   return path.endsWith(".css") ? "style" : "view"
 }
 
@@ -49,9 +50,17 @@ interface Built {
   readonly problems: Problem[]
 }
 
-const buildOne = async ({ folder, manifest }: Sources, { contribution, file, view }: Source, built: Built) => {
+const buildOne = async ({ folder, manifest }: Sources, source: Source, built: Built) => {
+  if (source.kind === "step") {
+    built.files.set(`steps/${source.state}.${source.step}.js`, (await logicFile(folder, source.file)).bytes)
+    return
+  }
+  const { contribution, file, view } = source
   if (view === undefined) {
-    built.files.set(`logic/${contribution}.js`, await logicFile(folder, file))
+    const { bytes, runs } = await logicFile(folder, file)
+    built.files.set(`logic/${contribution}.js`, bytes)
+    // The Host calls `run` of this file.
+    if (!runs) built.problems.push(problem("contribution-without-run", file, `${file} exports no run function`, "export a function named run"))
     return
   }
   const made = await buildViews(file, {

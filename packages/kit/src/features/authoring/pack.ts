@@ -9,7 +9,7 @@ import { inspectPlugin } from "./check.ts"
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
 
-const opensSomething = ({ opens, state }: Manifest): boolean =>
+export const opensSomething = ({ opens, state }: Manifest): boolean =>
   Object.values(opens).some((entries: readonly unknown[]) => entries.length > 0)
   || state.some((entry) => entry.allow.includes("read"))
 

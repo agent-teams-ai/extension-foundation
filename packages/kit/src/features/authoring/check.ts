@@ -1,12 +1,13 @@
 import { realpath } from "node:fs/promises"
-import { manifestText, readManifest } from "@extension-foundation/core"
+import { isVersion, manifestText, readManifest } from "@extension-foundation/core"
 import type { Manifest, Problem } from "@extension-foundation/core"
 import { answerOf, problem } from "./answer.ts"
 import type { Answer } from "./answer.ts"
 import { logicBorder, missingContracts } from "./graph.ts"
 import { buildOutput } from "./output.ts"
 import { readProject } from "./project.ts"
-import { describeInSandbox } from "./sandbox.ts"
+import type { Source, StepFinding } from "./probe.ts"
+import { describeInSandbox, runStepsInSandbox } from "./sandbox.ts"
 import { typecheck } from "./typecheck.ts"
 import { unusedNeeds } from "./unused.ts"
 
@@ -21,23 +22,53 @@ const limitMs = 30_000
 const refused = (problems: readonly Problem[], warnings: readonly Problem[]): Checked =>
   ({ answer: answerOf(problems, warnings) })
 
+const stepFix = (code: StepFinding["code"]): string => {
+  switch (code) {
+    case "step-shape": return "export default defineStep({ up, down, examples })"
+    case "step-example": return "make down give back what up was given, or set down to \"not-possible\""
+    case "step-result": return "make the steps end in a value that the schema of the state accepts"
+    case "step-one-way": return "write down, if the old shape can hold the new data"
+  }
+}
+
+interface Judged { readonly manifest: Manifest; readonly problems: readonly Problem[]; readonly warnings: readonly Problem[] }
+
+/** Runs the examples of the steps; a step without a way back says so in the manifest. */
+const judgeSteps = async (manifest: Manifest, sources: readonly Source[], files: ReadonlyMap<string, Uint8Array>): Promise<Judged> => {
+  const states = manifest.state.flatMap(({ id, value, steps }) => steps === undefined ? [] : [{ state: id, schema: value, steps }])
+  if (states.length === 0) return { manifest, problems: [], warnings: [] }
+  const result = await runStepsInSandbox({ states, files, limitMs })
+  if ("problems" in result) return { manifest, problems: result.problems, warnings: [] }
+  const written = new Map<string, string>(sources.flatMap((source) =>
+    source.kind === "step" ? [[`steps/${source.state}.${source.step}.js`, source.file] as const] : []))
+  const found = result.findings.map(({ code, state, step, file, message }) =>
+    problem(code, written.get(file) ?? file, `state "${state}", step "${step}": ${message}`, stepFix(code)))
+  const oneWay = new Set(result.findings.filter(({ code }) => code === "step-one-way").map(({ state, step }) => `${state}/${step}`))
+  const state = manifest.state.map((entry) => entry.steps === undefined ? entry : {
+    ...entry,
+    steps: entry.steps.map((step) => oneWay.has(`${entry.id}/${step.name}`) ? { ...step, oneWay: true as const } : step),
+  })
+  return {
+    manifest: { ...manifest, state },
+    problems: found.filter(({ code }) => code !== "step-one-way"),
+    warnings: found.filter(({ code }) => code === "step-one-way"),
+  }
+}
+
 /** A file that did not build may not resolve here either; then its own problem is the answer. */
-const graphProblems = async (folder: string, unbuilt: boolean): Promise<readonly Problem[]> => {
+const graphProblems = async (folder: string, unbuilt: boolean, steps: readonly string[]): Promise<readonly Problem[]> => {
   try {
-    return [...await missingContracts(folder, ["plugin.ts"]), ...await logicBorder(folder)]
+    return [...await missingContracts(folder, ["plugin.ts"]), ...await logicBorder(folder, steps)]
   } catch (error) {
     if (!unbuilt) throw error
     return []
   }
 }
 
-// The version becomes a part of the archive names.
-const semver = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u
-
 /** Types first: nothing else means much for a plugin that does not compile. */
 const inspect = async (folder: string): Promise<Checked> => {
   const project = await readProject(folder)
-  if (!semver.test(project.version)) {
+  if (!isVersion(project.version)) {
     return refused([problem("bad-shape", "package.json", `"${project.version}" is not a version`,
       "use <major>.<minor>.<patch>")], [])
   }
@@ -50,14 +81,19 @@ const inspect = async (folder: string): Promise<Checked> => {
   if ("problems" in described) return refused(described.problems, warnings)
   const { manifest, sources } = described.probed
   const output = await buildOutput({ folder, manifest, sources })
-  const complete = output.manifest
+  const unbuilt = output.problems.length > 0
+  const steps = sources.flatMap((source) => source.kind === "step" ? [source.file] : [])
+  const graph = [...output.problems, ...await graphProblems(folder, unbuilt, steps)]
+  // A step that breaks the border may not even load, so its examples run only when nothing else is wrong.
+  const judged = graph.length > 0 ? { manifest: output.manifest, problems: [], warnings: [] }
+    : await judgeSteps(output.manifest, sources, output.files)
+  const complete = judged.manifest
   const read = readManifest(new TextEncoder().encode(manifestText(complete)))
   // A file that was not built is missing from the manifest; its own problem says why.
-  const unreadable = read.ok || output.problems.length > 0 ? [] : read.problems
-  const unbuilt = output.problems.length > 0
-  const problems = [...output.problems, ...unreadable, ...await graphProblems(folder, unbuilt)]
+  const unreadable = read.ok || unbuilt ? [] : read.problems
+  const problems = [...graph, ...judged.problems, ...unreadable]
   const unused = unbuilt ? [] : await unusedNeeds({ folder, manifest: complete, sources, contracts: project.contracts })
-  const noted = [...warnings, ...unused]
+  const noted = [...warnings, ...judged.warnings, ...unused]
   if (problems.length > 0) return refused(problems, noted)
   return { answer: answerOf([], noted), built: { manifest: complete, files: output.files } }
 }
