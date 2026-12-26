@@ -150,6 +150,7 @@ test("a write in flight keeps a plugin from a clean stop, and its nested port ca
           Effect.as(null),
           Effect.onInterrupt(() => Effect.sync(() => log.push("nested interrupted"))),
         ),
+      readForeign: ports.readForeign,
       states: {
         ...ports.states,
         write: () =>

@@ -4,7 +4,7 @@ import { required } from "@get-modular/core"
 import { effectFor, implement } from "@get-modular/effect"
 import { Context, Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
-import type { AccessRequest } from "../../../src/features/access/contracts/access.ts"
+import type { AccessFacts, AccessRequest, Decision } from "../../../src/features/access/contracts/access.ts"
 import type { CapabilityInfo } from "../../../src/features/access/contracts/capabilities.ts"
 import {
   AccessContract,
@@ -37,7 +37,8 @@ export interface World {
   readonly stopped: Set<string>
   readonly capabilities: CapabilityInfo[]
   readonly events: { readonly id: string; readonly data: JsonSchema }[]
-  decide: (request: AccessRequest) => "allowed" | "denied"
+  decide: (request: AccessRequest) => "allowed" | "denied" | "after-grant"
+  readonly refreshed: { readonly area: string; readonly facts: AccessFacts }[]
 }
 
 export const world = (): World => ({
@@ -48,7 +49,13 @@ export const world = (): World => ({
   capabilities: [],
   events: [],
   decide: () => "allowed",
+  refreshed: [],
 })
+
+const decisionOf = (answer: ReturnType<World["decide"]>): Decision =>
+  answer === "allowed"
+    ? { allowed: true, limits: [], objects: "every" }
+    : { allowed: false, retry: answer === "after-grant" ? "after-grant" : "never", reason: "fake" }
 
 const fakeRunning = (state: World): Running => ({
   start: () => Effect.void,
@@ -101,7 +108,10 @@ export const prepareActions = (state: World) => {
     }),
     () => {
       const value = {
-        decide: (request: AccessRequest) => Effect.sync(() => state.decide(request)),
+        decide: (request: AccessRequest) => Effect.sync(() => decisionOf(state.decide(request))),
+        visible: (_request: AccessRequest, rows: readonly unknown[]) => Effect.succeed(rows.map(() => true)),
+        refresh: (area: string, facts: AccessFacts) => Effect.sync(() => void state.refreshed.push({ area, facts })),
+        setFlows: () => Effect.void,
         list: () => state.capabilities,
         run: () => Promise.reject(new Error("not used")),
       }

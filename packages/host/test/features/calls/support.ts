@@ -4,7 +4,7 @@ import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect } from "effect"
 import { TestClock } from "effect/testing"
-import type { AccessRequest } from "../../../src/features/access/index.ts"
+import type { Access, AccessRequest, CapabilityOrigin, Decision } from "../../../src/features/access/index.ts"
 import type { Actions } from "../../../src/features/actions/index.ts"
 import {
   AccessContract,
@@ -25,7 +25,9 @@ const output: JsonSchema = { type: "integer" }
 export interface Script {
   readonly long?: boolean
   readonly output?: JsonSchema
-  readonly decide?: (request: AccessRequest) => Effect.Effect<"allowed" | "denied">
+  readonly decide?: (request: AccessRequest) => Effect.Effect<"allowed" | "denied" | "after-grant">
+  /** The limits of an allowing decision. */
+  readonly limits?: readonly Json[]
   readonly run?: (request: AccessRequest) => Effect.Effect<Json, CallFailed>
   readonly answer?: (input: Json, signal: AbortSignal) => Promise<Json>
 }
@@ -36,6 +38,7 @@ export const neighbours = (script: Script = {}) => {
     decided: [] as AccessRequest[],
     ran: [] as AccessRequest[],
     answered: [] as Json[],
+    origins: [] as CapabilityOrigin[],
   }
   const actions: Actions = {
     refresh: () => Effect.die("unused"),
@@ -50,16 +53,24 @@ export const neighbours = (script: Script = {}) => {
       return script.run?.(request) ?? Effect.succeed(1)
     },
   }
-  const access = {
-    decide: (request: AccessRequest) => {
+  const decisionOf = (answer: "allowed" | "denied" | "after-grant"): Decision =>
+    answer === "allowed"
+      ? { allowed: true, limits: script.limits ?? [], objects: "every" }
+      : { allowed: false, retry: answer === "after-grant" ? "after-grant" : "never", reason: "fake" }
+  const access: Access = {
+    decide: (request) => {
       seen.decided.push(request)
-      return script.decide?.(request) ?? Effect.succeed("allowed" as const)
+      return Effect.map(script.decide?.(request) ?? Effect.succeed("allowed" as const), decisionOf)
     },
+    visible: (_request, rows) => Effect.succeed(rows.map(() => true)),
+    refresh: () => Effect.void,
+    setFlows: () => Effect.void,
   }
   const capabilities = {
     list: () => [{ id: capability, effect: "read" as const, input, output, contract: "c1" }],
-    run: (_id: string, value: Json, origin: { readonly signal: AbortSignal }) => {
+    run: (_id: string, value: Json, origin: CapabilityOrigin) => {
       seen.answered.push(value)
+      seen.origins.push(origin)
       return script.answer?.(value, origin.signal) ?? Promise.resolve(1)
     },
   }

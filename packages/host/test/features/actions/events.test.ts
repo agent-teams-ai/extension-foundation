@@ -169,7 +169,7 @@ test("a failing, a denied and a stopped listener do not reach the others", async
   const state = eventsWorld("acme/app/ping")
   state.handlers.set("x/a/on0", () => fail())
   state.handlers.set("x/b/on0", () => Effect.void)
-  state.decide = ({ target }) => (target === "x/c/on0" ? "denied" : "allowed")
+  state.decide = ({ caller }) => (caller?.contribution === "x/c/on0" ? "denied" : "allowed")
   state.stopped.add("x/d")
   const installed = ["a", "b", "c", "d"].map((name) => listener(name, "acme/app/ping"))
   await withActions(state, (actions) =>

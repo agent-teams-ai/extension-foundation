@@ -179,7 +179,7 @@ test("a nested call keeps the cause one level deeper and names the caller", asyn
   })
   assert.deepEqual(await instance.invoke(id, {}, why, signal()), [1])
   assert.deepEqual(seen, [
-    { caller: { area: "w1", plugin: "acme/projects" }, target: "bob/history/list", input: { of: 1 }, cause: { ...why, depth: 3 } },
+    { caller: { plugin: "acme/projects", version: "1.0.0", contribution: id }, target: "bob/history/list", input: { of: 1 }, cause: { ...why, depth: 3 } },
   ])
 })
 
@@ -540,4 +540,30 @@ test("an update waiting on its read writes nothing once the signal has fired", a
   gate.release()
   await call
   assert.equal(memory.writes(), 0)
+})
+
+test("a state of another plugin is read through `readForeign`, as the contribution; its refusal is a CallError", async () => {
+  const asked: unknown[] = []
+  const answers = [Effect.succeed("theirs"), Effect.fail(new CallFailed({ code: "denied", retry: "after-grant" }))]
+  const instance = await instanceOf({
+    contributes: [contribution({ uses: [{ id: foreign.id }] })],
+    ports: {
+      readForeign: (caller, state, itemKey, cause) => {
+        asked.push({ caller, state, itemKey, cause })
+        return answers.shift() ?? Effect.die(new Error("unexpected read"))
+      },
+    },
+    run: async (_input: Json, ctx: Ctx) => {
+      const read = await ctx.state(foreign, "k").read()
+      const error = await ctx.state(foreign).read().then(() => undefined, (failure: unknown) => failure)
+      assert.ok(error instanceof CallError)
+      return [read, error.code, error.retry]
+    },
+  })
+  assert.deepEqual(await instance.invoke(id, {}, why, signal()), ["theirs", "denied", "after-grant"])
+  const caller = { plugin: "acme/projects", version: "1.0.0", contribution: id }
+  assert.deepEqual(asked, [
+    { caller, state: foreign.id, itemKey: "k", cause: why },
+    { caller, state: foreign.id, itemKey: undefined, cause: why },
+  ])
 })
