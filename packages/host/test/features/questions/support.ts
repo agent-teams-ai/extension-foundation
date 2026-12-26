@@ -3,42 +3,62 @@ import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect } from "effect"
-import { GrantsContract } from "../../../src/features/grants/composition/grants.contracts.ts"
-import { grantsGroup } from "../../../src/features/grants/composition/grants.group.ts"
-import type { GrantsPorts } from "../../../src/features/grants/composition/grants.module.ts"
-import type { Grants } from "../../../src/features/grants/contracts/grants.ts"
-import { HistoryContract } from "../../../src/features/history/composition/history.contracts.ts"
-import type { History } from "../../../src/features/history/contracts/history.ts"
-import { PluginStorageContract } from "../../../src/features/installations/composition/installations.contracts.ts"
-import { StorageFailed } from "../../../src/features/installations/contracts/errors.ts"
-import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
-import { QuestionsContract } from "../../../src/features/questions/composition/questions.contracts.ts"
+import type { Grant, Grants } from "../../../src/features/grants/index.ts"
+import type { History } from "../../../src/features/history/index.ts"
+import { StorageFailed } from "../../../src/features/installations/index.ts"
+import type { PluginKey, PluginStorage } from "../../../src/features/installations/index.ts"
+import {
+  GrantsContract,
+  HistoryContract,
+  PluginStorageContract,
+  QuestionsContract,
+  RightsContract,
+} from "../../../src/features/questions/composition/questions.contracts.ts"
+import type { QuestionsPorts } from "../../../src/features/questions/composition/questions.contracts.ts"
 import { questionsGroup } from "../../../src/features/questions/composition/questions.group.ts"
-import type { QuestionsPorts } from "../../../src/features/questions/composition/questions.module.ts"
-import type { Question, Questions } from "../../../src/features/questions/contracts/questions.ts"
-import { RightsContract } from "../../../src/features/rights/composition/rights.contracts.ts"
-import type { Rights } from "../../../src/features/rights/contracts/rights.ts"
+import type { Question, Questions } from "../../../src/features/questions/index.ts"
+import type { Rights } from "../../../src/features/rights/index.ts"
 
-type Ports = QuestionsPorts & GrantsPorts
+type Ports = QuestionsPorts
 
 export interface Neighbours {
   readonly storage: PluginStorage
   readonly rights: Rights
   readonly history: History
+  readonly grants: Grants
 }
 
-const declaration = (name: string, contract: typeof PluginStorageContract | typeof RightsContract | typeof HistoryContract) =>
-  declareModule({
-    moduleId: `extension-foundation/host/${name}`,
-    implementationId: `extension-foundation/host/${name}/memory`,
-    owner: { authority: "extension-foundation", path: ["host"] },
-    provides: [contract.provide()],
-    slots: [],
-  })
+export const storageDeclaration = declareModule({
+  moduleId: "extension-foundation/host/storage",
+  implementationId: "extension-foundation/host/storage/memory",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [PluginStorageContract.provide()],
+  slots: [],
+})
 
-export const storageDeclaration = declaration("storage", PluginStorageContract)
-export const rightsDeclaration = declaration("rights", RightsContract)
-export const historyDeclaration = declaration("history", HistoryContract)
+export const rightsDeclaration = declareModule({
+  moduleId: "extension-foundation/host/rights",
+  implementationId: "extension-foundation/host/rights/memory",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [RightsContract.provide()],
+  slots: [],
+})
+
+export const grantsDeclaration = declareModule({
+  moduleId: "extension-foundation/host/grants",
+  implementationId: "extension-foundation/host/grants/memory",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [GrantsContract.provide()],
+  slots: [],
+})
+
+export const historyDeclaration = declareModule({
+  moduleId: "extension-foundation/host/history",
+  implementationId: "extension-foundation/host/history/memory",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [HistoryContract.provide()],
+  slots: [],
+})
 
 const rootDeclaration = declareModule({
   moduleId: "extension-foundation/host/test-root",
@@ -58,10 +78,13 @@ export const prepareFeature = (neighbours: Effect.Effect<Neighbours, Error>) => 
   const history = implement<Ports>()(historyDeclaration, () =>
     Effect.map(neighbours, ({ history: value }) => ({ instance: value, capabilities: { [HistoryContract.id]: value } })),
   )
+  const grants = implement<Ports>()(grantsDeclaration, () =>
+    Effect.map(neighbours, ({ grants: value }) => ({ instance: value, capabilities: { [GrantsContract.id]: value } })),
+  )
   const root = implement<Ports>()(rootDeclaration, (dependencies) => Effect.succeed({ instance: dependencies, capabilities: {} }))
   return effectFor<Ports>().prepare({
     profileId: "extension-foundation/host/questions/test",
-    modules: [storage, rights, history, group("extension-foundation/host/test", [grantsGroup, questionsGroup, root])],
+    modules: [storage, rights, history, grants, group("extension-foundation/host/test", [questionsGroup, root])],
     roots: { feature: root },
   })
 }
@@ -82,6 +105,57 @@ export const withQuestions = async <A, E>(
   return Effect.runPromise(
     Effect.provide(Effect.flatMap(Roots, ({ feature }) => program(feature)), result.prepared.layer(Roots)),
   )
+}
+
+/** Records in memory, as JSON text, with the revision rule of the storage contract. */
+export const memoryStorage = (): PluginStorage => {
+  const kept = new Map<string, { readonly revision: number; readonly text: string }>()
+  const at = (kind: string, key: string) => `${kind} ${key}`
+  const stored = (kind: string, key: string) => {
+    const found = kept.get(at(kind, key))
+    return found === undefined ? undefined : { key, revision: found.revision, value: JSON.parse(found.text) }
+  }
+  return {
+    read: async (kind, key) => stored(kind, key),
+    list: async (kind, { from, to }) =>
+      [...kept.keys()]
+        .filter((name) => name.startsWith(`${kind} `))
+        .map((name) => name.slice(kind.length + 1))
+        .filter((key) => key >= from && key < to)
+        .toSorted()
+        .flatMap((key) => stored(kind, key) ?? []),
+    save: async ({ kind, key, value, expected }) => {
+      const current = kept.get(at(kind, key))
+      if ((current?.revision ?? "absent") !== expected) {
+        return { saved: false }
+      }
+      const revision = (current?.revision ?? 0) + 1
+      kept.set(at(kind, key), { revision, text: JSON.stringify(value) })
+      return { saved: true, revision }
+    },
+    remove: async (kind, key, expected) => kept.get(at(kind, key))?.revision === expected && kept.delete(at(kind, key)),
+  }
+}
+
+/** Grants kept in memory: a known id changes nothing, as the contract says. */
+const memoryGrants = (spend: () => void): Grants => {
+  const held = new Map<string, readonly Grant[]>()
+  const of = ({ area, plugin }: PluginKey) => held.get(`${area} ${plugin}`) ?? []
+  return {
+    of: (at) => Effect.sync(() => ({ revision: of(at).length, grants: of(at), trusted: [] })),
+    add: (at, added) =>
+      Effect.try({ try: spend, catch: (cause) => new StorageFailed({ cause }) }).pipe(
+        Effect.andThen(Effect.sync(() => {
+          const known = new Set(of(at).map(({ id }) => id))
+          held.set(`${at.area} ${at.plugin}`, [...of(at), ...added.filter(({ id }) => !known.has(id))])
+        })),
+      ),
+    use: () => Effect.die(new Error("unexpected use")),
+    revoke: () => Effect.die(new Error("unexpected revoke")),
+    trust: () => Effect.die(new Error("unexpected trust")),
+    removeAll: () => Effect.die(new Error("unexpected removeAll")),
+    moveObject: () => Effect.die(new Error("unexpected moveObject")),
+  }
 }
 
 /** Fails every write of the storage after the first `writes` ones, and then each history line, until `heal`. */
@@ -119,6 +193,7 @@ export const faults = (storage: PluginStorage) => {
   return {
     storage: failing,
     history,
+    grants: memoryGrants(spend),
     lines,
     failAfter: (writes: number) => {
       left = writes

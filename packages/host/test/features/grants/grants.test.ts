@@ -1,13 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect } from "effect"
-import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
-import { grant, key, withGrants } from "./support.ts"
+import { grant, key, memoryStorage, withGrants } from "./support.ts"
 
 const ids = (result: { readonly grants: readonly { readonly id: string }[] }) => result.grants.map(({ id }) => id).toSorted()
 
 test("use: the first root and the same root again, not two roots", async () => {
-  await withGrants(createMemoryStorage(), (grants) =>
+  await withGrants(memoryStorage(), (grants) =>
     Effect.gen(function* () {
       yield* grants.add(key, [grant("a", { lasts: "once", input: "d1" })])
       assert.equal(yield* grants.use(key, "a", "root-1"), true)
@@ -15,7 +14,7 @@ test("use: the first root and the same root again, not two roots", async () => {
       assert.equal(yield* grants.use(key, "unknown", "root-1"), false)
     }),
   )
-  await withGrants(createMemoryStorage(), (grants) =>
+  await withGrants(memoryStorage(), (grants) =>
     Effect.gen(function* () {
       yield* grants.add(key, [grant("a", { lasts: "once", input: "d1" })])
       const answers = yield* Effect.all([grants.use(key, "a", "root-1"), grants.use(key, "a", "root-2")], { concurrency: 2 })
@@ -25,7 +24,7 @@ test("use: the first root and the same root again, not two roots", async () => {
 })
 
 test("use removes a used grant of another root and refuses a lasting grant", async () => {
-  await withGrants(createMemoryStorage(), (grants) =>
+  await withGrants(memoryStorage(), (grants) =>
     Effect.gen(function* () {
       yield* grants.add(key, [grant("a", { lasts: "once", input: "d1" }), grant("b")])
       assert.equal(yield* grants.use(key, "b", "root-1"), false)
@@ -37,7 +36,7 @@ test("use removes a used grant of another root and refuses a lasting grant", asy
 })
 
 test("a session grant does not survive the module, a stored one does", async () => {
-  const storage = createMemoryStorage()
+  const storage = memoryStorage()
   await withGrants(storage, (grants) =>
     Effect.gen(function* () {
       yield* grants.add(key, [grant("s", { lasts: "session" }), grant("k", { object: "every" })])
@@ -50,7 +49,7 @@ test("a session grant does not survive the module, a stored one does", async () 
 })
 
 test("the same id changes nothing, a new answer replaces the old, the limit is 2000", async () => {
-  await withGrants(createMemoryStorage(), (grants) =>
+  await withGrants(memoryStorage(), (grants) =>
     Effect.gen(function* () {
       yield* grants.add(key, [grant("a", { answer: "no" })])
       yield* grants.add(key, [grant("a")])
@@ -66,7 +65,7 @@ test("the same id changes nothing, a new answer replaces the old, the limit is 2
 })
 
 test("revoke, trust and removeAll", async () => {
-  await withGrants(createMemoryStorage(), (grants) =>
+  await withGrants(memoryStorage(), (grants) =>
     Effect.gen(function* () {
       yield* grants.add(key, [grant("a"), grant("s", { lasts: "session", target: "app/other" })])
       yield* grants.trust(key, "person:alice", true)
@@ -86,7 +85,7 @@ test("moveObject renames or removes, in every plugin of the area, and repeating 
   const other = { area: "team", plugin: "acme/other" }
   const from = { type: "app/project", id: ["x"] }
   const to = { type: "app/project", id: ["y"] }
-  await withGrants(createMemoryStorage(), (grants) =>
+  await withGrants(memoryStorage(), (grants) =>
     Effect.gen(function* () {
       yield* grants.add(key, [grant("a", { answer: "no" }), grant("e", { object: "every" })])
       yield* grants.add(other, [grant("s", { lasts: "session" })])
@@ -105,7 +104,7 @@ test("moveObject renames or removes, in every plugin of the area, and repeating 
 })
 
 test("a corrupt record fails and is never read as no grants", async () => {
-  const storage = createMemoryStorage()
+  const storage = memoryStorage()
   await storage.save({ kind: "grants", key: "team/acme%2Fnotes/", value: { grants: "?" }, expected: "absent" })
   await withGrants(storage, (grants) =>
     Effect.gen(function* () {

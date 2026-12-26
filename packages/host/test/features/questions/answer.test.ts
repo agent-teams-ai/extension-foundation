@@ -1,11 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect } from "effect"
-import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
 import type { Answer } from "../../../src/features/questions/contracts/questions.ts"
-import { alice, asked, faults, key, open, project, rights, withQuestions } from "./support.ts"
+import { alice, asked, faults, key, memoryStorage, open, project, rights, withQuestions } from "./support.ts"
 
-const world = () => ({ ...faults(createMemoryStorage()), rights })
+const world = () => ({ ...faults(memoryStorage()), rights })
 const boss = { kind: "person" as const, id: "boss" }
 
 test("two answers for one revision: one succeeds, the other is gone, one grant", async () => {

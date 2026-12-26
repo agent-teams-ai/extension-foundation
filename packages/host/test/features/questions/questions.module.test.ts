@@ -1,11 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Deferred, Effect, Fiber } from "effect"
-import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
-import { faults, prepareFeature, rights, Roots } from "./support.ts"
+import { faults, memoryStorage, prepareFeature, rights, Roots } from "./support.ts"
 
 test("the questions module composes over its neighbours", async () => {
-  const result = await prepareFeature(Effect.succeed({ ...faults(createMemoryStorage()), rights }))
+  const result = await prepareFeature(Effect.succeed({ ...faults(memoryStorage()), rights }))
   assert.equal(result.status, "prepared")
 })
 

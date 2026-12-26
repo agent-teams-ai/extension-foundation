@@ -1,11 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect } from "effect"
-import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
-import { alice, asked, faults, open, project, rights, withQuestions } from "./support.ts"
+import { alice, asked, faults, memoryStorage, open, project, rights, withQuestions } from "./support.ts"
 
 const world = () => {
-  const memory = createMemoryStorage()
+  const memory = memoryStorage()
   return { memory, ...faults(memory), rights }
 }
 
