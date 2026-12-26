@@ -67,7 +67,8 @@
         "network",
         "capabilities",
         "packages",
-        "commands"
+        "commands",
+        "connections"
       ]
     },
     "extension.kit": {

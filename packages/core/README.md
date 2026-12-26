@@ -16,6 +16,40 @@ break the API and ships a migration guide in `CHANGELOG.md`; the
 updates and the verified compatible set. A stable public extension SPI is a
 separate stage.
 
+## Migrating view places and menu actions
+
+The next minor version makes `menuAction` an action-only kind. Supply `run`
+with an operation instead of `view`; `input` maps the place fields to the
+operation fields. Each supplied field must fit the operation. Required fields
+not supplied by the place remain available for the person's form. An action
+cannot be passed to `defineItem`. Rebuild generated contract packages after
+this change; their menu points now have the `ActionPlace` type.
+
+A place that displays content keeps a view kind. The chain fixture's
+`bob/history/entry-panels` displays a mounted risk panel and therefore changes
+from `menuAction` to `panel`. Its ID, input, contribution and view stay the
+same. Rebuild generated contract packages and manifests. In this chain the
+independent history manifest changes only that kind; rules has no capability
+need for the place, so its manifest remains unchanged. Previous immutable
+archives keep their original bytes. Page, settings section,
+widget and panel kinds are now named exports.
+
+`defineReadableState` also requires `initial`, typed by the declared value
+schema. Kit copies that one public author default from the verified manifest
+into the generated contract. The descriptor copies and deeply freezes it.
+This is definition metadata, never a stored value or personal information;
+a foreign state's first read uses it until an authorized value arrives.
+
+`core/run` supplies `createViewContext` for cooperative pages. Read-only state
+handles stay stable for equal state IDs and canonical keys. Closing a view
+cancels its calls and detaches its watches while preserving the last read.
+The Host still rechecks the current source and rights at use. The required
+`from.reference` in prepared text is ephemeral, tied to one authenticated
+connection and attachment. Descriptive plugin, version and contribution fields
+must match that binding. Never retain this reference in manifests, settings,
+durable data or diagnostic logs. Reconnect obtains a fresh source; it queries
+an accepted operation's status rather than replaying a lost mutation.
+
 ## When to use it
 
 Use the core after your Host has obtained bounded inert contribution metadata

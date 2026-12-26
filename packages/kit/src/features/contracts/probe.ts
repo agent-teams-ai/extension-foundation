@@ -76,7 +76,7 @@ const capabilityOf = (described: DescribedCapability, path: Path): Found => {
 }
 
 const fieldsOf: ReadonlyMap<string, readonly string[]> =
-  new Map([["tab", ["title", "icon"]], ["menu-action", ["title"]], ["spot", ["at"]]])
+  new Map([["tab", ["title", "icon"]], ["menu-action", ["title", "icon"]], ["page", ["title", "icon", "path"]], ["settings-section", ["title"]], ["widget", ["title"]], ["panel", ["title", "icon"]], ["spot", ["at"]]])
 
 const placed = ({ kind, input }: { readonly kind: string; readonly input: JsonSchema }) =>
   ({ input, placeKind: kind, fields: fieldsOf.get(kind) ?? [] })

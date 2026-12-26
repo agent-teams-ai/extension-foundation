@@ -1,9 +1,10 @@
 import type { Static, TSchema } from "typebox";
-import type { Need, Needs } from "./capabilities.ts";
+import type { AnyOp, Need, Needs } from "./capabilities.ts";
 import type { PageElement, Ctx } from "./context.ts";
 import { contribution } from "./contributions.ts";
 import type { Options } from "./contributions.ts";
-import { described, frozenCopy, idOf, usesOf } from "./descriptors.ts";
+import { described, frozenCopy, idOf, toUse, usesOf } from "./descriptors.ts";
+import type { In } from "./operations.ts";
 import type { Load, DescribedContribution, DescribedView } from "./descriptors.ts";
 const shortName = (id: string): string => id.slice(id.lastIndexOf("/") + 1)
 const link = (target: string) => (input: unknown): Link => Object.freeze({ target, input })
@@ -22,32 +23,57 @@ export type Views<C> = ViewEntry<C> | readonly [ViewEntry<C>, ...ViewEntry<C>[]]
 export interface Link { readonly target: string; readonly input: unknown }
 export type Uses<N extends Need> = { uses?: Needs<N> }
 export type ItemAllow = "change" | "replace"
-export interface Place<I, F> { readonly input?: I; readonly fields?: F
+export interface Place<I, F> { readonly action?: never; readonly input?: I; readonly fields?: F
   link(input: I): Link
   add<C, N extends Need = never, const M extends InputMap<I> | undefined = undefined>(id: string | { readonly itemOf: I }, o: F & Uses<N> & { view: Views<C>; input?: M } & Fits<Mapped<I, M>, N, C>): DescribedContribution }
 export type Item<I, F, A extends ItemAllow> = { readonly itemOf: I; link(input: I): Link } & ("change" extends A ? { change(id: string, fields: Partial<F>): DescribedContribution } : {}) & ("replace" extends A ? { replace<C, N extends Need = never>(id: string, o: Uses<N> & { view: Views<C> } & Fits<I, N, C>): DescribedContribution } : {})
 const placeOf = (item: unknown): unknown => (typeof item === "object" && item !== null && "on" in item ? item.on : undefined)
 export interface Kind<F> { readonly kind?: F; readonly name: string }
 export const tab: Kind<{ title: string; icon?: string }> = Object.freeze({ name: "tab" })
-export const menuAction: Kind<{ title: string }> = Object.freeze({ name: "menu-action" })
+export interface ActionKind<F> extends Kind<F> { readonly action: true }
+export type IncompatibleInput<I, O extends AnyOp> = I extends unknown ? { [K in keyof I]: K extends keyof In<O> ? I[K] extends In<O>[K] ? never : K : K }[keyof I] : never
+export type FitsInput<I, O extends AnyOp> = [IncompatibleInput<I, O>] extends [never] ? unknown : { "the action input has a field absent from or incompatible with the operation": never }
+export interface ActionPlace<I, F> {
+  readonly action: true; readonly input?: I; readonly fields?: F
+  readonly link: (input: I) => Link
+  readonly add: <O extends AnyOp, const M extends InputMap<I> | undefined = undefined>(id: string, options: F & { run: O; input?: M; view?: never; uses?: never } & FitsInput<Mapped<I, M>, O>) => DescribedContribution
+}
+export const menuAction: ActionKind<{ title: string; icon?: string }> = Object.freeze({ name: "menu-action", action: true })
+export const page: Kind<{ title: string; icon?: string; path?: string }> = Object.freeze({ name: "page" })
+export const settingsSection: Kind<{ title: string }> = Object.freeze({ name: "settings-section" })
+export const widget: Kind<{ title: string }> = Object.freeze({ name: "widget" })
+export const panel: Kind<{ title: string; icon?: string }> = Object.freeze({ name: "panel" })
 export type At = "before" | "after" | "around" | "instead"
 /** A point next to an element of the application, which lists the ways a plugin may stand there. */
 export interface SpotKind extends Kind<{ at: At }> { readonly spot: true }
 export const spot: SpotKind = Object.freeze({ name: "spot", spot: true })
 export type PointId = `${string}/${string}/${string}`
 export interface PointOptions { readonly renamedFrom?: readonly PointId[] }
+export function definePoint<F, I extends TSchema>(id: PointId, o: PointOptions & { kind: ActionKind<F>; input: I; at?: never }): ActionPlace<Static<I>, F>
 export function definePoint<I extends TSchema, const A extends At>(id: PointId, o: PointOptions & { kind: SpotKind; input: I; at: readonly A[] }): Place<Static<I>, { at: A }>
-export function definePoint<F, I extends TSchema>(id: PointId, o: PointOptions & { kind: Kind<F> & { readonly spot?: never }; input: I; at?: never }): Place<Static<I>, F>
+export function definePoint<F, I extends TSchema>(id: PointId, o: PointOptions & { kind: Kind<F> & { readonly spot?: never; readonly action?: never }; input: I; at?: never }): Place<Static<I>, F>
 export function definePoint(id: PointId, { kind, input, at, renamedFrom }: PointOptions & { kind: Kind<unknown>; input: TSchema; at?: readonly At[] }): unknown {
   if (at !== undefined && (at.length === 0 || new Set(at).size !== at.length)) {
     throw new TypeError(`point "${id}": at lists at least one way, each once`)
   }
   const source: object = {
     kind: "place", id, place: kind.name, input, link: link(id),
+    ...("action" in kind && kind.action === true ? { action: true } : {}),
     ...(at === undefined ? {} : { at: frozenCopy(at) }),
     ...(renamedFrom === undefined ? {} : { renamedFrom: frozenCopy(renamedFrom) }),
     add: (item: unknown, options: Options) => {
       const { uses, view, input: mapping, ...fields } = options
+      if (kind.name === "page" && fields.path !== undefined && (typeof fields.path !== "string" || !/^[a-z0-9-]{1,64}$/u.test(fields.path))) {
+        throw new TypeError("page path expects 1-64 lower-case letters, digits or hyphens")
+      }
+      if ("action" in kind && kind.action === true) {
+        if (typeof item !== "string" || view !== undefined || uses !== undefined) {
+          throw new TypeError("an action has a run operation and no view or uses")
+        }
+        const { run, ...metadata } = fields
+        const use = toUse(run)
+        return contribution({ action: "add", target: id, name: item, fields: { ...metadata, run: use.use.id }, uses: [use], refs: [source], input: mapping })
+      }
       if (typeof item !== "string" && placeOf(item) !== id) {
         throw new TypeError(`item "${idOf(item)}" belongs to another place than "${id}"`)
       }

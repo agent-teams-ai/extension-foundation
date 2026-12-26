@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import {
   checkHostConsumerProfile,
   checkHostModules,
+  checkHostBoundarySources,
   readHostProfileInput,
   validateHostConsumerProfile,
   validateHostFeatureInventory,
@@ -147,4 +148,24 @@ test("new declarations inside an existing feature and new roots require classifi
   assert.throws(() => validateHostCompositionInventory([
     ...files, "packages/host/src/composition/hidden.root.ts",
   ]), /root classification/u);
+});
+
+test("actual source mutants cannot turn S8 contracts into runtime code", async () => {
+  const sources = {
+    "packages/host/src/features/connections/contracts/messages.ts": "export type Message = string;\n",
+    "packages/host/src/client/contracts.ts": "export type Client = string;\n",
+  };
+  await fixture(sources, async directory => {
+    await checkHostBoundarySources(directory);
+    const hidden = "packages/host/src/features/connections/contracts/hidden.ts";
+    await writeFile(join(directory, hidden), "export const hidden = () => 1;\n");
+    await assert.rejects(checkHostBoundarySources(directory), /connections contracts-only scope has an unknown source/u);
+    await rm(join(directory, hidden));
+    await writeFile(join(directory, "packages/host/src/client/contracts.ts"), "export const hidden = () => 1;\n");
+    await assert.rejects(checkHostBoundarySources(directory), /client type-only source exports a runtime value/u);
+    await writeFile(join(directory, "packages/host/src/client/contracts.ts"), 'export * from "@get-modular/resources";\n');
+    await assert.rejects(checkHostBoundarySources(directory), /client type-only export facts are unavailable/u);
+    await rm(join(directory, "packages/host/src/client/contracts.ts"));
+    await assert.rejects(checkHostBoundarySources(directory), /client is missing a classified source/u);
+  });
 });

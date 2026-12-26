@@ -56,8 +56,11 @@ const run = (name: string): string => `run: () => import("./${name}.ts")`
 
 type Lines = (entry: Found, ref: string) => readonly string[]
 
-const place: Lines = ({ fields = [], allow = [] }, ref) => {
-  const given = fields.filter((field) => field !== "icon").map((field) => fieldValue(field, allow))
+const place: Lines = ({ fields = [], allow = [], placeKind }, ref) => {
+  if (placeKind === "menu-action") {
+    return [`export const addAction = (run: Parameters<typeof ${ref}.add>[1]["run"]) => ${ref}.add("my-item", { title: "My title", run, input: {} })`]
+  }
+  const given = fields.filter((field) => field !== "icon" && field !== "path").map((field) => fieldValue(field, allow))
   return [`${ref}.add("my-item", { ${[...given, view].join(", ")} })`]
 }
 

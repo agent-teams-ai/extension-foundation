@@ -112,8 +112,8 @@ test("a link is plain data", () => {
 })
 
 test("readable state is described without write rules", () => {
-  const state = defineReadableState("a/b/theirs", { value: Type.String() })
-  assert.deepEqual(Object.keys(state).toSorted(), ["id", "kind", "st", "value"])
+  const state = defineReadableState("a/b/theirs", { value: Type.String(), initial: "" })
+  assert.deepEqual(Object.keys(state).toSorted(), ["id", "initial", "kind", "st", "value"])
   assert.equal(Reflect.get(defineState("a/b/s", { value: Type.String(), initial: "" }), "own"), true)
 })
 
@@ -140,4 +140,13 @@ test("descriptions do not follow later changes of the values they were made from
 
 test("a default or an initial value that is not plain data is refused", () => {
   assert.throws(() => defineState("a/b/date", { value: Type.Unsafe<Date>({}), initial: new Date(0) }), TypeError)
+})
+
+test("a readable state's author default is copied and deeply frozen", () => {
+  const initial = { items: ["ready"] }
+  const state = defineReadableState("a/b/public", { value: Type.Object({ items: Type.Array(Type.String()) }), initial })
+  initial.items.push("later")
+  assert.deepEqual(state.initial, { items: ["ready"] })
+  assert.ok(Object.isFrozen(state.initial) && Object.isFrozen(state.initial.items))
+  assert.throws(() => Reflect.apply(defineReadableState, undefined, ["a/b/missing", { value: Type.String() }]), TypeError)
 })

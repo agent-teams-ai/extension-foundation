@@ -125,7 +125,7 @@ async function consumer(directory: string, archive: string, fixture: string, own
     "features/contributions/match-point-contributions",
     ...["index", "capabilities", "context", "contributions", "descriptors", "events", "http", "operations", "places", "plugin",
       "settings", "state"].map(name => `features/contract/${name}`),
-    "run", "features/errors/index", ...["index", "context", "run-logic", "signal"].map(name => `features/run/${name}`),
+    "run", "features/errors/index", ...["index", "context", "may-call", "run-logic", "signal", "view-context"].map(name => `features/run/${name}`),
     ...["index", "canonical-json", "compare-schemas", "export-name", "ids", "limit-covers", "limits", "read-manifest", "schema", "schema-words", "types"].map(name => `features/manifest/${name}`),
     ...["index", "definitions", "describe-capability", "describe-plugin", "problems", "requires", "schemas"].map(name => `features/describe/${name}`),
     "ui", "ui-react",

@@ -40,8 +40,12 @@ const kindOf = ({ id, kind, at }: Placed): { readonly kind: string; readonly fie
     return { kind: "$core.tab", fields: "{ title: string; icon?: string }" }
   }
   if (kind === "menu-action") {
-    return { kind: "$core.menuAction", fields: "{ title: string }" }
+    return { kind: "$core.menuAction", fields: "{ title: string; icon?: string }" }
   }
+  if (kind === "page") return { kind: "$core.page", fields: "{ title: string; icon?: string; path?: string }" }
+  if (kind === "settings-section") return { kind: "$core.settingsSection", fields: "{ title: string }" }
+  if (kind === "widget") return { kind: "$core.widget", fields: "{ title: string }" }
+  if (kind === "panel") return { kind: "$core.panel", fields: "{ title: string; icon?: string }" }
   if (kind === "spot") {
     if (at === undefined) {
       throw new Error(`the spot "${id}" lists no "at"`)
@@ -59,7 +63,7 @@ const pointOf = (place: Placed, renamedFrom?: readonly string[]): string =>
 const placeOf = (place: ManifestPlace): Declaration => ({
   name: nameOf(place),
   value: pointOf(place, place.renamedFrom),
-  type: `$core.Place<${typeOf(place.input)}, ${kindOf(place).fields}>`,
+  type: `$core.${place.kind === "menu-action" ? "ActionPlace" : "Place"}<${typeOf(place.input)}, ${kindOf(place).fields}>`,
 })
 
 // The item carries a copy of its place, which may belong to another plugin, so it needs no other package.
@@ -102,7 +106,7 @@ const stateOf = (state: ManifestState): Declaration => {
   return {
     name: nameOf(state),
     value: `$core.defineReadableState(${JSON.stringify(state.id)}, ${object({
-      value: schema(state.value), key: state.key === undefined ? undefined : schema(state.key),
+      value: schema(state.value), initial: literalOf(state.initial), key: state.key === undefined ? undefined : schema(state.key),
     })})`,
     type: `$core.ReadableState<${key}, ${typeOf(state.value)}, ${JSON.stringify(state.id)}>`,
   }

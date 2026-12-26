@@ -3,7 +3,7 @@
   "owner": "architecture",
   "standard": {
     "repository": "agent-teams-ai/get-modular",
-    "revision": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
+    "revision": "a51f18dee264170b9e427aa85b4cacf5472b900f",
     "path": "docs/architecture/common-assembly.md",
     "anchor": "consumer-module-standard",
     "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c"
@@ -32,8 +32,8 @@
   "classification": "fixture-only",
   "status": "pending",
   "evidence": {
-    "path": "docs/research/evidence/cms-review-20261226.tar.gz",
-    "sha256": "befa52bd076dce3a5aba3c2700a965213c55898ca7dcbf150147c368813cef14"
+    "path": "docs/research/evidence/cms-review-current-20261226.tar.gz",
+    "sha256": "fd49ec06bae94c25a8330c20823c1e565698f7c37bb72ecb56a604cc5ce88611"
   },
   "features": [
     "access",
@@ -41,6 +41,7 @@
     "calls",
     "capabilities",
     "commands",
+    "connections",
     "diagnostics",
     "grants",
     "guarded-states",
@@ -80,5 +81,37 @@
     "packages/host/src/features/relation-graph/composition/relation-graph.declaration.ts",
     "packages/host/src/features/running/composition/running.declaration.ts",
     "packages/host/src/features/settings/composition/settings.declaration.ts"
+  ],
+  "boundaries": [
+    {
+      "id": "connections",
+      "classification": "contracts-only",
+      "execution": "none",
+      "sourceRoot": "packages/host/src/features/connections",
+      "sources": [
+        "packages/host/src/features/connections/contracts/messages.ts"
+      ],
+      "typesOnly": [
+        "packages/host/src/features/connections/contracts/messages.ts"
+      ],
+      "tests": [
+        "packages/host/test/features/connections/messages.types.ts"
+      ],
+      "pending": "V1 authorized transport"
+    },
+    {
+      "id": "client",
+      "classification": "contracts-only",
+      "execution": "none",
+      "sourceRoot": "packages/host/src/client",
+      "sources": [
+        "packages/host/src/client/contracts.ts"
+      ],
+      "typesOnly": [
+        "packages/host/src/client/contracts.ts"
+      ],
+      "tests": [],
+      "pending": "V3 browser composition"
+    }
   ]
 }

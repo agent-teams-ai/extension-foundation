@@ -92,7 +92,7 @@ test("the order of .on() and .with() does not change the manifest", () => {
 })
 
 test("a readable state is not a state of the plugin, whatever its ID", () => {
-  const readable = defineReadableState("a/b/count", { value: Type.Integer() })
+  const readable = defineReadableState("a/b/count", { value: Type.Integer(), initial: 0 })
   assert.deepEqual(manifestOf(inputFor(definePlugin({ id: "a/b", contributes: [] }), [readable])).state, [])
 })
 

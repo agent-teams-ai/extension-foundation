@@ -12,11 +12,12 @@ interface StateOptions {
 // State and ReadableState do not extend each other.
 export interface State<K, V> { readonly own: true; readonly k?: (k: K) => void; readonly v?: V }
 /** State of another plugin, only for reading. A generated contract package describes it, an author never does. */
-export interface ReadableState<K, V, Id extends string = string> { readonly st: Id; readonly own?: never; readonly k?: (k: K) => void; readonly v?: V }
-export function defineReadableState<const Id extends `${string}/${string}/${string}`, V extends TSchema>(id: Id, o: { value: V; key?: never }): ReadableState<void, Static<V>, Id>
-export function defineReadableState<const Id extends `${string}/${string}/${string}`, K extends TSchema, V extends TSchema>(id: Id, o: { value: V; key: K }): ReadableState<Static<K>, Static<V>, Id>
-export function defineReadableState(id: string, { value, key }: { value: TSchema; key?: TSchema | undefined }): unknown {
-  return described({ kind: "state", id, st: id, value, ...(key === undefined ? {} : { key }) })
+export interface ReadableState<K, V, Id extends string = string> { readonly st: Id; readonly initial: Readonly<V>; readonly own?: never; readonly k?: (k: K) => void; readonly v?: V }
+export function defineReadableState<const Id extends `${string}/${string}/${string}`, V extends TSchema>(id: Id, o: { value: V; initial: Static<V>; key?: never }): ReadableState<void, Static<V>, Id>
+export function defineReadableState<const Id extends `${string}/${string}/${string}`, K extends TSchema, V extends TSchema>(id: Id, o: { value: V; initial: Static<V>; key: K }): ReadableState<Static<K>, Static<V>, Id>
+export function defineReadableState(id: string, { value, initial, key }: { value: TSchema; initial: unknown; key?: TSchema | undefined }): unknown {
+  if (initial === undefined) throw new TypeError("a readable state requires its public initial value")
+  return described({ kind: "state", id, st: id, value, initial: frozenCopy(initial), ...(key === undefined ? {} : { key }) })
 }
 export type KeyArg<K> = [K] extends [void] ? [] : [key: K]
 export type Whose<F extends string> = { for?: "person" | "everyone"; object?: never } | { for: "object"; object: ObjectRef<F> }

@@ -17,7 +17,7 @@ const reserved: ReadonlySet<string> = new Set(["call", "can", "state", "signal",
 const settingsId = "host/settings"
 
 // `acme/projects.read` is `ctx.projects.read`, `host/notify` is `ctx.notify`.
-function capabilityApi(ids: readonly string[], call: (id: string) => (input: Json) => Promise<Json>): Readonly<Record<string, unknown>> {
+export function capabilityApi(ids: readonly string[], call: (id: string) => (input: Json) => Promise<Json>): Readonly<Record<string, unknown>> {
   const api = new Map<string, { readonly id: string; readonly methods?: Map<string, { readonly id: string; readonly run: unknown }> }>()
   const clash = (first: string, second: string): TypeError => new TypeError(`capabilities "${first}" and "${second}" have one name in ctx`)
   for (const id of ids) {
@@ -49,7 +49,7 @@ function capabilityApi(ids: readonly string[], call: (id: string) => (input: Jso
     methods === undefined ? call(id) : Object.freeze(Object.fromEntries([...methods].map(([name, method]) => [name, method.run])))]))
 }
 
-const stateIdOf = (state: object): string => {
+export const stateIdOf = (state: object): string => {
   if (!("id" in state) || typeof state.id !== "string") {
     throw new TypeError("ctx.state expects a described state")
   }
@@ -66,7 +66,7 @@ const stateHandle = (guard: Guard, ports: RunPorts) => (state: object, key?: Jso
 }
 
 // Settings arrive with a later step; until then every field refuses.
-const unreadableSettings = (): object => new Proxy(Object.freeze({}), {
+export const unreadableSettings = (): object => new Proxy(Object.freeze({}), {
   get: (_, field) => {
     if (typeof field === "string") {
       throw unavailable()
@@ -76,7 +76,7 @@ const unreadableSettings = (): object => new Proxy(Object.freeze({}), {
 })
 
 // A frozen copy of JSON. Not from `contract`: this part runs in a page without TypeBox.
-const frozenValue = (value: Json): Json => {
+export const frozenValue = (value: Json): Json => {
   if (typeof value !== "object" || value === null) {
     return value
   }

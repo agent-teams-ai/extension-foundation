@@ -453,7 +453,7 @@ and snapshot-2 receipts do not qualify this newly added graph.
 
 ## CMS pin migration and private Host scope, 2026-12-26
 
-The current reviewed CMS revision is
+At the initial boundary checkpoint, the reviewed CMS revision was
 [`053f0577e363ffce7dfd0375d5aefe8824ab6ec5`](https://github.com/agent-teams-ai/get-modular/blob/053f0577e363ffce7dfd0375d5aefe8824ab6ec5/docs/architecture/common-assembly.md#consumer-module-standard),
 complete-document SHA-256
 `10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c`.
@@ -548,6 +548,45 @@ reviewed operation and unknown outcome. A connection never selects its actor,
 and neither timeout nor an old revision number resolves an uncertain write.
 The existing plugin-platform plans own these behaviors; this profile classifies
 the seams and keeps their implementation and acceptance pending.
+
+### S8 contract-only checkpoint
+
+This narrow profile extension requires S8 source `460c14e`; it has no S7 source
+prerequisite. Connections contains only
+`packages/host/src/features/connections/contracts/messages.ts`; the client
+surface is only `packages/host/src/client/contracts.ts`. Both are type-only and
+pending V1 transport and V3 browser composition respectively. The connections
+type probes live in `packages/host/test/features/connections/messages.types.ts`.
+The view DTO extends existing commands contracts without a declaration or root.
+
+The exact path classification rejects additional source files and runtime
+exports from either type-only surface. Disposable source mutants exercise those
+refusals and a removed required source through the real source observer.
+Native Effect remains the existing server execution model; no new acquisition,
+graph or lifetime owner is added. The later browser implementation must follow
+ADR-0024 section 6 with plain GM and its own conformance. This checkpoint admits
+neither transport execution nor browser runtime and retains fixture-only pending
+status. Test execution and installed qualification remain separate evidence.
+
+### Current source revision review
+
+The next boundary delivery selects exact upstream revision
+[`a51f18dee264170b9e427aa85b4cacf5472b900f`](https://github.com/agent-teams-ai/get-modular/blob/a51f18dee264170b9e427aa85b4cacf5472b900f/docs/architecture/common-assembly.md#consumer-module-standard).
+Its complete document bytes are identical to the reviewed `053f0577` document,
+SHA-256 `10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c`.
+The lifecycle README is also identical, SHA-256
+`666ceada72139a12f1b1de47a3160fd79ef3f1c7664a065cb04d5ea538bb30d4`.
+The [retained current source packet](../research/evidence/cms-review-current-20261226.tar.gz)
+contains both complete documents, the README, an empty full-document delta and
+its source manifest; packet SHA-256 is
+`fd49ec06bae94c25a8330c20823c1e565698f7c37bb72ecb56a604cc5ce88611`.
+Both Host and Title profiles bind this exact revision and packet. This updates
+source identity, without changing normative guidance, accepted ADRs, package
+versions, execution models or earlier review conclusions. Earlier packets and
+execution receipts remain intact and retain their original scope. No repeated
+runtime qualification of the unchanged earlier delivery is claimed or required
+by this source comparison; new boundaries still need their own rejecting and
+positive consumer checks.
 
 ## Related decisions
 

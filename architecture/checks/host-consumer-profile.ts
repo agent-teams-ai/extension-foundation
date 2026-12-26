@@ -13,20 +13,23 @@ export const HOST_PROFILE_PATH = "architecture/host-consumer-profile.json";
 const TITLE_PROFILE_PATH = "architecture/title-test-consumer-profile.json";
 const NAMESPACE = "extension-foundation/host";
 const HOST_SOURCE = "packages/host/src";
-// The Host root and the inner root of one plugin instance.
-const ROOTS = [`${HOST_SOURCE}/composition/host.root.ts`, `${HOST_SOURCE}/composition/plugin-instance.root.ts`];
+// Native Host and plugin-instance roots; S8 adds only contract surfaces.
+const ROOTS = [
+  "packages/host/src/composition/host.root.ts",
+  "packages/host/src/composition/plugin-instance.root.ts"
+];
 const STANDARD = {
   "repository": "agent-teams-ai/get-modular",
-  "revision": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
+  "revision": "a51f18dee264170b9e427aa85b4cacf5472b900f",
   "path": "docs/architecture/common-assembly.md",
   "anchor": "consumer-module-standard",
   "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c"
 };
 const EVIDENCE = {
-  "path": "docs/research/evidence/cms-review-20261226.tar.gz",
-  "sha256": "befa52bd076dce3a5aba3c2700a965213c55898ca7dcbf150147c368813cef14"
+  "path": "docs/research/evidence/cms-review-current-20261226.tar.gz",
+  "sha256": "fd49ec06bae94c25a8330c20823c1e565698f7c37bb72ecb56a604cc5ce88611"
 };
-const FEATURES = ["access", "actions", "calls", "capabilities", "commands", "diagnostics", "grants", "guarded-states", "history", "installations", "names", "network", "packages", "permission-summary", "plugin-instance", "questions", "relation-graph", "rights", "running", "settings"];
+const FEATURES = ["access", "actions", "calls", "capabilities", "commands", "connections", "diagnostics", "grants", "guarded-states", "history", "installations", "names", "network", "packages", "permission-summary", "plugin-instance", "questions", "relation-graph", "rights", "running", "settings"];
 const DECLARATIONS = [
   "packages/host/src/composition/host-inputs.declaration.ts",
   "packages/host/src/composition/instance-factory.declaration.ts",
@@ -50,6 +53,38 @@ const DECLARATIONS = [
   "packages/host/src/features/relation-graph/composition/relation-graph.declaration.ts",
   "packages/host/src/features/running/composition/running.declaration.ts",
   "packages/host/src/features/settings/composition/settings.declaration.ts"
+];
+const BOUNDARIES = [
+  {
+    "id": "connections",
+    "classification": "contracts-only",
+    "execution": "none",
+    "sourceRoot": "packages/host/src/features/connections",
+    "sources": [
+      "packages/host/src/features/connections/contracts/messages.ts"
+    ],
+    "typesOnly": [
+      "packages/host/src/features/connections/contracts/messages.ts"
+    ],
+    "tests": [
+      "packages/host/test/features/connections/messages.types.ts"
+    ],
+    "pending": "V1 authorized transport"
+  },
+  {
+    "id": "client",
+    "classification": "contracts-only",
+    "execution": "none",
+    "sourceRoot": "packages/host/src/client",
+    "sources": [
+      "packages/host/src/client/contracts.ts"
+    ],
+    "typesOnly": [
+      "packages/host/src/client/contracts.ts"
+    ],
+    "tests": [],
+    "pending": "V3 browser composition"
+  }
 ];
 const PENDING = [
   { rule: "module and root tests with smoke and isolate", until: "release of @get-modular/effect/testing" },
@@ -99,6 +134,7 @@ export function validateHostConsumerProfile(input: HostProfileInput): void {
     evidence: EVIDENCE,
     features: FEATURES,
     declarations: DECLARATIONS,
+    boundaries: BOUNDARIES,
   }), "profile differs from the reviewed adoption or from the Get Modular catalog versions");
   requireCondition(scripts["architecture:host-profile"] === COMMAND, "the enforcement command differs");
   for (const gate of ["architecture:check", "architecture:check:fast"]) {
@@ -118,7 +154,7 @@ async function declarations(root: string, files: readonly string[]): Promise<rea
 }
 
 /** Namespaces and file layout of the Consumer Module Standard, over the Foundation source graph. */
-export async function checkHostModules(root: string): Promise<readonly string[]> {
+export async function checkHostModules(root: string) {
   const graph = await observeSourceGraph({ consumerRoot: root, roots: [HOST_SOURCE] });
   requireCondition(graph.parseFailures.length === 0, `unreadable sources ${graph.parseFailures.join(", ")}`);
   const useCaseExports = Object.fromEntries(graph.runtimeExports
@@ -135,7 +171,7 @@ export async function checkHostModules(root: string): Promise<readonly string[]>
     if (!(error instanceof Error) || !("code" in error)) throw error;
     throw new Error(`host modules: ${String(error.code)}: ${JSON.stringify("details" in error ? error.details : {})}`, { cause: error });
   }
-  return graph.files;
+  return graph;
 }
 
 export function validateHostFeatureInventory(features: readonly string[]): void {
@@ -147,6 +183,36 @@ export function validateHostCompositionInventory(files: readonly string[]): void
     "unknown or stale Host declaration classification");
   requireCondition(isDeepStrictEqual(files.filter(path => path.endsWith(".root.ts")).sort(), [...ROOTS].sort()),
     "unknown or stale Host root classification");
+}
+
+/** Exact contracts-only paths cannot silently become an executing feature. */
+export function validateHostBoundarySources(
+  files: readonly string[], exports: readonly { readonly path: string; readonly status: string; readonly exports: readonly unknown[] }[],
+): void {
+  for (const boundary of BOUNDARIES) {
+    const actual = files.filter(path => path.startsWith(`${boundary.sourceRoot}/`));
+    requireCondition(boundary.sources.every(path => actual.includes(path)), `${boundary.id} is missing a classified source`);
+    if (boundary.classification === "contracts-only") {
+      requireCondition(isDeepStrictEqual([...actual].sort(), [...boundary.sources].sort()),
+        `${boundary.id} contracts-only scope has an unknown source`);
+    }
+    if (boundary.classification === "adapter") {
+      requireCondition(!actual.some(path => /\.(?:declaration|module|group|root)\.ts$/u.test(path)),
+        `${boundary.id} adapter cannot own a composition graph`);
+    }
+    for (const path of boundary.typesOnly) {
+      const observed = exports.find(file => file.path === path);
+      requireCondition(observed?.status === "complete", `${boundary.id} type-only export facts are unavailable`);
+      requireCondition(observed.exports.length === 0, `${boundary.id} type-only source exports a runtime value`);
+    }
+  }
+}
+
+/** Used by disposable source mutants without constructing any Host module. */
+export async function checkHostBoundarySources(root: string): Promise<void> {
+  const graph = await observeSourceGraph({ consumerRoot: root, roots: [HOST_SOURCE] });
+  requireCondition(graph.parseFailures.length === 0, "boundary source parsing failed");
+  validateHostBoundarySources(graph.files, graph.runtimeExports);
 }
 
 export async function readHostProfileInput(root: string): Promise<HostProfileInput> {
@@ -164,8 +230,10 @@ export async function checkHostConsumerProfile(root: string): Promise<void> {
   validateHostConsumerProfile(await readHostProfileInput(root));
   const features = await readdir(join(root, HOST_SOURCE, "features"), { withFileTypes: true });
   validateHostFeatureInventory(features.filter(entry => entry.isDirectory()).map(entry => entry.name));
-  await Promise.all(ROOTS.map(path => readFile(join(root, path), "utf8")));
-  validateHostCompositionInventory(await checkHostModules(root));
+  await Promise.all([...ROOTS, ...BOUNDARIES.flatMap(boundary => boundary.tests)].map(path => readFile(join(root, path), "utf8")));
+  const graph = await checkHostModules(root);
+  validateHostCompositionInventory(graph.files);
+  validateHostBoundarySources(graph.files, graph.runtimeExports);
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {

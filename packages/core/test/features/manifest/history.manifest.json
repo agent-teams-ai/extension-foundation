@@ -56,7 +56,7 @@
       {
         "id": "bob/history/entry-panels",
         "exportName": "entryPanels",
-        "kind": "menu-action",
+        "kind": "panel",
         "input": {
           "type": "object",
           "required": [

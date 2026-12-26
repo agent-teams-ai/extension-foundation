@@ -1,5 +1,15 @@
 # @extension-foundation/core
 
+## Unreleased
+
+- Breaking: `menuAction` requires a run operation and rejects views and
+  `defineItem`. Use a view kind such as `panel` for displayed content and rebuild
+  dependent contract packages/manifests. See the migration section in README.
+- Breaking: `defineReadableState` requires its public, typed `initial`; rebuild
+  generated contracts to carry the manifest default before the first live read.
+- Add page, settings-section, widget and panel kinds, and a browser-safe view
+  context with stable read-only state, canonical prepared calls and scoped close.
+
 ## 0.2.0
 
 ### Minor Changes

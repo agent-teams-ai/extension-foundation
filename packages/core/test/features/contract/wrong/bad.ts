@@ -119,7 +119,7 @@ export function r(ctx: Ctx<{ needs: typeof readerNeeds }>, empty: Ctx<{}>) {
 schedule.add("x", { every: "1h", run: () => import("../chain/readable/count.ts") })
 // @ts-expect-error an author does not list its own state
 defineNeeds(defineState("a/b/own", { value: Type.String(), initial: "" }))
-export const theirsOnly = defineReadableState("a/b/theirs", { value: Type.String() })
+export const theirsOnly = defineReadableState("a/b/theirs", { value: Type.String(), initial: "" })
 
 // --- an object of several fields
 // @ts-expect-error every field of the object needs a target

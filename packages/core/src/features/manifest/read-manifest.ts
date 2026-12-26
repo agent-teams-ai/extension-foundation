@@ -217,6 +217,39 @@ function steps(manifest: Manifest): Problem[] {
   })
 }
 
+/** Public defaults enter generated readable contracts, so they must fit the declared value. */
+function initialValues(manifest: Manifest): Problem[] {
+  return manifest.state.flatMap((state, index) => Value.Check(state.value, state.initial) ? [] : [
+    problem("bad-shape", `/state/${index}/initial`, "the public initial value does not fit the state schema", rebuild),
+  ])
+}
+
+/** Actions carry exactly their operation; a view contribution must carry a view. */
+function presentation(manifest: Manifest): Problem[] {
+  const places = new Map(manifest.opens.places.map((place) => [place.id, place.kind]))
+  return manifest.contributes.flatMap((entry, index) => {
+    const at = `/contributes/${index}`
+    const run = entry.fields.run
+    if (run !== undefined) {
+      const valid = entry.action === "add" && typeof run === "string" && run.split("/").length === 3
+        && entry.views === undefined && entry.file === undefined
+        && entry.uses.length === 1 && entry.uses[0]?.id === run
+        && (places.get(entry.target) === undefined || places.get(entry.target) === "menu-action")
+      return valid ? [] : [problem("bad-shape", at, "an action has one run operation in uses and no views or file", rebuild)]
+    }
+    // The add grammar requires a presentation; it does not identify an external target's kind.
+    // Cross-manifest kind agreement is checked only with that target's authoritative definition.
+    const needsPresentation = entry.action === "add" && entry.target !== "host/schedule"
+    const path = entry.fields.path
+    return [
+      ...(needsPresentation && (entry.views?.length ?? 0) === 0 ? [problem("bad-shape", `${at}/views`, "an add has at least one view or a run operation", rebuild)] : []),
+      ...(places.get(entry.target) === "menu-action" ? [problem("bad-shape", `${at}/fields/run`, "a menu action has a run operation", rebuild)] : []),
+      ...(places.get(entry.target) === "page" && path !== undefined && (typeof path !== "string" || !/^[a-z0-9-]{1,64}$/u.test(path))
+        ? [problem("bad-shape", `${at}/fields/path`, "a page path has 1-64 lower-case letters, digits or hyphens", rebuild)] : []),
+    ]
+  })
+}
+
 function decode(bytes: Uint8Array): { readonly document: unknown } | Problem {
   if (bytes.byteLength > manifestLimits.bytes) {
     return problem("too-large", "", `larger than ${manifestLimits.bytes} bytes`, "make the manifest smaller")
@@ -263,7 +296,7 @@ function versions(manifest: Manifest): Problem[] {
 }
 
 function judge(manifest: Manifest): Problem[] {
-  for (const group of [sizeProblems, versions, schemas, namespaces, duplicates, files, steps]) {
+  for (const group of [sizeProblems, versions, schemas, initialValues, namespaces, duplicates, files, steps, presentation]) {
     const problems = group(manifest)
     if (problems.length > 0) {
       return problems

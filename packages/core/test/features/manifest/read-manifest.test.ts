@@ -11,11 +11,11 @@ const digest = `sha256:${"0".repeat(64)}`
 const manifest = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   format: 1, id: "a/p", version: "1.0.0", title: "P", builtWith: "0.2.0", contributes: [], needs: [],
   opens: { places: [], items: [], operations: [], events: [] }, requires: [], state: [], settings: [],
-  environment: [], files: [], ...over,
+  environment: [], files: [{ path: "views/default.js", digest, size: 1, purpose: "view" }], ...over,
 })
 const opens = (over: Record<string, unknown>) => ({ places: [], items: [], operations: [], events: [], ...over })
 const contribution = (name: string, over: Record<string, unknown> = {}) =>
-  ({ id: `a/p/${name}`, action: "add", target: "app/x/y", fields: {}, uses: [], ...over })
+  ({ id: `a/p/${name}`, action: "add", target: "app/x/y", fields: {}, uses: [], views: [{ web: "views/default.js", styles: "shared", html: false }], ...over })
 const exportName = (id: string) => id.replaceAll(/[^A-Za-z0-9]/g, "_")
 const operation = (id: string, over: Record<string, unknown> = {}) =>
   ({ id, exportName: exportName(id), input: {}, output: {}, allow: [], uses: [], ...over })

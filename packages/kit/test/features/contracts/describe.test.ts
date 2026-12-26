@@ -13,12 +13,12 @@ const cli = fileURLToPath(new URL("../../../src/cli.ts", import.meta.url))
 const readableHistory = async (): Promise<Manifest> => ({
   ...await fixtureManifest("history"),
   state: [{
-    id: "bob/history/refreshed", exportName: "refreshed", value: { type: "string" }, initial: "", keep: "always",
+    id: "bob/history/refreshed", exportName: "refreshed", value: { type: "string" }, initial: "ready", keep: "always",
     for: "person", allow: ["read"],
   }],
 })
 
-const EXTRA = `import { defineCapability, defineOperation, definePoint, spot } from "@extension-foundation/core"
+const EXTRA = `import { defineCapability, defineOperation, definePoint, menuAction, page, panel, settingsSection, spot, widget } from "@extension-foundation/core"
 import { defineComponent } from "@extension-foundation/core/ui"
 import { Type } from "typebox"
 export const web = {
@@ -31,6 +31,11 @@ export const chart = defineComponent("tool/chart", Type.Object({ title: Type.Str
 export const note = definePoint("tool/app/note", {
   kind: spot, at: ["after", "before"], input: Type.Object({ id: Type.String({ title: "${"long ".repeat(100)}" }) }),
 })
+export const menu = definePoint("tool/app/menu", { kind: menuAction, input: Type.Object({}) })
+export const pages = definePoint("tool/app/pages", { kind: page, input: Type.Object({}) })
+export const panels = definePoint("tool/app/panels", { kind: panel, input: Type.Object({}) })
+export const sections = definePoint("tool/app/sections", { kind: settingsSection, input: Type.Object({}) })
+export const widgets = definePoint("tool/app/widgets", { kind: widget, input: Type.Object({}) })
 export const save = defineOperation("tool/app/save", {
   input: Type.Object({ id: Type.String() }), output: Type.Null(), object: "id", allow: ["handle"],
 })
@@ -49,8 +54,13 @@ const EXPECTED = [
   ["bob/history/refreshed", "state", "@bob/history-contract", "refreshed"],
   ["bob/history/tab", "item", "@bob/history-contract", "historyTab"],
   ["notes/note-saved", "event", "@notes/app-contract", "noteSaved"],
+  ["tool/app/menu", "place", "tool-contract", "menu"],
   ["tool/app/note", "place", "tool-contract", "note"],
+  ["tool/app/pages", "place", "tool-contract", "pages"],
+  ["tool/app/panels", "place", "tool-contract", "panels"],
   ["tool/app/save", "operation", "tool-contract", "save"],
+  ["tool/app/sections", "place", "tool-contract", "sections"],
+  ["tool/app/widgets", "place", "tool-contract", "widgets"],
   ["tool/chart", "component", "tool-contract", "chart"],
   ["tool/web.fetch", "capability", "tool-contract", "web.fetch"],
 ]
@@ -70,6 +80,9 @@ test("describe lists what the contracts of a folder open, with examples that com
   const { folder, write } = await plugin()
   await addContract(folder, await fixtureManifest("projects"))
   await addContract(folder, await readableHistory())
+  const generatedDefault = await run(["--input-type=module", "--eval",
+    'import { refreshed } from "@bob/history-contract"; process.stdout.write(JSON.stringify({ initial: refreshed.initial, frozen: Object.isFrozen(refreshed) }))'], folder)
+  assert.deepEqual(JSON.parse(generatedDefault), { initial: "ready", frozen: true })
   await addSourcePackage(folder, "@notes/app-contract", await notesSource())
   await addSourcePackage(folder, "tool-contract", EXTRA)
 
@@ -82,6 +95,14 @@ test("describe lists what the contracts of a folder open, with examples that com
   assert.equal(by.get("app/projects.read")?.effect, "read")
   assert.equal(by.get("acme/projects/tabs")?.placeKind, "tab")
   assert.deepEqual(by.get("acme/projects/tabs")?.fields, ["title", "icon"])
+  assert.deepEqual(by.get("bob/history/entry-panels")?.fields, ["title", "icon"])
+  assert.equal(by.get("bob/history/entry-panels")?.example,
+    'import { entryPanels } from "@bob/history-contract"\nentryPanels.add("my-item", { title: "My title", view: () => import("./view.tsx") })')
+  for (const id of ["tool/app/pages", "tool/app/panels", "tool/app/sections", "tool/app/widgets"]) {
+    assert.ok(by.get(id)?.example.includes('title: "My title"'), id)
+  }
+  assert.ok(by.get("tool/app/menu")?.example.includes('run, input: {}'))
+  assert.equal(by.get("tool/app/menu")?.example.includes("view:"), false)
   assert.deepEqual(by.get("acme/projects/create-task")?.allow, ["check", "wrap", "observe", "replace"])
   assert.deepEqual(by.get("tool/app/note")?.allow, ["after", "before"])
   assert.equal(JSON.stringify(by.get("tool/app/note")?.input).includes("long ".repeat(41)), false)

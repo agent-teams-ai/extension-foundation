@@ -957,6 +957,7 @@ boundaries:
       - packages/core/src/features/manifest
     entrypoints:
       - packages/core/src/features/manifest/index.ts
+      - packages/core/src/features/manifest/canonical-json.ts
     allow:
       boundaries: []
       packages:
@@ -2012,6 +2013,7 @@ boundaries:
       - packages/host/src/features/commands/contracts/commands.ts
       - packages/host/src/features/commands/contracts/host.ts
       - packages/host/src/features/commands/contracts/host-error.ts
+      - packages/host/src/features/commands/contracts/view.ts
       - packages/host/src/features/commands/composition/commands.contracts.ts
       - packages/host/src/features/commands/composition/commands.declaration.ts
       - packages/host/src/features/commands/composition/commands.group.ts
@@ -2048,6 +2050,48 @@ boundaries:
         - semver
       builtins:
         - node:crypto
+      runtimeReferences: []
+  - id: package.extension.host.feature.connections
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/connections
+    entrypoints:
+      - packages/host/src/features/connections/contracts/messages.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.commands
+        - package.extension.host.feature.settings
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.connections.test
+    dependencyMode: runtime
+    roots:
+      - packages/host/test/features/connections
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.host.feature.connections
+      packages: []
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.client
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/client
+    entrypoints:
+      - packages/host/src/client/contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.commands
+        - package.extension.host.feature.connections
+        - package.extension.host.feature.settings
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+      builtins: []
       runtimeReferences: []
   - id: package.extension.host.feature.commands.test
     dependencyMode: development
