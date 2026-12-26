@@ -80,6 +80,8 @@ export interface Data {
   readonly files: PluginFiles
   readonly history: PluginHistory
   readonly secrets: SecretStore
+  /** The capabilities of the application; none by default. */
+  readonly capabilities?: Capabilities
   /** What the source `mem:<plugin>` answers. */
   readonly archives: Map<string, Uint8Array>
 }
@@ -104,7 +106,7 @@ export const open = (given: Data): Promise<Host> => {
     },
   }
   return openHost({
-    storage: given.storage, files: given.files, capabilities, sources: [source], rights: oneOwner(ann.id),
+    storage: given.storage, files: given.files, capabilities: given.capabilities ?? capabilities, sources: [source], rights: oneOwner(ann.id),
     history: given.history, secrets: given.secrets,
   })
 }
