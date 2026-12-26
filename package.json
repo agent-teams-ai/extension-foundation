@@ -101,6 +101,7 @@
     "yaml": "catalog:",
     "@extension-foundation/core": "workspace:*",
     "@extension-foundation/node-artifact": "workspace:*",
+    "@extension-foundation/kit": "workspace:*",
     "stack-toolchain": "0.6.0",
     "@tufjs/canonical-json": "catalog:",
     "@tufjs/models": "catalog:",

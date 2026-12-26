@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { storageChecks } from "@extension-foundation/host/testing";
 import { openDatabase } from "../src/db/orm.ts";
 import { pluginFiles } from "../src/db/plugin-files.ts";
@@ -74,3 +76,26 @@ test("plugin files: two removals of one digest at once both succeed", () => with
   await Promise.all([store.remove(digest), store.remove(digest)]);
   assert.deepEqual(readdirSync(join(data, "plugins")), []);
 }));
+
+// A process of its own: the wrapped ports only report that they ran.
+const killedProcess = (spec: string) => `
+  import { writeSync } from "node:fs";
+  import { killing } from ${JSON.stringify(new URL("../src/db/kill.ts", import.meta.url).href)};
+  const ran = name => async () => { writeSync(1, name + " "); };
+  const { storage, files } = killing({ storage: { save: ran("save") }, files: { put: ran("put") } }, "${spec}");
+  for (let n = 0; n < 2; n += 1) { await files.put(); await storage.save(); }
+  writeSync(1, "end");
+`;
+
+test("kill wrappers: the process dies before or after the n-th put or save", () => {
+  const expected = {
+    "before:put:1": "", "after:put:1": "put ", "before:save:2": "put save put ", "after:save:2": "put save put save ",
+  };
+  for (const [spec, output] of Object.entries(expected)) {
+    const run = spawnSync(process.execPath, ["--input-type=module", "--eval", killedProcess(spec)], {
+      encoding: "utf8", timeout: 10_000, cwd: fileURLToPath(new URL(".", import.meta.url)),
+    });
+    assert.ok(run.signal === "SIGKILL" || (process.platform === "win32" && run.status === 1), spec + run.stderr);
+    assert.equal(run.stdout, output, spec);
+  }
+});

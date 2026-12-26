@@ -3,6 +3,7 @@ packages:
   - "packages/**"
   - "fixtures/pubgrub-wasm-spike"
   - "fixtures/notes"
+  - "fixtures/notes-contract"
 
 engineStrict: true
 strictPeerDependencies: true
