@@ -35,7 +35,7 @@ flowchart LR
     Factory --> UseCase["Owning use case"]
 ```
 
-The canonical source lock selects files from Agent Runtime, Frontend, and
+The active [source lock](consumer-source-evidence.yaml) selects Frontend and
 Orchestrator as candidate product evidence. The verifier does not read or
 interpret their contents. Any semantic or topology interpretation belongs to
 the owning product and is non-authoritative reference material here.
@@ -47,6 +47,24 @@ and its configured origin string; it does not authenticate remote publication
 or prove independent ownership or product approval. The records therefore
 remain `candidate-source-records`: they record a source-custody baseline but
 cannot authorize a product grammar, shared extraction, or publication decision.
+
+### Frozen source disposition, 2026-12-26
+
+The owner froze Agent Runtime on 2026-12-26. Its source qualification is
+`frozen`; no new verification ran. It is excluded from the executable inventory,
+checkout and verification; even the retained pinned revision must not be accessed.
+Only an explicit owner instruction lifting the freeze can reactivate it.
+
+The complete prior [source lock](consumer-source-evidence.retained-20260828.yaml)
+is retained byte-for-byte with SHA-256
+`b5500241f90c6deca43c3013944b9f1d8782d59e4537be3745f8ddde33f8bf51`.
+It is inert historical evidence. The collector refuses its frozen record with
+`E-FROZEN-SOURCE` before repository access. The active Frontend and Orchestrator
+records and all their existing custody checks remain unchanged.
+
+`pnpm qualification:product-sources:policy` enforces the active inventory,
+retained identity, early refusal and workflow order before any external source
+checkout, and runs in both architecture gates. It does not access product sources.
 
 ## Why The Levels Stay Separate
 

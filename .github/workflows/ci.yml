@@ -165,12 +165,16 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          repository: agent-teams-ai/agent-runtime
-          ref: 7be998237a4c262bee9c4198d554b43cd2757ac6
-          path: .product-sources/agent-runtime
-          persist-credentials: false
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.20.0
+          cache: true
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - run: pnpm lockfile:peers:check
+      - run: pnpm qualification:product-sources:policy
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/agent-teams-orchestrator
@@ -183,23 +187,12 @@ jobs:
           ref: 85c0850e2fc312b995ba3116f8d4aa46dcb0b1dd
           path: .product-sources/frontend
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .node-version
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 11.20.0
-          cache: true
-      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
-      - run: pnpm lockfile:peers:check
       - name: Verify exact product sources
         env:
-          AGENT_RUNTIME_SOURCE: ${{ github.workspace }}/.product-sources/agent-runtime
           ORCHESTRATOR_SOURCE: ${{ github.workspace }}/.product-sources/agent-teams-orchestrator
           FRONTEND_SOURCE: ${{ github.workspace }}/.product-sources/frontend
         run: >-
           pnpm qualification:product-sources:check --
-          --repository agentRuntime="$AGENT_RUNTIME_SOURCE"
           --repository orchestrator="$ORCHESTRATOR_SOURCE"
           --repository frontend="$FRONTEND_SOURCE"
 
