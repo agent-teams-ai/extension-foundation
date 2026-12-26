@@ -1,12 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import type { NeedUse } from "@extension-foundation/core"
+import type { Json, NeedUse } from "@extension-foundation/core"
 import { mayCall, outerInputOf } from "../../../src/features/plugin-instance/domain/bound-use.ts"
 
 const target = "bob/history/list"
 const bound: NeedUse = { id: target, on: { project: "projectId" } }
 const outer = { projectId: { id: "p1", team: "t" } }
-const call = (uses: readonly NeedUse[], input: unknown, from: unknown = outer) => mayCall(uses, target, input, from)
+const call = (uses: readonly NeedUse[], input: unknown, from: unknown = outer) => mayCall(uses, { target, input }, from)
 
 test("a use without a limit allows its own target only", () => {
   assert.ok(call([{ id: target }], null, undefined))
@@ -54,4 +54,14 @@ test("the outer input is that of the operation this run serves", () => {
   assert.deepEqual(outerInputOf("observe", { input, output: null }), input)
   assert.equal(outerInputOf("observe", { id: "e", data: input }), undefined)
   assert.equal(outerInputOf("add", input), undefined)
+})
+
+test("6: a setting in `on` is compared with the value of this setting; a secret, an unknown name or no settings allow nothing", () => {
+  const use: NeedUse = { id: target, on: { project: { setting: "project" } } }
+  const check = (input: unknown, settings?: { readonly [name: string]: Json }) => mayCall([use], { target, input }, outer, settings)
+  assert.ok(check({ project: "p" }, { project: "p" }))
+  assert.ok(!check({ project: "q" }, { project: "p" }))
+  assert.ok(!check({ project: "p" }, {}))
+  assert.ok(!check({ project: "p" }))
+  assert.ok(!check({ project: { secret: true, name: "project" } }, { project: { secret: true, name: "project" } }))
 })

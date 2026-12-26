@@ -54,6 +54,7 @@ export const ports: PluginPorts = {
     moveObject: () => Effect.die(new Error("unexpected moveObject")),
   },
   readForeign: () => Effect.die(new Error("unexpected readForeign")),
+  settings: () => Effect.die(new Error("unexpected settings")),
 }
 
 /** Reads a foreign state as the Host does without permissions: straight from `states`. */
@@ -132,7 +133,7 @@ export interface Given {
 
 const manifestOf = (given: Given): Manifest => {
   const base = manifest(given.contributes ?? [contribution()])
-  return { ...base, opens: { ...base.opens, operations: given.operations ?? [] } }
+  return { ...base, opens: { ...base.opens, operations: given.operations ?? [operation([])] } }
 }
 
 const filesOf = (given: Given): PluginFiles => ({

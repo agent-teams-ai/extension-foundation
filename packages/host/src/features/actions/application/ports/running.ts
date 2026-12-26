@@ -21,6 +21,7 @@ export interface PluginKey {
 export interface Invocation {
   readonly input?: Json
   readonly next?: (input: Json) => Promise<Json>
+  readonly readOnly?: boolean
 }
 export interface Running {
   readonly status: (key: PluginKey) => "stopped" | "starting" | "running" | "stopping" | "failed"

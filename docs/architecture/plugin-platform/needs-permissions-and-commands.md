@@ -374,10 +374,11 @@ is a new permission even if both parts were granted.
 
 - Pairs are counted for the whole plugin, not for one contribution: one part can save data
   to state and another can send it.
-- A plugin reads: its reading capabilities, and the data of operations in which it takes
-  part, also as `handle` or `replace`.
-- A plugin sends: its `send` and `run` capabilities, and every sending operation that it
-  wraps, because a wrapper can put anything into the input.
+- A plugin reads: its reading capabilities (for a group, its reading parts), and the data of
+  operations in which it takes part, also as `handle` or `replace`.
+- A plugin sends: its `send` and `run` capabilities, and every place to which an operation
+  that it wraps can send, because a wrapper can put anything into the input.
+- An operation whose author raised its effect to `send` or `run` is itself such a place.
 - An operation that is answered by a foreign `handle` joins the same way: its caller may get
   everything the handler can read, and the input may go everywhere the handler sends. The
   same holds for a handler written by the application.

@@ -34,3 +34,7 @@ export interface ActionsPorts extends CapabilitiesOf<
   | typeof PluginStorageContract
   | typeof HistoryContract
 > {}
+
+// Who answers each operation and what its code gets: other features read the same plan.
+export { accessFacts } from "../domain/facts.ts"
+export { planActions } from "../domain/participants.ts"

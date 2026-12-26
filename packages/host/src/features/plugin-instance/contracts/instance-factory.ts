@@ -1,5 +1,6 @@
 import type { Json, Manifest } from "@extension-foundation/core"
 import type { Effect, Scope } from "effect"
+import type { PluginSettings } from "../../settings/contracts/settings.ts"
 import type { Installation } from "../../installations/contracts/installations.ts"
 import type { ObjectId } from "../../installations/contracts/object.ts"
 import type { PluginStates } from "../../installations/contracts/plugin-states.ts"
@@ -7,13 +8,16 @@ import type { Caller, Subject } from "../../installations/contracts/subject.ts"
 import type { CallFailed, StartFailed } from "./errors.ts"
 
 export interface Cause { readonly activity: string; readonly root: string; readonly depth: number; readonly deadline: number; readonly subject: Subject; readonly open?: readonly ObjectId[] }  // deadline: ms of the Effect Clock; open: objects open on the screen, only from the entry point
-export interface Invocation { readonly input?: Json; readonly next?: (input: Json) => Promise<Json> }
+/** `readOnly`: the declared one of the operation that is answered; absent means unknown, and unknown is read-only for a foreign target. */
+export interface Invocation { readonly input?: Json; readonly next?: (input: Json) => Promise<Json>; readonly readOnly?: boolean }
 export interface PluginPorts {
   /** The area comes from the closure that builds the ports. */
   readonly call: (caller: Caller, target: string, input: Json, cause: Cause) => Effect.Effect<Json, CallFailed>
   readonly states: PluginStates
   /** A state of another plugin, read as the contribution: `GuardedStates.readForeign`. */
   readonly readForeign: (caller: Caller, state: string, itemKey: Json | undefined, cause: Cause) => Effect.Effect<Json, CallFailed>
+  /** The settings of the plugin as the subject of a cause reads them; `PluginSettings.read`. */
+  readonly settings: PluginSettings["read"]
 }
 export interface PluginInstance { readonly invoke: (contribution: string, invocation: Invocation, cause: Cause, signal: AbortSignal) => Promise<unknown> }  // rejects with CallFailed
 export interface InstanceFactory { readonly create: (value: Installation, manifest: Manifest, ports: PluginPorts) => Effect.Effect<PluginInstance, StartFailed, Scope.Scope> }

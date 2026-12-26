@@ -15,9 +15,8 @@ export interface Checked {
   readonly built?: { readonly manifest: Manifest; readonly files: ReadonlyMap<string, Uint8Array> }
 }
 
-export interface Limits { readonly limitMs: number }
-
-export const defaultLimits: Limits = { limitMs: 30_000 }
+// For the compiler and for the import of the plugin, each.
+const limitMs = 30_000
 
 const refused = (problems: readonly Problem[], warnings: readonly Problem[]): Checked =>
   ({ answer: answerOf(problems, warnings) })
@@ -36,7 +35,7 @@ const graphProblems = async (folder: string, unbuilt: boolean): Promise<readonly
 const semver = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u
 
 /** Types first: nothing else means much for a plugin that does not compile. */
-const inspect = async (folder: string, { limitMs }: Limits): Promise<Checked> => {
+const inspect = async (folder: string): Promise<Checked> => {
   const project = await readProject(folder)
   if (!semver.test(project.version)) {
     return refused([problem("bad-shape", "package.json", `"${project.version}" is not a version`,
@@ -63,11 +62,8 @@ const inspect = async (folder: string, { limitMs }: Limits): Promise<Checked> =>
   return { answer: answerOf([], noted), built: { manifest: complete, files: output.files } }
 }
 
-export const inspectPlugin = async (folder: string, limits: Limits): Promise<Checked> =>
-  inspect(await realpath(folder), limits)
+export const inspectPlugin = async (folder: string): Promise<Checked> => inspect(await realpath(folder))
 
-export async function checkWith({ folder }: { readonly folder: string }, limits: Limits): Promise<Answer> {
-  return (await inspectPlugin(folder, limits)).answer
+export async function checkPlugin({ folder }: { readonly folder: string }): Promise<Answer> {
+  return (await inspectPlugin(folder)).answer
 }
-
-export const checkPlugin = (input: { readonly folder: string }): Promise<Answer> => checkWith(input, defaultLimits)

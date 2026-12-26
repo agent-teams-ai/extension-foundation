@@ -29,6 +29,7 @@ export interface Cause {
 export interface Invocation {
   readonly input?: Json
   readonly next?: (input: Json) => Promise<Json>
+  readonly readOnly?: boolean
 }
 export interface CleanupReport {
   readonly complete: boolean

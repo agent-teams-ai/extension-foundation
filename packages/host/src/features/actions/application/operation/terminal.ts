@@ -15,6 +15,8 @@ export interface Terminal {
   readonly answerers: readonly Participant[]
   readonly checks: readonly Participant[]
   readonly output: Matches
+  /** As the operation declares it. */
+  readonly readOnly: boolean
   readonly final: (input: Json) => void
 }
 
@@ -78,7 +80,8 @@ export const terminalStep = (terminal: Terminal) => (input: Json): Effect.Effect
       return yield* activity.failures.call("failed", "never", { reason: "refused", refusals })
     }
     terminal.final(input)
-    const result = yield* invoke(activity, answerer, { input: structuredClone(input) })
+    const { readOnly } = terminal
+    const result = yield* invoke(activity, answerer, { input: structuredClone(input), readOnly })
     // Checked before any wrapper or observer sees it. The effect may have happened: no second run.
     if (!terminal.output(result)) {
       const detail = { reason: "invalid-output", contribution: answerer.id }

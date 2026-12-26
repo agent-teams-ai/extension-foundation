@@ -24,6 +24,7 @@ export interface Cause {
 export interface Invocation {
   readonly input?: Json
   readonly next?: (input: Json) => Promise<Json>
+  readonly readOnly?: boolean
 }
 export type CallFailure = EffectCause.YieldableError & {
   readonly _tag: "CallFailed"
@@ -62,7 +63,9 @@ export interface Ports {
     itemKey: Json | undefined,
     cause: Cause,
   ) => Effect.Effect<Json, CallFailure>
+  readonly settings: (key: PluginKey, subject: Subject) => Effect.Effect<Settings, unknown>
 }
+export type Settings = { readonly [name: string]: Json }
 export interface Files {
   readonly load: (digest: string, path: string) => Promise<unknown>
 }
@@ -74,6 +77,8 @@ export type Run = <A, E>(effect: Effect.Effect<A, E>, signal?: AbortSignal) => P
 export interface Failures {
   readonly call: (code: string, retry: CallFailure["retry"], detail?: Json) => CallFailure
   readonly isCall: (error: unknown) => error is CallFailure
+  /** A failed storage may answer later; anything else does not. */
+  readonly isStorage: (error: unknown) => boolean
   /** The only storage failure that is retried. */
   readonly isRevisionChanged: (error: unknown) => boolean
 }
