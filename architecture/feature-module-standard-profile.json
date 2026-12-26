@@ -85,6 +85,7 @@
         "calls",
         "relation-graph",
         "diagnostics",
+        "rights",
         "guarded-states",
         "grants",
         "questions",

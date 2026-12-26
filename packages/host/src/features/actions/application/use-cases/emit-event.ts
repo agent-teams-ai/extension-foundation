@@ -23,6 +23,7 @@ export interface Delivery {
 
 export interface Lanes {
   readonly offer: (deliveries: readonly { readonly lane: string; readonly value: Delivery }[]) => boolean
+  readonly waiting: () => number
 }
 
 export interface DeliveryState extends Neighbours {
@@ -50,6 +51,10 @@ export interface Deliveries {
   readonly observed: (publication: Publication) => Effect.Effect<void>
   /** Keeps the cascade counter of the root of `cause` while the work runs. */
   readonly keeping: <A, E>(area: string, cause: Cause, work: Effect.Effect<A, E>) => Effect.Effect<A, E>
+  /** The plan of the area changed: what was skipped before it was not lost by closing. */
+  readonly replanned: (area: string) => void
+  /** Deliveries that will not run when the Host closes now: queued, or skipped for a plugin it has stopped. */
+  readonly dropped: () => number
 }
 
 interface Root {
@@ -58,13 +63,18 @@ interface Root {
   readonly plugins: Set<string>
 }
 
-const deliver = (state: DeliveryState, area: string, delivery: Delivery): Effect.Effect<void> =>
+// `stoppedInPlan`: the plugin is stopped and the plan still counts on it, as when the Host closes.
+const deliver = (state: DeliveryState, area: string, delivery: Delivery, stoppedInPlan: () => void): Effect.Effect<void> =>
   Effect.gen(function* () {
     const { participant, payload, asked, cause } = delivery
     const key = { area, plugin: participant.plugin }
-    const stopped = ["stopped", "stopping", "failed"].includes(state.running.status(key))
+    const status = state.running.status(key)
     const current = state.sets.get(area)?.plan.observers.get(participant.target)
-    if (stopped || current?.every(({ id }) => id !== participant.id) !== false) {
+    if (status === "failed" || current?.every(({ id }) => id !== participant.id) !== false) {
+      return
+    }
+    if (status === "stopped" || status === "stopping") {
+      stoppedInPlan()
       return
     }
     const activity = activityOf(state, area, cause)
@@ -145,10 +155,16 @@ const offer = (state: DeliveryState, queue: Lanes, { chains, publication, now }:
   return "queued"
 }
 
+const sum = (counts: Iterable<number>): number => [...counts].reduce((total, count) => total + count, 0)
+
 // One queue per area, made at its first delivery.
 const queuesOf = (state: DeliveryState, chains: ReturnType<typeof roots>) => {
   const queues = new Map<string, Lanes>()
-  return (area: string) =>
+  const skipped = new Map<string, number>()
+  const skip = (area: string) => () => void skipped.set(area, (skipped.get(area) ?? 0) + 1)
+  const replanned = (area: string): void => void skipped.delete(area)
+  const dropped = () => sum(skipped.values()) + sum([...queues.values()].map((queue) => queue.waiting()))
+  const of = (area: string) =>
     Effect.suspend(() => {
       const known = queues.get(area)
       if (known !== undefined) {
@@ -156,7 +172,7 @@ const queuesOf = (state: DeliveryState, chains: ReturnType<typeof roots>) => {
       }
       const run = (delivery: Delivery) =>
         Effect.ensuring(
-          deliver(state, area, delivery),
+          deliver(state, area, delivery, skip(area)),
           Effect.sync(() => {
             chains.release(rootKey(area, delivery.cause))
           }),
@@ -167,14 +183,15 @@ const queuesOf = (state: DeliveryState, chains: ReturnType<typeof roots>) => {
         return first
       })
     })
+  return { of, replanned, dropped }
 }
 
 export function makeDeliveries(state: DeliveryState): Deliveries {
   const chains = roots()
-  const queueOf = queuesOf(state, chains)
+  const queues = queuesOf(state, chains)
   const publish = (publication: Publication) =>
     Effect.gen(function* () {
-      const queue = yield* queueOf(publication.area)
+      const queue = yield* queues.of(publication.area)
       const now = yield* Clock.currentTimeMillis
       const outcome = offer(state, queue, { chains, publication, now })
       if (typeof outcome === "object") {
@@ -200,7 +217,8 @@ export function makeDeliveries(state: DeliveryState): Deliveries {
     )
   }
 
-  return { emit: emitWith(state, publish), observed: observedWith(state, publish), keeping }
+  const { replanned, dropped } = queues
+  return { emit: emitWith(state, publish), observed: observedWith(state, publish), keeping, replanned, dropped }
 }
 
 type Publish = (publication: Publication) => Effect.Effect<"queued" | "limited" | "cascade-limit">

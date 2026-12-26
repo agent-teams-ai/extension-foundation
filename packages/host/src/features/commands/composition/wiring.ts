@@ -29,7 +29,7 @@ export interface Dependencies {
 export function wire(dependencies: Dependencies) {
   const { installations, running, actions, calls, diagnostics, packages, files, capabilities } = dependencies
   const { "plugin-states": states, "relation-graph": relations } = dependencies
-  const portsOf = (area: string) => pluginPorts(area, calls, states)
+  const portsOf = (area: string) => pluginPorts(area, { calls, states, installations })
   const neighbours = {
     running,
     portsOf,

@@ -1,4 +1,4 @@
-import { Cause, Effect, Exit, ManagedRuntime } from "effect"
+import { Cause, Effect, Exit, Layer, Logger, ManagedRuntime } from "effect"
 import { HostRoots, prepareHost } from "./composition/host.root.ts"
 import type { ApplicationEvents } from "./features/actions/composition/actions.contracts.ts"
 import type { AreaCommands } from "./features/commands/contracts/commands.ts"
@@ -65,7 +65,10 @@ export async function openHost(options: HostOptions): Promise<Host> {
     events: { "extension-foundation/host/application-events": applicationEvents },
     sources: { "extension-foundation/host/package-sources": sources },
   }
-  const runtime = ManagedRuntime.make(prepared.prepared.layer(HostRoots, { inputs }))
+  // The standard output belongs to the application: the warnings of the Host go to the error output.
+  const toStderr = Layer.succeed(Logger.LogToStderr, true)
+  const layer = prepared.prepared.layer(HostRoots, { inputs }).pipe(Layer.provideMerge(toStderr))
+  const runtime = ManagedRuntime.make(layer)
   const { commands } = await runtime.runPromise(HostRoots)
   // Everything runs in the runtime; once it is gone, the answer is that the Host is closed.
   const run: Run = async (work, signal) => {

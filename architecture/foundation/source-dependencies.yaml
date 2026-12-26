@@ -1181,7 +1181,6 @@ boundaries:
     roots:
       - packages/host/src/features/access
     entrypoints:
-      - packages/host/src/features/access/contracts/rights.ts
       - packages/host/src/features/access/adapters/test-allow-all.ts
       - packages/host/src/features/access/index.ts
       - packages/host/src/features/access/contracts/access.ts
@@ -1192,6 +1191,8 @@ boundaries:
       - packages/host/src/features/access/composition/access.module.ts
     allow:
       boundaries:
+        - package.extension.host.feature.questions
+        - package.extension.host.feature.rights
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.installations
         - package.extension.core
@@ -1285,6 +1286,24 @@ boundaries:
         - typebox
       builtins: []
       runtimeReferences: []
+  - id: package.extension.host.feature.rights
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/rights
+    entrypoints:
+      - packages/host/src/features/rights/index.ts
+      - packages/host/src/features/rights/contracts/rights.ts
+      - packages/host/src/features/rights/composition/rights.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
   - id: package.extension.host.feature.guarded-states
     dependencyMode: runtime
     roots:
@@ -1333,6 +1352,7 @@ boundaries:
       - packages/host/src/features/questions/composition/questions.contracts.ts
     allow:
       boundaries:
+        - package.extension.host.feature.rights
         - package.extension.host.feature.grants
         - package.extension.host.feature.installations
         - package.extension.core
@@ -1596,6 +1616,7 @@ boundaries:
     roots:
       - packages/host/src/features/commands
     entrypoints:
+      - packages/host/src/features/commands/composition/plugin-ports.ts
       - packages/host/src/features/commands/index.ts
       - packages/host/src/features/commands/contracts/commands.ts
       - packages/host/src/features/commands/contracts/host.ts
@@ -1631,11 +1652,18 @@ boundaries:
     dependencyMode: development
     roots:
       - packages/host/test/features/commands
-    entrypoints: []
+    entrypoints:
+      - packages/host/test/features/commands/plugin-ports.test.ts
     allow:
       boundaries:
         - package.extension.host.feature.commands
-      packages: []
+        - package.extension.host.feature.calls
+        - package.extension.host.feature.installations
+        - package.extension.host.feature.plugin-instance
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - effect
       builtins:
         - node:assert/strict
         - node:test
