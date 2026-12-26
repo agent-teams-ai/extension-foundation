@@ -1703,6 +1703,7 @@ boundaries:
         - package.extension.kit.feature.authoring
       packages: []
       builtins:
+        - node:process
         - node:util
       runtimeReferences: []
     packageExports:
@@ -1744,6 +1745,7 @@ boundaries:
         - node:module
         - node:os
         - node:path
+        - node:process
         - node:url
       runtimeReferences: []
   - id: package.extension.kit.feature.authoring.test
