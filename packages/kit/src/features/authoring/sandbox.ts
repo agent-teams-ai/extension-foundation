@@ -86,6 +86,15 @@ export type SandboxResult =
 
 export type ProbeResult = { readonly reported: unknown } | { readonly problems: readonly Problem[] }
 
+/** The imported code can print too, so the report may be anything. */
+const reportedIn = (probe: ProbeRun, text: string): ProbeResult => {
+  try {
+    return { reported: JSON.parse(text) as unknown }
+  } catch {
+    return { problems: [loadFailed(probe, `importing ${probe.subject} did not give a readable report`)] }
+  }
+}
+
 const run = async (probe: ProbeRun, directory: string): Promise<ProbeResult> => {
   const marker = `kit-${randomUUID()}:`
   const script = join(directory, "probe.mjs")
@@ -96,7 +105,7 @@ const run = async (probe: ProbeRun, directory: string): Promise<ProbeResult> => 
     return { problems: [loadFailed(probe, `importing ${probe.subject} did not end within ${probe.limitMs / 1000} seconds`)] }
   }
   const at = result.stdout.lastIndexOf(marker)
-  if (at >= 0) return { reported: JSON.parse(result.stdout.slice(at + marker.length)) as unknown }
+  if (at >= 0) return reportedIn(probe, result.stdout.slice(at + marker.length))
   if (result.stderr.includes("ERR_ACCESS_DENIED")) {
     return { problems: [effectAtImport(probe, "tried to reach what a plugin may not reach")] }
   }

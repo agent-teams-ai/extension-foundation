@@ -1,8 +1,9 @@
 import { stat } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 import { env, execPath } from "node:process"
+import { isVersion } from "@extension-foundation/core"
 import type { Problem } from "@extension-foundation/core"
-import { isVersion, problem, runNode } from "../authoring/index.ts"
+import { problem, runNode } from "../authoring/index.ts"
 
 const limitMs = 60_000
 

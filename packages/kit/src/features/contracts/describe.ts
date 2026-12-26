@@ -5,7 +5,8 @@ import type { Problem } from "@extension-foundation/core"
 import { answerOf, installedPackage, isPackageName, problem, readJson, runProbe } from "../authoring/index.ts"
 import type { PackageData } from "../authoring/index.ts"
 import { exampleOf } from "./examples.ts"
-import type { DescribeAnswer, Described, DescribedKind, Report } from "./types.ts"
+import { isReport, shortened } from "./report.ts"
+import type { DescribeAnswer, Described, DescribedKind } from "./types.ts"
 
 export interface DescribeRequest {
   readonly folder: string
@@ -73,12 +74,17 @@ const readPackage = async (folder: string, name: string, { find, kind }: Describ
     ].join("\n"),
   })
   if ("problems" in result) return refused(result.problems)
-  const { effects, problems, found, cut } = result.reported as Report
+  const { reported } = result
+  if (!isReport(reported)) {
+    return refused([problem("bad-report", name, "importing the package did not give a readable list",
+      "import it without changing what belongs to JavaScript itself")])
+  }
+  const { effects, problems, found, cut } = reported
   if (effects.length > 0) {
     return refused([problem("effect-at-import", name, `importing the package called ${[...new Set(effects)].join(", ")}`,
       "move network, timers and writing into the functions that run")])
   }
-  const described = found.map(({ path, id, kind, ...rest }): Described => ({
+  const described = shortened(found).map(({ path, id, kind, ...rest }): Described => ({
     id, kind, package: name, export: path.join("."), ...rest, example: exampleOf({ path, id, kind, ...rest }, name),
   }))
   return { described, problems: problems.map((entry) => ({ ...entry, at: name, message: `${entry.at}: ${entry.message}` })), cut }

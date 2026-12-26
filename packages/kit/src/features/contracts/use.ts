@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
-import { isPluginId, pluginPackageName } from "@extension-foundation/core"
+import { isPluginId, isVersion, pluginPackageName } from "@extension-foundation/core"
 import type { Manifest, Problem } from "@extension-foundation/core"
-import { answerOf, isVersion, opensSomething, problem, readJson } from "../authoring/index.ts"
+import { answerOf, opensSomething, problem, readJson } from "../authoring/index.ts"
 import { packContract } from "../packing/index.ts"
 import { readArchive } from "./archive.ts"
 import { declareDependency, installCommand } from "./manifest-file.ts"
@@ -54,6 +54,10 @@ const fromArchive = async (folder: string, file: string): Promise<Choice> => {
   const reading = await readArchive(resolve(file))
   if ("problems" in reading) return reading
   const { manifest } = reading
+  // The version names the file that is written.
+  if (!isVersion(manifest.version)) {
+    return refused("bad-archive", file, "its version is not an exact version", "pack the plugin again with extension-kit pack")
+  }
   if (!opensSomething(manifest)) {
     return refused("nothing-opened", file, `${manifest.id} opens nothing that another plugin could use`,
       "ask its author to open a place, an operation, an event or a state")

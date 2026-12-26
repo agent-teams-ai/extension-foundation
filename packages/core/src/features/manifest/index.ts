@@ -10,6 +10,6 @@ export type {
 export { compareSchemas } from "./compare-schemas.ts";
 export type { Change } from "./compare-schemas.ts";
 export { readManifest } from "./read-manifest.ts";
-export { isPluginId, isSegment } from "./ids.ts";
+export { isPluginId, isSegment, isVersion } from "./ids.ts";
 export type { ManifestReading } from "./read-manifest.ts";
 export { limitCovers } from "./limit-covers.ts";

@@ -22,7 +22,6 @@ interface Component { readonly kind: string; readonly props: object }
 
 // The probe stops here, far above what an answer holds and far below what the process may print.
 const maximumBytes = 1024 * 1024
-const maximumText = 200
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
 
@@ -136,16 +135,6 @@ const others = (value: unknown, path: Path): readonly Found[] => {
   return isComponent(value) ? [{ id: value.kind, path, kind: "component", input: schemaOf(value.props) }] : []
 }
 
-/** Texts of a package are data: long ones are cut. */
-const short = (value: unknown, key = ""): unknown => {
-  if (typeof value === "string") {
-    return ["title", "description", "default", "examples"].includes(key) ? value.slice(0, maximumText) : value
-  }
-  if (Array.isArray(value)) return value.map((entry) => short(entry, key))
-  if (typeof value !== "object" || value === null) return value
-  return Object.fromEntries(Object.entries(value).map(([name, entry]) => [name, short(entry, name)]))
-}
-
 const titles = (value: unknown): readonly string[] => typeof value !== "object" || value === null ? []
   : Object.entries(value).flatMap(([key, entry]) => key === "title" && typeof entry === "string" ? [entry] : titles(entry))
 
@@ -166,10 +155,9 @@ const reportOf = (input: ProbeInput): Report => {
   let bytes = 0
   const wanted = found.filter(matches(input)).toSorted((left, right) => sortKey(left) < sortKey(right) ? -1 : 1)
   for (const entry of wanted) {
-    const cut = short(entry) as Found
-    bytes += Buffer.byteLength(JSON.stringify(cut))
+    bytes += Buffer.byteLength(JSON.stringify(entry))
     if (bytes > maximumBytes) break
-    kept.push(cut)
+    kept.push(entry)
   }
   return { effects: input.effects, problems: groups.flatMap((group) => group.problems), found: kept, cut: kept.length < wanted.length }
 }

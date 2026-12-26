@@ -1,5 +1,5 @@
 import { realpath } from "node:fs/promises"
-import { manifestText, readManifest } from "@extension-foundation/core"
+import { isVersion, manifestText, readManifest } from "@extension-foundation/core"
 import type { Manifest, Problem } from "@extension-foundation/core"
 import { answerOf, problem } from "./answer.ts"
 import type { Answer } from "./answer.ts"
@@ -30,11 +30,6 @@ const graphProblems = async (folder: string, unbuilt: boolean): Promise<readonly
     return []
   }
 }
-
-const semver = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u
-
-// The version becomes a part of the archive names.
-export const isVersion = (text: string): boolean => semver.test(text)
 
 /** Types first: nothing else means much for a plugin that does not compile. */
 const inspect = async (folder: string): Promise<Checked> => {
