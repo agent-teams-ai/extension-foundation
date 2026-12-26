@@ -2552,6 +2552,7 @@ boundaries:
       - packages/kit/src/features/authoring
     entrypoints:
       - packages/kit/src/features/authoring/index.ts
+      - packages/kit/src/features/authoring/guard.ts
     allow:
       boundaries:
         - package.extension.core
