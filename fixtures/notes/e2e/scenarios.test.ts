@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync }
+  from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
 import { applicationCapabilities } from "../src/app.ts";
 import { notesIn } from "../src/db/notes.ts";
 import { openDatabase } from "../src/db/orm.ts";
 import { pluginStorage } from "../src/db/plugin-storage.ts";
 import { installNotes, type Installation } from "./install.ts";
-
-// Scenarios that install plugins need the Host of I1; I1 removes these marks.
-const waits = { skip: "waits for I1" };
 
 let installation: Installation;
 before(async () => {
@@ -62,6 +62,28 @@ async function withData(body: (data: string) => void | Promise<void>): Promise<v
   } finally {
     rmSync(data, { recursive: true, force: true });
   }
+}
+
+/** A process that answers one request at a time, so that a test can act between two of them. */
+function conversation(data: string) {
+  const child = spawn(process.execPath, [join(installation.app, "src/main.ts"), data],
+    { stdio: ["pipe", "pipe", "inherit"], timeout: 60_000 });
+  const replies = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  let id = 0;
+  return {
+    async send({ cmd, args }: Request): Promise<Reply> {
+      child.stdin.write(JSON.stringify({ id: ++id, cmd, args }) + "\n");
+      const next = await replies.next();
+      assert.ok(next.done !== true, "the process ended");
+      return JSON.parse(next.value) as Reply;
+    },
+    async end(): Promise<void> {
+      const exited = once(child, "exit");
+      child.stdin.end();
+      const [code] = await exited;
+      assert.equal(code, 0);
+    },
+  };
 }
 
 const pluginIds = ["acme/projects", "bob/history", "carol/rules"];
@@ -129,6 +151,37 @@ test("scenario 1: a note is still there in a new process", () => withData(data =
   assert.deepEqual(list?.result, [{ id, ...added }]);
 }));
 
+test("preview opens each of the three archives and says what is missing", () => withData(data => {
+  const replies = session(data, ...pluginIds.map(plugin => request("preview", { source: "file:" + archiveOf(plugin) })));
+  const previews = replies.map(reply => result<{ manifest: unknown; missing: { id: string; reason: string }[] }>(reply));
+  assert.deepEqual(previews.map(preview => preview.manifest), installation.plugins.map(plugin => plugin.manifest));
+  assert.deepEqual(previews.map(preview => preview.missing.map(one => [one.id, one.reason])),
+    [[], [["acme/projects", "absent"]], [["acme/projects", "absent"], ["bob/history", "absent"]]]);
+}));
+
+test("an application compiles the Host types without Effect installed", () => withData(consumer => {
+  const modules = join(consumer, "node_modules");
+  const installed = (name: string): string => realpathSync(join(installation.app, "node_modules", name));
+  const host = installed("@extension-foundation/host");
+  mkdirSync(join(modules, "@extension-foundation/host"), { recursive: true });
+  cpSync(join(host, "dist"), join(modules, "@extension-foundation/host/dist"), { recursive: true });
+  cpSync(join(host, "package.json"), join(modules, "@extension-foundation/host/package.json"));
+  // `core` and the schema library it types with, as the Host installs them; no `effect`.
+  const core = realpathSync(join(host, "..", "core"));
+  symlinkSync(core, join(modules, "@extension-foundation/core"), "junction");
+  symlinkSync(realpathSync(join(core, "..", "..", "typebox")), join(modules, "typebox"), "junction");
+  writeFileSync(join(consumer, "package.json"), JSON.stringify({ type: "module" }));
+  writeFileSync(join(consumer, "use.ts"),
+    "import type { Host, HostOptions } from \"@extension-foundation/host\";\n" +
+    "export type Used = readonly [Host, HostOptions];\n");
+  const compiled = spawnSync(process.execPath, [join(installation.app, "node_modules/typescript/bin/tsc"),
+    "--strict", "--noEmit", "--target", "ES2024", "--lib", "ES2024,DOM", "--module", "NodeNext", "--types", "",
+    "--preserveSymlinks", "--skipLibCheck", "false", "--explainFiles", "--pretty", "false", "use.ts"],
+    { cwd: consumer, encoding: "utf8", timeout: 120_000 });
+  assert.equal(compiled.status, 0, compiled.stdout + compiled.stderr);
+  assert.doesNotMatch(compiled.stdout, /node_modules\/(\.pnpm\/)?effect/u);
+}));
+
 test("a refused line is answered and the process goes on", () => withData(data => {
   const one = (id: number, cmd: string, args: object = {}) => JSON.stringify({ id, cmd, args });
   const replies = lines(data, [
@@ -137,11 +190,11 @@ test("a refused line is answered and the process goes on", () => withData(data =
   ]);
   assert.deepEqual(replies.map(reply => [reply.id, reply.ok, reply.error?.code]), [
     [null, false, "bad-request"], [null, false, "bad-request"], [1, false, "bad-request"],
-    [2, false, "bad-request"], [3, false, "not-available"], [4, true, undefined],
+    [2, false, "bad-request"], [3, false, "unknown-source"], [4, true, undefined],
   ]);
 }));
 
-test("scenario 2: the install order changes nothing", waits, async () => {
+test("scenario 2: the install order changes nothing", async () => {
   const orders = [pluginIds, ["carol/rules", "bob/history", "acme/projects"],
     ["bob/history", "carol/rules", "acme/projects"]];
   const observed: unknown[] = [];
@@ -158,14 +211,6 @@ test("scenario 2: the install order changes nothing", waits, async () => {
   assert.deepEqual(observed[2], observed[0]);
 });
 
-/** The state after scenario 3: all installed, one task before the choice and one after it. */
-function scenarioThree(data: string): readonly Reply[] {
-  return session(data, ...pluginIds.map(install), call("a".repeat(40)), call("abcd"),
-    items("acme/projects/tabs"), items("bob/history/entry-panels"),
-    request("choose", { target: createTask, contribution: "carol/rules/local" }), call("abcd"),
-    request("note.list"), request("close"));
-}
-
 /** The value of `carol/rules/last-task`, read through the storage port. */
 async function lastTask(data: string): Promise<unknown> {
   const orm = await openDatabase(data);
@@ -178,9 +223,31 @@ async function lastTask(data: string): Promise<unknown> {
   }
 }
 
-test("scenario 3: the chain changes, checks, wraps, replaces and observes", waits, () => withData(async data => {
-  const [refused, first, tabs, panels, chosen, local, notes] = scenarioThree(data).slice(pluginIds.length);
+/**
+ * The state after scenario 3: all installed, one task before the choice and one after it. An observer
+ * runs after its call is answered, so the process lives until the observation of the last one is stored.
+ */
+async function scenarioThree(data: string): Promise<readonly Reply[]> {
+  const app = conversation(data);
+  const replies: Reply[] = [];
+  for (const one of [...pluginIds.map(install), call("a".repeat(40)), call("abcd"), items("acme/projects/tabs"),
+    items("bob/history/entry-panels"), request("choose", { target: createTask, contribution: "carol/rules/local" }),
+    call("abcd"), request("note.list")]) {
+    replies.push(await app.send(one));
+  }
+  // Each round trip lets the process go on; no time is waited for.
+  for (let turn = 0; turn < 500 && await lastTask(data) !== "local-1"; turn += 1) {
+    await app.send(request("note.list"));
+  }
+  await app.send(request("close"));
+  await app.end();
+  return replies;
+}
+
+test("scenario 3: the chain changes, checks, wraps, replaces and observes", () => withData(async data => {
+  const [refused, first, tabs, panels, chosen, local, notes] = (await scenarioThree(data)).slice(pluginIds.length);
   assert.equal(refused?.error?.code, "failed");
+  assert.match(refused?.error?.message ?? "", /The title is too long/u);
   assert.deepEqual(refused?.error?.detail,
     { reason: "refused", refusals: [{ contribution: "carol/rules/title", text: "The title is too long" }] });
   const { title } = result<{ id: string; title: string }>(first);
@@ -194,8 +261,8 @@ test("scenario 3: the chain changes, checks, wraps, replaces and observes", wait
   assert.equal(await lastTask(data), "local-1");
 }));
 
-test("scenario 4: a new process has the same state, choice and flags", waits, () => withData(async data => {
-  scenarioThree(data);
+test("scenario 4: a new process has the same state, choice and flags", () => withData(async data => {
+  await scenarioThree(data);
   const [state] = session(data, request("state"));
   assert.deepEqual(result<View[]>(state).map(view => [view.plugin, view.enabled, view.status]),
     pluginIds.map(plugin => [plugin, true, "running"]));
@@ -205,7 +272,7 @@ test("scenario 4: a new process has the same state, choice and flags", waits, ()
   assert.deepEqual(result(answer), { id: "local-1", title: "[Team] abcd" });
 }));
 
-test("scenario 5: disabling the middle plugin switches off exactly its dependants", waits, () => withData(data => {
+test("scenario 5: disabling the middle plugin switches off exactly its dependants", () => withData(data => {
   const [before] = session(data, ...pluginIds.map(install), request("state")).slice(pluginIds.length);
   const history = result<View[]>(before).find(view => view.plugin === "bob/history");
   assert.ok(history !== undefined);
@@ -222,7 +289,7 @@ test("scenario 5: disabling the middle plugin switches off exactly its dependant
   assert.deepEqual(result<View[]>(again).map(view => view.status), ["running", "running", "running"]);
 }));
 
-test("scenario 6: a killed installation is complete or absent", waits, async () => {
+test("scenario 6: a killed installation is complete or absent", async () => {
   for (const moment of ["before:put", "after:put", "before:save", "after:save"]) {
     let kills = 0;
     for (let count = 1, killed = true; killed; count += 1) {
@@ -242,7 +309,7 @@ test("scenario 6: a killed installation is complete or absent", waits, async () 
   }
 });
 
-test("scenario 7: close leaves no debt and the process ends by itself", waits, () => withData(data => {
+test("scenario 7: close leaves no debt and the process ends by itself", () => withData(data => {
   const replies = session(data, ...pluginIds.map(install), call("abcd"), request("close"));
   const report = result<{ complete: boolean; debts: unknown }>(replies.at(-1));
   assert.equal(report.complete, true);
