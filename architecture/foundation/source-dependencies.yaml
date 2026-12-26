@@ -1065,6 +1065,7 @@ boundaries:
       - packages/host/src/features/actions/composition/actions.contracts.ts
       - packages/host/src/features/actions/composition/actions.group.ts
       - packages/host/src/features/actions/domain/participants.ts
+      - packages/host/src/features/actions/domain/effect-rank.ts
     allow:
       boundaries:
         - package.extension.host.feature.access
