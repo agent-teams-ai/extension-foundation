@@ -79,7 +79,6 @@ test("product source records remain candidate-only and structurally complete", a
     "does not prove remote publication, repository independence, product approval, or promotion readiness",
   ]);
   assert.deepEqual(Object.keys(evidence.products).sort(), [
-    "agentRuntime",
     "frontend",
     "orchestrator",
   ]);
@@ -263,9 +262,9 @@ test("ADR-0015 authorizes neutral 0.x while retaining product-local gates", asyn
   );
 });
 
-test("every current product projection uses one exact pinned revision", async () => {
+test("historical product projections retain exact pins and identify the active source lock", async () => {
   const evidence = parse(
-    await readFile(resolve(dossier, "consumer-source-evidence.yaml"), "utf8"),
+    await readFile(resolve(dossier, "consumer-source-evidence.retained-20260828.yaml"), "utf8"),
   ) as {
     readonly products: Record<string, { readonly commit: string }>;
   };
@@ -277,6 +276,7 @@ test("every current product projection uses one exact pinned revision", async ()
       readonly historicalFoundationPullRequest: number;
     };
     readonly products: Record<string, { readonly revision: string }>;
+    readonly evidenceArtifacts: { readonly consumerSources: string; readonly activeConsumerSources: string };
     readonly followUp: { readonly lineage: string; readonly agentRuntimeRevision: string };
     readonly verdicts: {
       readonly L0PureDi: { readonly orchestrator: string };
@@ -287,6 +287,8 @@ test("every current product projection uses one exact pinned revision", async ()
   assert.equal(manifest.baseline.stackedOn, "none");
   assert.equal(manifest.baseline.historicalFoundationPullRequest, 17);
   assert.equal(manifest.verdicts.L0PureDi.orchestrator, "exact-source-custody-recorded");
+  assert.equal(manifest.evidenceArtifacts.consumerSources, "consumer-source-evidence.retained-20260828.yaml");
+  assert.equal(manifest.evidenceArtifacts.activeConsumerSources, "consumer-source-evidence.yaml");
   const expected = Object.fromEntries(
     Object.entries(evidence.products).map(([product, record]) => [product, record.commit]),
   );
@@ -344,12 +346,8 @@ test("complete Linux CI verifies exact product sources without changing intrinsi
   };
   const ignore = await readFile(resolve(root, ".gitignore"), "utf8");
   assert.match(workflow, /^  product-sources:\n[\s\S]*?runs-on: ubuntu-24\.04/mu);
+  assert.doesNotMatch(workflow, /repository: agent-teams-ai\/agent-runtime/u);
   for (const [repository, revision, path] of [
-    [
-      "agent-teams-ai/agent-runtime",
-      "7be998237a4c262bee9c4198d554b43cd2757ac6",
-      ".product-sources/agent-runtime",
-    ],
     [
       "agent-teams-ai/agent-teams-orchestrator",
       "4c5f55366ed8c83f97374b66c8e9f84059c47382",
