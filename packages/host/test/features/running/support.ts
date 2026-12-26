@@ -10,6 +10,15 @@ import type { RunningPorts } from "../../../src/features/running/composition/run
 import { runningModule } from "../../../src/features/running/composition/running.module.ts"
 import type { Running } from "../../../src/features/running/contracts/running.ts"
 import { declareModule } from "@get-modular/assembly"
+import { DiagnosticsContract } from "../../../src/features/diagnostics/composition/diagnostics.contracts.ts"
+import type { DiagnosticEntry } from "../../../src/features/diagnostics/contracts/entry.ts"
+import { HistoryContract } from "../../../src/features/history/composition/history.contracts.ts"
+import type { History, Started } from "../../../src/features/history/contracts/history.ts"
+import { StorageFailed } from "../../../src/features/installations/contracts/errors.ts"
+import type { Subject } from "../../../src/features/installations/contracts/subject.ts"
+import { RightsContract } from "../../../src/features/rights/composition/rights.contracts.ts"
+import type { Rights } from "../../../src/features/rights/contracts/rights.ts"
+import type { Diagnostics } from "../../../src/features/diagnostics/contracts/diagnostics.ts"
 
 export class Roots extends Context.Service<Roots, { readonly running: Running }>()("test/running/Roots") {}
 
@@ -79,6 +88,15 @@ export interface World {
   /** Runs inside the build of an instance, after its resource is acquired. */
   building: (plugin: string) => Effect.Effect<void, StartFailed, Scope.Scope>
   behaviour: Behaviour
+  /** Who background work runs as; by default the one who installed the plugin. */
+  background: (installedBy: Subject) => Promise<Subject | undefined>
+  /** The history cannot store the start of a run. */
+  historyDown: boolean
+  /** What the module asked, stored and reported. */
+  readonly asked: string[]
+  readonly started: Started[]
+  readonly finished: { readonly activity: string; readonly code: string }[]
+  readonly entries: DiagnosticEntry[]
 }
 
 export const world = (change: Partial<World> = {}): World => ({
@@ -86,6 +104,12 @@ export const world = (change: Partial<World> = {}): World => ({
   released: 0,
   building: () => Effect.void,
   behaviour: async (_contribution, invocation) => invocation.input ?? null,
+  background: async (installedBy) => installedBy,
+  historyDown: false,
+  asked: [],
+  started: [],
+  finished: [],
+  entries: [],
   ...change,
 })
 
@@ -117,6 +141,64 @@ const factoryDeclaration = declareModule({
   slots: [],
 })
 
+const owner = { authority: "extension-foundation", path: ["host"] }
+const memory = (name: string, provides: Parameters<typeof declareModule>[0]["provides"]) =>
+  declareModule({
+    moduleId: `extension-foundation/host/${name}`,
+    implementationId: `extension-foundation/host/${name}/memory`,
+    owner,
+    provides,
+    slots: [],
+  })
+const rightsDeclaration = memory("rights", [RightsContract.provide()])
+const historyDeclaration = memory("history", [HistoryContract.provide()])
+const diagnosticsDeclaration = memory("diagnostics", [DiagnosticsContract.provide()])
+
+/** In-memory neighbours of `running` beside the instance factory. */
+export const neighboursOf = (seen: World) => {
+  const rights: Rights = {
+    may: async (_subject, _area, questions) => questions.map(() => true),
+    containers: async () => [],
+    background: (area, plugin, installedBy) => {
+      seen.asked.push(`${area} ${plugin} ${installedBy.id}`)
+      return seen.background(installedBy)
+    },
+  }
+  const history: History = {
+    start: (line) =>
+      seen.historyDown
+        ? Effect.fail(new StorageFailed({ cause: new Error("down") }))
+        : Effect.sync(() => {
+            seen.started.push(line)
+          }),
+    finish: (activity, result) =>
+      Effect.sync(() => {
+        seen.finished.push({ activity, code: result.code })
+        return { done: [] }
+      }),
+    decided: () => Effect.void,
+    activities: () => Effect.succeed([]),
+  }
+  const diagnostics: Diagnostics = {
+    record: (_area, entry) =>
+      Effect.sync(() => {
+        seen.entries.push(entry)
+      }),
+    list: () => Effect.succeed(seen.entries),
+  }
+  return [
+    implement<RunningPorts>()(rightsDeclaration, () =>
+      Effect.succeed({ instance: rights, capabilities: { [RightsContract.id]: rights } }),
+    ),
+    implement<RunningPorts>()(historyDeclaration, () =>
+      Effect.succeed({ instance: history, capabilities: { [HistoryContract.id]: history } }),
+    ),
+    implement<RunningPorts>()(diagnosticsDeclaration, () =>
+      Effect.succeed({ instance: diagnostics, capabilities: { [DiagnosticsContract.id]: diagnostics } }),
+    ),
+  ]
+}
+
 export const prepareRunning = (seen: World) => {
   const factory = implement<RunningPorts>()(factoryDeclaration, () => {
     const built = factoryOf(seen)
@@ -124,7 +206,7 @@ export const prepareRunning = (seen: World) => {
   })
   return effectFor<RunningPorts>().prepare({
     profileId: "test/running",
-    modules: [runningModule, factory],
+    modules: [runningModule, factory, ...neighboursOf(seen)],
     roots: { running: runningModule },
   })
 }
