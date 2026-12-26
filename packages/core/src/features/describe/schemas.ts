@@ -1,0 +1,69 @@
+import { canonicalJson, schemaWords } from "../manifest/index.ts"
+import type { EffectKind, Json, JsonSchema } from "../manifest/index.ts"
+
+type Change = (schema: JsonSchema) => JsonSchema
+
+const isSchema = (value: Json): value is JsonSchema => typeof value === "object" && value !== null && !Array.isArray(value)
+
+/** Applies `change` to every schema directly inside `schema`. Data such as `enum` and `default` is not a schema. */
+const inner = (schema: JsonSchema, change: Change): JsonSchema => {
+  const one = (value: Json): Json => (isSchema(value) ? change(value) : value)
+  const many = (value: Json): Json => (Array.isArray(value) ? value.map(one) : one(value))
+  const named = (value: Json): Json =>
+    isSchema(value) ? Object.fromEntries(Object.entries(value).map(([name, entry]) => [name, one(entry)])) : value
+  return Object.fromEntries(Object.entries(schema).map(([word, value]): [string, Json] => {
+    if (word === "properties" || word === "patternProperties") return [word, named(value)]
+    if (word === "items" || word === "additionalProperties" || word === "anyOf" || word === "allOf") return [word, many(value)]
+    return [word, value]
+  }))
+}
+
+// TypeBox writes `Type.Record(Type.String(), X)` as one pattern for every key.
+const anyKey = "^.*$"
+
+const plain = (schema: JsonSchema): JsonSchema => {
+  const { patternProperties, required, ...rest } = inner(schema, plain)
+  const patterns = patternProperties !== undefined && isSchema(patternProperties) ? Object.entries(patternProperties) : []
+  const [pattern, values] = patterns.at(0) ?? []
+  const record = patterns.length === 1 && pattern === anyKey
+  return {
+    ...rest,
+    // `required` is a set: the order of the properties in the source does not matter.
+    ...(Array.isArray(required) ? { required: required.map(String).toSorted() } : {}),
+    ...(record ? { additionalProperties: values ?? true } : {}),
+    ...(record || patternProperties === undefined ? {} : { patternProperties }),
+  }
+}
+
+/** A JSON copy of a TypeBox schema, as the manifest stores it. */
+export const jsonSchemaOf = (schema: unknown): JsonSchema => {
+  const copy: Json = JSON.parse(JSON.stringify(schema))
+  return isSchema(copy) ? plain(copy) : {}
+}
+
+/** The keywords of `schema` that a manifest may not use. */
+export const forbiddenWords = (schema: JsonSchema): readonly string[] => {
+  const found = Object.keys(schema).filter((word) => !schemaWords.includes(word))
+  inner(schema, (child) => {
+    found.push(...forbiddenWords(child))
+    return child
+  })
+  return found
+}
+
+const withoutTexts = (schema: JsonSchema): JsonSchema => {
+  const { title: _title, description: _description, examples: _examples, ...rest } = inner(schema, withoutTexts)
+  return rest
+}
+
+export interface Shape { readonly input: unknown; readonly output: unknown; readonly effect?: EffectKind }
+
+/** Equal for two contracts that take and give the same data, whatever their texts say. */
+export const fingerprint = (sha256: (text: string) => string, { input, output, effect }: Shape): string => {
+  const shape = {
+    input: withoutTexts(jsonSchemaOf(input)),
+    output: withoutTexts(jsonSchemaOf(output)),
+    ...(effect === undefined ? {} : { effect }),
+  }
+  return `sha256:${sha256(canonicalJson(shape))}`
+}

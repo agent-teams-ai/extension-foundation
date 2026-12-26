@@ -7,6 +7,7 @@
       "features": [
         "contributions",
         "contract",
+        "describe",
         "manifest",
         "errors",
         "run",

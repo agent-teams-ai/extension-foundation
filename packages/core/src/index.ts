@@ -26,6 +26,10 @@ export { CallError, attempt } from "./features/errors/index.ts";
 export type {
   EffectKind, Json, JsonSchema, Manifest, ManifestAction, ManifestContribution, ManifestEvent, ManifestItem,
   ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestPlace, ManifestSetting, ManifestState,
-  ManifestView, Named, NeedUse, Problem,
+  ManifestView, Named, NeedUse, Opened, Problem,
 } from "./features/manifest/index.ts";
 export { canonicalJson, manifestSchema, schemaWords } from "./features/manifest/index.ts";
+export type { Change, ManifestReading } from "./features/manifest/index.ts";
+export { compareSchemas, isPluginId, isSegment, readManifest } from "./features/manifest/index.ts";
+export { describePlugin } from "./features/describe/index.ts";
+export type { BuiltFile, BuiltView, DescribeInput, DescribeResult, Installed } from "./features/describe/index.ts";

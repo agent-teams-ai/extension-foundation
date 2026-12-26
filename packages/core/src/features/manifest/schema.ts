@@ -37,10 +37,13 @@ const contribution = Type.Object({
   id: text, action, target: text, fields, uses: list(needUse),
   file: optional(text), views: optional(list(view)), input: optional(record(text)),
 })
-const place = Type.Object({ ...named, kind: text, input: jsonSchema })
-const item = Type.Object({ ...named, place: text, allow: list(Type.Union([Type.Literal("change"), Type.Literal("replace")])) })
+const way = Type.Union([Type.Literal("before"), Type.Literal("after"), Type.Literal("around"), Type.Literal("instead")])
+const opened = { ...named, exportName: text }
+const placed = { kind: text, input: jsonSchema, at: optional(Type.Array(way, { minItems: 1, maxItems: 4, uniqueItems: true })) }
+const place = Type.Object({ ...opened, ...placed })
+const item = Type.Object({ ...opened, ...placed, place: text, allow: list(Type.Union([Type.Literal("change"), Type.Literal("replace")])) })
 const operation = Type.Object({
-  ...named, input: jsonSchema, output: jsonSchema,
+  ...opened, input: jsonSchema, output: jsonSchema,
   allow: list(Type.Union([Type.Literal("handle"), Type.Literal("check"), Type.Literal("wrap"), Type.Literal("observe"), Type.Literal("replace")])),
   uses: list(needUse),
   object: optional(Type.Union([Type.Literal("none"), Type.Array(text, { minItems: 1 })])),
@@ -49,9 +52,9 @@ const operation = Type.Object({
   raise: optional(Type.Object({ effect: optional(raised), importance: optional(Type.Literal("important")) })),
   onWrapError: optional(Type.Literal("stop")),
 })
-const event = Type.Object({ ...named, data: jsonSchema, object: optional(object) })
+const event = Type.Object({ ...opened, data: jsonSchema, object: optional(object) })
 const state = Type.Object({
-  ...named, key: optional(jsonSchema), value: jsonSchema, initial: json,
+  ...named, exportName: optional(text), key: optional(jsonSchema), value: jsonSchema, initial: json,
   keep: Type.Union([Type.Literal("always"), Type.Literal("session")]),
   for: Type.Union([Type.Literal("person"), Type.Literal("object"), Type.Literal("everyone")]),
   object: optional(object), allow: list(Type.Literal("read")),

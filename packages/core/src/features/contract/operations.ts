@@ -3,8 +3,8 @@ import type { Target, Field, Need, Needs } from "./capabilities.ts";
 import type { Ctx } from "./context.ts";
 import { contribution } from "./contributions.ts";
 import type { Options } from "./contributions.ts";
-import { described, toUse, useOf, usesOf } from "./descriptors.ts";
-import type { Load, DescribedContribution } from "./descriptors.ts";
+import { described, frozenCopy, toUse, useOf, usesOf } from "./descriptors.ts";
+import type { Load, DescribedContribution, UseOptions } from "./descriptors.ts";
 import type { ManifestAction, NeedUse } from "../manifest/index.ts";
 import type { FitsRun, Uses } from "./places.ts";
 // --- operations
@@ -17,14 +17,18 @@ export type Verbs<I, O, A extends OpAllow> =
   & ("replace" extends A ? { replace<C, N extends Need = never>(id: string, o: Uses<N> & { run: Load<{ readonly run: (input: Readonly<I>, ctx: C) => Promise<O> }> } & FitsRun<N, C>): DescribedContribution } : {})
 export type HandleUses<U, N extends Need> = [U] extends [never] ? { uses?: Needs<N> } : { uses?: { "remove uses: the operation declares them": never } }
 export type FitsHandle<Id extends string, U, N extends Need, C> = [U] extends [never] ? FitsRun<N, C> : [Ctx<{ operation: { readonly op: Id; readonly u?: U } }>] extends [C] ? unknown : { "the file expects a need missing in the operation": never }
-export type OpOn<Id extends string, I, O, Obj extends string> = [Exclude<Obj, "none">] extends [never] ? {} : { readonly object?: Obj | readonly [Obj, ...Obj[]]; readonly on: (bind: Record<Exclude<Obj, "none">, Target> | "every") => BoundOp<Id, I, O> }
-export interface BoundOp<Id extends string, I, O> { readonly op: Id; readonly in?: I; readonly out?: O; readonly bound: true }
+export type OpOn<Id extends string, I, O, Obj extends string> = [Exclude<Obj, "none">] extends [never] ? {} : { readonly object?: Obj | readonly [Obj, ...Obj[]]; readonly on: (bind: Record<Exclude<Obj, "none">, Target> | "every") => BoundOp<Id, I, O, Obj> }
+export interface BoundOp<Id extends string, I, O, Obj extends string = string> {
+  readonly op: Id; readonly in?: I; readonly out?: O; readonly bound: true
+  with(o: UseOptions & { readonly only?: never }): BoundOp<Id, I, O, Obj>
+  readonly on: (bind: Record<Exclude<Obj, "none">, Target> | "every") => BoundOp<Id, I, O, Obj>
+}
 export type Operation<I, O, A extends OpAllow, Id extends string = string, U = never, Obj extends string = never> = { readonly u?: U; readonly op: Id; readonly in?: I; readonly out?: O; handle<C, N extends Need = never>(name: string, o: HandleUses<U, N> & { run: Load<{ readonly run: (input: Readonly<I>, ctx: C) => Promise<O> }> } & FitsHandle<Id, U, N, C>): DescribedContribution } & OpOn<Id, I, O, Obj> & Verbs<I, O, A>
 export type In<T> = T extends { readonly in?: infer I } ? Readonly<Exclude<I, undefined>> : never
 export type Out<T> = T extends { readonly out?: infer O } ? Exclude<O, undefined> : never
 export type Next<T> = (input: In<T>) => Promise<Out<T>>
 export type Done<T> = { readonly input: In<T>; readonly output: Readonly<Out<T>> }
-export type ObjectRule<U> = U extends { readonly on: (bind: any) => unknown; readonly object?: infer Obj } ? ([Exclude<Obj, undefined | "none">] extends [never] ? unknown : { "this need has an object: add .on(...)": never }) : unknown
+export type ObjectRule<U> = U extends { readonly bound: true } ? unknown : U extends { readonly on: (bind: any) => unknown; readonly object?: infer Obj } ? ([Exclude<Obj, undefined | "none">] extends [never] ? unknown : { "this need has an object: add .on(...)": never }) : unknown
 export type RequestRule<A, Obj> = "handle" extends A ? [Obj] extends [never] ? { "a request states object: a field of the input or none": never } : unknown : unknown
 // "none", or a frozen list of input fields, also for one field.
 const objectFields = (object: string | readonly string[]): "none" | readonly string[] => {
@@ -37,11 +41,11 @@ const objectFields = (object: string | readonly string[]): "none" | readonly str
   }
   return Object.freeze(fields)
 }
-export const defineOperation: <const Id extends `${string}/${string}/${string}`, I extends TSchema, O extends TSchema, const A extends OpAllow = never, const U extends Need = never, const Obj extends Field<Static<I>> | "none" = never>(id: Id, o: { input: I; output: O; allow?: readonly A[]; uses?: readonly (U extends unknown ? U & ObjectRule<U> : never)[]; object?: Obj | readonly [Obj, ...Obj[]]; readOnly?: true; long?: true; raise?: { effect?: "change" | "send" | "run"; importance?: "important" }; onWrapError?: "stop" } & RequestRule<A, Obj>) => Operation<Static<I>, Static<O>, A, Id, U, Obj> = (id, options) => {
-  const { input, output, allow, uses, object, readOnly, long, raise, onWrapError } = options
+export const defineOperation: <const Id extends `${string}/${string}/${string}`, I extends TSchema, O extends TSchema, const A extends OpAllow = never, const U extends Need = never, const Obj extends Field<Static<I>> | "none" = never>(id: Id, o: { input: I; output: O; allow?: readonly A[]; uses?: readonly (U extends unknown ? U & ObjectRule<U> : never)[]; object?: Obj | readonly [Obj, ...Obj[]]; readOnly?: true; long?: true; raise?: { effect?: "change" | "send" | "run"; importance?: "important" }; onWrapError?: "stop"; renamedFrom?: readonly `${string}/${string}/${string}`[] } & RequestRule<A, Obj>) => Operation<Static<I>, Static<O>, A, Id, U, Obj> = (id, options) => {
+  const { input, output, allow, uses, object, readOnly, long, raise, onWrapError, renamedFrom } = options
   const needs = (uses ?? []).map(toUse)
   const verb = (action: ManifestAction) => (name: string, { uses: declared, run }: Options) =>
-    contribution({ action, target: id, name, uses: usesOf(declared), load: run })
+    contribution({ action, target: id, name, uses: usesOf(declared), refs: [source], load: run })
   const source = {
     kind: "operation" as const, id, op: id, input, output,
     allow: Object.freeze([...(allow ?? [])]),
@@ -51,6 +55,7 @@ export const defineOperation: <const Id extends `${string}/${string}/${string}`,
     ...(long === undefined ? {} : { long }),
     ...(raise === undefined ? {} : { raise: Object.freeze({ ...raise }) }),
     ...(onWrapError === undefined ? {} : { onWrapError }),
+    ...(renamedFrom === undefined ? {} : { renamedFrom: frozenCopy(renamedFrom) }),
     on: (bind: NonNullable<NeedUse["on"]>) => useOf(source, { id, on: bind }),
     handle: verb("handle"), check: verb("check"), wrap: verb("wrap"), observe: verb("observe"), replace: verb("replace"),
   }
