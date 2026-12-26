@@ -9,6 +9,7 @@ import { TestClock } from "effect/testing"
 import { testAllowAll } from "../../src/features/access/adapters/test-allow-all.ts"
 import { instancesGroup } from "../../src/composition/instances.group.ts"
 import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
+import type { HistoryPorts } from "../../src/features/history/composition/history.contracts.ts"
 import {
   AccessContract,
   ActionsContract,
@@ -30,13 +31,19 @@ import type { PluginPorts } from "../../src/features/plugin-instance/index.ts"
 import type { RunningPorts } from "../../src/features/running/composition/running.contracts.ts"
 import { runningModule } from "../../src/features/running/composition/running.module.ts"
 import type { Running } from "../../src/features/running/contracts/running.ts"
-import { standInHistoryModule, standInRightsModule } from "../../src/features/running/composition/stand-ins.module.ts"
+import { standInRightsModule } from "../../src/features/running/composition/stand-ins.module.ts"
+import { historyGroup } from "../../src/features/history/composition/history.group.ts"
+import {
+  InstallationsContract,
+  PluginHistoryContract,
+} from "../../src/features/history/composition/history.contracts.ts"
+import { createMemoryHistory } from "../../src/features/history/testing/memory-history.ts"
 import { contribution, manifest, operation } from "../features/actions/manifests.ts"
 import { active, cause } from "../features/actions/support.ts"
 import { installation, key, ports } from "../features/running/support.ts"
 import type { Ctx } from "../features/plugin-instance/support.ts"
 
-type Ports = ActionsPorts & CallsPorts & RunningPorts & InstanceFactoryPorts
+type Ports = ActionsPorts & CallsPorts & RunningPorts & InstanceFactoryPorts & HistoryPorts
 
 const op = "acme/app/save"
 const title = { title: "a" }
@@ -98,7 +105,37 @@ const fakes = (diagnostics: string[], files: PluginFiles) => {
     }),
     () => Effect.succeed({ instance: files, capabilities: { [PluginFilesContract.id]: files } }),
   )
-  return [access, records, stored] as const
+  const lines = implement<Ports>()(
+    declareModule({
+      moduleId: "extension-foundation/host/plugin-history",
+      implementationId: "extension-foundation/host/plugin-history/memory",
+      owner,
+      provides: [PluginHistoryContract.provide()],
+      slots: [],
+    }),
+    () => {
+      const value = createMemoryHistory()
+      return Effect.succeed({ instance: value, capabilities: { [PluginHistoryContract.id]: value } })
+    },
+  )
+  const installed = implement<Ports>()(
+    declareModule({
+      moduleId: "extension-foundation/host/installations",
+      implementationId: "extension-foundation/host/installations/memory",
+      owner,
+      provides: [InstallationsContract.provide()],
+      slots: [],
+    }),
+    () => {
+      const unused = () => Effect.die("unused")
+      const value = {
+        list: () => Effect.succeed({ items: [], broken: [] }),
+        get: unused, manifest: unused, create: unused, save: unused, remove: unused, choices: unused, saveChoices: unused,
+      }
+      return Effect.succeed({ instance: value, capabilities: { [InstallationsContract.id]: value } })
+    },
+  )
+  return [access, records, stored, lines, installed] as const
 }
 
 interface Host {
@@ -127,7 +164,7 @@ const prepare = (diagnostics: string[], files: PluginFiles) => {
   return effectFor<Ports>().prepare({
     profileId: "test/observer-cascade",
     modules: [
-      actionsGroup, callsGroup, runningModule, standInHistoryModule, standInRightsModule, instancesGroup,
+      actionsGroup, callsGroup, runningModule, historyGroup, standInRightsModule, instancesGroup,
       ...fakes(diagnostics, files), root,
     ],
     inputs: {

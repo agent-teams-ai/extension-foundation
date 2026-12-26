@@ -27,11 +27,13 @@ import {
   portsInputDeclaration,
 } from "../../src/features/plugin-instance/composition/plugin-instance.declaration.ts"
 import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
-import { standInHistoryDeclaration, standInRightsDeclaration } from "../../src/features/running/composition/stand-ins.declaration.ts"
+import { standInRightsDeclaration } from "../../src/features/running/composition/stand-ins.declaration.ts"
 import { diagnosticsDeclaration } from "../../src/features/diagnostics/composition/diagnostics.declaration.ts"
 import { diagnosticsModule } from "../../src/features/diagnostics/composition/diagnostics.module.ts"
-import { standInHistoryModule, standInRightsModule } from "../../src/features/running/composition/stand-ins.module.ts"
+import { standInRightsModule } from "../../src/features/running/composition/stand-ins.module.ts"
 import type { Running } from "../../src/features/running/contracts/running.ts"
+import { HistoryContract } from "../../src/features/history/composition/history.contracts.ts"
+import type { History } from "../../src/features/history/contracts/history.ts"
 import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
 
 class Roots extends Context.Service<Roots, { readonly running: Running }>()("test/instance/Roots") {}
@@ -51,11 +53,29 @@ const filesModule = (files: PluginFiles) =>
     Effect.succeed({ instance: files, capabilities: { [PluginFilesContract.id]: files } }),
   )
 
+const historyDeclaration = declareModule({
+  moduleId: "extension-foundation/host/history",
+  implementationId: "extension-foundation/host/history/memory",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [HistoryContract.provide()],
+  slots: [],
+})
+
+const history: History = {
+  start: () => Effect.void,
+  finish: () => Effect.succeed({ done: [] }),
+  decided: () => Effect.void,
+  activities: () => Effect.succeed([]),
+}
+
+const historyModule = implement<Ports>()(historyDeclaration, () =>
+  Effect.succeed({ instance: history, capabilities: { [HistoryContract.id]: history } }))
+
 const prepare = (files: PluginFiles) =>
   effectFor<Ports>().prepare({
     profileId: "test/instances",
     modules: [
-      runningModule, standInHistoryModule, standInRightsModule, diagnosticsModule, instancesGroup, filesModule(files),
+      runningModule, historyModule, standInRightsModule, diagnosticsModule, instancesGroup, filesModule(files),
     ],
     roots: { running: runningModule },
   })
@@ -67,7 +87,7 @@ test("the Host modules are wired as the bindings say", async () => {
   }
   const declarations = [
     runningDeclaration, instanceFactoryDeclaration, filesDeclaration, diagnosticsDeclaration,
-    standInHistoryDeclaration, standInRightsDeclaration,
+    historyDeclaration, standInRightsDeclaration,
   ]
   checkBindings(result.composition, declarations, {
     bindings: [...runningBindings, ...instanceFactoryBindings],
