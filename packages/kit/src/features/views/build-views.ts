@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { basename, extname, join, relative, resolve, sep } from "node:path"
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path"
 import type { BuiltView } from "@extension-foundation/core"
 import { build } from "esbuild"
 import type { BuildOptions, Plugin } from "esbuild"
@@ -92,10 +92,23 @@ async function hasElementTag(root: string, files: readonly string[]): Promise<bo
   return false
 }
 
+const readJson = async <T>(file: string): Promise<T> => JSON.parse(await readFile(file, "utf8")) as T
+
+/** A pnpm catalog keeps the version outside the manifest; the installed React is what the view is built with. */
+async function installedReact(folder: string): Promise<string> {
+  try {
+    return (await readJson<{ version: string }>(join(folder, "node_modules", "react", "package.json"))).version
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+    if (dirname(folder) === folder) throw new Error("the dev dependency \"react\" is not installed", { cause: error })
+    return installedReact(dirname(folder))
+  }
+}
+
 async function authorReact(root: string): Promise<string> {
-  const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8")) as
-    { devDependencies?: { readonly react?: string } }
-  return reactRange(manifest.devDependencies?.react)
+  const manifest = await readJson<{ devDependencies?: { readonly react?: string } }>(join(root, "package.json"))
+  const declared = manifest.devDependencies?.react
+  return reactRange(declared?.startsWith("catalog:") ? await installedReact(root) : declared)
 }
 
 interface Built { readonly web: Bundle; readonly shared?: Bundle; readonly react?: string }
