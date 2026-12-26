@@ -52,6 +52,15 @@ test("an unanswered operation adds nothing", async () => {
   assert.deepEqual(flowsOf(result.get("acme/reader")), [])
 })
 
+test("a use of an own handler that no code gets makes no pair", async () => {
+  const plugin = manifest("acme/one", {
+    operations: [operation("acme/one/save", { uses: [{ id: "app/contacts.read" }] })],
+    contributes: [contribution("acme/one/main", "handle", "acme/one/save", ["app/mail.send"])],
+  })
+  const result = await summarize(caps, [plugin])
+  assert.deepEqual(flowsOf(result.get("acme/one")), [])
+})
+
 test("an unknown capability counts as a run", async () => {
   const plugin = manifest("acme/one", {
     contributes: [contribution("acme/one/main", "add", "host/commands", ["app/contacts.read", "app/unknown"])],

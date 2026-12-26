@@ -67,8 +67,10 @@ const worldOf = (sources: Sources): World => ({
   objectEvents: new Set(sources.manifests.flatMap((m) => m.opens.events.filter((e) => e.object !== undefined).map(({ id }) => id))),
 })
 
-const usedBy = (manifest: Manifest): ReadonlySet<string> => {
-  const written = [...manifest.contributes, ...manifest.opens.operations].flatMap(({ uses }) => uses)
+// What the code of the contributions really gets, and what the operations declare.
+const usedBy = (world: World, manifest: Manifest): ReadonlySet<string> => {
+  const own = world.facts.contributions.filter(({ caller }) => caller.plugin === manifest.id)
+  const written = [...own, ...manifest.opens.operations].flatMap(({ uses }) => uses)
   return new Set(written.map(({ id }) => id).filter((id) => id !== SETTINGS))
 }
 
@@ -83,7 +85,7 @@ const joinedPlugins = (world: World, operation: string, caller: string): Readonl
 }
 
 const gather = (world: World, manifest: Manifest) => {
-  const used = [...usedBy(manifest)]
+  const used = [...usedBy(world, manifest)]
   const capabilities = used.filter(isCapability)
   const effectOfCapability = (id: string): EffectKind => world.capabilities.get(id)?.effect ?? "run"
   const foreign = manifest.contributes.filter(({ action, target }) =>
