@@ -18,6 +18,8 @@ export interface ReadySet {
   readonly plan: ActionPlan
   readonly operations: ReadonlyMap<string, ReadyOperation>
   readonly events: ReadonlyMap<string, Matches>
+  /** Swapped with the plan in one step, so that no delivery sees one without the other. */
+  readonly idle: ReadonlySet<string>
 }
 
 export type Sets = Map<string, ReadySet>
@@ -39,12 +41,16 @@ const ready = (plan: ActionPlan, capabilities: Capabilities): ReadonlyMap<string
 export function refreshActions(
   state: { readonly sets: Sets; readonly capabilities: Capabilities; readonly applicationEvents: readonly string[] },
   area: string,
-  installed: { readonly manifests: readonly Manifest[]; readonly choices: PlanChoices },
+  installed: {
+    readonly manifests: readonly Manifest[]
+    readonly choices: PlanChoices
+    readonly idle: ReadonlySet<string>
+  },
 ) {
   const { manifests, choices } = installed
   const plan = planActions(manifests, choices)
   const events = new Map([...plan.events].map(([id, event]) => [id, matcher(event.data)]))
-  state.sets.set(area, { plan, events, operations: ready(plan, state.capabilities) })
+  state.sets.set(area, { plan, events, idle: new Set(installed.idle), operations: ready(plan, state.capabilities) })
   const known = new Map(state.capabilities.list().map((capability) => [capability.id, capability]))
   const facts = accessFacts({
     plan,

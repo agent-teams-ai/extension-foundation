@@ -2,6 +2,8 @@ import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { AccessContract, CapabilitiesContract } from "../../access/composition/access.contracts.ts"
 import { DiagnosticsContract } from "../../diagnostics/composition/diagnostics.contracts.ts"
+import { HistoryContract } from "../../history/composition/history.contracts.ts"
+import { PluginStorageContract } from "../../installations/composition/installations.contracts.ts"
 import { RunningContract } from "../../running/composition/running.contracts.ts"
 import { ActionsContract, ApplicationEventsContract } from "./actions.contracts.ts"
 
@@ -16,5 +18,7 @@ export const actionsDeclaration = declareModule({
     CapabilitiesContract.slot("capabilities", required()),
     DiagnosticsContract.slot("diagnostics", required()),
     ApplicationEventsContract.slot("events", required()),
+    PluginStorageContract.slot("storage", required()),
+    HistoryContract.slot("history", required()),
   ],
 })

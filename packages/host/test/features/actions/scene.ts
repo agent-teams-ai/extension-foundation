@@ -38,7 +38,7 @@ export const request = (extra: Partial<AccessRequest> = {}): AccessRequest => ({
 })
 
 export const refresh = (actions: Actions, ...manifests: readonly ReturnType<typeof manifest>[]) =>
-  actions.refresh("team", active(...manifests), none)
+  actions.refresh("team", active(...manifests), none, new Set())
 
 /** Lets the workers and forked fibers run until nothing new happens. */
 export const settle = (state: World) =>
