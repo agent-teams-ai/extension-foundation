@@ -4,10 +4,10 @@ import test from "node:test"
 import { Type } from "typebox"
 import { defineCapability, defineObject, listed } from "../../../src/features/contract/index.ts"
 import { describeCapability } from "../../../src/features/describe/index.ts"
-import { issues, projects } from "../contract/chain/app.ts"
-import { createTask, overviewTab, projectTabs } from "../contract/chain/projects/contract.ts"
-import plugin from "../contract/chain/projects/plugin.ts"
-import { inputFor, manifestOf, sha256 } from "./support.ts"
+import { issues, projects } from "./chain/app.ts"
+import { createTask, overviewTab, projectTabs } from "./chain/projects/contract.ts"
+import plugin from "./chain/projects/plugin.ts"
+import { inputFor, manifestOf, sha256 } from "../describe/support.ts"
 
 test("a described capability has the contract fingerprint of the manifest that needs it", () => {
   const manifest = manifestOf(inputFor(plugin, [projectTabs, overviewTab, createTask]))

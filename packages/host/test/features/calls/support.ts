@@ -46,7 +46,7 @@ export const neighbours = (script: Script = {}) => {
     emit: () => Effect.die("unused"),
     describe: (_area, target) => {
       seen.described += 1
-      return target === operation ? { input, output: script.output ?? output, long: script.long ?? false } : undefined
+      return target === operation ? { input, output: script.output ?? output, long: script.long ?? false, effect: "change" } : undefined
     },
     run: (request) => {
       seen.ran.push(request)

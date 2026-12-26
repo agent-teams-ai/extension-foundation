@@ -16,6 +16,8 @@ const DELIVERY_MILLIS = 5 * 60 * 1_000
 export interface Delivery {
   readonly participant: Participant
   readonly payload: Json
+  /** What access reads the object from: the input of the observed operation, or the event. */
+  readonly asked: Json
   readonly cause: Cause
 }
 
@@ -34,6 +36,7 @@ export interface Publication {
   readonly area: string
   readonly target: string
   readonly payload: Json
+  readonly asked: Json
   readonly cause: Cause
 }
 
@@ -57,7 +60,7 @@ interface Root {
 
 const deliver = (state: DeliveryState, area: string, delivery: Delivery): Effect.Effect<void> =>
   Effect.gen(function* () {
-    const { participant, payload, cause } = delivery
+    const { participant, payload, asked, cause } = delivery
     const key = { area, plugin: participant.plugin }
     const stopped = ["stopped", "stopping", "failed"].includes(state.running.status(key))
     const current = state.sets.get(area)?.plan.observers.get(participant.target)
@@ -65,7 +68,7 @@ const deliver = (state: DeliveryState, area: string, delivery: Delivery): Effect
       return
     }
     const activity = activityOf(state, area, cause)
-    if (!(yield* permitted(activity, participant, payload))) {
+    if (!(yield* permitted(activity, participant, asked)).allowed) {
       return yield* report(activity, "participant-denied", { contribution: participant.id })
     }
     const now = yield* Clock.currentTimeMillis
@@ -116,7 +119,7 @@ interface Offer {
 
 // One synchronous step: the cascade counter, the queue and its limit agree.
 const offer = (state: DeliveryState, queue: Lanes, { chains, publication, now }: Offer) => {
-  const { area, target, payload, cause } = publication
+  const { area, target, payload, asked, cause } = publication
   const listeners = state.sets.get(area)?.plan.observers.get(target) ?? []
   if (listeners.length === 0) {
     return "queued"
@@ -128,7 +131,7 @@ const offer = (state: DeliveryState, queue: Lanes, { chains, publication, now }:
   }
   const deliveries = listeners.map((participant) => ({
     lane: participant.id,
-    value: { participant, payload, cause: childOf(state, cause, now) },
+    value: { participant, payload, asked, cause: childOf(state, cause, now) },
   }))
   if (!queue.offer(deliveries)) {
     return "limited"
@@ -214,7 +217,7 @@ const emitWith = (state: DeliveryState, publish: Publish): Deliveries["emit"] =>
         return yield* state.failures.call("failed", "never", { reason: "invalid-input" })
       }
       const payload = { id: event.id, data: structuredClone(event.data) }
-      const outcome = yield* publish({ area, target: event.name, payload, cause })
+      const outcome = yield* publish({ area, target: event.name, payload, asked: payload, cause })
       if (outcome !== "queued") {
         return yield* state.failures.call(outcome, outcome === "limited" ? "later" : "never")
       }
@@ -223,7 +226,8 @@ const emitWith = (state: DeliveryState, publish: Publish): Deliveries["emit"] =>
 const observedWith = (state: DeliveryState, publish: Publish): Deliveries["observed"] =>
   (publication) =>
     Effect.gen(function* () {
-      const outcome = yield* publish({ ...publication, payload: structuredClone(publication.payload) })
+      const { payload, asked } = publication
+      const outcome = yield* publish({ ...publication, payload: structuredClone(payload), asked: structuredClone(asked) })
       if (outcome === "limited") {
         const activity = activityOf(state, publication.area, publication.cause)
         yield* report(activity, "deliveries-limited")

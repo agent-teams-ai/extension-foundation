@@ -18,6 +18,9 @@ export const pluginStatesModule = implement<InstallationsPorts>()(pluginStatesDe
       write: (ref, change) => writeState(states, ref, change),
       watch: (ref, listener) => watchState(states, ref, listener),
       removeAll: (key) => removeAllStates(states, key),
+      // No state is bound to an object until the object states of step 6 are written.
+      objectOf: () => Effect.succeed(undefined),
+      moveObject: () => Effect.void,
     } satisfies PluginStates)
     return { instance: pluginStates, capabilities: { "extension-foundation/host/plugin-states": pluginStates } }
   }),

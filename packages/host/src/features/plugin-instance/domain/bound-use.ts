@@ -30,10 +30,7 @@ function sameJson(left: unknown, right: unknown): boolean {
 }
 
 function allows(use: NeedUse, input: unknown, outer: unknown): boolean {
-  // The meaning of a limit needs the schema of its owner: refused until then.
-  if (use.only !== undefined) {
-    return false
-  }
+  // A limit (`only`) is judged by the decision about access, which has the schema of its owner.
   const { on } = use
   if (on === undefined || on === "every") {
     return true

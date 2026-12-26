@@ -1,17 +1,51 @@
-import type { EffectKind, Json } from "@extension-foundation/core"
+import type { EffectKind, Json, ManifestAction, NeedUse } from "@extension-foundation/core"
 import type { Effect } from "effect"
 import type { Cause } from "./running.ts"
 
+export interface Caller {
+  readonly plugin: string
+  readonly version: string
+  readonly contribution: string
+}
 export interface AccessRequest {
   readonly area: string
   readonly target: string
   readonly input: Json
-  readonly caller?: string
   readonly cause: Cause
+  readonly caller?: Caller
+  readonly takesPart?: true
+}
+export type Retry = "after-grant" | "never"
+export type Decision =
+  | { readonly allowed: true }
+  | { readonly allowed: false; readonly retry: Retry }
+export interface TargetFacts {
+  readonly id: string
+  readonly kind: "operation" | "event" | "state"
+  readonly plugin?: string
+  readonly effect: EffectKind
+  readonly importance: "ordinary" | "important"
+  readonly object?: { readonly type: string; readonly id: readonly string[] }
+  readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]
+}
+export interface ContributionFacts {
+  readonly caller: Caller
+  readonly action: ManifestAction
+  readonly target: string
+  readonly uses: readonly NeedUse[]
+}
+export interface AccessFacts {
+  readonly targets: readonly TargetFacts[]
+  readonly contributions: readonly ContributionFacts[]
 }
 export interface Access {
-  readonly decide: (request: AccessRequest) => Effect.Effect<"allowed" | "denied">
+  readonly decide: (request: AccessRequest) => Effect.Effect<Decision>
+  readonly refresh: (area: string, facts: AccessFacts) => Effect.Effect<void>
 }
 export interface Capabilities {
-  readonly list: () => readonly { readonly id: string; readonly effect: EffectKind }[]
+  readonly list: () => readonly {
+    readonly id: string
+    readonly effect: EffectKind
+    readonly importance?: "ordinary" | "important"
+  }[]
 }

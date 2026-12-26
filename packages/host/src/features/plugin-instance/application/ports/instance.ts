@@ -48,9 +48,20 @@ export interface States {
     change: { readonly value: Json; readonly activity: string; readonly expected?: number },
   ) => Effect.Effect<StateValue, unknown>
 }
+export interface Caller {
+  readonly plugin: string
+  readonly version: string
+  readonly contribution: string
+}
 export interface Ports {
-  readonly call: (caller: PluginKey, target: string, input: Json, cause: Cause) => Effect.Effect<Json, CallFailure>
+  readonly call: (caller: Caller, target: string, input: Json, cause: Cause) => Effect.Effect<Json, CallFailure>
   readonly states: States
+  readonly readForeign: (
+    caller: Caller,
+    state: string,
+    itemKey: Json | undefined,
+    cause: Cause,
+  ) => Effect.Effect<Json, CallFailure>
 }
 export interface Files {
   readonly load: (digest: string, path: string) => Promise<unknown>

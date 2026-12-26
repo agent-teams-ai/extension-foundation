@@ -1100,6 +1100,7 @@ boundaries:
     roots:
       - packages/host/src/features/installations
     entrypoints:
+      - packages/host/src/features/installations/contracts/object.ts
       - packages/host/src/features/installations/index.ts
       - packages/host/src/features/installations/contracts/errors.ts
       - packages/host/src/features/installations/contracts/installations.ts
@@ -1139,6 +1140,8 @@ boundaries:
       - packages/host/src/features/plugin-instance/composition/plugin-instance.group.ts
     allow:
       boundaries:
+        - package.extension.host.feature.access
+        - package.extension.host.feature.guarded-states
         - package.extension.host.feature.installations
         - package.extension.core
       packages:
@@ -1181,6 +1184,7 @@ boundaries:
     roots:
       - packages/host/src/features/access
     entrypoints:
+      - packages/host/src/features/access/contracts/rights.ts
       - packages/host/src/features/access/index.ts
       - packages/host/src/features/access/contracts/access.ts
       - packages/host/src/features/access/contracts/capabilities.ts
@@ -1268,6 +1272,102 @@ boundaries:
         - "@extension-foundation/core"
         - effect
         - typebox
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.guarded-states
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/guarded-states
+    entrypoints:
+      - packages/host/src/features/guarded-states/index.ts
+      - packages/host/src/features/guarded-states/contracts/guarded-states.ts
+      - packages/host/src/features/guarded-states/composition/guarded-states.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.access
+        - package.extension.host.feature.installations
+        - package.extension.host.feature.plugin-instance
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.grants
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/grants
+    entrypoints:
+      - packages/host/src/features/grants/index.ts
+      - packages/host/src/features/grants/contracts/grants.ts
+      - packages/host/src/features/grants/composition/grants.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.questions
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/questions
+    entrypoints:
+      - packages/host/src/features/questions/index.ts
+      - packages/host/src/features/questions/contracts/errors.ts
+      - packages/host/src/features/questions/contracts/questions.ts
+      - packages/host/src/features/questions/composition/questions.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.access
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.history
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/history
+    entrypoints:
+      - packages/host/src/features/history/index.ts
+      - packages/host/src/features/history/contracts/history.ts
+      - packages/host/src/features/history/composition/history.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.access
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.settings
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/settings
+    entrypoints:
+      - packages/host/src/features/settings/index.ts
+      - packages/host/src/features/settings/contracts/settings.ts
+      - packages/host/src/features/settings/composition/settings.contracts.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@extension-foundation/core"
+        - effect
       builtins: []
       runtimeReferences: []
   - id: package.extension.host.composition

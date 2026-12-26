@@ -1,6 +1,31 @@
-import type { Json } from "@extension-foundation/core"
+import type { EffectKind, Json, ManifestAction, NeedUse } from "@extension-foundation/core"
 import type { Effect } from "effect"
+import type { ObjectId } from "../../installations/contracts/object.ts"
 import type { Cause } from "../../plugin-instance/contracts/instance-factory.ts"
+import type { Caller } from "./capabilities.ts"
 
-export interface AccessRequest { readonly area: string; readonly target: string; readonly input: Json; readonly caller?: string; readonly cause: Cause }
-export interface Access { readonly decide: (request: AccessRequest) => Effect.Effect<"allowed" | "denied"> }
+export type { Caller } from "./capabilities.ts"
+
+export interface AccessRequest {
+  readonly area: string; readonly target: string; readonly input: Json; readonly cause: Cause
+  readonly caller?: Caller            // absent: the application itself
+  readonly takesPart?: true           // caller.contribution takes part in `target` and does not call it
+}
+export type Decision =
+  | { readonly allowed: true; readonly limits: readonly Json[]; readonly objects: "every" | readonly ObjectId[] }
+  | { readonly allowed: false; readonly retry: "after-grant" | "never"; readonly reason: string }   // reason: diagnostics only, never for a plugin
+export interface TargetFacts {
+  readonly id: string; readonly kind: "operation" | "event" | "state"; readonly plugin?: string
+  readonly effect: EffectKind; readonly importance: "ordinary" | "important"
+  readonly object?: { readonly type: string; readonly id: readonly string[] }     // operation: type = its own ID
+  readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]   // of the active handler or replacement
+}
+export interface ContributionFacts { readonly caller: Caller; readonly action: ManifestAction; readonly target: string; readonly uses: readonly NeedUse[] }
+export interface AccessFacts { readonly targets: readonly TargetFacts[]; readonly contributions: readonly ContributionFacts[] }
+export interface Flow { readonly target: string; readonly reads: readonly string[]; readonly sends: readonly string[] }
+export interface Access {
+  readonly decide: (request: AccessRequest) => Effect.Effect<Decision>
+  readonly visible: (request: AccessRequest, rows: readonly ObjectId[]) => Effect.Effect<readonly boolean[]>
+  readonly refresh: (area: string, facts: AccessFacts) => Effect.Effect<void>
+  readonly setFlows: (area: string, flows: ReadonlyMap<string, readonly Flow[]>) => Effect.Effect<void>   // by plugin ID
+}

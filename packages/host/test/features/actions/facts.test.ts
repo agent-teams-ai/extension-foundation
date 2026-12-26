@@ -56,9 +56,11 @@ const rules = manifest("carol/rules", {
   ],
 })
 
-const factsOf = async (...manifests: readonly Manifest[]): Promise<AccessFacts> => {
+const factsOf = (...manifests: readonly Manifest[]) => chosenFactsOf({}, ...manifests)
+
+const chosenFactsOf = async (picked: Record<string, string>, ...manifests: readonly Manifest[]): Promise<AccessFacts> => {
   const state = known()
-  await withActions(state, (actions) => actions.refresh("team", active(...manifests), none).pipe(Effect.asVoid))
+  await withActions(state, (actions) => actions.refresh("team", active(...manifests), { ...none, picked }).pipe(Effect.asVoid))
   assert.deepEqual(state.refreshed.map(({ area }) => area), ["team"])
   const { targets = [], contributions = [] } = state.refreshed[0]?.facts ?? {}
   return {
@@ -96,7 +98,7 @@ test("facts of the chain", async () => {
 test("a chosen replacement answers with its own uses", async () => {
   const pay = { id: "acme/money.pay" }
   const other = manifest("x/alt", { contributes: [contribution("x/alt/p", "replace", create, { uses: [pay] })] })
-  const facts = await factsOf(projects(), other)
+  const facts = await chosenFactsOf({ [create]: "x/alt/p" }, projects(), other)
   assert.deepEqual(target(facts, create)?.needs, [{ caller: caller("x/alt", "p"), use: pay }])
   assert.equal(target(facts, create)?.importance, "important")
 })

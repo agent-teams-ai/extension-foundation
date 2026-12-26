@@ -14,6 +14,13 @@ export interface EffectSources {
   readonly capability: (id: string) => EffectKind | undefined
 }
 
+export type Importance = "ordinary" | "important"
+export interface ImportanceSources {
+  readonly operations: ReadonlyMap<string, PlannedOperation>
+  /** `important` for a capability that says nothing, and for one nobody described. */
+  readonly capability: (id: string) => Importance
+}
+
 const usedBy = ({ declared, handler, replacement }: PlannedOperation): readonly NeedUse[] => [
   ...declared.uses,
   ...(handler?.uses ?? []),
@@ -38,4 +45,23 @@ export function effectOf(id: string, sources: EffectSources, visited: Set<string
     return visited.has(use.id) ? "read" : effectOf(use.id, sources, visited)
   })
   return highest([readOnly === true ? "read" : "change", raise?.effect ?? "read", ...inner])
+}
+
+/** Important when the operation says so, or anything it needs, through inner operations, is. */
+export function importanceOf(id: string, sources: ImportanceSources, visited: Set<string> = new Set()): Importance {
+  const operation = sources.operations.get(id)
+  if (operation === undefined) {
+    return "ordinary"
+  }
+  visited.add(id)
+  const inner = usedBy(operation).some((use) => {
+    if (use.id === SETTINGS) {
+      return false
+    }
+    if (use.id.split("/").length === 2) {
+      return sources.capability(use.id) === "important"
+    }
+    return !visited.has(use.id) && importanceOf(use.id, sources, visited) === "important"
+  })
+  return inner || operation.declared.raise?.importance === "important" ? "important" : "ordinary"
 }

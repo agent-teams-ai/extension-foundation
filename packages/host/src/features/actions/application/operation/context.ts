@@ -1,7 +1,7 @@
 import type { Json } from "@extension-foundation/core"
 import { Cause as Failure, Effect, Exit } from "effect"
 import type { Participant } from "../../domain/participants.ts"
-import type { Access } from "../ports/access.ts"
+import type { Access, AccessRequest, Decision, Retry } from "../ports/access.ts"
 import type { Diagnostics } from "../ports/diagnostics.ts"
 import type { CallFailure, Failures } from "../ports/failures.ts"
 import type { Cause, Invocation, Running } from "../ports/running.ts"
@@ -35,25 +35,41 @@ export const report = (
   activity.diagnostics.record(activity.area, { code, activity: activity.cause.activity, ...extra })
 
 /** A decision that fails is a refusal. */
-export const allowed = (
+export const decide = (
   activity: Activity,
-  request: { readonly target: string; readonly input: Json; readonly caller?: string },
-): Effect.Effect<boolean> =>
+  request: Omit<AccessRequest, "area" | "cause">,
+): Effect.Effect<Decision> =>
   Effect.suspend(() => activity.access.decide({ area: activity.area, cause: activity.cause, ...request })).pipe(
-    Effect.map((decision) => decision === "allowed"),
-    Effect.catchCause((failure) => (Failure.hasInterruptsOnly(failure) ? Effect.interrupt : Effect.succeed(false))),
+    Effect.catchCause((failure) =>
+      Failure.hasInterruptsOnly(failure)
+        ? Effect.interrupt
+        : Effect.succeed<Decision>({ allowed: false, retry: "never" })),
   )
 
-export const permitted = (activity: Activity, participant: Participant, input: Json): Effect.Effect<boolean> =>
-  allowed(activity, { target: participant.id, input, caller: participant.plugin })
+export const permitted = (activity: Activity, participant: Participant, input: Json): Effect.Effect<Decision> => {
+  const { plugin, version, id: contribution, target } = participant
+  return decide(activity, { target, input, takesPart: true, caller: { plugin, version, contribution } })
+}
 
-// A participant without a grant for this input does not run: at the start and after a change of the input.
+/** A participant without a grant for this input does not run; `refused` is the answer to the first such one. */
+export const admit = (activity: Activity, participants: readonly Participant[], input: Json) =>
+  Effect.gen(function* () {
+    const granted: Participant[] = []
+    let refused: Retry | undefined
+    for (const participant of participants) {
+      const decision = yield* permitted(activity, participant, input)
+      if (decision.allowed) {
+        granted.push(participant)
+      } else {
+        refused ??= decision.retry
+        yield* report(activity, "participant-denied", { contribution: participant.id })
+      }
+    }
+    return { granted, refused: refused ?? ("never" as const) }
+  })
+
 export const stillAdmitted = (activity: Activity, participants: readonly Participant[], input: Json) =>
-  Effect.filter(participants, (participant) =>
-    Effect.tap(permitted(activity, participant, input), (granted) =>
-      granted ? Effect.void : report(activity, "participant-denied", { contribution: participant.id }),
-    ),
-  )
+  Effect.map(admit(activity, participants, input), ({ granted }) => granted)
 
 /** A contribution stays in `busy` when it is interrupted, so that a timeout can name it. */
 export const invoke = (

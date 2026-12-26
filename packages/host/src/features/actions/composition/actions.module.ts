@@ -30,14 +30,21 @@ export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (depe
     const operations = { ...neighbours, deliveries }
     const actions: Actions = Object.freeze({
       refresh: (area, active, choices) =>
-        Effect.sync(() =>
-          refreshActions({ sets, capabilities }, area, { manifests: active.map((p) => p.manifest), choices }),
-        ),
+        Effect.suspend(() => {
+          const known = { sets, capabilities, applicationEvents: events.map(({ id }) => id) }
+          const installed = { manifests: active.map((p) => p.manifest), choices }
+          const { conflicts, facts } = refreshActions(known, area, installed)
+          return Effect.as(access.refresh(area, facts), conflicts)
+        }),
       run: (request) => runOperation(operations, request),
       items: (area, place) => structuredClone(sets.get(area)?.plan.places.get(place) ?? []),
       describe: (area, operation) => {
-        const declared = sets.get(area)?.operations.get(operation)?.declared
-        return declared && structuredClone({ input: declared.input, output: declared.output, long: declared.long === true })
+        const found = sets.get(area)?.operations.get(operation)
+        if (found === undefined) {
+          return undefined
+        }
+        const { declared: { input, output, long }, effect } = found
+        return structuredClone({ input, output, long: long === true, effect })
       },
       emit: deliveries.emit,
     } satisfies Actions)

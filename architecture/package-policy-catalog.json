@@ -56,6 +56,11 @@
         "calls",
         "relation-graph",
         "diagnostics",
+        "guarded-states",
+        "grants",
+        "questions",
+        "history",
+        "settings",
         "packages"
       ]
     },

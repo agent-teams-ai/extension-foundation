@@ -1,5 +1,5 @@
 import type { Json, JsonSchema } from "@extension-foundation/core"
-import type { Subject } from "./access.ts"
+import type { Caller, Subject } from "./access.ts"
 
 export interface CapabilitiesPort {
   readonly list: () => readonly { readonly id: string; readonly input: JsonSchema; readonly output: JsonSchema }[]
@@ -7,5 +7,8 @@ export interface CapabilitiesPort {
     readonly activity: string
     readonly subject: Subject
     readonly signal: AbortSignal
+    readonly area: string
+    readonly caller?: Caller
+    readonly limits: readonly Json[]
   }) => Promise<Json>
 }

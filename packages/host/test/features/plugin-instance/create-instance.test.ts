@@ -362,7 +362,7 @@ test("a nested call is bound to the object of the outer one", async () => {
   assert.deepEqual(await codesFor([bound], "handle", input), ["returned", "denied", "denied"])
   assert.equal(calls, 1)
   assert.deepEqual(await codesFor([{ id: list, on: "every" }], "handle", input), ["returned", "returned", "returned"])
-  assert.deepEqual(await codesFor([{ id: list, only: {} }], "handle", input), ["denied", "denied", "denied"])
+  assert.deepEqual(await codesFor([{ id: list, only: {} }], "handle", input), ["returned", "returned", "returned"])
   assert.deepEqual(await codesFor([{ id: list, on: { project: { setting: "p" } } }], "handle", input), ["denied", "denied", "denied"])
 })
 

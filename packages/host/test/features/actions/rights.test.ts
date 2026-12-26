@@ -3,7 +3,7 @@ import test from "node:test"
 import { Effect } from "effect"
 import type { AccessRequest } from "../../../src/features/access/contracts/access.ts"
 import { answer, callNext, titled } from "./behaviors.ts"
-import { app, codes, op, plugin, refresh, request, runs, setup } from "./scene.ts"
+import { app, codes, input, op, plugin, refresh, request, runs, settle, setup } from "./scene.ts"
 import { withActions } from "./support.ts"
 import type { Handler, World } from "./support.ts"
 
@@ -104,4 +104,24 @@ test("a failing decision for the caller on the changed input denies, never to be
   assert.equal(error.code, "denied")
   assert.equal(error.retry, "never")
   assert.deepEqual(runs(state, "acme/app/h"), [])
+})
+
+test("an observer is asked as a participant, with the input of the operation or with the event", async () => {
+  const state = setup({ "x/o/p": () => Effect.void })
+  const asked: AccessRequest[] = []
+  state.decide = (decision) => {
+    asked.push(decision)
+    return "allowed"
+  }
+  await withActions(state, (actions) =>
+    Effect.gen(function* () {
+      yield* refresh(actions, app(), plugin("o", "observe"))
+      yield* actions.run(request())
+      yield* settle(state)
+    }),
+  )
+  const observer = asked.filter(({ caller }) => caller?.contribution === "x/o/p")
+  assert.deepEqual(observer.map(({ target, takesPart, input: seen }) => ({ target, takesPart, seen })), [
+    { target: op, takesPart: true, seen: input },
+  ])
 })
