@@ -42,6 +42,13 @@
       "path": "packages/host",
       "package_name": "@extension-foundation/host",
       "owner_document": "ADR-0024"
+    },
+    {
+      "id": "extension.kit",
+      "role": "foundation-component",
+      "path": "packages/kit",
+      "package_name": "@extension-foundation/kit",
+      "owner_document": "ADR-0030"
     }
   ]
 }

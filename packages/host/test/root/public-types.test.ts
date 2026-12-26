@@ -19,6 +19,7 @@ test("the public root reaches only the application types, none of which needs Ef
     "features/access/contracts/capabilities.ts",
     "features/installations/contracts/storage.ts",
     "features/installations/contracts/subject.ts",
+    "features/packages/contracts/source.ts",
     "features/plugin-instance/contracts/files.ts",
     "index.ts",
   ])

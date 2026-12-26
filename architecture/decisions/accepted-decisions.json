@@ -146,6 +146,11 @@
       "id": "ADR-0029",
       "path": "docs/decisions/0029-separate-plugin-logic-from-views.md",
       "immutableDigest": "sha256:5b1e78bec3b4495a61f3e6a3b0bdd442a04f2df86dc69cb23dd7a5b8e4e4f992"
+    },
+    {
+      "id": "ADR-0030",
+      "path": "docs/decisions/0030-author-kit-package.md",
+      "immutableDigest": "sha256:3d480fa406bb50ec3ea88ced7a45d286c65d69aa0b13ff1bb551d2670ec9d3b4"
     }
   ]
 }

@@ -11,6 +11,7 @@ packageRoots:
   - packages/node-catalog
   - packages/artifact-planner
   - packages/host
+  - packages/kit
   - fixtures/composed-review-consumer
   - fixtures/packaged-browser
   - fixtures/independent-scale-host
@@ -40,6 +41,8 @@ governedRoots:
   - packages/artifact-planner/tooling
   - packages/host/src
   - packages/host/test
+  - packages/kit/src
+  - packages/kit/test
   - fixtures/notes/src
   - fixtures/notes/e2e
 boundaries:
@@ -737,6 +740,7 @@ boundaries:
         - package.extension.core.feature.contract
         - package.extension.core.feature.describe
         - package.extension.core.feature.manifest
+        - package.extension.core.feature.package
         - package.extension.core.feature.errors
         - package.extension.core.feature.run
         - package.extension.core.feature.ui
@@ -991,6 +995,7 @@ boundaries:
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.access
+        - package.extension.host.feature.packages
       packages: []
       builtins: []
       runtimeReferences: []
@@ -1391,6 +1396,8 @@ boundaries:
         - package.extension.host.feature.running.test
         - package.extension.host.feature.installations.test
         - package.extension.host.feature.calls.test
+        - package.extension.host.feature.packages
+        - package.extension.host.feature.packages.test
         - package.extension.core
         - package.extension.host.feature.relation-graph.test
       packages:
@@ -1694,4 +1701,128 @@ boundaries:
         - node:fs/promises
         - node:path
         - node:url
+      runtimeReferences: []
+  - id: package.extension.core.feature.package
+    dependencyMode: runtime
+    roots:
+      - packages/core/src/features/package
+    entrypoints:
+      - packages/core/src/features/package/index.ts
+    allow:
+      boundaries:
+        - package.extension.core.feature.manifest
+      packages: []
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.packages
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/packages
+    entrypoints:
+      - packages/host/src/features/packages/index.ts
+      - packages/host/src/features/packages/contracts/errors.ts
+      - packages/host/src/features/packages/contracts/packages.ts
+      - packages/host/src/features/packages/contracts/source.ts
+      - packages/host/src/features/packages/adapters/npm-source.ts
+      - packages/host/src/features/packages/composition/packages.contracts.ts
+      - packages/host/src/features/packages/composition/packages.group.ts
+    allow:
+      boundaries:
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - "@extension-foundation/core"
+        - effect
+        - tar
+        - typebox
+      builtins:
+        - node:crypto
+        - node:fs/promises
+        - node:url
+        - node:util
+        - node:zlib
+      runtimeReferences: []
+  - id: package.extension.host.feature.packages.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/packages
+    entrypoints:
+      - packages/host/test/features/packages/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.packages
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - "@extension-foundation/core"
+        - effect
+        - tar
+      builtins:
+        - node:assert/strict
+        - node:crypto
+        - node:fs/promises
+        - node:http
+        - node:os
+        - node:path
+        - node:test
+        - node:url
+        - node:zlib
+      runtimeReferences: []
+  - id: package.extension.kit
+    dependencyMode: runtime
+    roots:
+      - packages/kit/src/index.ts
+    entrypoints:
+      - packages/kit/src/index.ts
+    allow:
+      boundaries:
+        - package.extension.kit.feature.packing
+      packages: []
+      builtins: []
+      runtimeReferences: []
+    packageExports:
+      - .
+  - id: package.extension.kit.feature.packing
+    dependencyMode: runtime
+    roots:
+      - packages/kit/src/features/packing
+    entrypoints:
+      - packages/kit/src/features/packing/index.ts
+    allow:
+      boundaries:
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - tar
+      builtins:
+        - node:crypto
+        - node:util
+        - node:zlib
+      runtimeReferences: []
+  - id: package.extension.kit.feature.packing.test
+    dependencyMode: development
+    roots:
+      - packages/kit/test/features/packing
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.kit.feature.packing
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - node-or-bun
+        - tar
+      builtins:
+        - node:assert/strict
+        - node:crypto
+        - node:fs/promises
+        - node:os
+        - node:path
+        - node:test
+        - node:url
+        - node:zlib
       runtimeReferences: []

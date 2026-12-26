@@ -69,6 +69,7 @@
         "manifest",
         "errors",
         "run",
+        "package",
         "ui",
         "ui-react"
       ]
@@ -83,7 +84,14 @@
         "actions",
         "calls",
         "relation-graph",
-        "diagnostics"
+        "diagnostics",
+        "packages"
+      ]
+    },
+    {
+      "package": "packages/kit",
+      "features": [
+        "packing"
       ]
     }
   ],

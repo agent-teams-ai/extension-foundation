@@ -11,6 +11,7 @@
         "manifest",
         "errors",
         "run",
+        "package",
         "ui",
         "ui-react"
       ]
@@ -54,7 +55,15 @@
         "actions",
         "calls",
         "relation-graph",
-        "diagnostics"
+        "diagnostics",
+        "packages"
+      ]
+    },
+    "extension.kit": {
+      "policy": "platform",
+      "released": false,
+      "features": [
+        "packing"
       ]
     }
   }

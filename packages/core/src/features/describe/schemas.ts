@@ -51,7 +51,8 @@ export const forbiddenWords = (schema: JsonSchema): readonly string[] => {
   return found
 }
 
-const withoutTexts = (schema: JsonSchema): JsonSchema => {
+/** The schema without `title`, `description` and `examples` at any depth: what a contract means. */
+export const withoutTexts = (schema: JsonSchema): JsonSchema => {
   const { title: _title, description: _description, examples: _examples, ...rest } = inner(schema, withoutTexts)
   return rest
 }

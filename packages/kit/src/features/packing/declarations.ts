@@ -1,0 +1,132 @@
+import { canonicalJson, isExportName } from "@extension-foundation/core"
+import type { Json, Manifest, ManifestItem, ManifestOperation, ManifestPlace, ManifestState } from "@extension-foundation/core"
+import { typeOf } from "./schema-type.ts"
+
+export interface Declaration {
+  readonly name: string
+  /** The JavaScript expression of the definition and its TypeScript type. */
+  readonly value: string
+  readonly type: string
+}
+
+const literalOf = (value: unknown): string => {
+  const data: Json = JSON.parse(JSON.stringify(value))
+  return canonicalJson(data)
+}
+const schema = (value: unknown): string => `$Type.Unsafe(${literalOf(value)})`
+
+/** An object literal of code expressions; an absent value is left out. */
+const object = (fields: Readonly<Record<string, string | undefined>>): string => {
+  const written = Object.entries(fields).flatMap(([name, value]) => (value === undefined ? [] : [`${name}: ${value}`]))
+  return `{ ${written.join(", ")} }`
+}
+const data = (value: unknown): string | undefined => (value === undefined ? undefined : literalOf(value))
+const strings = (values: readonly string[]): string =>
+  values.length === 0 ? "never" : values.map((value) => JSON.stringify(value)).join(" | ")
+
+// The name is written into code, so it has to be one even when the manifest was not checked.
+const nameOf = ({ id, exportName }: { readonly id: string; readonly exportName?: string }): string => {
+  if (exportName === undefined || !isExportName(exportName)) {
+    throw new Error(`"${id}" has no usable export name`)
+  }
+  return exportName
+}
+
+/** What a place and the item that copies it share. */
+type Placed = Pick<ManifestPlace, "id" | "kind" | "input" | "at">
+
+const kindOf = ({ id, kind, at }: Placed): { readonly kind: string; readonly fields: string } => {
+  if (kind === "tab") {
+    return { kind: "$core.tab", fields: "{ title: string; icon?: string }" }
+  }
+  if (kind === "menu-action") {
+    return { kind: "$core.menuAction", fields: "{ title: string }" }
+  }
+  if (kind === "spot") {
+    if (at === undefined) {
+      throw new Error(`the spot "${id}" lists no "at"`)
+    }
+    return { kind: "$core.spot", fields: `{ at: ${strings(at)} }` }
+  }
+  throw new TypeError(`the place "${id}" is of the unknown kind "${kind}"`)
+}
+
+const pointOf = (place: Placed, renamedFrom?: readonly string[]): string =>
+  `$core.definePoint(${JSON.stringify(place.id)}, ${object({
+    kind: kindOf(place).kind, input: schema(place.input), at: data(place.at), renamedFrom: data(renamedFrom),
+  })})`
+
+const placeOf = (place: ManifestPlace): Declaration => ({
+  name: nameOf(place),
+  value: pointOf(place, place.renamedFrom),
+  type: `$core.Place<${typeOf(place.input)}, ${kindOf(place).fields}>`,
+})
+
+// The item carries a copy of its place, which may belong to another plugin, so it needs no other package.
+const itemOf = (item: ManifestItem): Declaration => {
+  const { kind, input, at } = item
+  const place: Placed = { id: item.place, kind, input, ...(at === undefined ? {} : { at }) }
+  return {
+    name: nameOf(item),
+    value: `$core.defineItem(${pointOf(place)}, ${JSON.stringify(item.id)}, ${object({
+      allow: literalOf(item.allow), renamedFrom: data(item.renamedFrom),
+    })})`,
+    type: `$core.Item<${typeOf(input)}, ${kindOf(place).fields}, ${strings(item.allow)}>`,
+  }
+}
+
+const operationOf = (operation: ManifestOperation): Declaration => {
+  const { id, input, output, allow, object: touched, readOnly, long, raise, onWrapError, renamedFrom } = operation
+  const fields = Array.isArray(touched) ? strings(touched) : "never"
+  return {
+    name: nameOf(operation),
+    value: `$core.defineOperation(${JSON.stringify(id)}, ${object({
+      input: schema(input), output: schema(output), allow: literalOf(allow), object: data(touched),
+      readOnly: data(readOnly), long: data(long), raise: data(raise), onWrapError: data(onWrapError),
+      renamedFrom: data(renamedFrom),
+    })})`,
+    type: `$core.Operation<${typeOf(input)}, ${typeOf(output)}, ${strings(allow)}, ${JSON.stringify(id)}, never, ${fields}>`,
+  }
+}
+
+const eventOf = (event: Manifest["opens"]["events"][number]): Declaration => ({
+  name: nameOf(event),
+  value: `$core.defineEvent(${JSON.stringify(event.id)}, ${object({
+    data: schema(event.data), object: data(event.object), renamedFrom: data(event.renamedFrom),
+  })})`,
+  type: `$core.Event<${typeOf(event.data)}>`,
+})
+
+const stateOf = (state: ManifestState): Declaration => {
+  const key = state.key === undefined ? "void" : typeOf(state.key)
+  return {
+    name: nameOf(state),
+    value: `$core.defineReadableState(${JSON.stringify(state.id)}, ${object({
+      value: schema(state.value), key: state.key === undefined ? undefined : schema(state.key),
+    })})`,
+    type: `$core.ReadableState<${key}, ${typeOf(state.value)}, ${JSON.stringify(state.id)}>`,
+  }
+}
+
+const sorted = <T extends { readonly id: string }>(entries: readonly T[]): readonly T[] =>
+  entries.toSorted((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+
+/** One export for each opened definition and each state that others may read. */
+export const declarationsOf = (manifest: Manifest): readonly Declaration[] => {
+  const { places, items, operations, events } = manifest.opens
+  const exports = [
+    ...sorted(places).map(placeOf),
+    ...sorted(items).map(itemOf),
+    ...sorted(operations).map(operationOf),
+    ...sorted(events).map(eventOf),
+    ...sorted(manifest.state.filter((state) => state.allow.includes("read"))).map(stateOf),
+  ]
+  const names = new Set<string>()
+  for (const { name } of exports) {
+    if (names.has(name)) {
+      throw new Error(`two definitions of "${manifest.id}" are exported as "${name}"`)
+    }
+    names.add(name)
+  }
+  return exports
+}
