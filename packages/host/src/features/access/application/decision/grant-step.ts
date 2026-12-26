@@ -5,7 +5,7 @@ import { askedFor, distinctLimits, levelsOf, whoOf } from "../../domain/covers.t
 import type { Grant } from "../../domain/covers.ts"
 import { judge, judgeListed } from "../../domain/judge.ts"
 import type { Judged, Pairs, Verdict } from "../../domain/judge.ts"
-import { isObjectId, sameNeeded, sameObject } from "../../domain/objects.ts"
+import { isObjectIds, sameNeeded, sameObject } from "../../domain/objects.ts"
 import type { Needed, ObjectId } from "../../domain/objects.ts"
 import type { Caller } from "../ports/access.ts"
 import type { Draft } from "../ports/questions.ts"
@@ -59,7 +59,7 @@ function containersFor(run: Run, step: Step, grants: readonly Grant[]): Effect.E
   }
   return Effect.flatMap(
     promised(() => run.env.rights.containers(area, needed)),
-    (found) => (Array.isArray(found) && found.every(isObjectId) ? Effect.succeed(found) : refused("port")),
+    (found) => (isObjectIds(found) ? Effect.succeed(found) : refused("port")),
   )
 }
 

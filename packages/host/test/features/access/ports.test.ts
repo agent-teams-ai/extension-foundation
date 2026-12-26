@@ -99,3 +99,27 @@ test("a full queue of questions is still a refusal that a grant can change", asy
   assert.equal(outcome(decision), "after-grant")
 })
 
+
+const holes: readonly (readonly [string, Broken])[] = [
+  ["rights.may answers only holes", { may: (async () => new Array<boolean>(1)) }],
+  ["rights.containers answers only holes", { containers: (async () => new Array<never>(1)) }],
+  ["rights.containers answers an object with a hole in its ID", { containers: async () => [{ type: "team", id: new Array<string>(1) }] }],
+]
+
+for (const [name, broken] of holes) {
+  test(`refused: ${name}`, async () => {
+    const { decision } = await run(script(broken))
+    assert.equal(outcome(decision), "never")
+  })
+}
+
+test("refused: an answer with one hole among the yeses", async () => {
+  const group = { id: "host/mail.all", effect: "send" as const, input: mail.input, output: mail.output, contract: "c",
+    importance: "ordinary" as const, parts: [send, "host/mail.other"] }
+  const fakes = neighbours({
+    capabilities: [group, mail, { ...mail, id: "host/mail.other" }],
+    may: () => Object.assign(new Array<boolean>(2), { 1: true }),
+  })
+  const decision = await withAccess(fakes, (access) => access.decide(request(group.id, { caller: null })))
+  assert.equal(outcome(decision), "never")
+})

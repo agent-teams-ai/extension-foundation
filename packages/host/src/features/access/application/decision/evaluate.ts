@@ -43,7 +43,9 @@ function rightsStep(run: Run, call: {
     ({ action: id, effect, ...(needed === "every" ? {} : { object: needed }) }))
   return Effect.flatMap(
     promised(() => run.env.rights.may(cause.subject, area, questions)),
-    (answers) => Array.isArray(answers) && answers.length === questions.length && answers.every((may) => may === true)
+    (answers) => Array.isArray(answers) && answers.length === questions.length
+      // `every` alone would skip the holes of a sparse answer.
+      && Array.from(answers).every((may) => may === true)
       ? Effect.void
       : refused("no-right"),
   )

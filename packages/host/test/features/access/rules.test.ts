@@ -393,3 +393,34 @@ test("16: a contribution that is no answer may call without naming the object", 
   const found = await decisions({ grants: [grant({ target: write })] }, user, [request(write)])
   assert.deepEqual(found.answers, [true])
 })
+
+test("15: a sending wrapper of a read-only operation sends only with its own grant", async () => {
+  const wrapper = "acme/notes/wrap"
+  const given = facts({
+    targets: [operation(reading, { effect: "read", readOnly: true })],
+    contributions: [
+      contributionOf(contribution, [uses(reading)]),
+      answering(handling, reading, []),
+      contributionOf(wrapper, [uses(send)], { action: "wrap", target: reading }),
+    ],
+  })
+  const requests = [
+    request(reading), request(reading, { caller: wrapper, takesPart: true }), request(send, { caller: wrapper }),
+  ]
+  const taking = [grant({ target: reading }), grant({ target: reading, contribution: wrapper })]
+  const without = await decisions({ grants: taking }, given, requests)
+  assert.deepEqual(without.answers, [true, true, "after-grant"])
+  const granted = await decisions({ grants: [...taking, grant({ target: send, contribution: wrapper })] }, given, requests)
+  assert.deepEqual(granted.answers, [true, true, true])
+})
+
+test("a no for everything takes back the pair consent of a yes", async () => {
+  const flows = (access: Access) => access.setFlows("team", new Map([["acme/notes", [{ target: list, reads: ["a"], sends: ["b"] }]]]))
+  const yes = grant({ target: list, reads: ["a"], sends: ["b"] })
+  const row = grant({ target: list, object: project("p1") })
+  const allowed = await decisions({ grants: [yes, row] }, user, [request(list, { input: {} })], flows)
+  assert.deepEqual(allowed.answers, [true])
+  const no = grant({ target: list, answer: "no" })
+  const taken = await decisions({ grants: [yes, row, no] }, user, [request(list, { input: {} })], flows)
+  assert.deepEqual(taken.answers, ["after-grant"])
+})

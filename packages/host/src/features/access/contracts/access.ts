@@ -11,6 +11,10 @@ export interface AccessRequest {
   readonly caller?: Caller            // absent: the application itself
   readonly takesPart?: true           // caller.contribution takes part in `target` and does not call it
 }
+/**
+ * `objects: "every"` does not mean that nothing is filtered: a "no" for single objects is not in it.
+ * Rows of a listing are shown only as `visible` answers.
+ */
 export type Decision =
   | { readonly allowed: true; readonly limits: readonly Json[]; readonly objects: "every" | readonly ObjectId[] }
   | { readonly allowed: false; readonly retry: "after-grant" | "never"; readonly reason: string }   // reason: diagnostics only, never for a plugin

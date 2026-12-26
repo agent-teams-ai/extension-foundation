@@ -93,7 +93,7 @@ export function withSettings(only: Json, settings: Fields): Json | undefined {
     return only
   }
   if (isSetting(only)) {
-    const value = Object.hasOwn(settings, only.setting) ? settings[only.setting] : undefined
+    const value = new Map(Object.entries(settings)).get(only.setting)
     return typeof value === "string" ? value : undefined
   }
   const entries: [string, Json][] = []

@@ -119,7 +119,8 @@ export function judgeListed(judged: Judged): Verdict {
   if (yes.length === 0 && noForAll) {
     return { kind: "refused" }
   }
-  const pairs = coverPairs(judged, Number.POSITIVE_INFINITY)
+  // A "yes" that a "no" for everything overrides is no consent to a pair either.
+  const pairs = coverPairs(judged, noForAll ? 0 : Number.POSITIVE_INFINITY)
   if (pairs.missing || (yes.length === 0 && !judged.own && !trusts(judged))) {
     return missing(judged, pairs.missing)
   }

@@ -27,11 +27,9 @@ export function innerNeed(
   spec: ObjectSpec | undefined,
 ): Inner | "skip" {
   const { on } = use
-  if (on === "every" || (on === undefined && spec === undefined)) {
+  // Without `on` the object is not named: step 3a has refused that for a target that has one.
+  if (on === undefined || on === "every") {
     return { known: {}, needed: "every" }
-  }
-  if (on === undefined) {
-    return "skip"
   }
   const entries: [string, Json][] = []
   let unknown = false
@@ -45,13 +43,9 @@ export function innerNeed(
       entries.push([part, value])
     }
   }
-  const known = Object.fromEntries(entries)
-  if (spec === undefined) {
-    return { known, needed: "every" }
-  }
-  // An object field that `on` does not give is as unknown as one the outer input does not have.
-  if (unknown || spec.id.some((field) => !Object.hasOwn(known, field))) {
+  if (unknown && spec !== undefined) {
     return "skip"
   }
+  const known = Object.fromEntries(entries)
   return { known, needed: neededObject(spec, known) }
 }

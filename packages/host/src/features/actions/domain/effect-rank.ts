@@ -7,7 +7,7 @@ const highest = (effects: readonly EffectKind[]): EffectKind =>
   effects.reduce((top, effect) => (order.indexOf(effect) > order.indexOf(top) ? effect : top), "read")
 
 // The settings of a plugin are declared as a use but are no capability.
-const SETTINGS = "host/settings"
+export const SETTINGS = "host/settings"
 
 export interface EffectSources {
   readonly operations: ReadonlyMap<string, PlannedOperation>

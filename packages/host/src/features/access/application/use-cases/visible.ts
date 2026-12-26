@@ -1,11 +1,11 @@
 import { Effect } from "effect"
-import { isObjectId, sameObject } from "../../domain/objects.ts"
+import { isObjectIds, sameObject } from "../../domain/objects.ts"
 import type { ObjectId } from "../../domain/objects.ts"
 import type { AccessRequest } from "../ports/access.ts"
-import { settle } from "./decide.ts"
-import type { Granted } from "./grant-step.ts"
-import { promised, refused } from "./read.ts"
-import type { Env } from "./run.ts"
+import type { Granted } from "../decision/grant-step.ts"
+import { promised, refused } from "../decision/read.ts"
+import type { Env } from "../decision/run.ts"
+import { settle } from "../decision/settle.ts"
 
 const keyOf = ({ type, id }: ObjectId): string => JSON.stringify([type, ...id])
 
@@ -37,7 +37,7 @@ const rowSeen = (env: Env, on: { readonly area: string; readonly granted: Grante
   }
   return Effect.flatMap(
     promised(() => env.rights.containers(area, row)),
-    (containers) => Array.isArray(containers) && containers.every(isObjectId)
+    (containers) => isObjectIds(containers)
       ? Effect.succeed(seen(granted, [row, ...containers]))
       : refused("port"),
   )

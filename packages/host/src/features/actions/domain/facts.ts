@@ -1,5 +1,5 @@
 import type { EffectKind, Manifest, ManifestContribution, ManifestObject, NeedUse } from "@extension-foundation/core"
-import { effectOf, importanceOf } from "./effect-rank.ts"
+import { effectOf, importanceOf, SETTINGS } from "./effect-rank.ts"
 import type { Importance } from "./effect-rank.ts"
 import type { ActionPlan, PlannedOperation } from "./participants.ts"
 
@@ -87,7 +87,10 @@ export function accessFacts(sources: FactSources) {
   const needsOf = ({ handler, replacement }: PlannedOperation): Target["needs"] => {
     const answerer = replacement ?? handler
     const entry = answerer === undefined ? undefined : usesById.get(answerer.id)
-    return entry === undefined ? [] : entry.uses.map((use) => ({ caller: entry.caller, use }))
+    // The settings are read, not called: there is nothing to grant.
+    return entry === undefined
+      ? []
+      : entry.uses.filter(({ id }) => id !== SETTINGS).map((use) => ({ caller: entry.caller, use }))
   }
   const targets: readonly Target[] = [
     ...[...plan.operations.values()].map((operation) => operationTarget(sources, operation, needsOf(operation))),
