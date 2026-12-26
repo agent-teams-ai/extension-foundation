@@ -1068,6 +1068,7 @@ boundaries:
       - packages/host/src/testing.ts
     allow:
       boundaries:
+        - package.extension.host.feature.rights
         - package.extension.host.feature.settings
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
@@ -1164,8 +1165,6 @@ boundaries:
       - packages/host/src/features/running/composition/failures.ts
       - packages/host/src/features/running/composition/running.declaration.ts
       - packages/host/src/features/running/composition/running.module.ts
-      - packages/host/src/features/running/composition/temporary-stand-ins.declaration.ts
-      - packages/host/src/features/running/composition/temporary-stand-ins.module.ts
     allow:
       boundaries:
         - package.extension.host.feature.plugin-instance
@@ -1189,8 +1188,6 @@ boundaries:
     roots:
       - packages/host/src/features/access
     entrypoints:
-      - packages/host/src/features/access/adapters/test-allow-all.ts
-      - packages/host/src/features/access/adapters/one-owner.ts
       - packages/host/src/features/access/adapters/sha256.ts
       - packages/host/src/features/access/index.ts
       - packages/host/src/features/access/contracts/access.ts
@@ -1310,6 +1307,7 @@ boundaries:
       - packages/host/src/features/rights
     entrypoints:
       - packages/host/src/features/rights/index.ts
+      - packages/host/src/features/rights/adapters/one-owner.ts
       - packages/host/src/features/rights/contracts/rights.ts
       - packages/host/src/features/rights/composition/rights.contracts.ts
     allow:
@@ -1405,6 +1403,7 @@ boundaries:
     roots:
       - packages/host/src/features/history
     entrypoints:
+      - packages/host/src/features/history/contracts/lines.ts
       - packages/host/src/features/history/index.ts
       - packages/host/src/features/history/contracts/history.ts
       - packages/host/src/features/history/composition/history.contracts.ts
@@ -1432,6 +1431,9 @@ boundaries:
     roots:
       - packages/host/src/features/settings
     entrypoints:
+      - packages/host/src/features/settings/composition/settings.module.ts
+      - packages/host/src/features/settings/contracts/secrets.ts
+      - packages/host/src/features/settings/composition/settings.declaration.ts
       - packages/host/src/features/settings/index.ts
       - packages/host/src/features/settings/contracts/settings.ts
       - packages/host/src/features/settings/composition/settings.contracts.ts
@@ -1525,6 +1527,15 @@ boundaries:
       - packages/host/src/composition/host.inputs.ts
     allow:
       boundaries:
+        - package.extension.host.feature.settings
+        - package.extension.host.feature.guarded-states
+        - package.extension.host.feature.network
+        - package.extension.host.feature.questions
+        - package.extension.host.feature.permission-summary
+        - package.extension.host.feature.names
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.capabilities
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.access
@@ -1942,6 +1953,14 @@ boundaries:
       - packages/host/src/features/commands/application/records/area-state.ts
     allow:
       boundaries:
+        - package.extension.host.feature.guarded-states
+        - package.extension.host.feature.questions
+        - package.extension.host.feature.permission-summary
+        - package.extension.host.feature.names
+        - package.extension.host.feature.grants
+        - package.extension.host.feature.history
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.settings
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.access
@@ -1971,6 +1990,8 @@ boundaries:
       - packages/host/test/features/commands/settle.test.ts
     allow:
       boundaries:
+        - package.extension.host.feature.settings
+        - package.extension.host.feature.guarded-states
         - package.extension.host.feature.commands
         - package.extension.host.feature.calls
         - package.extension.host.feature.installations
@@ -2093,6 +2114,8 @@ boundaries:
       - packages/host/test/composition/open-archive.ts
     allow:
       boundaries:
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.guarded-states
         - package.extension.host.feature.network
         - package.extension.host.feature.network.test
         - package.extension.host.feature.capabilities

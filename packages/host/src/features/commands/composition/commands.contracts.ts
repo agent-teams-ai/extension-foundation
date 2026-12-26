@@ -1,6 +1,14 @@
 import { defineContract } from "@get-modular/assembly"
 import type { CapabilitiesOf } from "@get-modular/assembly"
-import { CapabilitiesContract } from "../../access/composition/access.contracts.ts"
+import { AccessContract, CapabilitiesContract } from "../../access/composition/access.contracts.ts"
+import { GrantsContract } from "../../grants/composition/grants.contracts.ts"
+import { GuardedStatesContract } from "../../guarded-states/composition/guarded-states.contracts.ts"
+import { HistoryContract } from "../../history/composition/history.contracts.ts"
+import { NamesContract } from "../../names/composition/names.contracts.ts"
+import { PermissionSummaryContract } from "../../permission-summary/composition/permission-summary.contracts.ts"
+import { QuestionsContract } from "../../questions/composition/questions.contracts.ts"
+import { RightsContract } from "../../rights/composition/rights.contracts.ts"
+import { PluginSettingsContract } from "../../settings/composition/settings.contracts.ts"
 import { ActionsContract } from "../../actions/composition/actions.contracts.ts"
 import { CallsContract } from "../../calls/composition/calls.contracts.ts"
 import { DiagnosticsContract } from "../../diagnostics/composition/diagnostics.contracts.ts"
@@ -13,15 +21,24 @@ import type { Commands } from "../contracts/commands.ts"
 
 /** The slots of `commands`. */
 export {
+  AccessContract,
   ActionsContract,
   CallsContract,
   CapabilitiesContract,
   DiagnosticsContract,
+  GrantsContract,
+  GuardedStatesContract,
+  HistoryContract,
   InstallationsContract,
+  NamesContract,
+  PermissionSummaryContract,
   PackagesContract,
   PluginFilesContract,
+  PluginSettingsContract,
   PluginStatesContract,
+  QuestionsContract,
   RelationGraphContract,
+  RightsContract,
   RunningContract,
 }
 
@@ -39,4 +56,13 @@ export interface CommandsPorts extends CapabilitiesOf<
   | typeof DiagnosticsContract
   | typeof PluginFilesContract
   | typeof CapabilitiesContract
+  | typeof AccessContract
+  | typeof GuardedStatesContract
+  | typeof PluginSettingsContract
+  | typeof GrantsContract
+  | typeof QuestionsContract
+  | typeof HistoryContract
+  | typeof RightsContract
+  | typeof NamesContract
+  | typeof PermissionSummaryContract
 > {}

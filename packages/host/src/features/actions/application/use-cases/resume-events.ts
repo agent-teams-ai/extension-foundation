@@ -1,7 +1,7 @@
 import type { Json } from "@extension-foundation/core"
 import { Cause as Failure, Clock, Deferred, Effect, Exit, Option } from "effect"
 import { isHeld, prefixRange, recordKey } from "../../domain/event-record.ts"
-import { retryDelay } from "../../domain/retry-times.ts"
+import { LONGEST_DELAY, retryDelay } from "../../domain/retry-times.ts"
 import type { Participant } from "../../domain/participants.ts"
 import { activityOf, invoke, permitted, report } from "../operation/context.ts"
 import type { Activity } from "../operation/context.ts"
@@ -90,7 +90,12 @@ const recorded = (env: EventEnv, activity: Activity, open: Open, participant: Pa
 const perform = (env: EventEnv, activity: Activity, open: Open, participant: Participant) =>
   Effect.gen(function* () {
     const { asked } = payloadOf(open)
-    if (!(yield* permitted(activity, participant, structuredClone(asked))).allowed) {
+    const decision = yield* permitted(activity, participant, structuredClone(asked))
+    if (!decision.allowed) {
+      // A port that did not answer decided nothing: a stored delivery must not be lost for that.
+      if (decision.reason === "storage" || decision.reason === "port") {
+        return "failed"
+      }
       yield* report(activity, "participant-denied", { contribution: participant.id })
       return "gone"
     }
@@ -232,13 +237,31 @@ const load = (env: EventEnv, counters: Roots, area: Area) =>
     const range = prefixRange(recordKey(area.name))
     const listed = yield* Effect.exit(Effect.tryPromise(() => env.storage.list("events", range)))
     if (Exit.isFailure(listed)) {
-      // Tried again at the next refresh.
-      return yield* Effect.logWarning("stored events could not be read", { area: area.name })
+      yield* Effect.logWarning("stored events could not be read", { area: area.name })
+      return false
     }
     for (const found of listed.value) {
       yield* takeIn(env, counters, area, found)
     }
     area.loaded = true
+    // Loaded entries are parked: this is what lets them go on.
+    yield* applyIdle(env, counters, area)
+    area.wake()
+    return true
+  })
+
+// Until a try, this one or a later refresh, has read the records.
+const loadAgain = (env: EventEnv, counters: Roots, area: Area): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    // A refresh may read the records while this fiber sleeps.
+    const unread = () => !area.loaded
+    for (let tries = 1; unread(); tries += 1) {
+      yield* Effect.sleep(retryDelay(tries) ?? LONGEST_DELAY)
+      if (unread()) {
+        yield* load(env, counters, area)
+      }
+    }
+    area.loading = false
   })
 
 /** The queue and the sleeper of each area; `resume` follows every new plan of an area. */
@@ -253,7 +276,7 @@ export function resumeEvents(env: EventEnv, counters: Roots) {
       if (known !== undefined) {
         return known
       }
-      area = { name, lanes, open: new Map(), waiting: 0, loaded: false, wake: () => {} }
+      area = { name, lanes, open: new Map(), waiting: 0, loaded: false, loading: false, wake: () => {} }
       areas.set(name, area)
       yield* Effect.forkIn(sleeper(area), env.scope)
       return area
@@ -266,12 +289,13 @@ export function resumeEvents(env: EventEnv, counters: Roots) {
   const resume = (name: string): Effect.Effect<void> =>
     Effect.gen(function* () {
       const area = yield* areaOf(name)
-      if (!area.loaded) {
-        yield* load(env, counters, area)
+      if (area.loaded) {
+        yield* applyIdle(env, counters, area)
+        area.wake()
+      } else if (!(yield* load(env, counters, area)) && !area.loading) {
+        area.loading = true
+        yield* Effect.forkIn(loadAgain(env, counters, area), env.scope)
       }
-      // Loaded entries are parked: this is what lets them go on.
-      yield* applyIdle(env, counters, area)
-      area.wake()
     })
   return { areaOf, resume }
 }

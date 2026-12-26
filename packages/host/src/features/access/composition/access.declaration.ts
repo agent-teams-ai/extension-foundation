@@ -7,14 +7,6 @@ import { RightsContract } from "../../rights/composition/rights.contracts.ts"
 import { PluginSettingsContract } from "../../settings/composition/settings.contracts.ts"
 import { AccessContract, CapabilitiesContract } from "./access.contracts.ts"
 
-export const testAccessDeclaration = declareModule({
-  moduleId: "extension-foundation/host/access",
-  implementationId: "extension-foundation/host/access/test-allow-all",
-  owner: { authority: "extension-foundation", path: ["host"] },
-  provides: [AccessContract.provide()],
-  slots: [],
-})
-
 export const accessDeclaration = declareModule({
   moduleId: "extension-foundation/host/access",
   implementationId: "extension-foundation/host/access/default",

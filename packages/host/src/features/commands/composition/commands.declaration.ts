@@ -1,16 +1,25 @@
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import {
+  AccessContract,
   ActionsContract,
   CallsContract,
   CapabilitiesContract,
   CommandsContract,
   DiagnosticsContract,
+  GrantsContract,
+  GuardedStatesContract,
+  HistoryContract,
   InstallationsContract,
+  NamesContract,
+  PermissionSummaryContract,
   PackagesContract,
   PluginFilesContract,
+  PluginSettingsContract,
   PluginStatesContract,
+  QuestionsContract,
   RelationGraphContract,
+  RightsContract,
   RunningContract,
 } from "./commands.contracts.ts"
 
@@ -30,5 +39,14 @@ export const commandsDeclaration = declareModule({
     DiagnosticsContract.slot("diagnostics", required()),
     PluginFilesContract.slot("files", required()),
     CapabilitiesContract.slot("capabilities", required()),
+    AccessContract.slot("access", required()),
+    GuardedStatesContract.slot("guarded-states", required()),
+    PluginSettingsContract.slot("settings", required()),
+    GrantsContract.slot("grants", required()),
+    QuestionsContract.slot("questions", required()),
+    HistoryContract.slot("history", required()),
+    RightsContract.slot("rights", required()),
+    NamesContract.slot("names", required()),
+    PermissionSummaryContract.slot("permission-summary", required()),
   ],
 })

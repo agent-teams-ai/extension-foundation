@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 import type { Because } from "../../domain/select-active.ts"
 import type { AreaState } from "../records/area-state.ts"
+import type { Problem } from "../ports/permissions.ts"
 import type { Installation, Installations } from "../ports/records.ts"
 import { readArea } from "./read-area.ts"
 
@@ -11,12 +12,13 @@ export interface PluginView {
   readonly enabled: boolean
   readonly status: "running" | "failed" | "waiting" | "disabled" | "broken"
   readonly because?: Because
+  readonly problems: readonly Problem[]
 }
 
 const viewOf = (state: AreaState, item: Installation, broken: boolean): PluginView => {
   const { key, version, revision, enabled } = item
   const plugin = key.plugin
-  const view = { plugin, version, revision, enabled }
+  const view = { plugin, version, revision, enabled, problems: state.problems.get(plugin) ?? [] }
   if (broken) {
     return { ...view, status: "broken", because: { reason: "broken", plugin } }
   }
@@ -38,7 +40,7 @@ export function listPlugins(installations: Installations, state: AreaState) {
     const unreadable = [...listing.broken]
       .filter((plugin) => !readable.has(plugin))
       .map((plugin): PluginView => ({
-        plugin, version: "", revision: 0, enabled: false, status: "broken", because: { reason: "broken", plugin },
+        plugin, version: "", revision: 0, enabled: false, problems: [], status: "broken", because: { reason: "broken", plugin },
       }))
     return [...views, ...unreadable].toSorted((left, right) => (left.plugin < right.plugin ? -1 : 1))
   })

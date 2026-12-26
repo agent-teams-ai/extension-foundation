@@ -1,3 +1,4 @@
+import type { Json } from "@extension-foundation/core"
 import type { Cause } from "effect"
 
 /** What a neighbour may fail with; this layer only passes it on. */
@@ -17,5 +18,5 @@ export interface Failures {
   readonly storage: (cause: unknown) => Failure
   readonly revision: (target: string) => Failure
   readonly notFound: (target: string) => Failure
-  readonly refused: (code: string) => Error
+  readonly refused: (code: string, detail?: Json) => Error
 }

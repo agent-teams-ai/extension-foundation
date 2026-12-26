@@ -43,7 +43,7 @@ export const decide = (
     Effect.catchCause((failure) =>
       Failure.hasInterruptsOnly(failure)
         ? Effect.interrupt
-        : Effect.succeed<Decision>({ allowed: false, retry: "never" })),
+        : Effect.succeed<Decision>({ allowed: false, retry: "never", reason: "port" })),
   )
 
 export const permitted = (activity: Activity, participant: Participant, input: Json): Effect.Effect<Decision> => {

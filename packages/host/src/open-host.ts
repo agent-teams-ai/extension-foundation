@@ -41,27 +41,34 @@ const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Area =
   return Object.freeze(area)
 }
 
-const allowsEverything = (options: unknown): boolean =>
-  typeof options === "object" && options !== null && "access" in options &&
-  typeof options.access === "object" && options.access !== null && "mode" in options.access &&
-  options.access.mode === "test-allow-all"
-
-/** Opens the Host of an application. Only the test access mode exists until the permission step. */
-export async function openHost(options: HostOptions): Promise<Host> {
-  // Checked as a value: JavaScript can call without it, whatever the types say.
-  if (!allowsEverything(options)) {
-    throw new HostError("access-required")
+// Checked as values: JavaScript can call without them, whatever the types say.
+const requirePorts = (options: unknown) => {
+  const given = (options ?? {}) as Partial<Record<"rights" | "history" | "secrets", unknown>>
+  const ports = [["rights", given.rights], ["history", given.history], ["secrets", given.secrets]] as const
+  for (const [port, value] of ports) {
+    if (typeof value !== "object" || value === null) {
+      throw new HostError("port-required", { port })
+    }
   }
+}
+
+/** Opens the Host of an application. */
+export async function openHost(options: HostOptions): Promise<Host> {
+  requirePorts(options)
   const prepared = await prepareHost()
   if (prepared.status !== "prepared") {
     throw new Error("the Host composition is invalid")
   }
-  const { storage, files, capabilities, sources = [], events = [] } = options
+  const { storage, files, capabilities, sources = [], events = [], rights, history, secrets, network } = options
   const applicationEvents = eventsOf(events)
   const inputs = {
     storage: { "extension-foundation/host/storage": storage },
     files: { "extension-foundation/host/files": files },
-    capabilities: { "extension-foundation/host/capabilities": capabilities },
+    capabilities: { "extension-foundation/host/application-capabilities": capabilities },
+    networkAllow: { "extension-foundation/host/network-allow": [...(network?.allow ?? [])] },
+    rights: { "extension-foundation/host/rights": rights },
+    history: { "extension-foundation/host/plugin-history": history },
+    secrets: { "extension-foundation/host/secret-store": secrets },
     events: { "extension-foundation/host/application-events": applicationEvents },
     sources: { "extension-foundation/host/package-sources": sources },
   }

@@ -37,6 +37,11 @@ export interface Installations {
 }
 export interface PluginData {
   readonly removeAll: (key: PluginKey) => Effect.Effect<void, Failure>
+  readonly moveObject: (
+    area: string,
+    from: { readonly type: string; readonly id: readonly string[] },
+    to: { readonly type: string; readonly id: readonly string[] } | undefined,
+  ) => Effect.Effect<void, Failure>
 }
 export interface Files {
   readonly put: (digest: string, files: ReadonlyMap<string, Uint8Array>) => Promise<void>

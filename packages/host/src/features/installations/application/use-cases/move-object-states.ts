@@ -1,4 +1,4 @@
-import { Effect, RcMap } from "effect"
+import { Effect, RcMap, Result } from "effect"
 import type { ManifestState } from "@extension-foundation/core"
 import { keyParts, prefixRange, recordKey, stateRecordKey } from "../../domain/record-key.ts"
 import { parseState } from "../../domain/records.ts"
@@ -102,10 +102,10 @@ const apply = (states: States, report: Report, key: string) =>
     if (!owner.startsWith(".") || !ownsObject(owner.slice(1), from)) {
       return
     }
-    const declared = yield* declaredState(states, { area, plugin }, state)
-    if (declared !== undefined && (declared.for !== "object" || declared.object?.type !== from.type)) {
-      return
-    }
+    // Only a record of an object state names an object. One that the manifest no longer describes so goes too:
+    // kept, it would be inherited by the next object of this ID once the state is an object state again.
+    const found = yield* declaredState(states, { area, plugin }, state)
+    const declared = found?.for === "object" && found.object?.type === from.type ? found : undefined
     const address =
       to === undefined || declared?.object === undefined
         ? undefined
@@ -129,6 +129,12 @@ export function moveObjectStates(
     const stored = yield* listRecords(states.records, "state", prefixRange(prefix))
     const inMemory = [...states.memory.session.keys()].filter((key) => key.startsWith(prefix))
     const keys = new Set([...stored.map((record) => record.key), ...inMemory])
-    yield* Effect.forEach(keys, (key) => apply(states, { area, ...change }, key), { discard: true })
+    // One record that cannot be moved, as of a plugin with a broken manifest, does not stop the rest. The report
+    // still fails, so that the application repeats it.
+    const moved = yield* Effect.forEach(keys, (key) => Effect.result(apply(states, { area, ...change }, key)))
+    const failed = moved.find(Result.isFailure)
+    if (failed !== undefined) {
+      return yield* Effect.fail(failed.failure)
+    }
   })
 }

@@ -1,10 +1,11 @@
 import { Effect } from "effect"
 import type { AreaState } from "./area-state.ts"
+import type { Starting } from "./cause.ts"
 import type { Failures } from "../ports/failures.ts"
 import type { Installations, PluginData } from "../ports/records.ts"
 import type { Neighbours } from "../ports/runtime.ts"
 
-export interface Changing<Ports, Relations, Entry> {
+export interface Changing<Ports, Relations, Entry> extends Starting {
   readonly installations: Installations
   readonly neighbours: Neighbours<Ports, Relations, Entry>
   readonly data: PluginData

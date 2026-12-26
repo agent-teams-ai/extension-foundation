@@ -64,6 +64,8 @@ export interface Area {
   /** Deliveries of the area that are stored or reserved, and neither running nor parked. */
   waiting: number
   loaded: boolean
+  /** A fiber tries to load again. */
+  loading: boolean
   wake: () => void
 }
 

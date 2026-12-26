@@ -1,6 +1,7 @@
 import type { Json, Manifest } from "@extension-foundation/core"
 import type { Effect } from "effect"
 import type { Failure } from "./failures.ts"
+import type { Access, Item, Names, Summary } from "./permissions.ts"
 import type { Choices, Installation, PluginKey, Subject } from "./records.ts"
 
 export interface Cause {
@@ -9,6 +10,8 @@ export interface Cause {
   readonly depth: number
   readonly deadline: number
   readonly subject: Subject
+  /** Objects open on the screen; only from the entry point. */
+  readonly open?: readonly { readonly type: string; readonly id: readonly string[] }[]
 }
 export interface Report {
   readonly complete: boolean
@@ -56,14 +59,22 @@ export interface RelationGraph<Relations> {
   readonly build: (active: readonly ActivePlugin[], choices: Choices) => Effect.Effect<Relations>
 }
 export interface Diagnostics<Entry> {
+  readonly record: (area: string, entry: {
+    readonly code: string
+    readonly activity: string
+    readonly detail?: Json
+  }) => Effect.Effect<void>
   readonly list: (area: string) => Effect.Effect<readonly Entry[]>
 }
 
 /** Everything a command works with. */
 export interface Neighbours<Ports, Relations, Entry> {
   readonly running: Running<Ports>
-  /** The ports the plugin instances of one area get. */
-  readonly portsOf: (area: string) => Ports
+  /** The ports the plugin instances of one area get; `rename` gives the current name of what plugin code calls. */
+  readonly portsOf: (area: string, rename: (id: string) => string) => Ports
+  readonly names: Names
+  readonly summary: Summary<Item>
+  readonly access: Access
   readonly actions: Actions
   readonly calls: Calls
   readonly relations: RelationGraph<Relations>
