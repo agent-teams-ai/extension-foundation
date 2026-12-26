@@ -100,17 +100,17 @@ export function addGrants(
   const known = new Set([...held.added, ...[...held.stored, ...held.session].map(({ id }) => id)])
   const added = [...held.added]
   let { stored, session } = held
-  for (const grant of next) {
-    if (known.has(grant.id)) {
+  for (const one of next) {
+    if (known.has(one.id)) {
       continue
     }
-    known.add(grant.id)
-    added.push(grant.id)
-    const keep = (values: readonly StoredGrant[]) => values.filter((old) => !replaces(grant, old))
-    if (grant.lasts === "session") {
-      session = [...keep(session), grant]
+    known.add(one.id)
+    added.push(one.id)
+    const keep = (values: readonly StoredGrant[]) => values.filter((old) => !replaces(one, old))
+    if (one.lasts === "session") {
+      session = [...keep(session), one]
     } else {
-      stored = [...keep(stored), grant]
+      stored = [...keep(stored), one]
     }
   }
   if (stored.length > STORED_LIMIT) {
