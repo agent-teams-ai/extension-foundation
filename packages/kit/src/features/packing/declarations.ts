@@ -13,7 +13,7 @@ const literalOf = (value: unknown): string => {
   const data: Json = JSON.parse(JSON.stringify(value))
   return canonicalJson(data)
 }
-const schema = (value: unknown): string => `Type.Unsafe(${literalOf(value)})`
+const schema = (value: unknown): string => `$Type.Unsafe(${literalOf(value)})`
 
 /** An object literal of code expressions; an absent value is left out. */
 const object = (fields: Readonly<Record<string, string | undefined>>): string => {
@@ -37,29 +37,29 @@ type Placed = Pick<ManifestPlace, "id" | "kind" | "input" | "at">
 
 const kindOf = ({ id, kind, at }: Placed): { readonly kind: string; readonly fields: string } => {
   if (kind === "tab") {
-    return { kind: "core.tab", fields: "{ title: string; icon?: string }" }
+    return { kind: "$core.tab", fields: "{ title: string; icon?: string }" }
   }
   if (kind === "menu-action") {
-    return { kind: "core.menuAction", fields: "{ title: string }" }
+    return { kind: "$core.menuAction", fields: "{ title: string }" }
   }
   if (kind === "spot") {
     if (at === undefined) {
       throw new Error(`the spot "${id}" lists no "at"`)
     }
-    return { kind: "core.spot", fields: `{ at: ${strings(at)} }` }
+    return { kind: "$core.spot", fields: `{ at: ${strings(at)} }` }
   }
-  throw new Error(`the place "${id}" is of the unknown kind "${kind}"`)
+  throw new TypeError(`the place "${id}" is of the unknown kind "${kind}"`)
 }
 
 const pointOf = (place: Placed, renamedFrom?: readonly string[]): string =>
-  `core.definePoint(${JSON.stringify(place.id)}, ${object({
+  `$core.definePoint(${JSON.stringify(place.id)}, ${object({
     kind: kindOf(place).kind, input: schema(place.input), at: data(place.at), renamedFrom: data(renamedFrom),
   })})`
 
 const placeOf = (place: ManifestPlace): Declaration => ({
   name: nameOf(place),
   value: pointOf(place, place.renamedFrom),
-  type: `core.Place<${typeOf(place.input)}, ${kindOf(place).fields}>`,
+  type: `$core.Place<${typeOf(place.input)}, ${kindOf(place).fields}>`,
 })
 
 // The item carries a copy of its place, which may belong to another plugin, so it needs no other package.
@@ -68,10 +68,10 @@ const itemOf = (item: ManifestItem): Declaration => {
   const place: Placed = { id: item.place, kind, input, ...(at === undefined ? {} : { at }) }
   return {
     name: nameOf(item),
-    value: `core.defineItem(${pointOf(place)}, ${JSON.stringify(item.id)}, ${object({
+    value: `$core.defineItem(${pointOf(place)}, ${JSON.stringify(item.id)}, ${object({
       allow: literalOf(item.allow), renamedFrom: data(item.renamedFrom),
     })})`,
-    type: `core.Item<${typeOf(input)}, ${kindOf(place).fields}, ${strings(item.allow)}>`,
+    type: `$core.Item<${typeOf(input)}, ${kindOf(place).fields}, ${strings(item.allow)}>`,
   }
 }
 
@@ -80,31 +80,31 @@ const operationOf = (operation: ManifestOperation): Declaration => {
   const fields = Array.isArray(touched) ? strings(touched) : "never"
   return {
     name: nameOf(operation),
-    value: `core.defineOperation(${JSON.stringify(id)}, ${object({
+    value: `$core.defineOperation(${JSON.stringify(id)}, ${object({
       input: schema(input), output: schema(output), allow: literalOf(allow), object: data(touched),
       readOnly: data(readOnly), long: data(long), raise: data(raise), onWrapError: data(onWrapError),
       renamedFrom: data(renamedFrom),
     })})`,
-    type: `core.Operation<${typeOf(input)}, ${typeOf(output)}, ${strings(allow)}, ${JSON.stringify(id)}, never, ${fields}>`,
+    type: `$core.Operation<${typeOf(input)}, ${typeOf(output)}, ${strings(allow)}, ${JSON.stringify(id)}, never, ${fields}>`,
   }
 }
 
 const eventOf = (event: Manifest["opens"]["events"][number]): Declaration => ({
   name: nameOf(event),
-  value: `core.defineEvent(${JSON.stringify(event.id)}, ${object({
+  value: `$core.defineEvent(${JSON.stringify(event.id)}, ${object({
     data: schema(event.data), object: data(event.object), renamedFrom: data(event.renamedFrom),
   })})`,
-  type: `core.Event<${typeOf(event.data)}>`,
+  type: `$core.Event<${typeOf(event.data)}>`,
 })
 
 const stateOf = (state: ManifestState): Declaration => {
   const key = state.key === undefined ? "void" : typeOf(state.key)
   return {
     name: nameOf(state),
-    value: `core.defineReadableState(${JSON.stringify(state.id)}, ${object({
+    value: `$core.defineReadableState(${JSON.stringify(state.id)}, ${object({
       value: schema(state.value), key: state.key === undefined ? undefined : schema(state.key),
     })})`,
-    type: `core.ReadableState<${key}, ${typeOf(state.value)}, ${JSON.stringify(state.id)}>`,
+    type: `$core.ReadableState<${key}, ${typeOf(state.value)}, ${JSON.stringify(state.id)}>`,
   }
 }
 

@@ -50,7 +50,11 @@ const readableHistory = async (): Promise<Manifest> => {
     id: "bob/history/row", exportName: "rowSpot", kind: "spot", at: ["before" as const, "after" as const],
     input: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
   }
-  return { ...history, state: [state], opens: { ...history.opens, places: [...history.opens.places, row] } }
+  // Names that the generated module itself could have taken.
+  const named = ["Type", "core", "defineOperation"].map((exportName) => (
+    { id: `bob/history/named-${exportName.toLowerCase()}`, exportName, kind: "tab", input: { type: "object" } }
+  ))
+  return { ...history, state: [state], opens: { ...history.opens, places: [...history.opens.places, row, ...named] } }
 }
 
 const packedContract = async (root: string, manifest: Manifest): Promise<string> => {
@@ -86,7 +90,8 @@ export async function run(_input: {}, ctx: Ctx<{ needs: typeof needs }>) {
 
 const TYPED_CONTRACTS = `import type { In } from "@extension-foundation/core"
 import { createTask, projectTabs } from "@acme/projects-contract"
-import { historyTab, rowSpot } from "@bob/history-contract"
+import { historyTab, rowSpot, Type, core, defineOperation } from "@bob/history-contract"
+export const named = [Type.link({}), core.link({}), defineOperation.link({})]
 export const task: In<typeof createTask> = { projectId: "p", title: "t" }
 // @ts-expect-error the input of a foreign operation is typed
 export const wrong: In<typeof createTask> = { projectId: 1, title: "t" }

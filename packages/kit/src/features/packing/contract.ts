@@ -31,14 +31,14 @@ const code = (lines: readonly string[]): string => `${lines.join("\n")}\n`
 
 const moduleFile = (exports: readonly Declaration[]): string => code([
   "// Generated from the manifest of the plugin. Do not edit.",
-  "import * as core from \"@extension-foundation/core\"",
-  "import { Type } from \"typebox\"",
+  "import * as $core from \"@extension-foundation/core\"",
+  "import { Type as $Type } from \"typebox\"",
   ...exports.map(({ name, value }) => `export const ${name} = ${value}`),
 ])
 
 const typesFile = (exports: readonly Declaration[]): string => code([
   "// Generated from the manifest of the plugin. Do not edit.",
-  "import type * as core from \"@extension-foundation/core\"",
+  "import type * as $core from \"@extension-foundation/core\"",
   ...exports.map(({ name, type }) => `export declare const ${name}: ${type}`),
   "export {}",
 ])
