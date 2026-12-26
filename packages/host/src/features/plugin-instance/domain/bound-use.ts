@@ -29,29 +29,38 @@ function sameJson(left: unknown, right: unknown): boolean {
   }
 }
 
-function allows(use: NeedUse, input: unknown, outer: unknown): boolean {
+/** A secret, or a value that was not loaded, binds nothing. */
+const isSecret = (value: unknown): boolean => isFields(value) && new Map(Object.entries(value)).get("secret") === true
+
+function allows(use: NeedUse, input: unknown, outer: unknown, settings: Fields | undefined): boolean {
   // A limit (`only`) is judged by the decision about access, which has the schema of its owner.
   const { on } = use
   if (on === undefined || on === "every") {
     return true
   }
   const bindings = Object.entries(on)
-  if (bindings.length === 0 || !isFields(input) || !isFields(outer)) {
+  if (bindings.length === 0 || !isFields(input)) {
     return false
   }
   // Own fields only.
   const sent = new Map(Object.entries(input))
-  const served = new Map(Object.entries(outer))
-  // A `{ setting }` in place of a field name is refused until settings exist.
-  return bindings.every(
-    ([part, field]) =>
-      typeof field === "string" && sent.has(part) && served.has(field) && sameJson(sent.get(part), served.get(field)),
-  )
+  const served = new Map(isFields(outer) ? Object.entries(outer) : [])
+  const loaded = new Map(Object.entries(settings ?? {}))
+  return bindings.every(([part, bound]) => {
+    const from = typeof bound === "string" ? served : loaded
+    const name = typeof bound === "string" ? bound : bound.setting
+    return sent.has(part) && from.has(name) && !isSecret(from.get(name)) && sameJson(sent.get(part), from.get(name))
+  })
 }
 
 /** Whether one of the `uses` of this target lets this input through, inside a run that serves `outer`. */
-export function mayCall(uses: readonly NeedUse[], target: string, input: unknown, outer: unknown): boolean {
-  return uses.some((use) => use.id === target && allows(use, input, outer))
+export function mayCall(
+  uses: readonly NeedUse[],
+  { target, input }: { readonly target: string; readonly input: unknown },
+  outer: unknown,
+  settings?: Fields,
+): boolean {
+  return uses.some((use) => use.id === target && allows(use, input, outer, settings))
 }
 
 /** The input of the operation a run serves; `undefined` if it serves none. */

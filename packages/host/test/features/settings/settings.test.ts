@@ -4,9 +4,8 @@ import { inspect } from "node:util"
 import type { Json } from "@extension-foundation/core"
 import { Effect } from "effect"
 import type { PluginStorage, RecordKind } from "../../../src/features/installations/contracts/storage.ts"
-import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
 import type { PluginSettings } from "../../../src/features/settings/index.ts"
-import { ann, bob, key, run, secretSetting, value, world } from "./support.ts"
+import { ann, bob, createMemoryStorage, key, run, secretSetting, value, world } from "./support.ts"
 
 const agent = { kind: "agent" as const, id: "bot", for: "ann" }
 const service = { kind: "service" as const, id: "cron" }

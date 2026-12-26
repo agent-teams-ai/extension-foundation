@@ -3,7 +3,7 @@ import test from "node:test"
 import { CallError } from "@extension-foundation/core"
 import type { Json, ManifestOperation, NeedUse } from "@extension-foundation/core"
 import { Effect } from "effect"
-import { StorageFailed } from "../../../src/features/installations/index.ts"
+import { InvalidValue, StorageFailed } from "../../../src/features/installations/index.ts"
 import { CallFailed } from "../../../src/features/plugin-instance/index.ts"
 import { contribution, instanceOf, operation, ports, why } from "./support.ts"
 import type { Ctx } from "./support.ts"
@@ -41,7 +41,7 @@ test("without host/settings or a setting in `on` the settings are not read", asy
 
 test("when the settings cannot be read the code is not started", async () => {
   let started = 0
-  const failing = (failure: unknown) => instanceOf({
+  const failing = (failure: StorageFailed | InvalidValue) => instanceOf({
     contributes: [contribution({ uses })],
     ports: { settings: () => Effect.fail(failure) },
     run: async () => {
@@ -51,7 +51,7 @@ test("when the settings cannot be read the code is not started", async () => {
   })
   const stored = await failing(new StorageFailed({ cause: new Error("down") }))
   assert.deepEqual(await failureOf(stored.invoke(id, {}, why, signal())), ["failed", "later"])
-  const other = await failing(new Error("bad"))
+  const other = await failing(new InvalidValue({ target: "t", problems: [] }))
   assert.deepEqual(await failureOf(other.invoke(id, {}, why, signal())), ["failed", "never"])
   assert.equal(started, 0)
 })

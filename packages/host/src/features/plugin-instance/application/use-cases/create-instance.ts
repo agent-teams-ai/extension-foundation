@@ -4,8 +4,12 @@ import { createContext } from "@extension-foundation/core/run"
 import type { RunPorts } from "@extension-foundation/core/run"
 import { Cause as EffectCause, Exit } from "effect"
 import type { Effect } from "effect"
+import { answersReadOnly, usesOf } from "../../domain/answering.ts"
 import { mayCall, outerInputOf } from "../../domain/bound-use.ts"
 import type * as Port from "../ports/instance.ts"
+import { fileLoader } from "./load-file.ts"
+import type { Handler } from "./load-file.ts"
+import { loadSettings } from "./load-settings.ts"
 
 export interface InstanceSources {
   readonly installation: Port.Installation
@@ -23,6 +27,9 @@ interface Call {
   readonly caller: Port.Caller
   readonly cause: Port.Cause
   readonly signal: AbortSignal
+  readonly settings: Port.Settings | undefined
+  /** True for the answer to a read-only operation: it writes no state. */
+  readonly readOnly: boolean
   /** A copy of the input of the operation this run serves, never what the plugin holds. */
   readonly outer: unknown
   /** False once `run` has finished or the signal has fired: no call or write starts after that. */
@@ -68,7 +75,7 @@ async function callOut(call: Call, target: string, input: Json): Promise<Json> {
   requireLive(call)
   // What is checked is what is sent.
   const sent = structuredClone(input)
-  if (!mayCall(call.uses, target, sent, call.outer)) {
+  if (!mayCall(call.uses, { target, input: sent }, call.outer, call.settings)) {
     throw new CallError("denied", "never", { reason: "not-bound", target })
   }
   const deeper = { ...cause, depth: cause.depth + 1 }
@@ -89,6 +96,9 @@ function stateOf(call: Call, id: string, itemKey: Json | undefined) {
 }
 
 function writable(call: Call, id: string, itemKey: Json | undefined): Port.StateRef {
+  if (call.readOnly) {
+    throw new CallError("denied", "never", { reason: "read-only" })
+  }
   const { own, ref } = stateOf(call, id, itemKey)
   if (!own) {
     throw unavailable()
@@ -215,34 +225,6 @@ function argumentsOf(call: Call, entry: ManifestContribution, invocation: Port.I
   return entry.action === "wrap" ? [input, nextOf(call, invocation.next), ctx] : [input, ctx]
 }
 
-/** The handler of an operation gets the uses of the operation if it declares any. */
-function usesOf(manifest: Manifest, entry: ManifestContribution): readonly NeedUse[] {
-  const operation = entry.action === "handle" ? manifest.opens.operations.find(({ id }) => id === entry.target) : undefined
-  return operation !== undefined && operation.uses.length > 0 ? operation.uses : entry.uses
-}
-
-type Handler = (...args: unknown[]) => unknown
-const isHandler = (value: unknown): value is Handler => typeof value === "function"
-
-/** A file is loaded on its first call and remembered; a failed load is not. */
-function loader({ installation, files }: InstanceSources) {
-  const loaded = new Map<string, Promise<Handler>>()
-  const read = async (path: string): Promise<Handler> => {
-    const module = await files.load(installation.digest, path)
-    const run = typeof module === "object" && module !== null && "run" in module ? module.run : undefined
-    if (!isHandler(run)) {
-      throw new TypeError("the file exports no run function")
-    }
-    return run
-  }
-  return (path: string): Promise<Handler> => {
-    const known = loaded.get(path) ?? read(path)
-    loaded.set(path, known)
-    known.catch(() => loaded.delete(path))
-    return known
-  }
-}
-
 /**
  * The runs of one call. When `run` has ended, what still cancels is interrupted, and the call lasts until all have
  * settled: a write in flight keeps its plugin from a clean stop.
@@ -277,7 +259,8 @@ async function runIn(call: Omit<Call, "live" | "outer">, entry: ManifestContribu
   const { run: tracked, settle } = trackedRun(sources.run, signal)
   const live: Call = { ...call, sources: { ...sources, run: tracked }, outer, live: () => !ended && !signal.aborted }
   try {
-    const { ctx, close } = createContext({ uses, ports: contextPorts(live), signal })
+    const given = call.settings === undefined ? {} : { settings: call.settings }
+    const { ctx, close } = createContext({ uses, ports: contextPorts(live), signal, ...given })
     // The signal may have fired while the file was loading: the code is not started then.
     requireLive(live)
     signal.addEventListener("abort", close, { once: true })
@@ -296,7 +279,7 @@ async function runIn(call: Omit<Call, "live" | "outer">, entry: ManifestContribu
 }
 
 export function createInstance(sources: InstanceSources): Port.PluginInstance {
-  const load = loader(sources)
+  const load = fileLoader(sources)
   return Object.freeze({
     invoke: async (id: string, invocation: Port.Invocation, cause: Port.Cause, signal: AbortSignal) => {
       const entry = sources.manifest.contributes.find((known) => known.id === id)
@@ -309,7 +292,9 @@ export function createInstance(sources: InstanceSources): Port.PluginInstance {
       const uses = usesOf(sources.manifest, entry)
       const { installation: { key }, manifest } = sources
       const caller = { plugin: key.plugin, version: manifest.version, contribution: entry.id }
-      return await runIn({ sources, uses, caller, cause, signal }, entry, invocation, run)
+      const settings = await loadSettings(sources, uses, { key, subject: cause.subject }, signal)
+      const readOnly = answersReadOnly(manifest, entry)
+      return await runIn({ sources, uses, caller, cause, signal, settings, readOnly }, entry, invocation, run)
     },
   })
 }

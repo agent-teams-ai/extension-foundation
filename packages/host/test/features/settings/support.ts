@@ -3,16 +3,13 @@ import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect } from "effect"
-import {
-  InstallationsContract,
-  PluginStorageContract,
-} from "../../../src/features/installations/composition/installations.contracts.ts"
 import type { Installations } from "../../../src/features/installations/contracts/installations.ts"
 import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
 import type { Subject } from "../../../src/features/installations/contracts/subject.ts"
-import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
 import {
+  InstallationsContract,
   PluginSettingsContract,
+  PluginStorageContract,
   SecretStoreContract,
 } from "../../../src/features/settings/composition/settings.contracts.ts"
 import type { SettingsPorts } from "../../../src/features/settings/composition/settings.contracts.ts"
@@ -42,6 +39,34 @@ const manifestOf = (settings: readonly ManifestSetting[]): Manifest => ({
   requires: [], state: [], settings, environment: [], files: [],
 })
 
+/** An in-memory neighbour of the storage of the application. */
+export function createMemoryStorage(): PluginStorage {
+  const records = new Map<string, { readonly revision: number; readonly text: string }>()
+  const at = (kind: string, id: string): string => `${kind}|${id}`
+  const found = (id: string, record: { readonly revision: number; readonly text: string }) =>
+    ({ key: id, revision: record.revision, value: JSON.parse(record.text) })
+  return {
+    read: async (kind, id) => {
+      const record = records.get(at(kind, id))
+      return record === undefined ? undefined : found(id, record)
+    },
+    list: async (kind, { from, to }) =>
+      [...records]
+        .map(([name, record]) => ({ kind: name.slice(0, name.indexOf("|")), id: name.slice(name.indexOf("|") + 1), record }))
+        .filter((entry) => entry.kind === kind && entry.id >= from && entry.id < to)
+        .map((entry) => found(entry.id, entry.record)),
+    save: async ({ kind, key: id, value, expected }) => {
+      const current = records.get(at(kind, id))
+      if ((current?.revision ?? "absent") !== expected) return { saved: false }
+      const revision = (current?.revision ?? 0) + 1
+      records.set(at(kind, id), { revision, text: JSON.stringify(value) })
+      return { saved: true, revision }
+    },
+    remove: async (kind, id, expected) =>
+      records.get(at(kind, id))?.revision === expected && records.delete(at(kind, id)),
+  }
+}
+
 /** A secret store that records what it keeps, so that orphans can be seen. */
 export function trackedSecrets() {
   const inner = createMemorySecrets()
@@ -70,12 +95,12 @@ export function trackedSecrets() {
 }
 
 const owner = { authority: "extension-foundation", path: ["host"] }
-const input = (contract: typeof PluginStorageContract | typeof SecretStoreContract | typeof InstallationsContract, name: string) =>
+const provider = <const P extends Parameters<typeof declareModule>[0]["provides"]>(name: string, provides: P) =>
   declareModule({
     moduleId: `extension-foundation/host/${name}`,
     implementationId: `extension-foundation/host/${name}/memory`,
     owner,
-    provides: [contract.provide()],
+    provides,
     slots: [],
   })
 const rootDeclaration = declareModule({
@@ -112,19 +137,17 @@ const installationsOf = (given: World): Installations => ({
 
 export const prepareFeature = (given: World) => {
   const installations = installationsOf(given)
-  const modules = [
-    implement<SettingsPorts>()(input(PluginStorageContract, "storage"), () =>
-      Effect.succeed({ instance: given.storage, capabilities: { [PluginStorageContract.id]: given.storage } })),
-    implement<SettingsPorts>()(input(SecretStoreContract, "secret-store"), () =>
-      Effect.succeed({ instance: given.secrets.store, capabilities: { [SecretStoreContract.id]: given.secrets.store } })),
-    implement<SettingsPorts>()(input(InstallationsContract, "installations"), () =>
-      Effect.succeed({ instance: installations, capabilities: { [InstallationsContract.id]: installations } })),
-  ]
+  const storage = implement<SettingsPorts>()(provider("storage", [PluginStorageContract.provide()]), () =>
+      Effect.succeed({ instance: given.storage, capabilities: { [PluginStorageContract.id]: given.storage } }))
+  const secrets = implement<SettingsPorts>()(provider("secret-store", [SecretStoreContract.provide()]), () =>
+      Effect.succeed({ instance: given.secrets.store, capabilities: { [SecretStoreContract.id]: given.secrets.store } }))
+  const lookup = implement<SettingsPorts>()(provider("installations", [InstallationsContract.provide()]), () =>
+      Effect.succeed({ instance: installations, capabilities: { [InstallationsContract.id]: installations } }))
   const root = implement<SettingsPorts>()(rootDeclaration, (dependencies) =>
     Effect.succeed({ instance: dependencies, capabilities: {} }))
   return effectFor<SettingsPorts>().prepare({
     profileId: "extension-foundation/host/settings/test",
-    modules: [...modules, group("extension-foundation/host/test", [settingsGroup, root])],
+    modules: [storage, secrets, lookup, group("extension-foundation/host/test", [settingsGroup, root])],
     roots: { feature: root },
   })
 }

@@ -352,6 +352,8 @@ test("a nested call is bound to the object of the outer one", async () => {
           calls += 1
           return Effect.succeed(null)
         },
+        // Read because `on` names a setting; the setting is not there.
+        settings: () => Effect.succeed({}),
       },
       run,
     })

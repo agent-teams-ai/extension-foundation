@@ -1068,6 +1068,7 @@ boundaries:
       - packages/host/src/testing.ts
     allow:
       boundaries:
+        - package.extension.host.feature.settings
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.access
@@ -1138,6 +1139,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.host.feature.installations
+        - package.extension.host.feature.settings
         - package.extension.core
       packages:
         - "@get-modular/assembly"
@@ -1400,15 +1402,21 @@ boundaries:
       - packages/host/src/features/settings/index.ts
       - packages/host/src/features/settings/contracts/settings.ts
       - packages/host/src/features/settings/composition/settings.contracts.ts
+      - packages/host/src/features/settings/composition/settings.group.ts
+      - packages/host/src/features/settings/testing/memory-secrets.ts
     allow:
       boundaries:
         - package.extension.host.feature.installations
         - package.extension.core
       packages:
         - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
         - "@extension-foundation/core"
         - effect
-      builtins: []
+        - typebox
+      builtins:
+        - node:crypto
       runtimeReferences: []
   - id: package.extension.host.composition
     dependencyMode: runtime
@@ -1440,6 +1448,28 @@ boundaries:
         - "@get-modular/effect"
         - effect
       builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.settings.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/settings
+    entrypoints:
+      - packages/host/test/features/settings/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.settings
+        - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:test
+        - node:util
       runtimeReferences: []
   - id: package.extension.host.feature.plugin-instance.test
     dependencyMode: development
@@ -1767,6 +1797,8 @@ boundaries:
       - packages/host/test/composition/open-archive.ts
     allow:
       boundaries:
+        - package.extension.host.feature.settings
+        - package.extension.host.feature.settings.test
         - package.extension.host.feature.actions
         - package.extension.host.feature.actions.test
         - package.extension.host.feature.calls

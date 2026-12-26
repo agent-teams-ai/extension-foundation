@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 import type { Calls } from "../../calls/contracts/calls.ts"
+import { InvalidValue } from "../../installations/contracts/errors.ts"
 import type { Installations } from "../../installations/contracts/installations.ts"
 import type { PluginStates } from "../../installations/contracts/plugin-states.ts"
 import { CallFailed } from "../../plugin-instance/contracts/errors.ts"
@@ -29,6 +30,8 @@ export const pluginPorts = (area: string, { calls, states, installations }: Neig
   Object.freeze({
     call: (caller, target, input, cause) => calls.call({ area, target, input, caller, cause }),
     states,
+    // The settings module joins the Host with its secret store; until then nothing that needs settings starts.
+    settings: (key) => Effect.fail(new InvalidValue({ target: key.plugin, problems: ["settings are not wired yet"] })),
     // Until the permission step: a plain read, as the subject of the cause, of a state that is open to others.
     readForeign: (_caller, state, itemKey, cause) =>
       Effect.gen(function* () {
