@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto"
+import { packageLayout } from "@extension-foundation/core"
 import { Type } from "typebox"
 import { Value } from "typebox/value"
 import { PackageRefused } from "../contracts/errors.ts"
 import type { PackageSource } from "../contracts/source.ts"
 import { httpGet } from "./http-get.ts"
+import { unpackTar } from "./unpack-tar.ts"
 
 const defaultRegistry = "https://registry.npmjs.org"
 const packageName = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/u
@@ -48,6 +50,36 @@ const verified = (archive: Uint8Array, integrity: string | undefined): Uint8Arra
   return archive
 }
 
+const description = Type.Object({ name: Type.String(), version: Type.String() })
+
+/**
+ * A registry may answer with the archive of another package. An archive that cannot be read here is left
+ * to the checks of every source, which refuse it.
+ */
+const requested = async (archive: Uint8Array, name: string, version: string): Promise<Uint8Array> => {
+  const unpacked = await unpackTar(archive)
+  const bytes = "files" in unpacked ? unpacked.files.get(packageLayout.packageJson) : undefined
+  if (bytes === undefined) {
+    return archive
+  }
+  let found: unknown
+  try {
+    found = JSON.parse(new TextDecoder().decode(bytes))
+  } catch {
+    return archive
+  }
+  if (!Value.Check(description, found)) {
+    return archive
+  }
+  if (found.name !== name) {
+    throw new PackageRefused({ code: "name-mismatch" })
+  }
+  if (found.version !== version) {
+    throw new PackageRefused({ code: "version-mismatch" })
+  }
+  return archive
+}
+
 /** Reads `npm:<name>@<exact version>` from a registry, without credentials. */
 export const createNpmSource = ({ registry = defaultRegistry }: { readonly registry?: string } = {}): PackageSource => {
   const base = registry.endsWith("/") ? registry.slice(0, -1) : registry
@@ -58,7 +90,8 @@ export const createNpmSource = ({ registry = defaultRegistry }: { readonly regis
       const { name, version } = parsed(reference)
       const found = await httpGet(new URL(`${base}/${name}/${version}`), { origin, signal, accept: "application/json" })
       const { tarball, integrity } = distOf(found)
-      return verified(await httpGet(new URL(tarball, `${base}/`), { origin, signal }), integrity)
+      const archive = verified(await httpGet(new URL(tarball, `${base}/`), { origin, signal }), integrity)
+      return requested(archive, name, version)
     },
   })
 }

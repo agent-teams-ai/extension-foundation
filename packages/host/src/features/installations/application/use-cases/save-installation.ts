@@ -13,12 +13,15 @@ export function saveInstallation(
 ): Effect.Effect<Installation, StorageFailure | RevisionFailure> {
   const { key, revision, version, digest, source, enabled, runsAs } = installation
   const record = { key, version, digest, source, enabled, runsAs }
-  const at = { kind: "installation", key: recordKey(key.area, key.plugin) } as const
   return Effect.gen(function* () {
+    // The record is read once; the checked copy is what gets written and what names the key.
     const value = jsonCopy(record)
-    if (parseInstallation(value) === undefined) {
-      return yield* records.failures.storage(new Error(`invalid installation of ${key.plugin}`))
+    const checked = parseInstallation(value)
+    if (checked === undefined) {
+      return yield* records.failures.storage(new Error("invalid installation"))
     }
+    const { area, plugin } = checked.key
+    const at = { kind: "installation", key: recordKey(area, plugin) } as const
     // Reading first refuses to overwrite a corrupt record.
     yield* readParsed(records, at, parseInstallation)
     const written = yield* saveRecord(records, {
@@ -27,8 +30,8 @@ export function saveInstallation(
       expected: revision,
     })
     if (!written.saved) {
-      return yield* records.failures.revision(key.plugin)
+      return yield* records.failures.revision(plugin)
     }
-    return { ...record, revision: written.revision }
+    return { ...checked, revision: written.revision }
   })
 }

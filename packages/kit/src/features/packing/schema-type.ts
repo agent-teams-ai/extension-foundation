@@ -7,8 +7,18 @@ const unsupported = (schema: Json | undefined): never => {
   throw new Error(`cannot derive a type from the schema ${JSON.stringify(schema)}`)
 }
 
-const literal = (value: Json): string =>
-  value === null || typeof value !== "object" ? JSON.stringify(value) : unsupported(value)
+/** The type of exactly this value. Keys are sorted, so that their order does not reach the bytes. */
+const literal = (value: Json): string => {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value)
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(literal).join(", ")}]`
+  }
+  const fields = Object.entries(value).toSorted(([left], [right]) => (left < right ? -1 : 1))
+    .map(([name, one]) => `${JSON.stringify(name)}: ${literal(one)}`)
+  return fields.length === 0 ? "{ [key: string]: never }" : `{ ${fields.join("; ")} }`
+}
 
 const union = (types: readonly string[]): string => (types.length === 0 ? "never" : types.map((type) => `(${type})`).join(" | "))
 

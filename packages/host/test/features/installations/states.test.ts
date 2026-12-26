@@ -331,3 +331,52 @@ test("a write that waited while the plugin was removed is refused", async () => 
     }),
   )
 })
+
+test("a value is read once: a getter or toJSON cannot store another value than the one checked", async () => {
+  const storage = createMemoryStorage()
+  await run(storage, (states) =>
+    Effect.gen(function* () {
+      const shape = ref("acme/notes/shape")
+      let reads = 0
+      const written = yield* states.write(shape, {
+        value: {
+          get n() {
+            reads += 1
+            return reads === 1 ? 1 : "two"
+          },
+        },
+        activity: "a",
+      })
+      assert.equal(reads, 1)
+      assert.deepEqual(written.value, { n: 1 })
+      assert.deepEqual((yield* states.read(shape)).value, { n: 1 })
+
+      const toJSON = () => ({ n: "two" })
+      const hidden = Object.defineProperty({ n: 2 }, "toJSON", { value: toJSON, enumerable: false })
+      yield* states.write(shape, { value: hidden, activity: "a" })
+      assert.deepEqual((yield* states.read(shape)).value, { n: 2 })
+      const shown = Object.defineProperty({ n: 3 }, "toJSON", { value: toJSON, enumerable: true })
+      const refused = yield* Effect.flip(states.write(shape, { value: shown, activity: "a" }))
+      assert.equal(refused._tag, "InvalidValue")
+      assert.deepEqual((yield* states.read(shape)).value, { n: 2 })
+    }),
+  )
+})
+
+test("an item key is read once", async () => {
+  await run(createMemoryStorage(), (states) =>
+    Effect.gen(function* () {
+      const tally = ref("acme/notes/tally")
+      let reads = 0
+      const itemKey = {
+        get id() {
+          reads += 1
+          return reads === 1 ? "one" : "two"
+        },
+      }
+      yield* states.write({ ...tally, itemKey }, { value: 5, activity: "a" })
+      assert.equal(reads, 1)
+      assert.equal((yield* states.read({ ...tally, itemKey: { id: "one" } })).value, 5)
+    }),
+  )
+})
