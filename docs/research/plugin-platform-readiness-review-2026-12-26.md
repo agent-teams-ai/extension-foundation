@@ -8,6 +8,23 @@ summary: Assesses plugin Host and kit readiness, live updates, data safety and s
 
 # Plugin Platform Readiness Review 2026-12-26
 
+**Design every user-facing feature for deliberate extension.** Where a
+useful default exists, the application should contribute it through the
+same point. A team can
+then add another contribution without changing the feature owner or
+releasing the shell. Keep invariants in the small trusted part of the
+application. Keep the cost of a new place independent of the number of
+existing plugins.
+
+| Review area | Start here |
+| --- | --- |
+| Application architecture or a new feature | [The Projects example and boundary choices](#designing-applications-around-extension-points) |
+| The existing Host or Kit | [Specific changes to current code](#changes-to-the-existing-implementation) |
+| Migrations and live replacement | [Proposed step 7 amendments](#amend-the-update-and-recovery-plan-before-step-7) |
+| The page, client protocol or author tools | [Steps 8 and 10](#reduce-the-cost-of-adding-views-and-tools) |
+| Delivery and adoption | [Card changes, score targets and evidence](#delivery-map-and-evidence-for-higher-ratings) |
+| The original review | [Scores](#architecture-and-readiness-scorecard), [code findings](#p1-findings-in-the-current-code) and [planned contracts](#p1-findings-in-the-planned-contracts) |
+
 ## Scope and authority
 
 **Keep the architecture and defer application adoption.** A plugin can
@@ -43,8 +60,9 @@ P1 means address before relying on the affected safety or data guarantee.
 P2 means a concrete consistency, usability or scaling problem. No P0 was
 established in this scope. No claim of exhaustive security coverage is made.
 
-There are five P1 findings in current code and four in the proposed
-contracts. Start with the [code findings](#p1-findings-in-the-current-code)
+The baseline review identified five P1 findings in code and four in
+proposed contracts. The step 7 amendments below also address a state ID
+that disappears and later returns. Start with the [code findings](#p1-findings-in-the-current-code)
 for Kit and settings, the [contract findings](#p1-findings-in-the-planned-contracts)
 for updates and views, or the [recommended order](#recommended-order-of-work)
 for delivery planning.
@@ -213,7 +231,7 @@ evidence of transmission to the wrong address in this scenario.
 **Proposed change.** The smallest safe first contract rejects a coupled change
 across owners before any write. A deliberate address change should explain
 which personal tokens will stop working until their owners confirm the new
-destination. If one atomic Save is required, stage both records behind one
+destination. If one atomic Save becomes necessary later, stage both records behind one
 conditional publication with explicit recovery. Never weaken destination
 checks or assume that a compensating write always succeeds.
 
@@ -507,8 +525,680 @@ across processes. Multi-writer operation would require separate evidence.
 5. Before public release, resolve the remaining consistency findings, measure
    the fixture and packaging journeys and publish only the supported profile.
 
-The two design choices with the greatest effect on future adapters are how
+The two choices that most affect future adapters are how
 a coupled settings change commits and how an uncertain publication recovers.
-The smallest initial scope is to refuse unsupported coupled writes up front
-and keep an uncertain publication pending until its owner can prove the
-outcome. Neither choice requires replacing the plugin author model.
+Use separate saves for shared and personal settings in the first release.
+Keep an uncertain publication pending until its owner can prove the outcome.
+Both choices preserve the plugin author model.
+
+## Designing applications around extension points
+
+The [live application vision](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md#owner-prioritized-live-application-platform-vision-2026-11-18)
+applies to ordinary product development. A team adding a project page or a
+task workflow should design how other teams, users and agents can extend it
+while the application is running. Built-in features should exercise those
+same places and operations from the first day. Packaging, installing and
+publishing code solve separate distribution problems.
+
+This section and the sections below propose edits to the implementation
+plan. Commands, cards, APIs and acceptance scenarios described as future
+work remain proposals. The reference implementation stays at the reviewed
+revision. The existing six actions, nested places, live replacement,
+up/down migrations and framework choices stay in scope.
+
+### Make a useful default the first contribution
+
+Consider the [projects example](../architecture/plugin-platform/contract-host-and-data.md#the-first-plugin-opens-a-place-and-an-operation).
+A team wants the default project overview, an optional History tab, rules
+before creating a task, and a different way to present the result on desktop.
+Here is the proposed author experience, using the existing vocabulary.
+
+| Step | Who writes what | What falls out of the design |
+| --- | --- | --- |
+| 1. Ship Projects | The Projects owner declares `projectTabs` with a project ID as input and contributes Overview. The page draws the returned items in its own tabs. | A useful first screen with zero third-party installs. The layout has no branch for each possible plugin. |
+| 2. Open a business action | The same owner declares `createTask`, its input and result, object binding, inner needs, permitted actions and default handler. | A button, command palette, desktop shortcut and agent can request the same action. Each request carries its real subject. |
+| 3. Extend independently | History imports the generated Projects contract, adds its tab with its own `uses` and opens a menu on a history entry. A third plugin adds an action there. | Neither Projects nor the application shell needs an import, registration edit or release for either extension. |
+| 4. Customize behavior | A team adds a `check` for its naming convention. A second extension can `observe` a successful task creation. A user may choose a replacement only where the owner allowed it. | The product capability still checks membership, valid transitions and write authority at the actual mutation. Observers cannot turn success into refusal. |
+| 5. Change a running installation | A person reviews the affected consumers, new permissions and data implications of replacing History. The new version must render useful content before the UI reports adoption. | An old call can finish under the supported continuity policy. The user's draft, selection and unaffected siblings keep their rightful owners. |
+| 6. Move to another project | The second project implements the same public meanings and supplies its own capability adapters. It admits the package, chooses layout and asks for its own permissions. | The same archive works where contracts match. Similar names alone never authorize an automatic mapping between unrelated product concepts. |
+
+One important design choice concerns the default itself. Render the default
+through the same item ordering and conflict rules as additions. Keep a
+minimal application-owned recovery route to manage or disable extensions
+even when contributed UI fails. If the user disables History, its dependent
+menu disappears with a reason. Overview stays usable. If two plugins want to
+replace Overview, keep the original visible until the user chooses. A failed
+business action that may already have written data must never silently run
+the default handler a second time.
+
+### Which boundaries to open
+
+Use a short design question for each coherent user-facing feature. **What
+should another team be able to add or change without editing this feature?**
+Record the answer next to the contract in the existing feature design. A
+new document or runtime for every helper would get in the way.
+
+| User intent | Existing mechanism | Boundary to retain |
+| --- | --- | --- |
+| Add a tab, a menu item, an inspector or a dashboard panel | A named `definePoint`, a typed input and `add`. Use `defineItem` for a particular item others may change. | Pass the smallest useful ID or immutable value. The owner chooses supported fields, order and the empty state. |
+| Place content next to a meaningful built-in element | A declared spot and only the positions the owner supports. Start with before or after. | Keep the original element, focus and accessible name recoverable. Offer around or instead only with a tested fallback. |
+| Veto an operation, transform its input, or implement an alternative | A typed `defineOperation` with an explicit subset of `check`, `wrap` and `replace`. | Protected invariants stay in the capability owner. An optional plugin check cannot be the only enforcement of a mandatory rule. |
+| React to one successful operation | `observe` for that operation. | A failure is isolated. A durable external effect needs its own authorization, history and repeat policy. |
+| Read current state or react to confirmed changes | The owner's read or watch contract, a declared need and a scoped subscription. | Owner-only writes. A draft belongs to the client. Use an event for independent reactions that must see each occurrence. |
+| Change authentication, grants, canonical writes or publication authority | Keep the trusted owner. Offer narrow requests and filtered observations where useful. | No open replacement of the enforcement path. Keep business checks at the write even after a wrapper has run. |
+| Refactor internal formatting, storage helpers or private layout | Keep it local. | Introduce a point only when its meaning can survive a redesign and another party could use it without private knowledge. |
+
+The result should be **many meaningful places with very little work per
+place**. Keep the number of independently managed lifetimes tied to
+replaceable features. Twenty places in one coherent feature can share its
+generation. A plugin that contributes to five places should be installed
+once. Give each mount its own cleanup and each request its own authorization.
+Do not require deployment of separate packages for built-in contributions.
+A built-in feature that cannot be disabled should name the protected reason.
+A feature that must restart should name the precise restart boundary and the
+evidence still needed for live replacement.
+
+### Remove repeated decisions from everyday development
+
+| Surface | Write once | Derive or reuse | Keep explicit |
+| --- | --- | --- | --- |
+| Feature owner | Typed definitions in the owner's contract. | Kit generates the manifest, contract package, examples and a searchable description from those definitions. | Meaning, input/output, allowed actions, effect boundaries and safe fallback. |
+| Plugin author | Contribution name, imported target, implementation and precise needs. | Use `kit create` to write ordinary source and infer types from the same values. `kit describe` shows available actions and a minimal example. | Per-contribution `uses`, restricted destinations and intentional migrations. |
+| Application integrator | One composition root, the app's rights and concrete capabilities, storage and supported executors. | Reuse the Host for installation, conflict handling, publication coordination and recovery. Use the same client for built-in and installed views. | App-specific policy, presentation and trust limits. No production defaults that grant access. |
+| Person or agent | Express a change against a named contract. | Use the same plan facts for explanation, preview, diagnostics and a trial. Include the owner, relevant ID, reason, safe next action and completeness. | An agent cannot approve itself. The person confirms growth, replacement and any return to older data. |
+
+For a minimal tab the target is one added contribution and its view in the
+extension project, zero edits to the target feature and zero hand-written
+manifest rows. For an additional place in an application already using the
+Host the target is one declaration and its use by the owner. A new place of an existing
+kind should require no change to the Host package, React bridge or global list of
+places. Add a new shared component kind only if an existing kind or an
+application-owned special component cannot express the required semantics.
+
+For discovery, extend the existing `kit describe` output with the owner,
+supported actions, required input, example import and compatibility reason
+where these can be derived. Show a concrete trail such as “Projects → tabs
+→ History → entry menu → Pin”. Keep that trail a projection of declared
+links. Filter runtime explanations by the viewer's rights. Never send a full
+unfiltered graph to a page to let it decide what is visible. A truncated
+description must say how to narrow the request. Keep the later `explain`
+command a reader of these same facts.
+
+### What a person or agent should see
+
+Suppose a user asks an agent to “add a review action next to the task title
+and stop incomplete tasks from being submitted”. There are two independent
+extension needs. The agent can discover a permitted task title spot and a
+submission operation that allows a check. It uses the minimum input for
+each. The person sees one preview of the action, the check and the requested
+access. The product still owns the final validity rules. Disabling this
+plugin removes the optional organization rule while product invariants stay.
+
+If the title offers only an adjacent position, propose that position and
+explain the limit. If the operation has no check point, identify its owner
+and propose an explicit contract change. Never fall back to a CSS selector,
+an intercepted service or a hidden global callback. A point without an
+installed contribution should still be discoverable from its contract.
+
+In a future authoring surface, let an authorized developer inspect one
+element or failed operation and see its point ID, owner, permitted actions,
+input shape, current contribution, fallback and the import to use. Derive
+this view from existing declarations and filtered Host facts. First make
+the CLI and diagnostics answer the question. The visual inspector can
+follow later without introducing a second catalog or changing the author
+contract. Keep sensitive inputs, actual object contents and tokens out of
+the description.
+
+### What to reuse from existing systems
+
+| Source | Transfer to this foundation | Limit of the comparison |
+| --- | --- | --- |
+| [VS Code contribution points](https://code.visualstudio.com/api/references/contribution-points) | Many kinds of extension can be discoverable from declarations. Generate the inventory from typed source. | EF should keep its one author route. A second hand-maintained manifest would duplicate it. |
+| [Backstage extension inputs](https://backstage.io/docs/frontend-system/architecture/extensions/) | A child can contribute compatible output to a named parent input. Make nested placement visible in the plan. | Keep EF operations, state and explicit permissions. The application does not have to become a single UI tree. |
+| [IntelliJ dynamic plugins](https://plugins.jetbrains.com/docs/intellij/dynamic-plugins.html) | Eligibility for live changes depends on the extension points and resources involved. State the supported replacement mode. | A live change to one qualified feature says nothing about another feature using a different executor. |
+| [Kubernetes object identity](https://kubernetes.io/docs/concepts/overview/working-with-objects/names/) and [conditional updates](https://kubernetes.io/docs/reference/using-api/api-concepts/) | Distinguish another lifetime under the same name from an edit to this lifetime. Reject stale conditional changes. | Revisions alone do not establish whether an earlier attempt committed. |
+| [AWS on safe retries](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) | Preserve the original intent and result together. A client repeating the same request must not repeat its effect. | LMU defines the actual EF publication protocol. A retry deadline cannot establish a result. |
+
+These sources are design precedents. The [module communication catalog](https://github.com/agent-teams-ai/get-modular/blob/main/research/module-communication-2026-10/raw/practices/practices-catalog-v2.md)
+and the accepted EF decisions still determine which patterns fit. No extra
+framework, event bus or extension registry is needed.
+
+### How much mechanism belongs on the common path
+
+| Case | Minimum work on this path | Work that should disappear |
+| --- | --- | --- |
+| One built-in contribution | One feature declaration and the default contribution under its normal build. Expose the same descriptors to discovery. | A separate downloadable artifact, installer and update process per UI slot. |
+| One additional plugin | Import the generated contract and contribute to the existing point. Keep the app's standard admission and grant checks. | Edits to the shell, a central source list, explicit manual registration with each consumer. |
+| One field changed for one owner | Validate and conditionally save one settings record. | A transaction coordinator and cleanup bookkeeping on ordinary values. |
+| One normal start of N eligible plugins | Walk one ordered selection until a real eligibility change. | One complete graph pass per successful start. |
+| One ordinary code update | Use the qualified LMU operation. Reuse the set only when its persistent identity and overlap rules hold. | A data copy for a presentation-only change, user-written rollback orchestration or one runtime per point. |
+| One page using the default web look | Bind the client and render its place. Use the platform's existing fallback for standard components. | A mandatory design system integration and a second copy of the policy that selected items. |
+
+The first built-in row describes a source-level extension boundary. A product
+which deliberately distributes a built-in as a managed artifact, as in E1,
+must still admit and update that artifact. Neither route may bypass normal
+authorization. Keep a single contribution model across both.
+
+**Stop adding mechanisms when an existing owner can express the rule.**
+Examples are one eligibility calculation before trying an incremental graph
+engine, one conditional installation record before a general workflow
+framework, and one save per owner before requiring transactions across records.
+The stronger options become relevant only if the smaller design cannot
+provide the required observation or guarantee. Where the smaller design is
+unsafe, refuse that operation explicitly and keep its current state intact.
+
+## Changes to the existing implementation
+
+The locations below are relative to `packages/host/src/features` unless
+another package is named. They are proposed edits, with acceptance outcomes
+for the later implementation. C1–C11 refer to the observations above.
+
+### Build the action plan once per change
+
+In `actions/application/use-cases/refresh-actions.ts` the expression
+`planActions` already resolves the contributions. The current sequence puts
+the ready set in the area map before computing access facts. The planned
+integration must keep those facts consistent with the executing operations.
+The current `commands/application/use-cases/settle.ts` also changes runtime
+membership before refreshing the plan. Do not infer that asynchronous work
+across those calls is atomic.
+
+1. In `commands` retain the current area change permit. Load one immutable
+   listing with the relevant revisions, manifests, enabled flags and choices.
+   Let `selectActive` produce one ordered result for the successful path.
+   Use it for stopping unwanted entries and walking missing ones. Only a
+   new failure or changed input invalidates it. Preserve the meaning of
+   `waiting`, tie breaking and the reverse stop order.
+2. In `actions` compute ready operations, aggregate effects, conflicts,
+   idle deliveries and access facts from the same candidate plan before
+   exposing it. Share a read-only revision through the existing declared
+   ports. The relation graph and permission summary can explain those facts
+   without recomputing policy. Keep the product's current rights and
+   individual grants outside this cache.
+3. Admit new work only when the execution and access facts refer to the
+   same plan and the intended generation is available. During a transition
+   hold or refuse affected admissions within their deadline. Preserve
+   unaffected work. If refresh fails after publication, report degraded
+   adoption, keep the changed entry closed and rebuild from the selected
+   installation. Never silently run the old policy over new code.
+4. Re-evaluate mutable rights on a real request, after a wrapper changes the
+   input and at the protected effect as required. Use the existing
+   `access/application/use-cases/decide.ts` as the decision owner. A plan
+   revision identifies the contract seen by the caller. Authorization remains a separate decision.
+   Release the change permit before notifying subscribers.
+
+**What this removes.** Repeated successful graph passes in C9, independent
+interpretations of who participates, and the temptation to add another
+global registry. Keep one ephemeral plan per area plus whatever old work
+actually holds. LMU selects a generation against the installation authority. No generic event bus,
+persistent copy of the graph or new cache invalidation service is needed.
+
+**Measure before doing more.** `read-area.ts` awaits manifest lookups one at
+a time. First count reads per digest and deduplicate within a single listing.
+If storage dominates, give `installations` bounded batching behind its
+existing port. Preserve area boundaries, missing/corrupt results and a stable
+order. If graph traversal dominates, replace repeated reachability with one
+strongly connected component calculation. If repeated capability lookup
+matters, index the declared capability list once per immutable revision.
+Never cache an allow decision for the lifetime of that index.
+
+### Make the Kit trust boundary explicit once
+
+The first pipeline is shared by `check`, `pack`, `describe` and step examples.
+The second is shared by archive consumers. Both should preserve one helpful
+diagnostic at the point where evidence becomes invalid.
+
+| Owner and current files | Proposed responsibility | Failure behavior |
+| --- | --- | --- |
+| Kit `authoring/process.ts` and `sandbox.ts`, C1–C2 | Separate build tools from processes that import author code. Give each role a minimal environment and explicit file, time and output budgets. Use the same policy for step examples. | Refuse an unsupported execution profile before evaluating code. Never silently downgrade an untrusted input to trusted local execution. |
+| Kit `authoring/sandbox.ts` and `contracts/probe.ts`, C3 | Share process-result decoding. Require normal successful termination, bounded output and one complete report of the expected kind. Let each command validate its own closed payload. | Invalid or contradictory evidence gives a coded diagnostic, including malformed failure reports. A marker is framing only. |
+| Kit `authoring/check.ts` and `output.ts`, C3 | Validate source identities against the project before bundling. Derive output names from checked declarations. Match steps to the parent build inventory and require present bytes before staging. | Stop before any untrusted destination is used. A legitimate missing bundle produces its original build diagnostic. Keep the final manifest read after step metadata is known. |
+| EF core `features/package` plus Kit `contracts/archive.ts` and Host `packages/domain`, C10 | Centralize deterministic entry, inventory and metadata decisions. Check each header before a map can discard multiplicity. Keep parsers, IO and authority local. | Both readers explain the same structural refusal. Trust, authorization and installation remain separate decisions. |
+| Kit `contracts/use.ts`, `manifest-file.ts` and packing output, C6 | Pick one reversible package identity from the existing canonical package name, version and where needed the content digest. Stage bytes in exclusively owned files. Publish a matching dependency only after the archive is available. | Immutable bytes may be reused. A conflicting file stays intact. Serialize edits to the same manifest or detect a changed base and retry from fresh content. Remove only files owned by this attempt. |
+
+The [Node permission model](https://nodejs.org/api/permissions.html) is a
+guard for cooperative code. It cannot establish the hostile execution profile.
+Keep the [isolated execution decision](../open-decisions/OD-004-isolated-execution-of-plugins.md)
+open and distinguish three routes in the help text. Reading inert package
+metadata need not import author code. Local authoring can execute explicitly
+trusted projects. Evaluating an unfamiliar project requires a separately
+qualified boundary or a refusal. The same distinction applies to the real
+Host used by `try`. Simulated HTTP answers alone provide no isolation.
+
+**Dependency direction.** Archive semantics are specific to EF's package
+format. Put only those pure rules beside `core/src/features/package/format.ts`.
+Do not make Kit depend on Host or put tar and Node imports into core. Keep
+private process decoding in Kit. Change the pinned browser export inventory
+if the approved public surface changes. Avoid a new package solely for this
+refactoring.
+
+### Give settings one explicit save boundary
+
+**Recommended first scope for C4 and C5.** One save changes one owner. Show a
+personal section and a shared section with independent Save actions. Hide
+empty sections. Keep address and token changes together when they
+belong to that same owner. A change that crosses owners is rejected before
+vault access or any write, even when submitted by a custom client. This
+resolves the immediate integrity problem without making every storage
+adapter implement multi-record transactions.
+
+1. At the command boundary, derive owners from declarations and the
+   authenticated subject. Check `host/manage` where needed. In
+   `settings/application/use-cases/save.ts` validate the entire request,
+   resolve destinations and compare the origins the person actually saw.
+   Do not accept a caller-supplied owner or expand consent on their behalf.
+2. Changing a shared destination warns that personal credentials bound to
+   a different origin cannot be used. Preserve the check in `secret.ts`.
+   No bulk rewriting of personal credentials. Each person explicitly
+   provisions or confirms their own valid binding. Keep the existing
+   behavior for a return to the exact previously approved origins unless
+   the owner changes that policy.
+3. Keep the active references and bounded pending cleanup information with
+   the settings owner. For a new token, first persist an intent containing
+   a fresh reference and an operation identity while the old value remains
+   active. Then store the token in the vault. Conditionally publish the
+   approved values and new reference, moving the replaced reference to
+   pending deletion in the same record change. Ordinary saves without
+   secrets need no extra intent round trip.
+4. If a reply is lost, read the durable operation and selected references.
+   A selected new reference survives. A definitively abandoned new reference
+   or a retired old one is deleted idempotently. If a vault put can still
+   complete, retain the obligation until it settles or the adapter fences
+   it. A read error never proves that a reference is unused. Never persist
+   the token, request values or credentials in recovery information.
+5. Use one recovery path on open, subsequent save and removal. In
+   `settings/application/use-cases/remove.ts` include active, staged and
+   retired references. Keep the last cleanup record until removal is
+   confirmed. Serialize conflicting mutations per owner, bound outstanding
+   work and return a visible retryable state when capacity is exhausted.
+   Reconciliation must not require an author to run another save.
+
+**Future option.** If a real consumer needs one atomic Save across owners,
+add a narrow conditional multi-record publication primitive under the same
+settings use case. It would compare both revisions and select both new
+records together. The vault still uses staged references. A backend without
+that guarantee must refuse the combined command before side effects.
+Reserve this requirement in P4a and I6. There is no need for an unused
+adapter method, new public transaction abstraction or parallel API today.
+
+### Tighten permission and history contracts without another policy layer
+
+| Concern | Change in the current feature | Required outcome |
+| --- | --- | --- |
+| Access integration | In I6 keep `commands` responsible for caller identity, `questions` for the exact shown revision, `grants` for durable scope and `access` for the decision. Decode optional widening as a closed selection of permitted scope fields. Construct trusted fields explicitly. | The actor comes only from the authenticated request. A stale, malformed or excessive selection never broadens a grant. The existing I6 work needs its own review after integration. |
+| C7 once grants | In `grants/domain/grant-list.ts` and `application/use-cases/use-once.ts` bind the first use conditionally to its root. Never purge a different live root merely because a grant is read or added. Remove the same assumption from capacity pruning. | Interleaved A, B, A preserves the first decision for A. Another root cannot reuse it. Revocation takes precedence even within A. |
+| C7 lifetime | Let the existing owners of root calls and pending deliveries report terminal work through a narrow typed boundary. Account for admitted nested calls and retained event work before pruning. Restore pending roots from durable delivery facts on restart. | A returned outer call alone cannot authorize pruning. When ownership is unknown, do not convert a spent grant back to unused. Apply the explicit capacity limit and report pressure. |
+| C8 activity listing | In `history/application/use-cases/list-activities.ts` select matching activity IDs by newest start, with a stable tie breaker. In the store contract use a cursor over time and ID and fetch matching finishes for those IDs. A filter that matches only a finish must still identify its activity. | Decisions and long-running activities cannot starve the page. Preserve `unknown` for a missing finish. Return a continuation or explicit incomplete status if the scan budget runs out. |
+| C11 durable events | In `actions/application/records/events.ts` keep ownership of one pending write per record. Bound the caller wait separately from actual completion. Keep an interruptible wait outside the short record transition and retain the in-flight promise or a durable recovery obligation. | No duplicate listener call merely because persistence needs retry. A late result applies only to its exact record and expected revision. Closing reports unresolved work honestly. |
+
+A history read optimization must preserve [ADR-0025](../decisions/0025-durable-plugin-needs-and-application-owned-permissions.md).
+Keep the start recorded before an effect and avoid recording names, text,
+secret material or payloads. Extend the existing query contract where needed.
+Do not add an event store for every feature. Preserve the dedicated rules
+that allow emergency disable and revocation during an audit outage.
+
+## Amend the update and recovery plan before step 7
+
+### S7 and D4. Give each fact one owner
+
+Keep the [Host engine](../architecture/plugin-platform/contract-host-and-data.md#host-engine)
+small at the point where an application connects. The app supplies one
+authoritative storage implementation with explicit guarantees. EF owns
+the installation record and its binding to the data set. LMU owns the live
+operation. An application should never have to implement a second switch,
+call counter or recovery loop for every plugin.
+
+| Fact | Stable across | Must change or be invalidated on |
+| --- | --- | --- |
+| Plugin and contribution IDs | Compatible releases, ordering preferences, discovery | A change of meaning that needs a different contract |
+| Installation identity | Enable, disable, update and rollback of one installation | Remove and reinstall, including a reinstall from the same bytes |
+| Package digest | Identical immutable contents | Any different bytes. Never use it alone as a lifetime ID. |
+| Running generation | Admitted work that still holds that generation | A fresh runtime lifetime, including restart or returning to earlier code |
+| Storage revision and authority basis | No change to the relevant conditional facts | A conflicting write or changed eligibility. A revision must not repeat across deletion and recreation for an outstanding request. |
+| Update attempt | Retries and lookup of that exact request | A different request, even for the same target version |
+| Data set | Only a transition proven safe for shared data | A changed persistent state mapping or shape, or a retained branch that must be reconciled |
+| Page connection and mount | Repeated notifications within that live context | Disconnect, invalidation, replacement or unmount |
+
+The Host should derive these facts so authors can keep writing ordinary
+contributions. Reuse existing identities wherever the lifetime matches. Put durable
+installation identity and data lineage in S7. Generate ephemeral view and
+connection references inside the Host. Do not put per-mount identifiers
+in the manifest or make authors hand-write version counters.
+
+### D4 and I7. One live switch and one recovery rule
+
+Replace the “three lookups, stop, restart and infer success” rule with the
+following decision table. The same rules apply to update and rollback with
+a running plugin. A disabled installation uses the same conditional storage
+contract without constructing a runtime just to change its record.
+
+| Observation | Command result and next action | What stays protected |
+| --- | --- | --- |
+| Preparation failed before publication | Report start or migration failure, release the candidate through its owner and keep A selected. | Only remove staged data once no outstanding writer can touch it. |
+| Authority refuses or rejects the exact request definitively | Explain the conflict, return a new preview where needed. | A remains selected unless another authorized transition has replaced it. |
+| Publication commits | Read the actual receipt, align the active plan and enable B's schedules. Observe useful B output separately. | Keep A's admitted work and retained data until their owners release them. |
+| Publication is unknown or the first reply never arrives | Bound the user wait, return a pending result with an operation reference, then inspect and reconcile the original handle. | Block conflicting changes and affected admissions while the authority is ambiguous. Keep both possible data sets and all unresolved obligations. |
+| B committed but a contribution fails to become useful | Report degraded adoption and expose recovery. Rebuild the plan from the committed installation. | Never relabel the commit as a refusal or replay an effect as a fallback. |
+| A has a delayed or failed finalizer | Report cleanup separately and retry through the existing owner where supported. | B can stay useful. A's disposer must not remove B's resources. |
+
+**Concrete change to S7.** Use the existing installation record as the
+conditional publication point. For the single-writer profile, reserve at
+most one unresolved transition for a given installation. Bind the exact
+request, source and target identities, expected authority basis, data set
+references and enough room for its receipt. A reservation leaves the active
+version and data unchanged. It must be durable before any operation that
+could select the target. If a reservation changes the physical record
+revision, derive the operation's basis consistently from that reserved state,
+or keep the logical authority token separate. Never invalidate a request by
+its own bookkeeping.
+
+**Concrete change to D4.** The storage adapter must be able to commit the new
+head, data pointer and exact original receipt together, or prove no commit.
+Validate the expected head, relevant authorization basis, attempt and owner
+at that write. Keep candidate callbacks outside storage transactions.
+Serialize publication with synchronous admission at this boundary. Fence the
+affected entry while a durable result and the local projection could disagree.
+LMU still selects and retains work. One update does not need a second live
+pointer in `commands`.
+
+**Remove the waiting cycle in D4.** Rule 5 waits for the first publication
+response before starting reconciliation. Case 4 also expects recovery when
+that response never arrives. Begin observing the caller deadline alongside
+the operation. When the deadline expires, hand the still-owned handle to
+the existing recovery path even if the first response is still awaited.
+Release the area command permit without exposing the uncertain plugin to
+a conflicting mutation. Do not wait for the previous generation to finish
+under that permit. If a pre-publication failure is already known, handle it
+as such instead of manufacturing an unknown commit.
+
+**Lost reply.** A matching terminal receipt answers the original lookup.
+A missing receipt is inconclusive while the write could commit. Where the
+storage contract permits it, a conditional rejection against the same
+reservation can settle uncertainty. Either the publication wins and leaves
+its committed receipt, or the rejection wins and prevents that exact late
+publication. A lost response to either write is itself uncertain. If the
+backend cannot establish the outcome, keep it pending and surface the
+reason. A local timer or mutex cannot strengthen a storage guarantee.
+
+**Restart and limits.** Recover the installation's unresolved request before
+accepting conflicting work. Use the same durable identity and owner exclusion.
+After a process dies, the new owner must rule out late writes by the old one.
+Distinguish the active projection from the original receipt. Never evict an
+unresolved outcome to make room for a fifth entry. Bound terminal retention
+against the promised replay window and LMU limits. At capacity, explain
+which operation still holds resources. I7 should distinguish `not-running`
+from `capacity`. In particular, automatically stopping a healthy plugin on
+capacity pressure defeats retained-work guarantees.
+
+**What the app must prove.** State the conditional write, read consistency,
+restart exclusion and late-completion guarantees in the storage contract and
+the existing adapter conformance cases. Reuse the
+[LMU authority cases and ownership guidance](https://github.com/agent-teams-ai/live-module-updates/blob/915ff4053907b6692166cbb692065cbc44ae0d3e/docs/architecture/cooperative-operation-usage.md#the-three-host-ports).
+A generic EF adapter must show that its assumptions hold on the intended
+backend. The qualified LMU PostgreSQL profile has its own prerequisites.
+Passing an in-memory suite does not transfer those guarantees. If the current
+revision-only storage port cannot express them, add the smallest required
+conditional operation to the owning port before offering live replacement
+on that backend. Do not emulate a transaction with independent writes.
+
+### D2, D3 and D6. Choose the safe path mechanically
+
+| Situation | Proposed decision | What the author sees |
+| --- | --- | --- |
+| Identical persistent state IDs, owners, keys, object bindings, schemas and step histories, with no retained branch to merge | The existing set can be shared when overlapping old and new work is safe. Recheck effects under current authorization. | An ordinary code-only update. |
+| Added or removed persistent state, rename, compatible schema expansion or a retained branch | Use a fresh set, copy only mapped records, initialize new states and retain the previous snapshot. Bound old work before copying. | No manual migration for a compatible addition. The preview explains why copying is necessary. |
+| Changed meaning or incompatible value shape | Run explicit named steps over frozen input, validate final outputs and compare with the released baseline. | A specific missing step or incompatible state is reported before publication. |
+| Changed owner, object identity or key semantics | Refuse implicit transfer. Require a new state and an explicitly authorized transition if ever supported. | No implicit transfer from one person or object to another. |
+| Same name returns after a release removed it | Treat it as a new state unless a supported explicit mapping preserves the intended meaning. | A new initial value. Never infer identity solely from an old storage key. |
+
+The second row tightens D3's “every matched pair is equal” rule. In A,
+`filters` is a personal list. B drops that state. C introduces `filters`
+as another kind of data. Both transitions can have zero matched pairs.
+Reusing the set would leave an old record reachable when the name returns.
+An equality check over the complete persistent state inventory avoids the
+problem without a registry of all past names. It costs a copy on uncommon
+membership changes. D2 must keep session reset semantics explicit too.
+
+Bind a state write to its admitted installation and data set. The current
+`installations/application/use-cases/write-state.ts` re-reads the key under
+a permit. A key comparison alone cannot detect a recreated installation.
+Ensure that already issued writes settle or are fenced before exposing a
+new set. A timed-out caller can still have unfinished code. Coordinate
+with D4's hold, including schedules, nested calls of admitted roots and
+in-flight storage. Never copy a value halfway through a permitted mutation.
+
+**Rollback decision in D3.** Keep the accepted `madeFrom` shortcut. For a
+record untouched since A → B, take the exact pre-update record. For a record
+created or edited under B, use B's `down` in reverse order. A deleted record
+stays deleted. If a required reverse step is one-way, refuse the preserving
+choice for that data. Keep the explicit snapshot choice available with the
+consequences shown. Run the same planner for preview and execution.
+
+If a returned value already satisfies the old schema, preserve it exactly.
+Otherwise project only fields that a closed old object cannot carry. Preserve
+unknown fields of open objects. An [`anyOf` schema](https://json-schema.org/understanding-json-schema/reference/combining)
+can admit more than one branch. If successful projections differ, stop with
+the state and reason. Require an explicit reverse step or conscious snapshot
+choice. Use a bounded projection budget and fail on exhaustion. Never guess
+a preferred branch from declaration order or invent field values.
+
+**A concrete round trip.** A stores a title. B adds tags. A record edited
+under B keeps its complete B representation in `later` when returning to A.
+If nobody edits it in A, the next compatible upgrade restores B's complete
+record using its lineage. If A edits the title, follow the explicit D3 rule
+that A's edited record wins. Tell the person before the next update when
+newer-only data cannot be restored automatically. A record overwritten with
+an equal value still counts as a write. Do not promise lossless merging of
+two independent edits, and do not introduce an automatic field merge engine.
+
+**Cleanup.** One reachability calculation in `installations` should account
+for active, previous, later, archive, unresolved attempts and actual runtime
+holds. Feed that calculation to manifest and data cleanup. Never delete
+unconditionally from an exception handler using an old list of sets.
+Ordinary cleanup can retry. Explicit object deletion or loss of access must
+also invalidate retained paths so an old snapshot cannot silently restore
+an object's data or grants. Use D2's existing cross-set object handling.
+Keep the approved named up/down steps. Declarative rename/add/drop tooling
+and data export stay deferred.
+
+### I7, S8 and V1. One consent rule for all change commands
+
+Extend the Host-retained preview mechanism from install to update and
+rollback. Bind the preview to the connection or authenticated caller, area,
+operation, installation identity, expected revision, source and target
+digests, data choices, permission growth and affected contributions. Keep
+a bounded number of previews. The page returns a reference and a permitted
+choice. It cannot rewrite the preview.
+
+Recalculate the relevant facts before mutation. Reject stale consent or a
+choice that is no longer eligible. Recheck after draining if a write can
+change eligibility. The final conditional publication still has to enforce
+the same authority basis. A lost reply is looked up by attempt identity
+rather than replayed using the preview. Keep disable and emergency revocation
+available. A pending update must not undo either action when its reply arrives.
+
+### I7b. Keep means keep
+
+Change the proposed unconditional 30-day default in I7b and
+[Plugin data](../architecture/plugin-platform/contract-host-and-data.md#plugin-data).
+The portable default for **remove and keep data** is no automatic expiry.
+An application may apply a visible retention rule when it has a real reason.
+Show the resulting deadline before confirmation, store the absolute deadline
+with the archive and display it when browsing kept data. A future default
+change must never silently shorten an existing promise. A zero-day policy
+must be presented as deletion.
+
+Make disable, remove and keep, and delete distinct choices. Disable stops
+work and retains data. Removal retires access, questions, grants and
+secrets according to I6, even when ordinary data is kept. Confirm immediate
+deletion separately. If a finite deadline exists, the cleanup job must
+recheck the archive identity and that no live installation owns its contents
+before deleting them. Resume interrupted cleanup safely. Cover expiry,
+reinstall racing expiry, a changed retention policy and a failed vault
+cleanup. Record space usage and let an authorized person explicitly prune
+kept data. Storage cost is the tradeoff for avoiding silent expiry.
+If quota pressure prevents safe retention, report it before a destructive
+change and let an authorized user decide what to remove.
+
+Reinstall always gets a new lifetime. Require informed selection before
+reusing an archive, even when the plugin name matches. Show the known
+origin and the change of identity. Never transfer grants or secret references
+as part of data reuse. A newly packaged release still passes admission.
+
+## Reduce the cost of adding views and tools
+
+### S8 to I8c. Share behavior, leave presentation to the app
+
+Keep [ADR-0026](../decisions/0026-plugin-interface-for-any-component-library.md).
+A project can begin with the web defaults and replace individual component
+implementations with its design system. The same plugin can supply a custom
+layout. Keep React optional, Vue and ordinary DOM as independent integrations,
+and step 8c in scope. A headless consumer has no reason to configure a page.
+
+| Card | Contract edit to make first | Duplicate work it removes |
+| --- | --- | --- |
+| S8, V1 | Allocate increasing IDs only for new asks and watches. A stop references one existing ID in that connection. A late stop is harmless. Resolve cancellation versus completion once. | One protocol rule across transports. Never turn cancellation into a new command. |
+| S8, V2, S9 | Issue one opaque reference per authorized view lifetime. Validate it for `callFrom`, `watchState` and `viewFile`. Resolve the contribution and allowed files on the Host. | All three requests use the same identity comparison. A handwritten plugin, version and path tuple cannot rebind an old view. |
+| V2, V3 | Share one subscription for equal authorized topics in a connection. On explicit denial purge protected cached values immediately. On connection loss mark values stale and withhold protected data until the new subject and rights are known. | No separate permission cache per framework. A late response from an older connection cannot repopulate the current page. |
+| V3, V4, W1 | Use an ordered choice of compatible views. Key immutable module bytes by digest and path. Give each rendered instance a distinct owner. Resolve a built-in implementation against its registered contribution and build identity. | Loading code once will not cause two views of the same plugin to share state or cleanup. |
+| S9, W1 | Define the new input to `Mounted.update` explicitly, or bind it to a named current-value source. Prefer passing the next input once. On change remount only the affected view when required. | Resolve the current zero-argument signature versus the rule that consumes new input. Stop each mount exactly once, including one that resolves after timeout. |
+| W2, W3 | Own drafts, focus and selection on the page. Correlate an acknowledged edit with a local revision and give a deliberate reset its own meaning. | One field behavior across the fallback, React, Vue and custom components. An equal value cannot be mistaken for both an old echo and an intentional reset. |
+| Y1, Y2, I8c | Keep the application's original element, its position and focus restoration under the page owner. Use the existing choices and conflict rules for competing `instead` contributions. Dispose a nested place with the view that opened it. | No second ordering algorithm, global window manager for plugins or per-framework policy engine. |
+
+**Lifecycle example.** History is visible twice on the page for two projects.
+Both instances can use the same module bytes. Closing the first releases
+its own topics and styles. Updating an unrelated plugin preserves both
+inputs. Replacing History invalidates old view references even if the same
+version returns. A late completion from the first mount must not close,
+overwrite or focus the successor. If loading fails, keep independent items
+usable. A failed spot returns the original application element. A repeated
+placement cycle fails just that nested branch with an owner-readable reason.
+Retain normal deep nesting and bound runaway work.
+
+**Draft example.** The field starts empty. A person enters “a” and then “ab”.
+An acknowledgement for the first edit must leave “ab” on screen. An explicit
+reset after successful submission can clear the value it acknowledged. If a
+newer edit exists, preserve it. Keep drafts local and key them to the area,
+person, installation, contribution, logical object and field. Migrate a draft
+across a compatible remount only after the new view is authorized and the
+field still means the same thing. Do not transfer secrets or silently send an
+old draft to a replacement author. On incompatible changes, warn before a
+user-triggered switch and offer a deliberate recovery path where authorized.
+
+**A hard limit.** An opaque view reference detects stale clients. Code sharing
+a page can still interfere with that page. Keep the cooperative trust claim
+explicit and leave hostile isolation to OD-004. Hiding a field in React or
+using a shadow root cannot enforce access.
+
+### Step 10. Make the shortest route teach the durable model
+
+1. `describe` should answer “where can I attach, what does it receive, what
+   may I do and what do I import?” from the generated contract. An example
+   should require no deep imports or copied schema. A plugin adding a tab
+   should not have to import React in its headless logic.
+2. `use` should report the selected contract, source, immutable identity if
+   available, dependency change and the next package-manager command.
+   Repeating it against the same bytes should leave the project unchanged.
+3. `check --against` should use the same `dataPlan` and compatibility rules
+   as the Host. Report the state, incompatible change and smallest corrective
+   action. Keep the distinction between a structural comparison and a person
+   confirming that an unchanged schema now means something else.
+4. For `try` use a closed tagged answer for each result. A returned list is
+   a value. A refusal has a code. A sequence contains tagged answers and an
+   explicit rule for exhaustion. This removes the ambiguity in K2b without
+   adding a scripting language. Reconcile the 10 MB trial budget with the
+   256 KB public answer limit by separating internal collection from public
+   output. Bound collection while reading and mark omitted data explicitly.
+5. `try --open` should show which extension supplied the current item, the
+   most recent permission outcome and the visible result of an update.
+   Confirm enough to distinguish a denied operation, a missing dependency
+   and a failed view. Keep trial permissions and generated data inside the
+   disposable Host. The command cannot authorize a real installation.
+
+A person and an agent should get the same reason codes. For a denied task
+creation, indicate the relevant operation and the permitted next action.
+If the grant is missing, the person may choose to review the question. A
+suspended request never restarts itself on consent. For an ambiguous earlier
+effect, explain how to inspect its outcome before any intentional repeat.
+
+## Delivery map and evidence for higher ratings
+
+### Amend these documents and cards in order
+
+This table identifies edits for later owners. This research PR leaves the working cards,
+plans and accepted decisions unchanged.
+
+| Delivery | Current implementation to revisit | Proposed change to plans and cards |
+| --- | --- | --- |
+| Author and artifact boundaries | Kit authoring, contracts, EF package rules, Host packages | In [author tools](../architecture/plugin-platform/author-and-agent-tools.md), [package format](../architecture/plugin-platform/manifest-package-and-catalog.md) and STEP-10, specify one report boundary, shared archive rules and execution profiles. Resolve C1–C3, C6 and C10. |
+| Permissions and persistent records | `access`, `grants`, `questions`, `settings`, `history`, durable event records | In [permissions](../architecture/plugin-platform/needs-permissions-and-commands.md) and I6, P2a, P3a, P3b and P4a, define the trusted actor, active root, one-owner save, recovery and shutdown outcomes. Keep the known I6 integration work separate from this baseline. |
+| Before S7, D4 and I7 | Installation revision and storage ports, `running` authority, `commands` | In [Host and data](../architecture/plugin-platform/contract-host-and-data.md), record one unresolved transition per installation, conditional outcomes, useful adoption, late completion and retention. Repair I7 scenario 9. Keep D5 notification only. |
+| Before D2, D3 and D6 | Existing `defineStep`, schema comparison, state writes and removal | Compare the entire state inventory. Keep lineage, preview the exact data choice, define hold and cleanup boundaries, remove deferred export from current acceptance text and make expiry explicit. |
+| Before S8 and S9 contracts freeze | Existing action plan, state guards, UI contract and generated views | In [interface and places](../architecture/plugin-platform/interface-and-places.md), V1–V4, W1–W3 and Y1–Y2, agree on view identity, late cleanup, stop IDs, input, draft and fallback semantics. Keep 8c and add the lifetime cases to I8a–I8c. |
+| Before E4 and E5 | `settle`, activation selection, manifests, package eligibility | In [fixture budgets](../architecture/plugin-platform/fixtures-and-end-to-end.md#scale), separate installed, active, scheduled and connected counts. In STEP-11, block removal of `private` on unfinished E1–E4. Keep E6 independent authors and E7 publication separate. |
+
+The changes with the widest reach are the storage guarantees and the
+identity carried by a view. Agree on those two contracts before parallel
+work starts relying on different interpretations. The Kit corrections,
+one-owner settings flow, grant fix and successful-path graph change can be
+reviewed independently. Keep revisions of accepted decisions immutable.
+Where an adopted rule genuinely changes, take the successor decision through
+the existing process.
+
+### Evidence that would move each score to nine
+
+These are proposed criteria for judging a later implementation. The
+scorecard above remains the assessment of the reviewed snapshot. A score
+of nine requires evidence from the relevant consumer path. A ten needs
+repeated success under materially different conditions and a demonstrated
+ability to evolve without transferring new obligations to every application.
+
+| Criterion and current score | Evidence for nine |
+| --- | --- |
+| Code quality · 8 | Every boundary decodes external values before use. Invalid results, cancellation and late replies give stable outcomes. Every acquired resource has a visible owner and recovery path. |
+| SOLID · 8 | Replacing a storage or UI adapter leaves plugin source and unrelated feature ports unchanged. A new kind of contribution does not require changing permission storage. |
+| Clean Architecture · 8 | Domain decisions can be exercised with plain data. Time, process, IO and rendering stay in adapters. Public contracts expose no Effect runtime or concrete application service. |
+| DDD · 8 | An installation, an attempt, a grant, a root activity and a view each have one owner and a stated lifetime. Interrupted transitions preserve their invariants. |
+| DRY · 7 | The same archive, permission facts and migration pair produce the same structural judgment in all applicable readers. The five local key encoders share conformance examples without crossing feature boundaries. |
+| Modularity · 9 | Preserve nine by adding a nested third-party contribution and replacing a built-in without editing the shell or restarting siblings. For ten, repeat in independently composed projects. |
+| Organization rules · 8 | Every meaningful boundary has a declared dependency, documented update mode, responsible owner and applicable evidence. No hidden registry, second updater or unclassified composition root. |
+| LMU alignment · 7 | A held A call, useful B, lost receipt, restart, late cleanup and authority pressure all behave correctly on the selected persistent profile. A new project supplies adapters and reuses that operation. |
+| Consistency · 7 | Overview, current delivery cards, typed messages, examples and observable outcomes agree for cancellation, rollback, retention, update policy and publication prerequisites. |
+| Author experience · 7 | E6 authors complete a useful plugin and a change from public types and tools alone. Record time to first result, corrections and misunderstood errors. Repeat with an independent agent using only the packaged contract. |
+| Application experience · 6 | A second fixture with another UI and another store installs the same eligible plugin. Adding a point changes only its owning feature. No repeated switch, consent or client protocol code. |
+| Safety · 4 | The integrated real access path enforces rights on every applicable surface. Kit and Host profiles state and demonstrate their limits. Strong isolation claims wait for a qualified OD-004 solution. |
+| Scale · 5 | The declared E4 budgets hold for cold start, steady state, a wide change and a failure. Record tail behavior, reads, work retained and memory after repeated cycles. State which counts were actually running. |
+| Application readiness · 4 | Complete the fixture, packed and release journey. Then, under the applicable adoption decision, demonstrate upgrade and recovery in a real target environment, including operational support for failures. |
+| Reuse potential · 9 | Preserve nine by keeping the same plugin source across compatible adapters. For ten, demonstrate a real change of executor or UI with no application-wide rewrite and a documented migration for any intentional break. |
+
+### Keep the cost of adoption visible
+
+Use the existing E1–E6 work to compare the cost of the first and second
+application. Keep the budgets already specified in the fixture plan.
+Add the following observations to those journeys before considering new
+infrastructure.
+
+- **Cost per extension.** Count edits outside the contributing feature,
+  hand-written declarations of the same fact, private imports and new
+  application registration rows. For a supported third-party addition,
+  the target is zero for each.
+- **Cost per project.** Separate genuinely product-specific adapters from
+  copied orchestration. Counting all lines together conceals repeated
+  policy decisions. A second consumer should implement its own rights,
+  storage and look, and inherit the same recovery behavior.
+- **Cost at scale.** Start with 1,000 installed, 200 connected and 50 active.
+  Run a separate scenario with 50 schedules and report actual running
+  instances. Increase active instances in stages. Include a long chain,
+  a wide fan-out, a disabled provider and an update affecting 100 dependants.
+  Track graph selections, manifest reads, permission decisions, page traffic,
+  scheduled work and retained generations alongside elapsed time.
+- **Cost of change.** Repeat an update while a user types, a job runs and a
+  grant is revoked. Observe useful behavior and independent cleanup. Count
+  how many projects and plugins must change when one owner adds an optional
+  field, evolves a stored value or replaces its component library.
+
+The best simplifications remove repeated work from each new point, plugin
+and application. Keep mechanisms that preserve intent through failure.
+Defer a generalized transaction manager, automatic field merging, a second
+renderer, cross-process writers and speculative caching until a concrete
+consumer proves the need.
