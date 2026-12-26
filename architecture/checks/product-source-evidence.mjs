@@ -258,10 +258,17 @@ async function exactRegularBlob(repositoryRoot, commit, path, expectedBlob, prod
 }
 
 function snapshotProductSourceRecord(product, recordValue) {
+  // Owner freeze, 2026-12-26: retained evidence is not permission to access its source.
+  if (typeof product === "string" && product.toLowerCase() === "agentruntime") {
+    fail("E-FROZEN-SOURCE", `${product} is frozen and excluded from source verification`);
+  }
   const record = requireExactKeys(recordValue, ["repository", "commit", "tree", "files"], product);
   const repository = requireString(record.repository, `${product}.repository`);
   if (!REPOSITORY.test(repository)) {
     fail("E-SCHEMA", `${product}.repository must be owner/name`);
+  }
+  if (repository.toLowerCase().replace(/\.git$/u, "") === "agent-teams-ai/agent-runtime") {
+    fail("E-FROZEN-SOURCE", `${product} is frozen and excluded from source verification`);
   }
   const commit = requireGitObject(record.commit, `${product}.commit`);
   const expectedTree = requireGitObject(record.tree, `${product}.tree`);

@@ -30,10 +30,10 @@ async function git(root: string, args: readonly string[]): Promise<string> {
     encoding: "utf8",
     env: {
       ...process.env,
-      GIT_AUTHOR_EMAIL: "qualification@example.invalid",
-      GIT_AUTHOR_NAME: "Qualification Fixture",
-      GIT_COMMITTER_EMAIL: "qualification@example.invalid",
-      GIT_COMMITTER_NAME: "Qualification Fixture",
+      GIT_AUTHOR_EMAIL: process.env.GIT_AUTHOR_EMAIL ?? "qualification@example.invalid",
+      GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME ?? "Qualification Fixture",
+      GIT_COMMITTER_EMAIL: process.env.GIT_COMMITTER_EMAIL ?? "qualification@example.invalid",
+      GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME ?? "Qualification Fixture",
     },
   });
   return result.stdout.trim();
