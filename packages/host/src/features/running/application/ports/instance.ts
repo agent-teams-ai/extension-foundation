@@ -92,13 +92,45 @@ export interface OpenRuntime {
 export interface ScheduledRun {
   readonly every: number
   readonly alive: () => boolean
-  readonly subject: Subject
-  readonly call: (cause: Cause) => Effect.Effect<unknown, CallFailure>
+  /** One run: whose it is and what happened is decided by the application layer. */
+  readonly run: (activity: string, deadline: number) => Effect.Effect<void>
+}
+
+export interface Caller {
+  readonly plugin: string
+  readonly version: string
+  readonly contribution: string
+}
+/** What the Host needs to know about a background run. */
+export interface Background {
+  readonly rights: {
+    readonly background: (area: string, plugin: string, installedBy: Subject) => Promise<Subject | undefined>
+  }
+  readonly history: {
+    readonly start: (line: {
+      readonly area: string
+      readonly activity: string
+      readonly root: string
+      readonly subject: Subject
+      readonly caller: Caller
+      readonly target: string
+      readonly effect: "change"
+      readonly objects: readonly never[]
+    }) => Effect.Effect<void, unknown>
+    readonly finish: (activity: string, result: { readonly code: string }) => Effect.Effect<unknown>
+  }
+  readonly diagnostics: {
+    readonly record: (
+      area: string,
+      entry: { readonly code: string; readonly contribution: string; readonly activity: string },
+    ) => Effect.Effect<void>
+  }
 }
 
 export interface Engine<Ports> {
   readonly failures: Failures
   readonly factory: InstanceFactory<Ports>
+  readonly background: Background
   readonly openOwner: (build: Build) => InstanceOwner
   /** Throws if it did not take ownership of the instance. */
   readonly openRuntime: (options: OpenRuntime) => PluginRuntime
