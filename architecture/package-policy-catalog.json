@@ -55,6 +55,7 @@
         "actions",
         "calls",
         "relation-graph",
+        "diagnostics",
         "packages"
       ]
     },

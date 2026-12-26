@@ -1,0 +1,20 @@
+import { declareModule } from "@get-modular/assembly"
+import { required } from "@get-modular/core"
+import { AccessContract, CapabilitiesContract } from "../../access/composition/access.contracts.ts"
+import { DiagnosticsContract } from "../../diagnostics/composition/diagnostics.contracts.ts"
+import { RunningContract } from "../../running/composition/running.contracts.ts"
+import { ActionsContract, ApplicationEventsContract } from "./actions.contracts.ts"
+
+export const actionsDeclaration = declareModule({
+  moduleId: "extension-foundation/host/actions",
+  implementationId: "extension-foundation/host/actions/default",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [ActionsContract.provide()],
+  slots: [
+    RunningContract.slot("running", required()),
+    AccessContract.slot("access", required()),
+    CapabilitiesContract.slot("capabilities", required()),
+    DiagnosticsContract.slot("diagnostics", required()),
+    ApplicationEventsContract.slot("events", required()),
+  ],
+})

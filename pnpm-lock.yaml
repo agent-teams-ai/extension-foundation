@@ -180,6 +180,9 @@ importers:
       '@extension-foundation/core':
         specifier: workspace:*
         version: link:packages/core
+      '@extension-foundation/kit':
+        specifier: workspace:*
+        version: link:packages/kit
       '@extension-foundation/node-artifact':
         specifier: workspace:*
         version: link:packages/node-artifact

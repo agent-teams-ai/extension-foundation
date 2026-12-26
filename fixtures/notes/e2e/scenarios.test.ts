@@ -195,12 +195,13 @@ test("scenario 3: the chain changes, checks, wraps, replaces and observes", wait
 
 test("scenario 4: a new process has the same state, choice and flags", waits, () => withData(async data => {
   scenarioThree(data);
-  const stored = await lastTask(data);
-  const [state, answer] = session(data, request("state"), call("abcd"));
+  const [state] = session(data, request("state"));
   assert.deepEqual(result<View[]>(state).map(view => [view.plugin, view.enabled, view.status]),
     pluginIds.map(plugin => [plugin, true, "running"]));
+  // Read before the next call, which writes the same value again.
+  assert.equal(await lastTask(data), "local-1");
+  const [answer] = session(data, call("abcd"));
   assert.deepEqual(result(answer), { id: "local-1", title: "[Team] abcd" });
-  assert.equal(await lastTask(data), stored);
 }));
 
 test("scenario 5: disabling the middle plugin switches off exactly its dependants", waits, () => withData(data => {
@@ -222,23 +223,29 @@ test("scenario 5: disabling the middle plugin switches off exactly its dependant
 
 test("scenario 6: a killed installation is complete or absent", waits, async () => {
   for (const moment of ["before:put", "after:put", "before:save", "after:save"]) {
+    let kills = 0;
     for (let count = 1, killed = true; killed; count += 1) {
       await withData(data => {
         const sent = encoded([install("acme/projects")]).map(line => line + "\n").join("");
         const run = start(data, sent, { NOTES_KILL: moment + ":" + count });
-        killed = run.signal === "SIGKILL";
-        if (!killed) assert.equal(run.status, 0, run.stderr);
+        // Windows has no signals: a process that kills itself ends with status 1.
+        killed = run.signal === "SIGKILL" || (process.platform === "win32" && run.status === 1);
+        if (killed) kills += 1;
+        else assert.equal(run.status, 0, run.stderr);
         const [state] = session(data, request("state"));
         const views = result<View[]>(state).map(view => [view.plugin, view.status]);
         if (views.length > 0 || !killed) assert.deepEqual(views, [["acme/projects", "running"]]);
       });
     }
+    assert.ok(kills > 0, "no process was killed " + moment);
   }
 });
 
 test("scenario 7: close leaves no debt and the process ends by itself", waits, () => withData(data => {
   const replies = session(data, ...pluginIds.map(install), call("abcd"), request("close"));
-  assert.equal(result<{ complete: boolean }>(replies.at(-1)).complete, true);
+  const report = result<{ complete: boolean; debts: unknown }>(replies.at(-1));
+  assert.equal(report.complete, true);
+  assert.deepEqual(report.debts, []);
   const source = join(installation.app, "src");
   for (const file of readdirSync(source, { recursive: true, encoding: "utf8" })) {
     if (file.endsWith(".ts")) assert.doesNotMatch(readFileSync(join(source, file), "utf8"), /process\.exit\(/u, file);
