@@ -86,6 +86,19 @@ jobs:
       - run: pnpm check
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Install Firefox and WebKit for the view files
+        if: github.event_name != 'pull_request'
+        working-directory: fixtures/pubgrub-wasm-spike
+        shell: bash
+        run: node node_modules/playwright/cli.js install firefox webkit --with-deps
+      - name: Check the view files in Firefox and WebKit
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for engine in firefox webkit; do
+            EF_KIT_BROWSER="$engine" node --test --test-concurrency=1 packages/kit/test/features/views/browser.test.ts
+          done
       - name: Qualify independent synthetic TEST host
         run: sh fixtures/independent-scale-host/run.sh
       - name: Retain actual resolver artifacts and results

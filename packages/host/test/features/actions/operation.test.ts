@@ -42,10 +42,10 @@ const call = (state: World, manifests: readonly ReturnType<typeof manifest>[], p
 const value = async (state: World, manifests: readonly ReturnType<typeof manifest>[]) => {
   const exit = await call(state, manifests)
   if (exit._tag === "Failure") {
-    const { code, detail } = Effect.runSync(Effect.flip(Effect.failCause(exit.cause)))
-    return { code, detail, output: undefined }
+    const { code, retry, detail } = Effect.runSync(Effect.flip(Effect.failCause(exit.cause)))
+    return { code, retry, detail, output: undefined }
   }
-  return { code: undefined, detail: undefined, output: exit.value }
+  return { code: undefined, retry: undefined, detail: undefined, output: exit.value }
 }
 
 const originals = (state: World) => state.journal.filter((line) => line.startsWith("acme/app/h ")).length
@@ -235,7 +235,8 @@ test("a participant without a grant is skipped, a denied handler refuses the cal
   assert.deepEqual((await value(state, [app(), plugin("c", "check")])).output, { title: "saved:a" })
   assert.deepEqual(codes(state), ["participant-denied"])
   state.decide = ({ target }) => (target === "acme/app/h" ? "denied" : "allowed")
-  assert.equal((await value(state, [app()])).code, "denied")
+  const refused = await value(state, [app()])
+  assert.deepEqual([refused.code, refused.retry], ["denied", "never"])
 })
 
 test("an operation nobody answers is described and refused; an unknown one is neither", async () => {

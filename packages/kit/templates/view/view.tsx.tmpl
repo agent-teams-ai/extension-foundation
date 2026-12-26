@@ -1,0 +1,14 @@
+import { Action, Stack, Text, useValue } from "@extension-foundation/core/ui/react"
+import { countUp } from "__LOGIC__contract.ts"
+import { count } from "__LOGIC__state.ts"
+import type { ViewCtx } from "__NEEDS__needs.ts"
+
+export default function View({ ctx }: { ctx: ViewCtx }) {
+  const value = useValue(ctx.state(count))
+  return (
+    <Stack gap="medium">
+      <Text>{String(value)}</Text>
+      <Action label="Count up" onPress={() => void ctx.call(countUp, {})} />
+    </Stack>
+  )
+}

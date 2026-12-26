@@ -64,7 +64,9 @@
       "policy": "platform",
       "released": false,
       "features": [
-        "packing"
+        "authoring",
+        "packing",
+        "views"
       ]
     }
   }

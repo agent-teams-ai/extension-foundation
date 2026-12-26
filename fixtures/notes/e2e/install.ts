@@ -1,7 +1,7 @@
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
-import { buildPlugins, pnpm, repository, run, workspaceFile, type BuiltPlugin } from "../../plugins/build/build.ts";
+import { buildPlugins, installFlags, pnpm, repository, run, workspaceFile, type BuiltPlugin } from "./build-plugins.ts";
 
 export interface Installation {
   /** The application, installed from archives only. */
@@ -21,9 +21,6 @@ const packed = {
   "@extension-foundation/kit": "packages/kit",
   "@notes/app-contract": "fixtures/notes-contract",
 };
-const installFlags = ["install", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies",
-  "--prefer-offline"];
-
 /** `pnpm pack` replaces `catalog:` and `workspace:`. The packages are built before the tests run. */
 async function pack(work: string): Promise<Readonly<Record<string, string>>> {
   const specifiers: Record<string, string> = {};

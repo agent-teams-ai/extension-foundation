@@ -34,6 +34,7 @@ const SOURCE_CODE = /\.(?:ts|tsx|mts|cts)$/;
 const PLATFORM_ROOT_SOURCE = /^src\/[^/]+\.tsx?$/;
 const FEATURE_TEST = /\.(?:spec|test)\.(?:ts|tsx|mts|cts)$/;
 const IGNORED_PACKAGE_DIRECTORIES = new Set([".cache", "coverage", "dist", "node_modules"]);
+const KIT_ONLY_RUNTIME_TOOLS = ["esbuild", "node-or-bun"];
 const ALLOWED_PACKAGES_ROOT_FILES = new Set(["README.md"]);
 const ALLOWED_PACKAGE_ENVELOPE_FILES = new Set([
   "CHANGELOG.md",
@@ -409,6 +410,13 @@ export function publishedManifestErrors(packagePath, manifest, released = true) 
   if (!isDeepStrictEqual(manifest.publishConfig, PUBLISHED_CONFIG)) {
     errors.push(`${packagePath}: package publishConfig must select public access with provenance`);
   }
+  // Only the author kit runs these for its user; for every other package they stay development tools.
+  if (packagePath !== "packages/kit") {
+    const runtime = { ...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.peerDependencies };
+    for (const tool of KIT_ONLY_RUNTIME_TOOLS.filter((name) => Object.hasOwn(runtime, name))) {
+      errors.push(`${packagePath}: only packages/kit may need ${tool} at run time`);
+    }
+  }
   return errors;
 }
 
@@ -417,6 +425,8 @@ function packageEnvelopeError(entry, repositoryFilePath) {
   if (
     localPath.startsWith("src/") ||
     localPath.startsWith("test/") ||
+    // The author kit publishes the templates it writes for its user.
+    (entry.policy === "platform" && localPath.startsWith("templates/")) ||
     ownedPackageQualificationRoots(entry).some((root) => repositoryFilePath.startsWith(`${root}/`)) ||
     ownedPackageEnvelopeFiles(entry).includes(localPath) ||
     ALLOWED_PACKAGE_ENVELOPE_FILES.has(localPath)
@@ -985,7 +995,9 @@ export async function validatePackageTopology({
         `${packagePath}: package exports differ from the reviewed Foundation materialization plan`,
       );
     }
-    if (!exactStringArray(manifest.files, ["dist", "CHANGELOG.md"])) {
+    // ADR-0027: a platform package may also publish the template files that it writes for its user.
+    const withTemplates = platform && exactStringArray(manifest.files, ["dist", "templates", "CHANGELOG.md"]);
+    if (!withTemplates && !exactStringArray(manifest.files, ["dist", "CHANGELOG.md"])) {
       errors.push(`${packagePath}: package files must contain only dist and CHANGELOG.md`);
     }
     const validExports = platform
