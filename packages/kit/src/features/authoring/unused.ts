@@ -1,46 +1,52 @@
-import { readFile } from "node:fs/promises"
-import { extname, join } from "node:path"
-import { transform } from "esbuild"
+import { join } from "node:path"
 import type { Manifest, Problem } from "@extension-foundation/core"
 import { problem } from "./answer.ts"
 import { graphOf } from "./graph.ts"
 import type { Source } from "./probe.ts"
+import { usageOf } from "./usage.ts"
+import type { Usage } from "./usage.ts"
 
-// Where definitions and needs are written, naming a need is not using it.
-const declares = /\bdefine(?:Needs|Operation|State|Point|Item|Event|Capability|Plugin)\s*\(/u
-
-const codeOf = async (folder: string, file: string): Promise<string> => {
-  const loader = extname(file) === ".tsx" ? "tsx" : "ts"
-  const { code } = await transform(await readFile(join(folder, file), "utf8"), { loader, jsx: "preserve" })
-  return declares.test(code) ? "" : code.replaceAll(/^\s*import\s[\s\S]*?["'][^"']*["'];?$/gmu, "")
+export interface Needed {
+  readonly folder: string
+  readonly manifest: Manifest
+  readonly sources: readonly Source[]
+  /** The folders of the installed contract packages. */
+  readonly contracts: readonly string[]
 }
 
-/** How the code of a contribution would name the need; `undefined` when the manifest cannot tell. */
-const mention = (manifest: Manifest, id: string): RegExp | undefined => {
-  if (id === "host/settings") return /\.settings\b/u
-  if (id.startsWith("host/")) return new RegExp(`\\.${id.slice("host/".length)}\\b`, "u")
+/** The names that all occur in code that uses the need; `undefined` when nothing tells them. */
+const namesOf = (manifest: Manifest, id: string, usage: Usage): readonly string[] | undefined => {
+  if (id.startsWith("host/")) return [id.slice("host/".length)]
   const capability = /^[^/]+\/([^/.]+)\.([^/.]+)$/u.exec(id)
   if (capability !== null) {
-    const [, point, name] = capability
-    return new RegExp(`\\.${point}\\s*\\.\\s*${name}\\b`, "u")
+    const [, point = "", name = ""] = capability
+    return [point, name]
   }
-  const own = [...manifest.opens.operations, ...manifest.state].find((entry) => entry.id === id)
-  return own?.exportName === undefined ? undefined : new RegExp(`\\b${own.exportName}\\b`, "u")
+  const own = [...manifest.opens.operations, ...manifest.opens.events, ...manifest.state].find((entry) => entry.id === id)
+  const exported = own?.exportName ?? usage.defined.get(id)
+  return exported === undefined ? undefined : [exported]
 }
 
-const namesOf = (id: string): string => id.slice(id.lastIndexOf("/") + 1)
+/** The files of the author that the given files reach. */
+const reached = async (folder: string, files: readonly string[]): Promise<readonly string[]> =>
+  Object.keys(await graphOf(folder, files))
+    .filter((file) => !file.startsWith("../") && !file.includes("node_modules/"))
 
-/** A need that no file of its contribution names is probably not needed. */
-export async function unusedNeeds(folder: string, manifest: Manifest, sources: readonly Source[]): Promise<readonly Problem[]> {
+/** A need that no file of its contribution uses is probably not needed. */
+export async function unusedNeeds({ folder, manifest, sources, contracts }: Needed): Promise<readonly Problem[]> {
   const found: Problem[] = []
+  const foreign = (await usageOf(contracts.map((contract) => join(contract, "index.js")))).defined
   for (const { id, uses } of manifest.contributes) {
-    const files = sources.filter(({ contribution }) => contribution === namesOf(id)).map(({ file }) => file)
+    const name = id.slice(id.lastIndexOf("/") + 1)
+    const files = sources.filter(({ contribution }) => contribution === name).map(({ file }) => file)
     if (files.length === 0 || uses.length === 0) continue
-    const inputs = Object.keys(await graphOf(folder, files)).filter((file) => !file.startsWith("../"))
-    const code = (await Promise.all(inputs.map((file) => codeOf(folder, file)))).join("\n")
-    for (const use of uses) {
-      if (mention(manifest, use.id)?.test(code) === false) {
-        found.push(problem("unused-need", id, `"${use.id}" is needed and never used`, "remove it from uses"))
+    const usage = await usageOf((await reached(folder, files)).map((file) => join(folder, file)))
+    if (usage.computed) continue
+    const known = { ...usage, defined: new Map([...foreign, ...usage.defined]) }
+    for (const need of new Set(uses.map((use) => use.id))) {
+      if (namesOf(manifest, need, known)?.every((part) => usage.names.has(part)) === false) {
+        found.push(problem("unused-need", id, `"${need}" is needed and never used in ${files.join(", ")}`,
+          "remove it from uses"))
       }
     }
   }

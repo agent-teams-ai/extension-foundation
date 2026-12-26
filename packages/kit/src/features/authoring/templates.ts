@@ -31,7 +31,10 @@ const packageJson = ({ id, place }: Written): string => {
   const devDependencies = {
     "@extension-foundation/core": versions.core, ...view, typebox: versions.typebox, typescript: typescriptVersion,
   }
-  return `${JSON.stringify({ name: `@${id}`, version: "1.0.0", private: true, type: "module", devDependencies }, null, 2)}\n`
+  const name = id.slice(id.indexOf("/") + 1)
+  const displayName = `${name.charAt(0).toUpperCase()}${name.slice(1)}`
+  const data = { name: `@${id}`, displayName, version: "1.0.0", private: true, type: "module", devDependencies }
+  return `${JSON.stringify(data, null, 2)}\n`
 }
 
 const viewParts = ({ place, universal }: Written): Readonly<Record<string, string>> => {

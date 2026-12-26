@@ -26,6 +26,7 @@
     "@extension-foundation/core": "workspace:*",
     "esbuild": "catalog:",
     "node-or-bun": "catalog:",
+    "oxc-parser": "catalog:",
     "tar": "catalog:",
     "typebox": "catalog:"
   },

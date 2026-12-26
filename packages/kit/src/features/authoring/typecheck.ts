@@ -10,13 +10,20 @@ export const typescriptVersion = "7.0.2"
 export interface Typecheck { readonly problems: readonly Problem[]; readonly warnings: readonly Problem[] }
 
 const reported = /^(?:(.+?)\((\d+),\d+\): )?error (TS\d+): (.*)$/u
-// The type of a loader asks the file for exactly the needs of `uses`; this text comes from `core`.
-const missingNeed = "the file expects a need missing in uses\""
+const listNeed = "list the need in uses of the contribution"
+// The types of `core` name what a file asks for and does not get by these texts.
+const missingNeeds: readonly (readonly [text: string, fix: string])[] = [
+  ["the file expects a need missing in uses", listNeed],
+  ["the file expects a need missing in the operation", "list the need in uses of the operation"],
+  ["the file expects another input (map it with input) or a need missing in uses",
+    "list the need in uses of the contribution, or map the input of the place with input"],
+]
 
 const problemOf = (file: string | undefined, line: string | undefined, message: string): Problem => {
   const at = file === undefined ? "tsconfig.json" : `${file.replaceAll("\\", "/")}:${line}`
-  if (message.includes(missingNeed)) {
-    return problem("missing-need", at, message, "list the need in uses of the contribution")
+  const missing = missingNeeds.find(([text]) => message.includes(text))
+  if (missing !== undefined) {
+    return problem("missing-need", at, message, missing.at(1) ?? listNeed)
   }
   return problem("type-error", at, message, "correct the type error at this place")
 }

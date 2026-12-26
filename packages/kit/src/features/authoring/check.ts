@@ -1,7 +1,7 @@
 import { realpath } from "node:fs/promises"
 import { manifestText, readManifest } from "@extension-foundation/core"
 import type { Manifest, Problem } from "@extension-foundation/core"
-import { answerOf } from "./answer.ts"
+import { answerOf, problem } from "./answer.ts"
 import type { Answer } from "./answer.ts"
 import { logicBorder, missingContracts } from "./graph.ts"
 import { buildOutput } from "./output.ts"
@@ -29,7 +29,9 @@ const graphProblems = async (folder: string): Promise<readonly Problem[]> =>
 const inspect = async (folder: string, { limitMs }: Limits): Promise<Checked> => {
   const project = await readProject(folder)
   const types = await typecheck(folder, limitMs)
-  const { warnings } = types
+  const untitled = project.title !== undefined ? [] : [problem("missing-title", "package.json",
+    "there is no displayName, so the plugin is shown by its ID", "add displayName")]
+  const warnings = [...types.warnings, ...untitled]
   if (types.problems.length > 0) return refused(types.problems, warnings)
   const described = await describeInSandbox({ folder, project, limitMs })
   if ("problems" in described) return refused(described.problems, warnings)
@@ -38,7 +40,7 @@ const inspect = async (folder: string, { limitMs }: Limits): Promise<Checked> =>
   const complete: Manifest = { ...manifest, files: output.list }
   const read = readManifest(new TextEncoder().encode(manifestText(complete)))
   const problems = [...output.problems, ...(read.ok ? [] : read.problems), ...await graphProblems(folder)]
-  const noted = [...warnings, ...await unusedNeeds(folder, complete, sources)]
+  const noted = [...warnings, ...await unusedNeeds({ folder, manifest: complete, sources, contracts: project.contracts })]
   if (problems.length > 0) return refused(problems, noted)
   return { answer: answerOf([], noted), built: { manifest: complete, files: output.files } }
 }

@@ -1739,6 +1739,7 @@ boundaries:
         - "@extension-foundation/core"
         - esbuild
         - node-or-bun
+        - oxc-parser
       builtins:
         - node:crypto
         - node:fs/promises

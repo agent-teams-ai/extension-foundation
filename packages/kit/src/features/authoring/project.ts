@@ -4,7 +4,7 @@ import { dirname, join } from "node:path"
 /** The fields that the kit reads from `package.json` and `contract.json`. */
 export interface PackageData {
   readonly version?: unknown
-  readonly title?: unknown
+  readonly displayName?: unknown
   readonly plugin?: unknown
   readonly dependencies?: unknown
   readonly devDependencies?: unknown
@@ -40,17 +40,22 @@ export interface PluginProject {
   readonly builtWith: string
   /** Contract packages of other plugins, from their `contract.json`. */
   readonly installed: readonly { readonly plugin: string; readonly version: string }[]
+  /** The folders of those packages. */
+  readonly contracts: readonly string[]
 }
 
 const text = (value: unknown): string | undefined => typeof value === "string" ? value : undefined
 
-const contractsOf = async (folder: string, names: readonly string[]): Promise<PluginProject["installed"]> => {
+type Contract = PluginProject["installed"][number] & { readonly folder: string }
+
+const contractsOf = async (folder: string, names: readonly string[]): Promise<readonly Contract[]> => {
   const found = await Promise.all(names.filter((name) => name.endsWith("-contract")).map(async (name) => {
     const installed = await installedPackage(folder, name)
     const contract = installed === undefined ? undefined : await readJson(join(installed.folder, "contract.json"))
     const plugin = text(contract?.plugin)
     const version = text(contract?.version)
-    return plugin === undefined || version === undefined ? [] : [{ plugin, version }]
+    return installed === undefined || plugin === undefined || version === undefined
+      ? [] : [{ plugin, version, folder: installed.folder }]
   }))
   return found.flat()
 }
@@ -64,10 +69,12 @@ export async function readProject(folder: string): Promise<PluginProject> {
   const dependencies = [data.dependencies, data.devDependencies]
     .flatMap((entry) => typeof entry === "object" && entry !== null ? Object.keys(entry) : [])
   const core = await installedPackage(folder, "@extension-foundation/core")
+  const contracts = await contractsOf(folder, dependencies)
   return {
     version,
-    title: text(data.title),
+    title: text(data.displayName) || undefined,
     builtWith: text(core?.data.version) ?? "0.0.0",
-    installed: await contractsOf(folder, dependencies),
+    installed: contracts.map(({ plugin, version }) => ({ plugin, version })),
+    contracts: contracts.map((contract) => contract.folder),
   }
 }

@@ -414,6 +414,9 @@ importers:
       node-or-bun:
         specifier: 'catalog:'
         version: 0.3.0
+      oxc-parser:
+        specifier: 'catalog:'
+        version: 0.146.0
       tar:
         specifier: 'catalog:'
         version: 8.2.1
