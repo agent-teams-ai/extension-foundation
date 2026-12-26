@@ -115,3 +115,15 @@ test("6: another chosen handler that sends to a new place grows the flow of the 
     { kind: "opens", operation: "bob/post/publish", effect: "send", importance: "important", readOnly: false },
   ])
 })
+
+test("an unreadable period breaks nothing and is always grown", async () => {
+  const job = (name: string, every: string) =>
+    ({ ...contribution("acme/one/" + name, "add", "host/schedule"), fields: { every } })
+  const plugin = manifest("acme/one", { contributes: [job("bad", "soon"), job("endless", "1e999d"), job("minus", "-1h")] })
+  const items = (await summarize([], [plugin])).get("acme/one") ?? []
+  assert.deepEqual(items, ["bad", "endless", "minus"].map((name) =>
+    ({ kind: "background", contribution: "acme/one/" + name, everyMs: 0 })))
+  assert.deepEqual(await grown(items, items), items)
+  const hourly = items.map((item) => ({ ...item, everyMs: 3_600_000 }))
+  assert.deepEqual(await grown(items, hourly), hourly)
+})

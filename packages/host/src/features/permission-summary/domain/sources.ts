@@ -31,7 +31,14 @@ export interface Sources {
   readonly manifests: readonly Manifest[]
   readonly plan: AnsweringPlan
   readonly facts: Facts
-  readonly capabilities: ReadonlyMap<string, { readonly effect: EffectKind; readonly importance?: Importance }>
+  readonly capabilities: ReadonlyMap<string, Capability>
+}
+
+/** `parts`: a group. */
+export interface Capability {
+  readonly effect: EffectKind
+  readonly importance?: Importance
+  readonly parts?: readonly string[]
 }
 
 /** What one plugin reads and sends, and the targets through which it sends by itself. */
@@ -88,13 +95,16 @@ const gather = (world: World, manifest: Manifest) => {
   const used = [...usedBy(world, manifest)]
   const capabilities = used.filter(isCapability)
   const effectOfCapability = (id: string): EffectKind => world.capabilities.get(id)?.effect ?? "run"
+  // A group does what each of its parts does: its own effect alone would hide a reading part.
+  const partsOf = (id: string): readonly string[] => world.capabilities.get(id)?.parts ?? []
   const foreign = manifest.contributes.filter(({ action, target }) =>
     TAKING_PART.has(action) && world.plan.operations.has(target) && world.owners.get(target) !== manifest.id)
   const wraps = new Set(foreign.filter((c) => c.action === "wrap" && sending(world.effects.get(c.target))).map((c) => c.target))
-  const sendingCapabilities = new Set(capabilities.filter((id) => sending(effectOfCapability(id))))
+  const sendingCapabilities = new Set(capabilities.filter((id) =>
+    [id, ...partsOf(id)].some((member) => sending(effectOfCapability(member)))))
   const everyone = new Set(manifest.state.filter((entry) => entry.for === "everyone").map(({ id }) => id))
   const reads = new Set([
-    ...capabilities.filter((id) => effectOfCapability(id) === "read"),
+    ...capabilities.flatMap((id) => [id, ...partsOf(id)]).filter((id) => effectOfCapability(id) === "read"),
     ...used.filter((id) => (world.states.get(id) ?? manifest.id) !== manifest.id),
     ...manifest.contributes.filter((c) => c.action === "observe" && world.objectEvents.has(c.target)).map((c) => c.target),
     ...foreign.map(({ target }) => target),

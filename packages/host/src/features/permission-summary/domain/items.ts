@@ -70,9 +70,11 @@ const secretsOf = ({ settings }: Manifest): readonly Item[] =>
 
 const UNIT_MS = new Map([["m", 60_000], ["h", 3_600_000], ["d", 86_400_000]])
 
-// What cannot be read is `NaN`, which no other period covers.
-const periodOf = (every: Json | undefined): number =>
-  typeof every === "string" ? Number(every.slice(0, -1)) * (UNIT_MS.get(every.slice(-1)) ?? Number.NaN) : Number.NaN
+// What cannot be read is 0, which covers nothing and which nothing covers.
+const periodOf = (every: Json | undefined): number => {
+  const period = typeof every === "string" ? Number(every.slice(0, -1)) * (UNIT_MS.get(every.slice(-1)) ?? Number.NaN) : 0
+  return Number.isFinite(period) && period > 0 ? period : 0
+}
 
 const contributionItem = (plugin: string, entry: ManifestContribution): readonly Item[] => {
   const { id: contribution, action, target, fields } = entry

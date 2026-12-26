@@ -97,6 +97,42 @@ test("3: two plugins that call each other give the same result in both orders", 
   }
 })
 
+const user = (...uses: readonly string[]) =>
+  manifest("acme/one", { contributes: [contribution("acme/one/main", "add", "host/commands", uses)] })
+
+test("a group gives the reads of its parts, as the two uses would", async () => {
+  const list = [
+    ...caps,
+    capability("app/inbox", { effect: "send", parts: ["app/contacts.read", "app/mail.send"] }),
+  ]
+  const pair = { kind: "flow", reads: ["app/contacts.read"] }
+  const grouped = await summarize(list, [user("app/inbox")])
+  assert.deepEqual(flowsOf(grouped.get("acme/one")), [{ ...pair, target: "app/inbox", sends: ["app/inbox"] }])
+  const separate = await summarize(list, [user("app/contacts.read", "app/mail.send")])
+  assert.deepEqual(flowsOf(separate.get("acme/one")), [{ ...pair, target: "app/mail.send", sends: ["app/mail.send"] }])
+})
+
+test("a group of a read and a change reads through its part", async () => {
+  const list = [
+    ...caps,
+    capability("app/notes", { effect: "change", parts: ["app/notes.read", "app/notes.write"] }),
+    capability("app/notes.read"),
+    capability("app/notes.write", { effect: "change" }),
+  ]
+  const result = await summarize(list, [user("app/notes", "app/mail.send")])
+  assert.deepEqual(flowsOf(result.get("acme/one")), [
+    { kind: "flow", target: "app/mail.send", reads: ["app/notes.read"], sends: ["app/mail.send"] },
+  ])
+})
+
+test("a part that nobody described counts as a run", async () => {
+  const list = [...caps, capability("app/box", { parts: ["app/gone"] })]
+  const result = await summarize(list, [user("app/contacts.read", "app/box")])
+  assert.deepEqual(flowsOf(result.get("acme/one")), [
+    { kind: "flow", target: "app/box", reads: ["app/contacts.read"], sends: ["app/box"] },
+  ])
+})
+
 test("own states for everyone and a wrapped sending operation are pairs", async () => {
   const post = manifest("bob/post", {
     operations: [operation("bob/post/publish", { uses: [{ id: "app/mail.send" }] })],

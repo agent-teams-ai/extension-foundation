@@ -39,7 +39,8 @@ const covers = (before: Item, after: Item): boolean => {
       return before.kind === "opens" && before.operation === after.operation
         && notHigher(before, after) && (!before.readOnly || after.readOnly)
     case "background":
-      return before.kind === "background" && before.contribution === after.contribution && after.everyMs >= before.everyMs
+      return before.kind === "background" && before.contribution === after.contribution
+        && before.everyMs > 0 && after.everyMs >= before.everyMs
     case "flow":
       return false
   }
