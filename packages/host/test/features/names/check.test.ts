@@ -131,20 +131,28 @@ test("a replace of an operation nobody offers yet asks for the object; one with 
   assert.deepEqual(of({ ...replacing, views: [{ web: "w.js", styles: "shared", html: false }] }), [])
 })
 
-test("a group is judged by its parts", async () => {
-  const limited = capability("app/a.get", {
-    only: { schema: { type: "object", required: ["to"], properties: { to: { type: "array" } } }, required: true },
+test("a foreign handler and a replacement with a view are judged in either order of the plugins", async () => {
+  const names = await namesOf([issues, read])
+  const owner = manifest("c/d", {
+    opens: { operations: [operation("c/d/look", { readOnly: true, uses: [{ id: read.id }], input: schema("projectId") })] },
   })
-  const group = capability("app/all.read", { parts: [limited.id, issues.id] })
-  const names = await namesOf([group, limited, issues])
-  const view = (use: NeedUse) => found(names.check(viewing(use), []))
-  assert.deepEqual(view({ id: group.id }), [["open-capability", "a/b/page", group.id]])
-  assert.deepEqual(view({ id: group.id, only: { to: 1 } }), [["bad-limit", "a/b/page", group.id]])
-  const bound = (on: NeedUse["on"]) => found(names.check(answering([{ id: group.id, only: { to: [] }, ...(on === undefined ? {} : { on }) }]), []))
-  assert.deepEqual(bound({ project: "projectId" }), [])
-  assert.deepEqual(bound({ other: "projectId" }), [["bad-on", "a/b/open", group.id]])
-  const inner = (readOnly: boolean) => operation("a/b/look", { uses: [{ id: group.id, only: { to: [] } }], ...(readOnly ? { readOnly: true as const } : {}) })
-  const check = (readOnly: boolean) => found(names.check(manifest("a/b", { opens: { operations: [inner(readOnly)] } }), []))
-  assert.deepEqual(check(false), [["need-without-object", "a/b/look", group.id]])
-  assert.deepEqual(check(true), [["need-without-object", "a/b/look", group.id], ["read-only", "a/b/look", group.id]])
+  const view = { web: "w.js", styles: "shared" as const, html: false }
+  const cases = [
+    [contribution("a/b/main", "c/d/look", [{ id: issues.id, on: "every" }], "handle"), [["read-only", "a/b/main", issues.id]]],
+    [{ ...contribution("a/b/main", "c/d/look", [{ id: issues.id }], "replace"), views: [view] },
+      [["need-without-object", "a/b/main", issues.id], ["read-only", "a/b/main", issues.id]]],
+  ] as const
+  for (const [entry, expected] of cases) {
+    const sender = manifest("a/b", { contributes: [entry] })
+    for (const active of [[owner, sender], [sender, owner]]) {
+      assert.deepEqual(found(names.check(sender, active)), expected)
+    }
+  }
+})
+
+test("the uses that a handler of an own operation never gets name no object", async () => {
+  const names = await namesOf([issues, read])
+  const own = operation("a/b/open", { uses: [{ id: read.id }], input: schema("projectId") })
+  const main = contribution("a/b/main", own.id, [{ id: issues.id }, { id: issues.id, on: { wrong: "x" } }], "handle")
+  assert.deepEqual(found(names.check(manifest("a/b", { opens: { operations: [own] }, contributes: [main] }), [])), [])
 })
