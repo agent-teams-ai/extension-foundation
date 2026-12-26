@@ -1,5 +1,6 @@
 export { defineObject, defineCapability, listed, notify, defineNeeds } from "./capabilities.ts";
 export type { Ready, Unlimited, Cap, Bound, Limit, LimitOf, Refinements, ObjectRef, Listed, Platform, Needs } from "./capabilities.ts";
+export { http } from "./http.ts";
 export { defineState, defineReadableState } from "./state.ts";
 export type { State, ReadableState } from "./state.ts";
 export { secret, setting, defineSettings } from "./settings.ts";

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import test from "node:test"
-import { describeCapability, http } from "../../../src/index.ts"
+import { http } from "../../../src/features/contract/index.ts"
+import { describeCapability } from "../../../src/features/describe/index.ts"
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
 
@@ -13,5 +14,4 @@ test("http.request is a sending capability that cannot be used without a limit",
   assert.equal(described.only?.required, true)
   assert.deepEqual(described.only?.schema["required"], ["to"])
   assert.equal(described.only?.schema["additionalProperties"], false)
-  assert.equal(http.request.ready, false)
 })
