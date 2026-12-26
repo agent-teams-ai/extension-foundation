@@ -9,7 +9,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { qualifiedArchiveName } from "../architecture/checks/plugin-qualification/qualification-profile.ts";
-import { assertCorePeer } from "../architecture/checks/plugin-qualification/core-peer.ts";
+import { assertCorePeer, publishedPackArguments } from "../architecture/checks/plugin-qualification/core-peer.ts";
 import { parse as parseYaml } from "yaml";
 import { runFile as runFiniteFile } from "./qualification/artifact/native-tools.ts";
 
@@ -290,14 +290,17 @@ console.log("schema-2-bidirectional-parity");
 }
 
 test("the only allowed peer of core is an optional React", () => {
-  const peers = { peerDependencies: { react: "19.3.1" }, peerDependenciesMeta: { react: { optional: true } } };
+  const range = ">=19.0.0 <20";
+  const peers = { peerDependencies: { react: range }, peerDependenciesMeta: { react: { optional: true } } };
   assertCorePeer(peers);
   for (const refused of [
-    { ...peers, peerDependencies: { react: "19.3.1", "react-dom": "19.3.1" } },
+    { ...peers, peerDependencies: { react: "19.3.1" } },
+    { ...peers, peerDependencies: { react: "^19.3.1" } },
+    { ...peers, peerDependencies: { react: range, "react-dom": range } },
     { ...peers, peerDependencies: { vue: "3.0.0" } },
     { ...peers, peerDependenciesMeta: { react: { optional: false } } },
     { peerDependencies: peers.peerDependencies },
-    { ...peers, optionalDependencies: { react: "19.3.1" } },
+    { ...peers, optionalDependencies: { react: range } },
   ]) assert.throws(() => assertCorePeer(refused), assert.AssertionError);
 });
 
@@ -313,7 +316,8 @@ test("one exact core archive supports independent strict installed consumers and
   const archives = join(temporary, "archives");
   await mkdir(archives);
   const supplied = process.env["EF_CORE_INPUT_ARCHIVE"];
-  if (supplied === undefined) await pnpm(["--dir", "packages/core", "pack", "--pack-destination", archives], repository);
+  if (supplied === undefined) await pnpm(["--dir", "packages/core", "pack", "--pack-destination", archives,
+    ...publishedPackArguments], repository);
   else {
     assert.ok(isAbsolute(supplied), "The supplied core archive must have an absolute path");
     await copyFile(supplied, join(archives, qualifiedArchiveName("packages/core")), constants.COPYFILE_EXCL);

@@ -10,6 +10,7 @@ import type { createRegistryFixture, SignedFixture } from "./registry-fixture.ts
 import { installConsumer } from "./install-consumer.ts";
 import { runFile, selectedTools, sha256 } from "./native-tools.ts";
 import { qualifiedArchiveName } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
+import { publishedPackArguments } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 type Registry = Awaited<ReturnType<typeof createRegistryFixture>>;
 interface PublishedModule { readonly id: string; readonly version: string; readonly artifact: SignedFixture }
@@ -64,7 +65,8 @@ export async function qualifyCatalogArtifact(
   const extraArchives: Record<string, string> = {};
   for (const name of ["core", "catalog", "node-catalog", "artifact-planner"]) {
     const archiveName = qualifiedArchiveName(`packages/${name}`);
-    if (retained === undefined) await pnpm(["--dir", "packages/" + name, "pack", "--pack-destination", archives], repository);
+    if (retained === undefined) await pnpm(["--dir", "packages/" + name, "pack", "--pack-destination", archives,
+      ...publishedPackArguments], repository);
     else {
       assert.ok(isAbsolute(retained));
       await copyFile(join(retained, archiveName), join(archives, archiveName));

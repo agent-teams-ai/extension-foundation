@@ -27,6 +27,7 @@ import { installConsumer } from "./install-consumer.ts";
 import { runFile, runNativeFile, sha256, type selectedTools } from "./native-tools.ts";
 import type { createRegistryFixture } from "./registry-fixture.ts";
 import { qualifiedArchiveName, qualifiedPackageVersion } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
+import { publishedPackArguments } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 type Registry = Awaited<ReturnType<typeof createRegistryFixture>>;
 
@@ -78,7 +79,8 @@ export async function qualifyIndependentAuthor(
   if (coreArchive === undefined) {
     const destination = join(temporary, "review-core-archives");
     await mkdir(destination);
-    await pnpm(["--dir", "packages/core", "pack", "--pack-destination", destination], repository);
+    await pnpm(["--dir", "packages/core", "pack", "--pack-destination", destination,
+      ...publishedPackArguments], repository);
     coreArchive = join(destination, qualifiedArchiveName("packages/core"));
   }
   const contract = join(temporary, "review-contract");

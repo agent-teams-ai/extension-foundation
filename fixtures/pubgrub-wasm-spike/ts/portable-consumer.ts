@@ -6,7 +6,7 @@ import { join, resolve, sep } from "node:path";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { parse as parseYaml } from "yaml";
-import { assertCorePeer } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
+import { assertCorePeer, publishedPackArguments } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 const names = ["core", "catalog"] as const;
 const digest = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -60,7 +60,7 @@ export async function preparePortableBrowserConsumer(root: string, retained: str
     const dependencies: Record<string, string> = {};
     const archives: { name: string; sha256: string }[] = [];
     for (const name of names) {
-      const packed = await executor.run({ command: "pnpm", args: ["pack", "--pack-destination", archiveDirectory],
+      const packed = await executor.run({ command: "pnpm", args: ["pack", "--pack-destination", archiveDirectory, ...publishedPackArguments],
         cwd: join(repository, "packages", name), timeoutMs: 120_000, strictUtf8: true });
       assert.equal(packed.exitCode, 0, "portable-browser-package-pack-failed:" + name);
       assert.equal(packed.signal, null);
