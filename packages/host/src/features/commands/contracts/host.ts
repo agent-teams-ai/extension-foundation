@@ -100,7 +100,7 @@ export interface Area {
   readonly diagnostics: () => Promise<readonly DiagnosticEntry[]>
   /** The questions of `by`, and for who manages the area those for managers. */
   readonly questions: (by: Subject) => Promise<Questionnaire>
-  /** A `no` or `once` of a manager to a question for managers applies to everyone. */
+  /** Answering for managers requires explicit `everyone: true`. Only close needs no audience. */
   readonly answer: (
     question: { readonly id: string; readonly revision: number },
     answer: Answer,

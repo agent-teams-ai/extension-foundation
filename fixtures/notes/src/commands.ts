@@ -35,7 +35,7 @@ function command<Args extends TSchema>(args: Args, run: (value: Static<Args>) =>
 const Plugin = Type.Object({ plugin: Type.String(), revision: Type.Number() });
 const Source = Type.Object({ source: Type.String() });
 const Named = Type.Object({ plugin: Type.String() });
-const ObjectIdSchema = Type.Object({ type: Type.String(), id: Type.Array(Type.String()) });
+const ObjectIdSchema = Type.Object({ type: Type.String(), id: Type.Array(Type.String()) }, { additionalProperties: false });
 const Target = Type.Union([ObjectIdSchema, Type.Literal("every")]);
 const Call = Type.Object({ operation: Type.String(), input: Type.Unknown() });
 
@@ -66,9 +66,14 @@ function permissionCommands({ area }: Application): readonly (readonly [string, 
     lasts: Type.Union([Type.Literal("session"), Type.Literal("always")]) });
   return [
     ["questions", command(Type.Object({}), () => area.questions(local))],
-    ["answer", command(Type.Object({ id: Type.String(), revision: Type.Number(), answer: Type.Union(
-      [Type.Literal("once"), Type.Literal("session"), Type.Literal("always"), Type.Literal("no"), Type.Literal("closed")]) }),
-      ({ id, revision, answer }) => area.answer({ id, revision }, answer, local))],
+    ["answer", command(Type.Object({
+      id: Type.String(), revision: Type.Integer({ minimum: 1 }),
+      answer: Type.Union([Type.Literal("once"), Type.Literal("session"), Type.Literal("always"),
+        Type.Literal("no"), Type.Literal("closed")]),
+      wider: Type.Optional(Type.Object({ object: Type.Optional(Target), everyone: Type.Optional(Type.Literal(true)) },
+        { additionalProperties: false })),
+    }, { additionalProperties: false }),
+      ({ id, revision, answer, wider }) => area.answer({ id, revision }, answer, local, wider))],
     ["permissions", command(Named, ({ plugin }) => area.permissions(plugin, local))],
     ["allow", command(Type.Object({ plugin: Type.String(), grants: Type.Array(Grant) }),
       ({ plugin, grants }) => area.allow(plugin, grants as Parameters<Area["allow"]>[1], local))],

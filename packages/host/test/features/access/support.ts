@@ -86,7 +86,7 @@ export interface Broken {
   readonly record?: Diagnostics["record"]
 }
 
-type Asked = Omit<Question, "id" | "revision" | "more">
+type Asked = Omit<Question, "id" | "revision" | "more" | "canAnswerOnce">
 
 export const grant = (given: Partial<Grant> & Pick<Grant, "target">): Grant => ({
   id: `g-${Math.random()}`, contribution, object: "every", for: "person:ann", answer: "yes", lasts: "always",

@@ -13,6 +13,8 @@ export interface Question {
   readonly takesPart?: true; readonly for: string                         // "person:<id>" or "managers"
   readonly effect: EffectKind; readonly importance: "ordinary" | "important"; readonly limit?: Json; readonly noLimit?: true
   readonly reads?: readonly string[]; readonly sends?: readonly string[]
+  /** A personal one-time decision is available for all shown items together. */
+  readonly canAnswerOnce: boolean
   readonly items: readonly QuestionItem[]; readonly more: boolean; readonly activity: string; readonly at: number
 }
 export type Answer = "once" | "session" | "always" | "no" | "closed"

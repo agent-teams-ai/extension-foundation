@@ -108,7 +108,16 @@ test("1: without a grant the call is refused and asked once; after \"always\" it
       assert.deepEqual(items.map(one => [one.target, one.items.map(item => item.object)]),
         [["app/issues.create", [p1]]]);
       assert.deepEqual(await titles(app), []);
-      await all(app, answer(items[0] as Question, "always"), task("first"));
+      const [shown] = items;
+      assert.ok(shown !== undefined);
+      const decision = { id: shown.id, revision: shown.revision, answer: "always" };
+      refused(await app.send(request("answer", { ...decision, by: { kind: "person", id: "other" } })), "bad-request");
+      refused(await app.send(request("answer", { ...decision, wider: { everyone: true, by: "other" } })), "bad-request");
+      refused(await app.send(request("answer", { ...decision, wider: { object: p2 } })), "invalid-value");
+      assert.deepEqual((await questions(app)).items, items);
+      assert.deepEqual((await ask<Permissions>(app, request("permissions", { plugin: "acme/projects" }))).grants, []);
+      assert.deepEqual(await titles(app), []);
+      await all(app, request("answer", { ...decision, wider: { object: p1 } }), task("first"));
     });
     await running(data, {}, async app => {
       await all(app, task("second"));
@@ -337,11 +346,15 @@ test("8: a local address, a kept context, a foreign state and a foreign secret a
     assert.equal(await said(app, "local", local.origin), 'failed {"reason":"address"}');
     assert.equal(await said(app, "keep", "keep"), "kept");
     assert.equal(await said(app, "keep", "use"), "unavailable null");
+    // Exercise the same connector and populate Dave's private state before Eve tries to read it.
+    assert.deepEqual(await ask(app, deliver("sent-by-dave")), { status: 200 });
+    assert.equal(server.seen.length, 1);
     assert.equal(await said(app, "state", ""), "unavailable null");
     // To the allowed origin, so that nothing but the secret can be the reason.
     await all(app, url(server), allow("eve/hostile", yes("eve/hostile/on-steal", "host/http.request")));
     assert.equal(await said(app, "steal", server.origin), 'failed {"name":"key","reason":"secret"}');
-    assert.deepEqual([local.seen.length, server.seen.length], [0, 0]);
+    assert.deepEqual([local.seen.length, server.seen.length], [0, 1]);
+    assert.equal(server.seen[0]?.url, "/sent-by-dave");
   }, outside(server));
 });
 

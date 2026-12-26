@@ -39,21 +39,44 @@ test("a call without a grant is refused and asked; the answer lets the next call
   await host.close()
 })
 
-test("what widens an answer gives nothing but an object and `everyone: true`", async () => {
-  const { host, area } = await opened(fixture())
+test("a malformed answer never changes the shown question, actor, grants or audit", async (t) => {
+  const given = fixture()
+  const { host, area } = await opened(given)
+  t.after(async () => { await host.close() })
   await installed(area)
   const send = (by: Subject) => code(area.call(write, { projectId: "p1", text: "hello" }, by))
   assert.equal(await send(bob), "denied")
   const [question] = (await area.questions(bob)).items
   assert.ok(question !== undefined)
-  // Both come from outside the types: a text instead of `true`, and another person in the place of `by`.
-  const forged: Record<string, unknown> = { everyone: true, by: ann }
-  assert.equal(await code(area.answer(question, "always", bob, forged)), "not-allowed")
-  const text: Record<string, unknown> = { everyone: "true" }
-  await area.answer(question, "always", bob, text)
+  const decisions = () => given.history.query({ area: "notes" }, 20)
+  const before = await decisions()
+  const malformed: readonly Record<string, unknown>[] = [
+    { everyone: true, by: ann }, { by: bob }, { everyone: "true" }, { everyone: false },
+    { answer: "always" }, { id: "other" }, { revision: 1 }, { limit: null }, { unknown: true },
+    { object: { ...p1, extra: "hidden" } }, { object: { type: p1.type, id: [1] } },
+    { get object(): never { throw new Error("must not read an accessor") } },
+  ]
+  for (const wider of malformed) {
+    assert.equal(await code(area.answer(question, "always", bob, wider)), "bad-value")
+  }
+  const unseen = { type: p1.type, id: ["p2"] }
+  assert.equal(await code(area.answer(question, "always", bob, { object: unseen })), "invalid-value")
+  assert.equal(await code(area.answer(question, "always", bob, { everyone: true })), "not-allowed")
+  assert.deepEqual((await area.questions(bob)).items, [question])
+  assert.deepEqual((await area.permissions("acme/a", ann)).grants, [])
+  assert.deepEqual(await decisions(), before)
+  assert.deepEqual(given.sent, [])
+  const actor = { kind: "person" as const, id: bob.id }
+  const selected = { type: p1.type, id: ["p1"] }
+  const accepted = area.answer(question, "always", actor, { object: selected })
+  actor.id = ann.id
+  selected.id[0] = "p2"
+  await accepted
+  const { grants } = await area.permissions("acme/a", ann)
+  assert.deepEqual(grants.map(grant => [grant.by, grant.for, grant.object]), [[bob, "person:bob", p1]])
   assert.equal(await send(bob), "done")
   assert.equal(await send(ann), "denied")
-  await host.close()
+  assert.equal(given.sent.length, 1)
 })
 
 test("allow takes what the plugin asks for, and only that", async () => {

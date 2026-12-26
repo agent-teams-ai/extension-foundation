@@ -1,11 +1,14 @@
 import { Effect } from "effect"
+import { canAnswerOnce } from "../../domain/to-grants.ts"
 import { MAX_OPEN } from "../../domain/merge.ts"
 import { finishQuietly } from "../records/finish.ts"
 import { listQuestions, prefixOf } from "../records/records.ts"
 import type { Env, Held } from "../records/records.ts"
 
-const published = ({ record, question: { given: _given, revision, ...rest } }: Held) =>
-  Object.freeze({ ...rest, id: record.key, revision })
+const published = ({ record, question }: Held) => {
+  const { given: _given, ...rest } = question
+  return Object.freeze({ ...rest, id: record.key, canAnswerOnce: canAnswerOnce(question) })
+}
 
 /** Open questions of an area; claimed answers are finished first. */
 export const list = (env: Env, area: string) =>

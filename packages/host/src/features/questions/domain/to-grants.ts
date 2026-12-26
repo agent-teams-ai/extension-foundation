@@ -19,6 +19,11 @@ export interface AnswerGrant {
   readonly at: number
 }
 
+/** The same eligibility determines the visible choice and whether a submitted choice is valid. */
+export const canAnswerOnce = (question: StoredQuestion): boolean =>
+  question.for.startsWith("person:") && !question.more && question.items.length > 0 &&
+  question.items.every(({ input }) => input !== undefined && input.length > 0)
+
 /** Whom the grants of an answer are for. Managers have no person of their own: their answer is for everyone. */
 export const audienceOf = (question: { readonly for: string }, everyone: true | undefined): string =>
   everyone === true || question.for === "managers" ? "everyone" : question.for
