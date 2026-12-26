@@ -96,7 +96,8 @@
         "network",
         "capabilities",
         "packages",
-        "commands"
+        "commands",
+        "connections"
       ]
     },
     {

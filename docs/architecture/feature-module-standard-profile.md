@@ -559,6 +559,15 @@ pending V1 transport and V3 browser composition respectively. The connections
 type probes live in `packages/host/test/features/connections/messages.types.ts`.
 The view DTO extends existing commands contracts without a declaration or root.
 
+The FMS platform inventory includes exactly the existing connections feature
+root declared by `architecture/package-policy-catalog.json`, after commands.
+At this S8 checkpoint its only production role is contracts; the mirrored type
+test remains governed. The client facade is outside `src/features` and is not
+another FMS feature. This aligns the profile with the declared source inventory
+without adding runtime composition, a production Host claim or a fixture-wide
+exception. The strict profile equality rejects both an omitted connections entry
+and an additional feature without matching catalog provenance.
+
 The exact path classification rejects additional source files and runtime
 exports from either type-only surface. Disposable source mutants exercise those
 refusals and a removed required source through the real source observer.

@@ -94,6 +94,29 @@ test("rejects authority drift, silent scope changes and false conformance", asyn
   });
 });
 
+test("S8 connections remains an exact FMS platform feature", async context => {
+  validateFeatureModuleProfile(input);
+  const host = (value: Input): Record<string, unknown> => {
+    const entry = arrayAt(value, "profile", "platformModules").map(object)
+      .find(module => module.package === "packages/host");
+    assert.ok(entry);
+    return entry;
+  };
+  await context.test("omitting the declared contracts feature is rejected", () => {
+    const value = structuredClone(input);
+    const entry = host(value);
+    const features = arrayAt(entry, "features");
+    assert.ok(features.includes("connections"));
+    entry.features = features.filter(feature => feature !== "connections");
+    assert.throws(() => validateFeatureModuleProfile(value), /platform modules differs from reviewed adoption/u);
+  });
+  await context.test("an additional feature without catalog provenance is rejected", () => {
+    const value = structuredClone(input);
+    arrayAt(host(value), "features").push("connections-preview");
+    assert.throws(() => validateFeatureModuleProfile(value), /platform modules differs from reviewed adoption/u);
+  });
+});
+
 test("rejects removed, no-op and nonblocking enforcement", async context => {
   const script = (value: Input, key: string, command: string): void => { objectAt(value, "manifest", "scripts")[key] = command; };
   const drop = (value: Input, key: string, command: string): void => script(value, key, stringAt(value, "manifest", "scripts", key).split(" && ").filter(item => item !== `pnpm ${command}`).join(" && "));
