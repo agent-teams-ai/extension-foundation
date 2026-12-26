@@ -398,6 +398,7 @@ boundaries:
       - tests/package-layers.test.ts
       - tests/source-safety-inert-metadata.test.ts
       - tests/release-owned-files.test.ts
+      - tests/npm-release.test.ts
       - tests/packaged-core.test.ts
       - tests/packaged-feature-boundaries.test.ts
       - tests/fixtures/packaged-core
@@ -514,6 +515,7 @@ boundaries:
       - tests/package-layers.test.ts
       - tests/source-safety-inert-metadata.test.ts
       - tests/release-owned-files.test.ts
+      - tests/npm-release.test.ts
       - tests/packaged-core.test.ts
       - tests/packaged-feature-boundaries.test.ts
       - tests/source-boundary-fixture.ts
@@ -666,12 +668,18 @@ boundaries:
   - id: repository.npm-release
     dependencyMode: development
     roots:
+      - architecture/tooling/npm-release/pack.ts
       - architecture/tooling/npm-release/prepare.ts
+      - architecture/tooling/npm-release/record.ts
       - architecture/tooling/npm-release/release-decision.ts
+      - architecture/tooling/npm-release/release-manifest.ts
       - architecture/tooling/npm-release/verify-registry.ts
     entrypoints:
+      - architecture/tooling/npm-release/pack.ts
       - architecture/tooling/npm-release/prepare.ts
+      - architecture/tooling/npm-release/record.ts
       - architecture/tooling/npm-release/release-decision.ts
+      - architecture/tooling/npm-release/release-manifest.ts
       - architecture/tooling/npm-release/verify-registry.ts
     allow:
       boundaries:
@@ -679,6 +687,7 @@ boundaries:
       builtins:
         - node:assert/strict
         - node:crypto
+        - node:fs
         - node:fs/promises
         - node:os
         - node:path

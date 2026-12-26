@@ -2,7 +2,8 @@ name: npm release
 
 # Publishes the admitted package archives of a main commit (ADR-0020). Every
 # registry write goes through the organization's reviewed npm publisher; this
-# caller only selects the exact qualified bytes and verifies installed consumers.
+# caller rebuilds the tested bytes, records them in a GitHub Release and verifies
+# installed consumers (ADR-0027).
 # Either required workflow may finish last, so both trigger the same gate.
 on:
   workflow_run:
@@ -26,7 +27,9 @@ jobs:
   prepare:
     if: >-
       github.repository == 'agent-teams-ai/extension-foundation' && github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch'
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_sha == github.sha))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -35,8 +38,10 @@ jobs:
     outputs:
       ready: ${{ steps.prepare.outputs.ready }}
       registered: ${{ steps.prepare.outputs.registered }}
+      record: ${{ steps.prepare.outputs.record }}
+      release: ${{ steps.prepare.outputs.release }}
+      version: ${{ steps.prepare.outputs.version }}
     steps:
-      - run: echo "Releases are paused until the checked-archive release flow is merged" && exit 1
       - id: gate
         name: Require successful CI and Package conformance for this exact commit
         env:
@@ -74,18 +79,37 @@ jobs:
           version: 11.20.0
       - if: steps.gate.outputs.go == 'true'
         run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
-      - name: Download the qualified archives of this exact commit
+      - name: Rebuild every released package on this clean machine
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          rustup toolchain install 1.92.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+          pnpm --recursive --filter "./packages/**" build
+          node architecture/tooling/npm-release/pack.ts "$RUNNER_TEMP/rebuilt"
+      - name: Download the tested archives of this exact commit
         if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ steps.gate.outputs.conformance }}
-        run: gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name qualified-extension-packages --dir "$RUNNER_TEMP/qualified"
+        run: gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-archives --dir "$RUNNER_TEMP/tested"
+      - name: Download the assets of an existing GitHub Release of this version
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version' "$RUNNER_TEMP/rebuilt/release.json")
+          releases=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName)
+          if jq -e --arg tag "v$version" 'any(.tagName == $tag)' <<< "$releases" > /dev/null; then
+            gh release download "v$version" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/recorded"
+          fi
       - id: prepare
         if: steps.gate.outputs.go == 'true'
-        name: Select the admitted bytes and read the registry state
+        name: Compare the bytes and read the registry state
         run: |
           mkdir "$RUNNER_TEMP/npm-release"
-          node architecture/tooling/npm-release/prepare.ts "$RUNNER_TEMP/qualified" "$RUNNER_TEMP/npm-release"
+          node architecture/tooling/npm-release/prepare.ts "$RUNNER_TEMP/tested" "$RUNNER_TEMP/rebuilt" \
+            "$RUNNER_TEMP/recorded" "$RUNNER_TEMP/npm-release"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: steps.gate.outputs.go == 'true'
         with:
@@ -94,13 +118,44 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  publish:
+  record:
     needs: prepare
+    if: needs.prepare.outputs.record == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/npm-release
+      - name: Store the bytes in a pre-release before the first upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha")
+          if [[ -n "$existing" && "$existing" != "$GITHUB_SHA" ]]; then
+            echo "::error::tag $tag already points to $existing"
+            exit 1
+          fi
+          gh release create "$tag" "$RUNNER_TEMP"/npm-release/*.tgz "$RUNNER_TEMP/npm-release/release.json" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$tag" \
+            --notes "Archives of commit $GITHUB_SHA, recorded before publication."
+
+  publish:
+    needs: [prepare, record]
     # A manual run reconciles an owner bootstrap: it verifies and promotes
     # versions that already exist, and uploads only absent ones.
     if: >-
-      needs.prepare.outputs.ready == 'true' ||
-      (github.event_name == 'workflow_dispatch' && needs.prepare.outputs.registered == 'true')
+      !cancelled() && needs.prepare.result == 'success' &&
+      (needs.record.result == 'success' || needs.record.result == 'skipped') &&
+      (needs.prepare.outputs.ready == 'true' ||
+      (github.event_name == 'workflow_dispatch' && needs.prepare.outputs.registered == 'true'))
     permissions:
       contents: read
       actions: write
@@ -113,6 +168,7 @@ jobs:
 
   verify:
     needs: [prepare, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -164,6 +220,7 @@ jobs:
 
   promote:
     needs: [prepare, verify]
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
     permissions:
       contents: read
       actions: write
@@ -173,3 +230,17 @@ jobs:
       phase: promote
       artifact-name: npm-release-${{ github.run_id }}-${{ github.run_attempt }}
       environment: npm
+
+  finish:
+    needs: [prepare, promote]
+    if: ${{ !cancelled() && needs.promote.result == 'success' && needs.prepare.outputs.release == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Remove the pre-release mark
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --prerelease=false
