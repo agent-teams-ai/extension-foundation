@@ -62,6 +62,8 @@ test("the application capabilities answer from the project list and store issues
     const origin = { activity: "a", subject: { kind: "person", id: "local" } as const,
       signal: new AbortController().signal, area: "notes", limits: [] };
     assert.deepEqual(await capabilities.run("app/projects.read", { id: "p1" }, origin), { name: "First" });
+    await assert.rejects(capabilities.run("app/projects.read", { id: "p1", extra: "unreviewed" }, origin),
+      { name: "TypeError", message: "invalid input" });
     const issue = await capabilities.run("app/issues.create", { project: "p1", title: "abcd" }, origin);
     assert.deepEqual(await notesIn(orm).list(), [{ ...(issue as object), project: "p1", title: "abcd", text: "" }]);
     await assert.rejects(capabilities.run("app/projects.read", { id: "p2" }, origin));

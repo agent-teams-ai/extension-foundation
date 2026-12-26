@@ -4,7 +4,7 @@ import { Type } from "typebox";
 /** The schemas and effects, for the application that answers the capabilities. */
 export const shapes = {
   projectsRead: {
-    input: Type.Object({ id: Type.String() }),
+    input: Type.Object({ id: Type.String() }, { additionalProperties: false }),
     output: Type.Object({ name: Type.String() }),
     effect: "read",
   },

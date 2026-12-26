@@ -121,7 +121,7 @@ test("6: a look ahead at an inner need takes no one-time grant", async () => {
 })
 
 test("6: a one-time grant of a direct call does not pass a look ahead that does not know the whole input", async () => {
-  const input = { type: "object", properties: { projectId: { type: "string" }, title: { type: "string" } } } as const
+  const input = { type: "object", properties: { projectId: { type: "string" }, title: { type: "string" } }, additionalProperties: false } as const
   const titled = capabilities.map((entry) => (entry.id === write ? { ...entry, input } : entry))
   const once = grant({ id: "once", target: write, contribution: handling, lasts: "once", input: digest({ projectId: "p1" }) })
   const found = await decisions({ capabilities: titled, grants: [grant({ target: creating }), once] }, chain, [request(creating)])

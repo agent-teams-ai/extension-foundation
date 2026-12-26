@@ -20,11 +20,11 @@ const refusedOnceThenSession = async (capability: CapabilityInfo, options: Param
 }
 
 test("a check before the start that does not know the whole input offers no one-time answer", async () => {
-  await refusedOnceThenSession(info)
+  await refusedOnceThenSession({ ...info, input: { ...info.input, additionalProperties: false } })
 })
 
 test("an optional field that is not known counts like a required one", async () => {
-  await refusedOnceThenSession({ ...info, input: { ...info.input, required: ["project"] } })
+  await refusedOnceThenSession({ ...info, input: { ...info.input, required: ["project"], additionalProperties: false } })
 })
 
 const closedInput = {

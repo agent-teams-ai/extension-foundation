@@ -41,6 +41,7 @@ interface Question {
   readonly revision: number;
   readonly target: string;
   readonly noLimit?: true;
+  readonly canAnswerOnce: boolean;
   readonly items: readonly { readonly object: unknown }[];
 }
 interface Questionnaire { readonly items: readonly Question[]; readonly limited: readonly string[] }
@@ -132,7 +133,9 @@ test("2: \"once\" serves one call, \"no\" refuses without a question, \"closed\"
     const look = (project: string) => app.send(eve("look", project));
     refused(await look("p1"), "denied", "after-grant");
     const [first] = (await questions(app)).items;
-    await all(app, answer(first as Question, "once"), eve("look", "p1"));
+    assert.ok(first !== undefined);
+    assert.equal(first.canAnswerOnce, true);
+    await all(app, answer(first, "once"), eve("look", "p1"));
     refused(await look("p1"), "denied", "after-grant");
     const [again] = (await questions(app)).items;
     await all(app, answer(again as Question, "once"));
