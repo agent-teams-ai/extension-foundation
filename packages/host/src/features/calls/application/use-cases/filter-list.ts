@@ -17,8 +17,9 @@ export function filterList<Failure extends CallFailureShape>(
   return (output) => {
     const rows = target.listed === true ? rowsOf(output) : undefined
     const { returns } = target
-    // The application itself with access to everything sees the list as it is.
-    if (rows === undefined || (objects === "every" && (request.caller === undefined || returns === undefined))) {
+    // The application itself with access to everything sees the list as it is. A plugin never does: only
+    // `visible` says which rows are not for it, and without `returns` there is nothing to ask about.
+    if (rows === undefined || (objects === "every" && request.caller === undefined)) {
       return Effect.succeed(output)
     }
     if (returns === undefined) {

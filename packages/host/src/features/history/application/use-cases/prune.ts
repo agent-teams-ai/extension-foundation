@@ -1,4 +1,5 @@
 import { Clock, Effect } from "effect"
+import { ask } from "../records/book.ts"
 import type { Book } from "../records/book.ts"
 
 const DAY = 86_400_000
@@ -14,7 +15,7 @@ const prune = (book: Book, area: string): Effect.Effect<void> =>
     const installed = [...found.items.map(({ key }) => key.plugin), ...found.broken]
     const now = yield* Clock.currentTimeMillis
     for (const { decisions, age, keep } of limits) {
-      yield* Effect.tryPromise(() => book.store.prune({ area, decisions, before: now - age, keep, installed }))
+      yield* ask(book, () => book.store.prune({ area, decisions, before: now - age, keep, installed }))
     }
   }).pipe(
     Effect.catchCause(() =>

@@ -167,6 +167,20 @@ test("the limits are applied at the first use of an area and then every hour", a
   assert.deepEqual(given.seen.entries.map((entry) => entry.code), ["history-prune-failed"])
 })
 
+test("a prune that does not answer is reported after 5 s and tried again the next hour", async () => {
+  const given = world()
+  given.seen.pruneHangs = true
+  await withHistory(given, (history) =>
+    Effect.gen(function* () {
+      yield* history.start(started("a1"))
+      yield* TestClock.adjust("5 seconds")
+      assert.deepEqual(given.seen.entries.map((entry) => entry.code), ["history-prune-failed"])
+      given.seen.pruneHangs = false
+      yield* TestClock.adjust("1 hour")
+    }))
+  assert.equal(given.seen.pruned.length, 3)
+})
+
 test("20,000 activities of one plugin leave 10,000 and the decision that allowed it", async () => {
   const kept = createMemoryHistory()
   const by = { kind: "person", id: "ann" } as const

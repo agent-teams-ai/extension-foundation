@@ -27,6 +27,7 @@ export const world = (kept: PluginHistory = createMemoryHistory()) => {
     entries: [] as DiagnosticEntry[],
     installed: ["acme/a"],
     listFails: false,
+    pruneHangs: false,
   }
   const store: PluginHistory = {
     append: (line) => {
@@ -43,7 +44,7 @@ export const world = (kept: PluginHistory = createMemoryHistory()) => {
     query: (filter, limit) => kept.query(filter, limit),
     prune: (rule) => {
       seen.pruned.push(rule)
-      return kept.prune(rule)
+      return seen.pruneHangs ? new Promise<void>(() => {}) : kept.prune(rule)
     },
   }
   const unused = () => Effect.die("unused")

@@ -259,7 +259,9 @@ test("rows of a list without a permission are taken out", async () => {
   assert.deepEqual(await valueOf({ offered: [unnamed], objects: granted }), {
     code: "denied", retry: "never", detail: undefined,
   })
-  assert.deepEqual(await valueOf({ offered: [unnamed] }), rows)
+  // A plugin gets no list whose rows cannot be asked about, even with access to every object.
+  assert.deepEqual(await valueOf({ offered: [unnamed] }), { code: "denied", retry: "never", detail: undefined })
+  assert.deepEqual(await valueOf({ offered: [unnamed] }, rows, false), rows)
 })
 
 test("no text of the input or of an error gets into a line", async () => {
