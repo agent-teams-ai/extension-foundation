@@ -40,7 +40,8 @@ const perform = (activity: Activity, { operation, request, settle }: Run) =>
     let finalInput = request.input
     const final = (input: Json) => (finalInput = input)
     const { strict, input, output } = operation
-    const terminal = terminalStep({ activity, request, answerers, checks, output, final })
+    const readOnly = operation.declared.readOnly === true
+    const terminal = terminalStep({ activity, request, answerers, checks, output, final, readOnly })
     const original = request.input
     const chain = { activity, strict, input, output, wraps, original, settle, terminal }
     const result = yield* wrapped(chain, { index: 0, input: structuredClone(original), outer: [] })

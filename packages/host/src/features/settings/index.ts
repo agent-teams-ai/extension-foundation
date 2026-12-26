@@ -1,1 +1,1 @@
-export type { PluginSettings, SecretStore } from "./contracts/settings.ts"
+export type { PluginSettings, SecretStore, ShownOrigins } from "./contracts/settings.ts"
