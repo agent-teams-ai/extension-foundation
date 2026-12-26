@@ -40,28 +40,36 @@ function checkGroups(entries: ReadonlyMap<string, Entry>): void {
   }
 }
 
+/** What the definition of the platform says about its notification. */
+type Notify = Pick<Entry, "contract" | "effect">
+
 // An application must not describe the platform, and cannot call its notification harmless.
-function checkApplicationEntry({ id, contract }: Entry, notifyContract: string): void {
-  if (id.startsWith("host/") && id !== NOTIFY) {
-    throw new TypeError(`capability "${id}": "host/" belongs to the platform`)
+function checkedApplicationEntry<Info extends Entry>(entry: Info, notify: Notify): Info {
+  const { id, contract, importance } = entry
+  if (id !== NOTIFY) {
+    if (id.startsWith("host/")) {
+      throw new TypeError(`capability "${id}": "host/" belongs to the platform`)
+    }
+    return entry
   }
-  if (id === NOTIFY && contract !== notifyContract) {
+  if (contract !== notify.contract) {
     throw new TypeError(`capability "${id}" must have the contract of the platform definition`)
   }
+  if (importance === "ordinary") {
+    throw new TypeError(`capability "${id}" cannot be of ordinary importance`)
+  }
+  return { ...entry, effect: notify.effect }
 }
 
 /** One list from the application and the platform; a call goes to the owner of its ID. */
 export function combineCapabilities<Info extends Entry, Origin>(
   application: Owner<Info, Origin>,
   platform: Owner<Info, Origin>,
-  notifyContract: string,
+  notify: Notify,
 ): Owner<Info, Origin> {
   const owners = new Map<string, Owner<Info, Origin>>()
   const entries = new Map<string, Info>()
-  const own = application.list()
-  for (const entry of own) {
-    checkApplicationEntry(entry, notifyContract)
-  }
+  const own = application.list().map((entry) => checkedApplicationEntry(entry, notify))
   for (const [owner, list] of [[application, own], [platform, platform.list()]] as const) {
     for (const entry of list) {
       if (entries.has(entry.id)) {

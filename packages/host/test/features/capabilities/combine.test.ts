@@ -5,7 +5,7 @@ import type { CapabilityInfo } from "../../../src/features/access/contracts/capa
 import { httpInfo, info, notifyInfo, origin, owner } from "./support.ts"
 
 const combine = (application: readonly CapabilityInfo[]) =>
-  combineCapabilities(owner("application", application), owner("network", [httpInfo]), notifyInfo.contract)
+  combineCapabilities(owner("application", application), owner("network", [httpInfo]), notifyInfo)
 
 const object = { type: "a/thing", id: ["id"] }
 const only = { schema: {}, required: true }
@@ -30,6 +30,16 @@ test("10: an application entry of the platform, a repeated id and a harmless loo
   ] as const) {
     assert.throws(() => combine(list), (error) => error instanceof TypeError && error.message.includes(named), named)
   }
+})
+
+test("10: the effect of host/notify is the one of its definition, and it is never ordinary", () => {
+  const listed = combine([{ ...notifyInfo, effect: "read" }]).list().find(({ id }) => id === "host/notify")
+  assert.equal(listed?.effect, "send")
+  assert.throws(() => combine([{ ...notifyInfo, importance: "ordinary" }]), TypeError)
+  assert.throws(
+    () => combine([{ ...notifyInfo, effect: "read" }, info("a/x.group", { parts: ["host/notify"], importance: "important" })]),
+    TypeError,
+  )
 })
 
 test("10: a consistent group is accepted, also with a part of the platform", () => {

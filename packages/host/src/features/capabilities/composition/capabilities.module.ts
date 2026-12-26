@@ -12,7 +12,7 @@ export const capabilitiesModule = implement<CapabilitiesPorts>()(capabilitiesDec
     const combined: Capabilities = combineCapabilities(
       application,
       network,
-      describeCapability(notify, sha256).contract,
+      describeCapability(notify, sha256),
     )
     return { instance: combined, capabilities: { "extension-foundation/host/capabilities": combined } }
   }),

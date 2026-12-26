@@ -74,15 +74,22 @@ function sendWhenChecked(sent: ClientRequest, secure: boolean, guard: Guard, bod
 }
 
 function collect(response: IncomingMessage, settle: (incoming: Incoming) => void): void {
-  const chunks: Buffer[] = []
+  // One buffer of its own: kept chunks would hold the larger blocks they are slices of.
+  let buffer = Buffer.alloc(0)
   let size = 0
   response.on("data", (chunk: Buffer) => {
-    size += chunk.byteLength
-    if (size > MAXIMUM_BYTES) {
+    const end = size + chunk.byteLength
+    if (end > MAXIMUM_BYTES) {
       settle({ ok: false, reason: "too-large" })
-    } else {
-      chunks.push(chunk)
+      return
     }
+    if (end > buffer.byteLength) {
+      const grown = Buffer.alloc(Math.min(MAXIMUM_BYTES, Math.max(end, buffer.byteLength * 2)))
+      buffer.copy(grown, 0, 0, size)
+      buffer = grown
+    }
+    chunk.copy(buffer, size)
+    size = end
   })
   response.on("error", () => {
     settle({ ok: false, reason: "network" })
@@ -91,7 +98,7 @@ function collect(response: IncomingMessage, settle: (incoming: Incoming) => void
     const { statusCode: status = 0, headersDistinct } = response
     const headers = Object.fromEntries(Object.entries(headersDistinct).map(([name, values]) => [name, values ?? []]))
     settle(response.complete
-      ? { ok: true, status, headers, body: Buffer.concat(chunks) }
+      ? { ok: true, status, headers, body: buffer.subarray(0, size) }
       : { ok: false, reason: "network" })
   })
 }
