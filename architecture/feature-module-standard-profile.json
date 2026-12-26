@@ -85,7 +85,8 @@
         "calls",
         "relation-graph",
         "diagnostics",
-        "packages"
+        "packages",
+        "commands"
       ]
     },
     {

@@ -56,7 +56,8 @@
         "calls",
         "relation-graph",
         "diagnostics",
-        "packages"
+        "packages",
+        "commands"
       ]
     },
     "extension.kit": {
