@@ -86,6 +86,7 @@
         "relation-graph",
         "diagnostics",
         "rights",
+        "names",
         "guarded-states",
         "grants",
         "questions",

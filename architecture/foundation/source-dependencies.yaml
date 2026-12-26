@@ -1515,6 +1515,54 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
+  - id: package.extension.host.feature.names
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/names
+    entrypoints:
+      - packages/host/src/features/names/composition/names.module.ts
+      - packages/host/src/features/names/composition/names.declaration.ts
+      - packages/host/src/features/names/composition/names.group.ts
+      - packages/host/src/features/names/composition/names.contracts.ts
+      - packages/host/src/features/names/contracts/names.ts
+      - packages/host/src/features/names/index.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.access
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - "@extension-foundation/core"
+        - effect
+        - typebox
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.feature.names.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/names
+    entrypoints:
+      - packages/host/test/features/names/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.names
+        - package.extension.host.feature.access
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+        - typebox
+      builtins:
+        - node:assert/strict
+        - node:crypto
+        - node:fs
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.feature.relation-graph
     dependencyMode: runtime
     roots:
@@ -1700,6 +1748,8 @@ boundaries:
         - package.extension.host.feature.calls.test
         - package.extension.host.feature.packages
         - package.extension.host.feature.packages.test
+        - package.extension.host.feature.names
+        - package.extension.host.feature.names.test
         - package.extension.core
         - package.extension.host.feature.relation-graph.test
       packages:
