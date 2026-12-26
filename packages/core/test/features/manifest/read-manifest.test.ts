@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { readFile } from "node:fs/promises"
 import assert from "node:assert/strict"
 import test from "node:test"
 import { compareSchemas, isPluginId, isSegment, readManifest } from "../../../src/features/manifest/index.ts"
@@ -268,4 +269,16 @@ test("compareSchemas never throws on schemas readManifest accepts", () => {
 test("a spot lists at most its four ways", () => {
   const spot = { ...place("a/p/tabs"), kind: "spot", at: ["before", "after", "around", "instead", "before"] }
   assert.deepEqual(hostile(manifest({ opens: opens({ places: [spot] }) })), ["bad-shape"])
+})
+
+test("a version or builtWith that is not an exact version is refused", async () => {
+  const bytes = await readFile(new URL("projects.manifest.json", import.meta.url), "utf8")
+  for (const field of ["version", "builtWith"]) {
+    for (const value of ["../../x", "1.0", "^1.0.0", "1.0.0/..", ""]) {
+      const text = JSON.stringify({ ...JSON.parse(bytes) as object, [field]: value })
+      const reading = readManifest(new TextEncoder().encode(text))
+      assert.ok(!reading.ok, `${field} ${value}`)
+      assert.deepEqual(reading.problems.map(({ code, at }) => [code, at]), [["bad-shape", `/${field}`]])
+    }
+  }
 })

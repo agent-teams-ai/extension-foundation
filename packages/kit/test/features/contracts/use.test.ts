@@ -134,3 +134,20 @@ test("a plugin extends the plugin of a local archive after npm install", async (
   const checked = await checkPlugin({ folder })
   assert.deepEqual(codes(checked), [], JSON.stringify(checked))
 })
+
+test("an archive whose version is a path writes nothing anywhere", async () => {
+  const root = await temporary()
+  const folder = join(root, "a", "b", "plugin")
+  await mkdir(folder, { recursive: true })
+  await writeFile(join(folder, "package.json"), "{}\n")
+  const archive = join(root, "evil.tgz")
+  const projects = await fixtureManifest("projects")
+  await writeFile(archive, await packArchive({
+    manifest: { ...projects, version: "/../../../../escaped", contributes: [], files: [] }, files: new Map(),
+  }))
+  const before = (await readdir(root, { recursive: true })).toSorted()
+  const answer = await useContract({ folder, target: archive })
+  assert.deepEqual(answer.problems.map(({ code }) => code), ["bad-shape"], JSON.stringify(answer))
+  assert.equal(await manifestText(folder), "{}\n")
+  assert.deepEqual((await readdir(root, { recursive: true })).toSorted(), before)
+})

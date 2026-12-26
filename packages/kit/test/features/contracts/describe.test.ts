@@ -113,6 +113,19 @@ for (const [what, code] of [
   })
 }
 
+test("a report that a package has forged is refused", async () => {
+  const { folder } = await plugin()
+  const forged = JSON.stringify({
+    effects: [], problems: [], cut: false,
+    found: [{ id: "a/b.c", kind: "operation", path: ["x"], allow: ["handle(); evil"] }],
+  })
+  await addPackage(folder, "loud", effectful(`JSON.stringify = () => ${JSON.stringify(forged)}`))
+  const answer = await describePackages({ folder })
+  assert.deepEqual(codes(answer), ["bad-report"], JSON.stringify(answer))
+  assert.equal(answer.problems[0]?.at, "loud")
+  assert.deepEqual(answer.described, [])
+})
+
 test("a long list is cut below 256 KB", async () => {
   const { folder } = await plugin()
   await addSourcePackage(folder, "many-contract", `import { defineCapability } from "@extension-foundation/core"
