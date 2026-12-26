@@ -251,8 +251,7 @@ Execution order of an operation:
    wrapper cannot move the call to an object that the user did not allow.
 4. `check`, in parallel, on the final input. One refusal or a broken check stops
    the operation. All reasons are shown together.
-5. The question to the user, if one is needed, with exactly the final input. No plugin
-   code runs between the answer and the operation.
+5. A missing permission for the final input ends the call here with `denied` and stores a question. Nothing waits for the answer; the person repeats the action.
 6. The operation or its replacement, once.
 7. `wrap` from inside out, may change the output within its schema.
 8. `observe` after success. Its failure affects nobody.
@@ -438,8 +437,7 @@ implements return a `Promise`.
 
 ### Who stores state
 
-The Host is the only writer of one record per installation: active version and digest,
-settings, grants, data version, and the head and receipts of the last switch.
+The Host is the only writer of one record per installation: active version and digest, data version, and the head and receipts of the last switch. Settings, grants, questions and stored events are records of their own.
 
 - Each running plugin is one Live Module Updates runtime. The Host implements its
   `UpdateAuthority` port (`read`, `publish`, `lookup`) over the same record, so a

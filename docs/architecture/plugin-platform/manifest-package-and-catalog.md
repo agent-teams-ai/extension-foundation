@@ -26,7 +26,7 @@ trusts the manifest, not the running code, and refuses code that does not match.
 | Part | Contents |
 | --- | --- |
 | `format` | Major version of the format, now 1. A Host refuses a version it does not know |
-| Identity | Plugin ID, publisher, version, title, icon, `core` version used to build |
+| Identity | Plugin ID, version, title, `core` version used to build; publisher and icon come with M7 |
 | `contributes` | Action, place, contribution ID, fields, file with code, needs of this contribution |
 | `needs` | One row for each needed ID with its contract fingerprint, and `optional` when every use is optional. Limits, objects and reasons stay in `uses` |
 | `opens` | Places, operations and events with JSON Schema, allowed actions and inner `uses` with `on` |
@@ -34,7 +34,7 @@ trusts the manifest, not the running code, and refuses code that does not match.
 | `settings` | Schema of user settings; for a secret, `sendTo` with addresses or `{ setting }` |
 | `state` | Records with schema, key, `for` with its object, lifetime and whether others may read them; names of migration steps |
 | `views` | For each contribution the views in order: form, built files, accepted range of React, whether it uses HTML, special components |
-| `environment` | Environment features found in the built code |
+| `environment` | Environment features found in the built code. Empty until E2, which means "not examined" |
 | `files` | Every file with its digest and purpose: logic, view, style, asset |
 
 Reading rules, so that the format can grow:
@@ -77,8 +77,7 @@ not maintain it.
 
 - `kit use acme/projects` adds that package. For a local plugin without a
   published package it writes the same files from the manifest.
-- Generated files record the contract fingerprint. `kit check` reports a
-  difference: it generates the files again in memory and compares the bytes.
+- Generated files record the contract fingerprint. From step 10 `kit check` reports a difference in files that `kit use` wrote for a local plugin (`contract-outdated`): it generates them again in memory and compares the bytes.
 - A plugin that opens nothing has no second package.
 
 ## Compatibility
@@ -146,8 +145,8 @@ The accepted authority and trust decisions (ADR-0003 to ADR-0005) remain.
 | M1, step 2 | Manifest schema, reading rules, allowed schema keywords | Packing | 350-600 |
 | M2, step 2 | Planner input from manifests, compatibility by schema, limits per plugin | New solver | 700-1,200 |
 | M3, step 3 | Package of parts, digest, local file and npm sources | Catalog service | 250-450 |
-| M4, step 3 | Generating the contract package and comparing it in `kit check` | Other languages | 100-150 |
-| M6, step 10 | Contract files for a local plugin, used by `kit use` | Other languages | 50-100 |
+| M4, step 3 | Generating the contract package, the same bytes for the same manifest | Other languages | 100-150 |
+| M6, step 10 | Contract files for a local plugin, used by `kit use`, and their comparison in `kit check` (`contract-outdated`) | Other languages | 50-100 |
 | M5, later | OSV check, scanner port, blocked digests | Own scanner | 200-400 |
 
 ## Checks

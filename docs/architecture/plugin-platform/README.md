@@ -99,7 +99,7 @@ the other plans; inside a stage the work is parallel.
 | --- | --- | --- | ---: |
 | Documents | 0 | Paper fit of the contract to three waiting applications; done | - |
 | Main | 1-5 | A chain of three plugins works in "Notes" without an interface and without permissions | 6,800-11,550 |
-| Second | 6, 7, 8a, 8b, 8c, 10, 11 | Permissions, updates, interface, tools for authors, first public `0.x` release | 5,800-9,900 |
+| Second | 6, 7, 8a, 8b, 8c, 10, 11 | Permissions, updates, interface, tools for authors, first public `0.x` release | 7,400-11,900 |
 | Later | 9 and the [deferred parts](#deferred-with-a-prepared-seam) | Added when their reason appears | 1,900-3,750 |
 
 Fixture applications, plugins and end-to-end checks are about 4,300-7,200 lines more, of which the
@@ -113,7 +113,7 @@ stage is implementation, about 4,100-6,900 lines, and 40 percent tests, about 2,
 | 3 | `kit create`, static `kit check`, packing, sources, contract package, two files of a view, shared styles | 2 | 1,300-2,200 |
 | 4 | Host skeleton: install, call, state, disable, remove, restart | Skeleton of 2, X1, X2 | 1,500-2,400 |
 | 5 | Six actions at run time and the relation graph | Skeleton of 2 | 1,100-1,900 |
-| 6 | Permissions, pending questions, simple history | Main stage | 2,200-3,700 |
+| 6 | Permissions, pending questions, simple history, settings, network | Main stage | 3,800-5,700 |
 | 7 | Data migration, updates, rollback | 6 | 750-1,250 |
 | 8a | `host/client`, `host/react`: questions, permissions, history, 7 places, built-in views | Main stage; its questions need 6 | 850-1,500 |
 | 8b | `host/dom`, 13 standard components at run time, installed views in React, Vue and without an implementation | Main stage, U1, U2 | 1,300-2,250 |

@@ -83,7 +83,7 @@ projectTabs.add("history", { title: "History", uses: readOnly, view })
 ```
 
 - If the application has no such capability or place, only that contribution is
-  off, with a reason. A plugin installs when at least one contribution works.
+  off, with a reason. A plugin installs when at least one contribution works. A need that touches an object without `on` where it is required, or an open-ended one without `only`, refuses the whole installation.
 - Its `ctx` contains only its own needs. State and settings of the plugin itself need no permission.
   A file that reads settings has them in its `uses`, `defineNeeds(settings)`, so that the types know
   them; the user is not asked. The plugin registers them once: `definePlugin({ settings })`.
@@ -610,10 +610,10 @@ application or to Management, never to the platform.
 | Card | Result | Out of scope | Lines |
 | --- | --- | --- | ---: |
 | P1, step 2 | `defineCapability`, `defineNeeds`, `defineSettings`, manifest part | Decisions | in C1 |
-| P2, step 6 | Grants, decision function, three kinds of subject, containers, removed and renamed objects, chain, groups, renames | Policy language | 750-1,250 |
-| P3, step 6 | Pending questions, answers, restart; simple history: port, two lines for an activity, two limits; stored events | Drawing, field names, values, undo | 900-1,450 |
+| P2, step 6; cards P2a-P2d | Grants, decision function, three kinds of subject, containers, removed and renamed objects, chain, groups, renames | Policy language | 750-1,250 |
+| P3, step 6; cards P2a, P3a, P3b | Pending questions, answers, restart; simple history: port, two lines for an activity, two limits; stored events | Drawing, field names, values, undo | 900-1,450 |
 | P5, later | Extended history: path, encrypted IDs, names port, filter for the viewer | Drawing | 200-500 |
-| P4, step 6 | Address, file and program limits, secret insertion, read-send pairs also through handlers, comparison of permissions | Signing with secrets | 550-1,000 |
+| P4, step 6; cards P4a-P4c | Address, file and program limits, secret insertion, read-send pairs also through handlers, comparison of permissions | Signing with secrets | 550-1,000 |
 
 A separate security review of `on`, groups, foreign handlers, read-send pairs, privacy of the
 history and the address and file limits

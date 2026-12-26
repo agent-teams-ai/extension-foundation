@@ -20,7 +20,7 @@ the application's source code.
 | Command | Result | Step |
 | --- | --- | --- |
 | `create` | Files of a plugin for chosen places, capabilities and view; `--universal` separates [logic and views](logic-and-views.md) | 3 |
-| `check` | Types, manifest, needs, contract difference; later also trial runs and the first-day proof | 3, later |
+| `check` | Types, manifest, needs; with `use` also the difference of a contract; later also trial runs and the first-day proof | 3, 10, later |
 | `describe` | Which places and capabilities this application has, with examples | 10 |
 | `discover` | Finds applications and plugins to extend | later |
 | `use` | Adds another plugin's contract | 10 |
@@ -67,7 +67,7 @@ and does not know about plugins.
 | --- | --- | --- | ---: |
 | K1, step 3 | `create`, `check` with the borders of logic, packing | Trial runs | 500-850 |
 | K2, step 10 | `describe`, `try` | Publishing | 200-350 |
-| K3, step 10 | `use` | Other languages | 150-250 |
+| K3, step 10 | `use`; `contract-outdated` in `check` | Other languages | 150-250 |
 | K4, later | `discover`, `preview`, `explain`, `update`, `showSpots` | Publishing | 400-800 |
 
 K1 with M3, M4 and U2, and K2-K3 with M6 form the step totals in the
