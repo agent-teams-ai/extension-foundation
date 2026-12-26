@@ -91,7 +91,8 @@
       "package": "packages/kit",
       "features": [
         "authoring",
-        "packing"
+        "packing",
+        "views"
       ]
     }
   ],

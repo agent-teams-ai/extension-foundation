@@ -1,6 +1,6 @@
 import { createContext, createElement, useContext, type ElementType, type FC, type ReactNode } from "react"
-import { components, type ComponentDescription } from "../ui/index.ts"
-import type { Props } from "../ui/index.ts"
+// Types only: the descriptions carry TypeBox schemas, which would otherwise be bundled into every view.
+import type { ComponentDescription, Kind, Props } from "../ui/index.ts"
 
 export type Resolve = (kind: string) => ElementType | undefined
 const Components = createContext<Resolve | undefined>(undefined)
@@ -16,27 +16,33 @@ function useDrawn(kind: string): ElementType {
   return drawn
 }
 
-export function component<P>(description: ComponentDescription<P>): FC<P> {
+function drawnAs<P>(kind: string): FC<P> {
   return function Standard(props: P) {
-    return createElement(useDrawn(description.kind), props as object)
+    return createElement(useDrawn(kind), props as object)
   }
 }
 
+export function component<P>(description: ComponentDescription<P>): FC<P> {
+  return drawnAs<P>(description.kind)
+}
+
+const standard = <P>(kind: Kind): FC<P> => drawnAs<P>(kind)
+
 export type Container<P> = P & { children?: ReactNode }
 
-export const Stack = component<Container<Props["stack"]>>(components.stack)
-export const Row = component<Container<Props["row"]>>(components.row)
-export const Text = component<Container<Props["text"]>>(components.text)
-export const Action = component<Props["action"]>(components.action)
-export const Field = component<Props["field"]>(components.field)
-export const List = component<Container<Props["list"]>>(components.list)
-export const Section = component<Container<Props["section"]>>(components.section)
-export const Card = component<Container<Props["card"]>>(components.card)
-export const Form = component<Container<Props["form"]>>(components.form)
-export const Tabs = component<Container<Props["tabs"]>>(components.tabs)
-export const Table = component<Props["table"]>(components.table)
-export const Image = component<Props["image"]>(components.image)
-export const Status = component<Props["status"]>(components.status)
+export const Stack = standard<Container<Props["stack"]>>("stack")
+export const Row = standard<Container<Props["row"]>>("row")
+export const Text = standard<Container<Props["text"]>>("text")
+export const Action = standard<Props["action"]>("action")
+export const Field = standard<Props["field"]>("field")
+export const List = standard<Container<Props["list"]>>("list")
+export const Section = standard<Container<Props["section"]>>("section")
+export const Card = standard<Container<Props["card"]>>("card")
+export const Form = standard<Container<Props["form"]>>("form")
+export const Tabs = standard<Container<Props["tabs"]>>("tabs")
+export const Table = standard<Props["table"]>("table")
+export const Image = standard<Props["image"]>("image")
+export const Status = standard<Props["status"]>("status")
 
 /** What a view needs of a place. Every place of the contract has this shape. */
 export interface PlacePoint<I> { readonly input?: I; link(input: I): unknown; readonly add: unknown }

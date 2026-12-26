@@ -9,4 +9,8 @@ The author kit of [ADR-0024](../../docs/decisions/0024-shared-plugin-host-and-si
 bytes. The exports carry the names the author gave them, which the manifest keeps as `exportName`.
 
 The command `extension-kit` creates a plugin (`create`), checks it (`check`) and packs it (`pack`). The library
-functions behind it are `createPlugin`, `checkPlugin` and `packPlugin`; views are not built yet.
+functions behind it are `createPlugin`, `checkPlugin` and `packPlugin`.
+
+`buildViews` writes the files of one view: `web.js` with its own React, `shared.js` for an application that has React,
+and one style file. Names of animations, fonts and `*.module.css` classes get a prefix of the plugin. A name that the
+author writes as a string in JSX (`style={{ animationName: "spin" }}`) is not renamed.

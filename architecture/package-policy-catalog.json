@@ -63,7 +63,8 @@
       "released": false,
       "features": [
         "authoring",
-        "packing"
+        "packing",
+        "views"
       ]
     }
   }
