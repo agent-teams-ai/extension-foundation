@@ -2613,6 +2613,7 @@ boundaries:
         - node:assert/strict
         - node:fs/promises
         - node:http
+        - node:os
         - node:path
         - node:test
         - node:url
