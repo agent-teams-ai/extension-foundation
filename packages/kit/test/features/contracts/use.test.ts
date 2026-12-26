@@ -3,14 +3,11 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import { join } from "node:path"
 import test, { after, before } from "node:test"
-import { fileURLToPath } from "node:url"
 import { checkPlugin, createPlugin, packPlugin } from "../../../src/features/authoring/index.ts"
 import { useContract } from "../../../src/features/contracts/index.ts"
 import { packArchive } from "../../../src/features/packing/index.ts"
-import { codes, plugin, temporary, writer } from "../authoring/support.ts"
-import { fixtureManifest, pnpm, run } from "./support.ts"
+import { codes, fixtureManifest, packedCore, plugin, run, temporary, writer } from "./support.ts"
 
-const core = fileURLToPath(new URL("../../../../core/", import.meta.url))
 const PACKAGE = "@acme/projects-contract"
 
 let latest = "1.2.0"
@@ -115,12 +112,8 @@ test("a plugin extends the plugin of a local archive after npm install", async (
 
   const folder = join(await temporary(), "consumer")
   assert.ok((await createPlugin({ folder, id: "bob/other" })).ok)
-  const tarballs = await temporary()
-  await pnpm(["pack", "--config.ignore-scripts=true", "--pack-destination", tarballs], core)
-  const [archive] = await readdir(tarballs)
-  assert.ok(archive !== undefined)
   const data = JSON.parse(await manifestText(folder)) as { devDependencies: Record<string, string> }
-  data.devDependencies["@extension-foundation/core"] = `file:${join(tarballs, archive)}`
+  data.devDependencies["@extension-foundation/core"] = await packedCore()
   await writeFile(join(folder, "package.json"), JSON.stringify(data, null, 2))
 
   const used = await useContract({ folder, target: packed.file })

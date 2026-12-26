@@ -5,16 +5,9 @@ import type { Manifest } from "@extension-foundation/core"
 import { checkPlugin } from "../../../src/features/authoring/index.ts"
 import { describePackages } from "../../../src/features/contracts/index.ts"
 import type { DescribeAnswer, Described } from "../../../src/features/contracts/index.ts"
-import { codes, plugin } from "../authoring/support.ts"
-import { addContract, addPackage, addSourcePackage, fixtureManifest, notesSource, ownModules, run } from "./support.ts"
+import { addContract, addPackage, addSourcePackage, codes, fixtureManifest, notesSource, plugin, run } from "./support.ts"
 
 const cli = fileURLToPath(new URL("../../../src/cli.ts", import.meta.url))
-
-const prepared = async () => {
-  const created = await plugin()
-  await ownModules(created.folder)
-  return created
-}
 
 /** The history plugin of the chain, with a state that others may read. */
 const readableHistory = async (): Promise<Manifest> => ({
@@ -65,7 +58,7 @@ const EXPECTED = [
 const STUB = "export async function run(): Promise<never> { throw new Error(\"not written\") }\n"
 
 test("describe lists what the contracts of a folder open, with examples that compile", async () => {
-  const { folder, write } = await prepared()
+  const { folder, write } = await plugin()
   await addContract(folder, await fixtureManifest("projects"))
   await addContract(folder, await readableHistory())
   await addSourcePackage(folder, "@notes/app-contract", await notesSource())
@@ -111,7 +104,7 @@ for (const [what, code] of [
   ["opens a connection", "void fetch(\"http://127.0.0.1:1/\")"],
 ] as const) {
   test(`a package that ${what} at import is refused`, async () => {
-    const { folder } = await prepared()
+    const { folder } = await plugin()
     await addPackage(folder, "loud", effectful(code))
     const answer = await describePackages({ folder })
     assert.deepEqual(codes(answer), ["effect-at-import"], JSON.stringify(answer))
@@ -121,7 +114,7 @@ for (const [what, code] of [
 }
 
 test("a long list is cut below 256 KB", async () => {
-  const { folder } = await prepared()
+  const { folder } = await plugin()
   await addSourcePackage(folder, "many-contract", `import { defineCapability } from "@extension-foundation/core"
 import { Type } from "typebox"
 const shape = { input: Type.Object({ id: Type.String() }), output: Type.String(), effect: "read" as const }
@@ -138,7 +131,7 @@ export const all: Record<string, unknown> = Object.fromEntries(Array.from({ leng
 })
 
 test("a package that is not installed is named with the command that installs it", async () => {
-  const { folder } = await prepared()
+  const { folder } = await plugin()
   const answer = await describePackages({ folder, packages: ["absent-contract"] })
   assert.deepEqual(codes(answer), ["package-missing"])
   assert.match(answer.problems[0]?.fix ?? "", /npm install --save-dev absent-contract/u)

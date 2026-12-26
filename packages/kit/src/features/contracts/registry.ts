@@ -11,7 +11,8 @@ const isFile = (path: string): Promise<boolean> => stat(path).then((found) => fo
 /** npm is run as a script of Node, which works where `npm` is a shell script or a `.cmd` file. */
 const npmScript = async (): Promise<string | undefined> => {
   const script = join("node_modules", "npm", "bin", "npm-cli.js")
-  const folders = [dirname(execPath), ...(env["PATH"] ?? env["Path"] ?? "").split(delimiter)]
+  const variables = new Map(Object.entries(env))
+  const folders = [dirname(execPath), ...(variables.get("PATH") ?? variables.get("Path") ?? "").split(delimiter)]
   for (const folder of folders) {
     for (const path of [join(folder, script), join(folder, "..", "lib", script)]) {
       if (await isFile(path)) return path

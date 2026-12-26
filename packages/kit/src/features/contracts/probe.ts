@@ -26,16 +26,14 @@ const maximumText = 200
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
 
-const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => {
-  if (typeof value !== "object" || value === null) return false
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
+const isRecord = (value: unknown): value is object =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
 
-const isSchema = (value: unknown): value is TSchema => isPlain(value)
+const isSchema = (value: unknown): value is TSchema => isRecord(value)
 
-const isComponent = (value: unknown): value is Component => isPlain(value) && !isDescribed(value)
-  && typeof value["kind"] === "string" && isPlain(value["props"]) && ("type" in value["props"] || "anyOf" in value["props"])
+const isComponent = (value: unknown): value is Component => isRecord(value) && !isDescribed(value)
+  && "kind" in value && typeof value.kind === "string" && "props" in value && isRecord(value.props)
+  && ("type" in value.props || "anyOf" in value.props)
 
 const isCapability = (value: unknown): value is Capability => isDescribed(value) && value.kind === "capability"
 const isDefinition = (value: unknown): value is Definition => isDescribed(value)
@@ -56,7 +54,7 @@ const collect = (exports: ProbeInput["exports"]): ReadonlyMap<unknown, Path> => 
   }
   for (const [name, value] of Object.entries(exports)) {
     if (isWanted(value)) add(value, [name])
-    else if (isPlain(value) && !isDescribed(value)) {
+    else if (isRecord(value) && !isDescribed(value)) {
       for (const [key, inner] of Object.entries(value)) if (isWanted(inner)) add(inner, [name, key])
     }
   }
@@ -78,11 +76,11 @@ const capabilityOf = (described: DescribedCapability, path: Path): Found => {
   }
 }
 
-const fieldsOf: Readonly<Record<string, readonly string[]>> =
-  { tab: ["title", "icon"], "menu-action": ["title"], spot: ["at"] }
+const fieldsOf: ReadonlyMap<string, readonly string[]> =
+  new Map([["tab", ["title", "icon"]], ["menu-action", ["title"]], ["spot", ["at"]]])
 
 const placed = ({ kind, input }: { readonly kind: string; readonly input: JsonSchema }) =>
-  ({ input, placeKind: kind, fields: fieldsOf[kind] ?? [] })
+  ({ input, placeKind: kind, fields: fieldsOf.get(kind) ?? [] })
 
 type Paths = (exportName: string | undefined) => Path
 

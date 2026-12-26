@@ -2604,7 +2604,6 @@ boundaries:
       boundaries:
         - package.extension.core
         - package.extension.kit.feature.authoring
-        - package.extension.kit.feature.authoring.test
         - package.extension.kit.feature.contracts
         - package.extension.kit.feature.packing
       packages:
@@ -2622,8 +2621,7 @@ boundaries:
     dependencyMode: development
     roots:
       - packages/kit/test/features/authoring
-    entrypoints:
-      - packages/kit/test/features/authoring/support.ts
+    entrypoints: []
     allow:
       boundaries:
         - package.extension.kit.feature.authoring

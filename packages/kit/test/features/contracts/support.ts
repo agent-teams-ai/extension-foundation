@@ -1,11 +1,15 @@
 import assert from "node:assert/strict"
-import { mkdir, readdir, readFile, realpath, rm, symlink, unlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, unlink, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { dirname, isAbsolute, join } from "node:path"
+import { after } from "node:test"
 import { fileURLToPath } from "node:url"
 import { createProcessExecutor } from "node-or-bun"
 import { createNodeProcessAdapter } from "node-or-bun/node"
 import { readManifest } from "@extension-foundation/core"
 import type { Manifest } from "@extension-foundation/core"
+import { createPlugin } from "../../../src/features/authoring/index.ts"
+import type { Answer } from "../../../src/features/authoring/index.ts"
 import { generateContract } from "../../../src/features/packing/index.ts"
 
 const repository = new URL("../../../../../", import.meta.url)
@@ -28,11 +32,46 @@ export const pnpm = async (args: readonly string[], cwd: string): Promise<void> 
   await run([executable, ...args], cwd)
 }
 
-/** The shared installation of the plugin is replaced by a folder of its own that links to each of its packages. */
-export const ownModules = async (folder: string): Promise<void> => {
+const roots: string[] = []
+after(() => Promise.all(roots.map((root) => rm(root, { recursive: true, force: true }))))
+
+export const temporary = async (): Promise<string> => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "kit-contracts-")))
+  roots.push(root)
+  return root
+}
+
+export const core = fileURLToPath(new URL("packages/core/", repository))
+
+export const packedCore = async (): Promise<string> => {
+  const tarballs = await temporary()
+  await pnpm(["pack", "--config.ignore-scripts=true", "--pack-destination", tarballs], core)
+  const [archive] = await readdir(tarballs)
+  assert.ok(archive !== undefined)
+  return `file:${join(tarballs, archive)}`
+}
+
+/** One installation of the packed core and the compiler, shared by the plugins of a test file. */
+const install = async (): Promise<string> => {
+  const root = await temporary()
+  await writeFile(join(root, "package.json"), JSON.stringify({
+    name: "author", private: true, type: "module",
+    dependencies: {
+      "@extension-foundation/core": await packedCore(), typebox: "1.4.12", typescript: "7.0.2",
+      react: "19.3.1", "react-dom": "19.3.1", "@types/react": "19.3.4",
+    },
+  }))
+  await pnpm(["install", "--prefer-offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], root)
+  return join(root, "node_modules")
+}
+
+let installed: Promise<string> | undefined
+
+/** `node_modules` of its own that links to each package of the shared installation: a test may add to it. */
+const link = async (folder: string): Promise<void> => {
+  installed ??= install()
+  const shared = await installed
   const modules = join(folder, "node_modules")
-  const shared = await realpath(modules)
-  await unlink(modules).catch(() => rm(modules, { recursive: true }))
   await mkdir(modules)
   for (const name of await readdir(shared)) {
     if (name.startsWith(".")) continue
@@ -42,6 +81,28 @@ export const ownModules = async (folder: string): Promise<void> => {
     for (const entry of entries) await symlink(await realpath(join(shared, entry)), join(modules, entry), "junction")
   }
 }
+
+export interface Plugin { readonly folder: string; readonly write: (path: string, text: string) => Promise<void> }
+
+export const writer = (folder: string): Plugin => ({
+  folder,
+  write: async (path, text) => {
+    await mkdir(dirname(join(folder, path)), { recursive: true })
+    await writeFile(join(folder, path), text)
+  },
+})
+
+/** A created plugin with the packages it needs. */
+export const plugin = async (): Promise<Plugin> => {
+  const folder = join(await temporary(), "plugin")
+  const created = await createPlugin({ folder, id: "acme/sample" })
+  assert.ok(created.ok, JSON.stringify(created))
+  await link(folder)
+  return writer(folder)
+}
+
+export const codes = (answer: Answer): readonly string[] =>
+  [...new Set([...answer.problems, ...answer.warnings].map(({ code }) => code))]
 
 interface Declared { devDependencies?: Record<string, string>; dependencies?: Record<string, string> }
 

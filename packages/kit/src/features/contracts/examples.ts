@@ -16,6 +16,8 @@ const reference = ([root = "", ...rest]: readonly string[], from: string): { rea
 const isRecord = (value: Json | undefined): value is { readonly [name: string]: Json } =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
+const fieldsIn = (value: Json | undefined): ReadonlyMap<string, Json> => new Map(isRecord(value) ? Object.entries(value) : [])
+
 const strings = (value: Json | undefined): readonly string[] =>
   Array.isArray(value) ? value.filter((entry) => typeof entry === "string") : []
 
@@ -23,28 +25,31 @@ const strings = (value: Json | undefined): readonly string[] =>
 const on = (fields: readonly string[]): string => fields.length === 0 ? ""
   : `.on({ ${fields.map((field) => `${key(field)}: ${JSON.stringify(field)}`).join(", ")} })`
 
-const plainValues: Readonly<Record<string, Json>> = { string: "", number: 0, integer: 0, boolean: false, array: [] }
+const plainValues: ReadonlyMap<string, Json> =
+  new Map<string, Json>([["string", ""], ["number", 0], ["integer", 0], ["boolean", false], ["array", []]])
 
 /** A small value of the schema, to show where the limit goes. The author writes their own. */
 const smallest = (schema: Json | undefined): Json => {
-  if (!isRecord(schema)) return null
-  if (schema["const"] !== undefined) return schema["const"]
-  const { type, properties, anyOf } = schema
-  const listed = schema["enum"]
-  if (Array.isArray(listed)) return listed[0] ?? null
-  if (Array.isArray(anyOf)) return smallest(anyOf[0])
-  if (type !== "object") return typeof type === "string" ? plainValues[type] ?? null : null
-  const fields = isRecord(properties) ? properties : {}
-  return Object.fromEntries(strings(schema["required"]).map((name) => [name, smallest(fields[name])]))
+  const words = fieldsIn(schema)
+  const fixed = words.get("const")
+  if (fixed !== undefined) return fixed
+  const listed = words.get("enum")
+  if (Array.isArray(listed)) return listed.at(0) ?? null
+  const branches = words.get("anyOf")
+  if (Array.isArray(branches)) return smallest(branches.at(0))
+  const type = words.get("type")
+  if (type !== "object") return typeof type === "string" ? plainValues.get(type) ?? null : null
+  const fields = fieldsIn(words.get("properties"))
+  return Object.fromEntries(strings(words.get("required")).map((name) => [name, smallest(fields.get(name))]))
 }
 
-const limit = (only: Json | undefined): string => !isRecord(only) || only["required"] !== true ? ""
-  : `.with({ only: ${JSON.stringify(smallest(only["schema"]))} })`
+const limit = (only: Json | undefined): string => fieldsIn(only).get("required") !== true ? ""
+  : `.with({ only: ${JSON.stringify(smallest(fieldsIn(only).get("schema")))} })`
 
 const needs = (what: string): readonly string[] => [`export const needs = defineNeeds(${what})`]
 
 const fieldValue = (field: string, ways: readonly string[]): string =>
-  `${field}: ${JSON.stringify(field === "at" ? ways[0] ?? "before" : "My title")}`
+  `${field}: ${JSON.stringify(field === "at" ? ways.at(0) ?? "before" : "My title")}`
 
 const view = "view: () => import(\"./view.tsx\")"
 const run = (name: string): string => `run: () => import("./${name}.ts")`
@@ -65,29 +70,31 @@ const item: Lines = ({ allow = [], placeKind }, ref) => {
   return lines.length > 0 ? lines : [`export const open = (input: Parameters<typeof ${ref}.link>[0]) => ${ref}.link(input)`]
 }
 
-const linesOf: Readonly<Record<Found["kind"], Lines>> = {
-  place,
-  item,
-  operation: ({ allow = [], object }, ref) => [
+const capability: Lines = ({ object, only }, ref) =>
+  needs(`${ref}${limit(only)}${on(strings(fieldsIn(object).get("id")))}`)
+
+const linesOf: ReadonlyMap<Found["kind"], Lines> = new Map<Found["kind"], Lines>([
+  ["place", place],
+  ["item", item],
+  ["operation", ({ allow = [], object }, ref) => [
     ...needs(`${ref}${on(strings(object))}`),
     ...allow.map((action) => `${ref}.${action}("my-${action}", { ${run(action)} })`),
-  ],
-  event: (_entry, ref) => [`${ref}.observe("my-observer", { ${run("observe")} })`],
-  state: (_entry, ref) => needs(ref),
-  capability: ({ object, only }, ref) => needs(`${ref}${limit(only)}${on(strings(isRecord(object) ? object["id"] : undefined))}`),
-  component: (_entry, ref) => [`export const Drawn = component(${ref})`],
-}
+  ]],
+  ["event", (_entry, ref) => [`${ref}.observe("my-observer", { ${run("observe")} })`]],
+  ["state", (_entry, ref) => needs(ref)],
+  ["capability", capability],
+  ["component", (_entry, ref) => [`export const Drawn = component(${ref})`]],
+])
 
-const coreImports: Partial<Record<Found["kind"], string>> = {
-  operation: "import { defineNeeds } from \"@extension-foundation/core\"",
-  state: "import { defineNeeds } from \"@extension-foundation/core\"",
-  capability: "import { defineNeeds } from \"@extension-foundation/core\"",
-  component: "import { component } from \"@extension-foundation/core/ui/react\"",
-}
+const defineNeedsImport = "import { defineNeeds } from \"@extension-foundation/core\""
+const coreImports: ReadonlyMap<Found["kind"], string> = new Map<Found["kind"], string>([
+  ["operation", defineNeedsImport], ["state", defineNeedsImport], ["capability", defineNeedsImport],
+  ["component", "import { component } from \"@extension-foundation/core/ui/react\""],
+])
 
 /** Code that compiles when the names that the author chooses are put in. */
 export function exampleOf(entry: Found, from: string): string {
   const { ref, line } = reference(entry.path, from)
-  const core = coreImports[entry.kind]
-  return [...(core === undefined ? [] : [core]), line, ...linesOf[entry.kind](entry, ref)].join("\n")
+  const core = coreImports.get(entry.kind)
+  return [...(core === undefined ? [] : [core]), line, ...linesOf.get(entry.kind)?.(entry, ref) ?? []].join("\n")
 }
