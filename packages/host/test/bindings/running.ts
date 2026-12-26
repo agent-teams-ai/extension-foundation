@@ -6,5 +6,5 @@ export const runningBindings = [
   },
   { module: "extension-foundation/host/running/default", slot: "diagnostics", provider: "extension-foundation/host/diagnostics/default" },
   { module: "extension-foundation/host/running/default", slot: "history", provider: "extension-foundation/host/history/memory" },
-  { module: "extension-foundation/host/running/default", slot: "rights", provider: "extension-foundation/host/rights/stand-in" },
+  { module: "extension-foundation/host/running/default", slot: "rights", provider: "extension-foundation/host/rights/memory" },
 ]

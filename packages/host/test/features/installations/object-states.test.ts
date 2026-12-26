@@ -175,3 +175,48 @@ test("data kept for a removed plugin does not survive the removal or rename of i
     }),
   )
 })
+
+test("a record of a state that stopped naming this object goes with the object", async () => {
+  const storage = createMemoryStorage()
+  const shared = { ...manifest, state: [{ id: "acme/notes/tally", value: { type: "integer" as const }, initial: 0, keep: "always" as const, for: "everyone" as const, allow: [] }] }
+  await withFeature(storage, ({ installations, states }) =>
+    Effect.gen(function* () {
+      const created = yield* installations.create(installation("acme/notes"), manifest)
+      yield* set(states, ref("tally", "p1"), 7)
+      yield* installations.remove(created.key, created.revision)
+      const changed = yield* installations.create({ ...installation("acme/notes"), digest: "sha256:changed" }, shared)
+      yield* states.moveObject("team", thing("p1"), undefined)
+      yield* installations.remove(changed.key, changed.revision)
+      yield* installations.create(installation("acme/notes"), manifest)
+      assert.equal(yield* valueOf(states, ref("tally", "p1")), 0)
+    }),
+  )
+})
+
+test("a plugin with a broken manifest does not stop the move of the others, and the failure is told", async () => {
+  const inner = createMemoryStorage()
+  await withPlugins(inner, (states) =>
+    Effect.gen(function* () {
+      yield* set(states, ref("tally", "p1"), 7)
+      yield* set(states, other("bob/notes", "team", "p1"), 8)
+    }),
+  )
+  const storage: PluginStorage = {
+    ...inner,
+    read: async (kind, key) => {
+      const found = await inner.read(kind, key)
+      return kind === "manifest" && key.includes("acme") && found !== undefined ? { ...found, value: {} } : found
+    },
+  }
+  await withFeature(storage, ({ states }) =>
+    Effect.gen(function* () {
+      assert.ok((yield* Effect.flip(states.moveObject("team", thing("p1"), undefined))) instanceof StorageFailed)
+    }),
+  )
+  await withFeature(inner, ({ states }) =>
+    Effect.gen(function* () {
+      assert.equal(yield* valueOf(states, ref("tally", "p1")), 7)
+      assert.equal(yield* valueOf(states, other("bob/notes", "team", "p1")), 0)
+    }),
+  )
+})

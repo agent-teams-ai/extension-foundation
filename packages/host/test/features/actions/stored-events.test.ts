@@ -402,3 +402,41 @@ test("an emit of an event that is stored and not loaded takes it into work", asy
   assert.equal(count(state, "x/a/on0"), 2)
   assert.deepEqual(events(state), [])
 })
+
+test("a delivery that access could not decide counts a try and is not dropped", async () => {
+  const state = eventsWorld(event)
+  state.handlers.set("x/a/on0", () => Effect.void)
+  state.decide = () => "undecided"
+  await withActions(state, (actions) =>
+    Effect.gen(function* () {
+      yield* listen(actions, "a")
+      yield* publish(actions, "1")
+      yield* settle(state)
+      assert.equal(count(state, "x/a/on0"), 0)
+      assert.equal(waitingOf(state)["x/a/on0"]?.tries, 1)
+      state.decide = () => "allowed"
+      yield* after(state, 1_000)
+    }),
+  )
+  assert.equal(count(state, "x/a/on0"), 1)
+  assert.deepEqual(events(state), [])
+})
+
+test("a failed load of stored events is tried again by itself", async () => {
+  const state = eventsWorld(event)
+  state.handlers.set("x/a/on0", () => Effect.never)
+  await loading(state, (actions) => Effect.andThen(listen(actions, "a"), publish(actions, "1")))
+  state.handlers.set("x/a/on0", () => Effect.void)
+  state.store.blind = true
+  await loading(state, (actions) =>
+    Effect.gen(function* () {
+      yield* listen(actions, "a")
+      assert.equal(count(state, "x/a/on0"), 1)
+      state.store.blind = false
+      // No refresh and no emit: the load repeats by itself.
+      yield* after(state, 1_000)
+    }),
+  )
+  assert.equal(count(state, "x/a/on0"), 2)
+  assert.deepEqual(events(state), [])
+})

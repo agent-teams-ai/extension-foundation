@@ -1,7 +1,9 @@
 import type { Json, Manifest, ManifestContribution, ManifestState } from "@extension-foundation/core"
-import { HostError, openHost } from "../../src/index.ts"
-import type { Area, Capabilities, Host, PackageSource, PluginFiles, PluginStorage, Subject } from "../../src/index.ts"
-import { createMemoryStorage } from "../../src/testing.ts"
+import { HostError, oneOwner, openHost } from "../../src/index.ts"
+import type {
+  Area, Capabilities, Host, PackageSource, PluginFiles, PluginHistory, PluginStorage, SecretStore, Subject,
+} from "../../src/index.ts"
+import { createMemoryHistory, createMemorySecrets, createMemoryStorage } from "../../src/testing.ts"
 import { encode, packageBytes } from "../features/packages/support.ts"
 
 export const ann: Subject = { kind: "person", id: "ann" }
@@ -76,6 +78,8 @@ export const capabilities: Capabilities = { list: () => [], run: async () => nul
 export interface Data {
   readonly storage: PluginStorage
   readonly files: PluginFiles
+  readonly history: PluginHistory
+  readonly secrets: SecretStore
   /** What the source `mem:<plugin>` answers. */
   readonly archives: Map<string, Uint8Array>
 }
@@ -83,6 +87,8 @@ export interface Data {
 export const data = (): Data => ({
   storage: createMemoryStorage(),
   files: memoryFiles(),
+  history: createMemoryHistory(),
+  secrets: createMemorySecrets(),
   archives: new Map(plugins.map((plugin) => [plugin, archiveOf(plugin)])),
 })
 
@@ -98,7 +104,8 @@ export const open = (given: Data): Promise<Host> => {
     },
   }
   return openHost({
-    storage: given.storage, files: given.files, capabilities, sources: [source], access: { mode: "test-allow-all" },
+    storage: given.storage, files: given.files, capabilities, sources: [source], rights: oneOwner(ann.id),
+    history: given.history, secrets: given.secrets,
   })
 }
 

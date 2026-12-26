@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { openHost } from "../../src/index.ts"
+import { HostError, oneOwner, openHost } from "../../src/index.ts"
 import type { Area, HostOptions } from "../../src/index.ts"
 import {
   ann, archiveOf, capabilities, code, data, install, installAll, note, open, place, plugins, revisionOf, write,
@@ -9,12 +9,20 @@ import type { Data } from "./host-support.ts"
 
 const tabs = (area: Area) => area.items(place).map((entry) => entry.plugin)
 
-test("openHost without access is refused", async () => {
+test("openHost without one of the ports of the application is refused and names it", async () => {
   const given = data()
-  const options = { storage: given.storage, files: given.files, capabilities }
-  // What JavaScript can do although the types forbid it.
-  for (const access of [undefined, { mode: "open" }]) {
-    assert.equal(await code(openHost({ ...options, access } as unknown as HostOptions)), "access-required")
+  const options = {
+    storage: given.storage, files: given.files, capabilities,
+    rights: oneOwner(ann.id), history: given.history, secrets: given.secrets,
+  }
+  for (const port of ["rights", "history", "secrets"] as const) {
+    // What JavaScript can do although the types forbid it.
+    const without = { ...options, [port]: undefined } as unknown as HostOptions
+    await assert.rejects(openHost(without), (error: unknown) => {
+      assert.ok(error instanceof HostError)
+      assert.deepEqual([error.code, error.detail], ["port-required", { port }])
+      return true
+    })
   }
 })
 

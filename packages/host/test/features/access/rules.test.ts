@@ -1,3 +1,4 @@
+import { StorageFailed } from "../../../src/features/installations/contracts/errors.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Json } from "@extension-foundation/core"
@@ -444,4 +445,14 @@ test("a consent to take part is no consent to call, and the other way round", as
   assert.deepEqual((await run([part("yes")])).answers, ["after-grant", true])
   assert.deepEqual((await run([call("yes"), part("no")])).answers, [true, "never"])
   assert.deepEqual((await run([part("yes"), call("no")])).answers, ["never", true])
+})
+
+// Actions tell a port that did not answer from a "no" by this reason.
+test("grants that cannot be read refuse with the reason `storage`", async () => {
+  const broken = { of: () => Effect.fail(new StorageFailed({ cause: "down" })) }
+  const found = await withAccess(neighbours({ broken }), (access) => Effect.gen(function* () {
+    yield* access.refresh("team", mine)
+    return yield* access.decide(request(foreign, { caller: "acme/notes/spy", takesPart: true }))
+  }))
+  assert.deepEqual(found, { allowed: false, retry: "never", reason: "storage" })
 })
