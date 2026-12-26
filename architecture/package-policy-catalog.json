@@ -61,7 +61,8 @@
         "questions",
         "history",
         "settings",
-        "packages"
+        "packages",
+        "commands"
       ]
     },
     "extension.kit": {

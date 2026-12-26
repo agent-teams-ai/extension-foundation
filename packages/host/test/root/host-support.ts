@@ -1,0 +1,124 @@
+import type { Json, Manifest, ManifestContribution, ManifestState } from "@extension-foundation/core"
+import { HostError, openHost } from "../../src/index.ts"
+import type { Area, Capabilities, Host, PackageSource, PluginFiles, PluginStorage, Subject } from "../../src/index.ts"
+import { createMemoryStorage } from "../../src/testing.ts"
+import { encode, packageBytes } from "../features/packages/support.ts"
+
+export const ann: Subject = { kind: "person", id: "ann" }
+export const place = "acme/a/tabs"
+export const plugins = ["acme/a", "bob/b", "carol/c"] as const
+export const write = "acme/a/write"
+export const note = "acme/a/note"
+
+const item = (plugin: string): ManifestContribution => ({
+  id: `${plugin}/tab`, action: "add", target: place, fields: {}, uses: [],
+})
+const handle: ManifestContribution = {
+  id: "acme/a/main", action: "handle", target: write, fields: {}, uses: [], file: "logic/write.js",
+}
+const state: ManifestState = { id: note, value: { type: "string" }, initial: "empty", keep: "always", for: "everyone", allow: [] }
+const requires = (plugin: string) => ({ plugin, range: "^1.0.0", contributions: [], optional: false })
+
+const shapes: Readonly<Record<string, Partial<Manifest>>> = {
+  "acme/a": {
+    contributes: [item("acme/a"), handle],
+    state: [state],
+    opens: {
+      places: [], items: [], events: [],
+      operations: [{ id: write, exportName: "write", input: {}, output: {}, allow: [], uses: [] }],
+    },
+  },
+  "bob/b": { contributes: [item("bob/b")], requires: [requires("acme/a")] },
+  "carol/c": { contributes: [item("carol/c")], requires: [requires("bob/b")] },
+}
+
+/** The bytes of one test plugin; `extra` changes the manifest. */
+export const archiveOf = (plugin: string, extra: Partial<Manifest> = {}): Uint8Array => {
+  const files = { "logic/write.js": encode("export const run = () => null\n") }
+  return packageBytes({ files, manifest: { id: plugin, title: plugin, ...shapes[plugin], ...extra } })
+}
+
+export interface Ctx {
+  readonly state: (state: { readonly id: string }) => {
+    readonly read: () => Promise<Json>
+    readonly set: (value: Json) => Promise<void>
+  }
+}
+
+// The one built file of the test plugins: writes the input when there is one, answers what is stored.
+const run = async (input: { readonly text?: string }, ctx: Ctx) => {
+  if (input.text !== undefined) {
+    await ctx.state({ id: note }).set(input.text)
+  }
+  return ctx.state({ id: note }).read()
+}
+
+export const memoryFiles = (): PluginFiles => {
+  const kept = new Set<string>()
+  return {
+    put: async (digest) => {
+      kept.add(digest)
+    },
+    load: async (digest) => {
+      if (!kept.has(digest)) {
+        throw new Error("no such package")
+      }
+      return { run }
+    },
+    remove: async (digest) => {
+      kept.delete(digest)
+    },
+  }
+}
+
+export const capabilities: Capabilities = { list: () => [], run: async () => null }
+
+export interface Data {
+  readonly storage: PluginStorage
+  readonly files: PluginFiles
+  /** What the source `mem:<plugin>` answers. */
+  readonly archives: Map<string, Uint8Array>
+}
+
+export const data = (): Data => ({
+  storage: createMemoryStorage(),
+  files: memoryFiles(),
+  archives: new Map(plugins.map((plugin) => [plugin, archiveOf(plugin)])),
+})
+
+export const open = (given: Data): Promise<Host> => {
+  const source: PackageSource = {
+    name: "mem",
+    read: async (reference) => {
+      const bytes = given.archives.get(reference.slice("mem:".length))
+      if (bytes === undefined) {
+        throw new Error("no such archive")
+      }
+      return bytes
+    },
+  }
+  return openHost({
+    storage: given.storage, files: given.files, capabilities, sources: [source], access: { mode: "test-allow-all" },
+  })
+}
+
+export const install = async (area: Area, plugin: string) =>
+  area.install(await area.preview(`mem:${plugin}`), ann)
+
+export const installAll = async (area: Area): Promise<void> => {
+  for (const plugin of plugins) {
+    await install(area, plugin)
+  }
+}
+
+export const revisionOf = async (area: Area, plugin: string): Promise<number> =>
+  (await area.list()).find((view) => view.plugin === plugin)?.revision ?? 0
+
+export const code = async (work: Promise<unknown>): Promise<string> => {
+  try {
+    await work
+    return "done"
+  } catch (error) {
+    return error instanceof HostError ? error.code : String(error)
+  }
+}

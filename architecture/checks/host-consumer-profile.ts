@@ -16,7 +16,6 @@ const HOST_SOURCE = "packages/host/src";
 const ROOTS = [`${HOST_SOURCE}/composition/host.root.ts`, `${HOST_SOURCE}/composition/plugin-instance.root.ts`];
 const PENDING = [
   { rule: "module and root tests with smoke and isolate", until: "release of @get-modular/effect/testing" },
-  { rule: "checkWiring", until: "composition root" },
 ];
 const COMMAND = "node architecture/checks/host-consumer-profile.ts && node --test tests/host-consumer-profile.test.ts";
 
