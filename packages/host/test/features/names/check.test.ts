@@ -80,3 +80,48 @@ test("replacing or handling an operation of another plugin asks for the object; 
   }
   assert.deepEqual(by("observe", { id: issues.id }), [])
 })
+
+test("what answers a read-only operation, of this plugin or an active one, stays at read", async () => {
+  const names = await namesOf([issues, read])
+  const send = { id: issues.id, on: "every" as const }
+  const look = operation("c/d/look", { readOnly: true })
+  const check = (parts: Parameters<typeof manifest>[1], active: readonly Manifest[] = [manifest("c/d", { opens: { operations: [look] } })]) =>
+    found(names.check(manifest("a/b", parts), active))
+  for (const action of ["handle", "replace"] as const) {
+    const answering = (use: NeedUse) => ({ contributes: [contribution("a/b/main", look.id, [use], action)] })
+    assert.deepEqual(check(answering({ ...send, optional: true })), [["read-only", "a/b/main", issues.id]])
+    assert.deepEqual(check(answering({ id: "host/notify" })), [["read-only", "a/b/main", "host/notify"]])
+    assert.deepEqual(check(answering({ id: read.id })), [])
+  }
+  // The handler of an operation with its own `uses` gets those, not the ones it writes itself.
+  const fixed = manifest("c/d", { opens: { operations: [operation("c/d/look", { readOnly: true, uses: [{ id: read.id }] })] } })
+  assert.deepEqual(check({ contributes: [contribution("a/b/main", look.id, [send], "handle")] }, [fixed]), [])
+  // A `replace` with a view stands for an item.
+  const view = { web: "w.js", styles: "shared" as const, html: false }
+  assert.deepEqual(check({ contributes: [{ ...contribution("a/b/main", look.id, [send], "replace"), views: [view] }] }), [])
+  // An inner read-only operation counts with what its known handler needs.
+  const sending = manifest("c/d", {
+    opens: { operations: [look] }, contributes: [contribution("c/d/main", look.id, [send], "handle")],
+  })
+  const outer = { opens: { operations: [operation("a/b/outer", { readOnly: true, uses: [{ id: look.id }] })] } }
+  assert.deepEqual(check(outer, [sending]), [["read-only", "a/b/outer", look.id]])
+  assert.deepEqual(check(outer), [])
+})
+
+test("a read-only operation raises nothing, and an unlisted notification is not harmless", async () => {
+  const names = await namesOf([])
+  const check = (extra: Parameters<typeof operation>[1]) =>
+    found(names.check(manifest("a/b", { opens: { operations: [operation("a/b/look", { readOnly: true, ...extra })] } }), []))
+  assert.deepEqual(check({ raise: { effect: "change" } }), [["read-only", "a/b/look", "a/b/look"]])
+  assert.deepEqual(check({ raise: { importance: "important" } }), [])
+  assert.deepEqual(check({ uses: [{ id: "host/notify" }] }), [["read-only", "a/b/look", "host/notify"]])
+  assert.deepEqual(check({ uses: [{ id: "app/unknown.send" }] }), [])
+})
+
+test("a replace of an operation nobody offers yet asks for the object; one with a view does not", async () => {
+  const names = await namesOf([issues])
+  const replacing = { ...contribution("a/b/main", "c/d/save", [{ id: issues.id }], "replace") }
+  const of = (entry: typeof replacing) => found(names.check(manifest("a/b", { contributes: [entry] }), []))
+  assert.deepEqual(of(replacing), [["need-without-object", "a/b/main", issues.id]])
+  assert.deepEqual(of({ ...replacing, views: [{ web: "w.js", styles: "shared", html: false }] }), [])
+})

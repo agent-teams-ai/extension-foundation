@@ -1,3 +1,4 @@
+import { describeCapability, notify } from "@extension-foundation/core"
 import type {
   DescribedCapability, Json, JsonSchema, Manifest, ManifestContribution, ManifestOperation, ManifestSetting, NeedUse,
 } from "@extension-foundation/core"
@@ -30,6 +31,8 @@ interface Written {
 
 interface Known {
   readonly targets: ReadonlyMap<string, Target>
+  /** Of every known manifest: they may answer an operation. */
+  readonly contributions: readonly ManifestContribution[]
   readonly settings: ReadonlyMap<string, ManifestSetting>
 }
 
@@ -49,11 +52,15 @@ const targetsOf = (capabilities: readonly DescribedCapability[], manifests: read
   ])
 }
 
+/** A `replace` with views stands for an item, one without for an operation, whether the target is known or not. */
+const replacesOperation = ({ action, views = [] }: ManifestContribution): boolean => action === "replace" && views.length === 0
+
 const writtenBy = (contribution: ManifestContribution, targets: Known["targets"]): readonly Written[] => {
   const { id, action, target, uses } = contribution
   const offered = targets.get(target)
-  const answers = action === "handle" || (action === "replace" && offered?.operation !== undefined)
-  const none = action === "add" || action === "change" || (offered !== undefined && offered.operation === undefined)
+  const answers = action === "handle" || replacesOperation(contribution)
+  const none = action === "add" || action === "change" || (action === "replace" && !replacesOperation(contribution))
+    || (offered !== undefined && offered.operation === undefined)
   const input = offered?.operation?.input
   const outer = none ? { outer: null } : input === undefined ? {} : { outer: input }
   return uses.map((use) => ({ at: id, use, answers, ...outer }))
@@ -135,25 +142,50 @@ const codesOf = (need: Written, { targets, settings }: Known): readonly Problem[
   ]
 }
 
-/** An operation without `readOnly` starts at `change`; one with it has what it raises and needs. */
-const aboveRead = (id: string, targets: Known["targets"], visited: Set<string>): boolean => {
-  const target = targets.get(id)
-  if (target?.capability !== undefined) {
-    return target.capability.effect !== "read"
+// An application need not list what the platform itself offers; only the effect is read here.
+const platform = new Map([describeCapability(notify, () => "")].map((capability) => [capability.id, capability]))
+
+/** Whether this contribution is code that runs for the operation: its `uses` are what the code really gets. */
+const answersFor = (contribution: ManifestContribution, { id, uses }: ManifestOperation): boolean =>
+  contribution.target === id
+  && (replacesOperation(contribution) || (contribution.action === "handle" && uses.length === 0))
+
+/** An operation without `readOnly` starts at `change`; one with it has what it raises and what runs for it needs. */
+const aboveRead = (id: string, known: Known, visited: Set<string>): boolean => {
+  const target = known.targets.get(id)
+  const capability = target === undefined ? platform.get(id) : target.capability
+  if (capability !== undefined) {
+    return capability.effect !== "read"
   }
   const operation = target?.operation
   if (operation === undefined || visited.has(id)) {
     return false
   }
   visited.add(id)
+  const answerers = known.contributions.filter((contribution) => answersFor(contribution, operation))
   return operation.readOnly !== true || operation.raise?.effect !== undefined
-    || operation.uses.some((use) => aboveRead(use.id, targets, visited))
+    || [operation, ...answerers].some(({ uses }) => uses.some((use) => aboveRead(use.id, known, visited)))
 }
 
-const writes = (manifest: Manifest, targets: Known["targets"]): readonly Problem[] =>
-  manifest.opens.operations.filter((operation) => operation.readOnly === true).flatMap(({ id, uses }) => uses
-    .filter((use) => aboveRead(use.id, targets, new Set([id])))
-    .map((use) => ({ code: "read-only" as const, at: id, need: use.id })))
+/** What the manifest writes for a read-only operation, its own or another one's, stays at `read`. */
+const writes = (manifest: Manifest, known: Known): readonly Problem[] => {
+  const tooMuch = (at: string, operation: string, uses: readonly NeedUse[]): readonly Problem[] => uses
+    .filter((use) => aboveRead(use.id, known, new Set([operation])))
+    .map((use) => ({ code: "read-only" as const, at, need: use.id }))
+  const own = manifest.opens.operations.filter((operation) => operation.readOnly === true)
+  return [
+    ...own.flatMap(({ id, uses, raise }) => [
+      ...(raise?.effect === undefined ? [] : [{ code: "read-only" as const, at: id, need: id }]),
+      ...tooMuch(id, id, uses),
+    ]),
+    ...manifest.contributes.flatMap((contribution) => {
+      const operation = known.targets.get(contribution.target)?.operation
+      return operation?.readOnly === true && answersFor(contribution, operation)
+        ? tooMuch(contribution.id, operation.id, contribution.uses)
+        : []
+    }),
+  ]
+}
 
 /** For a manifest and the other active ones, all with current names. */
 export function needProblems(
@@ -162,6 +194,7 @@ export function needProblems(
   const manifests = onePerPlugin([...active, manifest])
   const known: Known = {
     targets: targetsOf(capabilities, manifests),
+    contributions: manifests.flatMap((entry) => entry.contributes),
     settings: new Map(manifest.settings.map((setting) => [setting.name, setting])),
   }
   const claimed = renamesOf(capabilities, manifests).taken.filter((claim) => claim.plugin === manifest.id)
@@ -169,7 +202,7 @@ export function needProblems(
     ...claimed.map(({ id, old }) => ({ code: "name-taken" as const, at: id, need: old })),
     ...written(manifest, known.targets).flatMap((need) =>
       codesOf(need, known).map((code) => ({ code, at: need.at, need: need.use.id }))),
-    ...writes(manifest, known.targets),
+    ...writes(manifest, known),
   ]
   return [...new Map(problems.map((problem) => [`${problem.code} ${problem.at} ${problem.need}`, problem])).values()]
 }

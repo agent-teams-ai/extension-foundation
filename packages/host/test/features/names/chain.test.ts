@@ -31,6 +31,15 @@ const capabilities = [
   }), sha256),
 ]
 
+test("the copied capabilities have the contracts that the chain manifests need", () => {
+  const needed = ["projects", "history", "rules"].flatMap((name) => chain(name).needs)
+  for (const { id, contract } of capabilities) {
+    const same = needed.filter((need) => need.id === id)
+    assert.ok(same.length > 0, id)
+    for (const need of same) assert.equal(need.contract, contract, id)
+  }
+})
+
 test("the chain has no problem", async () => {
   const names = await namesOf(capabilities)
   const manifests = names.current(["projects", "history", "rules"].map(chain)).manifests
