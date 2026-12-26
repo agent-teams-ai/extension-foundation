@@ -1,7 +1,7 @@
 import { Value } from "typebox/value"
 import { isRecord, manifestLimits, notCanonical, pointer, problem, schemaProblems, sizeProblems, namedLists, tooDeep } from "./limits.ts"
 import { isExportName } from "./export-name.ts"
-import { isPluginId, isSegment, isVersion } from "./ids.ts"
+import { isPluginId, isSegment, isStepName, isVersion } from "./ids.ts"
 import { manifestSchema } from "./schema.ts"
 import type { Manifest, Problem } from "./types.ts"
 
@@ -197,6 +197,26 @@ function files(manifest: Manifest): Problem[] {
   ])
 }
 
+function steps(manifest: Manifest): Problem[] {
+  const logic = new Set(manifest.files.filter((file) => file.purpose === "logic").map((file) => file.path))
+  return manifest.state.flatMap((state, i) => {
+    const at = `/state/${i}/steps`
+    if (state.keep === "session" && state.steps !== undefined) {
+      return [problem("bad-shape", at, "a state of one session has no steps", rebuild)]
+    }
+    const seen = new Set<string>()
+    return (state.steps ?? []).flatMap(({ name, file }, j) => {
+      const repeats = seen.has(name)
+      seen.add(name)
+      return [
+        ...(isStepName(name) ? [] : [problem("bad-shape", `${at}/${j}/name`, `"${name}" cannot name a step`, rebuild)]),
+        ...(repeats ? [duplicate(`${at}/${j}/name`, name)] : []),
+        ...(logic.has(file) ? [] : [problem("unknown-file", `${at}/${j}/file`, `"${file}" is not a logic file in files`, rebuild)]),
+      ]
+    })
+  })
+}
+
 function decode(bytes: Uint8Array): { readonly document: unknown } | Problem {
   if (bytes.byteLength > manifestLimits.bytes) {
     return problem("too-large", "", `larger than ${manifestLimits.bytes} bytes`, "make the manifest smaller")
@@ -243,7 +263,7 @@ function versions(manifest: Manifest): Problem[] {
 }
 
 function judge(manifest: Manifest): Problem[] {
-  for (const group of [sizeProblems, versions, schemas, namespaces, duplicates, files]) {
+  for (const group of [sizeProblems, versions, schemas, namespaces, duplicates, files, steps]) {
     const problems = group(manifest)
     if (problems.length > 0) {
       return problems

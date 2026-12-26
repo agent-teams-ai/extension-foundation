@@ -1,9 +1,12 @@
 import type { Static, TSchema } from "typebox";
 import type { ObjectRef, Field } from "./capabilities.ts";
+import type { Load } from "./descriptors.ts";
+import { isStepName, manifestLimits } from "../manifest/index.ts";
+import type { Json } from "../manifest/index.ts";
 import { described, frozenCopy } from "./descriptors.ts";
 interface StateOptions {
   readonly value: TSchema; readonly initial: unknown; readonly key?: TSchema | undefined; readonly object?: object | undefined
-  readonly keep?: "always" | "session" | undefined; readonly for?: "person" | "object" | "everyone" | undefined; readonly allow?: readonly "read"[] | undefined; readonly renamedFrom?: readonly string[] | undefined
+  readonly keep?: "always" | "session" | undefined; readonly for?: "person" | "object" | "everyone" | undefined; readonly allow?: readonly "read"[] | undefined; readonly renamedFrom?: readonly string[] | undefined; readonly steps?: Readonly<Record<string, Load<{ readonly default: Step<any, any> }>>> | undefined
 }
 // --- state: the only data a plugin keeps
 // State and ReadableState do not extend each other.
@@ -17,15 +20,49 @@ export function defineReadableState(id: string, { value, key }: { value: TSchema
 }
 export type KeyArg<K> = [K] extends [void] ? [] : [key: K]
 export type Whose<F extends string> = { for?: "person" | "everyone"; object?: never } | { for: "object"; object: ObjectRef<F> }
-export type StateBase<V extends TSchema> = { value: V; initial: Static<V>; keep?: "always" | "session"; allow?: readonly "read"[]; renamedFrom?: readonly `${string}/${string}/${string}`[] }
+export interface StepAbout { readonly key?: Json }
+export interface Step<Before, After> {
+  readonly up: (old: Before, about: StepAbout) => After | Promise<After>
+  /** Runs when a person goes back to the version before, with the data as they are then. */
+  readonly down: ((now: After, about: StepAbout) => Before | Promise<Before>) | "not-possible"
+  /** Old values. `down(up(example))` has to give the example again. */
+  readonly examples: readonly [Before, ...Before[]]
+}
+export function defineStep<Before, After>({ up, down, examples }: Step<Before, After>): Step<Before, After> {
+  return described({ kind: "step", up, down, examples: frozenCopy(examples) })
+}
+// A state of one session starts from `initial` each time, so there is nothing to change.
+export type StateBase<V extends TSchema> = { value: V; initial: Static<V>; allow?: readonly "read"[]; renamedFrom?: readonly `${string}/${string}/${string}`[] } & (
+  | {
+    keep?: "always"
+    /**
+     * Changes of stored data, in the order of the keys. A step is never changed after its version was released;
+     * the next change is a new step at the end.
+     */
+    steps?: { readonly [name: string]: Load<{ readonly default: Step<any, any> }> }
+  }
+  | { keep: "session"; steps?: never }
+)
+const checkedSteps = (steps: NonNullable<StateOptions["steps"]>): NonNullable<StateOptions["steps"]> => {
+  const names = Object.keys(steps)
+  if (names.length > manifestLimits.steps) {
+    throw new TypeError(`a state has at most ${manifestLimits.steps} steps`)
+  }
+  const bad = names.find((name) => !isStepName(name))
+  if (bad !== undefined) {
+    throw new TypeError(`step name "${bad}" is not of the form [a-z][a-z0-9-]{0,62}`)
+  }
+  return Object.freeze({ ...steps })
+}
 export function defineState<V extends TSchema>(id: `${string}/${string}/${string}`, o: StateBase<V> & { key?: never; for?: "person" | "everyone"; object?: never }): State<void, Static<V>>
 export function defineState<K extends TSchema, V extends TSchema>(id: `${string}/${string}/${string}`, o: StateBase<V> & { key: K } & Whose<Field<Static<K>>>): State<Static<K>, Static<V>>
 export function defineState(id: string, options: StateOptions): unknown {
-  const { value, initial, key, object, keep = "always", for: whose = "person", allow = [], renamedFrom } = options
+  const { value, initial, key, object, keep = "always", for: whose = "person", allow = [], renamedFrom, steps } = options
   return described({
     kind: "state", own: true, id, value, initial: frozenCopy(initial), keep, for: whose, allow: Object.freeze([...allow]),
     ...(key === undefined ? {} : { key }),
     ...(object === undefined ? {} : { object }),
     ...(renamedFrom === undefined ? {} : { renamedFrom: frozenCopy(renamedFrom) }),
+    ...(steps === undefined ? {} : { steps: checkedSteps(steps) }),
   })
 }

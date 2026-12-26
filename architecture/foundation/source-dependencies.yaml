@@ -2562,6 +2562,7 @@ boundaries:
         - esbuild
         - node-or-bun
         - oxc-parser
+        - typebox
       builtins:
         - node:crypto
         - node:fs/promises

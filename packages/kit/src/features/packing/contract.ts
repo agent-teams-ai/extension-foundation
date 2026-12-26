@@ -20,6 +20,8 @@ const fingerprintOf = ({ opens, state }: Manifest): string => {
     },
     state: state.filter((entry) => entry.allow.includes("read")).map((entry) => ({
       ...entry,
+      // How the owner changes its stored data is no part of what others rely on.
+      steps: undefined,
       value: withoutTexts(entry.value),
       ...(entry.key === undefined ? {} : { key: withoutTexts(entry.key) }),
     })),

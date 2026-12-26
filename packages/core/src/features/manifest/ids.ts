@@ -6,6 +6,9 @@ const version = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-
 /** An exact version. It becomes a part of file names, so nothing else may stand in it. */
 export const isVersion = (text: string): boolean => version.test(text)
 
+/** The name of a step of a state. A leading digit would change the order of the keys. */
+export const isStepName = (text: string): boolean => /^[a-z][a-z0-9-]{0,62}$/u.test(text)
+
 /** `<owner>/<name>`. The namespace `host` belongs to the platform. */
 export function isPluginId(text: string): boolean {
   const segments = text.split("/")
