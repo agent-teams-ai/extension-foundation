@@ -237,8 +237,9 @@ function header(document: unknown): Problem[] {
 }
 
 function versions(manifest: Manifest): Problem[] {
-  return (["version", "builtWith"] as const).flatMap((field) => isVersion(manifest[field])
-    ? [] : [problem("bad-shape", `/${field}`, "not an exact version", "use <major>.<minor>.<patch>")])
+  const written = [["/version", manifest.version], ["/builtWith", manifest.builtWith]] as const
+  return written.flatMap(([at, value]) => isVersion(value)
+    ? [] : [problem("bad-shape", at, "not an exact version", "use <major>.<minor>.<patch>")])
 }
 
 function judge(manifest: Manifest): Problem[] {
