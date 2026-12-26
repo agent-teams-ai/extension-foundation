@@ -437,6 +437,7 @@ boundaries:
       - tests/docs-protocol-qualification.test.mjs
       - tests/document-authoring.test.mjs
       - tests/evidence-custody.test.mjs
+      - tests/product-source-scope.test.ts
       - tests/feature-module-standard-profile.test.ts
       - tests/host-consumer-profile.test.ts
       - tests/foundation-upgrade.test.mjs
@@ -571,6 +572,7 @@ boundaries:
       - tests/docs-protocol-qualification.test.mjs
       - tests/document-authoring.test.mjs
       - tests/evidence-custody.test.mjs
+      - tests/product-source-scope.test.ts
       - tests/feature-module-standard-profile.test.ts
       - tests/host-consumer-profile.test.ts
       - tests/foundation-upgrade.test.mjs

@@ -69,7 +69,8 @@ evidencePolicy:
   productClaimsRequireTreeAndBlobEvidence: true
   sharedExtractionRequiresIndependentProviderOwnership: true
 evidenceArtifacts:
-  consumerSources: consumer-source-evidence.yaml
+  consumerSources: consumer-source-evidence.retained-20260828.yaml
+  activeConsumerSources: consumer-source-evidence.yaml
   moduleAuthoringMeasurementProof: module-authoring-measurement-proof.md
   redTeamFindings: red-team-findings.md
   evidenceLedger: evidence-ledger.yaml

@@ -27,6 +27,12 @@ files do not satisfy these triggers.
 
 ## Exact Candidate Sources
 
+The owner froze Agent Runtime on 2026-12-26. Its row below is retained historical
+evidence and is excluded from current checkout and source verification. The
+[active source lock](consumer-source-evidence.yaml) covers only Orchestrator and
+Frontend; the [frozen disposition](executive-verdict.md#frozen-source-disposition-2026-12-26)
+records the retained bytes and reactivation requirement.
+
 | Product | Revision | Result |
 | --- | --- | --- |
 | Agent Runtime | `7be998237a4c262bee9c4198d554b43cd2757ac6` | Exact source custody recorded; `SOURCE_CUSTODY_BASELINE_RECORDED`; `L1_NO_GO_MEASUREMENT_CANDIDATE`; `L2-L5_NO_GO` |
