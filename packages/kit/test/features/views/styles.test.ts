@@ -51,7 +51,7 @@ test("animations and fonts of this CSS are renamed with every reference", async 
   assert.match(sheet, new RegExp(`animation-name:\\s*${prefix}spin`))
   assert.equal([...sheet.matchAll(new RegExp(`["']?${prefix}Own`, "g"))].length, 4, sheet)
   assert.match(sheet, /--unrelated:\s*spin/)
-  assert.match(sheet, /font-family:\s*Arial;\s*animation:\s*elsewhere 1s|animation:\s*elsewhere 1s/)
+  assert.match(sheet, /font-family:\s*Arial;\s*animation:\s*1s elsewhere/)
   assert.ok(!sheet.includes(`${prefix}Arial`) && !sheet.includes(`${prefix}elsewhere`))
 })
 
@@ -63,7 +63,7 @@ test("`@property` and `@font-face` stand in the marked first part", async () => 
       @font-face { font-family: Own; src: local("Arial") }`,
   })
   const [first, rest] = sheet.split("/* view */")
-  assert.ok(first?.startsWith("/* document */") && rest !== undefined, sheet)
+  assert.ok(first !== undefined && first.startsWith("/* document */") && rest !== undefined, sheet)
   assert.ok(first.includes("@property --turn") && first.includes("@font-face") && !first.includes(".a"))
   assert.ok(rest.includes(".a") && !rest.includes("@property") && !rest.includes("@font-face"))
 })

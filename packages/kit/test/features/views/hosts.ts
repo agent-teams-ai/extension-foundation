@@ -24,9 +24,9 @@ export const shadowHost = `
     create(kind) {
       const element = document.createElement("slot")
       element.name = "s" + drawn.length
-      const content = document.createElement("div")
-      content.slot = element.name
-      content.dataset.kind = kind
+      const component = document.createElement("div")
+      component.slot = element.name
+      const content = component.attachShadow({ mode: "open" })
       const input = kind === "field" ? document.createElement("input") : undefined
       let onChange
       input?.addEventListener("input", () => onChange(input.value))
@@ -36,12 +36,14 @@ export const shadowHost = `
         show(props) {
           if (input) {
             onChange = props.onChange
-            if (!input.isConnected) content.append(input)
+            if (input.getRootNode() !== content) content.append(input)
             input.value = props.value
           }
-          if (!content.isConnected) outside.append(content)
+          // Beside the slot it stands for: a child of the element whose shadow tree has the slot.
+          const stands = element.getRootNode().host
+          if (component.parentNode !== stands) stands.append(component)
         },
-        close() { content.remove() },
+        close() { component.remove() },
       }
     },
   }

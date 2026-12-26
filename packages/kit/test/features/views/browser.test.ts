@@ -48,17 +48,21 @@ test("components of a shadow root stand outside it and keep the author's content
   assert.deepEqual(await page.evaluate(`(() => {
     const { drawn, shadow, outside } = window.port
     const of = (kind) => drawn.find((entry) => entry.kind === kind)
-    const own = outside.querySelector("#own")
+    const own = of("section").content.querySelector("#own")
     return [
       of("stack").element.getRootNode() === shadow,
-      of("stack").content.parentNode === outside,
+      of("stack").content.host.parentNode === outside,
       of("stack").content.contains(of("section").element),
       of("stack").content.contains(of("field").element),
-      of("section").content.contains(own),
+      own !== null,
     ]
   })()`), [true, true, true, true, true])
   const input = page.locator("input")
-  await input.pressSequentially("typed")
+  // A character at a time: each one comes back through the author's state before the next.
+  for (const end of [1, 2, 3, 4, 5]) {
+    await input.press("typed".charAt(end - 1))
+    await page.locator("#own", { hasText: "typed".slice(0, end) }).waitFor()
+  }
   assert.equal(await input.inputValue(), "typed")
   assert.equal(await page.locator("#own").textContent(), "typed")
   assert.equal(await input.evaluate((node) => node.matches(":focus")), true)
