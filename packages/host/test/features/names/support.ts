@@ -17,7 +17,7 @@ export const schema = (...fields: readonly string[]) => ({
   type: "object", required: [...fields], properties: Object.fromEntries(fields.map((name) => [name, { type: "string" }])),
 })
 
-export const capability = (id: string, extra: Partial<DescribedCapability> & { readonly parts?: readonly string[] } = {}): DescribedCapability =>
+export const capability = (id: string, extra: Partial<DescribedCapability> = {}): DescribedCapability =>
   ({ id, effect: "read", input: schema("id"), output: schema(), contract: "c", ...extra })
 
 export const operation = (id: string, extra: Partial<ManifestOperation> = {}): ManifestOperation => ({
