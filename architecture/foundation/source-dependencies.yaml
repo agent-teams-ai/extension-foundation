@@ -53,7 +53,6 @@ governedRoots:
   - fixtures/plugins/acme-projects
   - fixtures/plugins/bob-history
   - fixtures/plugins/carol-rules
-  - fixtures/plugins/build
 boundaries:
   - id: repository.fixture-notes
     dependencyMode: development
@@ -93,7 +92,6 @@ boundaries:
     allow:
       boundaries:
         - repository.fixture-notes
-        - repository.fixture-plugins-build
       builtins:
         - node:assert/strict
         - node:child_process
@@ -105,6 +103,7 @@ boundaries:
         - node:url
       packages:
         - "@extension-foundation/host"
+        - node-or-bun
       runtimeReferences: []
   - id: repository.fixture-notes-contract
     dependencyMode: development
@@ -164,26 +163,6 @@ boundaries:
         - "@acme/projects-contract"
         - "@bob/history-contract"
       runtimeReferences: []
-  - id: repository.fixture-plugins-build
-    dependencyMode: development
-    roots:
-      - fixtures/plugins/build
-    entrypoints:
-      - fixtures/plugins/build/build.ts
-    allow:
-      boundaries: []
-      builtins:
-        - node:crypto
-        - node:fs/promises
-        - node:path
-        - node:url
-      packages:
-        - "@extension-foundation/core"
-        - "@extension-foundation/kit"
-        - esbuild
-        - node-or-bun
-      runtimeReferences:
-        - dynamic
   - id: repository.architecture-checks
     dependencyMode: development
     roots:
@@ -1477,6 +1456,7 @@ boundaries:
     entrypoints:
       - packages/host/test/bindings/running.ts
       - packages/host/test/bindings/wiring.ts
+      - packages/host/test/composition/open-archive.ts
     allow:
       boundaries:
         - package.extension.host.feature.actions
@@ -1504,6 +1484,7 @@ boundaries:
         - "@get-modular/effect"
         - effect
       builtins:
+        - node:url
         - node:assert/strict
         - node:fs
         - node:test
@@ -1871,15 +1852,19 @@ boundaries:
   - id: package.extension.kit
     dependencyMode: runtime
     roots:
+      - packages/kit/src/cli.ts
       - packages/kit/src/index.ts
     entrypoints:
       - packages/kit/src/index.ts
     allow:
       boundaries:
         - package.extension.kit.feature.packing
+        - package.extension.kit.feature.authoring
         - package.extension.kit.feature.views
       packages: []
-      builtins: []
+      builtins:
+        - node:process
+        - node:util
       runtimeReferences: []
     packageExports:
       - .
@@ -1899,6 +1884,51 @@ boundaries:
         - node:crypto
         - node:util
         - node:zlib
+      runtimeReferences: []
+  - id: package.extension.kit.feature.authoring
+    dependencyMode: runtime
+    roots:
+      - packages/kit/src/features/authoring
+    entrypoints:
+      - packages/kit/src/features/authoring/index.ts
+    allow:
+      boundaries:
+        - package.extension.core
+        - package.extension.kit.feature.packing
+        - package.extension.kit.feature.views
+      packages:
+        - "@extension-foundation/core"
+        - esbuild
+        - node-or-bun
+        - oxc-parser
+      builtins:
+        - node:crypto
+        - node:fs/promises
+        - node:module
+        - node:os
+        - node:path
+        - node:process
+        - node:url
+      runtimeReferences: []
+  - id: package.extension.kit.feature.authoring.test
+    dependencyMode: development
+    roots:
+      - packages/kit/test/features/authoring
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.kit.feature.authoring
+        - package.extension.kit.feature.packing
+      packages:
+        - "@extension-foundation/core"
+        - node-or-bun
+      builtins:
+        - node:assert/strict
+        - node:fs/promises
+        - node:os
+        - node:path
+        - node:test
+        - node:url
       runtimeReferences: []
   - id: package.extension.kit.feature.packing.test
     dependencyMode: development

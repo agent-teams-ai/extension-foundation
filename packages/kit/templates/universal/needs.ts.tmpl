@@ -1,0 +1,7 @@
+import { defineNeeds, type Ctx } from "@extension-foundation/core"
+import { Type } from "typebox"
+import { countUp } from "./logic/contract.ts"
+
+export const needs = defineNeeds(countUp)
+export const viewInput = Type.Object({})
+export type ViewCtx = Ctx<{ needs: typeof needs; input: typeof viewInput }>

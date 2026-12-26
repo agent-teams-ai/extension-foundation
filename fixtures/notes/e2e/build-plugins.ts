@@ -1,0 +1,135 @@
+// Builds the three fixture plugins as an author does: each in a folder of its own, with the installed command.
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createProcessExecutor } from "node-or-bun";
+import { createNodeProcessAdapter } from "node-or-bun/node";
+
+export const repository = fileURLToPath(new URL("../../../", import.meta.url));
+export const installFlags = ["install", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies",
+  "--prefer-offline"];
+const executor = createProcessExecutor(createNodeProcessAdapter());
+
+export interface BuiltPlugin {
+  readonly id: string;
+  readonly archive: string;
+  /** As the archive states it. */
+  readonly manifest: Manifest;
+}
+
+export interface Manifest {
+  readonly version: string;
+  readonly contributes: readonly { readonly id: string }[];
+  readonly requires: readonly { readonly plugin: string }[];
+}
+
+async function execute(command: string, args: readonly string[], cwd: string): Promise<string> {
+  const environment = Object.fromEntries(
+    Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined));
+  const result = await executor.run({ command, args: [...args], cwd, environment, timeoutMs: 300_000,
+    strictUtf8: true, maxCaptureBytesTotal: 4 * 1024 * 1024 });
+  if (result.exitCode !== 0) throw new Error(`${args.join(" ")}\n${result.stdout}\n${result.stderr}`);
+  return result.stdout;
+}
+
+/** Runs a script with this Node and gives what it printed. */
+export const run = (args: readonly string[], cwd: string): Promise<string> => execute(process.execPath, args, cwd);
+
+/** The pnpm that runs this process, or the one on `PATH`. */
+export function pnpm(args: readonly string[], cwd: string): Promise<string> {
+  const own = process.env["npm_execpath"];
+  if (own !== undefined) return run([own, ...args], cwd);
+  // Windows has only a `pnpm.cmd` shim on `PATH`, which needs the command processor.
+  return process.platform === "win32" ? execute("cmd.exe", ["/d", "/c", "pnpm", ...args], cwd)
+    : execute("pnpm", args, cwd);
+}
+
+/**
+ * The `pnpm-workspace.yaml` of a temporary folder outside the repository: the catalog of the
+ * repository, the archives in place of the workspace packages and the named blocks of the repository.
+ */
+export async function workspaceFile(folder: string, archives: Readonly<Record<string, string>>,
+  blocks: readonly string[] = []): Promise<void> {
+  const own = await readFile(join(repository, "pnpm-workspace.yaml"), "utf8");
+  const block = (name: string): string => {
+    const found = new RegExp(`^${name}:\\n(?: .*\\n|\\n)+`, "mu").exec(own)?.[0];
+    if (found === undefined) throw new Error("no block " + name + " in pnpm-workspace.yaml");
+    return found;
+  };
+  const overrides = Object.entries(archives)
+    .map(([name, specifier]) => `  ${JSON.stringify(name)}: ${JSON.stringify(specifier)}\n`).join("");
+  await writeFile(join(folder, "pnpm-workspace.yaml"), "minimumReleaseAge: 0\noverrides:\n" + overrides +
+    ["catalog", ...blocks].map(block).join(""));
+}
+
+interface Fixture {
+  readonly id: string;
+  readonly title: string;
+  readonly view: boolean;
+}
+
+// The order of their dependencies: a later plugin sees the contract packages of the earlier ones.
+const fixtures: readonly Fixture[] = [
+  { id: "acme/projects", title: "Projects", view: true },
+  { id: "bob/history", title: "History", view: true },
+  { id: "carol/rules", title: "Rules", view: false },
+];
+
+const compilerOptions = {
+  target: "ES2024", module: "preserve", moduleResolution: "bundler", lib: ["ES2024", "DOM"], types: [],
+  jsx: "react-jsx", strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true,
+  skipLibCheck: false, noEmit: true,
+};
+
+interface Answer {
+  readonly ok: boolean;
+  readonly file?: string;
+  readonly contract?: string;
+}
+
+/** A copy of the sources of one plugin, installed with nothing but archives and the registry. */
+async function prepare(folder: string, { id, title, view }: Fixture,
+  archives: Readonly<Record<string, string>>): Promise<void> {
+  await cp(join(repository, "fixtures/plugins", id.replace("/", "-")), folder, { recursive: true });
+  // A view needs a written lower bound of React, which "catalog:" does not give.
+  const catalog = await readFile(join(repository, "pnpm-workspace.yaml"), "utf8");
+  const version = (name: string): string => new RegExp(`^  "?${name}"?: (.+)$`, "mu").exec(catalog)?.[1] ?? "catalog:";
+  const react = view
+    ? { react: version("react"), "react-dom": version("react-dom"), "@types/react": "catalog:" }
+    : {};
+  await writeFile(join(folder, "package.json"), JSON.stringify({
+    name: "@" + id, displayName: title, version: "1.0.0", private: true, type: "module",
+    devDependencies: { ...archives, ...react, typebox: "catalog:", typescript: "catalog:" },
+  }));
+  await writeFile(join(folder, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["*.ts", "*.tsx"] }));
+  await workspaceFile(folder, archives);
+  await pnpm(installFlags, folder);
+}
+
+/** `extension-kit pack` of the installed kit; `run` expects the exit code 0. */
+async function pack(folder: string, out: string): Promise<Answer> {
+  const command = join(folder, "node_modules/@extension-foundation/kit/dist/cli.js");
+  const answer = JSON.parse(await run([command, "pack", "--out", out, "--json"], folder)) as Answer;
+  if (!answer.ok) throw new Error(JSON.stringify(answer));
+  return answer;
+}
+
+/** Builds the chain inside `work`, outside the repository; no plugin sees the sources of another. */
+export async function buildPlugins(work: string,
+  archives: Readonly<Record<string, string>>): Promise<readonly BuiltPlugin[]> {
+  const needed = ["@extension-foundation/core", "@extension-foundation/kit", "@notes/app-contract"];
+  const installed: Record<string, string> = Object.fromEntries(needed.map((name) => [name, archives[name] ?? ""]));
+  const built: BuiltPlugin[] = [];
+  for (const fixture of fixtures) {
+    const folder = join(work, fixture.id.replace("/", "-"));
+    await mkdir(folder, { recursive: true });
+    await prepare(folder, fixture, installed);
+    const { file, contract } = await pack(folder, join(work, "packed"));
+    if (file === undefined) throw new Error("no archive of " + fixture.id);
+    // A relative name: some `tar` programs read `C:` in a path as a host.
+    const manifest = await execute("tar", ["-xzOf", basename(file), "package/plugin.json"], dirname(file));
+    built.push({ id: fixture.id, archive: file, manifest: JSON.parse(manifest) as Manifest });
+    if (contract !== undefined) installed["@" + fixture.id + "-contract"] = "file:" + contract;
+  }
+  return built;
+}

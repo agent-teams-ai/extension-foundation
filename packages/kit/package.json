@@ -26,6 +26,7 @@
     "@extension-foundation/core": "workspace:*",
     "esbuild": "catalog:",
     "lightningcss": "catalog:",
+    "node-or-bun": "catalog:",
     "oxc-parser": "catalog:",
     "tar": "catalog:",
     "typebox": "catalog:"
@@ -34,13 +35,13 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "node-or-bun": "catalog:",
     "playwright": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "files": [
     "dist",
+    "templates",
     "CHANGELOG.md"
   ],
   "exports": {
@@ -55,6 +56,9 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
+  },
+  "bin": {
+    "extension-kit": "./dist/cli.js"
   },
   "peerDependencies": {
     "react": "catalog:",

@@ -292,6 +292,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
+      node-or-bun:
+        specifier: 'catalog:'
+        version: 0.3.0
 
   fixtures/notes-contract:
     dependencies:
@@ -432,6 +435,9 @@ importers:
       lightningcss:
         specifier: 'catalog:'
         version: 1.33.0
+      node-or-bun:
+        specifier: 'catalog:'
+        version: 0.3.0
       oxc-parser:
         specifier: 'catalog:'
         version: 0.146.0
@@ -451,9 +457,6 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.4)
-      node-or-bun:
-        specifier: 'catalog:'
-        version: 0.3.0
       playwright:
         specifier: 'catalog:'
         version: 1.65.1

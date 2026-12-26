@@ -1,0 +1,4 @@
+import { defineState } from "@extension-foundation/core"
+import { Type } from "typebox"
+
+export const count = defineState("__ID__/count", { value: Type.Integer(), initial: 0 })
