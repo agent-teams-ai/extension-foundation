@@ -1,5 +1,4 @@
 import type { Json, NeedUse } from "../manifest/index.ts"
-import { frozenCopy } from "../contract/index.ts"
 import type { Signal } from "../contract/index.ts"
 import { refused, unavailable, whileLive } from "./signal.ts"
 
@@ -76,6 +75,17 @@ const unreadableSettings = (): object => new Proxy(Object.freeze({}), {
   },
 })
 
+// A frozen copy of JSON. Not from `contract`: this part runs in a page without TypeBox.
+const frozenValue = (value: Json): Json => {
+  if (typeof value !== "object" || value === null) {
+    return value
+  }
+  const items: readonly Json[] | undefined = Array.isArray(value) ? value : undefined
+  return Object.freeze(items === undefined
+    ? Object.fromEntries(Object.entries(value).map(([name, entry]) => [name, frozenValue(entry)]))
+    : items.map(frozenValue))
+}
+
 export function createContext(options: {
   readonly uses: readonly NeedUse[]
   readonly ports: RunPorts
@@ -101,7 +111,7 @@ export function createContext(options: {
     },
     state: stateHandle(guard, ports),
     signal,
-    ...(ids.includes(settingsId) ? { settings: settings === undefined ? unreadableSettings() : frozenCopy(settings) } : {}),
+    ...(ids.includes(settingsId) ? { settings: settings === undefined ? unreadableSettings() : frozenValue(settings) } : {}),
   })
   return Object.freeze({
     ctx,
