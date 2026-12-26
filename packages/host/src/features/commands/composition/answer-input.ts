@@ -3,7 +3,7 @@ import type { AreaCommands } from "../contracts/commands.ts"
 import type { Wider } from "../contracts/host.ts"
 
 // At the untyped edge even a non-enumerable property or an accessor is not a choice.
-const closed = (value: object, keys: readonly string[]): boolean =>
+const closed = (value: unknown, keys: readonly string[]): boolean =>
   typeof value === "object" && value !== null &&
   (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) &&
   Reflect.ownKeys(value).every((key) => {
