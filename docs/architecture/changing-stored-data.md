@@ -8,6 +8,8 @@ summary: Author steps and static compatibility checks for persistent plugin data
 
 # Changing Stored Data
 
+<!-- cspell:words typebox -->
+
 Before a release, review your current project and dependencies, then run
 `extension-kit check --trust-project --against last-release.tgz`. Kit checks the
 current project normally and reads the prior **plugin** archive as inert content.
