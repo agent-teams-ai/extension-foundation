@@ -114,7 +114,14 @@ export interface StepFinding {
   readonly message: string
 }
 
-interface Loaded { readonly name: string; readonly file: string; readonly step: Step<Json, Json> | undefined; readonly why: string }
+interface Loaded {
+  readonly name: string
+  readonly file: string
+  readonly step: Step<Json, Json> | undefined
+  readonly why: string
+  /** Says that the code of this step runs now. */
+  readonly enter: () => void
+}
 
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
@@ -130,19 +137,22 @@ const isStep = (value: unknown): value is Step<Json, Json> => isDescribed(value)
   && "down" in value && (typeof value.down === "function" || value.down === "not-possible")
   && "examples" in value && Array.isArray(value.examples) && value.examples.length > 0
 
-const loadStep = async ({ name, file, load }: StepsOfState["steps"][number]): Promise<Loaded> => {
+const loadStep = async ({ name, file, load }: StepsOfState["steps"][number], enter: () => void): Promise<Loaded> => {
+  const loaded = { name, file, enter, step: undefined }
   try {
+    enter()
     const module = await load() as { readonly default?: unknown }
-    const step = isStep(module.default) ? module.default : undefined
-    return { name, file, step, why: "the default export is not made by defineStep" }
+    return isStep(module.default) ? { ...loaded, step: module.default, why: "" }
+      : { ...loaded, why: "the default export is not made by defineStep" }
   } catch (error) {
-    return { name, file, step: undefined, why: `it cannot be loaded: ${messageOf(error)}` }
+    return { ...loaded, why: `it cannot be loaded: ${messageOf(error)}` }
   }
 }
 
 /** What is wrong with one example on the way there and back. */
-const roundTrip = async ({ up, down }: Step<Json, Json>, example: Json): Promise<string | undefined> => {
+const roundTrip = async ({ up, down }: Step<Json, Json>, enter: () => void, example: Json): Promise<string | undefined> => {
   try {
+    enter()
     const now = stored(await up(stored(example), {}))
     if (down === "not-possible") return undefined
     const back = stored(await down(now, {}))
@@ -156,9 +166,10 @@ const roundTrip = async ({ up, down }: Step<Json, Json>, example: Json): Promise
 /** What is wrong with one example taken through this step and all later ones; a failure of its own `up` is not. */
 const result = async (chain: readonly Loaded[], fits: (value: Json) => boolean, example: Json) => {
   let value = stored(example)
-  for (const [index, { name, step }] of chain.entries()) {
+  for (const [index, { name, step, enter }] of chain.entries()) {
     if (step === undefined) return undefined
     try {
+      enter()
       value = stored(await step.up(value, {}))
     } catch (error) {
       return index === 0 ? undefined : `the example ${JSON.stringify(example)} fails in the later step "${name}": ${messageOf(error)}`
@@ -176,9 +187,10 @@ const firstOf = async (examples: readonly Json[], judge: (example: Json) => Prom
 }
 
 const findingsOf = async (chain: readonly Loaded[], fits: (value: Json) => boolean) => {
-  const [{ step, why } = { step: undefined, why: "" }] = chain
-  if (step === undefined) return [{ code: "step-shape" as const, message: why }]
-  const example = await firstOf(step.examples, (value) => roundTrip(step, value))
+  const [first] = chain
+  const step = first?.step
+  if (first === undefined || step === undefined) return [{ code: "step-shape" as const, message: first?.why ?? "" }]
+  const example = await firstOf(step.examples, (value) => roundTrip(step, first.enter, value))
   const unfit = await firstOf(step.examples, (value) => result(chain, fits, value))
   return [
     ...(example === undefined ? [] : [{ code: "step-example" as const, message: example }]),
@@ -188,18 +200,22 @@ const findingsOf = async (chain: readonly Loaded[], fits: (value: Json) => boole
   ]
 }
 
-/** Runs the examples of every step. It says which step it is at, so that one that never ends is named. */
+/** Runs the examples of every step. Before it runs a step it says which, so that one that never ends is named. */
 export async function runSteps({ states, marker }: { readonly states: readonly StepsOfState[]; readonly marker: string }) {
   const findings: StepFinding[] = []
-  for (const { state, schema, steps } of states) {
+  for (const [stateAt, { state, schema, steps }] of states.entries()) {
     const validator = Compile(schema)
     const loaded: Loaded[] = []
-    for (const step of steps) loaded.push(await loadStep(step))
-    for (const [index, { name, file }] of loaded.entries()) {
-      stdout.write(`\n${marker}at:${JSON.stringify({ state, step: name, file })}`)
+    for (const [index, step] of steps.entries()) {
+      loaded.push(await loadStep(step, () => stdout.write(`\n${marker}at:${stateAt}.${index}\n`)))
+    }
+    for (const [index, { name, file, enter }] of loaded.entries()) {
+      enter()
       const found = await findingsOf(loaded.slice(index), (value) => validator.Check(value))
       findings.push(...found.map((finding) => ({ ...finding, state, step: name, file })))
     }
   }
-  stdout.write(`\n${marker}${JSON.stringify({ findings, effects })}`)
+  // The guard does not say which step called: a step is data to data, so any call is one too many.
+  const calls = [...new Set(effects)]
+  stdout.write(`\n${marker}${JSON.stringify({ findings, calls })}`)
 }

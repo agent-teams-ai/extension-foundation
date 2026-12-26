@@ -22,7 +22,6 @@ const limitMs = 30_000
 const refused = (problems: readonly Problem[], warnings: readonly Problem[]): Checked =>
   ({ answer: answerOf(problems, warnings) })
 
-/** A file that did not build may not resolve here either; then its own problem is the answer. */
 const stepFixes = {
   "step-shape": "export default defineStep({ up, down, examples })",
   "step-example": "make down give back what up was given, or set down to \"not-possible\"",
@@ -54,6 +53,7 @@ const judgeSteps = async (manifest: Manifest, sources: readonly Source[], files:
   }
 }
 
+/** A file that did not build may not resolve here either; then its own problem is the answer. */
 const graphProblems = async (folder: string, unbuilt: boolean, steps: readonly string[]): Promise<readonly Problem[]> => {
   try {
     return [...await missingContracts(folder, ["plugin.ts"]), ...await logicBorder(folder, steps)]

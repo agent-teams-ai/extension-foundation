@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import test from "node:test"
-import { checkPlugin, packPlugin } from "../../../src/features/authoring/index.ts"
+import { checkPlugin, packPlugin, runStepsInSandbox } from "../../../src/features/authoring/index.ts"
 import { codes, openArchive, plugin, read } from "./support.ts"
 import type { Plugin } from "./support.ts"
 
@@ -101,4 +101,29 @@ test("a file of a contribution without run is refused", async () => {
   const created = await plugin()
   await created.write("count-up.ts", "export declare const run: () => Promise<number>\n")
   await refused(created, "contribution-without-run", "count-up.ts")
+})
+
+const built = (up: string): Uint8Array => new TextEncoder().encode(`
+const step = { kind: "step", up: ${up}, down: "not-possible", examples: [1] }
+export default Object.defineProperty(step, Symbol.for("extension-foundation.described"), { value: true })
+`)
+
+const run = (files: Readonly<Record<string, string>>, limitMs: number) => runStepsInSandbox({
+  limitMs,
+  files: new Map(Object.entries(files).map(([name, up]) => [`steps/s.${name}.js`, built(up)])),
+  states: [{ state: "a/p/s", schema: {}, steps: Object.keys(files).map((name) => ({ name, file: `steps/s.${name}.js` })) }],
+})
+
+test("a step that never ends is named", async () => {
+  for (const up of ["(old) => { for (;;) {} }", "(old) => new Promise(() => {})"]) {
+    const result = await run({ first: "(old) => old", second: up }, 3_000)
+    assert.ok("findings" in result, JSON.stringify(result))
+    assert.deepEqual(result.findings.map(({ code, step, file }) => [code, step, file]), [["step-example", "second", "steps/s.second.js"]])
+  }
+})
+
+test("a step that reaches outside is refused", async () => {
+  const result = await run({ first: "(old) => { void fetch(\"https://example.com\"); return old }" }, 30_000)
+  assert.ok("problems" in result, JSON.stringify(result))
+  assert.deepEqual(result.problems.map(({ code, message }) => [code, message]), [["effect-at-import", "a step called fetch"]])
 })

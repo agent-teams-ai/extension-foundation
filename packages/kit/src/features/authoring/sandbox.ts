@@ -9,6 +9,7 @@ import type { Problem } from "@extension-foundation/core"
 import { problem } from "./answer.ts"
 import type { PluginProject } from "./project.ts"
 import { runNode } from "./process.ts"
+import type { NodeRun } from "./process.ts"
 import type { Probed, StepFinding, StepsOfState } from "./probe.ts"
 
 export interface Sandbox { readonly folder: string; readonly project: PluginProject; readonly limitMs: number }
@@ -64,9 +65,11 @@ const bundle = async (folder: string, contents: string, out: string, options: Bu
 }
 
 /** The script may read its own directory and what is named, and nothing else. */
-const execute = (directory: string, script: string, limitMs: number, readable: readonly string[] = []) => runNode({
+const execute = (
+  directory: string, script: string, { limitMs, readable = [], onTimeout }: Pick<NodeRun, "limitMs" | "onTimeout"> & { readonly readable?: readonly string[] },
+) => runNode({
   args: ["--permission", ...[directory, ...readable].map((path) => `--allow-fs-read=${path}`), script],
-  cwd: directory, limitMs,
+  cwd: directory, limitMs, ...(onTimeout === undefined ? {} : { onTimeout }),
 })
 
 const inDirectory = async <T>(use: (directory: string) => Promise<T>): Promise<T> => {
@@ -101,7 +104,7 @@ const run = async (sandbox: Sandbox, directory: string): Promise<SandboxResult> 
   const marker = `kit-${randomUUID()}:`
   const script = join(directory, "probe.mjs")
   await bundle(sandbox.folder, await entryOf(sandbox, marker), script, { plugins: [loaders(sandbox.folder)] })
-  const result = await execute(directory, script, sandbox.limitMs, [sandbox.folder])
+  const result = await execute(directory, script, { limitMs: sandbox.limitMs, readable: [sandbox.folder] })
   if (result === undefined) {
     return { problems: [loadFailed(`importing the plugin did not end within ${sandbox.limitMs / 1000} seconds`)] }
   }
@@ -135,12 +138,17 @@ export interface Stepped {
 }
 
 /** A process without an answer ended in the step that it named last. */
-const unanswered = (stdout: string, marker: string, limitMs: number): StepsResult => {
+const unanswered = (stdout: string, marker: string, states: Stepped["states"]): StepsResult => {
   const at = stdout.lastIndexOf(`${marker}at:`)
-  const message = `it did not answer within ${limitMs / 1000} seconds`
-  if (at < 0) return { problems: [loadFailed(`running the steps: ${message}`)] }
-  const last = JSON.parse(stdout.slice(at + marker.length + 3)) as Omit<StepFinding, "code" | "message">
-  return { findings: [{ ...last, code: "step-example", message }] }
+  const [line = ""] = at < 0 ? [] : stdout.slice(at + marker.length + 3).split("\n")
+  const [stateAt, stepAt] = line.split(".").map(Number)
+  const state = states[stateAt ?? -1]
+  const step = state?.steps[stepAt ?? -1]
+  if (state === undefined || step === undefined) return { problems: [loadFailed("running the steps gave no answer")] }
+  return { findings: [{
+    code: "step-example", state: state.state, step: step.name, file: step.file,
+    message: "it never ends or waits for something that never happens",
+  }] }
 }
 
 /** The program that runs the steps: every built file is imported under its own literal path. */
@@ -163,13 +171,17 @@ const runBuilt = async ({ states, files, limitMs }: Stepped, directory: string):
   }
   const marker = `kit-${randomUUID()}:`
   const script = join(directory, "steps.mjs")
-  await bundle(directory, stepsEntry(states, marker), script, { external: ["./steps/*"] })
-  const stdout = (await execute(directory, script, limitMs))?.stdout ?? ""
+  // The steps are bundled into the program, so that the guard stands in their files too.
+  await bundle(directory, stepsEntry(states, marker), script)
+  let ended = ""
+  const run = await execute(directory, script, { limitMs, onTimeout: (written) => { ended = written } })
+  const stdout = run?.stdout ?? ended
   const answered = stdout.lastIndexOf(`\n${marker}{`)
-  if (answered < 0) return unanswered(stdout, marker, limitMs)
-  const { findings, effects } = JSON.parse(stdout.slice(answered + marker.length + 1)) as
-    { readonly findings: readonly StepFinding[]; readonly effects: readonly string[] }
-  return effects.length === 0 ? { findings } : { problems: [effectAtImport(`called ${[...new Set(effects)].join(", ")}`)] }
+  if (answered < 0) return unanswered(stdout, marker, states)
+  const { findings, calls } = JSON.parse(stdout.slice(answered + marker.length + 1)) as
+    { readonly findings: readonly StepFinding[]; readonly calls: readonly string[] }
+  return calls.length === 0 ? { findings } : { problems: [problem("effect-at-import", "state.ts",
+    `a step called ${calls.join(", ")}`, "a step only turns the old value into the new one")] }
 }
 
 /** Runs the examples of the built steps in a process of their own. */
