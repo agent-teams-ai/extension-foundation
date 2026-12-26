@@ -10,7 +10,7 @@ export type Waiting = {
 // Type aliases, so that a record is assignable to `Json` as it is.
 export type EventRecord = {
   readonly data: Json
-  /** The observation of an operation: `data` is its input and output, and the id is its activity. */
+  /** The observation of an operation: `data` is its input and output. */
   readonly observed: boolean
   readonly cause: {
     readonly root: string

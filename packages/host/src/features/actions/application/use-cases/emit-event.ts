@@ -4,7 +4,7 @@ import { recordKey } from "../../domain/event-record.ts"
 import type { Participant } from "../../domain/participants.ts"
 import { activityOf, report } from "../operation/context.ts"
 import type { Matches } from "../operation/values.ts"
-import { CASCADE_LIMIT, recordOf, roots, WAITING_LIMIT } from "../records/events.ts"
+import { applyIdle, CASCADE_LIMIT, recordOf, roots, takeIn, WAITING_LIMIT } from "../records/events.ts"
 import type { Area, Entry, EventEnv, Open, Roots } from "../records/events.ts"
 import type { CallFailure } from "../ports/failures.ts"
 import type { Cause } from "../ports/running.ts"
@@ -93,6 +93,21 @@ const release = ({ counters }: Env, area: Area, open: Open): void => {
   counters.release(area.name, open.record.cause.root, open.waiting.size)
 }
 
+// Stored already, by an earlier try whose answer was lost or before this run: its deliveries go on.
+const takeStored = ({ env, counters }: Env, area: Area, key: string): Effect.Effect<Published> =>
+  Effect.gen(function* () {
+    const read = yield* Effect.exit(Effect.tryPromise(() => env.storage.read("events", key)))
+    if (Exit.isFailure(read)) {
+      return "unsaved"
+    }
+    if (read.value !== undefined) {
+      yield* takeIn(env, counters, area, read.value)
+      yield* applyIdle(env, counters, area)
+      area.wake()
+    }
+    return "queued"
+  })
+
 // Only after the save do the deliveries go into the queue.
 const store = (given: Env, area: Area, open: Open): Effect.Effect<Published> =>
   Effect.gen(function* () {
@@ -107,9 +122,11 @@ const store = (given: Env, area: Area, open: Open): Effect.Effect<Published> =>
       return "queued"
     }
     release(given, area, open)
-    yield* Deferred.succeed(open.stored, false)
     // Refused because it exists: the event is known already.
-    return Exit.isSuccess(saved) ? "queued" : "unsaved"
+    const outcome: Published = Exit.isSuccess(saved) ? yield* takeStored(given, area, open.key) : "unsaved"
+    // After the stored record is open, so that a second `emit` of the id finds it.
+    yield* Deferred.succeed(open.stored, false)
+    return outcome
   })
 
 const publish = (given: Env, publication: Publication): Effect.Effect<Published> =>
