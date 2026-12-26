@@ -112,8 +112,9 @@ async function store(call: Call, ref: Port.StateRef, value: Json, expected?: num
 }
 
 function contextPorts(call: Call): RunPorts {
-  // A limited use opens no state until limits have a meaning.
-  const declared = new Set(call.uses.filter((use) => use.only === undefined).map((use) => use.id))
+  // Neither a limit nor a binding by `on` has a meaning for state yet: such a use opens none.
+  const open = call.uses.filter((use) => use.only === undefined && (use.on === undefined || use.on === "every"))
+  const declared = new Set(open.map((use) => use.id))
   return {
     call: (target, input) => callOut(call, target, input),
     state: {

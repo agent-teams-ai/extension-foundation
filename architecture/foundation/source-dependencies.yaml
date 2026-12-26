@@ -49,18 +49,26 @@ boundaries:
       - fixtures/notes/src
     entrypoints:
       - fixtures/notes/src/main.ts
+      - fixtures/notes/src/db/orm.ts
+      - fixtures/notes/src/db/plugin-files.ts
+      - fixtures/notes/src/db/plugin-storage.ts
     allow:
       boundaries: []
       builtins:
         - node:crypto
         - node:fs
+        - node:fs/promises
         - node:path
         - node:readline
+        - node:url
       packages:
+        - "@extension-foundation/core"
+        - "@extension-foundation/host"
         - "@mikro-orm/core"
         - "@mikro-orm/sqlite"
         - typebox
-      runtimeReferences: []
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-notes.e2e
     dependencyMode: development
     roots:
@@ -77,7 +85,8 @@ boundaries:
         - node:path
         - node:test
         - node:url
-      packages: []
+      packages:
+        - "@extension-foundation/host"
       runtimeReferences: []
   - id: repository.architecture-checks
     dependencyMode: development
@@ -706,9 +715,13 @@ boundaries:
     roots:
       - packages/core/src/index.ts
       - packages/core/src/run.ts
+      - packages/core/src/ui.ts
+      - packages/core/src/ui-react.ts
     entrypoints:
       - packages/core/src/index.ts
       - packages/core/src/run.ts
+      - packages/core/src/ui.ts
+      - packages/core/src/ui-react.ts
     allow:
       boundaries:
         - package.extension.core.feature.contributions
@@ -716,12 +729,16 @@ boundaries:
         - package.extension.core.feature.manifest
         - package.extension.core.feature.errors
         - package.extension.core.feature.run
+        - package.extension.core.feature.ui
+        - package.extension.core.feature.ui-react
       packages: []
       builtins: []
       runtimeReferences: []
     packageExports:
       - .
       - ./run
+      - ./ui
+      - ./ui/react
   - id: package.extension.core.feature.contributions
     dependencyMode: runtime
     roots:
@@ -807,6 +824,7 @@ boundaries:
         - package.extension.core.feature.contract
         - package.extension.core.feature.manifest
         - package.extension.core.feature.run
+        - package.extension.core.feature.ui-react
       packages:
         - typebox
         - react
@@ -847,6 +865,64 @@ boundaries:
         - node:assert/strict
         - node:test
         - node:url
+      runtimeReferences: []
+  - id: package.extension.core.feature.ui
+    dependencyMode: runtime
+    roots:
+      - packages/core/src/features/ui
+    entrypoints:
+      - packages/core/src/features/ui/index.ts
+    allow:
+      boundaries:
+        - package.extension.core.feature.contract
+      packages:
+        - typebox
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.core.feature.ui-react
+    dependencyMode: runtime
+    roots:
+      - packages/core/src/features/ui-react
+    entrypoints:
+      - packages/core/src/features/ui-react/index.ts
+    allow:
+      boundaries:
+        - package.extension.core.feature.contract
+        - package.extension.core.feature.ui
+      packages:
+        - react
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.core.feature.ui.test
+    dependencyMode: development
+    roots:
+      - packages/core/test/features/ui
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.core.feature.ui
+      packages:
+        - typebox
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
+  - id: package.extension.core.feature.ui-react.test
+    dependencyMode: development
+    roots:
+      - packages/core/test/features/ui-react
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.core.feature.contract
+        - package.extension.core.feature.ui-react
+      packages:
+        - jsdom
+        - react
+        - react-dom
+      builtins:
+        - node:assert/strict
+        - node:test
       runtimeReferences: []
   - id: package.extension.core.test-support
     dependencyMode: development
@@ -1035,6 +1111,7 @@ boundaries:
       - packages/host/src/features/calls/index.ts
       - packages/host/src/features/calls/contracts/calls.ts
       - packages/host/src/features/calls/composition/calls.contracts.ts
+      - packages/host/src/features/calls/composition/calls.group.ts
     allow:
       boundaries:
         - package.extension.host.feature.actions
@@ -1044,8 +1121,11 @@ boundaries:
         - package.extension.core
       packages:
         - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
         - "@extension-foundation/core"
         - effect
+        - typebox
       builtins: []
       runtimeReferences: []
   - id: package.extension.host.composition
@@ -1099,6 +1179,29 @@ boundaries:
         - package.extension.host.feature.running
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.installations
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
+  - id: package.extension.host.feature.calls.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/calls
+    entrypoints:
+      - packages/host/test/features/calls/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.calls
+        - package.extension.host.feature.actions
+        - package.extension.host.feature.access
+        - package.extension.host.feature.plugin-instance
         - package.extension.core
       packages:
         - "@extension-foundation/core"
@@ -1243,6 +1346,7 @@ boundaries:
         - package.extension.host.feature.plugin-instance.test
         - package.extension.host.feature.running.test
         - package.extension.host.feature.installations.test
+        - package.extension.host.feature.calls.test
         - package.extension.core
         - package.extension.host.feature.relation-graph.test
       packages:
@@ -1384,12 +1488,14 @@ boundaries:
       - architecture/checks/plugin-qualification/selection.ts
       - architecture/checks/plugin-qualification/select.ts
       - architecture/checks/plugin-qualification/qualification-profile.ts
+      - architecture/checks/plugin-qualification/core-peer.ts
     allow:
       boundaries: []
       packages:
         - "@agent-teams/ci-input-proof"
         - node-or-bun
       builtins:
+        - node:assert/strict
         - node:fs
         - node:path
         - node:url

@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { qualifyBrowser } from "./browser.ts";
 import { preparePortableBrowserConsumer } from "./portable-consumer.ts";
 import { prepareDurableBrowserConsumer } from "./durable-browser-consumer.ts";
+import { assertCorePeer } from "../../../architecture/checks/plugin-qualification/core-peer.ts";
 
 function object(value: unknown): Record<string, unknown> {
   assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
@@ -77,6 +78,7 @@ try {
   assert.equal(resolvedCore["version"], coreVersion);
   assert.equal(resolvedCore["integrity"], "sha512-" + createHash("sha512").update(await readFile(coreArchive)).digest("base64"));
   assert.deepEqual(resolvedCore["dependencies"], { typebox: "1.4.12" });
+  assertCorePeer(resolvedCore);
   const resolvedTypebox = object(entries["node_modules/typebox"]);
   const approvedTypebox = object(object(object(reviewed["packages"])["typebox@1.4.12"])["resolution"]);
   assert.equal(resolvedTypebox["version"], "1.4.12");
@@ -143,6 +145,10 @@ try {
   if (declarations.exitCode !== 0) throw new Error("isolated-planner-declarations-failed");
   await build({ absWorkingDir: root, entryPoints: ["ts/packed-node.ts", "ts/worker-node.ts"], outdir: consumer,
     bundle: true, format: "esm", platform: "node", target: "node24", external: ["@extension-foundation/artifact-planner"] });
+  // The check after publication must expect the same exports; a difference there is found too late.
+  const surface = '["affectedChain", "artifactPlannerPolicy", "createArtifactPlanner", "readReleaseManifest", "releaseFrom", "releaseManifest"]';
+  const registryConsumer = await readFile(join(root, "../../architecture/tooling/npm-release/registry-consumer.ts"), "utf8");
+  if (!registryConsumer.includes(`Object.keys(planner).sort(), ${surface}`)) throw new Error("registry-consumer-planner-exports-differ");
   await writeFile(join(consumer, "node-bootstrap.js"), [
     'import assert from "node:assert/strict";',
     'const originalCompile = WebAssembly.compile;',
@@ -152,7 +158,7 @@ try {
     'const api = await import("@extension-foundation/artifact-planner");',
     'Object.defineProperty(WebAssembly, "compile", { configurable: true, writable: true, value: originalCompile });',
     'globalThis.fetch = originalFetch;',
-    'assert.deepEqual(Object.keys(api).sort(), ["artifactPlannerPolicy", "createArtifactPlanner", "readReleaseManifest"]);',
+    `assert.deepEqual(Object.keys(api).sort(), ${surface});`,
     'assert.equal(api.artifactPlannerPolicy, "extension.artifact-planning/v3");',
     'await assert.rejects(api.createArtifactPlanner(new Uint8Array([0])), WebAssembly.CompileError);',
     'const { runNode } = await import("./packed-node.js");',

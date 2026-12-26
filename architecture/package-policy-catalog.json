@@ -9,7 +9,9 @@
         "contract",
         "manifest",
         "errors",
-        "run"
+        "run",
+        "ui",
+        "ui-react"
       ]
     },
     "extension.node-artifact": {
