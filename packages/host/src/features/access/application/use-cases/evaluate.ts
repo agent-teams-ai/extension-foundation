@@ -1,0 +1,118 @@
+import { canonicalJson } from "@extension-foundation/core"
+import type { Json, NeedUse } from "@extension-foundation/core"
+import { Effect } from "effect"
+import { innerNeed, namesSettings } from "../../domain/inner-needs.ts"
+import { isFields, neededObject, objectSource } from "../../domain/objects.ts"
+import type { Fields, Needed } from "../../domain/objects.ts"
+import type { Caller, TargetFacts } from "../ports/access.ts"
+import type { RightsQuestion } from "../ports/rights.ts"
+import { grantStep } from "./grant-step.ts"
+import type { Granted } from "./grant-step.ts"
+import { promised, refused } from "./read.ts"
+import type { Refused } from "./read.ts"
+import { settingsOf } from "./run.ts"
+import type { Run } from "./run.ts"
+import { countedUses, declaredUses, findTarget, unitsOf } from "./target.ts"
+import type { Target } from "./target.ts"
+
+const DEPTH_LIMIT = 16
+
+/** The request itself, or one inner call it declares. */
+export interface Call {
+  readonly target: string
+  readonly input: Json
+  readonly caller?: Caller
+  readonly takesPart: boolean
+  readonly depth: number
+  /** Of an inner call: the needed object and the one `needs` entry it comes from. */
+  readonly inner?: { readonly needed: Needed; readonly use: NeedUse }
+}
+
+/** Step 4: the rules of the application. */
+function rightsStep(run: Run, call: {
+  readonly target: Target
+  readonly units: readonly Target[]
+  readonly needed: Needed
+}): Effect.Effect<void, Refused> {
+  const { target, units, needed } = call
+  if (target.kind === "operation" || (target.kind !== "capability" && target.object === undefined)) {
+    return Effect.void
+  }
+  const { area, cause } = run.request
+  const questions = units.map(({ id, effect }): RightsQuestion =>
+    ({ action: id, effect, ...(needed === "every" ? {} : { object: needed }) }))
+  return Effect.flatMap(
+    promised(() => run.env.rights.may(cause.subject, area, questions)),
+    (answers) => Array.isArray(answers) && answers.length === questions.length && answers.every((may) => may === true)
+      ? Effect.void
+      : refused("no-right"),
+  )
+}
+
+/** Steps 2 and 3: what the caller declared for this target. */
+function usesStep(run: Run, call: Call & { readonly caller: Caller }, target: Target) {
+  return Effect.gen(function* () {
+    const { caller, takesPart, inner } = call
+    const declared = yield* declaredUses(run.known.facts, { caller, takesPart, target: target.id })
+    const uses = inner === undefined ? declared : [inner.use]
+    return yield* countedUses(target.capability, uses, settingsOf(run, caller.plugin))
+  })
+}
+
+/** Steps 1 to 6 for one call. What is missing is collected in the run; every other shortfall fails. */
+export function check(run: Run, call: Call): Effect.Effect<Granted, Refused> {
+  return Effect.gen(function* () {
+    const { caller, takesPart, input, inner } = call
+    const target = yield* findTarget(run.known, call.target)
+    if (takesPart && caller === undefined) {
+      return yield* refused("undeclared")
+    }
+    const uses = caller === undefined ? [] : yield* usesStep(run, { ...call, caller }, target)
+    const units = yield* unitsOf(run.known, target)
+    const needed = inner?.needed ?? neededObject(target.object, objectSource(target.kind, input))
+    yield* rightsStep(run, { target, units, needed })
+    const lookAhead = inner !== undefined
+    const granted: Granted = caller === undefined
+      ? { limits: [], objects: "every", denied: [] }
+      : yield* grantStep(run, { caller, takesPart, input, target, units, needed, uses, lookAhead })
+    if (target.kind === "operation" && !takesPart) {
+      const outer = isFields(input) ? input : {}
+      yield* innerStep(run, { needs: target.needs, outer, depth: call.depth })
+    }
+    return granted
+  })
+}
+
+/** Step 6: everything an operation needs inside is checked before any of it runs. */
+function innerStep(run: Run, from: {
+  readonly needs: TargetFacts["needs"]
+  readonly outer: Fields
+  readonly depth: number
+}): Effect.Effect<void, Refused> {
+  return Effect.forEach(from.needs, ({ caller, use }) => Effect.gen(function* () {
+    if (use.optional === true) {
+      return
+    }
+    const target = yield* findTarget(run.known, use.id)
+    const settings = namesSettings(use) ? yield* settingsOf(run, caller.plugin) : {}
+    const found = innerNeed(use, { outer: from.outer, settings }, target.object)
+    if (found === "skip") {
+      return
+    }
+    const { known, needed } = found
+    const object = needed === "every" ? "every" : [needed.type, ...needed.id]
+    // By contribution too: what one caller may do says nothing about another one.
+    const on = use.on === undefined ? null : canonicalJson(use.on)
+    const only = use.only === undefined ? null : use.only
+    const key = canonicalJson([caller.contribution, use.id, on, only, known, object])
+    if (run.seen.has(key)) {
+      return
+    }
+    run.seen.add(key)
+    const depth = from.depth + 1
+    if (depth > DEPTH_LIMIT) {
+      return yield* refused("too-deep")
+    }
+    yield* check(run, { target: use.id, input: known, caller, takesPart: false, depth, inner: { needed, use } })
+  }), { discard: true })
+}
