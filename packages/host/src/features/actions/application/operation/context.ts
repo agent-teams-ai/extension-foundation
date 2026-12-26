@@ -1,5 +1,5 @@
 import type { Json } from "@extension-foundation/core"
-import { Effect, Exit } from "effect"
+import { Cause as Failure, Effect, Exit } from "effect"
 import type { Participant } from "../../domain/participants.ts"
 import type { Access } from "../ports/access.ts"
 import type { Diagnostics } from "../ports/diagnostics.ts"
@@ -34,13 +34,25 @@ export const report = (
 ): Effect.Effect<void> =>
   activity.diagnostics.record(activity.area, { code, activity: activity.cause.activity, ...extra })
 
-export const decide = (activity: Activity, request: { readonly target: string; readonly input: Json; readonly caller?: string }) =>
-  activity.access.decide({ area: activity.area, cause: activity.cause, ...request })
+/** A decision that fails is a refusal. */
+export const allowed = (
+  activity: Activity,
+  request: { readonly target: string; readonly input: Json; readonly caller?: string },
+): Effect.Effect<boolean> =>
+  Effect.suspend(() => activity.access.decide({ area: activity.area, cause: activity.cause, ...request })).pipe(
+    Effect.map((decision) => decision === "allowed"),
+    Effect.catchCause((failure) => (Failure.hasInterruptsOnly(failure) ? Effect.interrupt : Effect.succeed(false))),
+  )
 
 export const permitted = (activity: Activity, participant: Participant, input: Json): Effect.Effect<boolean> =>
-  Effect.map(
-    decide(activity, { target: participant.id, input, caller: participant.plugin }),
-    (decision) => decision === "allowed",
+  allowed(activity, { target: participant.id, input, caller: participant.plugin })
+
+// A participant without a grant for this input does not run: at the start and after a change of the input.
+export const stillAdmitted = (activity: Activity, participants: readonly Participant[], input: Json) =>
+  Effect.filter(participants, (participant) =>
+    Effect.tap(permitted(activity, participant, input), (granted) =>
+      granted ? Effect.void : report(activity, "participant-denied", { contribution: participant.id }),
+    ),
   )
 
 /** A contribution stays in `busy` when it is interrupted, so that a timeout can name it. */

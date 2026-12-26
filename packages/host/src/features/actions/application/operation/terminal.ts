@@ -1,9 +1,9 @@
 import type { Json } from "@extension-foundation/core"
-import { Cause, Effect, Exit } from "effect"
+import { Effect, Exit } from "effect"
 import type { Participant } from "../../domain/participants.ts"
 import type { AccessRequest } from "../ports/access.ts"
 import type { CallFailure } from "../ports/failures.ts"
-import { invoke, permitted, report } from "./context.ts"
+import { allowed, invoke, report, stillAdmitted } from "./context.ts"
 import type { Activity } from "./context.ts"
 import { sameJson } from "./values.ts"
 import type { Matches } from "./values.ts"
@@ -18,24 +18,7 @@ export interface Terminal {
   readonly final: (input: Json) => void
 }
 
-const deny = (activity: Activity) => Effect.fail(activity.failures.call("denied", "after-grant"))
-
-// The wrappers may have moved the call: the caller is asked again, and an error is a refusal.
-const callerStillAllowed = ({ activity, request }: Terminal, input: Json) =>
-  activity.access.decide({ ...request, input }).pipe(
-    Effect.catchCause((failure) =>
-      Cause.hasInterruptsOnly(failure) ? Effect.interrupt : Effect.succeed("denied" as const),
-    ),
-    Effect.map((decision) => decision === "allowed"),
-  )
-
-// A participant without a grant for this input does not run: at the start and after a change of the input.
-export const stillAdmitted = (activity: Activity, participants: readonly Participant[], input: Json) =>
-  Effect.filter(participants, (participant) =>
-    Effect.tap(permitted(activity, participant, input), (allowed) =>
-      allowed ? Effect.void : report(activity, "participant-denied", { contribution: participant.id }),
-    ),
-  )
+const deny = (activity: Activity) => Effect.fail(activity.failures.call("denied", "never"))
 
 const onInput = (terminal: Terminal, input: Json) =>
   Effect.gen(function* () {
@@ -43,7 +26,9 @@ const onInput = (terminal: Terminal, input: Json) =>
     if (sameJson(input, request.input)) {
       return { answerers, checks }
     }
-    if (!(yield* callerStillAllowed(terminal, input))) {
+    // The wrappers may have moved the call: the caller is asked again, as the same caller.
+    const { target, caller } = request
+    if (!(yield* allowed(activity, { target, input, ...(caller === undefined ? {} : { caller }) }))) {
       return yield* deny(activity)
     }
     return {

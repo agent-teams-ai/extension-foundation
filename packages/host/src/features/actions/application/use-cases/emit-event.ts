@@ -45,6 +45,8 @@ export interface Deliveries {
   ) => Effect.Effect<void, CallFailure>
   /** The observers of a finished operation: a full queue is a diagnostic, not an error. */
   readonly observed: (publication: Publication) => Effect.Effect<void>
+  /** Keeps the cascade counter of the root of `cause` while the work runs. */
+  readonly keeping: <A, E>(area: string, cause: Cause, work: Effect.Effect<A, E>) => Effect.Effect<A, E>
 }
 
 interface Root {
@@ -80,15 +82,22 @@ const deliver = (state: DeliveryState, area: string, delivery: Delivery): Effect
 
 const rootKey = (area: string, { root }: Cause): string => `${area}\n${root}`
 
+const emptyRoot = (): Root => ({ total: 0, pending: 0, plugins: new Set<string>() })
+
 const roots = () => {
   const open = new Map<string, Root>()
+  const hold = (key: string) => {
+    const root = open.get(key) ?? emptyRoot()
+    root.pending += 1
+    open.set(key, root)
+  }
   const release = (key: string) => {
     const root = open.get(key)
     if (root !== undefined && --root.pending === 0) {
       open.delete(key)
     }
   }
-  return { open, release }
+  return { open, hold, release }
 }
 
 const childOf = (state: DeliveryState, cause: Cause, now: number): Cause => ({
@@ -113,7 +122,7 @@ const offer = (state: DeliveryState, queue: Lanes, { chains, publication, now }:
     return "queued"
   }
   const key = rootKey(area, cause)
-  const root = chains.open.get(key) ?? { total: 0, pending: 0, plugins: new Set<string>() }
+  const root = chains.open.get(key) ?? emptyRoot()
   if (root.total + listeners.length > CASCADE_LIMIT) {
     return { plugins: [...root.plugins].toSorted() }
   }
@@ -173,7 +182,22 @@ export function makeDeliveries(state: DeliveryState): Deliveries {
       return outcome
     })
 
-  return { emit: emitWith(state, publish), observed: observedWith(state, publish) }
+  const keeping: Deliveries["keeping"] = (area, cause, work) => {
+    const key = rootKey(area, cause)
+    const held = Effect.sync(() => {
+      chains.hold(key)
+    })
+    return Effect.acquireUseRelease(
+      held,
+      () => work,
+      () =>
+        Effect.sync(() => {
+          chains.release(key)
+        }),
+    )
+  }
+
+  return { emit: emitWith(state, publish), observed: observedWith(state, publish), keeping }
 }
 
 type Publish = (publication: Publication) => Effect.Effect<"queued" | "limited" | "cascade-limit">
