@@ -1,7 +1,7 @@
 import type { Json, Manifest, ManifestContribution, ManifestState } from "@extension-foundation/core"
 import { HostError, oneOwner, openHost } from "../../src/index.ts"
 import type {
-  Area, Capabilities, Host, PackageSource, PluginFiles, PluginHistory, PluginStorage, SecretStore, Subject,
+  Area, Capabilities, Host, PackageSource, PluginFiles, PluginHistory, PluginStorage, Rights, SecretStore, Subject,
 } from "../../src/index.ts"
 import { createMemoryHistory, createMemorySecrets, createMemoryStorage } from "../../src/testing.ts"
 import { encode, packageBytes } from "../features/packages/support.ts"
@@ -76,6 +76,7 @@ export const memoryFiles = (): PluginFiles => {
 export const capabilities: Capabilities = { list: () => [], run: async () => null }
 
 export interface Data {
+  readonly rights?: Rights
   readonly storage: PluginStorage
   readonly files: PluginFiles
   readonly history: PluginHistory
@@ -106,7 +107,7 @@ export const open = (given: Data): Promise<Host> => {
     },
   }
   return openHost({
-    storage: given.storage, files: given.files, capabilities: given.capabilities ?? capabilities, sources: [source], rights: oneOwner(ann.id),
+    storage: given.storage, files: given.files, capabilities: given.capabilities ?? capabilities, sources: [source], rights: given.rights ?? oneOwner(ann.id),
     history: given.history, secrets: given.secrets,
   })
 }

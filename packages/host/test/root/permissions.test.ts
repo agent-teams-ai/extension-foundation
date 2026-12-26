@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { HostError } from "../../src/index.ts"
+import { HostError, oneOwner } from "../../src/index.ts"
 import type { Subject } from "../../src/index.ts"
 import { ann, code, revisionOf, write } from "./host-support.ts"
 import { bound, caller, fixture, info, installed, only, opened, p1, post, shape } from "./permission-support.ts"
@@ -41,7 +41,16 @@ test("a call without a grant is refused and asked; the answer lets the next call
 
 test("a malformed answer never changes the shown question, actor, grants or audit", async (t) => {
   const given = fixture()
-  const { host, area } = await opened(given)
+  const owner = oneOwner(ann.id)
+  const { host, area } = await opened({
+    ...given,
+    rights: {
+      ...owner,
+      may: async (subject, areaId, requests) => subject.id === bob.id
+        ? requests.map(request => request.action !== "host/manage")
+        : owner.may(subject, areaId, requests),
+    },
+  })
   t.after(async () => { await host.close() })
   await installed(area)
   const send = (by: Subject) => code(area.call(write, { projectId: "p1", text: "hello" }, by))
