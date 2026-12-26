@@ -140,3 +140,20 @@ test("a cycle of operations ends", async () => {
     ["x/a/op", "important"], ["x/b/op", "important"],
   ])
 })
+
+test("a read-only operation is marked, and its effect is that of whoever answers it", async () => {
+  const facts = await factsOf(
+    nested("a", [{ id: "acme/issues.create" }], { readOnly: true }),
+    nested("b", [{ id: "host/notify" }], { readOnly: true }),
+    nested("c", [{ id: "acme/projects.read" }], { readOnly: true }),
+    nested("d", []),
+  )
+  const of = (name: string) => {
+    const found = target(facts, `x/${name}/op`)
+    return [found?.readOnly, found?.effect]
+  }
+  assert.deepEqual(of("a"), [true, "send"])
+  assert.deepEqual(of("b"), [true, "run"])
+  assert.deepEqual(of("c"), [true, "read"])
+  assert.deepEqual(of("d"), [undefined, "change"])
+})

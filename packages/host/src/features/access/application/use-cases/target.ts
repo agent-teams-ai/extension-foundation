@@ -16,6 +16,7 @@ export interface Target {
   readonly plugin?: string
   readonly effect: TargetFacts["effect"]
   readonly important: boolean
+  readonly readOnly?: true
   readonly object?: ObjectSpec
   readonly needs: TargetFacts["needs"]
   readonly capability?: Capability
@@ -79,6 +80,14 @@ export function declaredUses(
   }
   const uses = entry.uses.filter((use) => use.id === target)
   return uses.length === 0 ? refused("undeclared") : Effect.succeed(uses)
+}
+
+/** A `handle` or `replace` of an operation: its needs are what the operation does for any caller. */
+export function answersOperation(facts: AccessFacts | undefined, caller: Caller): boolean {
+  const entry = facts?.contributions.find((candidate) =>
+    candidate.caller.contribution === caller.contribution && candidate.caller.plugin === caller.plugin)
+  return (entry?.action === "handle" || entry?.action === "replace")
+    && facts?.targets.find(({ id }) => id === entry.target)?.kind === "operation"
 }
 
 /** A use that counts, with the settings put into its limit. */

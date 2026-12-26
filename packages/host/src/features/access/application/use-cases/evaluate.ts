@@ -1,7 +1,7 @@
 import { canonicalJson } from "@extension-foundation/core"
 import type { Json, NeedUse } from "@extension-foundation/core"
 import { Effect } from "effect"
-import { innerNeed, namesSettings } from "../../domain/inner-needs.ts"
+import { innerNeed, namesObject, namesSettings } from "../../domain/inner-needs.ts"
 import { isFields, neededObject, objectSource } from "../../domain/objects.ts"
 import type { Fields, Needed } from "../../domain/objects.ts"
 import type { Caller, TargetFacts } from "../ports/access.ts"
@@ -12,7 +12,7 @@ import { promised, refused } from "./read.ts"
 import type { Refused } from "./read.ts"
 import { settingsOf } from "./run.ts"
 import type { Run } from "./run.ts"
-import { countedUses, declaredUses, findTarget, unitsOf } from "./target.ts"
+import { answersOperation, countedUses, declaredUses, findTarget, unitsOf } from "./target.ts"
 import type { Target } from "./target.ts"
 
 const DEPTH_LIMIT = 16
@@ -49,13 +49,30 @@ function rightsStep(run: Run, call: {
   )
 }
 
-/** Steps 2 and 3: what the caller declared for this target. */
+/** Step 1a: an operation that only reads stays one, whoever answers it now. */
+const readOnlyStep = ({ readOnly, effect }: Target): Effect.Effect<void, Refused> =>
+  readOnly === true && effect !== "read" ? refused("read-only") : Effect.void
+
+/** Step 3a: a need of an answer says which object it is about, or the grant for another one would serve. */
+function objectStep(target: Target, uses: readonly NeedUse[]): Effect.Effect<void, Refused> {
+  const { object } = target
+  // One use without it is enough to refuse: the call may have been let through by that very one.
+  return object === undefined || uses.every((use) => namesObject(use, object))
+    ? Effect.void
+    : refused("need-without-object")
+}
+
+/** Steps 2, 3 and 3a: what the caller declared for this target. */
 function usesStep(run: Run, call: Call & { readonly caller: Caller }, target: Target) {
   return Effect.gen(function* () {
     const { caller, takesPart, inner } = call
     const declared = yield* declaredUses(run.known.facts, { caller, takesPart, target: target.id })
     const uses = inner === undefined ? declared : [inner.use]
-    return yield* countedUses(target.capability, uses, settingsOf(run, caller.plugin))
+    const counted = yield* countedUses(target.capability, uses, settingsOf(run, caller.plugin))
+    if (!takesPart && (inner !== undefined || answersOperation(run.known.facts, caller))) {
+      yield* objectStep(target, declared)
+    }
+    return counted
   })
 }
 
@@ -64,6 +81,7 @@ export function check(run: Run, call: Call): Effect.Effect<Granted, Refused> {
   return Effect.gen(function* () {
     const { caller, takesPart, input, inner } = call
     const target = yield* findTarget(run.known, call.target)
+    yield* readOnlyStep(target)
     if (takesPart && caller === undefined) {
       return yield* refused("undeclared")
     }
@@ -94,6 +112,9 @@ function innerStep(run: Run, from: {
       return
     }
     const target = yield* findTarget(run.known, use.id)
+    // Both hold whatever the fields turn out to be, so neither waits for the call.
+    yield* readOnlyStep(target)
+    yield* objectStep(target, [use])
     const settings = namesSettings(use) ? yield* settingsOf(run, caller.plugin) : {}
     const found = innerNeed(use, { outer: from.outer, settings }, target.object)
     if (found === "skip") {

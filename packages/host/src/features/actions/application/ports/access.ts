@@ -26,6 +26,7 @@ export interface TargetFacts {
   readonly effect: EffectKind
   readonly importance: "ordinary" | "important"
   readonly object?: { readonly type: string; readonly id: readonly string[] }
+  readonly readOnly?: true
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]
 }
 export interface ContributionFacts {

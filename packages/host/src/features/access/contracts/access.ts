@@ -18,6 +18,7 @@ export interface TargetFacts {
   readonly id: string; readonly kind: "operation" | "event" | "state"; readonly plugin?: string
   readonly effect: EffectKind; readonly importance: "ordinary" | "important"
   readonly object?: { readonly type: string; readonly id: readonly string[] }     // operation: type = its own ID
+  readonly readOnly?: true
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]   // of the active handler or replacement
 }
 export interface ContributionFacts { readonly caller: Caller; readonly action: ManifestAction; readonly target: string; readonly uses: readonly NeedUse[] }

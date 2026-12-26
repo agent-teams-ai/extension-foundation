@@ -19,6 +19,7 @@ export interface Target {
   readonly effect: EffectKind
   readonly importance: Importance
   readonly object?: TargetObject
+  readonly readOnly?: true
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]
 }
 
@@ -57,7 +58,7 @@ const operationTarget = (
   operation: PlannedOperation,
   needs: Target["needs"],
 ): Target => {
-  const { id, object } = operation.declared
+  const { id, object, readOnly } = operation.declared
   const { operations } = sources.plan
   const plugin = sources.manifests.find((m) => m.opens.operations.some((o) => o.id === id))?.id
   return {
@@ -65,6 +66,7 @@ const operationTarget = (
     kind: "operation",
     ...(plugin === undefined ? {} : { plugin }),
     effect: effectOf(id, { operations, capability: sources.effects }),
+    ...(readOnly === true ? { readOnly } : {}),
     importance: importanceOf(id, { operations, capability: sources.importance }),
     // The fields of the object have no type of their own, so the operation is the type.
     ...(object === undefined || object === "none" ? {} : { object: { type: id, id: object } }),

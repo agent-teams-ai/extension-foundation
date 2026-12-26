@@ -8,6 +8,15 @@ export interface Inner {
   readonly needed: Needed
 }
 
+/** A need that says which object it is about: `"every"`, or all fields of the object and no others. */
+export function namesObject({ on }: NeedUse, spec: ObjectSpec): boolean {
+  if (on === undefined || on === "every") {
+    return on === "every"
+  }
+  const parts = Object.keys(on)
+  return parts.length === spec.id.length && spec.id.every((field) => Object.hasOwn(on, field))
+}
+
 export const namesSettings = (use: NeedUse): boolean =>
   typeof use.on === "object" && Object.values(use.on).some((from) => typeof from !== "string")
 

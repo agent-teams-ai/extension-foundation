@@ -29,6 +29,9 @@ const decisions = async (
   return { answers: answers.map(outcome), decisions: answers, ...fakes }
 }
 
+const answering = (name: string, target: string, needs: Parameters<typeof contributionOf>[1]) =>
+  contributionOf(name, needs, { action: "handle", target })
+
 const user = facts({ contributions: [contributionOf(contribution, [uses(write), uses(read), uses(send), uses(list)])] })
 const inTeam = () => [team("t")]
 
@@ -49,7 +52,7 @@ const chain = facts({
     object: { type: creating, id: ["projectId"] },
     needs: [{ caller: contributionOf(handling, []).caller, use: bound }],
   })],
-  contributions: [contributionOf(contribution, [uses(creating), uses(write)]), contributionOf(handling, [bound])],
+  contributions: [contributionOf(contribution, [uses(creating), uses(write)]), answering(handling, creating, [bound])],
 })
 
 test("3: a grant for one project does not open another one, also through another plugin", async () => {
@@ -72,7 +75,7 @@ const three = facts({
   targets: [operation(creating, {
     needs: [read, write, send].map((id) => ({ caller: contributionOf(handling, []).caller, use: uses(id, { on: "every" }) })),
   })],
-  contributions: [contributionOf(contribution, [uses(creating)]), contributionOf(handling, [uses(read), uses(write), uses(send)])],
+  contributions: [contributionOf(contribution, [uses(creating)]), answering(handling, creating, [read, write, send].map((id) => uses(id, { on: "every" })))],
 })
 const threeGrants = [grant({ target: creating }), grant({ target: read, contribution: handling })]
 
@@ -309,5 +312,84 @@ test("operations that need each other end", async () => {
     contributions: [contributionOf(contribution, [uses(first)]), contributionOf(handling, [uses(first), uses(second)])],
   })
   const found = await decisions({ grants: [grant({ target: first })] }, given, [request(first)])
+  assert.deepEqual(found.answers, [true])
+})
+
+const reading = "bob/tasks/summary"
+const answered = (effect: "read" | "send" | "run", action: "handle" | "replace" = "handle") => facts({
+  targets: [operation(reading, { effect, readOnly: true })],
+  contributions: [
+    contributionOf(contribution, [uses(reading)]),
+    contributionOf(handling, [], { action, target: reading }),
+  ],
+})
+
+test("15: a read-only operation that would do more than read is refused for every caller", async () => {
+  const grants = [grant({ target: reading })]
+  // A sending handler, a sending replacement, and `host/notify` that nobody lists: it counts as `run`.
+  for (const given of [answered("send"), answered("send", "replace"), answered("run")]) {
+    const found = await decisions({ grants, trusted: ["everyone"] }, given, [
+      request(reading), request(reading, { caller: null }),
+    ])
+    assert.deepEqual(found.answers, ["never", "never"])
+    assert.equal(found.seen.asked.length, 0)
+  }
+  assert.deepEqual((await decisions({ grants }, answered("read"), [request(reading)])).answers, [true])
+})
+
+test("15: a read-only inner operation that would do more refuses the outer one, also before its object is known", async () => {
+  const given = facts({
+    targets: [
+      operation(creating, { needs: [{ caller: contributionOf(handling, []).caller, use: uses(reading) }] }),
+      operation(reading, { effect: "send", readOnly: true, object: { type: reading, id: ["projectId"] } }),
+    ],
+    contributions: [contributionOf(contribution, [uses(creating)]), answering(handling, creating, [uses(reading)])],
+  })
+  const found = await decisions({ grants: [grant({ target: creating })] }, given, [request(creating, { input: {} })])
+  assert.deepEqual(found.answers, ["never"])
+  assert.equal(found.seen.asked.length, 0)
+  assert.equal(found.seen.recorded[0]?.detail !== undefined, true)
+})
+
+const repo = {
+  id: write, effect: "change" as const, input: { type: "object" as const }, output: { type: "object" as const },
+  contract: "c", importance: "ordinary" as const, object: { type: "repo", id: ["owner", "name"] },
+}
+
+test("16: a need of an answer that does not name the whole object is refused without a question", async () => {
+  const other = { type: "repo", id: ["o", "other"] }
+  const grants = [grant({ target: creating }), grant({ target: write, contribution: handling, object: other })]
+  const given = (use: ReturnType<typeof uses>, action: "handle" | "replace") => facts({
+    targets: [operation(creating, { needs: [{ caller: contributionOf(handling, []).caller, use }] })],
+    contributions: [
+      contributionOf(contribution, [uses(creating)]),
+      contributionOf(handling, [use], { action, target: creating }),
+    ],
+  })
+  const input = { owner: "o", name: "other" }
+  const inner = request(write, { caller: handling, input })
+  const wrong = [
+    uses(write), uses(write, { on: { owner: "owner" } }), uses(write, { on: { owner: "owner", nick: "name" } }),
+    uses(write, { on: { owner: "owner", name: "name", more: "more" } }),
+  ]
+  for (const use of wrong) {
+    for (const action of ["handle", "replace"] as const) {
+      const found = await decisions({ capabilities: [repo], grants }, given(use, action), [
+        request(creating, { input }), inner,
+      ])
+      assert.deepEqual(found.answers, ["never", "never"])
+      assert.equal(found.seen.asked.length, 0)
+    }
+  }
+  const whole = uses(write, { on: { owner: "owner", name: "name" } })
+  assert.deepEqual((await decisions({ capabilities: [repo], grants }, given(whole, "handle"), [inner])).answers, [true])
+  const all = [grant({ target: creating }), grant({ target: write, contribution: handling })]
+  const every = uses(write, { on: "every" })
+  const found = await decisions({ capabilities: [repo], grants: all }, given(every, "handle"), [request(creating), inner])
+  assert.deepEqual(found.answers, [true, true])
+})
+
+test("16: a contribution that is no answer may call without naming the object", async () => {
+  const found = await decisions({ grants: [grant({ target: write })] }, user, [request(write)])
   assert.deepEqual(found.answers, [true])
 })
