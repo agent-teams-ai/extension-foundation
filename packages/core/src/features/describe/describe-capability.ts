@@ -14,7 +14,7 @@ export interface DescribedCapability {
   readonly output: JsonSchema
   readonly contract: string
   readonly object?: { readonly type: string; readonly id: readonly string[] }
-  readonly returns?: ObjectFields
+  readonly returns?: { readonly type: string; readonly id: readonly string[]; readonly revision?: string }
   /** The output was made with `listed(...)`. */
   readonly listed?: true
   readonly only?: { readonly schema: JsonSchema; readonly required: boolean }
