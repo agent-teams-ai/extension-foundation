@@ -21,7 +21,7 @@ export interface AnswerGrant {
 
 /** Whom the grants of an answer are for. Managers have no person of their own: their answer is for everyone. */
 export const audienceOf = (question: { readonly for: string }, everyone: true | undefined): string =>
-  everyone || question.for === "managers" ? "everyone" : question.for
+  everyone === true || question.for === "managers" ? "everyone" : question.for
 
 /** The objects the answer is about: the one the person chose, else each item object once. */
 function objectsOf(question: StoredQuestion, given: Given): readonly (AskedObject | "every")[] {

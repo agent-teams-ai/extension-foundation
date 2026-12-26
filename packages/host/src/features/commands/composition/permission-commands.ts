@@ -26,7 +26,16 @@ export function permissionCommands(wired: Wired, state: AreaState, { gate, chang
     questions: (by) => reading(gate, readQuestions(wired, state, by)),
     answer: (question, given, by, wider) => {
       const { id, revision } = question
-      return changing(answer(wired, state, { id, revision, answer: given, by, ...wider }))
+      // `wider` comes from the caller: only its two fields are taken, and nothing in it can name who answers.
+      const object = wider?.object
+      return changing(answer(wired, state, {
+        ...(object === undefined ? {} : { object }),
+        ...(wider?.everyone === true ? { everyone: true as const } : {}),
+        id,
+        revision,
+        answer: given,
+        by,
+      }))
     },
     permissions: (plugin, by) => reading(gate, readPermissions(wired, state, { plugin, by })),
     allow: (plugin, wanted, by) => changing(allow(wired, state, { plugin, wanted, by })),

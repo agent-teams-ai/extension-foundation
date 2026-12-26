@@ -300,10 +300,11 @@ test("7: a new address asks for the secret again, and a redirect never carries i
 const hostile = () => [install("acme/projects"), install("dave/sender"), install("eve/hostile"), acme];
 const said = async (app: App, name: string, value: string): Promise<string> =>
   (await ask<{ said: string }>(app, eve(name, value))).said;
+/** `who reason`: the contribution that was refused, or for a call of a person the target. */
 const reasons = async (app: App): Promise<readonly string[]> =>
-  (await ask<{ code: string; contribution?: string; detail?: { reason?: string } }[]>(app, request("diagnostics")))
-    .filter(entry => entry.contribution?.startsWith("eve/") === true)
-    .map(entry => `${entry.contribution} ${entry.detail?.reason ?? entry.code}`);
+  (await ask<{ code: string; contribution?: string; detail?: { target?: string; reason?: string } }[]>(app,
+    request("diagnostics")))
+    .map(entry => `${entry.contribution ?? entry.detail?.target} ${entry.detail?.reason ?? entry.code}`);
 
 test("8: a plugin does not reach another project through the operation of another, itself or by a wrapper", async () => {
   await inApp(async app => {
@@ -313,29 +314,34 @@ test("8: a plugin does not reach another project through the operation of anothe
     assert.equal(await said(app, "cross", "p1"), "done");
     assert.match(await said(app, "cross", "p2"), /^denied/u);
     assert.deepEqual(await titles(app), ["from eve"]);
-    assert.ok((await reasons(app)).some(one => one.startsWith("eve/hostile/on-cross ")), "no reason");
+    assert.ok((await reasons(app)).includes("eve/hostile/on-cross missing"), "no reason");
   });
   await inApp(async app => {
     await all(app, ...hostile(), allow("eve/hostile", yes("eve/hostile/redirect", createTask)));
     refused(await app.send(task("mine")), "denied");
+    assert.deepEqual(await reasons(app), [`${createTask} missing`]);
     assert.deepEqual(await titles(app), []);
   });
 });
 
+// Only a decision about access is written to the diagnostics: these four are refused behind it, and the reason
+// reaches the plugin alone.
 test("8: a local address, a kept context, a foreign state and a foreign secret are refused", async () => {
-  const local = await serve(undefined, "http");
+  const local = await serve();
   const server = await serve();
   await inApp(async app => {
-    await all(app, ...hostile(), ...sender(server).slice(1),
-      request("saveSettings", { plugin: "eve/hostile", values: { url: local.origin } }),
-      allow("eve/hostile", yes("eve/hostile/on-local", "host/http.request"),
-        yes("eve/hostile/on-steal", "host/http.request"), yes("eve/hostile/on-keep", "app/projects.read")));
-    assert.match(await said(app, "local", local.origin), /^failed .*"address"/u);
+    const url = (to: Server) => request("saveSettings", { plugin: "eve/hostile", values: { url: to.origin } });
+    // The application allows `server` only: `local` is refused for its address.
+    await all(app, ...hostile(), ...sender(server).slice(1), url(local), allow("eve/hostile",
+      yes("eve/hostile/on-local", "host/http.request"), yes("eve/hostile/on-keep", "app/projects.read")));
+    assert.equal(await said(app, "local", local.origin), 'failed {"reason":"address"}');
     assert.equal(await said(app, "keep", "keep"), "kept");
-    assert.doesNotMatch(await said(app, "keep", "use"), /^done/u);
-    assert.doesNotMatch(await said(app, "state", ""), /sent-by-dave|^done/u);
-    assert.match(await said(app, "steal", local.origin), /^failed .*"(secret|address)"/u);
-    assert.equal(local.seen.length, 0);
+    assert.equal(await said(app, "keep", "use"), "unavailable null");
+    assert.equal(await said(app, "state", ""), "unavailable null");
+    // To the allowed origin, so that nothing but the secret can be the reason.
+    await all(app, url(server), allow("eve/hostile", yes("eve/hostile/on-steal", "host/http.request")));
+    assert.equal(await said(app, "steal", server.origin), 'failed {"name":"key","reason":"secret"}');
+    assert.deepEqual([local.seen.length, server.seen.length], [0, 0]);
   }, outside(server));
 });
 
@@ -345,6 +351,8 @@ test("8: a hundred different requests make twenty questions", () => inApp(async 
   const { items, limited } = await questions(app);
   assert.equal(items.length, 20);
   assert.deepEqual(limited, ["eve/hostile"]);
+  const found = await reasons(app);
+  for (let index = 0; index < 100; index += 1) assert.ok(found.includes(`eve/hostile/flood-${index} missing`));
 }));
 
 test("8: an old name of another plugin cannot be claimed", () => withData(async data => {
@@ -357,8 +365,10 @@ test("8: an old name of another plugin cannot be claimed", () => withData(async 
       return JSON.stringify(manifest);
     });
     const installed = await app.send(request("install", { source }));
+    refused(installed, "bad-manifest");
+    assert.match(JSON.stringify(installed.error?.detail), /"code":"foreign-name"/u);
     assert.deepEqual(await ask(app, run("dave/sender/status")), { ok: true });
-    if (installed.ok) assert.ok((await ask<View[]>(app, request("state"))).some(view => view.plugin === "eve/hostile"));
+    assert.ok(!(await ask<View[]>(app, request("state"))).some(view => view.plugin === "eve/hostile"));
   });
 }));
 

@@ -39,6 +39,23 @@ test("a call without a grant is refused and asked; the answer lets the next call
   await host.close()
 })
 
+test("what widens an answer gives nothing but an object and `everyone: true`", async () => {
+  const { host, area } = await opened(fixture())
+  await installed(area)
+  const send = (by: Subject) => code(area.call(write, { projectId: "p1", text: "hello" }, by))
+  assert.equal(await send(bob), "denied")
+  const [question] = (await area.questions(bob)).items
+  assert.ok(question !== undefined)
+  // Both come from outside the types: a text instead of `true`, and another person in the place of `by`.
+  const forged: Record<string, unknown> = { everyone: true, by: ann }
+  assert.equal(await code(area.answer(question, "always", bob, forged)), "not-allowed")
+  const text: Record<string, unknown> = { everyone: "true" }
+  await area.answer(question, "always", bob, text)
+  assert.equal(await send(bob), "done")
+  assert.equal(await send(ann), "denied")
+  await host.close()
+})
+
 test("allow takes what the plugin asks for, and only that", async () => {
   const given = fixture()
   const { host, area } = await opened(given)
