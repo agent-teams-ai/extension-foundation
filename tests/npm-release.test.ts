@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createProcessExecutor } from "node-or-bun";
@@ -262,6 +262,8 @@ test("a narrower react range and any other exact peer are refused, the accepted 
 });
 
 test("packing turns the exact React peers into the range and leaves dependencies exact", async context => {
+  const pnpmCli = process.env["npm_execpath"];
+  assert.ok(pnpmCli && isAbsolute(pnpmCli), "Run this test through the repository's pinned pnpm");
   const directory = await temporary(context);
   for (const [name, peers] of [["core", ["react"]], ["kit", ["react", "react-dom"]]] as const) {
     const packageRoot = fileURLToPath(new URL(`../packages/${name}/`, import.meta.url));
@@ -272,7 +274,7 @@ test("packing turns the exact React peers into the range and leaves dependencies
       return result.stdout;
     };
     const target = join(directory, name);
-    await run("pnpm", ["pack", "--config.ignore-scripts=true", "--pack-destination", target, ...publishedPackArguments]);
+    await run(process.execPath, [pnpmCli, "pack", "--config.ignore-scripts=true", "--pack-destination", target, ...publishedPackArguments]);
     const [archive] = await readdir(target);
     const packed = JSON.parse(await run("tar", ["-xOzf", join(target, archive!), "package/package.json"])) as
       { peerDependencies: Record<string, string>; dependencies: Record<string, string> };
