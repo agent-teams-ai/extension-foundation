@@ -54,6 +54,7 @@ export const ports: PluginPorts = {
     moveObject: () => Effect.die(new Error("unexpected moveObject")),
   },
   readForeign: () => Effect.die(new Error("unexpected readForeign")),
+  settings: () => Effect.die(new Error("unexpected settings")),
 }
 
 /** Reads a foreign state as the Host does without permissions: straight from `states`. */

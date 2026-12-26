@@ -74,6 +74,7 @@ export const ports: PluginPorts = {
     moveObject: () => Effect.die(new Error("unexpected moveObject")),
   },
   readForeign: () => Effect.die(new Error("unexpected readForeign")),
+  settings: () => Effect.die(new Error("unexpected settings")),
 }
 
 export type Behaviour = (

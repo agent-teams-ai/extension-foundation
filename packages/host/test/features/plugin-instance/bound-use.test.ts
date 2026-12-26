@@ -55,3 +55,13 @@ test("the outer input is that of the operation this run serves", () => {
   assert.equal(outerInputOf("observe", { id: "e", data: input }), undefined)
   assert.equal(outerInputOf("add", input), undefined)
 })
+
+test("6: a setting in `on` is compared with the value of this setting; a secret, an unknown name or no settings allow nothing", () => {
+  const use: NeedUse = { id: target, on: { project: { setting: "project" } } }
+  const check = (input: unknown, settings?: { readonly [name: string]: unknown }) => mayCall([use], target, input, outer, settings)
+  assert.ok(check({ project: "p" }, { project: "p" }))
+  assert.ok(!check({ project: "q" }, { project: "p" }))
+  assert.ok(!check({ project: "p" }, {}))
+  assert.ok(!check({ project: "p" }))
+  assert.ok(!check({ project: { secret: true, name: "project" } }, { project: { secret: true, name: "project" } }))
+})
