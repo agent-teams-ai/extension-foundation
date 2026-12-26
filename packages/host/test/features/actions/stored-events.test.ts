@@ -284,3 +284,25 @@ test("a corrupt record is reported, stays and does not disturb the others", asyn
   assert.deepEqual(state.diagnostics.map(({ code }) => code), ["event-broken"])
   assert.deepEqual(events(state).map(({ key }) => key), ["team/broken/1/"])
 })
+
+test("two runs of one operation in one activity are observed twice", async () => {
+  const state = world()
+  const op = "acme/app/save"
+  state.handlers.set("acme/app/h", () => Effect.succeed({ title: "done" }))
+  state.handlers.set("x/o/p", () => Effect.void)
+  const app = manifest("acme/app", {
+    operations: [operation(op)],
+    contributes: [contribution("acme/app/h", "handle", op)],
+  })
+  const observer = manifest("x/o", { contributes: [contribution("x/o/p", "observe", op)] })
+  await withActions(state, (actions) =>
+    Effect.gen(function* () {
+      yield* actions.refresh("team", active(app, observer), choices)
+      for (const title of ["a", "b"]) {
+        yield* actions.run({ area: "team", target: op, input: { title }, cause: cause() })
+      }
+      yield* settle(state)
+    }),
+  )
+  assert.equal(count(state, "x/o/p"), 2)
+})
