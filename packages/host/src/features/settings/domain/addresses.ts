@@ -9,7 +9,9 @@ export function originOf(value: unknown): string | undefined {
     return undefined
   }
   try {
-    return new URL(value).origin
+    const { origin } = new URL(value)
+    // An encoded or full width asterisk becomes a wildcard only here.
+    return origin.includes("*") ? undefined : origin
   } catch {
     return undefined
   }

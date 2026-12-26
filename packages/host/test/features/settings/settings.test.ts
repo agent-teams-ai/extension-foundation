@@ -127,7 +127,7 @@ test("an unknown name or a wrong value changes nothing; only a person saves", as
 test("8: an origin has no path, user name or wildcard and is written in its normal form", async () => {
   const given = world([value("server"), secretSetting("token", [{ setting: "server" }])])
   await run(given, (settings) => Effect.gen(function* () {
-    for (const server of ["https://a.example.com/api", "https://*.example.com", "https://u@example.com"]) {
+    for (const server of ["https://a.example.com/api", "https://*.example.com", "https://u@example.com", "https://%2A.example.com", "https://\uFF0A.example.com"]) {
       assert.deepEqual(yield* problemsOf(settings.save(key, ann, { server, token: "t" }, shown)), ["server"], server)
     }
     for (const [server, origin] of [["HTTPS://A.Example.com", "https://a.example.com"], ["http://a.example.com:80", "http://a.example.com"]] satisfies [string, string][]) {
@@ -166,5 +166,36 @@ test("a secret is refused unless the person was shown exactly where it goes", as
     assert.equal(given.secrets.refs.size, 0)
     yield* settings.save(key, ann, { token: "t" }, { token: ["HTTPS://two.example.com"] })
     assert.equal((yield* settings.secret(key, ann, "token"))?.value, "t")
+  }))
+})
+
+test("a secret never becomes an address, even when `sendTo` names it", async () => {
+  const given = world([secretSetting("key"), secretSetting("token", [{ setting: "key" }])])
+  await run(given, (settings) => Effect.gen(function* () {
+    const entered = { key: "https://secret.example.com", token: "t" }
+    const seen = { key: ["https://api.example.com"], token: ["https://secret.example.com"] }
+    assert.deepEqual(yield* problemsOf(settings.save(key, ann, entered, seen)), ["token"])
+    assert.equal(given.secrets.refs.size, 0)
+  }))
+})
+
+test("a save that failed after it was stored keeps the new secret", async () => {
+  const state = { fail: false }
+  const inner = createMemoryStorage()
+  const storage: PluginStorage = {
+    ...inner,
+    save: async (record) => {
+      const saved = await inner.save(record)
+      if (state.fail) throw new Error("the answer was lost")
+      return saved
+    },
+  }
+  const given = world([secretSetting("token")], storage)
+  await run(given, (settings) => Effect.gen(function* () {
+    yield* settings.save(key, ann, { token: "old" }, shown)
+    state.fail = true
+    yield* Effect.flip(settings.save(key, ann, { token: "new" }, shown))
+    state.fail = false
+    assert.equal((yield* settings.secret(key, ann, "token"))?.value, "new")
   }))
 })

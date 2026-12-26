@@ -73,13 +73,14 @@ const secretsOf = (sources: Sources, request: Request, changes: readonly Change[
     const records = yield* loadRecords(sources, key, subject, declared.values())
     const address = (name: string): Json | undefined => {
       const setting = declared.get(name)
-      if (setting === undefined) {
-        return undefined
+      // Only an ordinary value is an address: the text of a secret never reaches `sendTo`.
+      if (setting?.kind !== "value") {
+        return
       }
       const change = changes.find((entry) => entry.setting === setting)
       const owner = ownerOf(setting, subject)
       const current = valueOf(setting, owner === undefined ? undefined : records.get(owner))
-      return change === undefined ? current : change.value ?? (setting.kind === "value" ? setting.default : undefined)
+      return change === undefined ? current : change.value ?? setting.default
     }
     const entered = new Map<string, NewSecret>()
     const refused: string[] = []
@@ -123,6 +124,21 @@ const discard = (sources: Sources, ref: string): Effect.Effect<void> =>
     Effect.catchCause(() => Effect.logWarning("a secret without use could not be removed")),
   )
 
+/**
+ * A failed save may have been stored all the same, so a new secret is removed only when the record, read again, does
+ * not hold it. If it cannot be read, the secret stays.
+ */
+const discardUnheld = (
+  sources: Sources,
+  at: { readonly key: PluginKey; readonly owner: string },
+  ref: string,
+): Effect.Effect<void> =>
+  loadRecord(sources, at.key, at.owner).pipe(
+    Effect.flatMap(({ record }) =>
+      Object.values(record.secrets).some((held) => held.ref === ref) ? Effect.void : discard(sources, ref)),
+    Effect.catchCause(() => Effect.logWarning("a secret that may be without use was kept")),
+  )
+
 /** Writes one record; answers the references it no longer holds. */
 const writeOwner = (
   sources: Sources,
@@ -150,11 +166,15 @@ const commit = (
   entered: ReadonlyMap<string, NewSecret>,
 ): Effect.Effect<void, StorageFailure> =>
   Effect.suspend(() => {
-    const unused = new Set<string>()
+    // The new references that no saved record holds yet, with the owner whose record would.
+    const unused = new Map<string, string>()
     const work = Effect.gen(function* () {
-      for (const { ref, value } of entered.values()) {
-        unused.add(ref)
-        yield* inSecrets(sources, "put", () => sources.secrets.put(ref, value))
+      for (const { setting, owner } of changes) {
+        const secret = entered.get(setting.name)
+        if (secret !== undefined) {
+          unused.set(secret.ref, owner)
+          yield* inSecrets(sources, "put", () => sources.secrets.put(secret.ref, secret.value))
+        }
       }
       for (const owner of new Set(changes.map((change) => change.owner))) {
         const own = changes.filter((change) => change.owner === owner)
@@ -168,10 +188,9 @@ const commit = (
         yield* Effect.forEach(replaced, (ref) => discard(sources, ref), { discard: true })
       }
     })
-    return work.pipe(
-      Effect.ensuring(Effect.suspend(() => Effect.forEach([...unused], (ref) => discard(sources, ref), { discard: true }))),
-      Effect.uninterruptible,
-    )
+    const cleanup = Effect.suspend(() =>
+      Effect.forEach([...unused], ([ref, owner]) => discardUnheld(sources, { key, owner }, ref), { discard: true }))
+    return work.pipe(Effect.ensuring(cleanup), Effect.uninterruptible)
   })
 
 export const saveSettings = (
