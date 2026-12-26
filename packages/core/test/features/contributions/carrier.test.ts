@@ -1,7 +1,6 @@
 import { deepEqual, equal, ok, throws } from "node:assert/strict";
-import { snapshotMetadata } from "../../../src/index.ts";
 import test from "node:test";
-import { contributionLimits, matchPointContributions, type OwnerExtensionPoint } from "../../../src/features/contributions/index.ts";
+import { contributionLimits, matchPointContributions, snapshotMetadata, type OwnerExtensionPoint } from "../../../src/features/contributions/index.ts";
 
 const anything: OwnerExtensionPoint<unknown> = { id: "test/point", revision: 1, contracts: [{ id: "test/value", revision: 1, operation: "add", validate: (_value): _value is unknown => true }] };
 const entry = (payload: unknown, id = "test/entry") => ({
@@ -10,7 +9,7 @@ const entry = (payload: unknown, id = "test/entry") => ({
 });
 const invalid = { ok: false, reason: "invalid-contribution-carrier" };
 
-test("the public inert snapshot detaches plain inputs and refuses accessors before reading", () => {
+test("the inert snapshot detaches plain inputs and refuses accessors before reading", () => {
   const source = { nested: [null, true, 1, "text", {}] };
   const snapshot = snapshotMetadata(source);
   deepEqual(snapshot, source);
