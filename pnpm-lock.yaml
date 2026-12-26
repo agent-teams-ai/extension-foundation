@@ -180,9 +180,6 @@ importers:
       '@extension-foundation/core':
         specifier: workspace:*
         version: link:packages/core
-      '@extension-foundation/kit':
-        specifier: workspace:*
-        version: link:packages/kit
       '@extension-foundation/node-artifact':
         specifier: workspace:*
         version: link:packages/node-artifact
@@ -292,6 +289,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
+      node-or-bun:
+        specifier: 'catalog:'
+        version: 0.3.0
 
   fixtures/notes-contract:
     dependencies:
