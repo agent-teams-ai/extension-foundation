@@ -28,11 +28,17 @@ export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (depe
     const neighbours = { running, access, diagnostics, failures, sets }
     const deliveries = makeDeliveries({ ...neighbours, applicationEvents, newActivity, lanes })
     const operations = { ...neighbours, deliveries }
+    // Added before any worker starts, so it runs after all of them have stopped.
+    yield* Effect.addFinalizer(() => {
+      const count = deliveries.dropped()
+      return count === 0 ? Effect.void : Effect.logWarning("deliveries dropped at close", { count })
+    })
     const actions: Actions = Object.freeze({
       refresh: (area, active, choices) =>
-        Effect.sync(() =>
-          refreshActions({ sets, capabilities }, area, { manifests: active.map((p) => p.manifest), choices }),
-        ),
+        Effect.sync(() => {
+          deliveries.replanned(area)
+          return refreshActions({ sets, capabilities }, area, { manifests: active.map((p) => p.manifest), choices })
+        }),
       run: (request) => runOperation(operations, request),
       items: (area, place) => structuredClone(sets.get(area)?.plan.places.get(place) ?? []),
       describe: (area, operation) => {

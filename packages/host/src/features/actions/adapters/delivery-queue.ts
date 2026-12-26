@@ -6,6 +6,7 @@ export const newActivity = (): string => randomUUID()
 export interface Lanes<T> {
   /** All or none, in one synchronous step: `false` when they do not all fit. */
   readonly offer: (deliveries: readonly { readonly lane: string; readonly value: T }[]) => boolean
+  readonly waiting: () => number
 }
 
 export interface QueueOptions<T> {
@@ -54,5 +55,5 @@ export const makeLanes = <T>(options: QueueOptions<T>): Effect.Effect<Lanes<T>, 
       }
       return true
     }
-    return { offer }
+    return { offer, waiting: () => waiting }
   })

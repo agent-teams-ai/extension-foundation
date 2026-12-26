@@ -95,6 +95,8 @@ boundaries:
       builtins:
         - node:assert/strict
         - node:child_process
+        - node:events
+        - node:readline
         - node:fs
         - node:fs/promises
         - node:os
@@ -1059,6 +1061,8 @@ boundaries:
     roots:
       - packages/host/src/index.ts
       - packages/host/src/testing.ts
+      - packages/host/src/open-host.ts
+      - packages/host/src/host-errors.ts
     entrypoints:
       - packages/host/src/index.ts
       - packages/host/src/testing.ts
@@ -1067,8 +1071,18 @@ boundaries:
         - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.access
+        - package.extension.host.feature.actions
+        - package.extension.host.feature.calls
+        - package.extension.host.feature.running
+        - package.extension.host.feature.diagnostics
+        - package.extension.host.feature.relation-graph
         - package.extension.host.feature.packages
-      packages: []
+        - package.extension.host.feature.commands
+        - package.extension.host.composition
+        - package.extension.core
+      packages:
+        - effect
+        - "@extension-foundation/core"
       builtins: []
       runtimeReferences: []
     packageExports:
@@ -1079,6 +1093,10 @@ boundaries:
     roots:
       - packages/host/src/features/installations
     entrypoints:
+      - packages/host/src/features/installations/composition/plugin-states.module.ts
+      - packages/host/src/features/installations/composition/plugin-states.declaration.ts
+      - packages/host/src/features/installations/composition/installations.module.ts
+      - packages/host/src/features/installations/composition/installations.declaration.ts
       - packages/host/src/features/installations/index.ts
       - packages/host/src/features/installations/contracts/errors.ts
       - packages/host/src/features/installations/contracts/installations.ts
@@ -1135,6 +1153,8 @@ boundaries:
     entrypoints:
       - packages/host/src/features/running/index.ts
       - packages/host/src/features/running/contracts/running.ts
+      - packages/host/src/features/running/contracts/report.ts
+      - packages/host/src/features/running/composition/running.group.ts
       - packages/host/src/features/running/composition/running.contracts.ts
       - packages/host/src/features/running/adapters/instance-owner.ts
       - packages/host/src/features/running/composition/failures.ts
@@ -1160,10 +1180,14 @@ boundaries:
     roots:
       - packages/host/src/features/access
     entrypoints:
+      - packages/host/src/features/access/adapters/test-allow-all.ts
       - packages/host/src/features/access/index.ts
       - packages/host/src/features/access/contracts/access.ts
       - packages/host/src/features/access/contracts/capabilities.ts
       - packages/host/src/features/access/composition/access.contracts.ts
+      - packages/host/src/features/access/composition/access.group.ts
+      - packages/host/src/features/access/composition/access.declaration.ts
+      - packages/host/src/features/access/composition/access.module.ts
     allow:
       boundaries:
         - package.extension.host.feature.plugin-instance
@@ -1173,6 +1197,8 @@ boundaries:
         - "@get-modular/assembly"
         - "@extension-foundation/core"
         - effect
+        - "@get-modular/core"
+        - "@get-modular/effect"
       builtins: []
       runtimeReferences: []
   - id: package.extension.host.feature.actions
@@ -1180,8 +1206,11 @@ boundaries:
     roots:
       - packages/host/src/features/actions
     entrypoints:
+      - packages/host/src/features/actions/composition/actions.module.ts
+      - packages/host/src/features/actions/composition/actions.declaration.ts
       - packages/host/src/features/actions/index.ts
       - packages/host/src/features/actions/contracts/actions.ts
+      - packages/host/src/features/actions/contracts/items.ts
       - packages/host/src/features/actions/composition/actions.contracts.ts
       - packages/host/src/features/actions/composition/actions.group.ts
       - packages/host/src/features/actions/domain/participants.ts
@@ -1209,8 +1238,11 @@ boundaries:
     roots:
       - packages/host/src/features/diagnostics
     entrypoints:
+      - packages/host/src/features/diagnostics/composition/diagnostics.module.ts
+      - packages/host/src/features/diagnostics/composition/diagnostics.declaration.ts
       - packages/host/src/features/diagnostics/index.ts
       - packages/host/src/features/diagnostics/contracts/diagnostics.ts
+      - packages/host/src/features/diagnostics/contracts/entry.ts
       - packages/host/src/features/diagnostics/composition/diagnostics.contracts.ts
       - packages/host/src/features/diagnostics/composition/diagnostics.group.ts
     allow:
@@ -1229,6 +1261,8 @@ boundaries:
     roots:
       - packages/host/src/features/calls
     entrypoints:
+      - packages/host/src/features/calls/composition/calls.module.ts
+      - packages/host/src/features/calls/composition/calls.declaration.ts
       - packages/host/src/features/calls/index.ts
       - packages/host/src/features/calls/contracts/calls.ts
       - packages/host/src/features/calls/composition/calls.contracts.ts
@@ -1254,13 +1288,25 @@ boundaries:
     roots:
       - packages/host/src/composition
     entrypoints:
+      - packages/host/src/composition/host-inputs.declaration.ts
       - packages/host/src/composition/instance-factory.declaration.ts
       - packages/host/src/composition/instance-factory.module.ts
       - packages/host/src/composition/instances.group.ts
       - packages/host/src/composition/plugin-instance.root.ts
+      - packages/host/src/composition/host.root.ts
+      - packages/host/src/composition/host.inputs.ts
     allow:
       boundaries:
+        - package.extension.host.feature.installations
         - package.extension.host.feature.plugin-instance
+        - package.extension.host.feature.access
+        - package.extension.host.feature.actions
+        - package.extension.host.feature.calls
+        - package.extension.host.feature.running
+        - package.extension.host.feature.diagnostics
+        - package.extension.host.feature.relation-graph
+        - package.extension.host.feature.packages
+        - package.extension.host.feature.commands
       packages:
         - "@get-modular/assembly"
         - "@get-modular/core"
@@ -1359,8 +1405,11 @@ boundaries:
     roots:
       - packages/host/src/features/relation-graph
     entrypoints:
+      - packages/host/src/features/relation-graph/composition/relation-graph.module.ts
+      - packages/host/src/features/relation-graph/composition/relation-graph.declaration.ts
       - packages/host/src/features/relation-graph/index.ts
       - packages/host/src/features/relation-graph/contracts/relation-graph.ts
+      - packages/host/src/features/relation-graph/contracts/relations.ts
       - packages/host/src/features/relation-graph/composition/relation-graph.contracts.ts
       - packages/host/src/features/relation-graph/composition/relation-graph.group.ts
       - packages/host/src/features/relation-graph/domain/links.ts
@@ -1447,6 +1496,55 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
+  - id: package.extension.host.feature.commands
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/commands
+    entrypoints:
+      - packages/host/src/features/commands/index.ts
+      - packages/host/src/features/commands/contracts/commands.ts
+      - packages/host/src/features/commands/contracts/host.ts
+      - packages/host/src/features/commands/contracts/host-error.ts
+      - packages/host/src/features/commands/composition/commands.contracts.ts
+      - packages/host/src/features/commands/composition/commands.declaration.ts
+      - packages/host/src/features/commands/composition/commands.group.ts
+      - packages/host/src/features/commands/composition/commands.module.ts
+      - packages/host/src/features/commands/domain/select-active.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.installations
+        - package.extension.host.feature.plugin-instance
+        - package.extension.host.feature.access
+        - package.extension.host.feature.actions
+        - package.extension.host.feature.calls
+        - package.extension.host.feature.running
+        - package.extension.host.feature.diagnostics
+        - package.extension.host.feature.relation-graph
+        - package.extension.host.feature.packages
+        - package.extension.core
+      packages:
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - "@extension-foundation/core"
+        - effect
+        - semver
+      builtins:
+        - node:crypto
+      runtimeReferences: []
+  - id: package.extension.host.feature.commands.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/commands
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.host.feature.commands
+      packages: []
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.test-support
     dependencyMode: development
     roots:
@@ -1464,6 +1562,13 @@ boundaries:
         - package.extension.host.feature.calls
         - package.extension.host.feature.diagnostics.test
         - package.extension.host
+        - package.extension.host.feature.commands.test
+        - package.extension.host.feature.access
+        - package.extension.host.feature.actions
+        - package.extension.host.feature.calls
+        - package.extension.host.feature.diagnostics
+        - package.extension.host.feature.relation-graph
+        - package.extension.host.feature.commands
         - package.extension.host.composition
         - package.extension.host.feature.plugin-instance
         - package.extension.host.feature.running
@@ -1486,6 +1591,7 @@ boundaries:
       builtins:
         - node:url
         - node:assert/strict
+        - node:crypto
         - node:fs
         - node:test
       runtimeReferences: []
@@ -1796,6 +1902,8 @@ boundaries:
     roots:
       - packages/host/src/features/packages
     entrypoints:
+      - packages/host/src/features/packages/composition/packages.module.ts
+      - packages/host/src/features/packages/composition/packages.declaration.ts
       - packages/host/src/features/packages/index.ts
       - packages/host/src/features/packages/contracts/errors.ts
       - packages/host/src/features/packages/contracts/packages.ts

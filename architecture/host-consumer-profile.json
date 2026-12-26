@@ -27,10 +27,6 @@
     {
       "rule": "module and root tests with smoke and isolate",
       "until": "release of @get-modular/effect/testing"
-    },
-    {
-      "rule": "checkWiring",
-      "until": "composition root"
     }
   ]
 }

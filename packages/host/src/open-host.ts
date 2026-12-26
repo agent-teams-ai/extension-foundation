@@ -1,0 +1,104 @@
+import { Cause, Effect, Exit, Layer, Logger, ManagedRuntime } from "effect"
+import { HostRoots, prepareHost } from "./composition/host.root.ts"
+import type { ApplicationEvents } from "./features/actions/composition/actions.contracts.ts"
+import type { AreaCommands } from "./features/commands/contracts/commands.ts"
+import { HostError } from "./features/commands/contracts/host-error.ts"
+import type { Area, Host, HostOptions } from "./features/commands/contracts/host.ts"
+import { hostError } from "./host-errors.ts"
+
+// `defineEvent` keeps the id and the schema on the value; other described values are not events.
+const eventsOf = (events: readonly object[]): ApplicationEvents =>
+  events.map((event) => {
+    if (!("kind" in event) || event.kind !== "event" || !("id" in event) || typeof event.id !== "string" || !("data" in event)) {
+      throw new TypeError("\"events\" takes values made by defineEvent")
+    }
+    return { id: event.id, data: JSON.parse(JSON.stringify(event.data)) as ApplicationEvents[number]["data"] }
+  })
+
+type Run = <A, E>(work: Effect.Effect<A, E>, signal?: AbortSignal) => Promise<A>
+
+const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Area => {
+  const area: Area = {
+    preview: (source) => run(commands.preview(source)),
+    install: (preview, by) => run(commands.install(preview, by)),
+    enable: (plugin, revision) => run(commands.enable(plugin, revision)),
+    disable: (plugin, revision) => run(commands.disable(plugin, revision)),
+    remove: (plugin, revision, data) => run(commands.remove(plugin, revision, data)),
+    choose: (target, contribution) => run(commands.choose(target, contribution)),
+    order: (target, contributions) => run(commands.order(target, contributions)),
+    list: () => run(commands.list()),
+    items: (place) => {
+      if (closed()) {
+        throw new HostError("host-closed")
+      }
+      return commands.items(place)
+    },
+    call: (operation, input, by, signal) => run(commands.call(operation, input, by), signal),
+    emit: (event, data, options) => run(commands.emit(event, data, options)),
+    relations: () => run(commands.relations()),
+    diagnostics: () => run(commands.diagnostics()),
+  }
+  return Object.freeze(area)
+}
+
+const allowsEverything = (options: unknown): boolean =>
+  typeof options === "object" && options !== null && "access" in options &&
+  typeof options.access === "object" && options.access !== null && "mode" in options.access &&
+  options.access.mode === "test-allow-all"
+
+/** Opens the Host of an application. Only the test access mode exists until the permission step. */
+export async function openHost(options: HostOptions): Promise<Host> {
+  // Checked as a value: JavaScript can call without it, whatever the types say.
+  if (!allowsEverything(options)) {
+    throw new HostError("access-required")
+  }
+  const prepared = await prepareHost()
+  if (prepared.status !== "prepared") {
+    throw new Error("the Host composition is invalid")
+  }
+  const { storage, files, capabilities, sources = [], events = [] } = options
+  const applicationEvents = eventsOf(events)
+  const inputs = {
+    storage: { "extension-foundation/host/storage": storage },
+    files: { "extension-foundation/host/files": files },
+    capabilities: { "extension-foundation/host/capabilities": capabilities },
+    events: { "extension-foundation/host/application-events": applicationEvents },
+    sources: { "extension-foundation/host/package-sources": sources },
+  }
+  // The standard output belongs to the application: the warnings of the Host go to the error output.
+  const toStderr = Layer.succeed(Logger.LogToStderr, true)
+  const layer = prepared.prepared.layer(HostRoots, { inputs }).pipe(Layer.provideMerge(toStderr))
+  const runtime = ManagedRuntime.make(layer)
+  const { commands } = await runtime.runPromise(HostRoots)
+  // Everything runs in the runtime; once it is gone, the answer is that the Host is closed.
+  const run: Run = async (work, signal) => {
+    if (commands.closed()) {
+      throw new HostError("host-closed")
+    }
+    const exit = await runtime.runPromiseExit(work, signal === undefined ? {} : { signal })
+    if (Exit.isSuccess(exit)) {
+      return exit.value
+    }
+    if (Cause.hasInterruptsOnly(exit.cause)) {
+      throw new HostError(commands.closed() ? "host-closed" : "cancelled")
+    }
+    throw hostError(Cause.squash(exit.cause))
+  }
+  const areas = new WeakMap<AreaCommands, Area>()
+  return Object.freeze({
+    area: async (id: string) => {
+      const known = await run(commands.area(id))
+      const area = areas.get(known) ?? areaOf(run, known, commands.closed)
+      areas.set(known, area)
+      return area
+    },
+    close: async () => {
+      if (commands.closed()) {
+        throw new HostError("host-closed")
+      }
+      const report = await runtime.runPromise(commands.close)
+      await runtime.dispose()
+      return report
+    },
+  } satisfies Host)
+}

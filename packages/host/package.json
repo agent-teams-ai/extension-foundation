@@ -29,11 +29,13 @@
     "@get-modular/effect": "catalog:",
     "effect": "catalog:",
     "live-module-updates": "catalog:",
+    "semver": "catalog:",
     "tar": "catalog:",
     "typebox": "catalog:"
   },
   "devDependencies": {
-    "@get-modular/conformance": "catalog:"
+    "@get-modular/conformance": "catalog:",
+    "@types/semver": "catalog:"
   },
   "files": [
     "dist",
