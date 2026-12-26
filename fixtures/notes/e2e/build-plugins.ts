@@ -44,6 +44,13 @@ export function pnpm(args: readonly string[], cwd: string): Promise<string> {
     : execute("pnpm", args, cwd);
 }
 
+/** A top-level block of a `pnpm-workspace.yaml`; a Windows checkout gives the file CRLF line ends. */
+export function workspaceBlock(yaml: string, name: string): string {
+  const found = new RegExp(`^${name}:\\n(?: .*\\n|\\n)+`, "mu").exec(yaml.replaceAll("\r\n", "\n"))?.[0];
+  if (found === undefined) throw new Error("no block " + name + " in pnpm-workspace.yaml");
+  return found;
+}
+
 /**
  * The `pnpm-workspace.yaml` of a temporary folder outside the repository: the catalog of the
  * repository, the archives in place of the workspace packages and the named blocks of the repository.
@@ -51,15 +58,10 @@ export function pnpm(args: readonly string[], cwd: string): Promise<string> {
 export async function workspaceFile(folder: string, archives: Readonly<Record<string, string>>,
   blocks: readonly string[] = []): Promise<void> {
   const own = await readFile(join(repository, "pnpm-workspace.yaml"), "utf8");
-  const block = (name: string): string => {
-    const found = new RegExp(`^${name}:\\n(?: .*\\n|\\n)+`, "mu").exec(own)?.[0];
-    if (found === undefined) throw new Error("no block " + name + " in pnpm-workspace.yaml");
-    return found;
-  };
   const overrides = Object.entries(archives)
     .map(([name, specifier]) => `  ${JSON.stringify(name)}: ${JSON.stringify(specifier)}\n`).join("");
   await writeFile(join(folder, "pnpm-workspace.yaml"), "minimumReleaseAge: 0\noverrides:\n" + overrides +
-    ["catalog", ...blocks].map(block).join(""));
+    ["catalog", ...blocks].map((name) => workspaceBlock(own, name)).join(""));
 }
 
 interface Fixture {
