@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -14,6 +15,42 @@ const NAMESPACE = "extension-foundation/host";
 const HOST_SOURCE = "packages/host/src";
 // The Host root and the inner root of one plugin instance.
 const ROOTS = [`${HOST_SOURCE}/composition/host.root.ts`, `${HOST_SOURCE}/composition/plugin-instance.root.ts`];
+const STANDARD = {
+  "repository": "agent-teams-ai/get-modular",
+  "revision": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
+  "path": "docs/architecture/common-assembly.md",
+  "anchor": "consumer-module-standard",
+  "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c"
+};
+const EVIDENCE = {
+  "path": "docs/research/evidence/cms-review-20261226.tar.gz",
+  "sha256": "befa52bd076dce3a5aba3c2700a965213c55898ca7dcbf150147c368813cef14"
+};
+const FEATURES = ["access", "actions", "calls", "capabilities", "commands", "diagnostics", "grants", "guarded-states", "history", "installations", "names", "network", "packages", "permission-summary", "plugin-instance", "questions", "relation-graph", "rights", "running", "settings"];
+const DECLARATIONS = [
+  "packages/host/src/composition/host-inputs.declaration.ts",
+  "packages/host/src/composition/instance-factory.declaration.ts",
+  "packages/host/src/features/access/composition/access.declaration.ts",
+  "packages/host/src/features/actions/composition/actions.declaration.ts",
+  "packages/host/src/features/calls/composition/calls.declaration.ts",
+  "packages/host/src/features/capabilities/composition/capabilities.declaration.ts",
+  "packages/host/src/features/commands/composition/commands.declaration.ts",
+  "packages/host/src/features/diagnostics/composition/diagnostics.declaration.ts",
+  "packages/host/src/features/grants/composition/grants.declaration.ts",
+  "packages/host/src/features/guarded-states/composition/guarded-states.declaration.ts",
+  "packages/host/src/features/history/composition/history.declaration.ts",
+  "packages/host/src/features/installations/composition/installations.declaration.ts",
+  "packages/host/src/features/installations/composition/plugin-states.declaration.ts",
+  "packages/host/src/features/names/composition/names.declaration.ts",
+  "packages/host/src/features/network/composition/network.declaration.ts",
+  "packages/host/src/features/packages/composition/packages.declaration.ts",
+  "packages/host/src/features/permission-summary/composition/permission-summary.declaration.ts",
+  "packages/host/src/features/plugin-instance/composition/plugin-instance.declaration.ts",
+  "packages/host/src/features/questions/composition/questions.declaration.ts",
+  "packages/host/src/features/relation-graph/composition/relation-graph.declaration.ts",
+  "packages/host/src/features/running/composition/running.declaration.ts",
+  "packages/host/src/features/settings/composition/settings.declaration.ts"
+];
 const PENDING = [
   { rule: "module and root tests with smoke and isolate", until: "release of @get-modular/effect/testing" },
 ];
@@ -24,6 +61,7 @@ export interface HostProfileInput {
   readonly titleProfile: unknown;
   readonly workspace: unknown;
   readonly manifest: unknown;
+  readonly evidenceSha256: string;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -45,15 +83,22 @@ export function validateHostConsumerProfile(input: HostProfileInput): void {
   const cohort = Object.fromEntries(Object.entries(catalog).filter(([name]) => name.startsWith("@get-modular/")));
   requireCondition(isDeepStrictEqual(profile.standard, object(input.titleProfile, "title profile").standard),
     "standard differs from the Title TEST pin");
+  requireCondition(isDeepStrictEqual(profile.standard, STANDARD), "standard differs from the reviewed pin");
+  requireCondition(input.evidenceSha256 === EVIDENCE.sha256, "retained evidence bytes differ");
   requireCondition(isDeepStrictEqual(profile, {
     schemaVersion: 1,
     owner: "architecture",
-    standard: profile.standard,
+    standard: STANDARD,
     scope: ["packages/host"],
     cohort,
     roots: ROOTS,
     enforcement: "architecture:host-profile",
     pending: PENDING,
+    classification: "fixture-only",
+    status: "pending",
+    evidence: EVIDENCE,
+    features: FEATURES,
+    declarations: DECLARATIONS,
   }), "profile differs from the reviewed adoption or from the Get Modular catalog versions");
   requireCondition(scripts["architecture:host-profile"] === COMMAND, "the enforcement command differs");
   for (const gate of ["architecture:check", "architecture:check:fast"]) {
@@ -73,7 +118,7 @@ async function declarations(root: string, files: readonly string[]): Promise<rea
 }
 
 /** Namespaces and file layout of the Consumer Module Standard, over the Foundation source graph. */
-export async function checkHostModules(root: string): Promise<void> {
+export async function checkHostModules(root: string): Promise<readonly string[]> {
   const graph = await observeSourceGraph({ consumerRoot: root, roots: [HOST_SOURCE] });
   requireCondition(graph.parseFailures.length === 0, `unreadable sources ${graph.parseFailures.join(", ")}`);
   const useCaseExports = Object.fromEntries(graph.runtimeExports
@@ -90,6 +135,18 @@ export async function checkHostModules(root: string): Promise<void> {
     if (!(error instanceof Error) || !("code" in error)) throw error;
     throw new Error(`host modules: ${String(error.code)}: ${JSON.stringify("details" in error ? error.details : {})}`, { cause: error });
   }
+  return graph.files;
+}
+
+export function validateHostFeatureInventory(features: readonly string[]): void {
+  requireCondition(isDeepStrictEqual([...features].sort(), FEATURES), "unknown or stale Host feature classification");
+}
+
+export function validateHostCompositionInventory(files: readonly string[]): void {
+  requireCondition(isDeepStrictEqual(files.filter(path => path.endsWith(".declaration.ts")).sort(), DECLARATIONS),
+    "unknown or stale Host declaration classification");
+  requireCondition(isDeepStrictEqual(files.filter(path => path.endsWith(".root.ts")).sort(), [...ROOTS].sort()),
+    "unknown or stale Host root classification");
 }
 
 export async function readHostProfileInput(root: string): Promise<HostProfileInput> {
@@ -99,12 +156,16 @@ export async function readHostProfileInput(root: string): Promise<HostProfileInp
     titleProfile: parseStrictJson(await read(TITLE_PROFILE_PATH)),
     workspace: parseYaml(await read("pnpm-workspace.yaml")),
     manifest: parseStrictJson(await read("package.json")),
+    evidenceSha256: createHash("sha256").update(await readFile(join(root, EVIDENCE.path))).digest("hex"),
   };
 }
 
 export async function checkHostConsumerProfile(root: string): Promise<void> {
   validateHostConsumerProfile(await readHostProfileInput(root));
-  await checkHostModules(root);
+  const features = await readdir(join(root, HOST_SOURCE, "features"), { withFileTypes: true });
+  validateHostFeatureInventory(features.filter(entry => entry.isDirectory()).map(entry => entry.name));
+  await Promise.all(ROOTS.map(path => readFile(join(root, path), "utf8")));
+  validateHostCompositionInventory(await checkHostModules(root));
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {

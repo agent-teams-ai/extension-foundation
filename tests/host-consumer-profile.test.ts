@@ -13,6 +13,8 @@ import {
   checkHostModules,
   readHostProfileInput,
   validateHostConsumerProfile,
+  validateHostFeatureInventory,
+  validateHostCompositionInventory,
 } from "../architecture/checks/host-consumer-profile.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -85,4 +87,64 @@ test("lint refuses Get Modular outside composition and a method in a contract", 
     await lintFixture("packages/host/src/features/x/contracts/port.ts", "export interface Port { read(): string }\n"),
     /method-signature-style/u,
   );
+});
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function object(value: unknown): Record<string, unknown> {
+  assert.ok(isObject(value));
+  return value;
+}
+
+test("Host adoption rejects shared pin drift, evidence drift and premature completion", async context => {
+  const input = await readHostProfileInput(root);
+  const mutations: readonly (readonly [string, (candidate: { -readonly [K in keyof typeof input]: typeof input[K] }) => void, RegExp])[] = [
+    ["both profiles follow main", candidate => {
+      object(object(candidate.profile).standard).revision = "main";
+      object(object(candidate.titleProfile).standard).revision = "main";
+    }, /reviewed pin/u],
+    ["retained evidence bytes", candidate => { candidate.evidenceSha256 = "a".repeat(64); }, /evidence bytes/u],
+    ["evidence location", candidate => { object(object(candidate.profile).evidence).path = "elsewhere.tar.gz"; }, /reviewed adoption/u],
+    ["premature adoption", candidate => { object(candidate.profile).status = "adopted"; }, /reviewed adoption/u],
+    ["pending obligation removed", candidate => { object(candidate.profile).pending = []; }, /reviewed adoption/u],
+    ["unreviewed exception", candidate => { object(candidate.profile).exceptions = ["*"]; }, /reviewed adoption/u],
+    ["no-op leaf", candidate => { object(object(candidate.manifest).scripts)["architecture:host-profile"] = "echo passed"; }, /enforcement command/u],
+    ["missing leaf", candidate => { delete object(object(candidate.manifest).scripts)["architecture:host-profile"]; }, /enforcement command/u],
+  ];
+  for (const [name, mutate, expected] of mutations) await context.test(name, () => {
+    const candidate = structuredClone(input);
+    mutate(candidate);
+    assert.throws(() => validateHostConsumerProfile(candidate), expected);
+  });
+  for (const gate of ["architecture:check", "architecture:check:fast"]) await context.test(gate, () => {
+    const candidate = structuredClone(input);
+    object(object(candidate.manifest).scripts)[gate] = "echo passed";
+    assert.throws(() => validateHostConsumerProfile(candidate), /must run the host profile/u);
+  });
+});
+
+test("Host feature inventory rejects unclassified and stale boundaries", async () => {
+  const input = await readHostProfileInput(root);
+  const features = object(input.profile).features;
+  assert.ok(Array.isArray(features) && features.every(value => typeof value === "string"));
+  const names = features.map(value => String(value));
+  validateHostFeatureInventory(names);
+  assert.throws(() => validateHostFeatureInventory([...names, "unreviewed-change"]), /unknown or stale/u);
+  assert.throws(() => validateHostFeatureInventory(names.slice(1)), /unknown or stale/u);
+});
+
+test("new declarations inside an existing feature and new roots require classification", async () => {
+  const input = await readHostProfileInput(root);
+  const profile = object(input.profile);
+  assert.ok(Array.isArray(profile.declarations) && Array.isArray(profile.roots));
+  const files = [...profile.declarations, ...profile.roots].map(value => String(value));
+  validateHostCompositionInventory(files);
+  assert.throws(() => validateHostCompositionInventory([
+    ...files, "packages/host/src/features/commands/composition/hidden.declaration.ts",
+  ]), /declaration classification/u);
+  assert.throws(() => validateHostCompositionInventory(files.slice(1)), /declaration classification/u);
+  assert.throws(() => validateHostCompositionInventory([
+    ...files, "packages/host/src/composition/hidden.root.ts",
+  ]), /root classification/u);
 });

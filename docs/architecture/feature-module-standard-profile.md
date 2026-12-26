@@ -243,6 +243,10 @@ digest is `33b41d5babf0a431c97e8e596a56e6ec1557ba1a0b26d39bf23e13d9a19e1fbd`.
 The added optional dynamic Host lifecycle candidate is outside this consumer
 scope. The reviewed CMS pin above remains unchanged.
 
+The dated CMS sections below retain their original source and execution claims.
+The [2026-12-26 successor](#cms-pin-migration-and-private-host-scope-2026-12-26)
+selects the current pin; the older receipts remain tied to their original bytes.
+
 ## CMS review successor, 2026-12-20
 
 The current upstream review candidate is Get Modular commit
@@ -446,6 +450,104 @@ retains its exact earlier source hashes, 5/5/3/3 standalone-neighbor attempts an
 the uppercase-owner refusal; it does not qualify the newer shared parent shape.
 C6 native acceptance remains pending its exact-source receipt; earlier Title
 and snapshot-2 receipts do not qualify this newly added graph.
+
+## CMS pin migration and private Host scope, 2026-12-26
+
+The current reviewed CMS revision is
+[`053f0577e363ffce7dfd0375d5aefe8824ab6ec5`](https://github.com/agent-teams-ai/get-modular/blob/053f0577e363ffce7dfd0375d5aefe8824ab6ec5/docs/architecture/common-assembly.md#consumer-module-standard),
+complete-document SHA-256
+`10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c`.
+Both `architecture/title-test-consumer-profile.json` and
+`architecture/host-consumer-profile.json` select this exact revision.
+The [retained source review packet](../research/evidence/cms-review-20261226.tar.gz)
+has SHA-256 `befa52bd076dce3a5aba3c2700a965213c55898ca7dcbf150147c368813cef14`.
+It contains both complete standard revisions, the exact Git delta, the lifecycle
+kernel README and a manifest of their hashes. These copies are non-authoritative
+review evidence. The earlier packet and all execution receipts are preserved.
+
+The complete-document delta from `276c5d68330c85a8217bea8ed3b2565c5915d5cc`
+only bounds profile-completion diagnostics: distinct candidate snapshots share
+an aggregate ceiling of 262144 provider references, including self-excluding
+snapshots; repeated references to the same snapshot count once. Overflow returns
+`assembly.prepare.limit` before Core or factories, with no partial unresolved
+list. Explicit rows keep their existing carrier limits. The scoped Title graphs
+remain far below that ceiling. This migration changes no package pins, factories,
+GM behavior or accepted ADR bytes, and does not claim that the installed cohort
+has newly executed an allocation-limit regression.
+
+The lifecycle README is unchanged, SHA-256
+`666ceada72139a12f1b1de47a3160fd79ef3f1c7664a065cb04d5ea538bb30d4`.
+Its optional kernel remains an evaluated candidate rather than a new Host
+dependency. LMU owns the live switch; Host owns permission, admission, durable
+work, physical cleanup and recovery. Retention never grants a new call after
+retirement. Static groups and passive Title construction need no kernel.
+The reusable option remains GM's public composition/conformance mechanism and
+LMU's existing update operation: zero shared runtime LOC. This change adds only
+consumer policy checks; a shared manager or a second runtime would duplicate
+those owners. No shared behavior changed, so canonical GM examples need no edit.
+
+### Host inventory and rejecting commands
+
+[ADR-0024](../decisions/0024-shared-plugin-host-and-six-actions.md) supplies the
+Host design; [ADR-0028](../decisions/0028-qualify-the-plugin-platform-on-fixtures-before-applications.md)
+keeps real applications behind fixture qualification. The Host profile is
+explicitly `fixture-only` and `pending`, covers the Host and plugin-instance
+roots, and lists each current feature and declaration path. `rights` contains
+fixed domain policy and no independently selected entry. The profile does not
+qualify a production Host, dynamic plugin execution or a public SPI.
+
+`pnpm architecture:host-profile` checks the exact reviewed pin independently of
+the Title pin, the retained packet bytes, cohort, roots, feature/declaration
+inventory, namespace and module layout, and runs its rejecting tests. New and
+removed declarations, new roots, unknown features, stale entries, unexpected
+exception fields, premature adoption, missing/no-op command leaves and removed
+fast/full architecture paths fail. `pnpm architecture:feature-module-profile`
+continues to bind the exact Title TEST pin, evidence, source coverage and passive
+command. Both architecture paths retain the Host gate; `check:fast` and `check`
+retain `qualification:title-cms:check`. Existing root binding tests retain their
+hand-authored expected rows. Inventory checks cannot detect a semantic boundary
+hidden in an existing function; review remains necessary.
+
+Native Effect module/root `smoke` and `isolate` remain pending the appropriate
+released `@get-modular/effect/testing` support. Native `effectFor` and
+`Effect.scoped` feature tests do not become Promise conformance evidence.
+The older Title passive receipts remain historical; this pin migration and new
+mutants require fresh Linux checks before acceptance. No new execution result,
+platform qualification or physical cleanup result is claimed here.
+
+### Current H work and the next composition seams
+
+H4 changes durable delivery and shutdown within `actions` and `commands`.
+Stop admission and subscriptions before draining, retain pending persistence and
+report unfinished work by safe identity (`area`, `eventId`, `root`, `revision`,
+`phase`) without payload. A bounded close wait never proves release or authorizes
+a second listener invocation. Private persistence/lifetime helpers remain in the
+existing feature; they are not graph nodes. H5 changes selection and coherent
+action adoption within `commands` and `actions`, with protected-operation
+permission checks still live. Neither correction adds a module boundary.
+Their actual scenario evidence belongs to the respective implementation receipts.
+
+For S7/S8, installations owns persisted installation identity and conditional
+active/vacant slots; state-set/archive capabilities stay with that owner.
+`running` retains generation lifetime and LMU adaptation. `commands` owns the
+reviewed change operation. Planned `version-changes` and `newer-versions` own
+step-7 orchestration and availability hints. Planned `connections` and
+`place-choices`, and the plain-GM client surface, own step-8 attachment, choices
+and projection. Those boundaries are not admitted by this inventory. Each must
+supply its declaration/group, independent oracle, test mapping and actual
+rejecting gate in the same delivery before being added. React adapters consume
+the client contract; they do not create another state or update authority.
+Parsers, status mappers and adoption helpers stay feature-local.
+
+The shared example is installed A, reviewed B, a lost response, status from a
+new connection, a late A action and remove/reinstall under the same key.
+Installation incarnation, selected generation, operation, attempt and attachment
+are distinct. S7 excludes stale writes atomically; S8 invalidates old attachments;
+H3 retains the admitted root lifetime; D4 maps the sole LMU switch; I7 owns the
+reviewed operation and unknown outcome. A connection never selects its actor,
+and neither timeout nor an old revision number resolves an uncertain write.
+The existing plugin-platform plans own these behaviors; this profile classifies
+the seams and keeps their implementation and acceptance pending.
 
 ## Related decisions
 

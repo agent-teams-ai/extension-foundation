@@ -87,14 +87,14 @@ const TITLE_PROFILE = {
   "owner": "architecture",
   "standard": {
     "repository": "agent-teams-ai/get-modular",
-    "revision": "276c5d68330c85a8217bea8ed3b2565c5915d5cc",
+    "revision": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
     "path": "docs/architecture/common-assembly.md",
     "anchor": "consumer-module-standard",
-    "sha256": "c54d74ee921f892c0982c7551402e4dcc9b17b5ec10e0d8e5ea191b8756df7e3"
+    "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c"
   },
   "evidence": {
-    "path": "docs/research/evidence/cms-review-20261220.tar.gz",
-    "sha256": "5f2386303fb5487b62a706481d9db3d43bb8ad51f49e202288e5746d0d13958a"
+    "path": "docs/research/evidence/cms-review-20261226.tar.gz",
+    "sha256": "befa52bd076dce3a5aba3c2700a965213c55898ca7dcbf150147c368813cef14"
   },
   "profileDocument": "docs/architecture/feature-module-standard-profile.md",
   "profiles": [

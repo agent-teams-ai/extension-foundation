@@ -3,10 +3,10 @@
   "owner": "architecture",
   "standard": {
     "repository": "agent-teams-ai/get-modular",
-    "revision": "276c5d68330c85a8217bea8ed3b2565c5915d5cc",
+    "revision": "053f0577e363ffce7dfd0375d5aefe8824ab6ec5",
     "path": "docs/architecture/common-assembly.md",
     "anchor": "consumer-module-standard",
-    "sha256": "c54d74ee921f892c0982c7551402e4dcc9b17b5ec10e0d8e5ea191b8756df7e3"
+    "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c"
   },
   "scope": [
     "packages/host"
@@ -28,5 +28,57 @@
       "rule": "module and root tests with smoke and isolate",
       "until": "release of @get-modular/effect/testing"
     }
+  ],
+  "classification": "fixture-only",
+  "status": "pending",
+  "evidence": {
+    "path": "docs/research/evidence/cms-review-20261226.tar.gz",
+    "sha256": "befa52bd076dce3a5aba3c2700a965213c55898ca7dcbf150147c368813cef14"
+  },
+  "features": [
+    "access",
+    "actions",
+    "calls",
+    "capabilities",
+    "commands",
+    "diagnostics",
+    "grants",
+    "guarded-states",
+    "history",
+    "installations",
+    "names",
+    "network",
+    "packages",
+    "permission-summary",
+    "plugin-instance",
+    "questions",
+    "relation-graph",
+    "rights",
+    "running",
+    "settings"
+  ],
+  "declarations": [
+    "packages/host/src/composition/host-inputs.declaration.ts",
+    "packages/host/src/composition/instance-factory.declaration.ts",
+    "packages/host/src/features/access/composition/access.declaration.ts",
+    "packages/host/src/features/actions/composition/actions.declaration.ts",
+    "packages/host/src/features/calls/composition/calls.declaration.ts",
+    "packages/host/src/features/capabilities/composition/capabilities.declaration.ts",
+    "packages/host/src/features/commands/composition/commands.declaration.ts",
+    "packages/host/src/features/diagnostics/composition/diagnostics.declaration.ts",
+    "packages/host/src/features/grants/composition/grants.declaration.ts",
+    "packages/host/src/features/guarded-states/composition/guarded-states.declaration.ts",
+    "packages/host/src/features/history/composition/history.declaration.ts",
+    "packages/host/src/features/installations/composition/installations.declaration.ts",
+    "packages/host/src/features/installations/composition/plugin-states.declaration.ts",
+    "packages/host/src/features/names/composition/names.declaration.ts",
+    "packages/host/src/features/network/composition/network.declaration.ts",
+    "packages/host/src/features/packages/composition/packages.declaration.ts",
+    "packages/host/src/features/permission-summary/composition/permission-summary.declaration.ts",
+    "packages/host/src/features/plugin-instance/composition/plugin-instance.declaration.ts",
+    "packages/host/src/features/questions/composition/questions.declaration.ts",
+    "packages/host/src/features/relation-graph/composition/relation-graph.declaration.ts",
+    "packages/host/src/features/running/composition/running.declaration.ts",
+    "packages/host/src/features/settings/composition/settings.declaration.ts"
   ]
 }
