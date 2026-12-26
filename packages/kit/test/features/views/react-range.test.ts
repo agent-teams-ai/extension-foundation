@@ -11,3 +11,7 @@ test("a declaration without a lower bound is refused", () => {
     assert.throws(() => reactRange(declared), /react/)
   }
 })
+
+test("React before 19 is refused: the generated `mount` needs it", () => {
+  for (const declared of ["^18.3.1", "17.0.2", "~0.14.0"]) assert.throws(() => reactRange(declared), /19/)
+})
