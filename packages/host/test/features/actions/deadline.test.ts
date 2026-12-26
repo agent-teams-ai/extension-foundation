@@ -61,7 +61,7 @@ test("a deadline that has passed answers `timeout` and starts nothing", async ()
   const state = setup()
   const error = await withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* refresh(actions, app(), plugin("a", "wrap"))
+      yield* refresh(actions, app())
       yield* TestClock.adjust("10 seconds")
       return yield* Effect.flip(actions.run(request()))
     }),

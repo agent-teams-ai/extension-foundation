@@ -47,6 +47,12 @@ test("what `next` gives is a copy: spoiling it changes nothing", async () => {
   assert.deepEqual((await call(state, plugin("w", "wrap"))).output, { title: "saved:a" })
 })
 
+test("a skipped wrapper leaves the input as it was", async () => {
+  const state = setup({ "x/w/p": (invocation) => Effect.sync(() => (spoil(invocation.input), { title: "mine" })) })
+  await call(state, plugin("w", "wrap"))
+  assert.deepEqual(runs(state, "acme/app/h"), [`acme/app/h {"title":"a"}`])
+})
+
 test("observers get the input that the operation ran with", async () => {
   const state = setup({ "x/w/p": (invocation) => callNext(invocation, { title: "b" }), "x/o/p": answer(null) })
   await call(state, plugin("w", "wrap"), plugin("o", "observe"))
