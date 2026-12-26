@@ -151,13 +151,14 @@ const offer = (state: DeliveryState, queue: Lanes, { chains, publication, now }:
   return "queued"
 }
 
+const sum = (counts: Iterable<number>): number => [...counts].reduce((total, count) => total + count, 0)
+
 // One queue per area, made at its first delivery.
 const queuesOf = (state: DeliveryState, chains: ReturnType<typeof roots>) => {
   const queues = new Map<string, Lanes>()
   const skipped = new Map<string, number>()
   const skip = (area: string) => () => void skipped.set(area, (skipped.get(area) ?? 0) + 1)
   const replanned = (area: string): void => void skipped.delete(area)
-  const sum = (counts: Iterable<number>) => [...counts].reduce((total, count) => total + count, 0)
   const dropped = () => sum(skipped.values()) + sum([...queues.values()].map((queue) => queue.waiting()))
   const of = (area: string) =>
     Effect.suspend(() => {
