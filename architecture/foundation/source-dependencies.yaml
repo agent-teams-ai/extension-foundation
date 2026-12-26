@@ -1161,8 +1161,8 @@ boundaries:
       - packages/host/src/features/running/composition/failures.ts
       - packages/host/src/features/running/composition/running.declaration.ts
       - packages/host/src/features/running/composition/running.module.ts
-      - packages/host/src/features/running/composition/stand-ins.declaration.ts
-      - packages/host/src/features/running/composition/stand-ins.module.ts
+      - packages/host/src/features/running/composition/temporary-stand-ins.declaration.ts
+      - packages/host/src/features/running/composition/temporary-stand-ins.module.ts
     allow:
       boundaries:
         - package.extension.host.feature.plugin-instance
