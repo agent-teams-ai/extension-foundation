@@ -360,3 +360,30 @@ test("held deliveries do not fill the queue, and are dropped after 30 days", asy
   assert.equal(state.diagnostics.filter(({ code }) => code === "event-dropped").length, 1_000)
   assert.deepEqual(events(state), [])
 })
+
+test("an emit tried again after a lost answer delivers the stored event once", async () => {
+  const state = eventsWorld(event)
+  state.handlers.set("x/a/on0", () => Effect.void)
+  await withActions(state, (actions) =>
+    Effect.gen(function* () {
+      yield* listen(actions, "a")
+      state.store.losesAnswer = true
+      assert.equal((yield* Effect.flip(publish(actions, "1"))).code, "failed")
+      yield* publish(actions, "1")
+      yield* settle(state)
+    }),
+  )
+  assert.equal(count(state, "x/a/on0"), 1)
+  assert.deepEqual(events(state), [])
+})
+
+test("an emit of an event that is stored and not loaded takes it into work", async () => {
+  const state = eventsWorld(event)
+  state.handlers.set("x/a/on0", () => Effect.never)
+  await loading(state, (actions) => Effect.andThen(listen(actions, "a"), publish(actions, "1")))
+  state.handlers.set("x/a/on0", () => Effect.void)
+  state.store.blind = true
+  await loading(state, (actions) => Effect.andThen(listen(actions, "a"), publish(actions, "1")))
+  assert.equal(count(state, "x/a/on0"), 2)
+  assert.deepEqual(events(state), [])
+})

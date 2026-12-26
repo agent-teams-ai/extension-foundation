@@ -123,7 +123,7 @@ async function consumer(directory: string, archive: string, fixture: string, own
     "features/contributions/inert-metadata", "features/contributions/create-point-contribution",
     "features/contributions/identity", "features/contributions/point-contracts",
     "features/contributions/match-point-contributions",
-    ...["index", "capabilities", "context", "contributions", "descriptors", "events", "operations", "places", "plugin",
+    ...["index", "capabilities", "context", "contributions", "descriptors", "events", "http", "operations", "places", "plugin",
       "settings", "state"].map(name => `features/contract/${name}`),
     "run", "features/errors/index", ...["index", "context", "run-logic", "signal"].map(name => `features/run/${name}`),
     ...["index", "canonical-json", "compare-schemas", "export-name", "ids", "limit-covers", "limits", "read-manifest", "schema", "schema-words", "types"].map(name => `features/manifest/${name}`),

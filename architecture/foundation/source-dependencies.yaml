@@ -1443,6 +1443,66 @@ boundaries:
         - effect
       builtins: []
       runtimeReferences: []
+  - id: package.extension.host.feature.network
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/network
+    entrypoints:
+      - packages/host/src/features/network/index.ts
+      - packages/host/src/features/network/contracts/network.ts
+      - packages/host/src/features/network/composition/network.contracts.ts
+      - packages/host/src/features/network/composition/network.declaration.ts
+      - packages/host/src/features/network/composition/network.module.ts
+      - packages/host/src/features/network/composition/network.group.ts
+      - packages/host/src/features/network/adapters/node-request.ts
+      - packages/host/src/features/network/application/ports/request.ts
+      - packages/host/src/features/network/application/use-cases/request.ts
+      - packages/host/src/features/network/domain/blocked-addresses.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.access
+        - package.extension.host.feature.settings
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+        - typebox
+      builtins:
+        - node:crypto
+        - node:dns/promises
+        - node:http
+        - node:https
+        - node:net
+      runtimeReferences: []
+  - id: package.extension.host.feature.capabilities
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/features/capabilities
+    entrypoints:
+      - packages/host/src/features/capabilities/index.ts
+      - packages/host/src/features/capabilities/contracts/capabilities.ts
+      - packages/host/src/features/capabilities/composition/capabilities.contracts.ts
+      - packages/host/src/features/capabilities/composition/capabilities.declaration.ts
+      - packages/host/src/features/capabilities/composition/capabilities.module.ts
+      - packages/host/src/features/capabilities/composition/capabilities.group.ts
+      - packages/host/src/features/capabilities/application/use-cases/combine.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.access
+        - package.extension.host.feature.network
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:crypto
+      runtimeReferences: []
   - id: package.extension.host.composition
     dependencyMode: runtime
     roots:
@@ -1888,6 +1948,58 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
+  - id: package.extension.host.feature.network.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/network
+    entrypoints:
+      - packages/host/test/features/network/support.ts
+      - packages/host/test/features/network/scenarios.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.network
+        - package.extension.host.feature.settings
+        - package.extension.host.feature.access
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:child_process
+        - node:events
+        - node:fs
+        - node:http
+        - node:https
+        - node:test
+        - node:url
+      runtimeReferences: []
+  - id: package.extension.host.feature.capabilities.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/capabilities
+    entrypoints:
+      - packages/host/test/features/capabilities/support.ts
+    allow:
+      boundaries:
+        - package.extension.host.feature.capabilities
+        - package.extension.host.feature.access
+        - package.extension.host.feature.network
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - "@get-modular/assembly"
+        - "@get-modular/core"
+        - "@get-modular/effect"
+        - effect
+      builtins:
+        - node:assert/strict
+        - node:crypto
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.test-support
     dependencyMode: development
     roots:
@@ -1901,6 +2013,11 @@ boundaries:
       - packages/host/test/composition/open-archive.ts
     allow:
       boundaries:
+        - package.extension.host.feature.network
+        - package.extension.host.feature.network.test
+        - package.extension.host.feature.capabilities
+        - package.extension.host.feature.capabilities.test
+        - package.extension.host.feature.settings
         - package.extension.host.feature.grants
         - package.extension.host.feature.grants.test
         - package.extension.host.feature.questions
