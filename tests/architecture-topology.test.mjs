@@ -373,6 +373,20 @@ test("published manifests keep the 0.x line and the exact registry identity", ()
     ["packages/example: package engines must equal the qualified Node runtimes"]);
 });
 
+test("only the author kit may need esbuild and node-or-bun at run time", () => {
+  const refused = (packagePath, manifest) => publishedManifestErrors(packagePath, manifest)
+    .filter((error) => error.includes("at run time"));
+  for (const tool of ["esbuild", "node-or-bun"]) {
+    for (const section of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+      for (const packagePath of ["packages/core", "packages/host"]) {
+        assert.equal(refused(packagePath, { [section]: { [tool]: "catalog:" } }).length, 1);
+      }
+    }
+    assert.deepEqual(refused("packages/kit", { dependencies: { [tool]: "catalog:" } }), []);
+    assert.deepEqual(refused("packages/core", { devDependencies: { [tool]: "catalog:" } }), []);
+  }
+});
+
 test("materialization plan paths are deterministic and collision-free for catalog punctuation", () => {
   assert.equal(
     materializationPlanPath({ id: "module.example-adapter" }),

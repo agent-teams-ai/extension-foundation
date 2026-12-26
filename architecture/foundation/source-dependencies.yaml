@@ -1874,6 +1874,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.kit.feature.packing
+        - package.extension.kit.feature.views
       packages: []
       builtins: []
       runtimeReferences: []
@@ -1919,3 +1920,50 @@ boundaries:
         - node:url
         - node:zlib
       runtimeReferences: []
+  - id: package.extension.kit.feature.views
+    dependencyMode: runtime
+    roots:
+      - packages/kit/src/features/views
+    entrypoints:
+      - packages/kit/src/features/views/index.ts
+      - packages/kit/src/features/views/entry.ts
+      - packages/kit/src/features/views/react-range.ts
+    allow:
+      boundaries:
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - esbuild
+        - lightningcss
+        - oxc-parser
+        - react
+        - react-dom
+      builtins:
+        - node:crypto
+        - node:fs/promises
+        - node:path
+        - node:url
+      runtimeReferences:
+        - dynamic
+  - id: package.extension.kit.feature.views.test
+    dependencyMode: development
+    roots:
+      - packages/kit/test/features/views
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.kit.feature.views
+        - package.extension.core
+      packages:
+        - esbuild
+        - playwright
+      builtins:
+        - node:assert/strict
+        - node:fs/promises
+        - node:os
+        - node:path
+        - node:test
+        - node:url
+        - node:zlib
+      runtimeReferences:
+        - dynamic
