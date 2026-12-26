@@ -93,6 +93,8 @@
         "history",
         "settings",
         "permission-summary",
+        "network",
+        "capabilities",
         "packages",
         "commands"
       ]

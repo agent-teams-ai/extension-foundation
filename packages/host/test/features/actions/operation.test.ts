@@ -33,7 +33,7 @@ const setup = (handlers: Readonly<Record<string, Handler>>) => {
 const call = (state: World, manifests: readonly ReturnType<typeof manifest>[], picked: Record<string, string> = {}) =>
   withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* actions.refresh("team", active(...manifests), { revision: 1, picked, order: {} })
+      yield* actions.refresh("team", active(...manifests), { revision: 1, picked, order: {} }, new Set())
       return yield* Effect.exit(actions.run({ area: "team", target: op, input, cause: cause() }))
     }),
   )
@@ -139,7 +139,7 @@ for (const strict of [false, true]) {
       Effect.gen(function* () {
         const entered = yield* Deferred.make<void>()
         state.handlers.set("x/w/p", () => Effect.andThen(Deferred.succeed(entered, undefined), Effect.never))
-        yield* actions.refresh("team", active(...manifests), { revision: 1, picked: {}, order: {} })
+        yield* actions.refresh("team", active(...manifests), { revision: 1, picked: {}, order: {} }, new Set())
         const fiber = yield* Effect.forkChild(Effect.flip(actions.run({ area: "team", target: op, input, cause: cause() })))
         yield* Deferred.await(entered)
         yield* TestClock.adjust("10 seconds")
@@ -167,7 +167,7 @@ for (const caller of ["x/caller", undefined]) {
     const request = { area: "team", target: op, input, cause: cause(), ...(caller === undefined ? {} : { caller: { plugin: caller, version: "1.0.0", contribution: `${caller}/c` } }) }
     const error = await withActions(state, (actions) =>
       Effect.gen(function* () {
-        yield* actions.refresh("team", active(app(), plugin("w", "wrap")), { revision: 1, picked: {}, order: {} })
+        yield* actions.refresh("team", active(app(), plugin("w", "wrap")), { revision: 1, picked: {}, order: {} }, new Set())
         return yield* Effect.flip(actions.run(request))
       }),
     )
@@ -189,7 +189,7 @@ test("a participant refused on the changed input is skipped, the call goes on", 
   const exit = await withActions(state, (actions) =>
     Effect.gen(function* () {
       const picked = { [op]: "x/r/p" }
-      yield* actions.refresh("team", active(...manifests), { revision: 1, picked, order: {} })
+      yield* actions.refresh("team", active(...manifests), { revision: 1, picked, order: {} }, new Set())
       return yield* actions.run({ area: "team", target: op, input, cause: cause() })
     }),
   )
@@ -244,7 +244,7 @@ test("an operation nobody answers is described and refused; an unknown one is ne
   const silent = manifest("acme/app", { operations: [operation(op, { long: true })] })
   const result = await withActions(state, (actions) =>
     Effect.gen(function* () {
-      yield* actions.refresh("team", active(silent), { revision: 1, picked: {}, order: {} })
+      yield* actions.refresh("team", active(silent), { revision: 1, picked: {}, order: {} }, new Set())
       const refused = yield* Effect.flip(actions.run({ area: "team", target: op, input, cause: cause() }))
       return { refused, known: actions.describe("team", op), unknown: actions.describe("team", "acme/app/other") }
     }),
@@ -262,7 +262,7 @@ test("a chosen replacement answers until the plugin is disabled, then the origin
       Effect.gen(function* () {
         const results = []
         for (const installed of [manifests, [app()], manifests]) {
-          yield* actions.refresh("team", active(...installed), { revision: 1, picked, order: {} })
+          yield* actions.refresh("team", active(...installed), { revision: 1, picked, order: {} }, new Set())
           results.push(yield* actions.run({ area: "team", target: op, input, cause: cause() }))
         }
         return results
@@ -287,7 +287,7 @@ for (const [kind, answerer] of [["handler", "acme/app/h"], ["replacement", "x/r/
     const error = await withActions(state, (actions) =>
       Effect.gen(function* () {
         const picked: Record<string, string> = kind === "replacement" ? { [op]: answerer } : {}
-        yield* actions.refresh("team", active(...manifests), { revision: 1, picked, order: {} })
+        yield* actions.refresh("team", active(...manifests), { revision: 1, picked, order: {} }, new Set())
         const failure = yield* Effect.flip(actions.run({ area: "team", target: op, input, cause: cause() }))
         for (let turn = 0; turn < 50; turn += 1) {
           yield* Effect.yieldNow

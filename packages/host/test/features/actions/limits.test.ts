@@ -22,7 +22,7 @@ const gated = (state: World, count: number, gate: Deferred.Deferred<void>) => {
   }
 }
 
-const ping = { name: event, id: "1", data: {} }
+const ping = (id = 1) => ({ name: event, id: String(id), data: {} })
 
 test("four deliveries of an area run at once, and a hanging one ends at its deadline", async () => {
   const state = setup()
@@ -31,7 +31,7 @@ test("four deliveries of an area run at once, and a hanging one ends at its dead
     Effect.gen(function* () {
       gated(state, 5, yield* Deferred.make<void>())
       yield* refresh(actions, listeners(5))
-      yield* actions.emit("team", ping, cause())
+      yield* actions.emit("team", ping(), cause())
       yield* settle(state)
       assert.equal(state.journal.length, 4)
       yield* TestClock.adjust("5 minutes")
@@ -50,7 +50,7 @@ test("an operation with a full queue succeeds and records `deliveries-limited`",
       gated(state, 1, yield* Deferred.make<void>())
       yield* refresh(actions, app(), listeners(1), plugin("o", "observe"))
       for (let index = 0; index <= 1_000; index += 1) {
-        yield* actions.emit("team", ping, cause({ root: `r${index}` }))
+        yield* actions.emit("team", ping(index), cause({ root: `r${index}` }))
         if (index === 0) {
           yield* settle(state)
         }
@@ -73,7 +73,7 @@ test("the root of a running operation keeps its cascade counter", async () => {
         Effect.gen(function* () {
           // Each delivery ends before the next one: only the running operation holds the root.
           for (let index = 0; index <= 1_000; index += 1) {
-            yield* actions.emit("team", ping, from).pipe(Effect.catch((error) => Effect.sync(() => refused.push(error.code))))
+            yield* actions.emit("team", ping(index), from).pipe(Effect.catch((error) => Effect.sync(() => refused.push(error.code))))
             yield* Effect.yieldNow
             yield* Effect.yieldNow
           }
