@@ -151,7 +151,6 @@ test("a report that a package has forged is refused", async () => {
     { ...operation, allow: ["handle(); evil"] }, { ...operation, allow: ["before"] },
     { ...operation, output: undefined }, { ...operation, extra: true },
     { id: "a/b.c", kind: "component", input: {}, path: ["x"] },
-    { id: "a/b/pages", kind: "place", input: {}, path: ["pages"], placeKind: "page", fields: ["title", "path", "unrecognized"] },
   ]) {
     const forged = JSON.stringify({ effects: [], problems: [], cut: false, found: [entry] })
     await addPackage(folder, "loud", effectful(`JSON.stringify = () => ${JSON.stringify(forged)}`))
@@ -159,6 +158,25 @@ test("a report that a package has forged is refused", async () => {
     assert.deepEqual(codes(answer), ["bad-report"], JSON.stringify(answer))
     assert.equal(answer.problems[0]?.at, "loud")
     assert.deepEqual(answer.described, [])
+  }
+  const place = { id: "a/b/pages", kind: "place", input: {}, path: ["pages"], placeKind: "page" }
+  for (const [fields, accepted] of [
+    [["title", "path"], true],
+    [["title", "path", "unrecognized"], false],
+  ] as const) {
+    const forged = JSON.stringify({ effects: [], problems: [], cut: false, found: [{ ...place, fields }] })
+    await addPackage(folder, "loud", effectful(`JSON.stringify = () => ${JSON.stringify(forged)}`))
+    const answer = await describePackages({ trustProject: true, folder, packages: ["loud"], kind: "place" })
+    if (accepted) {
+      assert.equal(answer.ok, true, JSON.stringify(answer))
+      assert.deepEqual(codes(answer), [])
+      assert.deepEqual(answer.described.map(({ id, kind, fields: found }) => [id, kind, found]),
+        [["a/b/pages", "place", ["title", "path"]]])
+    } else {
+      assert.deepEqual(codes(answer), ["bad-report"], JSON.stringify(answer))
+      assert.equal(answer.problems[0]?.at, "loud")
+      assert.deepEqual(answer.described, [])
+    }
   }
 })
 
