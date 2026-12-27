@@ -4,7 +4,7 @@ import type {
   Area, Capabilities, Host, PackageSource, PluginFiles, PluginHistory, PluginStorage, Rights, SecretStore, Subject,
 } from "../../src/index.ts"
 import { createMemoryHistory, createMemorySecrets, createMemoryStorage } from "../../src/testing.ts"
-import { encode, packageBytes } from "../features/packages/support.ts"
+import { encode, packageBytes, sha256 } from "../features/packages/support.ts"
 
 export const ann: Subject = { kind: "person", id: "ann" }
 export const place = "acme/a/tabs"
@@ -14,6 +14,7 @@ export const note = "acme/a/note"
 
 const item = (plugin: string): ManifestContribution => ({
   id: `${plugin}/tab`, action: "add", target: place, fields: {}, uses: [],
+  views: [{ web: "views/tab.js", styles: "shared", html: false }],
 })
 const handle: ManifestContribution = {
   id: "acme/a/main", action: "handle", target: write, fields: {}, uses: [], file: "logic/write.js",
@@ -36,8 +37,11 @@ const shapes: Readonly<Record<string, Partial<Manifest>>> = {
 
 /** The bytes of one test plugin; `extra` changes the manifest. */
 export const archiveOf = (plugin: string, extra: Partial<Manifest> = {}): Uint8Array => {
-  const files = { "logic/write.js": encode("export const run = () => null\n") }
-  return packageBytes({ files, manifest: { id: plugin, title: plugin, ...shapes[plugin], ...extra } })
+  const files = { "logic/write.js": encode("export const run = () => null\n"), "views/tab.js": encode("export function mount() {}\n") }
+  const inventory: Manifest["files"] = Object.entries(files).map(([path, bytes]): Manifest["files"][number] => ({
+    path, digest: `sha256:${sha256(bytes)}`, size: bytes.length, purpose: path.startsWith("views/") ? "view" : "logic",
+  }))
+  return packageBytes({ files, manifest: { id: plugin, title: plugin, files: inventory, ...shapes[plugin], ...extra } })
 }
 
 export interface Ctx {
@@ -47,7 +51,7 @@ export interface Ctx {
   }
 }
 
-// The one built file of the test plugins: writes the input when there is one, answers what is stored.
+// The logic file of the test plugins: writes the input when there is one, answers what is stored.
 const run = async (input: { readonly text?: string }, ctx: Ctx) => {
   if (input.text !== undefined) {
     await ctx.state({ id: note }).set(input.text)

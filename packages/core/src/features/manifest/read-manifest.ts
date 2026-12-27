@@ -3,7 +3,7 @@ import { isRecord, manifestLimits, notCanonical, pointer, problem, schemaProblem
 import { isExportName } from "./export-name.ts"
 import { isPluginId, isSegment, isStepName, isVersion } from "./ids.ts"
 import { manifestSchema } from "./schema.ts"
-import type { Manifest, Problem } from "./types.ts"
+import type { Manifest, ManifestContribution, Problem } from "./types.ts"
 
 // A web standard of every runtime, declared here: this package compiles without page or Node types.
 declare const TextDecoder: new (label: "utf-8", options: { fatal: true }) => { decode(bytes: Uint8Array): string }
@@ -224,29 +224,35 @@ function initialValues(manifest: Manifest): Problem[] {
   ])
 }
 
-/** Actions carry exactly their operation; a view contribution must carry a view. */
+/** An action carries exactly its operation and cannot also load a view or logic file. */
+function actionPresentation(entry: ManifestContribution, kind: string | undefined, at: string): Problem[] {
+  const run = entry.fields.run
+  const valid = entry.action === "add" && typeof run === "string" && run.split("/").length === 3
+    && entry.views === undefined && entry.file === undefined
+    && entry.uses.length === 1 && entry.uses[0]?.id === run
+    && (kind === undefined || kind === "menu-action")
+  return valid ? [] : [problem("bad-shape", at, "an action has one run operation in uses and no views or file", rebuild)]
+}
+
+/** A declared view and the built-in schedule retain their distinct presentation rules. */
+function viewPresentation(entry: ManifestContribution, kind: string | undefined, at: string): Problem[] {
+  const needsPresentation = entry.action === "add" && entry.target !== "host/schedule"
+  const path = entry.fields.path
+  return [
+    ...(needsPresentation && (entry.views?.length ?? 0) === 0 ? [problem("bad-shape", `${at}/views`, "an add has at least one view or a run operation", rebuild)] : []),
+    ...(kind === "menu-action" ? [problem("bad-shape", `${at}/fields/run`, "a menu action has a run operation", rebuild)] : []),
+    ...(kind === "page" && path !== undefined && (typeof path !== "string" || !/^[a-z0-9-]{1,64}$/u.test(path))
+      ? [problem("bad-shape", `${at}/fields/path`, "a page path has 1-64 lower-case letters, digits or hyphens", rebuild)] : []),
+  ]
+}
+
 function presentation(manifest: Manifest): Problem[] {
   const places = new Map(manifest.opens.places.map((place) => [place.id, place.kind]))
   return manifest.contributes.flatMap((entry, index) => {
     const at = `/contributes/${index}`
-    const run = entry.fields.run
-    if (run !== undefined) {
-      const valid = entry.action === "add" && typeof run === "string" && run.split("/").length === 3
-        && entry.views === undefined && entry.file === undefined
-        && entry.uses.length === 1 && entry.uses[0]?.id === run
-        && (places.get(entry.target) === undefined || places.get(entry.target) === "menu-action")
-      return valid ? [] : [problem("bad-shape", at, "an action has one run operation in uses and no views or file", rebuild)]
-    }
-    // The add grammar requires a presentation; it does not identify an external target's kind.
-    // Cross-manifest kind agreement is checked only with that target's authoritative definition.
-    const needsPresentation = entry.action === "add" && entry.target !== "host/schedule"
-    const path = entry.fields.path
-    return [
-      ...(needsPresentation && (entry.views?.length ?? 0) === 0 ? [problem("bad-shape", `${at}/views`, "an add has at least one view or a run operation", rebuild)] : []),
-      ...(places.get(entry.target) === "menu-action" ? [problem("bad-shape", `${at}/fields/run`, "a menu action has a run operation", rebuild)] : []),
-      ...(places.get(entry.target) === "page" && path !== undefined && (typeof path !== "string" || !/^[a-z0-9-]{1,64}$/u.test(path))
-        ? [problem("bad-shape", `${at}/fields/path`, "a page path has 1-64 lower-case letters, digits or hyphens", rebuild)] : []),
-    ]
+    const kind = places.get(entry.target)
+    // Structural presentation is known here; an external target's kind is not inferred.
+    return entry.fields.run === undefined ? viewPresentation(entry, kind, at) : actionPresentation(entry, kind, at)
   })
 }
 

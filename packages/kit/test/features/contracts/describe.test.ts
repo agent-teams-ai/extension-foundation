@@ -95,6 +95,7 @@ test("describe lists what the contracts of a folder open, with examples that com
   assert.equal(by.get("app/projects.read")?.effect, "read")
   assert.equal(by.get("acme/projects/tabs")?.placeKind, "tab")
   assert.deepEqual(by.get("acme/projects/tabs")?.fields, ["title", "icon"])
+  assert.deepEqual(by.get("tool/app/pages")?.fields, ["title", "icon", "path"])
   assert.deepEqual(by.get("bob/history/entry-panels")?.fields, ["title", "icon"])
   assert.equal(by.get("bob/history/entry-panels")?.example,
     'import { entryPanels } from "@bob/history-contract"\nentryPanels.add("my-item", { title: "My title", view: () => import("./view.tsx") })')
@@ -150,6 +151,7 @@ test("a report that a package has forged is refused", async () => {
     { ...operation, allow: ["handle(); evil"] }, { ...operation, allow: ["before"] },
     { ...operation, output: undefined }, { ...operation, extra: true },
     { id: "a/b.c", kind: "component", input: {}, path: ["x"] },
+    { id: "a/b/pages", kind: "place", input: {}, path: ["pages"], placeKind: "page", fields: ["title", "path", "unrecognized"] },
   ]) {
     const forged = JSON.stringify({ effects: [], problems: [], cut: false, found: [entry] })
     await addPackage(folder, "loud", effectful(`JSON.stringify = () => ${JSON.stringify(forged)}`))

@@ -35,3 +35,32 @@ test("a public state default is checked before it can enter a readable contract"
   assert.equal(result.ok, false)
   if (!result.ok) assert.deepEqual(result.problems.map(({ code, at }) => ({ code, at })), [{ code: "bad-shape", at: "/state/0/initial" }])
 })
+
+test("presentation selection preserves action, page and schedule refusals", () => {
+  const inspect = (value: object) => readManifest(new TextEncoder().encode(JSON.stringify(value)))
+  const file = { path: "entry.js", digest: `sha256:${"0".repeat(64)}`, size: 0, purpose: "view" }
+  for (const entry of [
+    { ...action, fields: { run: 1 } },
+    { ...action, uses: [{ id: "a/b/do" }, { id: "a/b/other" }] },
+    { ...action, file: "entry.js" },
+    { ...action, views: [{ web: "entry.js", styles: "shared", html: false }] },
+  ]) {
+    const result = inspect({ ...document(entry), files: [file] })
+    assert.equal(result.ok, false)
+    if (!result.ok) assert.equal(result.problems[0]?.code, "bad-shape")
+  }
+  const known = (kind: string, entry: object) => ({
+    ...document(entry), files: [file],
+    opens: { places: [{ id: "a/b/menu", exportName: "menu", kind, input: {} }], items: [], operations: [], events: [] },
+  })
+  const mismatch = inspect(known("panel", action))
+  assert.equal(mismatch.ok, false)
+  if (!mismatch.ok) assert.equal(mismatch.problems[0]?.at, "/contributes/0")
+  const view = { ...action, uses: [], fields: { title: "Page", path: "home" }, views: [{ web: "entry.js", styles: "shared", html: false }] }
+  assert.equal(inspect(known("page", view)).ok, true)
+  const badPath = inspect(known("page", { ...view, fields: { path: "../home" } }))
+  assert.equal(badPath.ok, false)
+  if (!badPath.ok) assert.equal(badPath.problems[0]?.at, "/contributes/0/fields/path")
+  const schedule = { ...action, target: "host/schedule", fields: { every: "1h" }, uses: [], file: "entry.js" }
+  assert.equal(inspect({ ...document(schedule), files: [{ ...file, purpose: "logic" }] }).ok, true)
+})

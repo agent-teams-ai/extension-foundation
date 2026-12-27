@@ -9,7 +9,7 @@ const closed = { additionalProperties: false }
 const name = Type.String({ maxLength: maximumText })
 const schema = Type.Record(Type.String(), Type.Unknown())
 const exported = { id: name, path: Type.Array(name, { minItems: 1, maxItems: 2 }) }
-const placed = { ...exported, input: schema, placeKind: name, fields: Type.Array(Type.Enum(["title", "icon", "at"])) }
+const placed = { ...exported, input: schema, placeKind: name, fields: Type.Array(Type.Enum(["title", "icon", "at", "path"])) }
 
 // These variants are exactly what the probe emits. In particular, only operation names can become action calls in examples.
 const found = Type.Union([
