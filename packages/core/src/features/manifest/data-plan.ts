@@ -45,7 +45,7 @@ export function stateMapping(before: Manifest, after: Manifest): StateMapping {
     }
   }
   const used = new Set(candidates.flatMap((row) => row.sources.map((source) => source.id)))
-  return { pairs, added, drops: old.filter((state) => !used.has(state.id)).map((state) => state.id).sort(), problems }
+  return { pairs, added, drops: old.filter((state) => !used.has(state.id)).map((state) => state.id).toSorted(), problems }
 }
 
 const shapeEqual = (a: ManifestState, b: ManifestState): boolean =>
@@ -67,12 +67,12 @@ export function dataPlan(before: Manifest, after: Manifest): DataPlan {
   for (const pair of map.pairs) {
     const { before: old, after: next } = pair
     const missing = (next.steps ?? []).slice(old.steps?.length ?? 0)
-    if (!shapeEqual(old, next)) problems.push({ code: "shape-changed", state: next.id })
-    else if (!prefix(old, next)) problems.push({ code: "steps-changed", state: next.id })
+    if (!shapeEqual(old, next)) { problems.push({ code: "shape-changed", state: next.id }) }
+    else if (!prefix(old, next)) { problems.push({ code: "steps-changed", state: next.id }) }
     else if (missing.length === 0 && compareSchemas(old.value, next.value).input === "breaking") {
       problems.push({ code: "value-changed", state: next.id })
     }
-    for (const step of missing) steps.push({ state: next.id, name: step.name, ...(step.oneWay ? { oneWay: true } : {}) })
+    for (const step of missing) { steps.push({ state: next.id, name: step.name, ...(step.oneWay ? { oneWay: true } : {}) }) }
     same = same && old.id === next.id && shapeEqual(old, next) && sameSchema(old, next)
       && (old.steps?.length ?? 0) === (next.steps?.length ?? 0) && prefix(old, next)
   }
