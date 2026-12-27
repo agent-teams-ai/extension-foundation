@@ -32,7 +32,7 @@ export function stateMapping(before: Manifest, after: Manifest): StateMapping {
   const added: ManifestState[] = []
   const problems: DataProblem[] = []
   const candidates = persistent(after).map((state) => ({ state,
-    sources: old.filter((source) => source.id === state.id || state.renamedFrom?.includes(source.id)),
+    sources: old.filter((source) => source.id === state.id || state.renamedFrom?.includes(source.id) === true),
   }))
   for (const { state, sources } of candidates) {
     const source = sources.at(0)
@@ -58,6 +58,11 @@ const sameSchema = (a: ManifestState, b: ManifestState): boolean => {
   return sides.input === "same" && sides.output === "same"
 }
 
+/** Complete equivalence of one mapped persistent state; it does not choose or reorder sources. */
+const samePersistentState = (old: ManifestState, next: ManifestState): boolean =>
+  old.id === next.id && shapeEqual(old, next) && sameSchema(old, next)
+  && (old.steps?.length ?? 0) === (next.steps?.length ?? 0) && prefix(old, next)
+
 /** One static decision shared by author diagnostics, Host review and migration. No code is loaded. */
 export function dataPlan(before: Manifest, after: Manifest): DataPlan {
   const map = stateMapping(before, after)
@@ -73,8 +78,7 @@ export function dataPlan(before: Manifest, after: Manifest): DataPlan {
       problems.push({ code: "value-changed", state: next.id })
     }
     for (const step of missing) { steps.push({ state: next.id, name: step.name, ...(step.oneWay ? { oneWay: true } : {}) }) }
-    same = same && old.id === next.id && shapeEqual(old, next) && sameSchema(old, next)
-      && (old.steps?.length ?? 0) === (next.steps?.length ?? 0) && prefix(old, next)
+    same = same && samePersistentState(old, next)
   }
   return { set: same ? "same" : "copy", steps, drops: map.drops,
     problems: problems.toSorted((a, b) => (a.state < b.state ? -1 : a.state > b.state ? 1 : a.code < b.code ? -1 : a.code > b.code ? 1 : 0)) }
