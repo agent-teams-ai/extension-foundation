@@ -227,9 +227,10 @@ function initialValues(manifest: Manifest): Problem[] {
 /** An action carries exactly its operation and cannot also load a view or logic file. */
 function actionPresentation(entry: ManifestContribution, kind: string | undefined, at: string): Problem[] {
   const run = entry.fields.run
+  const [firstUse] = entry.uses
   const valid = entry.action === "add" && typeof run === "string" && run.split("/").length === 3
     && entry.views === undefined && entry.file === undefined
-    && entry.uses.length === 1 && entry.uses[0]?.id === run
+    && entry.uses.length === 1 && firstUse?.id === run
     && (kind === undefined || kind === "menu-action")
   return valid ? [] : [problem("bad-shape", at, "an action has one run operation in uses and no views or file", rebuild)]
 }
