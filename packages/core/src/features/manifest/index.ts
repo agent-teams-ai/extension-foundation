@@ -14,3 +14,6 @@ export { isPluginId, isSegment, isStepName, isVersion } from "./ids.ts";
 export { manifestLimits } from "./limits.ts";
 export type { ManifestReading } from "./read-manifest.ts";
 export { limitCovers } from "./limit-covers.ts";
+
+export { dataPlan, stateMapping } from "./data-plan.ts";
+export type { DataPlan, DataProblem, StatePair, StateMapping } from "./data-plan.ts";
