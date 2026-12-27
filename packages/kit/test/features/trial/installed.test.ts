@@ -1,24 +1,14 @@
 import assert from "node:assert/strict"
-import { readdir, writeFile } from "node:fs/promises"
+import { readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import test from "node:test"
-import { fileURLToPath } from "node:url"
-import { pnpm, run, temporary } from "../contracts/support.ts"
-
-const repository = fileURLToPath(new URL("../../../../../", import.meta.url))
-const pack = async (name: string): Promise<string> => {
-  const out = await temporary()
-  await pnpm(["pack", "--config.ignore-scripts=true", "--pack-destination", out], join(repository, "packages", name))
-  const [file] = await readdir(out)
-  assert.ok(file)
-  return `file:${join(out, file)}`
-}
+import { packedCore, packedHost, packedKit, pnpm, run, temporary } from "../contracts/support.ts"
 
 test("an outside author runs the installed Kit and Host on exact local archives with fresh trial state", async () => {
   const root = await temporary()
-  const core = await pack("core")
-  const host = await pack("host")
-  const kit = await pack("kit")
+  const core = await packedCore()
+  const host = await packedHost()
+  const kit = await packedKit()
   await writeFile(join(root, "package.json"), JSON.stringify({ name: "trial-author", private: true, type: "module", dependencies: {
     "@extension-foundation/core": core, "@extension-foundation/host": host, "@extension-foundation/kit": kit,
     typebox: "1.4.12", typescript: "7.0.2",
@@ -26,7 +16,13 @@ test("an outside author runs the installed Kit and Host on exact local archives 
   const overrides = Object.entries({ "@extension-foundation/core": core, "@extension-foundation/host": host, "@extension-foundation/kit": kit })
     .map(([name, archive]) => `  ${JSON.stringify(name)}: ${JSON.stringify(archive)}`).join("\n")
   await writeFile(join(root, "pnpm-workspace.yaml"), `overrides:\n${overrides}\n`)
-  await pnpm(["install", "--offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], root)
+  // Frozen workspace installs do not promise registry metadata for a fresh consumer.
+  // Seed from the actual archives with strict peers, then prove offline reconstruction.
+  await pnpm(["install", "--prefer-offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], root)
+  const lock = await readFile(join(root, "pnpm-lock.yaml"), "utf8")
+  await rm(join(root, "node_modules"), { recursive: true, force: true })
+  await pnpm(["install", "--offline", "--frozen-lockfile", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], root)
+  assert.equal(await readFile(join(root, "pnpm-lock.yaml"), "utf8"), lock)
   const cli = join(root, "node_modules/@extension-foundation/kit/dist/cli.js")
   const folder = join(root, "plugin")
   await run([cli, "create", folder, "--id", "me/trial"], root)

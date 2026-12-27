@@ -457,8 +457,8 @@ At the initial boundary checkpoint, the reviewed CMS revision was
 [`053f0577e363ffce7dfd0375d5aefe8824ab6ec5`](https://github.com/agent-teams-ai/get-modular/blob/053f0577e363ffce7dfd0375d5aefe8824ab6ec5/docs/architecture/common-assembly.md#consumer-module-standard),
 complete-document SHA-256
 `10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c`.
-Both `architecture/title-test-consumer-profile.json` and
-`architecture/host-consumer-profile.json` select this exact revision.
+The 2026-12-26 migration selected that revision in both consumer profiles; its
+packet and execution receipts remain historical evidence.
 The [retained source review packet](../research/evidence/cms-review-20261226.tar.gz)
 has SHA-256 `befa52bd076dce3a5aba3c2700a965213c55898ca7dcbf150147c368813cef14`.
 It contains both complete standard revisions, the exact Git delta, the lifecycle
@@ -486,12 +486,38 @@ LMU's existing update operation: zero shared runtime LOC. This change adds only
 consumer policy checks; a shared manager or a second runtime would duplicate
 those owners. No shared behavior changed, so canonical GM examples need no edit.
 
+### Current published 0.8 native phase and ADR-0047 review
+
+Both consumer profiles now select exact revision
+`a89136533ee2fbb3072dcb116efcf25f920ebe2e`, complete-document SHA-256
+`2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317`.
+The [new retained review packet](../research/evidence/cms-review-a891365.tar.gz)
+has SHA-256 `4a12fc41ae19a7321cf092d256696c4068634a24b82143d51414febdf4532880`. The observed later main
+`f9b4a0e679505540c019cfe4a518c3af19698269` has identical document bytes; the
+profiles select the reviewed immutable revision rather than moving main.
+The original packet and accepted ADR bytes are preserved.
+
+The canonical delta adds ADR-0047's typed and runtime scope preflight for
+selected resource-owning ordinary Promise entries. Native Effect explicitly
+keeps its separate execution contract. The current Host uses native Effect;
+the selected Title Promise TEST graphs are pure and borrow Host-owned inputs,
+without a selected Resources scoped adapter. No new 0.8 native requirement,
+resource owner, lifecycle-kernel dependency or physical cleanup claim follows.
+
+The current delivery selects the published Core/Assembly 0.8.1, Conformance
+0.6.0 and Effect adapter 0.3.0 with Resources 0.2.3 and exact Effect 4.2.2.
+Coordinated 0.9/Resources 0.3 adoption remains pending separately. Before a
+resource-owning Promise graph is admitted under that family, migrate its scope
+requirement and captured validator, preserve it through groups and `wrapEntry`,
+and qualify `assembly.run.invalid-context` before every factory. The separate
+0.9/LMU 0.6 TEST receipts do not claim that this 0.8 phase executes that guarantee.
+
 ### Host inventory and rejecting commands
 
 [ADR-0024](../decisions/0024-shared-plugin-host-and-six-actions.md) supplies the
 Host design; [ADR-0028](../decisions/0028-qualify-the-plugin-platform-on-fixtures-before-applications.md)
 keeps real applications behind fixture qualification. The Host profile is
-explicitly `fixture-only` and `pending`, covers the Host and plugin-instance
+explicitly `fixture-only` and `qualified-test`, covers the Host and plugin-instance
 roots, and lists each current feature and declaration path. `rights` contains
 fixed domain policy and no independently selected entry. The profile does not
 qualify a production Host, dynamic plugin execution or a public SPI.
@@ -508,9 +534,16 @@ retain `qualification:title-cms:check`. Existing root binding tests retain their
 hand-authored expected rows. Inventory checks cannot detect a semantic boundary
 hidden in an existing function; review remains necessary.
 
-Native Effect module/root `smoke` and `isolate` remain pending the appropriate
-released `@get-modular/effect/testing` support. Native `effectFor` and
-`Effect.scoped` feature tests do not become Promise conformance evidence.
+The native TEST cohort selects Core/Assembly 0.8.1, Conformance 0.6.0 and
+Effect adapter 0.3.0 with Effect 4.2.2 and Resources 0.2.3. Both architecture
+paths require `qualification:host-native:check`: it builds the portable Core and
+Host, then executes the independent binding oracle, both actual native root
+smoke campaigns, all 21 module isolates and running-resource partial-failure
+controls. Missing/no-op commands, a removed gate path, missing native test files
+and restored obsolete pending obligations fail. The same delivery must retain
+published archive/lock digests and actual gate receipts; local candidate tests
+alone do not complete adoption. The profile still qualifies only TEST fixtures.
+Native Effect tests do not become Promise conformance evidence.
 The older Title passive receipts remain historical; this pin migration and new
 mutants require fresh Linux checks before acceptance. No new execution result,
 platform qualification or physical cleanup result is claimed here.
@@ -574,12 +607,13 @@ refusals and a removed required source through the real source observer.
 Native Effect remains the existing server execution model; no new acquisition,
 graph or lifetime owner is added. The later browser implementation must follow
 ADR-0024 section 6 with plain GM and its own conformance. This checkpoint admits
-neither transport execution nor browser runtime and retains fixture-only pending
-status. Test execution and installed qualification remain separate evidence.
+neither transport execution nor browser runtime; those boundary-specific
+obligations remain pending. Test execution and installed qualification remain
+separate evidence.
 
-### Current source revision review
+### Earlier boundary source revision review
 
-The next boundary delivery selects exact upstream revision
+The earlier boundary delivery selected exact upstream revision
 [`a51f18dee264170b9e427aa85b4cacf5472b900f`](https://github.com/agent-teams-ai/get-modular/blob/a51f18dee264170b9e427aa85b4cacf5472b900f/docs/architecture/common-assembly.md#consumer-module-standard).
 Its complete document bytes are identical to the reviewed `053f0577` document,
 SHA-256 `10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c`.
@@ -589,13 +623,15 @@ The [retained current source packet](../research/evidence/cms-review-current-202
 contains both complete documents, the README, an empty full-document delta and
 its source manifest; packet SHA-256 is
 `fd49ec06bae94c25a8330c20823c1e565698f7c37bb72ecb56a604cc5ce88611`.
-Both Host and Title profiles bind this exact revision and packet. This updates
-source identity, without changing normative guidance, accepted ADRs, package
+Both Host and Title profiles bound that exact revision and packet. That updated
+source identity without changing normative guidance, accepted ADRs, package
 versions, execution models or earlier review conclusions. Earlier packets and
 execution receipts remain intact and retain their original scope. No repeated
 runtime qualification of the unchanged earlier delivery is claimed or required
-by this source comparison; new boundaries still need their own rejecting and
-positive consumer checks.
+by that source comparison; new boundaries still need their own rejecting and
+positive consumer checks. The current published native phase selects the reviewed
+`a891365` revision above and preserves this earlier packet unchanged. Its
+`a51f18d` document bytes equal the `053f057` baseline retained in that review.
 
 ### Kit trial feature inventory
 

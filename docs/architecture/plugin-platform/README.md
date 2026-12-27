@@ -199,12 +199,14 @@ The decision point stands before each call from the start, so step 6 does not ch
 | Item | Owner | Needed by |
 | --- | --- | --- |
 | X1: release of Live Module Updates 0.5.1. The wider Node range is merged and waits for publication; the published 0.5.0 accepts only Node 24.22.3 and 26.12.1 | Live Module Updates | B2 |
-| X2: release of `@get-modular/effect` 0.2.0 for Effect 4.2.2. The change is merged and waits for publication | Get Modular | B2 |
-| X3: `smoke` and `isolate` for native Effect modules, as an entry `@get-modular/effect/testing`; about 250-450 lines | Get Modular | I1; does not hold it back |
+| X2: `@get-modular/effect` 0.3.0 retains Effect 4.2.2 and supplies the native TEST adapter | Get Modular | B2 |
+| X3: native `smoke` and `isolate` from `@get-modular/effect/testing` 0.3.0 are enforced by `qualification:host-native:check` for TEST fixtures | Get Modular | I1 |
 
-Until X3 is released, a module test builds one module with declared inputs through the public
-`effectFor` and `Effect.scoped`, and the root test repeats failure and interruption by hand. This is
-one exception in the profile, removed with the release of X3. No own copy of the kit is written here.
+Native module tests use the public `isolate` kit with explicit borrowed inputs;
+root tests pass the supplied assembly to the actual root and verify failure,
+defect and interruption. Existing Host ownership and retirement controls remain.
+The retired X3 exception is absent from the TEST profile and rejecting gates.
+No own copy of the kit or second lifetime owner is introduced.
 
 Until X1 and X2 are published, B2 is written against archives packed from their merged commits. It is
 merged only with the published versions. The integrator of the main stage owns this and removes the

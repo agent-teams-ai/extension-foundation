@@ -493,6 +493,7 @@ boundaries:
       - tests/qualification/artifact/harbor-registry.ts
       - tests/qualification/artifact/electron-host.ts
       - tests/qualification/catalog
+      - tests/qualification/catalog-peer-context.test.ts
       - tests/qualification/catalog-trust.test.ts
       - tests/qualification/extism
       - tests/qualification/extism-profile.test.ts

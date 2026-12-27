@@ -1,4 +1,4 @@
-import { effectFor } from "@get-modular/effect"
+import { effectFor, type EffectAssembly } from "@get-modular/effect"
 import { Context } from "effect"
 import { accessGroup } from "../features/access/composition/access.group.ts"
 import { actionsGroup } from "../features/actions/composition/actions.group.ts"
@@ -31,8 +31,8 @@ export class HostRoots extends Context.Service<HostRoots, { readonly commands: C
 ) {}
 
 /** The Host of one application: every module of the Host over the inputs of the application. */
-export const prepareHost = () =>
-  effectFor<HostPorts>().prepare({
+export const prepareHost = (api: EffectAssembly<HostPorts> = effectFor<HostPorts>()) =>
+  api.prepare({
     profileId: "extension-foundation/host",
     modules: [
       accessGroup, actionsGroup, callsGroup, capabilitiesGroup, commandsGroup, diagnosticsGroup, grantsGroup,

@@ -53,6 +53,7 @@ const packedPackage = async (folder: string): Promise<string> => {
 
 export const packedCore = (): Promise<string> => packedPackage(core)
 export const packedHost = (): Promise<string> => packedPackage(fileURLToPath(new URL("packages/host/", repository)))
+export const packedKit = (): Promise<string> => packedPackage(fileURLToPath(new URL("packages/kit/", repository)))
 
 /** One installation of the packed core and the compiler, shared by the plugins of a test file. */
 const install = async (): Promise<string> => {
