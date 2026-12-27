@@ -67,8 +67,12 @@ jobs:
           set -euo pipefail
           git config --local user.name iliya
           git config --local user.email iliyazelenkog@gmail.com
-          git switch --create "$BRANCH"
           git add --all
+          if git diff --cached --quiet; then
+            echo "No version changes. Private-only changesets remain pending." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git switch --create "$BRANCH"
           git commit --message "chore(release): version packages"
           gh auth setup-git
           git push origin "$BRANCH"

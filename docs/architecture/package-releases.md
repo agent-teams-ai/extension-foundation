@@ -188,11 +188,14 @@ and the first common version is `0.3.0`.
    change is a `minor` bump and its text follows the migration template.
    Any change to a package's archive bytes needs one, a documentation change
    included, because a published version never changes. Without it the next
-   release reports the package as an unreleased change and waits.
+   release reports the package as an unreleased change and waits. Keep
+   changesets for private packages with versioning disabled separate from
+   changesets for released packages.
 2. When changesets reach `main`, the `release version` workflow runs
-   `pnpm release:version` (build, `changeset version`, API baseline promotion),
-   commits the result and pushes `changeset-release/<main commit>`. It never
-   publishes. A maintainer can run the same command on a local branch instead.
+   `pnpm release:version` (build, `changeset version`, API baseline promotion).
+   A version delta produces a commit on `changeset-release/<main commit>`.
+   A queue of private-only changesets remains pending. A maintainer can run
+   the same version command on a local branch. Publication uses step 4.
 3. Fetch that branch and push it under your own name, for example
    `git push origin FETCH_HEAD:refs/heads/release/<name>`, because a push made by
    Actions starts no workflows. Open the pull request and merge it after review.

@@ -1,7 +1,5 @@
 ---
 "@extension-foundation/core": minor
-"@extension-foundation/kit": patch
-"@extension-foundation/host": patch
 ---
 
 Share portable package entry and complete inventory validation through
