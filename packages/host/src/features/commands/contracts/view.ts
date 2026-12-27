@@ -34,6 +34,6 @@ export interface AuthorizedItem extends ItemDescription { readonly source: Resol
 export interface ViewCommands {
   readonly changes: (listener: () => void) => Effect.Effect<void, never, Scope.Scope>
   readonly viewItems: (place: string, by: Subject) => Effect.Effect<readonly AuthorizedItem[], CommandFailure>
-  readonly callFrom: (from: ResolvedSource, target: string, input: Json, by: Subject, open: readonly ObjectId[]) => Effect.Effect<Json, CallFailed>
+  readonly callFrom: (from: ResolvedSource, target: string, request: { readonly input: Json; readonly open: readonly ObjectId[] }, by: Subject) => Effect.Effect<Json, CallFailed>
   readonly watchState: (from: ResolvedSource, wanted: { readonly state: string; readonly itemKey?: Json }, by: Subject, listener: (value: Json) => void) => Effect.Effect<void, CallFailed, Scope.Scope>
 }

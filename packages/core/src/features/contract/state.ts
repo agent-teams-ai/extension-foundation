@@ -16,7 +16,9 @@ export interface ReadableState<K, V, Id extends string = string> { readonly st: 
 export function defineReadableState<const Id extends `${string}/${string}/${string}`, V extends TSchema>(id: Id, o: { value: V; initial: Static<V>; key?: never }): ReadableState<void, Static<V>, Id>
 export function defineReadableState<const Id extends `${string}/${string}/${string}`, K extends TSchema, V extends TSchema>(id: Id, o: { value: V; initial: Static<V>; key: K }): ReadableState<Static<K>, Static<V>, Id>
 export function defineReadableState(id: string, { value, initial, key }: { value: TSchema; initial: unknown; key?: TSchema | undefined }): unknown {
-  if (initial === undefined) throw new TypeError("a readable state requires its public initial value")
+  if (initial === undefined) {
+    throw new TypeError("a readable state requires its public initial value")
+  }
   return described({ kind: "state", id, st: id, value, initial: frozenCopy(initial), ...(key === undefined ? {} : { key }) })
 }
 export type KeyArg<K> = [K] extends [void] ? [] : [key: K]
