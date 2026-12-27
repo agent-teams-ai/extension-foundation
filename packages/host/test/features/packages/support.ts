@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { mkdtemp, writeFile } from "node:fs/promises"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -93,6 +93,16 @@ export const packageEntries = (parts: PackageParts = {}): readonly Entry[] => {
 }
 
 export const packageBytes = (parts: PackageParts = {}): Uint8Array => tarball(packageEntries(parts))
+
+/** A real archive file for callers requiring a path; its caller owns cleanup. */
+export const archiveFile = async (bytes: Uint8Array) => {
+  const root = await mkdtemp(join(tmpdir(), "packages-"))
+  const file = join(root, "plugin.tgz")
+  const close = () => rm(root, { recursive: true, force: true })
+  try { await writeFile(file, bytes) }
+  catch (error) { await close(); throw error }
+  return { file, close }
+}
 
 export const writeArchive = async (bytes: Uint8Array): Promise<string> => {
   const path = join(await mkdtemp(join(tmpdir(), "packages-")), "plugin.tgz")

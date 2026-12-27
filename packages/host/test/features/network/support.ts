@@ -12,6 +12,7 @@ import { Context, Effect } from "effect"
 import {
   NetworkAllowContract,
   NetworkContract,
+  NetworkSendContract,
   PluginSettingsContract,
 } from "../../../src/features/network/composition/network.contracts.ts"
 import type { NetworkPorts } from "../../../src/features/network/composition/network.contracts.ts"
@@ -123,6 +124,10 @@ const allowDeclaration = declareModule({
   moduleId: "extension-foundation/host/network-allow", implementationId: "extension-foundation/host/network-allow/memory",
   owner, provides: [NetworkAllowContract.provide()], slots: [],
 })
+const sendDeclaration = declareModule({
+  moduleId: "extension-foundation/host/network-send", implementationId: "extension-foundation/host/network-send/memory",
+  owner, provides: [NetworkSendContract.provide()], slots: [],
+})
 const rootDeclaration = declareModule({
   moduleId: "extension-foundation/host/test-root", implementationId: "extension-foundation/host/test-root/default",
   owner, provides: [], slots: [NetworkContract.slot("network", required())],
@@ -135,11 +140,16 @@ export const prepareFeature = <E>(settings: Effect.Effect<PluginSettings, E>, al
     Effect.map(settings, (value) => ({ instance: value, capabilities: { "extension-foundation/host/settings": value } })))
   const allowModule = implement<NetworkPorts>()(allowDeclaration, () =>
     Effect.succeed({ instance: allow, capabilities: { "extension-foundation/host/network-allow": allow } }))
+  const sendModule = implement<NetworkPorts>()(sendDeclaration, () => {
+    const send = nodeTransport({ resolve: loopback })
+    const exchange = Object.freeze({ send })
+    return Effect.succeed({ instance: exchange, capabilities: { "extension-foundation/host/network-send": exchange } })
+  })
   const root = implement<NetworkPorts>()(rootDeclaration, (dependencies) =>
     Effect.succeed({ instance: dependencies, capabilities: {} }))
   return effectFor<NetworkPorts>().prepare({
     profileId: "extension-foundation/host/network/test",
-    modules: [settingsModule, group("extension-foundation/host/test", [allowModule, networkGroup, root])],
+    modules: [settingsModule, sendModule, group("extension-foundation/host/test", [allowModule, networkGroup, root])],
     roots: { feature: root },
   })
 }

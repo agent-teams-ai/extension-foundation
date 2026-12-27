@@ -82,6 +82,45 @@
               "src/client/contracts.ts"
             ],
             "tests": []
+          },
+          {
+            "id": "trial",
+            "role": "outer-adapter",
+            "files": [
+              "src/trial/answers.ts",
+              "src/trial/files.ts",
+              "src/trial/index.ts",
+              "src/trial/journal.ts",
+              "src/trial/network.ts",
+              "src/trial/permissions.ts",
+              "src/trial/plan.ts",
+              "src/trial/report.ts",
+              "src/trial/run.ts",
+              "src/trial/schedule.ts",
+              "src/trial/steps.ts",
+              "src/trial/types.ts"
+            ],
+            "entrypoints": [
+              "src/trial/index.ts",
+              "src/trial/types.ts",
+              "src/trial/plan.ts",
+              "src/trial/answers.ts",
+              "src/trial/journal.ts",
+              "src/trial/report.ts",
+              "src/trial/schedule.ts"
+            ],
+            "tests": []
+          },
+          {
+            "id": "trial.byte-loader",
+            "role": "verified-byte-loader",
+            "files": [
+              "src/trial/load-bytes.ts"
+            ],
+            "entrypoints": [
+              "src/trial/load-bytes.ts"
+            ],
+            "tests": []
           }
         ],
         "contractFeatures": [
@@ -102,8 +141,19 @@
         "authoring",
         "packing",
         "views",
-        "contracts"
-      ]
+        "contracts",
+        "trial"
+      ],
+      "platformLayout": {
+        "surfaces": [],
+        "contractFeatures": [],
+        "testDependencies": [
+          {
+            "from": "trial",
+            "to": "contracts"
+          }
+        ]
+      }
     }
   }
 }

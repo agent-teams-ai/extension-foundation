@@ -1,3 +1,5 @@
+import { schedule } from "../../src/features/running/index.ts"
+import { nodeTransport, systemResolve } from "../../src/features/network/adapters/node-request.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
 import { effectFor, implement } from "@get-modular/effect"
@@ -6,7 +8,7 @@ import { instanceFactoryModule } from "../../src/composition/instance-factory.mo
 import {
   capabilitiesInputDeclaration, eventsInputDeclaration, filesInputDeclaration, historyInputDeclaration,
   networkAllowInputDeclaration, rightsInputDeclaration, secretsInputDeclaration, sourcesInputDeclaration,
-  storageInputDeclaration,
+  storageInputDeclaration, networkSendInputDeclaration, scheduleInputDeclaration,
 } from "../../src/composition/host-inputs.declaration.ts"
 import { hostInputs } from "../../src/composition/host.inputs.ts"
 import { HostRoots, prepareHost } from "../../src/composition/host.root.ts"
@@ -83,10 +85,12 @@ const declarations = [
   pluginStatesDeclaration, questionsDeclaration, relationGraphDeclaration, runningDeclaration, settingsDeclaration,
   capabilitiesInputDeclaration, eventsInputDeclaration, filesInputDeclaration, historyInputDeclaration,
   networkAllowInputDeclaration, rightsInputDeclaration, secretsInputDeclaration, sourcesInputDeclaration,
-  storageInputDeclaration,
+  storageInputDeclaration, networkSendInputDeclaration, scheduleInputDeclaration,
 ]
 
 const inputs = {
+  schedule: { "extension-foundation/host/schedule-source": Object.freeze({ schedule }) },
+  networkSend: { "extension-foundation/host/network-send": Object.freeze({ send: nodeTransport({ resolve: systemResolve }) }) },
   storage: { "extension-foundation/host/storage": createMemoryStorage() },
   files: { "extension-foundation/host/files": { put: async () => {}, load: async () => ({}), remove: async () => {} } },
   capabilities: { "extension-foundation/host/application-capabilities": { list: () => [], run: async () => null } },

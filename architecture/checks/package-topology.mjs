@@ -21,7 +21,7 @@ import {
   featureBoundaryRoots, hasOwnedNodeCompilerBase, hasOwnedPlannerExports, isOwnedArtifactPlanner, isOwnedNodeCatalog,
   matchesOwnedPlannerExports, matchesOwnedPlannerScripts, matchesOwnedPlannerTsconfig, ownedFeatureImports,
   ownedPackageBuildRoots, ownedPackageEnvelopeFiles, ownedPackageLayers, ownedPackageQualificationRoots,
-  permitsCapturedArtifactEvaluation, validateOwnedPackageLayers,
+  permitsCapturedArtifactEvaluation, permitsTrialByteEvaluation, validateOwnedPackageLayers,
 } from "./package-layers.ts";
 
 import { platformContractEntrypoints, platformSurfaceBoundaryErrors, platformSurfaceFiles, platformSurfaceIds, platformTestEdges } from "./package-policy/platform-surfaces.ts";
@@ -1065,7 +1065,8 @@ export async function validatePackageTopology({
       analysesByPath.set(path, analysis);
       for (const label of analysis.errors) {
         if (label === "dynamic module loading" &&
-            permitsCapturedArtifactEvaluation(entry, path, analysis.dynamicModuleImports)) continue;
+            (permitsCapturedArtifactEvaluation(entry, path, analysis.dynamicModuleImports) ||
+             permitsTrialByteEvaluation(entry, path, analysis.dynamicModuleImports))) continue;
         errors.push(
           `${packagePath}/${path}: ${label} is prohibited until the shared source graph models it`,
         );

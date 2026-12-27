@@ -178,3 +178,24 @@ export function permitsCapturedArtifactEvaluation(entry: PackageCatalogEntry, pa
     identifier(capture.arguments.at(0), "source") && literal(capture.arguments.at(1), "utf8") &&
     member(capture.callee, "from") && identifier(capture.callee.object, "Buffer");
 }
+
+/** Existing explicit-consent disposable trial route: captured bytes, never a path resolver. */
+export function permitsTrialByteEvaluation(entry: PackageCatalogEntry, path: string,
+  imports: readonly ImportExpression[]): boolean {
+  if (entry.id !== "extension.host" || entry.path !== "packages/host" ||
+      entry.package_name !== "@extension-foundation/host" || entry.role !== "foundation-component" ||
+      entry.owner_document !== "ADR-0024" || path !== "src/trial/load-bytes.ts" || imports.length !== 1) return false;
+  const expression = imports.at(0);
+  if (expression === undefined || expression.options !== null || expression.source.type !== "TemplateLiteral") return false;
+  const { quasis, expressions } = expression.source;
+  if (quasis.length !== 3 || expressions.length !== 2 ||
+      quasis.at(0)?.value.cooked !== "data:text/javascript;base64," ||
+      quasis.at(1)?.value.cooked !== "#" || quasis.at(2)?.value.cooked !== "" ||
+      !identifier(expressions.at(1), "identity")) return false;
+  const encoding = expressions.at(0);
+  if (!call(encoding) || encoding.arguments.length !== 1 || !literal(encoding.arguments.at(0), "base64") ||
+      !member(encoding.callee, "toString")) return false;
+  const capture = encoding.callee.object;
+  return call(capture) && capture.arguments.length === 1 && identifier(capture.arguments.at(0), "bytes") &&
+    member(capture.callee, "from") && identifier(capture.callee.object, "Buffer");
+}

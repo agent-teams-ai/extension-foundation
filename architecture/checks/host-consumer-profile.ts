@@ -30,6 +30,16 @@ const EVIDENCE = {
   "sha256": "fd49ec06bae94c25a8330c20823c1e565698f7c37bb72ecb56a604cc5ce88611"
 };
 const FEATURES = ["access", "actions", "calls", "capabilities", "commands", "connections", "diagnostics", "grants", "guarded-states", "history", "installations", "names", "network", "packages", "permission-summary", "plugin-instance", "questions", "relation-graph", "rights", "running", "settings"];
+const OUTER_ADAPTERS = [
+  {
+    "entrypoint": "packages/host/src/trial/index.ts",
+    "classification": "disposable-fixture",
+    "compositionRoot": "packages/host/src/composition/host.root.ts",
+    "permissions": "simulated-session-or-ask",
+    "network": "plan-only",
+    "clock": "effect-test-clock"
+  }
+];
 const DECLARATIONS = [
   "packages/host/src/composition/host-inputs.declaration.ts",
   "packages/host/src/composition/instance-factory.declaration.ts",
@@ -135,6 +145,7 @@ export function validateHostConsumerProfile(input: HostProfileInput): void {
     features: FEATURES,
     declarations: DECLARATIONS,
     boundaries: BOUNDARIES,
+    outerAdapters: OUTER_ADAPTERS,
   }), "profile differs from the reviewed adoption or from the Get Modular catalog versions");
   requireCondition(scripts["architecture:host-profile"] === COMMAND, "the enforcement command differs");
   for (const gate of ["architecture:check", "architecture:check:fast"]) {

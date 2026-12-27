@@ -12,3 +12,5 @@ export interface Running {
   readonly invoke: (key: PluginKey, contribution: string, invocation: Invocation, cause: Cause) => Effect.Effect<unknown, CallFailed>
 }
 export type { CleanupReport } from "./report.ts"
+
+export type { ScheduledRun, Schedule } from "./schedule.ts"

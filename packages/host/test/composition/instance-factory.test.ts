@@ -1,3 +1,4 @@
+import { scheduleDeclaration, scheduleModule } from "./schedule.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Json } from "@extension-foundation/core"
@@ -74,7 +75,7 @@ const prepare = (files: PluginFiles) =>
   effectFor<Ports>().prepare({
     profileId: "test/instances",
     modules: [
-      runningModule, historyModule, rightsModule, diagnosticsModule, instancesGroup, filesModule(files),
+      runningModule, scheduleModule, historyModule, rightsModule, diagnosticsModule, instancesGroup, filesModule(files),
     ],
     roots: { running: runningModule },
   })
@@ -86,7 +87,7 @@ test("the Host modules are wired as the bindings say", async () => {
   }
   const declarations = [
     runningDeclaration, instanceFactoryDeclaration, filesDeclaration, diagnosticsDeclaration,
-    historyDeclaration, rightsDeclaration,
+    historyDeclaration, rightsDeclaration, scheduleDeclaration,
   ]
   checkBindings(result.composition, declarations, {
     bindings: [...runningBindings, ...instanceFactoryBindings],

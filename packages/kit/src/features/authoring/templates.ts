@@ -10,7 +10,7 @@ export interface Written {
 }
 
 // The versions the kit was released with.
-const versions = { core: "0.2.0", typebox: "1.4.12", react: "19.3.1", reactTypes: "19.3.4" }
+const versions = { core: "0.2.0", host: "0.2.0", typebox: "1.4.12", react: "19.3.1", reactTypes: "19.3.4" }
 
 const templates = fileURLToPath(new URL("../../../templates/", import.meta.url))
 
@@ -29,7 +29,7 @@ const packageJson = ({ id, place }: Written): string => {
     "@types/react": versions.reactTypes, react: versions.react, "react-dom": versions.react,
   }
   const devDependencies = {
-    "@extension-foundation/core": versions.core, ...view, typebox: versions.typebox, typescript: typescriptVersion,
+    "@extension-foundation/core": versions.core, "@extension-foundation/host": versions.host, ...view, typebox: versions.typebox, typescript: typescriptVersion,
   }
   const name = id.slice(id.indexOf("/") + 1)
   const displayName = `${name.charAt(0).toUpperCase()}${name.slice(1)}`

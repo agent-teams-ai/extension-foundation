@@ -3,6 +3,7 @@ import nodeProcess, { exit, stderr, stdout } from "node:process"
 import { parseArgs } from "node:util"
 import { checkPlugin, createPlugin, packPlugin } from "./features/authoring/index.ts"
 import type { Answer } from "./features/authoring/index.ts"
+import { tryPlugin } from "./features/trial/index.ts"
 import { describedKinds, describePackages, useContract } from "./features/contracts/index.ts"
 import type { Described, DescribedKind, UseAnswer } from "./features/contracts/index.ts"
 
@@ -10,11 +11,13 @@ const usage = `extension-kit create <folder> --id <owner>/<name> [--place <packa
 extension-kit check --trust-project [<folder>] [--json]
 extension-kit pack --trust-project [<folder>] [--out <folder>] [--json]
 extension-kit describe --trust-project [<package> ...] [--folder <folder>] [--kind ${describedKinds.join("|")}] [--find <text>] [--json]
+extension-kit try --trust-project [<folder>] [--plan <try.json>] [--with <archive.tgz> ...] [--json]
 extension-kit use <owner>/<name>[@<version>] | <archive.tgz> [--folder <folder>] [--json]`
 
 const options = {
   "trust-project": { type: "boolean" },
   id: { type: "string" }, place: { type: "string" }, universal: { type: "boolean" },
+  plan: { type: "string" }, with: { type: "string", multiple: true },
   out: { type: "string" }, json: { type: "boolean" },
   folder: { type: "string" }, kind: { type: "string" }, find: { type: "string" },
 } as const
@@ -53,7 +56,7 @@ const run = async (): Promise<number> => {
   const [command, folder = "."] = positionals
   const { id, place, universal, out = ".", json = false, kind, find, "trust-project": trustProject } = values
   const controller = new AbortController()
-  if (["check", "pack", "describe"].includes(command ?? "")) {
+  if (["check", "pack", "describe", "try"].includes(command ?? "")) {
     nodeProcess.once("SIGINT", () => controller.abort())
     nodeProcess.once("SIGTERM", () => controller.abort())
   }
@@ -68,6 +71,11 @@ const run = async (): Promise<number> => {
     answer = await checkPlugin({ folder, trustProject, signal })
   } else if (command === "pack") {
     answer = await packPlugin({ folder, out, trustProject, signal })
+  } else if (command === "try" && positionals.length <= 2) {
+    answer = await tryPlugin({ folder, plan: values.plan, with: values.with, trustProject, signal })
+    // A trial has one bounded JSON protocol for both people and agents.
+    stdout.write(`${JSON.stringify(answer)}\n`)
+    return answer.ok ? 0 : 1
   } else if (command === "describe" && isKind(kind)) {
     const described = await describePackages({ folder: values.folder ?? ".", packages: named, kind, find, trustProject, signal })
     if (!json) after = `\n${listing(described.described)}`

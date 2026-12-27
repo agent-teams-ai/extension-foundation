@@ -63,6 +63,11 @@ test("the templates name the versions of the workspace", async () => {
   const coreVersion = (JSON.parse(await read(join(root, "packages/core"), "package.json")) as { version: string }).version
   for (const [name, version] of Object.entries(written.devDependencies)) {
     if (name === "@extension-foundation/core") assert.equal(version, coreVersion)
+    else if (name === "@extension-foundation/host") {
+      const host = JSON.parse(await read(join(root, "packages/host"), "package.json")) as { version: string }
+      assert.equal(version, host.version)
+      assert.equal(version.split(".").slice(0, 2).join("."), coreVersion.split(".").slice(0, 2).join("."))
+    }
     else assert.match(catalog, new RegExp(`^  "?${name}"?: ${version.replaceAll(".", "\\.")}$`, "mu"), name)
   }
 })

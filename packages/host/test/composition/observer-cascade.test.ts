@@ -1,3 +1,4 @@
+import { scheduleModule } from "./schedule.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Json } from "@extension-foundation/core"
@@ -176,7 +177,7 @@ const prepare = (diagnostics: string[], files: PluginFiles) => {
   return effectFor<Ports>().prepare({
     profileId: "test/observer-cascade",
     modules: [
-      actionsGroup, callsGroup, runningModule, historyGroup, rightsModule, instancesGroup,
+      actionsGroup, callsGroup, runningModule, scheduleModule, historyGroup, rightsModule, instancesGroup,
       ...fakes(diagnostics, files), root,
     ],
     inputs: {

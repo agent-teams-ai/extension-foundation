@@ -24,10 +24,12 @@ import {
   filesInputDeclaration,
   historyInputDeclaration,
   networkAllowInputDeclaration,
+  networkSendInputDeclaration,
   rightsInputDeclaration,
   secretsInputDeclaration,
   sourcesInputDeclaration,
   storageInputDeclaration,
+  scheduleInputDeclaration,
 } from "./host-inputs.declaration.ts"
 
 export interface HostPorts extends
@@ -38,11 +40,13 @@ export interface HostPorts extends
 /** What the application gives the Host; the Host borrows it and never closes it. */
 export const hostInputs = {
   storage: input<HostPorts>()(storageInputDeclaration),
+  schedule: input<HostPorts>()(scheduleInputDeclaration),
   files: input<HostPorts>()(filesInputDeclaration),
   capabilities: input<HostPorts>()(capabilitiesInputDeclaration),
   events: input<HostPorts>()(eventsInputDeclaration),
   sources: input<HostPorts>()(sourcesInputDeclaration),
   networkAllow: input<HostPorts>()(networkAllowInputDeclaration),
+  networkSend: input<HostPorts>()(networkSendInputDeclaration),
   rights: input<HostPorts>()(rightsInputDeclaration),
   history: input<HostPorts>()(historyInputDeclaration),
   secrets: input<HostPorts>()(secretsInputDeclaration),

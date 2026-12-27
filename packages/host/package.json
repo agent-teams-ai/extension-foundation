@@ -1,6 +1,6 @@
 {
   "name": "@extension-foundation/host",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Ports of the shared plugin Host: installations, plugin instances, calls, actions and access.",
   "private": true,
   "license": "Apache-2.0",
@@ -49,6 +49,10 @@
     "./testing": {
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.js"
+    },
+    "./trial": {
+      "types": "./dist/trial/index.d.ts",
+      "import": "./dist/trial/index.js"
     }
   },
   "engines": {

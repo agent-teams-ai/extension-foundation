@@ -1,4 +1,5 @@
 export const runningBindings = [
+  { module: "extension-foundation/host/running/default", slot: "schedule", provider: "extension-foundation/host/schedule-source/memory" },
   {
     module: "extension-foundation/host/running/default",
     slot: "instance-factory",

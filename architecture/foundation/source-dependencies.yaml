@@ -1140,12 +1140,15 @@ boundaries:
       - packages/host/src/index.ts
       - packages/host/src/testing.ts
       - packages/host/src/open-host.ts
+      - packages/host/src/open-host-runtime.ts
       - packages/host/src/host-errors.ts
     entrypoints:
       - packages/host/src/index.ts
       - packages/host/src/testing.ts
+      - packages/host/src/open-host-runtime.ts
     allow:
       boundaries:
+        - package.extension.host.feature.network
         - package.extension.host.feature.rights
         - package.extension.host.feature.settings
         - package.extension.host.feature.installations
@@ -1169,6 +1172,7 @@ boundaries:
     packageExports:
       - .
       - ./testing
+      - ./trial
   - id: package.extension.host.feature.installations
     dependencyMode: runtime
     roots:
@@ -2242,6 +2246,7 @@ boundaries:
       - packages/host/test/composition/open-archive.ts
     allow:
       boundaries:
+        - package.extension.host.trial
         - package.extension.host.feature.rights
         - package.extension.host.feature.guarded-states
         - package.extension.host.feature.network
@@ -2682,6 +2687,7 @@ boundaries:
       - packages/kit/src/index.ts
     allow:
       boundaries:
+        - package.extension.kit.feature.trial
         - package.extension.kit.feature.packing
         - package.extension.kit.feature.authoring
         - package.extension.kit.feature.views
@@ -2767,7 +2773,8 @@ boundaries:
     dependencyMode: development
     roots:
       - packages/kit/test/features/contracts
-    entrypoints: []
+    entrypoints:
+      - packages/kit/test/features/contracts/support.ts
     allow:
       boundaries:
         - package.extension.core
@@ -2876,3 +2883,110 @@ boundaries:
         - node:zlib
       runtimeReferences:
         - dynamic
+
+  - id: package.extension.host.trial
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/trial/answers.ts
+      - packages/host/src/trial/files.ts
+      - packages/host/src/trial/index.ts
+      - packages/host/src/trial/journal.ts
+      - packages/host/src/trial/network.ts
+      - packages/host/src/trial/permissions.ts
+      - packages/host/src/trial/plan.ts
+      - packages/host/src/trial/report.ts
+      - packages/host/src/trial/run.ts
+      - packages/host/src/trial/schedule.ts
+      - packages/host/src/trial/steps.ts
+      - packages/host/src/trial/types.ts
+    entrypoints:
+      - packages/host/src/trial/index.ts
+      - packages/host/src/trial/types.ts
+      - packages/host/src/trial/plan.ts
+      - packages/host/src/trial/answers.ts
+      - packages/host/src/trial/journal.ts
+      - packages/host/src/trial/report.ts
+      - packages/host/src/trial/schedule.ts
+    allow:
+      boundaries:
+        - package.extension.host.trial.byte-loader
+        - package.extension.host
+        - package.extension.host.feature.access
+        - package.extension.host.feature.commands
+        - package.extension.host.feature.installations
+        - package.extension.host.feature.history
+        - package.extension.host.feature.settings
+        - package.extension.host.feature.rights
+        - package.extension.host.feature.running
+        - package.extension.host.feature.network
+        - package.extension.host.feature.plugin-instance
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+        - effect
+        - typebox
+      builtins:
+        - node:crypto
+        - node:url
+      runtimeReferences: []
+  # Existing trusted disposable trial evaluation; no path resolver or new trust admission.
+  - id: package.extension.host.trial.byte-loader
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/trial/load-bytes.ts
+    entrypoints:
+      - packages/host/src/trial/load-bytes.ts
+    allow:
+      boundaries: []
+      packages: []
+      builtins:
+        - node:buffer
+      runtimeReferences:
+        - dynamic
+  - id: package.extension.kit.feature.trial
+    dependencyMode: runtime
+    roots:
+      - packages/kit/src/features/trial
+    entrypoints:
+      - packages/kit/src/features/trial/index.ts
+      - packages/kit/src/features/trial/report.ts
+      - packages/kit/src/features/trial/contracts.ts
+    allow:
+      boundaries:
+        - package.extension.core
+        - package.extension.kit.feature.authoring
+        - package.extension.kit.feature.contracts
+      packages:
+        - "@extension-foundation/core"
+        - typebox
+        - node-or-bun
+      builtins:
+        - node:fs
+        - node:crypto
+        - node:fs/promises
+        - node:os
+        - node:path
+        - node:process
+        - node:url
+      runtimeReferences: []
+  - id: package.extension.kit.feature.trial.test
+    dependencyMode: development
+    roots:
+      - packages/kit/test/features/trial
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.core
+        - package.extension.kit.feature.trial
+        - package.extension.kit.feature.contracts.test
+      packages:
+        - "@extension-foundation/core"
+        - node-or-bun
+      builtins:
+        - node:assert/strict
+        - node:fs/promises
+        - node:path
+        - node:process
+        - node:test
+        - node:url
+      runtimeReferences: []

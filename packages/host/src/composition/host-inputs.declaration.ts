@@ -1,7 +1,8 @@
 import { declareModule } from "@get-modular/assembly"
+import { ScheduleContract } from "../features/running/composition/running.contracts.ts"
 import { ApplicationCapabilitiesContract } from "../features/capabilities/composition/capabilities.contracts.ts"
 import { PluginHistoryContract } from "../features/history/composition/history.contracts.ts"
-import { NetworkAllowContract } from "../features/network/composition/network.contracts.ts"
+import { NetworkAllowContract, NetworkSendContract } from "../features/network/composition/network.contracts.ts"
 import { RightsContract } from "../features/rights/composition/rights.contracts.ts"
 import { SecretStoreContract } from "../features/settings/composition/settings.contracts.ts"
 import { ApplicationEventsContract } from "../features/actions/composition/actions.contracts.ts"
@@ -74,4 +75,18 @@ export const sourcesInputDeclaration = declareModule({
   owner,
   provides: [PackageSourcesContract.provide()],
   slots: [],
+})
+
+/** Concrete exchange adapter selected by the Host, never by a plugin. */
+export const networkSendInputDeclaration = declareModule({
+  moduleId: "extension-foundation/host/network-send",
+  implementationId: "extension-foundation/host/network-send/host",
+  owner, provides: [NetworkSendContract.provide()], slots: [],
+})
+
+/** A tick source selected by the Host; execution stays with running. */
+export const scheduleInputDeclaration = declareModule({
+  moduleId: "extension-foundation/host/schedule-source",
+  implementationId: "extension-foundation/host/schedule-source/host",
+  owner, provides: [ScheduleContract.provide()], slots: [],
 })

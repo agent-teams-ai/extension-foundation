@@ -3,7 +3,7 @@ import { Context, Effect } from "effect"
 import type { PluginPorts } from "../../plugin-instance/contracts/instance-factory.ts"
 import { openInstanceOwner } from "../adapters/instance-owner.ts"
 import { openRuntime } from "../adapters/runtime.ts"
-import { interval, schedule } from "../adapters/schedule.ts"
+import { interval } from "../adapters/schedule.ts"
 import type { Build, Engine, Plugins } from "../application/ports/instance.ts"
 import { startPlugin } from "../application/use-cases/start-plugin.ts"
 import { recordId, shutdown } from "../application/records/plugin-records.ts"
@@ -13,9 +13,9 @@ import { failures } from "./failures.ts"
 import type { RunningPorts } from "./running.contracts.ts"
 import { runningDeclaration } from "./running.declaration.ts"
 
-type Given = Pick<Engine<PluginPorts>, "factory" | "background">
+type Given = Pick<Engine<PluginPorts>, "factory" | "background" | "schedule">
 
-function engine(context: Context.Context<never>, { factory, background }: Given): Plugins<PluginPorts> {
+function engine(context: Context.Context<never>, { factory, background, schedule }: Given): Plugins<PluginPorts> {
   const openOwner = (build: Build) => openInstanceOwner(build, context, failures)
   return {
     failures,
@@ -55,9 +55,9 @@ function runningOf(plugins: Plugins<PluginPorts>): Running {
 
 export const runningModule = implement<RunningPorts>()(runningDeclaration, (dependencies) =>
   Effect.gen(function* () {
-    const { "instance-factory": factory, rights, history, diagnostics } = dependencies
+    const { "instance-factory": factory, rights, history, diagnostics, schedule } = dependencies
     const background = { rights, history, diagnostics }
-    const plugins = engine(yield* Effect.context(), { factory, background })
+    const plugins = engine(yield* Effect.context(), { factory, background, schedule: schedule.schedule })
     yield* Effect.addFinalizer(() => closeAll(plugins))
     const running = runningOf(plugins)
     return { instance: running, capabilities: { "extension-foundation/host/running": running } }

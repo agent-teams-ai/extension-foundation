@@ -31,3 +31,5 @@ const rights: Rights = Object.freeze({
 
 export const rightsModule = implement<RunningPorts>()(rightsDeclaration, () =>
   Effect.succeed({ instance: rights, capabilities: { "extension-foundation/host/rights": rights } }))
+
+export { scheduleModule, scheduleDeclaration } from "./schedule.ts"

@@ -119,6 +119,12 @@ test("installed Foundation rejects platform leaks, deep imports, undeclared edge
     ["undeclared external dependency", core, 'import "not-a-declared-extension-dependency";', "undeclared-external-dependency"],
     ["policy/adapter cycle", kernel, 'import "./index.ts";', "boundary-runtime-cycle"],
     ["unqualified dynamic import", core, 'const modulePath = "node:fs"; void import(modulePath);', "unresolved-runtime-reference"],
+    ["trial sibling cannot inherit verified-byte evaluation", "packages/host/src/trial/files.ts",
+      'const trialSiblingModule = "data:text/javascript,export default 0"; void import(trialSiblingModule);', "unresolved-runtime-reference"],
+    ["byte evaluator cannot acquire filesystem access", "packages/host/src/trial/load-bytes.ts",
+      'import "node:fs/promises";', "forbidden-builtin-dependency"],
+    ["trial sibling cannot inherit the byte evaluator builtin", "packages/host/src/trial/files.ts",
+      'import "node:buffer";', "forbidden-builtin-dependency"],
   ];
   for (const [name, path, source, rule] of mutations) await context.test(name, async child => {
     const directory = await fixture();

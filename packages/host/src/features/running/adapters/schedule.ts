@@ -12,16 +12,24 @@ export function interval(every: unknown): number | undefined {
   return count === undefined || size === undefined ? undefined : Number(count) * size
 }
 
+/** One tick uses the same identity, deadline and background path for every tick source. */
+export function tick(run: ScheduledRun): Effect.Effect<void> {
+  return Effect.gen(function* () {
+    if (!run.alive()) { return }
+    const activity = randomUUID()
+    const deadline = (yield* Clock.currentTimeMillis) + limit
+    yield* Effect.exit(run.run(activity, deadline))
+  })
+}
+
 /** A fixed grid: runs never overlap, and a run whose time passed meanwhile is skipped. */
 export function schedule(run: ScheduledRun): Effect.Effect<void> {
   return Effect.gen(function* () {
     let next = (yield* Clock.currentTimeMillis) + run.every
     for (;;) {
       yield* Effect.sleep(next - (yield* Clock.currentTimeMillis))
-      const activity = randomUUID()
-      const deadline = (yield* Clock.currentTimeMillis) + limit
-      // A failed or timed out run does not end the schedule, whatever its code; a plugin that is gone does.
-      yield* Effect.exit(run.run(activity, deadline))
+      // A failed run does not end the schedule; a plugin that is gone does.
+      yield* tick(run)
       if (!run.alive()) {
         return
       }

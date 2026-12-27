@@ -118,6 +118,29 @@ test("S8 connections remains an exact FMS platform feature", async context => {
   });
 });
 
+test("Kit trial remains an exact FMS platform feature", async context => {
+  validateFeatureModuleProfile(input);
+  const kit = (value: Input): Record<string, unknown> => {
+    const entry = arrayAt(value, "profile", "platformModules").map(object)
+      .find(module => module.package === "packages/kit");
+    assert.ok(entry);
+    return entry;
+  };
+  await context.test("omitting the declared trial feature is rejected", () => {
+    const value = structuredClone(input);
+    const entry = kit(value);
+    const features = arrayAt(entry, "features");
+    assert.ok(features.includes("trial"));
+    entry.features = features.filter(feature => feature !== "trial");
+    assert.throws(() => validateFeatureModuleProfile(value), /platform modules differs from reviewed adoption/u);
+  });
+  await context.test("an additional trial feature without catalog provenance is rejected", () => {
+    const value = structuredClone(input);
+    arrayAt(kit(value), "features").push("trial-preview");
+    assert.throws(() => validateFeatureModuleProfile(value), /platform modules differs from reviewed adoption/u);
+  });
+});
+
 test("rejects removed, no-op and nonblocking enforcement", async context => {
   const script = (value: Input, key: string, command: string): void => { objectAt(value, "manifest", "scripts")[key] = command; };
   const drop = (value: Input, key: string, command: string): void => script(value, key, stringAt(value, "manifest", "scripts", key).split(" && ").filter(item => item !== `pnpm ${command}`).join(" && "));

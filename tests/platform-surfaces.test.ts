@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { permitsTrialByteEvaluation } from "../architecture/checks/package-layers.ts";
+import { analyzeSource } from "../architecture/checks/source-safety.mjs";
 import {
   platformContractEntrypoints, platformLayoutErrors, platformSurfaceBoundaryErrors,
   platformSurfaceFiles, platformTestEdges,
@@ -69,4 +71,40 @@ test("test-to-test fixture dependency is curated per directed edge", () => {
     testDependencies: [{ from: "trial", to: "contracts" }] } };
   assert.deepEqual(platformTestEdges(fixtures, "trial"), ["package.extension.host.feature.contracts.test"]);
   assert.deepEqual(platformTestEdges(fixtures, "contracts"), []);
+});
+
+test("trusted trial byte evaluation is structural, singular and exact to its existing owner", () => {
+  const host = { id: "extension.host", path: "packages/host", package_name: "@extension-foundation/host",
+    role: "foundation-component", owner_document: "ADR-0024" };
+  const path = "src/trial/load-bytes.ts";
+  const source = 'import(`data:text/javascript;base64,${Buffer.from(bytes).toString("base64")}#${identity}`)';
+  const imports = (text: string) => analyzeSource(path, text).dynamicModuleImports;
+  assert.equal(permitsTrialByteEvaluation(host, path, imports(source)), true);
+  for (const altered of [{ ...host, id: "extension.core" }, { ...host, path: "packages/other" },
+    { ...host, owner_document: "ADR-0001" }, { ...host, package_name: "@extension-foundation/other" },
+    { ...host, role: "integration-adapter" }]) assert.equal(permitsTrialByteEvaluation(altered, path, imports(source)), false);
+  assert.equal(permitsTrialByteEvaluation(host, "src/trial/files.ts", imports(source)), false);
+  for (const rejected of ['import(url)', 'import("node:fs")', source + ";" + source,
+    source.replace("data:text/javascript;base64,", "file:"), source.replace('"base64"', '"hex"'),
+    source.replace("Buffer.from", "Other.from"), source.replace("identity", "callerUrl"),
+    source.replace("Buffer.from(bytes)", 'Buffer.from(bytes, "utf8")')]) {
+    assert.equal(permitsTrialByteEvaluation(host, path, imports(rejected)), false, rejected);
+  }
+});
+
+test("only the verified byte loader role can hold its exact minimal native capability", () => {
+  const row = { id: "trial.byte-loader", role: "verified-byte-loader" as const, files: ["src/trial/load-bytes.ts"],
+    entrypoints: ["src/trial/load-bytes.ts"], tests: [] };
+  const trial = { ...entry, platformLayout: { ...layout, surfaces: [row] } };
+  const boundary = { id: "package.extension.host.trial.byte-loader", dependencyMode: "runtime",
+    roots: ["packages/host/src/trial/load-bytes.ts"], entrypoints: ["packages/host/src/trial/load-bytes.ts"],
+    allow: { boundaries: [], packages: [], builtins: ["node:buffer"], runtimeReferences: ["dynamic"] } };
+  assert.deepEqual(platformSurfaceBoundaryErrors(trial, boundary.roots, [boundary], []).errors, []);
+  for (const changed of [{ ...boundary, roots: ["packages/host/src/trial"] },
+    { ...boundary, allow: { ...boundary.allow, builtins: ["node:buffer", "node:fs"] } },
+    { ...boundary, allow: { ...boundary.allow, packages: ["extra"] } },
+    { ...boundary, allow: { ...boundary.allow, boundaries: [client.id] } }]) {
+    assert.equal(platformSurfaceBoundaryErrors(trial, boundary.roots, [changed], [client.id]).errors.length, 1);
+  }
+  assert.equal(platformSurfaceBoundaryErrors({ ...trial, id: "other" }, boundary.roots, [boundary], []).errors.length, 1);
 });

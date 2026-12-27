@@ -10,9 +10,11 @@ import {
   HistoryContract,
   InstanceFactoryContract,
   RightsContract,
+  ScheduleContract,
 } from "../../../src/features/running/composition/running.contracts.ts"
 import type { RunningPorts } from "../../../src/features/running/composition/running.contracts.ts"
 import { runningModule } from "../../../src/features/running/composition/running.module.ts"
+import { schedule } from "../../../src/features/running/index.ts"
 import type { Running } from "../../../src/features/running/contracts/running.ts"
 import { declareModule } from "@get-modular/assembly"
 import type { DiagnosticEntry } from "../../../src/features/diagnostics/contracts/entry.ts"
@@ -167,6 +169,11 @@ const diagnosticsDeclaration = declareModule({
   slots: [],
 })
 
+const scheduleDeclaration = declareModule({
+  moduleId: "extension-foundation/host/schedule-source", implementationId: "extension-foundation/host/schedule-source/memory",
+  owner, provides: [ScheduleContract.provide()], slots: [],
+})
+
 /** In-memory neighbours of `running` beside the instance factory. */
 export const neighboursOf = (seen: World) => {
   const rights: Rights = {
@@ -200,6 +207,8 @@ export const neighboursOf = (seen: World) => {
     list: () => Effect.succeed(seen.entries),
   }
   return [
+    implement<RunningPorts>()(scheduleDeclaration, () =>
+      Effect.succeed({ instance: schedule, capabilities: { "extension-foundation/host/schedule-source": Object.freeze({ schedule }) } })),
     implement<RunningPorts>()(rightsDeclaration, () =>
       Effect.succeed({ instance: rights, capabilities: { [RightsContract.id]: rights } }),
     ),

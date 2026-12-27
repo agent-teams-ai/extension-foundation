@@ -113,5 +113,15 @@
       "tests": [],
       "pending": "V3 browser composition"
     }
+  ],
+  "outerAdapters": [
+    {
+      "entrypoint": "packages/host/src/trial/index.ts",
+      "classification": "disposable-fixture",
+      "compositionRoot": "packages/host/src/composition/host.root.ts",
+      "permissions": "simulated-session-or-ask",
+      "network": "plan-only",
+      "clock": "effect-test-clock"
+    }
   ]
 }

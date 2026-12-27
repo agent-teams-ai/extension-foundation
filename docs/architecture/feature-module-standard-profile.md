@@ -597,6 +597,21 @@ runtime qualification of the unchanged earlier delivery is claimed or required
 by this source comparison; new boundaries still need their own rejecting and
 positive consumer checks.
 
+### Kit trial feature inventory
+
+The separate K2b source line, retained in canonical checkpoint `8037287`,
+declares `trial` after contracts in the Kit package-policy feature list. The FMS
+platform profile records that exact existing source feature, without changing
+its checker, exclusions, roles, runtime conformance status or package eligibility.
+Negative probes reject both an omitted trial entry and an invented extra feature.
+This is separate from the minimal S8 delivery, which adds no Kit trial scope.
+
+Kit remains an ordinary program with static imports. Its trial adapter uses the
+existing Host root in a disposable fixture; its profile classification remains
+separate from production admission, isolation and publication. The Host CMS
+outer adapter row and its simulation, network and clock restrictions stay intact.
+Adding the FMS feature does not grant new trial authority or claim a runtime pass.
+
 ### Exact published canonical JSON leaf
 
 The existing manifest facade exports `canonicalJson`, and the source policy
@@ -614,6 +629,29 @@ only the exact core leaf, rejects its private sibling and rejects the same
 filename in another package. Profile mutation also rejects a widened surface.
 Contracts-to-application and contracts-to-domain imports remain forbidden; this
 published leaf mapping supplies no exception for those separate source defects.
+
+### Existing trial byte evaluation edge
+
+K2b source `12c98b024c2038867c6d1d38d051cea6888593f1` isolates the native
+byte evaluation already present in the admitted disposable trial route. The
+exact `packages/host/src/trial/load-bytes.ts` source boundary accepts captured
+bytes and an incarnation identity, uses only `node:buffer`, and has the single
+`dynamic` runtime-reference allowance. Its parent trial boundary declares that
+edge but retains an empty runtime-reference allowance; no directory inherits it.
+The leaf adds no filesystem path or dependency resolver and no new GM node.
+
+This is the existing explicitly trusted cooperative project profile, not a new
+trust admission or a claim of containment for unknown code. Integrity-checked
+bytes do not grant permission. Host simulation, plan-only network behavior,
+disposable state and publication eligibility are unchanged. The independent
+node-artifact evaluator has a different ABI and evidence contract; no facts are
+fabricated to route this Host archive through it.
+
+The installed source-policy checker still rejects a dynamic import in the trial
+sibling, filesystem access in the evaluator, and even the evaluator's buffer
+builtin in the sibling. Archive fixture I/O stays in the existing owned package
+test support without expanding test grants. Actual source and runtime results
+remain separate qualification evidence.
 
 ## Related decisions
 
@@ -649,6 +687,31 @@ source graph with a small repository policy adapter.
 `pnpm architecture:topology:check` observes the registered files and actual source
 boundaries. The source gate independently enforces their exact import edges.
 No execution receipt or successful qualification is claimed by this change.
+
+### Disposable trial source ownership
+
+The Kit delivery records the existing Host trial adapter separately from Host
+features. Its parent boundary lists the twelve actual source files individually.
+The verified-byte evaluator owns only `src/trial/load-bytes.ts`; neither root
+contains the other. Foundation 4.4 rejects overlapping roots rather than choosing
+the most specific root, so the earlier directory-plus-child policy was invalid
+and its blocked negative runs were not evidence. Entry points remain the
+reviewed public subset, independently of the complete owned file roster.
+
+Only this existing explicit-consent trial route evaluates captured verified
+bytes. The evaluator has one `node:buffer` import and one declared dynamic data
+reference. Its topology guard checks the actual single base64 data expression;
+other files, URL resolvers, additional imports and altered owners fail. The
+source gate separately rejects dynamic evaluation in trial siblings and Node
+filesystem access in the evaluator. This describes cooperative trusted local
+code, with no claim of hostile-code containment or a new trust admission.
+
+The Kit trial test may import the existing contracts test fixture through one
+directed catalog edge; the reverse and unrelated fixture edges remain absent.
+Fixture filesystem work stays in its already sanctioned test adapter. The
+existing packaged source mutation suite retains both sibling refusals and the
+evaluator filesystem refusal. Official Linux checks must validate the corrected
+policy and its positive baseline before those negatives count as evidence.
 
 ### Public policy helper and private catalog siblings
 
