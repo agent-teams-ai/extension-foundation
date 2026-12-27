@@ -19,6 +19,32 @@ const snapshotContent = (value: unknown): Record<string, unknown> => {
   return content; // Dependency edges are exact; direct TEST tools need not be optional.
 };
 
+/** The native production adapter does not select its optional TEST-only conformance peer. */
+export function effectPeerProfile(reviewed: {
+  readonly packages: Record<string, unknown>;
+  readonly snapshots: Record<string, unknown>;
+  readonly tools: Record<string, unknown>;
+}, testing: boolean): { readonly version: string; readonly snapshot: Record<string, unknown> } {
+  const effect = "@get-modular/effect";
+  const conformance = "@get-modular/conformance";
+  const version = object(reviewed.tools[effect]).version;
+  const testVersion = object(reviewed.tools[conformance]).version;
+  assert.ok(typeof version === "string" && typeof testVersion === "string");
+  const peer = `(${conformance}@${testVersion})`;
+  assert.equal(version.split(peer).length, 2, "The reviewed native TEST peer has one exact context");
+  const identity = effect + "@" + version.split("(")[0];
+  assert.deepEqual(object(object(reviewed.packages[identity]).peerDependenciesMeta)[conformance], { optional: true },
+    "Only the reviewed optional native testing peer may be projected");
+  const snapshot = object(reviewed.snapshots[effect + "@" + version]);
+  assert.deepEqual(snapshot.optionalDependencies, { [conformance]: testVersion },
+    "The native testing peer is the only reviewed optional edge");
+  if (testing) {
+    return { version, snapshot };
+  }
+  const { optionalDependencies: _testing, ...production } = snapshot;
+  return { version: version.replace(peer, ""), snapshot: production };
+}
+
 async function assertRetainedLmu(repository: string, archive: string, project: boolean, title: boolean): Promise<string> {
   const provenance = object(JSON.parse(await readFile(join(repository,
     "tests/fixtures/packaged-artifact/vendor", title ? "lmu-title-provenance.json" : project ? "lmu-project-provenance.json" : "lmu-provenance.json"), "utf8")));
@@ -99,11 +125,25 @@ export async function installCatalogConsumer(
     tools.push("tuf-js");
     if (!tools.includes("@types/node")) tools.push("@types/node");
   }
+  const consumerSnapshots = { ...approvedSnapshots };
+  const effectProfile = tools.includes("@get-modular/effect")
+    ? effectPeerProfile({ packages: approvedPackages, snapshots: approvedSnapshots, tools: rootTools }, qualification?.titleConformance === true)
+    : undefined;
+  if (effectProfile !== undefined) {
+    consumerSnapshots["@get-modular/effect@" + effectProfile.version] = effectProfile.snapshot;
+  }
+  const toolVersion = (name: string): string => {
+    if (name === "@get-modular/effect" && effectProfile !== undefined) {
+      return effectProfile.version;
+    }
+    const version = object(rootTools[name]).version;
+    assert.ok(typeof version === "string");
+    return version;
+  };
   if (tools.length) {
     for (const name of new Set(tools)) {
-      const version = object(rootTools[name]).version;
-      assert.equal(typeof version, "string");
-      roots[name] = (version as string).split("(")[0]!;
+      const version = toolVersion(name);
+      roots[name] = version.split("(")[0]!;
       pending.push(name + "@" + version);
     }
   }
@@ -128,7 +168,7 @@ export async function installCatalogConsumer(
   while (pending.length) {
     const key = pending.pop()!;
     if (selected.has(key)) continue;
-    const snapshot = object(approvedSnapshots[key]);
+    const snapshot = object(consumerSnapshots[key]);
     selected.add(key);
     for (const edges of [snapshot.dependencies, snapshot.optionalDependencies]) {
       if (edges === undefined) continue;
@@ -260,12 +300,12 @@ export async function installCatalogConsumer(
           const contexts = Object.keys(snapshots).filter(snapshot => snapshot === localKey || snapshot.startsWith(localKey + "("));
           assert.equal(contexts.length, 1);
           dependencies[peer] = contexts[0]!.slice(peer.length + 1);
-        } else dependencies[peer] = String(object(rootTools[peer]).version);
+        } else dependencies[peer] = toolVersion(peer);
       }
       assert.deepEqual(snapshots[resolved], { dependencies });
     } else assert.fail("Unadmitted local archive: " + name);
   }
   assert.deepEqual(Object.keys(snapshots).sort(), [...selected, ...localSnapshotKeys].sort(), "The entire installed graph is closed");
-  for (const key of selected) assert.deepEqual(snapshotContent(snapshots[key]), snapshotContent(approvedSnapshots[key]), "Unreviewed dependency edges: " + key);
+  for (const key of selected) assert.deepEqual(snapshotContent(snapshots[key]), snapshotContent(consumerSnapshots[key]), "Unreviewed dependency edges: " + key);
   await pnpm(["install", "--frozen-lockfile", "--offline", ...common], directory);
 }
