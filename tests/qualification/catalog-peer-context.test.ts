@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
 import { publishedPeerRanges } from "../../architecture/checks/plugin-qualification/core-peer.ts";
 import { effectPeerProfile, installCatalogConsumer } from "./catalog/install-consumer.ts";
+import { assertProjectDependencies } from "./artifact/project-packet.ts";
+import { projectKitProfile } from "../fixtures/packaged-artifact/project-kit-profile.ts";
+import { titleKitProfile } from "../fixtures/packaged-artifact/title-kit-profile.ts";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const record = (value: unknown): Record<string, unknown> => {
@@ -17,6 +20,24 @@ const record = (value: unknown): Record<string, unknown> => {
 const approved = record(parse(await readFile(join(repository, "pnpm-lock.yaml"), "utf8")));
 const tools = record(record(record(approved.importers)["."]).devDependencies);
 const reviewed = { packages: record(approved.packages), snapshots: record(approved.snapshots), tools };
+
+test("installed Title packet permits only its explicitly selected current TEST cohort", () => {
+  const manifest = { devDependencies: { "@get-modular/conformance": "0.6.0", "@get-modular/resources": "0.2.3" } };
+  const lock = stringify({ packages: { "@get-modular/conformance@0.6.0": {}, "@get-modular/resources@0.2.3": {} } });
+  assert.doesNotThrow(() => assertProjectDependencies(lock, titleKitProfile, manifest));
+  assert.throws(() => assertProjectDependencies(lock, projectKitProfile, manifest), /Unexpected selected dependency/u);
+  assert.throws(() => assertProjectDependencies(lock, titleKitProfile, {}), /Unexpected selected dependency/u);
+  for (const devDependencies of [
+    { ...manifest.devDependencies, "@get-modular/conformance": "0.5.3" },
+    { ...manifest.devDependencies, "@get-modular/resources": "0.3.0" },
+  ]) {
+    assert.throws(() => assertProjectDependencies(lock, titleKitProfile, { devDependencies }), /Unexpected selected dependency/u);
+  }
+  for (const name of ["review-authoring-host", "candidate-admission", "@mikro-orm/core", "@mikro-orm/postgresql"]) {
+    assert.throws(() => assertProjectDependencies(lock + "\n" + name + "@1.0.0", titleKitProfile, manifest), /Unexpected selected dependency/u);
+  }
+  assert.doesNotThrow(() => assertProjectDependencies("", projectKitProfile, {}));
+});
 
 test("production native Effect excludes only the optional testing peer context", () => {
   const projected = effectPeerProfile(reviewed, false);

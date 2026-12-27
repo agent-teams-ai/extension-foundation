@@ -33,12 +33,18 @@ export async function checkInstalledProject(directory: string, profile: ProjectK
     file.includes(name.replaceAll("/", sep)) && file.endsWith(".d.ts")), "Missing installed declaration: " + name);
   const lock = await readFile(join(directory, "pnpm-lock.yaml"), "utf8");
   const manifest = JSON.parse(await readFile(join(directory, "package.json"), "utf8")) as { devDependencies?: Readonly<Record<string, string>> };
-  const titleConformance = profile === titleKitProfile && manifest.devDependencies?.["@get-modular/conformance"] === "0.5.3" &&
+  assertProjectDependencies(lock, profile, manifest);
+  return files;
+}
+
+/** Only the explicitly selected Title TEST cohort may contain Resources. */
+export function assertProjectDependencies(lock: string, profile: ProjectKitEvidence["profile"],
+  manifest: { readonly devDependencies?: Readonly<Record<string, string>> }): void {
+  const titleConformance = profile === titleKitProfile && manifest.devDependencies?.["@get-modular/conformance"] === "0.6.0" &&
     manifest.devDependencies?.["@get-modular/resources"] === "0.2.3";
   for (const forbidden of ["review-authoring-host", "candidate-admission", "@mikro-orm/core", "@mikro-orm/postgresql",
     ...(titleConformance ? [] : ["@get-modular/resources"])])
     assert.ok(!lock.includes(forbidden + "@") && !lock.includes("  '" + forbidden + "@"), "Unexpected selected dependency: " + forbidden);
-  return files;
 }
 
 /** Copy the complete reviewed packet, excluding dependencies, build output and qualification state. */
