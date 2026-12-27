@@ -649,3 +649,20 @@ source graph with a small repository policy adapter.
 `pnpm architecture:topology:check` observes the registered files and actual source
 boundaries. The source gate independently enforces their exact import edges.
 No execution receipt or successful qualification is claimed by this change.
+
+### Public policy helper and private catalog siblings
+
+The platform layout helper has its own exact-file development boundary,
+`repository.platform-layout-policy`. Architecture checks and their policy tests
+may import only that helper. The package policy catalog validator depends on
+that helper through a directed edge; granting checks the entire private catalog
+boundary was unnecessary and allowed the existing consumer deep-import mutant.
+The corrected policy restores the original private catalog restriction.
+
+The installed source checker controls use the same `package-artifacts.mjs`
+consumer locus for a positive helper import and negative imports of both private
+catalog siblings and production-to-test code. The original catalog mutant and
+its expected boundary diagnostic remain unchanged. The separate FMS canonical
+JSON leaf curation and its private sibling controls remain unchanged as well.
+No adoption status, normative pin, accepted ADR or source fixture baseline is
+replaced. Official Linux controls must confirm the corrected trust boundary.

@@ -123,9 +123,25 @@ test(
   "official checker rejects consumer deep imports and production test imports",
   { skip: skipExpensiveIntegration },
   async () => {
+    // Same consumer locus: the published pure helper is allowed, its private catalog siblings are not.
+    const root = await checkerFixture();
+    try {
+      await writeFile(join(root, "architecture/checks/package-artifacts.mjs"),
+        'import "./package-policy/platform-surfaces.ts";\n');
+      const report = await runChecker(root);
+      assert.equal(report.exitCode, 0, JSON.stringify(report));
+      assert.equal(report.summary.errors, 0, JSON.stringify(report));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
     await withMutation(
       "architecture/checks/package-artifacts.mjs",
       'import "./package-policy/catalog-policy.mjs";\n',
+      "architecture.source-dependencies.forbidden-boundary-dependency",
+    );
+    await withMutation(
+      "architecture/checks/package-artifacts.mjs",
+      'import "./package-policy/ownership-policy.mjs";\n',
       "architecture.source-dependencies.forbidden-boundary-dependency",
     );
     await withMutation(
