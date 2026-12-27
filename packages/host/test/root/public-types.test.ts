@@ -36,6 +36,7 @@ test("the public root reaches only the application types, none of which needs Ef
     "features/rights/adapters/one-owner.d.ts",
     "features/rights/contracts/rights.d.ts",
     "features/running/contracts/report.d.ts",
+    "features/settings/contracts/review.d.ts",
     "features/settings/contracts/secrets.d.ts",
     "index.d.ts",
     "open-host.d.ts",
