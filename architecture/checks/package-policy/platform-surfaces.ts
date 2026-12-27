@@ -82,16 +82,20 @@ interface Boundary {
   readonly allow?: { readonly boundaries?: readonly string[]; readonly packages?: readonly string[];
     readonly builtins?: readonly string[]; readonly runtimeReferences?: readonly string[] };
 }
-const same = (left: readonly string[] | undefined, right: readonly string[]): boolean => left !== undefined &&
+const boundaryShape = (value: unknown): value is Boundary => record(value) && typeof value.id === "string" &&
+  typeof value.dependencyMode === "string" && strings(value.roots) && strings(value.entrypoints) && record(value.allow) &&
+  strings(value.allow.boundaries) && strings(value.allow.packages) && strings(value.allow.builtins) && strings(value.allow.runtimeReferences);
+const same = (left: unknown, right: readonly string[]): boolean => strings(left) &&
   [...left].sort().join("|") === [...right].sort().join("|");
 /** Matches actual policy roots to the reviewed file roster; a sibling cannot inherit a role. */
-export function platformSurfaceBoundaryErrors(entry: Entry, packageFiles: readonly string[], boundaries: readonly Boundary[],
+export function platformSurfaceBoundaryErrors(entry: Entry, packageFiles: readonly string[], boundaries: readonly unknown[],
   allowedEdges: readonly string[]): { readonly errors: readonly string[]; readonly expectedIds: readonly string[] } {
   const errors: string[] = [];
   const expectedIds: string[] = [];
   for (const row of entry.platformLayout?.surfaces ?? []) {
     const id = `package.${entry.id}.${row.id}`;
-    const boundary = boundaries.find(item => item.id === id);
+    const candidate = boundaries.find(item => record(item) && item.id === id);
+    const boundary = boundaryShape(candidate) ? candidate : undefined;
     expectedIds.push(id);
     const valid = boundary?.dependencyMode === "runtime" && same(boundary.roots, row.files.map(file => `${entry.path}/${file}`)) &&
       row.files.every(file => packageFiles.includes(`${entry.path}/${file}`)) &&
@@ -106,7 +110,8 @@ export function platformSurfaceBoundaryErrors(entry: Entry, packageFiles: readon
     for (const test of row.tests) {
       const testId = `package.${entry.id}.${test.id}`;
       expectedIds.push(testId);
-      const testBoundary = boundaries.find(item => item.id === testId);
+      const testCandidate = boundaries.find(item => record(item) && item.id === testId);
+      const testBoundary = boundaryShape(testCandidate) ? testCandidate : undefined;
       if (testBoundary?.dependencyMode !== "development" || !same(testBoundary.roots, [`${entry.path}/${test.root}`]) ||
           !packageFiles.some(file => file.startsWith(`${entry.path}/${test.root}/`)) ||
           !testBoundary.entrypoints?.every(file => packageFiles.includes(file) && file.startsWith(`${entry.path}/${test.root}/`)) ||

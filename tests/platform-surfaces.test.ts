@@ -25,7 +25,8 @@ test("platform records admit only actual exact source files and contract entrypo
   assert.equal(platformSurfaceFiles(entry).includes("src/client/sibling.ts"), false);
   assert.deepEqual(platformContractEntrypoints(entry, "connections"), ["packages/host/src/features/connections/contracts/messages.ts"]);
   assert.equal(platformContractEntrypoints(entry, "unknown"), undefined);
-  for (const boundaries of [[], [{ ...client, roots: ["packages/host/src/client"] }],
+  for (const boundaries of [[], [null], [{ ...client, roots: "packages/host/src/client/contracts.ts" }],
+    [{ ...client, allow: { ...closed, boundaries: "untyped" } }], [{ ...client, roots: ["packages/host/src/client"] }],
     [{ ...client, dependencyMode: "development" }], [{ ...client, entrypoints: ["packages/host/src/client/sibling.ts"] }],
     [{ ...client, allow: { ...closed, runtimeReferences: ["dynamic"] } }]]) {
     assert.equal(platformSurfaceBoundaryErrors(entry, files, boundaries, []).errors.length, 1);
