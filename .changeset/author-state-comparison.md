@@ -1,4 +1,5 @@
 ---
+"@extension-foundation/core": minor
 "@extension-foundation/kit": minor
 ---
 
