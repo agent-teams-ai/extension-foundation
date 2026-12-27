@@ -36,7 +36,7 @@ warning: a bundler may change bytes without changing meaning.
 
 ## A paired step
 
-These complete files are also [compiled author samples](../../packages/kit/test/features/authoring/stored-data/)
+These complete files are also [compiled author samples](../../packages/kit/test/features/authoring/stored-data/state.ts)
 and are exercised through the installed author check. The previous version's
 state uses `OldValue` with initial `{ title: "", assignee: null }` and no steps.
 The new version uses the files below. `Value.Create(OldValue)` gives an old-schema
