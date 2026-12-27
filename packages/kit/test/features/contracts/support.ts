@@ -43,13 +43,16 @@ export const temporary = async (): Promise<string> => {
 
 export const core = fileURLToPath(new URL("packages/core/", repository))
 
-export const packedCore = async (): Promise<string> => {
+const packedPackage = async (folder: string): Promise<string> => {
   const tarballs = await temporary()
-  await pnpm(["pack", "--config.ignore-scripts=true", "--pack-destination", tarballs], core)
+  await pnpm(["pack", "--config.ignore-scripts=true", "--pack-destination", tarballs], folder)
   const [archive] = await readdir(tarballs)
   assert.ok(archive !== undefined)
   return `file:${join(tarballs, archive)}`
 }
+
+export const packedCore = (): Promise<string> => packedPackage(core)
+export const packedHost = (): Promise<string> => packedPackage(fileURLToPath(new URL("packages/host/", repository)))
 
 /** One installation of the packed core and the compiler, shared by the plugins of a test file. */
 const install = async (): Promise<string> => {
