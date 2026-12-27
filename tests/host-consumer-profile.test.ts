@@ -108,7 +108,9 @@ test("Host adoption rejects shared pin drift, evidence drift and premature compl
     ["retained evidence bytes", candidate => { candidate.evidenceSha256 = "a".repeat(64); }, /evidence bytes/u],
     ["evidence location", candidate => { object(object(candidate.profile).evidence).path = "elsewhere.tar.gz"; }, /reviewed adoption/u],
     ["premature adoption", candidate => { object(candidate.profile).status = "adopted"; }, /reviewed adoption/u],
-    ["pending obligation removed", candidate => { object(candidate.profile).pending = []; }, /reviewed adoption/u],
+    ["retired pending obligation restored", candidate => { object(candidate.profile).pending = [{ rule: "module and root tests with smoke and isolate", until: "release of @get-modular/effect/testing" }]; }, /reviewed adoption/u],
+    ["native gate no-op", candidate => { object(object(candidate.manifest).scripts)["qualification:host-native:check"] = "echo passed"; }, /native qualification command/u],
+    ["native gate missing", candidate => { delete object(object(candidate.manifest).scripts)["qualification:host-native:check"]; }, /native qualification command/u],
     ["trial adapter classification removed", candidate => { object(candidate.profile).outerAdapters = []; }, /reviewed adoption/u],
     ["trial adapter claims production", candidate => { object(candidate.profile).outerAdapters = [{ classification: "production" }]; }, /reviewed adoption/u],
     ["unreviewed exception", candidate => { object(candidate.profile).exceptions = ["*"]; }, /reviewed adoption/u],
@@ -119,6 +121,13 @@ test("Host adoption rejects shared pin drift, evidence drift and premature compl
     const candidate = structuredClone(input);
     mutate(candidate);
     assert.throws(() => validateHostConsumerProfile(candidate), expected);
+  });
+  for (const gate of ["architecture:check", "architecture:check:fast"]) await context.test(`${gate} native path`, () => {
+    const candidate = structuredClone(input);
+    const scripts = object(object(candidate.manifest).scripts);
+    scripts[gate] = String(scripts[gate]).split("&&").map(part => part.trim())
+      .filter(part => part !== "pnpm qualification:host-native:check").join(" && ");
+    assert.throws(() => validateHostConsumerProfile(candidate), /must run native qualification/u);
   });
   for (const gate of ["architecture:check", "architecture:check:fast"]) await context.test(gate, () => {
     const candidate = structuredClone(input);

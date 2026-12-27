@@ -15,7 +15,7 @@ export interface InstanceFactoryPorts extends CapabilitiesOf<typeof InstanceFact
 export const instanceFactoryModule = implement<InstanceFactoryPorts>()(instanceFactoryDeclaration, ({ files }) =>
   Effect.gen(function* () {
     // The template is prepared once; every start builds it anew in the Scope of its instance.
-    const result = yield* Effect.promise(preparePluginInstance)
+    const result = yield* Effect.promise(() => preparePluginInstance())
     if (result.status !== "prepared") {
       return yield* Effect.die(new Error("the plugin-instance composition is invalid"))
     }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import type { Json } from "@extension-foundation/core"
 import { effectFor, implement } from "@get-modular/effect"
+import { smoke } from "@get-modular/effect/testing"
 import { declareModule } from "@get-modular/assembly"
 import { Context, Effect, Exit, Fiber, Layer, Scope } from "effect"
 import { TestClock } from "effect/testing"
@@ -13,7 +14,7 @@ import type { PluginFiles } from "../../src/features/plugin-instance/contracts/f
 import { runningModule } from "../../src/features/running/composition/running.module.ts"
 import type { RunningPorts } from "../../src/features/running/composition/running.contracts.ts"
 import { barrier, cause, installation, key, manifest, ports } from "../features/running/support.ts"
-import { contribution } from "../features/plugin-instance/support.ts"
+import { contribution, installation as pluginInstallation, manifest as pluginManifest, ports as pluginPorts } from "../features/plugin-instance/support.ts"
 import type { Ctx } from "../features/plugin-instance/support.ts"
 import { instanceFactoryBindings } from "../bindings/instance-factory.ts"
 import { runningBindings } from "../bindings/running.ts"
@@ -112,6 +113,27 @@ test("the inner root binds the four inputs as the bindings say", async () => {
     bindings: pluginInstanceBindings,
     roots: [pluginInstanceDeclaration.implementationId],
   })
+})
+
+test("native smoke builds the actual plugin-instance root over borrowed inputs", async () => {
+  let loads = 0
+  let disposals = 0
+  const files = {
+    put: async () => {}, load: async () => { loads += 1; return {} }, remove: async () => {},
+    [Symbol.dispose]: () => { disposals += 1 },
+  }
+  const steps = await Effect.runPromise(smoke({
+    compose: preparePluginInstance,
+    inputs: {
+      installation: { "extension-foundation/host/plugin-installation": pluginInstallation() },
+      manifest: { "extension-foundation/host/plugin-manifest": pluginManifest([]) },
+      ports: { "extension-foundation/host/plugin-ports": pluginPorts },
+      files: { "extension-foundation/host/files": files },
+    },
+  }))
+  assert.deepEqual(steps.map(({ inject }) => inject), ["none", "fail", "die", "interrupt"])
+  assert.equal(loads, 0)
+  assert.equal(disposals, 0)
 })
 
 test("a call that ignores the signal is left, and its later write is refused", async () => {

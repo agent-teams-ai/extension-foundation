@@ -3,6 +3,7 @@ import { nodeTransport, systemResolve } from "../../src/features/network/adapter
 import assert from "node:assert/strict"
 import test from "node:test"
 import { effectFor, implement } from "@get-modular/effect"
+import { smoke } from "@get-modular/effect/testing"
 import { Cause, Effect, Exit, Layer, Scope } from "effect"
 import { instanceFactoryModule } from "../../src/composition/instance-factory.module.ts"
 import {
@@ -118,6 +119,23 @@ test("the Host modules are wired as the bindings say", async () => {
     // The root provides it to the application, no module of the Host consumes it.
     unused: { "extension-foundation/host/commands": "extension-foundation/host/commands/default" },
   })
+})
+
+test("native smoke builds the actual Host root under failure, defect and interruption", async (context) => {
+  const steps = await Effect.runPromise(smoke({ compose: prepareHost, inputs }))
+  const inputIds = new Set<string>([
+    storageInputDeclaration, filesInputDeclaration, capabilitiesInputDeclaration,
+    eventsInputDeclaration, sourcesInputDeclaration, networkAllowInputDeclaration,
+    rightsInputDeclaration, historyInputDeclaration, secretsInputDeclaration,
+    networkSendInputDeclaration, scheduleInputDeclaration,
+  ].map(({ implementationId }) => implementationId))
+  const modules = declarations.filter(({ implementationId }) => !inputIds.has(implementationId))
+  assert.equal(steps.length, 1 + 3 * modules.length)
+  context.diagnostic(JSON.stringify({ profile: "native-host-smoke", borrowedInputs: inputIds.size, entries: modules.length, steps: steps.length }))
+  for (const { implementationId } of modules) {
+    assert.deepEqual(steps.filter(({ at }) => at === implementationId).map(({ inject }) => inject),
+      ["fail", "die", "interrupt"])
+  }
 })
 
 // A module is released before every module it uses: the slots give this order.

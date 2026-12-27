@@ -20,14 +20,14 @@ const ROOTS = [
 ];
 const STANDARD = {
   "repository": "agent-teams-ai/get-modular",
-  "revision": "a51f18dee264170b9e427aa85b4cacf5472b900f",
+  "revision": "a89136533ee2fbb3072dcb116efcf25f920ebe2e",
   "path": "docs/architecture/common-assembly.md",
   "anchor": "consumer-module-standard",
-  "sha256": "10ab5f59997da8163b24fdab534d73782ef3bfe0af6365f110f99ad1b8a2de4c"
+  "sha256": "2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317"
 };
 const EVIDENCE = {
-  "path": "docs/research/evidence/cms-review-current-20261226.tar.gz",
-  "sha256": "fd49ec06bae94c25a8330c20823c1e565698f7c37bb72ecb56a604cc5ce88611"
+  "path": "docs/research/evidence/cms-review-a891365.tar.gz",
+  "sha256": "4a12fc41ae19a7321cf092d256696c4068634a24b82143d51414febdf4532880"
 };
 const FEATURES = ["access", "actions", "calls", "capabilities", "commands", "connections", "diagnostics", "grants", "guarded-states", "history", "installations", "names", "network", "packages", "permission-summary", "plugin-instance", "questions", "relation-graph", "rights", "running", "settings"];
 const OUTER_ADAPTERS = [
@@ -96,9 +96,15 @@ const BOUNDARIES = [
     "pending": "V3 browser composition"
   }
 ];
-const PENDING = [
-  { rule: "module and root tests with smoke and isolate", until: "release of @get-modular/effect/testing" },
-];
+const PENDING: readonly unknown[] = [];
+const NATIVE_TESTS = [
+  "packages/host/test/bindings/wiring.test.ts",
+  "packages/host/test/root/host-root.test.ts",
+  "packages/host/test/root/native-modules.test.ts",
+  "packages/host/test/composition/instance-factory.test.ts",
+  "packages/host/test/features/running/running.module.test.ts"
+] as const;
+const NATIVE_COMMAND = "pnpm --filter @extension-foundation/core build && pnpm --filter @extension-foundation/host build && node --test --test-concurrency=1 packages/host/test/bindings/wiring.test.ts packages/host/test/root/host-root.test.ts packages/host/test/root/native-modules.test.ts packages/host/test/composition/instance-factory.test.ts packages/host/test/features/running/running.module.test.ts";
 const COMMAND = "node architecture/checks/host-consumer-profile.ts && node --test tests/host-consumer-profile.test.ts";
 
 export interface HostProfileInput {
@@ -140,7 +146,8 @@ export function validateHostConsumerProfile(input: HostProfileInput): void {
     enforcement: "architecture:host-profile",
     pending: PENDING,
     classification: "fixture-only",
-    status: "pending",
+    status: "qualified-test",
+    nativeQualification: { command: "qualification:host-native:check", tests: NATIVE_TESTS },
     evidence: EVIDENCE,
     features: FEATURES,
     declarations: DECLARATIONS,
@@ -148,10 +155,13 @@ export function validateHostConsumerProfile(input: HostProfileInput): void {
     outerAdapters: OUTER_ADAPTERS,
   }), "profile differs from the reviewed adoption or from the Get Modular catalog versions");
   requireCondition(scripts["architecture:host-profile"] === COMMAND, "the enforcement command differs");
+  requireCondition(scripts["qualification:host-native:check"] === NATIVE_COMMAND, "the native qualification command differs");
   for (const gate of ["architecture:check", "architecture:check:fast"]) {
     const script = scripts[gate];
     requireCondition(typeof script === "string" && script.split("&&").map(part => part.trim()).includes("pnpm architecture:host-profile"),
       `${gate} must run the host profile`);
+    requireCondition(script.split("&&").map(part => part.trim()).includes("pnpm qualification:host-native:check"),
+      `${gate} must run native qualification`);
   }
 }
 
@@ -241,7 +251,7 @@ export async function checkHostConsumerProfile(root: string): Promise<void> {
   validateHostConsumerProfile(await readHostProfileInput(root));
   const features = await readdir(join(root, HOST_SOURCE, "features"), { withFileTypes: true });
   validateHostFeatureInventory(features.filter(entry => entry.isDirectory()).map(entry => entry.name));
-  await Promise.all([...ROOTS, ...BOUNDARIES.flatMap(boundary => boundary.tests)].map(path => readFile(join(root, path), "utf8")));
+  await Promise.all([...ROOTS, ...NATIVE_TESTS, ...BOUNDARIES.flatMap(boundary => boundary.tests)].map(path => readFile(join(root, path), "utf8")));
   const graph = await checkHostModules(root);
   validateHostCompositionInventory(graph.files);
   validateHostBoundarySources(graph.files, graph.runtimeExports);

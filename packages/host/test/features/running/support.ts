@@ -174,8 +174,8 @@ const scheduleDeclaration = declareModule({
   owner, provides: [ScheduleContract.provide()], slots: [],
 })
 
-/** In-memory neighbours of `running` beside the instance factory. */
-export const neighboursOf = (seen: World) => {
+/** Borrowed in-memory ports of `running`, also used by native isolation. */
+export const neighbourPorts = (seen: World) => {
   const rights: Rights = {
     may: async (_subject, _area, questions) => questions.map(() => true),
     containers: async () => [],
@@ -206,9 +206,15 @@ export const neighboursOf = (seen: World) => {
       }),
     list: () => Effect.succeed(seen.entries),
   }
+  return { rights, history, diagnostics, schedule: Object.freeze({ schedule }) }
+}
+
+/** In-memory neighbours of `running` beside the instance factory. */
+export const neighboursOf = (seen: World) => {
+  const { rights, history, diagnostics, schedule: ticks } = neighbourPorts(seen)
   return [
     implement<RunningPorts>()(scheduleDeclaration, () =>
-      Effect.succeed({ instance: schedule, capabilities: { "extension-foundation/host/schedule-source": Object.freeze({ schedule }) } })),
+      Effect.succeed({ instance: schedule, capabilities: { "extension-foundation/host/schedule-source": ticks } })),
     implement<RunningPorts>()(rightsDeclaration, () =>
       Effect.succeed({ instance: rights, capabilities: { [RightsContract.id]: rights } }),
     ),

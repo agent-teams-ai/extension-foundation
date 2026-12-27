@@ -1,11 +1,51 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { isolate } from "@get-modular/effect/testing"
 import { Effect, Fiber, Logger } from "effect"
 import { TestClock } from "effect/testing"
-import { barrier, cause, installation, key, manifest, ports, prepareRunning, scenario, world } from "./support.ts"
+import { runningModule } from "../../../src/features/running/composition/running.module.ts"
+import { StartFailed } from "../../../src/features/plugin-instance/contracts/errors.ts"
+import { barrier, cause, factoryOf, installation, key, manifest, neighbourPorts, ports, prepareRunning, scenario, world } from "./support.ts"
 
 test("running composes over an instance factory", async () => {
   assert.equal((await prepareRunning(world())).status, "prepared")
+})
+
+test("native isolation closes the real running module and each acquired instance once", async () => {
+  const seen = world()
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    const isolated = yield* isolate(runningModule, {
+      dependencies: { "instance-factory": factoryOf(seen), ...neighbourPorts(seen) },
+      live: () => seen.acquired - seen.released,
+    })
+    yield* isolated.instance.start(installation(), manifest(), ports)
+    assert.equal(yield* isolated.instance.invoke(key(), "c", { input: 1 }, cause), 1)
+    assert.deepEqual([seen.acquired, seen.released], [1, 0])
+    const report = yield* isolated.close
+    assert.deepEqual(report, { complete: true, failures: [] })
+    assert.equal(yield* isolated.close, report)
+  })))
+  assert.deepEqual([seen.acquired, seen.released], [1, 1])
+})
+
+test("native isolation releases a partial failed build before a later successful start", async () => {
+  let broken = true
+  const failure = new StartFailed({ reason: "failed", cause: "TEST/native-build" })
+  const seen = world({ building: () => broken ? Effect.fail(failure) : Effect.void })
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    const isolated = yield* isolate(runningModule, {
+      dependencies: { "instance-factory": factoryOf(seen), ...neighbourPorts(seen) },
+      live: () => seen.acquired - seen.released,
+    })
+    const failed = yield* Effect.flip(isolated.instance.start(installation(), manifest(), ports))
+    assert.equal(failed.cause, "TEST/native-build")
+    assert.deepEqual([seen.acquired, seen.released], [1, 1])
+    broken = false
+    yield* isolated.instance.start(installation(), manifest(), ports)
+    assert.deepEqual([seen.acquired, seen.released], [2, 1])
+    assert.deepEqual(yield* isolated.close, { complete: true, failures: [] })
+  })))
+  assert.deepEqual([seen.acquired, seen.released], [2, 2])
 })
 
 test("closing the module stops all plugins together, a hung one holds nobody longer than 5 seconds", async () => {
