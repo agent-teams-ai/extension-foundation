@@ -24,6 +24,8 @@ import {
   permitsCapturedArtifactEvaluation, validateOwnedPackageLayers,
 } from "./package-layers.ts";
 
+import { platformContractEntrypoints, platformSurfaceBoundaryErrors, platformSurfaceFiles, platformSurfaceIds, platformTestEdges } from "./package-policy/platform-surfaces.ts";
+
 export { createDocsOwnerResolver } from "./package-policy.mjs";
 
 const SOURCE_DEPENDENCIES_PATH = "architecture/foundation/source-dependencies.yaml";
@@ -109,11 +111,11 @@ function isAllowedTestPath(path) {
   return FEATURE_TEST_SOURCE.test(path);
 }
 
-function isAllowedPlatformPath(path) {
+function isAllowedPlatformPath(path, entry) {
   if (path.startsWith("test/")) return true;
   return (
     SOURCE_CODE.test(path) &&
-    (PLATFORM_ROOT_SOURCE.test(path) || path.startsWith("src/composition/") || FEATURE_SOURCE.test(path))
+    (PLATFORM_ROOT_SOURCE.test(path) || platformSurfaceFiles(entry).includes(path) || path.startsWith("src/composition/") || FEATURE_SOURCE.test(path))
   );
 }
 
@@ -225,6 +227,7 @@ function platformBoundaryErrors({ entry, features, packageFiles, boundaries, ent
   const featureId = (feature) => `${publicId}.feature.${feature}`;
   const featureEdges = [
     ...features.map(featureId),
+    ...platformSurfaceIds(entry),
     ...entries.filter((other) => other.id !== entry.id).map((other) => `package.${other.id}`),
   ];
 
@@ -247,7 +250,9 @@ function platformBoundaryErrors({ entry, features, packageFiles, boundaries, ent
     if (
       !isBoundaryShape(boundary, "runtime") ||
       !exactStringArray(boundary.roots, [featureRoot]) ||
-      !boundary.entrypoints.includes(`${featureRoot}/index.ts`) ||
+      !(platformContractEntrypoints(entry, feature) === undefined
+        ? boundary.entrypoints.includes(`${featureRoot}/index.ts`)
+        : exactStringArray(boundary.entrypoints, platformContractEntrypoints(entry, feature))) ||
       !boundary.entrypoints.every((path) => path.startsWith(`${featureRoot}/`) && packageFiles.includes(path)) ||
       !boundary.allow.boundaries.every((target) => featureEdges.includes(target))
     ) {
@@ -266,7 +271,7 @@ function platformBoundaryErrors({ entry, features, packageFiles, boundaries, ent
       !exactStringArray(testBoundary.roots, [featureTestRoot]) ||
       !testBoundary.allow.boundaries.includes(id) ||
       !testBoundary.allow.boundaries.every((target) =>
-        [...featureEdges, compositionId, testSupportId].includes(target))
+        [...featureEdges, compositionId, testSupportId, ...platformTestEdges(entry, feature)].includes(target))
     ) {
       errors.push(`${entry.id}: feature ${feature} requires development boundary ${testId}`);
     }
@@ -291,6 +296,9 @@ function platformBoundaryErrors({ entry, features, packageFiles, boundaries, ent
       errors.push(`${entry.id}: ${testSupportId} must be a development boundary under ${testRoot} outside feature tests`);
     }
   }
+  const surfaces = platformSurfaceBoundaryErrors(entry, packageFiles, boundaries, [...featureEdges, publicId]);
+  errors.push(...surfaces.errors);
+  expectedIds.push(...surfaces.expectedIds);
   return { errors, expectedIds };
 }
 
@@ -1036,9 +1044,9 @@ export async function validatePackageTopology({
     for (const path of packageCodeFiles) {
       const isRuntimeSource = path.startsWith("src/");
       if (platform) {
-        if (!isAllowedPlatformPath(path)) {
+        if (!isAllowedPlatformPath(path, entry)) {
           errors.push(
-            `${packagePath}/${path}: code must be TypeScript in src, src/composition or src/features, or anything under test`,
+            `${packagePath}/${path}: code must be TypeScript in src, src/composition, src/features or an exact registered platform surface, or anything under test`,
           );
           continue;
         }

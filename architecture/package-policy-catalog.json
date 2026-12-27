@@ -69,7 +69,31 @@
         "packages",
         "commands",
         "connections"
-      ]
+      ],
+      "platformLayout": {
+        "surfaces": [
+          {
+            "id": "client",
+            "role": "contract-only",
+            "files": [
+              "src/client/contracts.ts"
+            ],
+            "entrypoints": [
+              "src/client/contracts.ts"
+            ],
+            "tests": []
+          }
+        ],
+        "contractFeatures": [
+          {
+            "name": "connections",
+            "entrypoints": [
+              "src/features/connections/contracts/messages.ts"
+            ]
+          }
+        ],
+        "testDependencies": []
+      }
     },
     "extension.kit": {
       "policy": "platform",

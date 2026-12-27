@@ -1,3 +1,4 @@
+import type { PlatformLayout } from "./platform-surfaces.ts";
 export interface PackageCatalogEntry {
   readonly id: string;
   readonly path: string;
@@ -11,6 +12,7 @@ export interface PackagePolicyEntry extends PackageCatalogEntry {
   readonly policy: "library" | "platform";
   readonly released: boolean;
   readonly features: readonly string[];
+  readonly platformLayout?: PlatformLayout;
 }
 
 /** Actual output of the legacy closed-catalog validator; unknown input is validated. */

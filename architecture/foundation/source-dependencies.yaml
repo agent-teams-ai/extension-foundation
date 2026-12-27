@@ -257,6 +257,7 @@ boundaries:
     allow:
       boundaries:
         - repository.package-policy
+        - repository.package-policy-pure
         - repository.shared-policy-primitives
       builtins:
         - node:child_process
@@ -309,10 +310,12 @@ boundaries:
       - architecture/checks/package-policy/accepted-decision-policy.mjs
       - architecture/checks/package-policy/ownership-policy.mjs
       - architecture/checks/package-policy/catalog-policy.d.mts
+      - architecture/checks/package-policy/platform-surfaces.ts
     entrypoints:
       - architecture/checks/package-policy/catalog-policy.mjs
       - architecture/checks/package-policy/accepted-decision-policy.mjs
       - architecture/checks/package-policy/ownership-policy.mjs
+      - architecture/checks/package-policy/platform-surfaces.ts
     allow:
       boundaries: []
       builtins: []
@@ -530,6 +533,7 @@ boundaries:
       - tests/qualification/spikes.test.ts
       - tests/scaffolding.test.mjs
       - tests/package-layers.test.ts
+      - tests/platform-surfaces.test.ts
       - tests/source-safety-inert-metadata.test.ts
       - tests/release-owned-files.test.ts
       - tests/npm-release.test.ts
@@ -648,6 +652,7 @@ boundaries:
       - tests/qualification/harbor-configuration.test.ts
       - tests/qualification/spikes.test.ts
       - tests/package-layers.test.ts
+      - tests/platform-surfaces.test.ts
       - tests/source-safety-inert-metadata.test.ts
       - tests/release-owned-files.test.ts
       - tests/npm-release.test.ts
@@ -677,6 +682,7 @@ boundaries:
         - repository.plugin-qualification
         - repository.architecture-checks
         - repository.package-policy
+        - repository.package-policy-pure
         - repository.package-policy-sources
         - repository.shared-policy-primitives
         - repository.qualification-toy-package
@@ -2067,7 +2073,7 @@ boundaries:
       builtins: []
       runtimeReferences: []
   - id: package.extension.host.feature.connections.test
-    dependencyMode: runtime
+    dependencyMode: development
     roots:
       - packages/host/test/features/connections
     entrypoints: []
@@ -2080,7 +2086,7 @@ boundaries:
   - id: package.extension.host.client
     dependencyMode: runtime
     roots:
-      - packages/host/src/client
+      - packages/host/src/client/contracts.ts
     entrypoints:
       - packages/host/src/client/contracts.ts
     allow:

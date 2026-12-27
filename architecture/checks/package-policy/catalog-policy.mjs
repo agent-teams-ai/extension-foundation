@@ -1,3 +1,5 @@
+import { platformLayoutErrors } from "./platform-surfaces.ts";
+
 export const CATALOG_PATH = "architecture/package-catalog.json";
 export const PACKAGE_POLICY_CATALOG_PATH = "architecture/package-policy-catalog.json";
 export const PACKAGE_POLICY_ENTRY_KEYS = Object.freeze(["features", "policy", "released"]);
@@ -111,7 +113,7 @@ export function materializationPlanPath(entry) {
 }
 
 function policyLineErrors(id, line) {
-  if (!hasExactKeys(line, PACKAGE_POLICY_ENTRY_KEYS)) {
+  if (!hasExactKeys(line, [...PACKAGE_POLICY_ENTRY_KEYS, ...(Object.hasOwn(line ?? {}, "platformLayout") ? ["platformLayout"] : [])])) {
     return [`${PACKAGE_POLICY_CATALOG_PATH}: ${id} must contain exactly ${PACKAGE_POLICY_ENTRY_KEYS.join(", ")}`];
   }
   const errors = [];
@@ -129,6 +131,7 @@ function policyLineErrors(id, line) {
   ) {
     errors.push(`${PACKAGE_POLICY_CATALOG_PATH}: ${id} features must be a non-empty list of unique feature names`);
   }
+  errors.push(...platformLayoutErrors(line.platformLayout, line.policy, Array.isArray(line.features) ? line.features : []).map(error => `${PACKAGE_POLICY_CATALOG_PATH}: ${id} ${error}`));
   return errors;
 }
 

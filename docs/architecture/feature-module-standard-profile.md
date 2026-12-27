@@ -625,3 +625,27 @@ owns the exact original pair of provisional packages.
 adds only the portable catalog, strict Node catalog and artifact planner.
 [OD-003](../open-decisions/OD-003-module-runtime-and-public-spi-choices.md) keeps
 the Host and public SPI choices open. This profile does not change those authorities.
+
+### Exact platform facade roles
+
+The package policy catalog now records the S8 client contract facade as an
+exact file surface, separately from real `src/features` entries. Connections
+retains its exact contracts entrypoint; its type probes are development sources.
+The closed `platformLayout` record lists source files, public entrypoints and
+any separate development test role. It admits no directory grant, missing file,
+unknown role, duplicate source ownership or library escape. Runtime source
+analysis still runs on every admitted file. This is layout classification, not
+module creation or promotion of the pending adoption status.
+
+The same mechanism can classify the approved V3 fixed client factory and React
+adapter when their exact sources join. They are fixed product surfaces, not
+independently selected GM graphs. Native resources and observation retain their
+existing ownership; server modules retain native Effect. This registry adds no
+executor, runtime contract or lifetime owner. A shared runtime abstraction would
+duplicate these owners; the reusable option here is the existing Foundation
+source graph with a small repository policy adapter.
+
+`pnpm architecture:package-policy:test` includes rejecting platform role controls.
+`pnpm architecture:topology:check` observes the registered files and actual source
+boundaries. The source gate independently enforces their exact import edges.
+No execution receipt or successful qualification is claimed by this change.
