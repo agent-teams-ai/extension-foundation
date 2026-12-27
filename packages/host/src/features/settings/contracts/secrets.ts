@@ -1,7 +1,7 @@
 // What the application sees of secrets; nothing here needs Effect.
 
 /** By the name of a secret, in the order of the declaration of its `sendTo`. */
-export type { SettingsOrigins as ShownOrigins } from "../domain/review.ts"
+export type { SettingsOrigins as ShownOrigins } from "./review.ts"
 
 /** Implemented by the application, which keeps the values encrypted. */
 export interface SecretStore {

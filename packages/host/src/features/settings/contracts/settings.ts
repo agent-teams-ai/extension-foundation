@@ -6,7 +6,7 @@ import type { Subject } from "../../installations/contracts/subject.ts"
 
 import type { ShownOrigins } from "./secrets.ts"
 
-export type { SettingsEdit, SettingsExpected, SettingsOwner, SettingsReview, SettingsRevision } from "../domain/review.ts"
+export type { SettingsEdit, SettingsExpected, SettingsOwner, SettingsReview, SettingsRevision } from "./review.ts"
 
 export type { SecretStore, ShownOrigins } from "./secrets.ts"
 
