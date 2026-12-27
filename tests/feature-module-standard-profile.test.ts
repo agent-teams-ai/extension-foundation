@@ -82,6 +82,7 @@ test("rejects authority drift, silent scope changes and false conformance", asyn
     ["runtime claim", value => { objectAt(value, "profile", "conformance").runtime = "passed"; }, /conformance/u],
     ["evidence obligation", value => { arrayAt(value, "profile", "productionEvidence", "obligations").pop(); }, /production evidence/u],
     ["evidence catalog", value => { objectAt(value, "profile", "productionEvidence").catalog = "architecture/other.json"; }, /production evidence/u],
+    ["public surface widened", value => { arrayAt(object(arrayAt(value, "profile", "publicSurfaces")[0]), "paths").push("packages/core/src/features/manifest/private.ts"); }, /public surfaces/u],
     ["unknown field", value => { objectAt(value, "profile").skip = true; }, /profile fields/u],
     ["unowned package", value => {
       arrayAt(value, "catalog", "packages").push({ id: "new-package", path: "packages/new-package" });
@@ -239,6 +240,7 @@ test("filesystem check fails closed for absent files and ambiguous JSON", async 
     await assert.rejects(checkFeatureModuleProfile(fixture), /ENOENT/u);
     const paths = [
       PROFILE_PATH,
+      "packages/core/src/features/manifest/canonical-json.ts",
       TITLE_PROFILE_PATH,
       "tsconfig.title-cms.json",
       "pnpm-workspace.yaml",
@@ -613,5 +615,34 @@ test("platform modules reject wrong layer, undeclared composition contract and d
       [`${probeBase}/a/composition/a.module.ts`]: `import { x } from "../../b/domain/x.ts";\nexport const value = x;\n`,
     }));
     assert.match(errors.join("\n"), /deep-import/u);
+  });
+});
+
+test("the published canonical leaf is curated without admitting a private sibling", async context => {
+  const run = async (packagePath: string, target: string): Promise<readonly string[]> => {
+    const directory = await mkdtemp(join(tmpdir(), "ext-fo-public-leaf-"));
+    try {
+      const base = `${packagePath}/src/features`;
+      const files = {
+        [`${base}/manifest/index.ts`]: 'export { canonicalJson } from "./canonical-json.ts";\n',
+        [`${base}/manifest/canonical-json.ts`]: 'export const canonicalJson = (value: string): string => value;\n',
+        [`${base}/manifest/private-json.ts`]: 'export const privateJson = (value: string): string => value;\n',
+        [`${base}/run/index.ts`]: `import * as value from "../manifest/${target}.ts";\nexport const run = value;\n`,
+      };
+      for (const [path, source] of Object.entries(files)) {
+        await mkdir(dirname(join(directory, path)), { recursive: true });
+        await writeFile(join(directory, path), source);
+      }
+      return await checkPlatformModules(directory, [{ package: packagePath, features: ["manifest", "run"] }]);
+    } finally { await rm(directory, { recursive: true, force: true }); }
+  };
+  await context.test("the actual core public leaf is accepted", async () => {
+    assert.deepEqual(await run("packages/core", "canonical-json"), []);
+  });
+  await context.test("its private sibling still fails the real deep-import check", async () => {
+    assert.match((await run("packages/core", "private-json")).join("\n"), /deep-import/u);
+  });
+  await context.test("another package does not inherit the curated path", async () => {
+    assert.match((await run("packages/probe", "canonical-json")).join("\n"), /deep-import/u);
   });
 });

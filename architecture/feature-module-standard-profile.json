@@ -120,5 +120,13 @@
       "empty-layer-rejection",
       "owned-module-exception-rejection"
     ]
-  }
+  },
+  "publicSurfaces": [
+    {
+      "featureRoot": "packages/core/src/features/manifest",
+      "paths": [
+        "packages/core/src/features/manifest/canonical-json.ts"
+      ]
+    }
+  ]
 }

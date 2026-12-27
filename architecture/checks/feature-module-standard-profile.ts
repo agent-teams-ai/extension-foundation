@@ -49,6 +49,15 @@ const LOCAL_EXTENSIONS = {
   composition: "static-library-module-entrypoint",
   applicationComposition: "not-applicable",
 };
+// Existing published pure JSON leaf, also exported by the manifest facade.
+const PUBLIC_SURFACES = [
+  {
+    "featureRoot": "packages/core/src/features/manifest",
+    "paths": [
+      "packages/core/src/features/manifest/canonical-json.ts"
+    ]
+  }
+];
 const ENFORCEMENT = {
   profile: "architecture:feature-module-profile",
   profileTests: "architecture:feature-module-profile:test",
@@ -202,7 +211,8 @@ async function featureLayout(root: string, directory: string, feature: string) {
       ? [{ root: directory, role: "contracts" as const }]
       : layered.map(role => ({ root: `${directory}/${role}`, role })),
     mappedFiles: layered.length === 0 ? [] : index,
-    public: [...index, ...await sourceFiles(root, `${directory}/contracts`)],
+    public: [...index, ...await sourceFiles(root, `${directory}/contracts`),
+      ...PUBLIC_SURFACES.filter(surface => surface.featureRoot === directory).flatMap(surface => surface.paths)],
     compositionContract: (await sourceFiles(root, `${directory}/composition`)).filter(path => path === contract),
   };
 }
@@ -297,7 +307,7 @@ export function validateFeatureModuleProfile(input: ProfileInput): void {
   const manifest = object(input.manifest, "manifest");
   const scripts = object(manifest.scripts, "scripts");
   const sourcePolicy = object(input.sourcePolicy, "source policy");
-  requireEqual(Object.keys(profile).sort(), ["schemaVersion", "standard", "owner", "status", "profileDocument", "scope", "mapping", "localExtensions", "authorities", "deviations", "conformance", "enforcement", "platformModules", "productionEvidence"].sort(), "profile fields");
+  requireEqual(Object.keys(profile).sort(), ["schemaVersion", "standard", "owner", "status", "profileDocument", "scope", "mapping", "localExtensions", "authorities", "deviations", "conformance", "enforcement", "platformModules", "productionEvidence", "publicSurfaces"].sort(), "profile fields");
   requireEqual(profile.schemaVersion, 1, "schema version");
   requireEqual(profile.standard, STANDARD, "standard identity");
   requireEqual(profile.owner, "architecture", "owner");
@@ -310,6 +320,7 @@ export function validateFeatureModuleProfile(input: ProfileInput): void {
   requireEqual(profile.deviations, [], "deviations");
   requireEqual(profile.conformance, { structural: "scoped", runtime: "not-claimed" }, "conformance");
   requireEqual(profile.enforcement, ENFORCEMENT, "enforcement");
+  requireEqual(profile.publicSurfaces, PUBLIC_SURFACES, "public surfaces");
   requireEqual(profile.platformModules, platformModules(input.catalog, input.policyCatalog), "platform modules");
   requireEqual(profile.productionEvidence, { catalog: CATALOG_PATH, obligations: OBLIGATIONS }, "production evidence");
   for (const [name, command] of Object.entries(LEAVES)) requireEqual(scripts[name], command, `script ${name}`);
@@ -413,7 +424,7 @@ export async function checkFeatureModuleProfile(root: string): Promise<void> {
   validateTitleTestProfile({ profile: titleProfile, manifest: parseStrictJson(manifest), sourcePolicy: parseYaml(sourcePolicy),
     enforcementConfigurationSha256: createHash("sha256").update(await readFile(join(root, TITLE_PROFILE.enforcementConfiguration.path))).digest("hex"),
     evidenceSha256: createHash("sha256").update(evidence).digest("hex"), workspace: parseYaml(await read("pnpm-workspace.yaml")) });
-  await Promise.all([...AUTHORITIES, ...Object.values(TITLE_PROFILE.scope)].map(read));
+  await Promise.all([...AUTHORITIES, ...Object.values(TITLE_PROFILE.scope), ...PUBLIC_SURFACES.flatMap(surface => surface.paths)].map(read));
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {

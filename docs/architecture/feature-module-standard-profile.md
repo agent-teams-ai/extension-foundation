@@ -597,6 +597,24 @@ runtime qualification of the unchanged earlier delivery is claimed or required
 by this source comparison; new boundaries still need their own rejecting and
 positive consumer checks.
 
+### Exact published canonical JSON leaf
+
+The existing manifest facade exports `canonicalJson`, and the source policy
+already declares `packages/core/src/features/manifest/canonical-json.ts` as an
+entrypoint of its owner. The FMS profile records that one exact published leaf
+under `publicSurfaces`; the layout adapter adds only that file to the feature's
+public surface. It does not infer public files from every source-policy entry,
+curate a directory or expose private siblings.
+
+The leaf preserves the dependency-free runtime path of `core/run` required by
+ADR-0024 section 10. Consumers do not import the full manifest facade, whose
+other exports evaluate the schema implementation. The canonical implementation,
+public API and source imports are unchanged. A real FMS source probe accepts
+only the exact core leaf, rejects its private sibling and rejects the same
+filename in another package. Profile mutation also rejects a widened surface.
+Contracts-to-application and contracts-to-domain imports remain forbidden; this
+published leaf mapping supplies no exception for those separate source defects.
+
 ## Related decisions
 
 [ADR-0015](../decisions/0015-authorize-get-modular-semantic-extraction.md) preserves
