@@ -10,6 +10,35 @@
 - Add page, settings-section, widget and panel kinds, and a browser-safe view
   context with stable read-only state, canonical prepared calls and scoped close.
 
+## 0.3.0
+
+### Minor Changes
+
+- 13ee49b: Compare checked projects with an inert prior plugin archive using `check --against`, and explain persistent-state changes and reverse-step risks with the shared core data planner.
+- 97362b3: Add `describeCapability`, `limitCovers` and the optional `settings` of `createContext`.
+- 96d2769: Add `@extension-foundation/core/run` (`createContext`, `runLogic`) to run plugin logic without a Host, and export `CallError` and `attempt` from the root.
+- 62575e2: Add `core/ui` with the types of the 13 standard components and `core/ui/react` with the components and the
+  `useValue` and `useCall` hooks. React is an optional peer dependency.
+- a82786f: Add the `http.request` capability of the platform.
+- 512adf1: Expose the existing bounded `snapshotMetadata` copier and its plain-data types for receiver-owned validation. It rejects non-inert properties without reading accessors and returns a detached frozen snapshot. Host consent choices reuse this boundary before applying their own closed field and audience rules.
+- 64d195c: Add `readManifest`, which reads a plugin manifest within fixed limits, and `compareSchemas`.
+- 8561a23: Add the plugin contract: capabilities, places, operations, events, state, settings, plugin descriptions and manifest types.
+- bf513f1: Add `describePlugin`: it builds the manifest of a plugin from the description in `plugin.ts` and reports every problem at once.
+- 8561a23: Add the manifest schema, canonical JSON and the list of allowed schema words.
+- dbbe84b: Add the names and path rules of a plugin package, `manifestText`, `packageDigest` `withoutTexts` and `isExportName`.
+- d0a9da6: Share portable package entry and complete inventory validation through
+  `createPackageEntryGate`, `checkPackageContents` and `packageLimits` in core.
+  Host and Kit now reject the same malformed packages before installation or
+  contract generation. IO, hashing and source trust remain adapter responsibilities.
+- 953de12: A state may name `steps`, made by `defineStep`, that change its stored values and may go back; the manifest lists them and `readManifest` checks them.
+
+### Patch Changes
+
+- 5f2a8fc: `readManifest` refuses a `version` or `builtWith` that is not an exact version. Both are written into file names and
+  package files. `isVersion` is exported.
+- e88cdd0: `core/ui/react` no longer imports the component schemas at run time, so a view bundle does not carry TypeBox.
+- e8d4e67: Publish the optional React peer as `>=19.0.0 <20` instead of one exact version.
+
 ## 0.2.0
 
 ### Minor Changes
