@@ -13,7 +13,7 @@ const read = (components: unknown) => readManifest(new TextEncoder().encode(JSON
 
 test("special components use qualified names; declarations are data, never supplied schemas", () => {
   assert.equal(read(["acme/board", "z/tools/chart"]).ok, true)
-  for (const invalid of [["field"], ["acme/board", "acme/board"], ["acme/Board"], ["a/b/c/d"],
+  for (const invalid of [["z/tools/chart", "acme/board"], ["field"], ["acme/board", "acme/board"], ["acme/Board"], ["a/b/c/d"],
     ["../board"], [], [{ kind: "acme/board", props: {} }], "acme/board"]) {
     const result = read(invalid)
     assert.equal(result.ok, false, JSON.stringify(invalid))

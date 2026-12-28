@@ -222,8 +222,12 @@ function viewComponents(manifest: Manifest): Problem[] {
   return manifest.contributes.flatMap((entry, i) => (entry.views ?? []).flatMap((view, j) =>
     (view.components ?? []).flatMap((name, k) => {
       const parts = name.split("/")
-      return (parts.length === 2 || parts.length === 3) && parts.every(isSegment) ? [] : [
+      if ((parts.length !== 2 && parts.length !== 3) || !parts.every(isSegment)) return [
         problem("bad-shape", `/contributes/${i}/views/${j}/components/${k}`, "a special component has an owner-qualified name", rebuild),
+      ]
+      const previous = view.components?.[k - 1]
+      return previous === undefined || previous < name ? [] : [
+        problem("bad-shape", `/contributes/${i}/views/${j}/components/${k}`, "special components must be sorted", rebuild),
       ]
     })))
 }
