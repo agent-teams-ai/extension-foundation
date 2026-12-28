@@ -5,6 +5,7 @@ import { dirname, join, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
+import { readHostProfileInput, validateHostConsumerProfile } from "../architecture/checks/host-consumer-profile.ts";
 import { validateBuiltPackageArtifacts } from "../architecture/checks/package-artifacts.mjs";
 import {
   loadAcceptedDecisionEntries,
@@ -37,6 +38,10 @@ const acceptedOwner = async (id) => ({
 });
 const acceptedOwners = async () => [await acceptedOwner("ADR-0099")];
 const noTrackedPackagePaths = async () => [];
+
+test("the required Host profile command still invokes its checker and tests", async () => {
+  validateHostConsumerProfile(await readHostProfileInput(repositoryRoot));
+});
 
 test("package owner status is cross-checked against the accepted-decision ledger", async () => {
   const root = await mkdtemp(join(tmpdir(), "extension-topology-decision-ledger-"));
