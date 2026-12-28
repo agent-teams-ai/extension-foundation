@@ -203,7 +203,7 @@ async function cascade(long: boolean, starts: number) {
   let observed = 0
   const diagnostics: string[] = []
   const files: PluginFiles = {
-    put: async () => {},
+    put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) },
     remove: async () => {},
     load: async (_digest, path) => ({
       run:

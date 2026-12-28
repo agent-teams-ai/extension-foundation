@@ -73,7 +73,7 @@ async function openApplication(directory: string): Promise<Application & { reado
     return result;
   } };
   const change = process.env["NOTES_APP"];
-  const ports = killing({ storage: pluginStorage(orm), files: pluginFiles(directory) }, process.env["NOTES_KILL"]);
+  const ports = killing({ storage: pluginStorage(orm), files: pluginFiles(directory, orm) }, process.env["NOTES_KILL"]);
   const host = await openHost({
     storage: ports.storage,
     ...faulty({ history: pluginHistory(orm), files: ports.files }, process.env["NOTES_FAULT"]),

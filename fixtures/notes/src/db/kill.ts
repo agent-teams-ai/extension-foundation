@@ -35,6 +35,6 @@ export function killing(ports: Ports, spec: string | undefined): Ports {
         compare: record => counted("save", () => storage.installationSlots.compare(record)),
       },
     },
-    files: { ...files, put: (digest, content) => counted("put", () => files.put(digest, content)) },
+    files: { ...files, put: (contents) => counted("put", () => files.put(contents)) },
   };
 }

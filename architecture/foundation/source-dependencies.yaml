@@ -1352,6 +1352,7 @@ boundaries:
       - packages/host/src/features/plugin-instance/index.ts
       - packages/host/src/features/plugin-instance/contracts/errors.ts
       - packages/host/src/features/plugin-instance/contracts/files.ts
+      - packages/host/src/features/plugin-instance/adapters/verified-files.ts
       - packages/host/src/features/plugin-instance/contracts/instance-factory.ts
       - packages/host/src/features/plugin-instance/composition/plugin-instance.contracts.ts
       - packages/host/src/features/plugin-instance/composition/plugin-instance.declaration.ts
@@ -1369,7 +1370,8 @@ boundaries:
         - effect
         - "@get-modular/core"
         - "@get-modular/effect"
-      builtins: []
+      builtins:
+        - node:crypto
       runtimeReferences: []
   - id: package.extension.host.feature.running
     dependencyMode: runtime
@@ -3337,6 +3339,7 @@ boundaries:
       - packages/host/src/trial/journal.ts
       - packages/host/src/trial/report.ts
       - packages/host/src/trial/schedule.ts
+      - packages/host/src/trial/files.ts
     allow:
       boundaries:
         - package.extension.host.trial.byte-loader

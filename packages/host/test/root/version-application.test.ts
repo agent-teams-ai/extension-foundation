@@ -279,7 +279,7 @@ test("a successful start remains tracked when adoption is revoked before its ack
     const { wired, state, initial } = fixture
     world.given.archives.set("bob/b", archiveOf("bob/b", { requires: [] }))
     const added = yield* wired.sources.packages.open("mem:bob/b", new AbortController().signal)
-    yield* Effect.promise(() => wired.files.put(added.digest, added.files))
+    yield* Effect.promise(() => wired.files.put(added))
     yield* wired.installations.create({ key: { ...key, plugin: "bob/b" }, version: added.manifest.version, digest: added.digest,
       source: "mem:bob/b", enabled: true, runsAs: initial.runsAs }, added.manifest)
     const next = yield* reserveVersion(fixture, world, initial, { operation: "post-start", version: "2.0.0", data: initial.data,

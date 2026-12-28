@@ -28,7 +28,7 @@ function faulty(given: Data) {
   }
   const files: Data["files"] = {
     ...given.files,
-    put: async (digest, content) => (step(), given.files.put(digest, content)),
+    put: async (contents) => (step(), given.files.put(contents)),
   }
   return { armed, data: { ...given, storage, files } }
 }

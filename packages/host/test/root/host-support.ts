@@ -1,7 +1,7 @@
 import { schedule } from "../../src/features/running/index.ts"
 import { nodeTransport, systemResolve } from "../../src/features/network/adapters/node-request.ts"
 import type { Json, Manifest, ManifestContribution, ManifestState } from "@extension-foundation/core"
-import { HostError, oneOwner, openHost } from "../../src/index.ts"
+import { HostError, oneOwner, openHost, snapshotPackage, verifiedResource } from "../../src/index.ts"
 import type {
   Area, Capabilities, Host, PackageSource, PluginFiles, PluginHistory, PluginStorage, Rights, SecretStore, Subject,
 } from "../../src/index.ts"
@@ -68,11 +68,13 @@ const run = async (input: { readonly text?: string }, ctx: Ctx) => {
 }
 
 export const memoryFiles = (): PluginFiles => {
-  const kept = new Set<string>()
+  const kept = new Map<string, ReadonlyMap<string, Uint8Array>>()
   return {
-    put: async (digest) => {
-      kept.add(digest)
+    put: async (contents) => {
+      const checked = snapshotPackage(contents)
+      kept.set(checked.digest, checked.files)
     },
+    read: async (file, signal) => verifiedResource(file, kept.get(file.packageDigest)?.get(file.path), signal),
     load: async (digest) => {
       if (!kept.has(digest)) {
         throw new Error("no such package")

@@ -110,7 +110,7 @@ const inputs = () => ({
   schedule: { "extension-foundation/host/schedule-source": Object.freeze({ schedule }) },
   networkSend: { "extension-foundation/host/network-send": Object.freeze({ send: nodeTransport({ resolve: systemResolve }) }) },
   storage: { "extension-foundation/host/storage": createMemoryStorage() },
-  files: { "extension-foundation/host/files": { put: async () => {}, load: async () => ({}), remove: async () => {} } },
+  files: { "extension-foundation/host/files": { put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => ({}), remove: async () => {} } },
   capabilities: { "extension-foundation/host/application-capabilities": { list: () => [], run: async () => null } },
   events: { "extension-foundation/host/application-events": [] },
   sources: { "extension-foundation/host/package-sources": [] },

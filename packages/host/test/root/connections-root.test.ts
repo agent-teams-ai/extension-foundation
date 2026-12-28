@@ -5,7 +5,7 @@ import { createMemoryHistory, createMemorySecrets, createMemoryStorage } from ".
 
 test("the public Host attaches an authenticated page and closes it before its commands", async () => {
   const host = await openHost({
-    storage: createMemoryStorage(), files: { put: async () => {}, load: async () => ({}), remove: async () => {} },
+    storage: createMemoryStorage(), files: { put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => ({}), remove: async () => {} },
     capabilities: { list: () => [], run: async () => null }, rights: oneOwner("local"),
     history: createMemoryHistory(), secrets: createMemorySecrets(),
   })

@@ -111,7 +111,7 @@ const prepare = (files: PluginFiles) =>
   })
 
 test("the Host modules are wired as the bindings say", async () => {
-  const result = await prepare({ put: async () => {}, load: async () => ({}), remove: async () => {} })
+  const result = await prepare({ put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => ({}), remove: async () => {} })
   if (result.status !== "prepared") {
     assert.fail("the Host modules do not compose")
   }
@@ -153,7 +153,7 @@ test("native smoke builds the actual plugin-instance root over borrowed inputs",
   let loads = 0
   let disposals = 0
   const files = {
-    put: async () => {}, load: async () => { loads += 1; return {} }, remove: async () => {},
+    put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => { loads += 1; return {} }, remove: async () => {},
     [Symbol.dispose]: () => { disposals += 1 },
   }
   const steps = await Effect.runPromise(smoke({
@@ -194,7 +194,7 @@ test("a call that ignores the signal is left, and its later write is refused", a
     )
     void written.wait()
   }
-  const result = await prepare({ put: async () => {}, load: async () => ({ run }), remove: async () => {} })
+  const result = await prepare({ put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => ({ run }), remove: async () => {} })
   assert.equal(result.status, "prepared")
   if (result.status !== "prepared") {
     return
@@ -234,7 +234,7 @@ test("a write in flight keeps a plugin from a clean stop, and its nested port ca
     void ctx.notify(1).catch(() => {})
     await ctx.state({ id: "acme/projects/selected" }).set(1)
   }
-  const result = await prepare({ put: async () => {}, load: async () => ({ run }), remove: async () => {} })
+  const result = await prepare({ put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => ({ run }), remove: async () => {} })
   if (result.status !== "prepared") {
     assert.fail("the Host modules do not compose")
   }

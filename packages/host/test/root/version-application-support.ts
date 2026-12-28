@@ -30,7 +30,7 @@ export function versionWorld() {
       await work.beforeCompare(args[0])
       return given.storage.installationSlots.compare(...args)
     } } }
-  const files = { put: async (digest: string) => { loaded.add(digest) }, remove: async (digest: string) => { loaded.delete(digest) },
+  const files = { put: async (contents: import("@extension-foundation/core").PackageContents) => { loaded.add(contents.digest) }, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, remove: async (digest: string) => { loaded.delete(digest) },
     load: async (digest: string) => {
       if (!loaded.has(digest)) throw new Error("artifact not stored")
       return { run: async (input: { readonly slow?: boolean }) => {
@@ -64,7 +64,7 @@ export async function withVersion<A, E>(world: VersionWorld, body: (fixture: Ver
   const program = Effect.flatMap(Roots, ({ probe }) => Effect.gen(function* () {
     const wired = wire(probe), readStateSet = probe["state-sets"].read
     const opened = yield* wired.sources.packages.open("mem:acme/a", new AbortController().signal)
-    yield* Effect.promise(() => wired.files.put(opened.digest, opened.files))
+    yield* Effect.promise(() => wired.files.put(opened))
     const initial = yield* wired.installations.create({ key, version: opened.manifest.version, digest: opened.digest, source: "mem:acme/a", enabled: !inactive, runsAs: ann }, opened.manifest)
     const state = createAreaState(key.area, () => "unused-review")
     if (!inactive) yield* settle(wired, state)

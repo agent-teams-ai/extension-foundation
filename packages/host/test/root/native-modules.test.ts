@@ -50,7 +50,7 @@ test("every Host module passes native isolation and closes before its borrowed p
     // This TEST graph is explicit, not a production composition or binding oracle.
     // Each provider is acquired once; the next isolate borrows its port.
     const storage = createMemoryStorage()
-    const files = { put: async () => {}, load: async () => ({}), remove: async () => {} }
+    const files = { put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => ({}), remove: async () => {} }
     const diagnostics = keep(yield* isolate(diagnosticsModule, { dependencies: {} }))
     const relationGraph = keep(yield* isolate(relationGraphModule, { dependencies: {} }))
     const rights = oneOwner("ann")

@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { packageDigest } from "@extension-foundation/core";
+import type { Manifest, PackageContents } from "@extension-foundation/core";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { storageChecks } from "@extension-foundation/host/testing";
+import { createMemoryHistory, storageChecks } from "@extension-foundation/host/testing";
+import { faulty } from "../src/faults.ts";
 import { closeDatabase, openDatabase } from "../src/db/orm.ts";
 import { pluginFiles } from "../src/db/plugin-files.ts";
 import { pluginStorage } from "../src/db/plugin-storage.ts";
@@ -25,56 +29,101 @@ const checks = storageChecks(async () => {
 });
 for (const check of checks) test("SQLite storage: " + check.name, check.run);
 
-const digest = "sha256:" + "a".repeat(64);
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
-const files = new Map([["logic/run.js", encode("export default 'run';\n")]]);
+const sha = (data: string | Uint8Array): string => createHash("sha256").update(data).digest("hex");
+const payload = encode("export default 'run';\n");
+const manifest: Manifest = {
+  format: 1, id: "acme/test", version: "1.0.0", title: "Test", builtWith: "0.2.0",
+  contributes: [], needs: [], opens: { places: [], items: [], operations: [], events: [] },
+  requires: [], state: [], settings: [], environment: [],
+  files: [{ path: "logic/run.js", digest: `sha256:${sha(payload)}`, size: payload.length, purpose: "logic" }],
+};
+const digest = packageDigest(manifest, sha);
+const contents = (): PackageContents => ({ digest, manifest, files: new Map([["logic/run.js", Uint8Array.from(payload)]]) });
+const tuple = { packageDigest: digest, path: "logic/run.js", fileDigest: manifest.files[0]!.digest, size: payload.length };
 
-async function withFiles(body: (data: string) => Promise<void>): Promise<void> {
+async function withFiles(body: (data: string, store: ReturnType<typeof pluginFiles>, orm: Awaited<ReturnType<typeof openDatabase>>) => Promise<void>): Promise<void> {
   const data = temporary();
-  try {
-    await body(data);
-  } finally {
-    rmSync(data, { recursive: true, force: true });
-  }
+  const orm = await openDatabase(data);
+  try { await body(data, pluginFiles(data, orm), orm); }
+  finally { await closeDatabase(orm); rmSync(data, { recursive: true, force: true }); }
 }
 
-test("plugin files: the same digest twice is loadable as a module", () => withFiles(async data => {
-  const store = pluginFiles(data);
-  await store.put(digest, files);
-  await store.put(digest, files);
+test("plugin files: verified resource is detached and needs no import", () => withFiles(async (data, store) => {
+  const given = contents();
+  const writing = store.put(given);
+  given.files.get("logic/run.js")![0] = 0;
+  await writing;
+  await store.put(contents());
+  const read = await store.read(tuple, new AbortController().signal);
+  assert.deepEqual(read, payload);
+  read[0] = 0;
+  assert.deepEqual(await store.read(tuple, new AbortController().signal), payload);
   const loaded = await store.load(digest, "logic/run.js") as { readonly default: string };
   assert.equal(loaded.default, "run");
-  assert.deepEqual(readdirSync(join(data, "plugins")), ["a".repeat(64)]);
-  assert.deepEqual(JSON.parse(readFileSync(join(data, "plugins", "a".repeat(64), "package.json"), "utf8")),
-    { type: "module" });
+  assert.deepEqual(readdirSync(join(data, "plugins")), [digest.slice(7)]);
   await store.remove(digest);
-  assert.deepEqual(readdirSync(join(data, "plugins")), []);
+  await assert.rejects(store.read(tuple, new AbortController().signal), { code: "resource-unavailable" });
 }));
 
-test("plugin files: nothing is read or written outside the digest directory", () => withFiles(async data => {
-  const store = pluginFiles(data);
-  const refused = /not a file of the plugin/u;
-  // A real module next to the digest directories: only the path check keeps it out.
-  const outside = join(data, "plugins", "out.js");
-  mkdirSync(join(data, "plugins"));
-  writeFileSync(outside, "export default 'out';\n");
-  for (const path of ["../out.js", "logic/../../out.js", outside, ""]) {
-    await assert.rejects(store.put(digest, new Map([...files, [path, encode("")]])), refused, path);
-    await assert.rejects(store.load(digest, path), refused, path);
-  }
-  for (const bad of ["sha256:..", "..", "sha256:" + "a".repeat(63)]) {
-    await assert.rejects(store.put(bad, files), /not a digest/u, bad);
-    await assert.rejects(store.remove(bad), /not a digest/u, bad);
-  }
-  assert.deepEqual(readdirSync(join(data, "plugins")), ["out.js"]);
-  assert.equal(readFileSync(outside, "utf8"), "export default 'out';\n");
+test("plugin resources reject wrong identity, corruption, cancellation and absent rows", () => withFiles(async (_data, store) => {
+  await assert.rejects(store.read(tuple, new AbortController().signal), { code: "resource-unavailable" });
+  await store.put(contents());
+  for (const bad of [
+    { ...tuple, packageDigest: "sha256:" + "b".repeat(64) },
+    { ...tuple, path: "../run.js" }, { ...tuple, fileDigest: "sha256:" + "b".repeat(64) },
+    { ...tuple, size: tuple.size + 1 }, { ...tuple, size: 5 * 1024 * 1024 + 1 },
+  ]) await assert.rejects(store.read(bad, new AbortController().signal), { code: "resource-unavailable" });
+  const abort = new AbortController(); abort.abort();
+  await assert.rejects(store.read(tuple, abort.signal));
+  const changed = contents(); changed.files.get("logic/run.js")![0] = 0;
+  await assert.rejects(store.put(changed), { code: "resource-unavailable" });
+  assert.deepEqual(await store.read(tuple, new AbortController().signal), payload);
 }));
 
-test("plugin files: two removals of one digest at once both succeed", () => withFiles(async data => {
-  const store = pluginFiles(data);
-  await store.put(digest, files);
+test("fault injection refuses resource reads without falling back to code", () => withFiles(async (_data, files) => {
+  await files.put(contents());
+  const injected = faulty({ files, history: createMemoryHistory() }, "read");
+  await assert.rejects(injected.files.read(tuple, new AbortController().signal), { code: "resource-unavailable" });
+  assert.deepEqual(await files.read(tuple, new AbortController().signal), payload);
+}));
+
+test("plugin resources reject corrupt storage and transaction failure preserves the previous set", () => withFiles(async (_data, store, orm) => {
+  await store.put(contents());
+  const db = await orm.em.getConnection().getNativeClient();
+  db.exec("CREATE TRIGGER refuse_resource BEFORE INSERT ON resource_file BEGIN SELECT RAISE(ABORT, 'refused'); END");
+  await assert.rejects(store.put(contents()));
+  assert.deepEqual(await store.read(tuple, new AbortController().signal), payload);
+  db.exec("DROP TRIGGER refuse_resource");
+  db.prepare("UPDATE resource_file SET bytes = ? WHERE digest = ? AND path = ?").run(Buffer.alloc(payload.length), digest, tuple.path);
+  await assert.rejects(store.read(tuple, new AbortController().signal), { code: "resource-unavailable" });
+}));
+
+test("verified resources survive a reopen without backfilling missing rows", async () => {
+  const data = temporary();
+  let orm = await openDatabase(data);
+  try {
+    await pluginFiles(data, orm).put(contents());
+    await pluginStorage(orm).save({ kind: "state", key: "kept", value: { text: "preserve" }, expected: "absent" });
+    await closeDatabase(orm);
+    orm = await openDatabase(data);
+    const store = pluginFiles(data, orm);
+    assert.deepEqual(await store.read(tuple, new AbortController().signal), payload);
+    // Simulate an older TEST database: executable files exist but the new tables do not.
+    const db = await orm.em.getConnection().getNativeClient();
+    db.exec("DROP TABLE resource_file; DROP TABLE resource_package");
+    await closeDatabase(orm);
+    orm = await openDatabase(data);
+    await assert.rejects(pluginFiles(data, orm).read(tuple, new AbortController().signal), { code: "resource-unavailable" });
+    assert.deepEqual((await pluginStorage(orm).read("state", "kept"))?.value, { text: "preserve" });
+    assert.equal((await pluginFiles(data, orm).load(digest, tuple.path) as { default: string }).default, "run");
+  } finally { await closeDatabase(orm); rmSync(data, { recursive: true, force: true }); }
+});
+
+test("plugin files: two removals leave the digest absent", () => withFiles(async (_data, store) => {
+  await store.put(contents());
   await Promise.all([store.remove(digest), store.remove(digest)]);
-  assert.deepEqual(readdirSync(join(data, "plugins")), []);
+  await assert.rejects(store.read(tuple, new AbortController().signal), { code: "resource-unavailable" });
 }));
 
 // A process of its own: the wrapped ports only report that they ran.
