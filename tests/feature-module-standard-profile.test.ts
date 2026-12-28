@@ -214,11 +214,11 @@ test("production scope cannot lose coverage or invert either pure policy", async
 test("Title TEST profile rejects stale pins, scope, evidence and no-op paths", async context => {
   const title = { profile: JSON.parse(await read(TITLE_PROFILE_PATH)), manifest: structuredClone(input.manifest),
     enforcementConfigurationSha256: "0eb8ccf4d142bf172b935d251fb7e3328fa61773ba0dd624a3b581db34818b99",
-    sourcePolicy: structuredClone(input.sourcePolicy), workspace: parseYaml(await read("pnpm-workspace.yaml")), evidenceSha256: "4a12fc41ae19a7321cf092d256696c4068634a24b82143d51414febdf4532880" };
+    sourcePolicy: structuredClone(input.sourcePolicy), workspace: parseYaml(await read("pnpm-workspace.yaml")), evidenceSha256: "2e2c6d8df1b2245b9bddeab5190ec3f2729a3f6f478ffc05611bf7d453bc1356" };
   validateTitleTestProfile(title);
   const mutations: readonly (readonly [string, (value: typeof title) => void])[] = [
     ["moving pin", value => { objectAt(value, "profile", "standard").revision = "main"; }],
-    ["old pin", value => { objectAt(value, "profile", "standard").revision = "2d0181928915e3f35de9a453d5548219a64a1ae6"; }],
+    ["old pin", value => { objectAt(value, "profile", "standard").revision = "a89136533ee2fbb3072dcb116efcf25f920ebe2e"; }],
     ["compiler configuration path", value => { objectAt(value, "profile", "enforcementConfiguration").path = "tsconfig.json"; }],
     ["compiler configuration bytes", value => { value.enforcementConfigurationSha256 = "a".repeat(64); }],
     ["scope", value => { objectAt(value, "profile", "scope").composition = "fixtures"; }],
@@ -287,7 +287,7 @@ test("filesystem check fails closed for absent files and ambiguous JSON", async 
       await mkdir(dirname(join(fixture, path)), { recursive: true });
       await writeFile(join(fixture, path), await read(path));
     }
-    const evidencePath = "docs/research/evidence/cms-review-a891365.tar.gz";
+    const evidencePath = "docs/research/evidence/cms-review-f9b4a0e.tar.gz";
     await mkdir(dirname(join(fixture, evidencePath)), { recursive: true });
     await writeFile(join(fixture, evidencePath), await readFile(join(root, evidencePath)));
     await checkFeatureModuleProfile(fixture);

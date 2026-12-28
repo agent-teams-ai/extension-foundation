@@ -19,20 +19,20 @@ catalogs:
       specifier: 2.0.0-rc13
       version: 2.0.0-rc13
     '@get-modular/assembly':
-      specifier: 0.8.1
-      version: 0.8.1
+      specifier: 0.9.0
+      version: 0.9.0
     '@get-modular/conformance':
-      specifier: 0.6.0
-      version: 0.6.0
+      specifier: 0.7.0
+      version: 0.7.0
     '@get-modular/core':
-      specifier: 0.8.1
-      version: 0.8.1
+      specifier: 0.9.0
+      version: 0.9.0
     '@get-modular/effect':
+      specifier: 0.4.0
+      version: 0.4.0
+    '@get-modular/resources':
       specifier: 0.3.0
       version: 0.3.0
-    '@get-modular/resources':
-      specifier: 0.2.3
-      version: 0.2.3
     '@mikro-orm/core':
       specifier: 7.2.14
       version: 7.2.14
@@ -94,8 +94,8 @@ catalogs:
       specifier: 1.33.0
       version: 1.33.0
     live-module-updates:
-      specifier: 0.5.1
-      version: 0.5.1
+      specifier: 0.6.0
+      version: 0.6.0
     markdownlint-cli2:
       specifier: 0.23.2
       version: 0.23.2
@@ -194,19 +194,19 @@ importers:
         version: 2.0.0-rc13
       '@get-modular/assembly':
         specifier: 'catalog:'
-        version: 0.8.1
+        version: 0.9.0
       '@get-modular/conformance':
         specifier: 'catalog:'
-        version: 0.6.0(@get-modular/assembly@0.8.1)(@get-modular/core@0.8.1)(@get-modular/resources@0.2.3)
+        version: 0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)
       '@get-modular/core':
         specifier: 'catalog:'
-        version: 0.8.1
+        version: 0.9.0
       '@get-modular/effect':
         specifier: 'catalog:'
-        version: 0.3.0(@get-modular/assembly@0.8.1)(@get-modular/conformance@0.6.0(@get-modular/assembly@0.8.1)(@get-modular/core@0.8.1)(@get-modular/resources@0.2.3))(@get-modular/core@0.8.1)(effect@4.2.2)
+        version: 0.4.0(@get-modular/assembly@0.9.0)(@get-modular/conformance@0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0))(@get-modular/core@0.9.0)(effect@4.2.2)
       '@get-modular/resources':
         specifier: 'catalog:'
-        version: 0.2.3
+        version: 0.3.0
       '@tufjs/canonical-json':
         specifier: 'catalog:'
         version: 2.0.0
@@ -406,19 +406,19 @@ importers:
         version: link:../core
       '@get-modular/assembly':
         specifier: 'catalog:'
-        version: 0.8.1
+        version: 0.9.0
       '@get-modular/core':
         specifier: 'catalog:'
-        version: 0.8.1
+        version: 0.9.0
       '@get-modular/effect':
         specifier: 'catalog:'
-        version: 0.3.0(@get-modular/assembly@0.8.1)(@get-modular/conformance@0.6.0(@get-modular/assembly@0.8.1)(@get-modular/core@0.8.1)(@get-modular/resources@0.2.3))(@get-modular/core@0.8.1)(effect@4.2.2)
+        version: 0.4.0(@get-modular/assembly@0.9.0)(@get-modular/conformance@0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0))(@get-modular/core@0.9.0)(effect@4.2.2)
       effect:
         specifier: 'catalog:'
         version: 4.2.2
       live-module-updates:
         specifier: 'catalog:'
-        version: 0.5.1(@get-modular/resources@0.2.3)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9))
+        version: 0.6.0(@get-modular/resources@0.3.0)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9))
       semver:
         specifier: 'catalog:'
         version: 7.8.5
@@ -431,7 +431,7 @@ importers:
     devDependencies:
       '@get-modular/conformance':
         specifier: 'catalog:'
-        version: 0.6.0(@get-modular/assembly@0.8.1)(@get-modular/core@0.8.1)(@get-modular/resources@0.2.3)
+        version: 0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)
       '@types/semver':
         specifier: 'catalog:'
         version: 7.7.1
@@ -1098,36 +1098,36 @@ packages:
     resolution: {integrity: sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  '@get-modular/assembly@0.8.1':
-    resolution: {integrity: sha512-GyYtoLfjkoD7Dei0baPrFiUI+OzxytGzG3aqUBWBSFVnGdHc2fP9smGZ0yFyFkcssDJem5eIuHl1I4yNEEb6sg==}
+  '@get-modular/assembly@0.9.0':
+    resolution: {integrity: sha512-LFjMMV6NdCcH4VqWymINdGtPYXLhsDEByyoplhkIhoxnKDgoLNDdG1LhWvMO96foEbWkF3dOrFg0UKl0OtraFg==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
-  '@get-modular/conformance@0.6.0':
-    resolution: {integrity: sha512-RMkaPH2Tn0WJuY6s62Npcp0JZ6wzpIYuNRt83tanfiwfYyNw6zmM/jYKUPX9hN+wZiFyebXJz46ilSAb77XLGA==}
+  '@get-modular/conformance@0.7.0':
+    resolution: {integrity: sha512-nS/9ssr61nTlgSuBFCKx0Y4W1tagohbbnkBDEUkvOYzRjpveiQzwrtYuU6LFGLcs7kFKCRLnYScOnryDVlHUnQ==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
     peerDependencies:
-      '@get-modular/assembly': ^0.8.1
-      '@get-modular/core': ^0.8.1
-      '@get-modular/resources': ^0.2.3
+      '@get-modular/assembly': ^0.9.0
+      '@get-modular/core': ^0.9.0
+      '@get-modular/resources': ^0.3.0
 
-  '@get-modular/core@0.8.1':
-    resolution: {integrity: sha512-FZLkdX28w7JbbmkZ03WxUMIuPvB8GH9VkbL8AwFC8skY6sEHdo5eIvQvYBNDhr0DGRNucLcpv1NxWItkjQvpHA==}
+  '@get-modular/core@0.9.0':
+    resolution: {integrity: sha512-h2vQBCjA8qq9cg0NutO7+Yr5XCeV+8g7FV9x2NuCKasqwkazJVqZ5naw0PcywqUmxkCXenrygXCHIlkyFCN7pA==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
-  '@get-modular/effect@0.3.0':
-    resolution: {integrity: sha512-BGHPSU6nEzYgGQe9x6R0zhxZc07dIea8m354cJo6Zm+OcxwfJK90E5hIuE24jeeLiq/O+9p//2WDPjkOLppcOA==}
+  '@get-modular/effect@0.4.0':
+    resolution: {integrity: sha512-BbQV/xIxI52s+NLpWCtW1FEHS+pnJ1PxAK53TOpZO8+MEYe3tznZny3q5uW7k88ZQM4nCyF99auCbSLRSwffgg==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
     peerDependencies:
-      '@get-modular/assembly': ^0.8.1
-      '@get-modular/conformance': ^0.6.0
-      '@get-modular/core': ^0.8.1
+      '@get-modular/assembly': ^0.9.0
+      '@get-modular/conformance': ^0.7.0
+      '@get-modular/core': ^0.9.0
       effect: 4.2.2
     peerDependenciesMeta:
       '@get-modular/conformance':
         optional: true
 
-  '@get-modular/resources@0.2.3':
-    resolution: {integrity: sha512-+xIC7t81AsDIzWQRcP1qLplnJE0BmGou+6y2LkHJoDyu5lrwbDNKQyCMLC5OALfxbotJp0hdp1oN3OA5ocftZw==}
+  '@get-modular/resources@0.3.0':
+    resolution: {integrity: sha512-+iYMhlWc+BdghulCrjQDyEZKwLam2lCM9/fMOiiLq6zVNlI7AYKUx/Rw0c14Xqx8oeTkbEp7dccdp0RJniD1vA==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
   '@humanfs/core@0.19.2':
@@ -2791,11 +2791,11 @@ packages:
   linkify-it@5.0.2:
     resolution: {integrity: sha512-ONTm2jCMAVZjgQa/Fy1kScXsuOoF5NPTsoFBdE1KVIZ2vAh/r9+Bqo+0jINCBYnavTPQZz38QzFTme79ENoN3Q==}
 
-  live-module-updates@0.5.1:
-    resolution: {integrity: sha512-Ry6l9UIdtI8QMTYa/wyRHuOrpkl+d8dzDRshHAUBiQpOA4ccLmMRai/BUYGcY01x3ER7tuR679dIoY3ZfHAYIQ==}
+  live-module-updates@0.6.0:
+    resolution: {integrity: sha512-8QmFeimPNSEwrHrfwMbZJfdOEyNUyMfxQUvkFT4D7Ufz/SPmK+XSKUgAuWMUK9lvMuxoqDAbvAPt7qng+SyBQQ==}
     engines: {node: '>=24.22.3 <25 || >=26.12.1 <27'}
     peerDependencies:
-      '@get-modular/resources': ^0.2.2
+      '@get-modular/resources': ^0.2.2 || ^0.3.0
       '@mikro-orm/core': 7.2.14
       '@mikro-orm/postgresql': 7.2.14
     peerDependenciesMeta:
@@ -3888,27 +3888,27 @@ snapshots:
 
   '@gar/promise-retry@1.0.3': {}
 
-  '@get-modular/assembly@0.8.1':
+  '@get-modular/assembly@0.9.0':
     dependencies:
-      '@get-modular/core': 0.8.1
+      '@get-modular/core': 0.9.0
 
-  '@get-modular/conformance@0.6.0(@get-modular/assembly@0.8.1)(@get-modular/core@0.8.1)(@get-modular/resources@0.2.3)':
+  '@get-modular/conformance@0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)':
     dependencies:
-      '@get-modular/assembly': 0.8.1
-      '@get-modular/core': 0.8.1
-      '@get-modular/resources': 0.2.3
+      '@get-modular/assembly': 0.9.0
+      '@get-modular/core': 0.9.0
+      '@get-modular/resources': 0.3.0
 
-  '@get-modular/core@0.8.1': {}
+  '@get-modular/core@0.9.0': {}
 
-  '@get-modular/effect@0.3.0(@get-modular/assembly@0.8.1)(@get-modular/conformance@0.6.0(@get-modular/assembly@0.8.1)(@get-modular/core@0.8.1)(@get-modular/resources@0.2.3))(@get-modular/core@0.8.1)(effect@4.2.2)':
+  '@get-modular/effect@0.4.0(@get-modular/assembly@0.9.0)(@get-modular/conformance@0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0))(@get-modular/core@0.9.0)(effect@4.2.2)':
     dependencies:
-      '@get-modular/assembly': 0.8.1
-      '@get-modular/core': 0.8.1
+      '@get-modular/assembly': 0.9.0
+      '@get-modular/core': 0.9.0
       effect: 4.2.2
     optionalDependencies:
-      '@get-modular/conformance': 0.6.0(@get-modular/assembly@0.8.1)(@get-modular/core@0.8.1)(@get-modular/resources@0.2.3)
+      '@get-modular/conformance': 0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)
 
-  '@get-modular/resources@0.2.3': {}
+  '@get-modular/resources@0.3.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -5166,9 +5166,9 @@ snapshots:
     dependencies:
       uc.micro: 2.1.0
 
-  live-module-updates@0.5.1(@get-modular/resources@0.2.3)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)):
+  live-module-updates@0.6.0(@get-modular/resources@0.3.0)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)):
     optionalDependencies:
-      '@get-modular/resources': 0.2.3
+      '@get-modular/resources': 0.3.0
       '@mikro-orm/core': 7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)
 
   locate-path@6.0.0:

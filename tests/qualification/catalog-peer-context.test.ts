@@ -7,10 +7,10 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
 import { publishedPeerRanges } from "../../architecture/checks/plugin-qualification/core-peer.ts";
-import { effectPeerProfile, installCatalogConsumer } from "./catalog/install-consumer.ts";
+import { assertRetainedLmuPeerProjection, effectPeerProfile, installCatalogConsumer } from "./catalog/install-consumer.ts";
 import { assertProjectDependencies } from "./artifact/project-packet.ts";
 import { projectKitProfile } from "../fixtures/packaged-artifact/project-kit-profile.ts";
-import { titleKitProfile } from "../fixtures/packaged-artifact/title-kit-profile.ts";
+import { titleKitProfile, titleLmuVersion } from "../fixtures/packaged-artifact/title-kit-profile.ts";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const record = (value: unknown): Record<string, unknown> => {
@@ -22,28 +22,45 @@ const tools = record(record(record(approved.importers)["."]).devDependencies);
 const reviewed = { packages: record(approved.packages), snapshots: record(approved.snapshots), tools };
 
 test("installed Title packet permits only its explicitly selected current TEST cohort", () => {
-  const manifest = { devDependencies: { "@get-modular/conformance": "0.6.0", "@get-modular/resources": "0.2.3" } };
-  const lock = stringify({ packages: { "@get-modular/conformance@0.6.0": {}, "@get-modular/resources@0.2.3": {} } });
+  const manifest = { devDependencies: { "@get-modular/conformance": "0.7.0", "@get-modular/resources": "0.3.0" } };
+  const packages = { "@get-modular/conformance@0.7.0": {}, "@get-modular/resources@0.3.0": {} };
+  const lock = stringify({ packages });
   assert.doesNotThrow(() => assertProjectDependencies(lock, titleKitProfile, manifest));
   assert.throws(() => assertProjectDependencies(lock, projectKitProfile, manifest), /Unexpected selected dependency/u);
-  assert.throws(() => assertProjectDependencies(lock, titleKitProfile, {}), /Unexpected selected dependency/u);
-  for (const devDependencies of [
-    { ...manifest.devDependencies, "@get-modular/conformance": "0.5.3" },
-    { ...manifest.devDependencies, "@get-modular/resources": "0.3.0" },
-  ]) {
-    assert.throws(() => assertProjectDependencies(lock, titleKitProfile, { devDependencies }), /Unexpected selected dependency/u);
+  assert.throws(() => assertProjectDependencies(lock, titleKitProfile, {}), /Unexpected Title dependency declaration/u);
+  for (const [name, previous] of [["@get-modular/conformance", "0.6.0"], ["@get-modular/resources", "0.2.3"]] as const) {
+    const stale = { devDependencies: { ...manifest.devDependencies, [name]: previous } };
+    assert.throws(() => assertProjectDependencies(lock, titleKitProfile, stale), /Unexpected Title dependency declaration/u);
+    const mixed = stringify({ packages: { ...packages, [name + "@" + previous]: {} } });
+    assert.throws(() => assertProjectDependencies(mixed, titleKitProfile, manifest), /Unexpected Title dependency resolution/u);
   }
-  for (const name of ["review-authoring-host", "candidate-admission", "@mikro-orm/core", "@mikro-orm/postgresql"]) {
-    assert.throws(() => assertProjectDependencies(lock + "\n" + name + "@1.0.0", titleKitProfile, manifest), /Unexpected selected dependency/u);
+  assert.throws(() => assertProjectDependencies("", titleKitProfile, manifest), /Unexpected Title dependency resolution/u);
+  for (const name of ["@ef-qualification/review-authoring-host", "@ef-qualification/candidate-admission", "@mikro-orm/core", "@mikro-orm/postgresql"]) {
+    const forbidden = stringify({ packages: { ...packages, [name + "@1.0.0"]: {} } });
+    assert.throws(() => assertProjectDependencies(forbidden, titleKitProfile, manifest), /Unexpected selected dependency/u);
   }
   assert.doesNotThrow(() => assertProjectDependencies("", projectKitProfile, {}));
 });
 
+test("Title's installed LMU lock requires the exact optional peer projection", () => {
+  const peerDependencies = { "@get-modular/resources": "0.3.0", "@mikro-orm/core": "7.2.14", "@mikro-orm/postgresql": "7.2.14" };
+  const peerDependenciesMeta = Object.fromEntries(Object.keys(peerDependencies).map(name => [name, { optional: true }]));
+  assert.doesNotThrow(() => assertRetainedLmuPeerProjection({ peerDependencies, peerDependenciesMeta }, titleLmuVersion));
+  for (const version of ["0.2.3", "^0.2.2 || ^0.3.0"]) {
+    const stale = { ...peerDependencies, "@get-modular/resources": version };
+    assert.throws(() => assertRetainedLmuPeerProjection({ peerDependencies: stale, peerDependenciesMeta }, titleLmuVersion),
+      { code: "ERR_ASSERTION" });
+  }
+  assert.throws(() => assertRetainedLmuPeerProjection({ peerDependencies, peerDependenciesMeta: {
+    ...peerDependenciesMeta, "@get-modular/resources": { optional: false },
+  } }, titleLmuVersion), { code: "ERR_ASSERTION" });
+});
+
 test("production native Effect excludes only the optional testing peer context", () => {
   const projected = effectPeerProfile(reviewed, false);
-  assert.equal(projected.version, "0.3.0(@get-modular/assembly@0.8.1)(@get-modular/core@0.8.1)(effect@4.2.2)");
+  assert.equal(projected.version, "0.4.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(effect@4.2.2)");
   assert.deepEqual(projected.snapshot, { dependencies: {
-    "@get-modular/assembly": "0.8.1", "@get-modular/core": "0.8.1", effect: "4.2.2",
+    "@get-modular/assembly": "0.9.0", "@get-modular/core": "0.9.0", effect: "4.2.2",
   } });
 });
 
@@ -51,14 +68,14 @@ test("explicit native TEST conformance retains its exact Resources peer context"
   const selected = effectPeerProfile(reviewed, true);
   assert.equal(selected.version, record(tools["@get-modular/effect"]).version);
   assert.deepEqual(selected.snapshot.optionalDependencies, {
-    "@get-modular/conformance": "0.6.0(@get-modular/assembly@0.8.1)(@get-modular/core@0.8.1)(@get-modular/resources@0.2.3)",
+    "@get-modular/conformance": "0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)",
   });
   assert.deepEqual(selected.snapshot, reviewed.snapshots["@get-modular/effect@" + selected.version]);
 });
 
 test("a mandatory or additional native peer cannot be silently projected", () => {
   const mandatory = structuredClone(reviewed);
-  record(record(mandatory.packages["@get-modular/effect@0.3.0"]).peerDependenciesMeta)["@get-modular/conformance"] = { optional: false };
+  record(record(mandatory.packages["@get-modular/effect@0.4.0"]).peerDependenciesMeta)["@get-modular/conformance"] = { optional: false };
   assert.throws(() => effectPeerProfile(mandatory, false), /reviewed optional native testing peer/u);
   const extra = structuredClone(reviewed);
   const key = "@get-modular/effect@" + String(record(tools["@get-modular/effect"]).version);
@@ -95,7 +112,7 @@ test("cold consumer verification still refuses unselected packages and changed r
       await writeFile(join(root, "pnpm-lock.yaml"), stringify(fixtureApproved));
       const actual = structuredClone(valid);
       if (control === "unselected-testing-peer") {
-        actual.packages["@get-modular/conformance@0.6.0"] = reviewed.packages["@get-modular/conformance@0.6.0"];
+        actual.packages["@get-modular/conformance@0.7.0"] = reviewed.packages["@get-modular/conformance@0.7.0"];
       }
       if (control === "undeclared-package") {
         actual.packages["unexpected@1.0.0"] = {};

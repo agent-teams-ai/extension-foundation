@@ -5,6 +5,7 @@ import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createPointContribution, isContributionOperation, matchPointContributions, type OperationContract, type OwnerExtensionPoint } from "@extension-foundation/core";
+import { titleLmuVersion } from "../../fixtures/packaged-artifact/title-kit-profile.ts";
 
 /** Bounded, synthetic TEST facts for the existing authoring kit; no model or Host SDK. */
 export const titleAuthoringProfile = "title-rule-authoring-test-v1";
@@ -206,7 +207,7 @@ function isAuthorInput(value: unknown): value is { readonly id: string; readonly
 function isRuntimeFacts(value: unknown): value is TitleExecutableBridgeFacts {
   const sha = (entry: unknown) => typeof entry === "string" && /^sha256:[a-f0-9]{64}$/u.test(entry);
   return object(value) && value.profile === "title-rule-test-coordinator-v1" && typeof value.lmuVersion === "string" &&
-    (value.lmuVersion === "0.4.0" || value.lmuVersion === "0.5.0") && sha(value.projectKitDigest) && sha(value.imageId) && sha(value.adapterDigest) && sha(value.moduleDigest);
+    (value.lmuVersion === "0.4.0" || value.lmuVersion === titleLmuVersion) && sha(value.projectKitDigest) && sha(value.imageId) && sha(value.adapterDigest) && sha(value.moduleDigest);
 }
 function isTitleResult(value: unknown): value is TitleAuthoringResult {
   if (!object(value) || typeof value.status !== "string" || !["prepared", "previewed", "tried", "updated", "refused", "unknown"].includes(value.status) ||

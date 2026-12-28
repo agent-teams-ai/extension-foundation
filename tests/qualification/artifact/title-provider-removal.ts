@@ -4,10 +4,11 @@ import { join } from "node:path";
 import { execPath } from "node:process";
 import type { TitleProviderRemovalInputs } from "../../fixtures/packaged-artifact/title-chain-inputs.ts";
 import { runFile, sha256 } from "./native-tools.ts";
+import { titleLmuVersion } from "../../fixtures/packaged-artifact/title-kit-profile.ts";
 
-/** Uses an already installed Title0.5 TEST project with its reviewed driver/adapter, never a new runtime implementation. */
+/** Uses an already installed Title TEST project with its reviewed driver/adapter, never a new runtime implementation. */
 export async function qualifyTitleProviderRemoval(repository: string, host: string, input: TitleProviderRemovalInputs) {
-  assert.equal(JSON.parse(await readFile(join(host, "node_modules/live-module-updates/package.json"), "utf8")).version, "0.5.0");
+  assert.equal(JSON.parse(await readFile(join(host, "node_modules/live-module-updates/package.json"), "utf8")).version, titleLmuVersion);
   for (const directory of [input.stagingRoot, input.scratchRoot, input.cleanupJournalRoot]) await mkdir(directory, { recursive: true });
   async function diagnosed(phase: "compiler" | "child", args: readonly string[], options: Parameters<typeof runFile>[2]) {
     const bounded = (value: unknown) => typeof value === "string"

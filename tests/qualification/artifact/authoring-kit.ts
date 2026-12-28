@@ -12,6 +12,7 @@ import { copyProjectKit, type ProjectKit } from "./project-packet.ts";
 import { qualifiedPackageVersion } from "../../../architecture/checks/plugin-qualification/qualification-profile.ts";
 import { authoringHostFile, authoringHostName, authoringKitFile, authoringKitFiles, authoringFixturePeers, authoringFoundationPeers, authoringKitProfile, authoringRegistryPeers,
   type AuthoringKitArchive, type AuthoringKitManifest } from "../../fixtures/packaged-artifact/authoring-kit-profile.ts";
+import { titleLmuVersion } from "../../fixtures/packaged-artifact/title-kit-profile.ts";
 
 /** Capture compiled owner fixtures once; no producer checkout is shipped or used. */
 export async function createAuthoringKit(input: {
@@ -185,7 +186,7 @@ export async function writeTitleAuthoringSupplement(kit: string, input: {
     'Executable actions require the separately installed TEST runtime pinned in the trusted generated CLI and recorded in supplement.json; the legacy kit runtime is not used.\n' +
     'Tool output measures author tool calls and fact bytes. Model context size and manual fixes are measured by the independent trial operator, never inferred by the tool.\n', { flag: "wx" });
   if (input.executableBridge !== undefined) {
-    assert.ok(input.executableBridge.facts.lmuVersion === "0.4.0" || input.executableBridge.facts.lmuVersion === "0.5.0", "Title TEST execution must retain one explicitly qualified closed runtime cohort");
+    assert.ok(input.executableBridge.facts.lmuVersion === "0.4.0" || input.executableBridge.facts.lmuVersion === titleLmuVersion, "Title TEST execution must retain one explicitly qualified closed runtime cohort");
     const module = await readFile(input.executableBridge.modulePath);
     assert.equal(sha256(module), input.executableBridge.facts.moduleDigest);
     assert.ok(module.length <= 65_536);
@@ -221,7 +222,7 @@ export async function createTitleAuthorPackage(input: {
   });
   const maintainedSources = ["tests/qualification/artifact/authoring-actions.ts", "tests/qualification/artifact/title-authoring-cli.ts",
     "tests/fixtures/packaged-artifact/title-authoring-session.ts", "tests/fixtures/packaged-artifact/title-host-policy.ts",
-    "tests/fixtures/packaged-artifact/title-chain-inputs.ts"] as const;
+    "tests/fixtures/packaged-artifact/title-chain-inputs.ts", "tests/fixtures/packaged-artifact/title-kit-profile.ts"] as const;
   for (const file of maintainedSources) {
     const destination = join(producer, file);
     await mkdir(join(destination, ".."), { recursive: true });

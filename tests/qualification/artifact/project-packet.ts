@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { copyFile, mkdir, readFile, realpath } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { execPath } from "node:process";
+import { parse } from "yaml";
 import { contractName } from "./author-project.ts";
 import { runFile } from "./native-tools.ts";
 import { projectKitProfile, projectLmuVersion, type ProjectKitEvidence } from "../../fixtures/packaged-artifact/project-kit-profile.ts";
@@ -37,14 +38,27 @@ export async function checkInstalledProject(directory: string, profile: ProjectK
   return files;
 }
 
-/** Only the explicitly selected Title TEST cohort may contain Resources. */
+/** The Title TEST packet selects one exact Conformance/Resources pair. */
 export function assertProjectDependencies(lock: string, profile: ProjectKitEvidence["profile"],
   manifest: { readonly devDependencies?: Readonly<Record<string, string>> }): void {
-  const titleConformance = profile === titleKitProfile && manifest.devDependencies?.["@get-modular/conformance"] === "0.6.0" &&
-    manifest.devDependencies?.["@get-modular/resources"] === "0.2.3";
-  for (const forbidden of ["review-authoring-host", "candidate-admission", "@mikro-orm/core", "@mikro-orm/postgresql",
-    ...(titleConformance ? [] : ["@get-modular/resources"])])
-    assert.ok(!lock.includes(forbidden + "@") && !lock.includes("  '" + forbidden + "@"), "Unexpected selected dependency: " + forbidden);
+  const titlePeers: Readonly<Record<string, string>> = {
+    "@get-modular/conformance": "0.7.0",
+    "@get-modular/resources": "0.3.0",
+  };
+  const parsed = parse(lock) as { readonly packages?: Readonly<Record<string, unknown>> } | null;
+  const packageKeys = Object.keys(parsed?.packages ?? {});
+  for (const [name, version] of Object.entries(titlePeers)) {
+    const versions = packageKeys.filter(key => key.startsWith(name + "@"));
+    if (profile === titleKitProfile) {
+      assert.equal(manifest.devDependencies?.[name], version, "Unexpected Title dependency declaration: " + name);
+      assert.deepEqual(versions, [name + "@" + version], "Unexpected Title dependency resolution: " + name);
+    } else {
+      assert.deepEqual(versions, [], "Unexpected selected dependency: " + name);
+    }
+  }
+  for (const name of ["review-authoring-host", "candidate-admission", "@mikro-orm/core", "@mikro-orm/postgresql"])
+    assert.ok(!packageKeys.some(key => key.startsWith(name + "@") || key.startsWith("@ef-qualification/" + name + "@")),
+      "Unexpected selected dependency: " + name);
 }
 
 /** Copy the complete reviewed packet, excluding dependencies, build output and qualification state. */

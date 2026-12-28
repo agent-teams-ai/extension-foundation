@@ -45,11 +45,27 @@ export function effectPeerProfile(reviewed: {
   return { version: version.replace(peer, ""), snapshot: production };
 }
 
-async function assertRetainedLmu(repository: string, archive: string, project: boolean, title: boolean): Promise<string> {
+type RetainedLmuVersion = "0.2.0" | typeof projectLmuVersion | typeof titleLmuVersion;
+
+/** Lockfile peers reflect the closed TEST overrides applied to the verified archive. */
+export function assertRetainedLmuPeerProjection(value: unknown, version: RetainedLmuVersion): void {
+  const archive = object(value);
+  const databaseVersion = version === titleLmuVersion ? "7.2.14" : "7.2.13";
+  const resources = version === titleLmuVersion ? "0.3.0" : "^0.2.2";
+  const expected = version === "0.2.0"
+    ? { "@get-modular/resources": resources }
+    : { "@get-modular/resources": resources, "@mikro-orm/core": databaseVersion, "@mikro-orm/postgresql": databaseVersion };
+  assert.deepEqual(archive.peerDependencies, expected);
+  assert.deepEqual(archive.peerDependenciesMeta,
+    Object.fromEntries(Object.keys(expected).map(peer => [peer, { optional: true }])));
+}
+
+async function assertRetainedLmu(repository: string, archive: string, version: RetainedLmuVersion): Promise<string> {
   const provenance = object(JSON.parse(await readFile(join(repository,
-    "tests/fixtures/packaged-artifact/vendor", title ? "lmu-title-provenance.json" : project ? "lmu-project-provenance.json" : "lmu-provenance.json"), "utf8")));
+    "tests/fixtures/packaged-artifact/vendor", version === titleLmuVersion ? "lmu-title-0.6.0-provenance.json" : version === projectLmuVersion
+      ? "lmu-project-provenance.json" : "lmu-provenance.json"), "utf8")));
   assert.equal(provenance.package, "live-module-updates");
-  assert.equal(provenance.version, title ? titleLmuVersion : project ? projectLmuVersion : "0.2.0");
+  assert.equal(provenance.version, version);
   const bytes = await readFile(archive);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), provenance.sha256,
     "The LMU archive must be the retained owner-approved artifact");
@@ -102,7 +118,8 @@ export async function installCatalogConsumer(
   const title = developmentProfile === titleKitProfile;
   const project = developmentProfile === projectKitProfile || title;
   assert.ok(qualification === undefined || title, "Title conformance belongs only to its explicit TEST project profile");
-  const retainedLmuIntegrity = lmuArchive === undefined ? undefined : await assertRetainedLmu(repository, lmuArchive, project, title);
+  const lmuVersion = title ? titleLmuVersion : project ? projectLmuVersion : "0.2.0";
+  const retainedLmuIntegrity = lmuArchive === undefined ? undefined : await assertRetainedLmu(repository, lmuArchive, lmuVersion);
   if (lmuArchive !== undefined) {
     for (const name of ["@ef-qualification/document-review-contract", "@extension-foundation/core",
       "@extension-foundation/node-artifact"]) {
@@ -266,13 +283,8 @@ export async function installCatalogConsumer(
     } else if (name === "live-module-updates") {
       assert.equal(object(object(packages[key]).resolution).integrity, retainedLmuIntegrity,
         "The resolved LMU archive must retain the preflight-approved bytes");
-      assert.equal(object(packages[key]).version, title ? titleLmuVersion : project ? projectLmuVersion : "0.2.0");
-      const peers = project
-        ? { "@get-modular/resources": title ? "0.2.3" : "^0.2.2", "@mikro-orm/core": title ? "7.2.14" : "7.2.13", "@mikro-orm/postgresql": title ? "7.2.14" : "7.2.13" }
-        : { "@get-modular/resources": "^0.2.2" };
-      assert.deepEqual(object(packages[key]).peerDependencies, peers);
-      assert.deepEqual(object(packages[key]).peerDependenciesMeta,
-        Object.fromEntries(Object.keys(peers).map(peer => [peer, { optional: true }])));
+      assert.equal(object(packages[key]).version, lmuVersion);
+      assertRetainedLmuPeerProjection(packages[key], lmuVersion);
       assert.deepEqual(snapshots[resolved], title
         ? { optionalDependencies: { "@get-modular/resources": String(object(rootTools["@get-modular/resources"]).version) } }
         : {}, "Only the explicit Title TEST cohort selects the Resources peer");
