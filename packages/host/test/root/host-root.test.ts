@@ -139,7 +139,7 @@ test("the Host modules are wired as the bindings say", async () => {
 })
 
 test("native smoke builds the actual Host root under failure, defect and interruption", async (context) => {
-  const steps = await Effect.runPromise(smoke({ compose: prepareHost, inputs }))
+  const steps = await Effect.runPromise(smoke({ compose: prepareHost, inputs: inputs() }))
   const inputIds = new Set<string>([
     storageInputDeclaration, filesInputDeclaration, capabilitiesInputDeclaration,
     eventsInputDeclaration, sourcesInputDeclaration, networkAllowInputDeclaration,
