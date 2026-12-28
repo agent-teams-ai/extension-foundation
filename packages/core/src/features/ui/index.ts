@@ -13,4 +13,4 @@ export type {
 export type { Theme, ThemeSource } from "../contract/index.ts"
 
 export { createTypedEdit } from "./typed-edit.ts"
-export type { EditControls, EditIntent, EditReceipt, ResetIntent, TypedEdit } from "./typed-edit.ts"
+export type { EditControls, EditIntent, EditReceipt, EditRender, ResetIntent, TypedEdit } from "./typed-edit.ts"

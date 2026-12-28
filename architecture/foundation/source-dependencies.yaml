@@ -2484,12 +2484,14 @@ boundaries:
       - packages/host/src/client/projection.ts
       - packages/host/src/client/session.ts
       - packages/host/src/client/topics.ts
+      - packages/host/src/client/typed-text.ts
       - packages/host/src/client/views.ts
     entrypoints:
       - packages/host/src/client/contracts.ts
       - packages/host/src/client/connection.ts
       - packages/host/src/client/index.ts
       - packages/host/src/client/options.ts
+      - packages/host/src/client/typed-text.ts
       - packages/host/src/client/composition/client.factory.ts
     allow:
       boundaries:
@@ -2518,6 +2520,7 @@ boundaries:
         - "@get-modular/assembly"
         - "@get-modular/conformance"
         - "esbuild"
+        - "jsdom"
       builtins:
         - node:assert/strict
         - node:test

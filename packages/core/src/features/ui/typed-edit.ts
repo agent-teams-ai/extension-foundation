@@ -5,12 +5,13 @@ export type { EditReceipt, ResetIntent }
 export type EditIntent =
   | { readonly kind: "ack"; readonly receipt: EditReceipt }
   | { readonly kind: "reset"; readonly reset: ResetIntent }
+export interface EditRender { readonly value: string; readonly transition: "ack" | "reset" | "unchanged" }
 export interface EditControls { readonly reset: () => ResetIntent }
 
 /** Page-local authority shared by renderers. */
 export interface TypedEdit extends EditControls {
   readonly change: (value: string) => EditReceipt
-  readonly render: (value: string, intent?: EditIntent) => string
+  readonly render: (value: string, intent?: EditIntent) => EditRender
   readonly close: () => void
 }
 
@@ -43,9 +44,10 @@ export function createTypedEdit(initial: string): TypedEdit {
         if (entry !== undefined && entry.kind === intent.kind && entry.order === sequence && entry.order > applied) {
           applied = entry.order
           current = value
+          return { value: current, transition: intent.kind }
         }
       } else if (sequence === applied) current = value
-      return current
+      return { value: current, transition: "unchanged" }
     },
     close() { closed = true },
   }

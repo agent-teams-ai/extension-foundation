@@ -32,7 +32,7 @@ const drawn = (host: ViewHost, kind: string): Drawn => function Component({ chil
         props.onReady({ reset: authority.reset })
       }
       const { mode: _mode, intent, onReady: _onReady, onChange, ...rest } = props
-      component.show({ ...rest, value: authority.render(props.value, intent),
+      component.show({ ...rest, value: authority.render(props.value, intent).value,
         onChange: (value: string) => onChange(value, authority.change(value)) })
     } else {
       edit.current?.close()
