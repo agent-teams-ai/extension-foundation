@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { _electron, type ElectronApplication, type Page } from "playwright";
+import { sameLocalFileUrl } from "../desktop/file-url.ts";
 
 const live = new Set<ElectronApplication>();
 export const desktopsClosed = (): boolean => live.size === 0;
@@ -66,8 +67,9 @@ export async function openDesktop(application: string, data: string, profile: "l
     }));
     assert.equal(isolation.noSandbox, false);
     assert.equal(isolation.windows.length, 1);
-    assert.equal(isolation.windows[0]?.url, pathToFileURL(join(application, "desktop/out/index.html")).href);
-    assert.equal(isolation.windows[0]?.url, window.url());
+    const rendererUrl = isolation.windows[0]?.url;
+    assert.ok(rendererUrl !== undefined && sameLocalFileUrl(rendererUrl, pathToFileURL(join(application, "desktop/out/index.html")).href));
+    assert.ok(sameLocalFileUrl(window.url(), rendererUrl));
     assert.ok((isolation.windows[0]?.renderer ?? 0) > 0);
     // The actual preload checks process.sandboxed/contextIsolated before exposing
     // notes. Its bridge requires those startup guards to pass; the main world
