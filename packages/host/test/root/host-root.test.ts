@@ -145,7 +145,11 @@ test("native smoke builds the actual Host root under failure, defect and interru
     networkSendInputDeclaration, scheduleInputDeclaration,
   ].map(({ implementationId }) => implementationId))
   const modules = declarations.filter(({ implementationId }) => !inputIds.has(implementationId))
-  assert.equal(steps.length, 1 + 3 * modules.length)
+  assert.equal(inputIds.size, 11)
+  assert.equal(modules.length, 20)
+  assert.equal(steps.length, 61)
+  assert.deepEqual(steps.filter(({ inject }) => inject === "none"), [{ inject: "none" }])
+  assert.ok(steps.every(({ problem }) => problem === undefined))
   context.diagnostic(JSON.stringify({ profile: "native-host-smoke", borrowedInputs: inputIds.size, entries: modules.length, steps: steps.length }))
   for (const { implementationId } of modules) {
     assert.deepEqual(steps.filter(({ at }) => at === implementationId).map(({ inject }) => inject),
@@ -157,6 +161,13 @@ test("native smoke rejects Host preparation from another API", async () => {
   const failure = await Effect.runPromise(Effect.flip(smoke({ compose: (_api: EffectAssembly<HostPorts>) => prepareHost(), inputs })))
   assert.equal(failure.code, "conformance.smoke.failed")
   assert.match(failure.message, /preparation its api did not produce/u)
+})
+
+test("native smoke rejects a Host target outside its prepared root", async () => {
+  const target = "extension-foundation/host/unknown-implementation"
+  const failure = await Effect.runPromise(Effect.flip(smoke({ compose: prepareHost, inputs, at: [target] })))
+  assert.equal(failure.code, "conformance.argument.invalid")
+  assert.ok(failure.message.includes(target))
 })
 
 // A module is released before every module it uses: the slots give this order.
