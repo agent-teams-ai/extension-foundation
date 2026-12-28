@@ -57,12 +57,14 @@ test("every Host module passes native isolation and closes before its borrowed p
     const pluginHistory = createMemoryHistory()
     const installationOwner = yield* isolate(installationsModule, { dependencies: { storage } })
     const installations = keep(installationOwner)
-    const custody = installationOwner.capabilities["extension-foundation/host/installation-custody"]
-    const session = installationOwner.capabilities["extension-foundation/host/installation-session"]
-    const archive = installationOwner.capabilities["extension-foundation/host/archive"]
+    const {
+      "extension-foundation/host/installation-custody": custody,
+      "extension-foundation/host/installation-session": session,
+      "extension-foundation/host/archive": archive,
+    } = installationOwner.capabilities
     const stateOwner = yield* isolate(pluginStatesModule, { dependencies: { storage, custody } })
     const pluginStates = keep(stateOwner)
-    const stateSets = stateOwner.capabilities["extension-foundation/host/state-sets"]
+    const { "extension-foundation/host/state-sets": stateSets } = stateOwner.capabilities
     const grants = keep(yield* isolate(grantsModule, { dependencies: { storage } }))
     const rootLifetime = keep(yield* isolate(rootLifetimeModule, { dependencies: { grants, session } }))
     const history = keep(yield* isolate(historyModule, {
@@ -130,16 +132,15 @@ test("every Host module passes native isolation and closes before its borrowed p
 /** Real providers are borrowed by the isolated Running module and close after it. */
 const nativeRunning = (seen: World) => Effect.gen(function* () {
   const owner = yield* isolate(installationsModule, { dependencies: { storage: seen.storage } })
-  const states = yield* isolate(pluginStatesModule, { dependencies: {
-    storage: seen.storage, custody: owner.capabilities["extension-foundation/host/installation-custody"],
-  } })
+  const { "extension-foundation/host/installation-custody": custody } = owner.capabilities
+  const states = yield* isolate(pluginStatesModule, { dependencies: { storage: seen.storage, custody } })
   const grants = yield* isolate(grantsModule, { dependencies: { storage: seen.storage } })
-  const lifetimes = yield* isolate(rootLifetimeModule, { dependencies: {
-    grants: grants.instance, session: owner.capabilities["extension-foundation/host/installation-session"],
-  } })
+  const { "extension-foundation/host/installation-session": session } = owner.capabilities
+  const lifetimes = yield* isolate(rootLifetimeModule, { dependencies: { grants: grants.instance, session } })
+  const { "extension-foundation/host/state-sets": stateSets } = states.capabilities
   const isolated = yield* isolate(runningModule, {
     dependencies: { "instance-factory": factoryOf(seen), ...neighbourPorts(seen), installations: owner.instance,
-      "state-sets": states.capabilities["extension-foundation/host/state-sets"], "root-lifetime": lifetimes.instance },
+      "state-sets": stateSets, "root-lifetime": lifetimes.instance },
     live: () => seen.acquired - seen.released,
   })
   return { isolated, installations: owner.instance, lifetimes: lifetimes.instance }
