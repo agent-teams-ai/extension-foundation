@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { isAbsolute, join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { _electron, type ElectronApplication, type Page } from "playwright";
+import { _electron, errors, type ElectronApplication, type Page } from "playwright";
 import { sameLocalFileUrl } from "../desktop/file-url.ts";
+import { desktopDocument, rendererUrlState } from "./desktop-document.ts";
 
 const live = new Set<ElectronApplication>();
 export const desktopsClosed = (): boolean => live.size === 0;
@@ -31,8 +31,9 @@ export async function openDesktop(application: string, data: string, profile: "l
   const environment = Object.fromEntries(Object.entries(process.env)
     .filter((entry): entry is [string, string] => entry[1] !== undefined &&
       !["EF_NOTES_NODE_PATH", "EF_NOTES_DATA_PATH"].includes(entry[0].toUpperCase())));
+  const document = await desktopDocument(application);
   const app = await _electron.launch({ executablePath, chromiumSandbox: true,
-    args: [join(application, "desktop/out/main.js")], cwd: application,
+    args: [join(document.root, "desktop/out/main.js")], cwd: document.root,
     env: { ...environment, EF_NOTES_NODE_PATH: process.execPath, EF_NOTES_DATA_PATH: data, EF_NOTES_PROFILE: profile }, timeout: 30_000 });
   live.add(app);
   const child = app.process();
@@ -53,6 +54,13 @@ export async function openDesktop(application: string, data: string, profile: "l
   };
   try {
     const window = await app.firstWindow();
+    try {
+      await window.waitForURL(url => rendererUrlState(url.href, document.url) === "expected", { timeout: 30_000 });
+    } catch (error) {
+      if (!(error instanceof errors.TimeoutError)) { throw error; }
+      throw new Error(rendererUrlState(window.url(), document.url) === "pending"
+        ? "notes-renderer-url-not-settled" : "notes-renderer-url-unexpected");
+    }
     const runtime = await app.evaluate(() => ({ electron: process.versions.electron,
       platform: process.platform, arch: process.arch }));
     assert.deepEqual(runtime, { electron: "45.5.0", platform: process.platform, arch: process.arch });
@@ -68,7 +76,7 @@ export async function openDesktop(application: string, data: string, profile: "l
     assert.equal(isolation.noSandbox, false);
     assert.equal(isolation.windows.length, 1);
     const rendererUrl = isolation.windows[0]?.url;
-    assert.ok(rendererUrl !== undefined && sameLocalFileUrl(rendererUrl, pathToFileURL(join(application, "desktop/out/index.html")).href));
+    assert.ok(rendererUrl !== undefined && sameLocalFileUrl(rendererUrl, document.url));
     assert.ok(sameLocalFileUrl(window.url(), rendererUrl));
     assert.ok((isolation.windows[0]?.renderer ?? 0) > 0);
     // The actual preload checks process.sandboxed/contextIsolated before exposing
