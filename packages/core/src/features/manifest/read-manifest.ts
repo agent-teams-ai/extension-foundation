@@ -218,18 +218,26 @@ function steps(manifest: Manifest): Problem[] {
 }
 
 /** Standard kinds are unqualified; special component names are explicitly owner-qualified. */
+function componentProblems(names: readonly string[], at: string): Problem[] {
+  const problems: Problem[] = []
+  let previous: string | undefined
+  let index = 0
+  for (const name of names) {
+    const path = `${at}/${index++}`
+    const parts = name.split("/")
+    if ((parts.length !== 2 && parts.length !== 3) || !parts.every(isSegment)) {
+      problems.push(problem("bad-shape", path, "a special component has an owner-qualified name", rebuild))
+    } else if (previous !== undefined && previous >= name) {
+      problems.push(problem("bad-shape", path, "special components must be sorted", rebuild))
+    }
+    previous = name
+  }
+  return problems
+}
+
 function viewComponents(manifest: Manifest): Problem[] {
   return manifest.contributes.flatMap((entry, i) => (entry.views ?? []).flatMap((view, j) =>
-    (view.components ?? []).flatMap((name, k) => {
-      const parts = name.split("/")
-      if ((parts.length !== 2 && parts.length !== 3) || !parts.every(isSegment)) return [
-        problem("bad-shape", `/contributes/${i}/views/${j}/components/${k}`, "a special component has an owner-qualified name", rebuild),
-      ]
-      const previous = view.components?.[k - 1]
-      return previous === undefined || previous < name ? [] : [
-        problem("bad-shape", `/contributes/${i}/views/${j}/components/${k}`, "special components must be sorted", rebuild),
-      ]
-    })))
+    componentProblems(view.components ?? [], `/contributes/${i}/views/${j}/components`)))
 }
 
 /** Public defaults enter generated readable contracts, so they must fit the declared value. */
