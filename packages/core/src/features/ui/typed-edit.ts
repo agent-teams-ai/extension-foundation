@@ -1,6 +1,6 @@
 /** Tokens belong to exactly one field mount and are never sent over a transport. */
-const receiptBrand: unique symbol = Symbol("edit receipt")
-const resetBrand: unique symbol = Symbol("reset intent")
+declare const receiptBrand: unique symbol
+declare const resetBrand: unique symbol
 export interface EditReceipt { readonly [receiptBrand]: true }
 export interface ResetIntent { readonly [resetBrand]: true }
 export type EditIntent =
@@ -25,14 +25,14 @@ export function createTypedEdit(initial: string): TypedEdit {
   return {
     change(value) {
       live()
-      const receipt: EditReceipt = Object.freeze({ [receiptBrand]: true })
+      const receipt = Object.freeze({}) as EditReceipt
       issued.set(receipt, { order: ++sequence, kind: "ack" })
       current = value
       return receipt
     },
     reset() {
       live()
-      const reset: ResetIntent = Object.freeze({ [resetBrand]: true })
+      const reset = Object.freeze({}) as ResetIntent
       issued.set(reset, { order: ++sequence, kind: "reset" })
       return reset
     },
