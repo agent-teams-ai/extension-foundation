@@ -70,9 +70,12 @@ const all = async (app: App, ...requests: readonly Request[]): Promise<void> => 
 
 async function running(data: string, env: Readonly<Record<string, string>>, body: (app: App) => Promise<void>) {
   const app = conversation(data, env);
-  await body(app);
-  await app.send(request("close"));
-  await app.end();
+  try {
+    await body(app);
+    await app.send(request("close"));
+  } finally {
+    await app.end();
+  }
 }
 const inApp = (body: (app: App) => Promise<void>, env: Readonly<Record<string, string>> = {}) =>
   withData(data => running(data, env, body));
@@ -201,9 +204,13 @@ test("5: a harmless capability that becomes important asks every user of it", ()
   }));
 
 test("5: a new rule of the application refuses what was granted", () =>
-  changed([install("acme/projects"), acme, task("before")], "rule", async app => {
-    refused(await app.send(task("after")), "denied", "never");
-    assert.deepEqual(await titles(app), ["before"]);
+  changed([install("acme/projects"), acme, task("abcd")], "rule", async app => {
+    const before = await ask<readonly { id: string; project: string; title: string; text: string }[]>(
+      app, request("note.list"));
+    assert.deepEqual(before.map(({ project, title, text }) => ({ project, title, text })),
+      [{ project: "p1", title: "abcd", text: "" }]);
+    refused(await app.send(task("abcd")), "denied", "never");
+    assert.deepEqual(await ask(app, request("note.list")), before);
   }));
 
 test("5: a capability split into a group asks for both parts, and one of them is not enough", () =>
@@ -496,15 +503,33 @@ test("13: a plugin of a removed name finds no grant, question or secret of the o
   const server = await serve();
   await inApp(async app => {
     await all(app, ...sender(server));
-    await all(app, install("acme/projects"));
-    refused(await app.send(task("a")), "denied");
-    const revisionOf = async (plugin: string) =>
-      (await ask<{ plugin: string; revision: number }[]>(app, request("state")))
-        .find(view => view.plugin === plugin)?.revision;
-    await all(app, request("remove", { plugin: "dave/sender", revision: await revisionOf("dave/sender") }),
-      request("remove", { plugin: "acme/projects", revision: await revisionOf("acme/projects") }),
+    await all(app, install("acme/projects"), acme, task("kept"));
+    const before = await ask<Permissions>(app, request("permissions", { plugin: "acme/projects" }));
+    assert.equal(before.grants.length, 1);
+    await all(app, request("revoke", { plugin: "acme/projects", grants: before.grants.map(grant => grant.id) }));
+    refused(await app.send(task("a")), "denied", "after-grant");
+    const [oldQuestion] = (await questions(app)).items;
+    assert.ok(oldQuestion);
+    const revisionOf = async (plugin: string): Promise<number> => {
+      const current = (await ask<{ plugin: string; revision: number }[]>(app, request("state")))
+        .find(view => view.plugin === plugin);
+      assert.ok(current, plugin);
+      return current.revision;
+    };
+    await all(app, request("remove", { plugin: "dave/sender", revision: await revisionOf("dave/sender"), data: "keep" }),
+      request("remove", { plugin: "acme/projects", revision: await revisionOf("acme/projects"), data: "keep" }),
       install("dave/sender", "2.0.0"), install("acme/projects"));
     assert.deepEqual((await questions(app)).items, []);
+    refused(await app.send(task("a")), "denied", "after-grant");
+    const [freshQuestion] = (await questions(app)).items;
+    assert.ok(freshQuestion);
+    assert.equal(freshQuestion.id, oldQuestion.id);
+    assert.notEqual(freshQuestion.revision, oldQuestion.revision);
+    refused(await app.send(answer(oldQuestion, "always")), "gone");
+    assert.deepEqual((await questions(app)).items, [freshQuestion]);
+    assert.deepEqual(await titles(app), ["kept"]);
+    await all(app, answer(freshQuestion, "always"), task("a"));
+    assert.deepEqual([...await titles(app)].sort(), ["a", "kept"]);
     assert.deepEqual((await ask<Permissions>(app, request("permissions", { plugin: "dave/sender" }))).grants, []);
     await all(app, allow("dave/sender", yes("dave/sender/deliver", "host/http.request")),
       request("saveSettings", { plugin: "dave/sender", values: { url: server.origin } }));

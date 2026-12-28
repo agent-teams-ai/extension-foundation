@@ -2,7 +2,7 @@ import { schedule } from "../../src/features/running/index.ts"
 import { nodeTransport, systemResolve } from "../../src/features/network/adapters/node-request.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
-import { effectFor, implement } from "@get-modular/effect"
+import { effectFor, implement, type EffectAssembly } from "@get-modular/effect"
 import { smoke } from "@get-modular/effect/testing"
 import { Cause, Effect, Exit, Layer, Scope } from "effect"
 import { instanceFactoryModule } from "../../src/composition/instance-factory.module.ts"
@@ -122,7 +122,22 @@ test("the Host modules are wired as the bindings say", async () => {
 })
 
 test("native smoke builds the actual Host root under failure, defect and interruption", async (context) => {
-  const steps = await Effect.runPromise(smoke({ compose: prepareHost, inputs }))
+  const preparations = new Set<unknown>()
+  const steps = await Effect.runPromise(smoke({
+    compose: async (api: EffectAssembly<HostPorts>) => {
+      const result = await prepareHost({
+        prepare: async (input) => {
+          const prepared = await api.prepare(input)
+          preparations.add(prepared)
+          return prepared
+        },
+      })
+      assert.ok(preparations.has(result))
+      return result
+    },
+    inputs,
+  }))
+  assert.equal(preparations.size, 1)
   const inputIds = new Set<string>([
     storageInputDeclaration, filesInputDeclaration, capabilitiesInputDeclaration,
     eventsInputDeclaration, sourcesInputDeclaration, networkAllowInputDeclaration,
@@ -136,6 +151,12 @@ test("native smoke builds the actual Host root under failure, defect and interru
     assert.deepEqual(steps.filter(({ at }) => at === implementationId).map(({ inject }) => inject),
       ["fail", "die", "interrupt"])
   }
+})
+
+test("native smoke rejects Host preparation from another API", async () => {
+  const failure = await Effect.runPromise(Effect.flip(smoke({ compose: (_api: EffectAssembly<HostPorts>) => prepareHost(), inputs })))
+  assert.equal(failure.code, "conformance.smoke.failed")
+  assert.match(failure.message, /preparation its api did not produce/u)
 })
 
 // A module is released before every module it uses: the slots give this order.
