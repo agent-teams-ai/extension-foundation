@@ -174,9 +174,9 @@ export async function buildPlugins(work: string,
     if (!reading.ok) throw new Error("packed manifest was refused");
     if (fixture.addedOrdinaryState) {
       const prior = built.find(item => item.id === fixture.id && item.manifest.version === "1.0.0");
-      if (prior === undefined) throw new Error("rollback-fixture-prior-required");
+      if (prior === undefined) { throw new Error("rollback-fixture-prior-required"); }
       const priorReading = readManifest(new TextEncoder().encode(await execute("tar", ["-xzOf", basename(prior.archive), "package/plugin.json"], dirname(prior.archive))));
-      if (!priorReading.ok || dataPlan(priorReading.manifest, reading.manifest).set !== "copy") throw new Error("rollback-fixture-copy-required");
+      if (!priorReading.ok || dataPlan(priorReading.manifest, reading.manifest).set !== "copy") { throw new Error("rollback-fixture-copy-required"); }
     }
     const verified = packageDigest(reading.manifest, text => createHash("sha256").update(text).digest("hex"));
     if (digest !== verified) throw new Error("packed digest differs from its verified manifest");
