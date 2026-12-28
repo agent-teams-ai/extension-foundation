@@ -1,6 +1,6 @@
 // Builds the fixture plugins as an author does: each in a folder of its own, with the installed command.
-import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { cp, mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
+import { basename, dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
@@ -110,7 +110,11 @@ interface Answer {
 /** A copy of the sources of one plugin, installed with nothing but archives and the registry. */
 async function prepare(folder: string, { id, title, view, version: own = "1.0.0", addedOrdinaryState }: Fixture,
   archives: Readonly<Record<string, string>>): Promise<void> {
-  await cp(join(repository, "fixtures/plugins", id.replace("/", "-")), folder, { recursive: true });
+  // A workspace author package may already be installed. Copy only its sources;
+  // every dependency below must come from the real archive/registry installation.
+  await cp(join(repository, "fixtures/plugins", id.replace("/", "-")), folder, {
+    recursive: true, filter: source => basename(source) !== "node_modules",
+  });
   if (addedOrdinaryState) {
     if (id !== "dave/sender" || own !== "3.0.0") throw new Error("unexpected-rollback-fixture");
     const source = await readFile(join(folder, "plugin.ts"), "utf8");
@@ -130,6 +134,11 @@ async function prepare(folder: string, { id, title, view, version: own = "1.0.0"
   await writeFile(join(folder, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["*.ts", "*.tsx"] }));
   await workspaceFile(folder, archives);
   await pnpm(installFlags, folder);
+  const inside = (await realpath(repository)) + sep;
+  for (const name of Object.keys(archives)) {
+    const installed = await realpath(join(folder, "node_modules", name));
+    if (installed.startsWith(inside)) throw new Error(name + " resolves inside the repository: " + installed);
+  }
 }
 
 /** `extension-kit pack` of the installed kit; `run` expects the exit code 0. */

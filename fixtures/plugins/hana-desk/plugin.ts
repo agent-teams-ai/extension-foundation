@@ -28,8 +28,8 @@ export default definePlugin({
     create.handle("create", { run: () => import("./create") }),
     read.handle("read", { run: () => import("./read") }),
     saveDraft.handle("save-draft", { run: () => import("./save-draft") }),
-    notifyNow.handle("notify-now", { run: () => import("./notify-now") }),
-    nested.handle("nested", { run: () => import("./nested") }),
+    notifyNow.handle("notify-handler", { run: () => import("./notify-now") }),
+    nested.handle("nested-handler", { run: () => import("./nested") }),
     schedule.add("notify", { every: "1m", uses: defineNeeds(notify), run: () => import("./notify") }),
   ],
 });
