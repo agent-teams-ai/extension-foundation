@@ -160,3 +160,38 @@ test("equal class and animation names of two plugins do not meet on one page", a
   assert.equal(two.animations.length, 1)
   assert.notEqual(one.animations[0], two.animations[0])
 })
+
+test("delayed field applies only the owner's current receipt or explicit reset", async (context) => {
+  const plugin = await author({
+    "view.tsx": `import { Field, Stack } from "@extension-foundation/core/ui/react"
+      import type { EditControls, EditIntent, EditReceipt } from "@extension-foundation/core/ui"
+      import { useRef, useState } from "react"
+      export default function View() {
+        const [snapshot, setSnapshot] = useState<{ value: string; intent?: EditIntent }>({ value: "" })
+        const receipts = useRef<EditReceipt[]>([])
+        const controls = useRef<EditControls>(null)
+        return <Stack><Field type="text" label="f" mode="delayed" value={snapshot.value} intent={snapshot.intent}
+          onReady={value => { controls.current = value }} onChange={(_value, receipt) => { receipts.current.push(receipt) }} />
+          <button id="old" onClick={() => setSnapshot({ value: "old", intent: { kind: "ack", receipt: receipts.current[0]! } })}>old</button>
+          <button id="latest" onClick={() => setSnapshot({ value: "corrected", intent: { kind: "ack", receipt: receipts.current[1]! } })}>latest</button>
+          <button id="reset" onClick={() => setSnapshot({ value: "reset", intent: { kind: "reset", reset: controls.current!.reset() } })}>reset</button>
+        </Stack>
+      }`,
+  })
+  context.after(plugin.remove)
+  const { files } = await plugin.build("view.tsx")
+  const page = await openPage(context, new Map([["web.js", text(files, ".web.js")], ["host.js", shadowHost]]))
+  if (page === undefined) return
+  await page.evaluate(start("web.js", "host.js"))
+  const input = page.locator("input")
+  await input.press("a")
+  await input.press("b")
+  await page.click("#old")
+  assert.equal(await input.inputValue(), "ab")
+  await page.click("#latest")
+  assert.equal(await input.inputValue(), "corrected")
+  await page.click("#reset")
+  assert.equal(await input.inputValue(), "reset")
+  await page.evaluate("window.unmount()")
+  assert.deepEqual(await page.evaluate("window.port.failures"), [])
+})
