@@ -15,7 +15,7 @@ test("only the same local renderer file is accepted across URL serializations", 
     "file:///C:/Users/RUNNER~1/app/desktop/out/index.html#",
     "file:///C:/Users/RUNNER~1/app/desktop/out%2Findex.html",
     "file:///C:/Users/RUNNER%ZZ1/app/desktop/out/index.html",
-  ]) assert.equal(sameLocalFileUrl(actual, expected, true), false, actual);
+  ]) { assert.equal(sameLocalFileUrl(actual, expected, true), false, actual); }
   assert.equal(sameLocalFileUrl("file:///tmp/a%252Fb", "file:///tmp/a%2Fb", false), false);
   assert.equal(sameLocalFileUrl("file:///tmp/notes%20app/index.html", "file:///tmp/notes%20app/index.html", false), true);
 });

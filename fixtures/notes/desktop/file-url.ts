@@ -6,7 +6,7 @@ export function sameLocalFileUrl(actual: string, expected: string, windows = pro
     try {
       const url = new URL(value);
       // Even empty query/fragment delimiters change the document identity.
-      if (url.protocol !== "file:" || url.hostname !== "" || url.href.includes("?") || url.href.includes("#")) return undefined;
+      if (url.protocol !== "file:" || url.hostname !== "" || url.href.includes("?") || url.href.includes("#")) { return undefined; }
       const result = fileURLToPath(url, { windows });
       return result.includes("\0") ? undefined : result;
     } catch {
