@@ -54,8 +54,14 @@ export async function notifyDesk(page: Page): Promise<void> {
   await decision.getByRole("button", { name: "Always allow host/notify", exact: true }).click();
   await decision.waitFor({ state: "hidden" });
   const notifications = page.getByRole("region", { name: "Notifications", exact: true });
+  await page.getByText("The command result was not confirmed. Check the current state and decisions before submitting another command.", { exact: true }).waitFor();
   assert.equal(await notifications.getByText("Desk is ready", { exact: true }).count(), 0);
-  await submit();
-  await notifications.getByRole("button", { name: "Open Desk is ready", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Notify from Desk", exact: true });
+  assert.equal(await form.getByLabel("projectId", { exact: true }).inputValue(), "p1");
+  await form.getByRole("button", { name: "Run Notify from Desk", exact: true }).click();
+  const open = notifications.getByRole("button", { name: "Open Desk is ready", exact: true });
+  await open.waitFor();
+  assert.equal(await open.count(), 1);
+  await open.click();
   await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Desk pages");
 }
