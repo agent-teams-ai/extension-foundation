@@ -1,8 +1,7 @@
 /** Tokens belong to exactly one field mount and are never sent over a transport. */
-declare class ReceiptBrand { private readonly editReceipt: void }
-declare class ResetBrand { private readonly resetIntent: void }
-export type EditReceipt = ReceiptBrand
-export type ResetIntent = ResetBrand
+declare class EditReceipt { private readonly editReceipt: void }
+declare class ResetIntent { private readonly resetIntent: void }
+export type { EditReceipt, ResetIntent }
 export type EditIntent =
   | { readonly kind: "ack"; readonly receipt: EditReceipt }
   | { readonly kind: "reset"; readonly reset: ResetIntent }
