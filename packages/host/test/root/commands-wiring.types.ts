@@ -30,6 +30,11 @@ interface PreviousDependencies {
 type Assert<T extends true> = T
 type Assignable<From, To> = [From] extends [To] ? true : false
 type SharedSlots = keyof PreviousDependencies & keyof Dependencies
+// A widened slot would make assignability succeed in both directions.
+type IsAny<Value> = 0 extends 1 & Value ? true : false
+type SlotTypeIntegrity = {
+  [Slot in SharedSlots]: [IsAny<PreviousDependencies[Slot]>, IsAny<Dependencies[Slot]>] extends [false, false] ? true : false
+}
 type SlotCompatibility = {
   [Slot in SharedSlots]:
     Assignable<PreviousDependencies[Slot], Dependencies[Slot]> extends true
@@ -43,6 +48,7 @@ export type WiringCompatibility = [
   Assert<Assignable<PreviousDependencies, Dependencies>>,
   Assert<Assignable<Dependencies, PreviousDependencies>>,
   Assert<SlotCompatibility[SharedSlots]>,
+  Assert<SlotTypeIntegrity[SharedSlots]>,
 ]
 
 declare const dependencies: Dependencies
