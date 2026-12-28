@@ -58,8 +58,9 @@ export async function openDesktop(application: string, data: string, profile: "l
       await window.waitForURL(url => rendererUrlState(url.href, document.url) === "expected", { timeout: 30_000 });
     } catch (error) {
       if (!(error instanceof errors.TimeoutError)) { throw error; }
-      throw new Error(rendererUrlState(window.url(), document.url) === "pending"
-        ? "notes-renderer-url-not-settled" : "notes-renderer-url-unexpected");
+      error.name = rendererUrlState(window.url(), document.url) === "pending"
+        ? "notes-renderer-url-not-settled" : "notes-renderer-url-unexpected";
+      throw error;
     }
     const runtime = await app.evaluate(() => ({ electron: process.versions.electron,
       platform: process.platform, arch: process.arch }));
