@@ -30,6 +30,9 @@ catalogs:
     '@get-modular/effect':
       specifier: 0.4.0
       version: 0.4.0
+    '@get-modular/observation':
+      specifier: 0.3.0
+      version: 0.3.0
     '@get-modular/resources':
       specifier: 0.3.0
       version: 0.3.0
@@ -459,6 +462,12 @@ importers:
       '@get-modular/effect':
         specifier: 'catalog:'
         version: 0.4.0(@get-modular/assembly@0.9.0)(@get-modular/conformance@0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0))(@get-modular/core@0.9.0)(effect@4.2.2)
+      '@get-modular/observation':
+        specifier: 'catalog:'
+        version: 0.3.0(@get-modular/resources@0.3.0)
+      '@get-modular/resources':
+        specifier: 'catalog:'
+        version: 0.3.0
       effect:
         specifier: 'catalog:'
         version: 4.2.2
@@ -478,6 +487,15 @@ importers:
       '@get-modular/conformance':
         specifier: 'catalog:'
         version: 0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)
+      '@types/jsdom':
+        specifier: 'catalog:'
+        version: 30.0.0
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
       '@types/semver':
         specifier: 'catalog:'
         version: 7.7.1
@@ -1183,6 +1201,12 @@ packages:
     peerDependenciesMeta:
       '@get-modular/conformance':
         optional: true
+
+  '@get-modular/observation@0.3.0':
+    resolution: {integrity: sha512-FWrIiQMUx7bs68dqCubZ53M4V2q/PBRsm/aFwVR/+i6S/2ldKCutSeQ8MZd+eRFWnhaBUsIVoHLzJu6IHyQHEw==}
+    engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
+    peerDependencies:
+      '@get-modular/resources': ^0.3.0
 
   '@get-modular/resources@0.3.0':
     resolution: {integrity: sha512-+iYMhlWc+BdghulCrjQDyEZKwLam2lCM9/fMOiiLq6zVNlI7AYKUx/Rw0c14Xqx8oeTkbEp7dccdp0RJniD1vA==}
@@ -3965,6 +3989,10 @@ snapshots:
       effect: 4.2.2
     optionalDependencies:
       '@get-modular/conformance': 0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)
+
+  '@get-modular/observation@0.3.0(@get-modular/resources@0.3.0)':
+    dependencies:
+      '@get-modular/resources': 0.3.0
 
   '@get-modular/resources@0.3.0': {}
 
