@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process";
-import { isAbsolute, join } from "node:path";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, Menu } from "electron";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import { relayChildFrame } from "./child-frame.js";
+import { desktopLaunchInputs } from "./launch-input.js";
 
 const session = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const closed = { additionalProperties: false };
@@ -20,9 +21,7 @@ const windows = new Set<BrowserWindow>();
 const sequences = new WeakMap<BrowserWindow, number>();
 const directory = fileURLToPath(new URL(".", import.meta.url));
 const expected = pathToFileURL(join(directory, "index.html")).href;
-const node = process.env["EF_NOTES_NODE_PATH"];
-const data = process.argv[2];
-if (node === undefined || !isAbsolute(node) || data === undefined || !isAbsolute(data)) throw new Error("notes-launch-input-required");
+const { node, data } = desktopLaunchInputs(process.env);
 if (process.env["ELECTRON_RUN_AS_NODE"] !== undefined) throw new Error("electron-window-required");
 app.enableSandbox();
 app.disableHardwareAcceleration();
