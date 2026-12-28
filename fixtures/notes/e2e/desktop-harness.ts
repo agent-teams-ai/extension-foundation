@@ -92,7 +92,14 @@ export async function openDesktop(application: string, data: string, profile: "l
       },
       reconnect: async () => {
         const offline = window.getByText("Waiting for fresh authorization", { exact: true }).waitFor();
-        await window.keyboard.press(modifier + "+Shift+R");
+        await app.evaluate(({ BrowserWindow, Menu }) => {
+          const items = Menu.getApplicationMenu()?.items.flatMap(item => item.submenu?.items ?? [])
+            .filter(item => item.label === "Reconnect Notes service") ?? [];
+          const focused = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+          const item = items[0];
+          if (items.length !== 1 || item === undefined || focused === undefined) throw new Error("reconnect-menu-required");
+          item.click({} as Parameters<typeof item.click>[0], focused, focused.webContents);
+        });
         await offline;
         await window.getByRole("status").filter({ hasText: "Connection: open" }).waitFor();
       },
