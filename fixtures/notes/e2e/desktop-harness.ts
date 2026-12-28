@@ -28,10 +28,11 @@ export async function openDesktop(application: string, data: string, profile: "l
     assert.equal(process.env[name], undefined, `desktop journey requires ordinary application policy: ${name}`);
   }
   const environment = Object.fromEntries(Object.entries(process.env)
-    .filter((entry): entry is [string, string] => entry[1] !== undefined));
+    .filter((entry): entry is [string, string] => entry[1] !== undefined &&
+      !["EF_NOTES_NODE_PATH", "EF_NOTES_DATA_PATH"].includes(entry[0].toUpperCase())));
   const app = await _electron.launch({ executablePath, chromiumSandbox: true,
-    args: [join(application, "desktop/out/main.js"), data], cwd: application,
-    env: { ...environment, EF_NOTES_NODE_PATH: process.execPath, EF_NOTES_PROFILE: profile }, timeout: 30_000 });
+    args: [join(application, "desktop/out/main.js")], cwd: application,
+    env: { ...environment, EF_NOTES_NODE_PATH: process.execPath, EF_NOTES_DATA_PATH: data, EF_NOTES_PROFILE: profile }, timeout: 30_000 });
   live.add(app);
   const child = app.process();
   const ended = once(child, "exit");
@@ -54,6 +55,8 @@ export async function openDesktop(application: string, data: string, profile: "l
     const runtime = await app.evaluate(() => ({ electron: process.versions.electron,
       platform: process.platform, arch: process.arch }));
     assert.deepEqual(runtime, { electron: "45.5.0", platform: process.platform, arch: process.arch });
+    const inputs = await app.evaluate(() => ({ node: process.env["EF_NOTES_NODE_PATH"], data: process.env["EF_NOTES_DATA_PATH"] }));
+    assert.deepEqual(inputs, { node: process.execPath, data });
     const isolation = await app.evaluate(({ BrowserWindow, app: electron }) => ({
       noSandbox: electron.commandLine.hasSwitch("no-sandbox"),
       windows: BrowserWindow.getAllWindows().map(one => ({
