@@ -182,7 +182,19 @@ test("native smoke prepares the actual plugin-instance root through its supplied
     inputs,
   }))
   assert.equal(preparations.size, 1)
-  assert.deepEqual(steps.map(({ inject }) => inject), ["none", "fail", "die", "interrupt"])
+  const target = pluginInstanceDeclaration.implementationId
+  assert.deepEqual(steps, [
+    { inject: "none" },
+    { inject: "fail", at: target },
+    { inject: "die", at: target },
+    { inject: "interrupt", at: target },
+  ])
+  const foreign = await Effect.runPromise(Effect.flip(smoke({
+    compose: (_api: EffectAssembly<PluginInstancePorts>) => preparePluginInstance(),
+    inputs,
+  })))
+  assert.equal(foreign.code, "conformance.smoke.failed")
+  assert.match(foreign.message, /preparation its api did not produce/u)
   assert.equal(loads, 0)
   assert.equal(disposals, 0)
 })
