@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { access, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { openHost } from "@extension-foundation/host";
+import { createMemorySecrets } from "@extension-foundation/host/testing";
+import { assemblyFor } from "@get-modular/assembly";
+
+import { applicationCapabilities, applicationRights } from "./app.ts";
+import { projectsRenameCapabilities } from "./connector.ts";
+import { pluginFiles } from "./db/plugin-files.ts";
+import { pluginHistory } from "./db/history.ts";
+import { notesIn } from "./db/notes.ts";
+import { openDatabase } from "./db/orm.ts";
+import { pluginStorage } from "./db/plugin-storage.ts";
+import { composeProjectsBorrowed } from "./projects-history/composition/projects-borrowed.root.ts";
+import { ProjectSession, ProjectStore, type ProjectsCapabilities } from "./projects-history/features/projects/composition/projects.contracts.ts";
+import type { RenameInput } from "./projects-history/features/projects/contracts/projects.ts";
+import { nodeProjectStoreFiles } from "./projects-history/features/store-file/adapters/outbound/node-project-store-files.ts";
+import { openFileProjectStore } from "./projects-history/features/store-file/adapters/outbound/open-file-project-store.ts";
+
+const actor = { kind: "person", id: "local" } as const;
+const query = { projectId: "p1" };
+const renamePlugin = "qualification/projects-rename";
+const historyPlugin = "bob/history";
+const tabs = "acme/projects/tabs";
+
+test("installed EF grants route rename to canonical Projects while the History tab is disabled", { timeout: 30_000 }, async t => {
+  const archives = process.env.PROJECTS_RENAME_ARCHIVES;
+  const pluginArchive = process.env.PROJECTS_RENAME_PLUGIN;
+  assert.ok(archives && pluginArchive, "Projects and History archive paths are required");
+  const data = await mkdtemp(join(tmpdir(), "ef-projects-rename-TEST-"));
+  t.after(() => rm(data, { force: true, recursive: true }));
+  let replacements = 0;
+  const owner = await openFileProjectStore({ ...query, name: "First", revision: 1, history: [] }, t.signal, {
+    ...nodeProjectStoreFiles,
+    createDirectory: () => mkdtemp(join(data, "projects-")),
+    async replace(from, to) {
+      await nodeProjectStoreFiles.replace(from, to);
+      replacements += 1;
+    },
+  });
+  try {
+    const orm = await openDatabase(data);
+    try {
+      const prepared = await composeProjectsBorrowed(assemblyFor<ProjectsCapabilities>());
+      assert.equal(prepared.status, "prepared");
+      const session = Object.freeze({ readableProjectIds: Object.freeze(["p1"]), writableProjectIds: Object.freeze(["p1"]) });
+      const run = await prepared.prepared.run({ inputs: {
+        store: { [ProjectStore.id]: owner.port }, session: { [ProjectSession.id]: session },
+      }, signal: t.signal });
+      assert.equal(run.status, "succeeded");
+      assert.deepEqual(run.created.map(({ implementationId }) => implementationId), ["example/projects/rename/default"]);
+      const { renameProject, readHistory } = run.roots.projects;
+      let calls = 0;
+      const capabilities = projectsRenameCapabilities(applicationCapabilities(notesIn(orm)), (input, options) => {
+        calls += 1;
+        return renameProject(input, options);
+      }, actor.id);
+      const host = await openHost({
+        storage: pluginStorage(orm), files: pluginFiles(data), history: pluginHistory(orm),
+        capabilities, rights: applicationRights(actor.id), secrets: createMemorySecrets(),
+      });
+      try {
+        const area = await host.area("notes");
+        for (const file of [join(archives, "acme-projects-1.0.0.plugin.tgz"), join(archives, "bob-history-1.0.0.plugin.tgz"), pluginArchive]) {
+          await area.install(await area.preview("file:" + file), actor);
+        }
+        const tabOf = () => area.items(tabs).map(({ id }) => id);
+        const historyView = async () => {
+          const plugin = (await area.list()).find(({ plugin }) => plugin === historyPlugin);
+          assert.ok(plugin);
+          return plugin;
+        };
+        const invoke = (input: RenameInput) => area.call(`${renamePlugin}/rename`, input, actor);
+        const initial = { ...query, name: " Second ", expectedRevision: 1 };
+        assert.deepEqual(tabOf(), ["acme/projects/overview", "bob/history/tab"]);
+        await assert.rejects(invoke(initial), { code: "denied", retry: "after-grant" });
+        assert.equal(calls, 0);
+        assert.equal(replacements, 1, "the ungranted command must not rewrite the seed");
+        assert.deepEqual(await readHistory(query, t), { kind: "found", ...query, revision: 1, entries: [] });
+        await area.allow(renamePlugin, [{ contribution: `${renamePlugin}/main`, target: "test/projects.rename",
+          object: "every", lasts: "always" }], actor);
+
+        await area.disable(historyPlugin, (await historyView()).revision, actor);
+        assert.deepEqual(tabOf(), ["acme/projects/overview"]);
+        assert.deepEqual(await invoke(initial), { kind: "applied", revision: 2 });
+        const confirmed = [{ ...query, previousName: "First", name: "Second", revision: 2 }];
+        const history = { kind: "found", ...query, revision: 2, entries: confirmed };
+        assert.deepEqual(await readHistory(query, t), history);
+        assert.deepEqual(await owner.port.read(query, t), { ...query, name: "Second", revision: 2, history: confirmed });
+
+        const folder = (await readdir(data)).find(name => name.startsWith("projects-"));
+        assert.ok(folder);
+        const document = join(data, folder, "projects.json");
+        const saved = await readFile(document);
+        assert.equal(replacements, 2, "one applied rename must replace the seed exactly once");
+        assert.deepEqual(await invoke({ ...initial, name: "Second", expectedRevision: 2 }), { kind: "unchanged", revision: 2 });
+        assert.deepEqual(await invoke({ ...initial, name: "Second" }), { kind: "rejected", reason: "revision-conflict" });
+        assert.deepEqual(await invoke({ ...initial, name: " ", expectedRevision: 2 }), { kind: "rejected", reason: "invalid-name" });
+        assert.deepEqual(await invoke({ ...initial, projectId: "p2" }), { kind: "rejected", reason: "forbidden" });
+        assert.equal(calls, 5);
+        assert.equal(replacements, 2, "refused and repeated commands must not replace the document");
+        assert.deepEqual(await readFile(document), saved, "refused and repeated commands must not touch the saved document");
+
+        await area.enable(historyPlugin, (await historyView()).revision, actor);
+        assert.deepEqual(tabOf(), ["acme/projects/overview", "bob/history/tab"]);
+        assert.deepEqual(await readHistory(query, t), history);
+        const child = spawnSync(process.execPath, [join(import.meta.dirname, "read-stored.ts"), document], { encoding: "utf8", timeout: 10_000 });
+        assert.equal(child.status, 0, child.stderr);
+        assert.deepEqual(JSON.parse(child.stdout), { ...query, name: "Second", revision: 2, history: confirmed });
+      } finally {
+        assert.deepEqual(await host.close(), { settled: true, complete: true, debts: [] });
+      }
+      assert.equal((await owner.port.read(query, t))?.revision, 2);
+    } finally {
+      await orm.close();
+    }
+  } finally {
+    await owner.close();
+  }
+  await assert.rejects(owner.port.read(query, t), { message: "Projects file store is closed" });
+  await access(join(data, "notes.db"));
+});
