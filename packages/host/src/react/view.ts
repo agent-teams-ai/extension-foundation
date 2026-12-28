@@ -32,14 +32,14 @@ function Mounted(props: ItemProps & { readonly build: BuiltIn; readonly attempt:
   }, [host.components, host.special, nestedPlace])
   useEffect(() => {
     const owned = host.client.view(props.item, props.input, {
-      root: document, styles: document.head, overlay: document.body, place: unavailablePlace,
+      root: document, styles: document.head, overlay: document.body, place: unavailablePlace, theme: host.theme,
     })
     setAttachment(owned)
     let active = true
     const stop = (host.timer ?? browserTimer).after(10_000, () => { if (active) {timeout(true)} })
     saveTimer(() => stop)
     return () => { active = false; stop(); owned.close() }
-  }, [host.client, host.timer, identity])
+  }, [host.client, host.timer, host.theme, identity])
   const ready = useCallback(() => { stopTimer() }, [stopTimer])
   const loaded = useMemo(() => builtInView(props.build, props.item, props.attempt),
     [props.build.plugin, props.build.version, props.build.digest, props.item.contribution, props.attempt])

@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react"
 import type { Plugin } from "@extension-foundation/core"
-import type { Kind, Props } from "@extension-foundation/core/ui"
+import type { Kind, Props, ThemeSource } from "@extension-foundation/core/ui"
 import type { ClientTimer } from "../client/options.ts"
 import type { PluginClient, ViewItem } from "../client/contracts.ts"
 
@@ -25,6 +25,7 @@ export interface ShownItem {
 }
 export interface PluginHostProps {
   readonly client: PluginClient
+  readonly theme: ThemeSource
   readonly components: Components
   /** Resolve an arbitrary named kind only after the standard table misses.
    * Private 0.2 migration: replace the special table with an application-owned

@@ -132,3 +132,23 @@ test("full renderer contribution ID follows sibling replacement while another ed
   } finally { await p.close() }
   assert.ok(f.attachments.every(({ closed }) => closed === 1))
 })
+
+test("built-in view borrows the supplied theme across StrictMode attachment cleanup", async () => {
+  const f = fixture()
+  let value = { dark: false, direction: "ltr" as const, language: "en", reducedMotion: false }
+  const listeners = new Set<() => void>()
+  const theme = { read: () => value,
+    watch: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } } }
+  const built = plugin({ a: async () => ({ default: ({ ctx }: { ctx: ViewContext }) => useValue(ctx.ui.theme)?.dark ? "dark" : "light" }) })
+  f.place("app/main/tabs").write([item("a")])
+  const p = await page({ client: f.client, components: {}, theme, builtIn: [{ plugin: built, version: "1.0.0", digest: "sha256:one" }], failure: Failure },
+    createElement(Place, { point, input: {} }), true)
+  try {
+    assert.equal(p.container.textContent, "light")
+    assert.equal(listeners.size, 1)
+    await act(async () => { value = { ...value, dark: true }; for (const listener of listeners) listener() })
+    assert.equal(p.container.textContent, "dark")
+  } finally { await p.close() }
+  assert.equal(listeners.size, 0)
+  assert.equal(theme.read().dark, true)
+})

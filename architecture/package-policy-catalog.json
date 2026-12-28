@@ -92,6 +92,7 @@
               "src/client/projection.ts",
               "src/client/session.ts",
               "src/client/topics.ts",
+              "src/client/theme.ts",
               "src/client/views.ts"
             ],
             "entrypoints": [

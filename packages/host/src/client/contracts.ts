@@ -1,4 +1,5 @@
 import type { Json, JsonSchema, Prepared } from "@extension-foundation/core"
+import type { Ui } from "@extension-foundation/core/ui"
 import type { ViewContext } from "@extension-foundation/core/run"
 import type { ObjectId, Permissions, PluginView, Questionnaire } from "../features/commands/contracts/host.ts"
 import type { PageCommands, SettingsPart, ViewItem } from "../features/connections/contracts/messages.ts"
@@ -29,7 +30,7 @@ export interface PluginClient {
   readonly run: (item: ViewItem, input: Json) => Promise<Json>
   readonly runPrepared: (prepared: Prepared) => Promise<Json>
   readonly setOpen: (objects: readonly ObjectId[]) => void
-  readonly view: (item: ViewItem, input: Json, ui: object) => ViewAttachment
+  readonly view: (item: ViewItem, input: Json, ui: Ui) => ViewAttachment
   readonly close: () => void
 }
 export interface FormField {

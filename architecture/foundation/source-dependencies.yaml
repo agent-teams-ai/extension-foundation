@@ -1187,6 +1187,7 @@ boundaries:
       packages:
         - typebox
         - esbuild
+        - jsdom
       builtins:
         - node:assert/strict
         - node:test
@@ -2490,6 +2491,7 @@ boundaries:
       - packages/host/src/client/projection.ts
       - packages/host/src/client/session.ts
       - packages/host/src/client/topics.ts
+      - packages/host/src/client/theme.ts
       - packages/host/src/client/views.ts
     entrypoints:
       - packages/host/src/client/contracts.ts
@@ -2524,6 +2526,7 @@ boundaries:
         - "@get-modular/assembly"
         - "@get-modular/conformance"
         - "esbuild"
+        - "jsdom"
       builtins:
         - node:assert/strict
         - node:test

@@ -1,6 +1,6 @@
 import type { Json } from "../manifest/index.ts"
 import { canonicalJson } from "../manifest/canonical-json.ts"
-import type { Prepared, Signal, ReadonlyViewState, ViewSnapshot } from "../contract/index.ts"
+import type { Prepared, Signal, ReadonlyViewState, ViewSnapshot, Ui } from "../contract/index.ts"
 import type { CallError } from "../errors/index.ts"
 import { capabilityApi, frozenValue, stateIdOf, unreadableSettings } from "./context.ts"
 import { createAbort, refused, unavailable, whileLive } from "./signal.ts"
@@ -22,7 +22,7 @@ export interface ViewContextOptions {
   readonly ports: ViewPorts
   readonly signal: Signal
   readonly input: Json
-  readonly ui: object
+  readonly ui: Ui
   readonly from: { readonly reference: string; readonly plugin: string; readonly version: string; readonly contribution: string }
   readonly settings?: { readonly [name: string]: Json }
   /** Trusted adapter cancellation policy, never inferred from an external signal's reason. */
@@ -34,7 +34,7 @@ export interface ViewContext {
   readonly prepare: (operation: { readonly op: string }, input: Json) => Prepared
   readonly state: (state: object, key?: Json) => ViewState
   readonly input: Json
-  readonly ui: object
+  readonly ui: Ui
   readonly signal: Signal
 }
 
@@ -125,7 +125,17 @@ export function createViewContext(options: ViewContextOptions): { readonly ctx: 
       return Object.freeze({ prepared: canonicalJson({ from, target: operation.op, input }) })
     },
     state: stateHandles(ports, () => !closed, cleanups),
-    input: frozenValue(options.input), ui: options.ui, signal: owned.signal,
+    input: frozenValue(options.input), ui: Object.freeze({ ...options.ui, theme: {
+      read: () => { if (closed) throw unavailable(); return options.ui.theme.read() },
+      watch: (listener: () => void) => {
+        if (closed) throw unavailable()
+        let active = true
+        const detach = options.ui.theme.watch(() => { if (active && !closed) listener() })
+        const stop = () => { if (active) { active = false; cleanups.delete(stop); detach() } }
+        if (closed) stop(); else cleanups.add(stop)
+        return stop
+      },
+    } }), signal: owned.signal,
     ...(ids.includes("host/settings") ? { settings: settings === undefined ? unreadableSettings() : frozenValue(settings) } : {}),
   })
   signal.addEventListener("abort", close, { once: true })

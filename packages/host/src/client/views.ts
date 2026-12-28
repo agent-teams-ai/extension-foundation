@@ -1,4 +1,5 @@
 import { CallError, createViewContext } from "@extension-foundation/core/run"
+import type { Ui } from "@extension-foundation/core/ui"
 import type { Json, ViewSnapshot } from "@extension-foundation/core"
 import type { ObjectId } from "../features/commands/contracts/host.ts"
 import type { ViewItem } from "./contracts.ts"
@@ -12,7 +13,7 @@ export function viewAttachments(options: {
 }) {
   const attachments = new Set<OwnedView>()
   let sequence = 0
-  const view = (item: ViewItem, input: Json, ui: object) => {
+  const view = (item: ViewItem, input: Json, ui: Ui) => {
     if (!options.current(item)) { throw new CallError("unavailable", "never") }
     const lifetime = new AbortController()
     const owner = `view:${++sequence}`

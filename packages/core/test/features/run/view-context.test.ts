@@ -1,3 +1,4 @@
+import { JSDOM } from "jsdom"
 /// <reference types="node" />
 import assert from "node:assert/strict"
 import test from "node:test"
@@ -8,6 +9,12 @@ import { createViewContext } from "../../../src/features/run/index.ts"
 import type { Json } from "../../../src/features/manifest/index.ts"
 import type { DraftMatch, ReadonlyViewState, ViewSnapshot, ViewPorts, ViewSource } from "../../../src/features/run/index.ts"
 
+const testDocument = new JSDOM("<!doctype html><html><head></head><body></body></html>").window.document
+const ui = {
+  root: testDocument, styles: testDocument.head, overlay: testDocument.body,
+  place: (): never => { throw new Error("unused") },
+  theme: { read: () => ({ dark: false, direction: "ltr" as const, language: "en", reducedMotion: false }), watch: () => () => {} },
+}
 const from = { reference: "connection-source-1", plugin: "a/b", version: "1.0.0", contribution: "page" }
 const refused = (error: unknown) => error instanceof CallError && error.code === "unavailable"
 function setup() {
@@ -19,7 +26,7 @@ function setup() {
     state: (_id, _key, initial): ViewSource => { value = initial; return { read: () => value, watch: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } } } },
   }
   const controller = new AbortController()
-  const view = createViewContext({ uses: ["a/records.read", "a/b/own", "c/d/foreign"], ports, signal: controller.signal, input: {}, ui: {}, from })
+  const view = createViewContext({ uses: ["a/records.read", "a/b/own", "c/d/foreign"], ports, signal: controller.signal, input: {}, ui, from })
   return { ...view, controller, calls, listeners, change: (next: Json) => { value = next; for (const listener of listeners) listener() } }
 }
 
@@ -62,7 +69,7 @@ test("state handles are stable by canonical key, readonly, and detach before clo
 test("close cancels a call and abort also detaches an existing state watch", async () => {
   const pending = Promise.withResolvers<Json>()
   const controller = new AbortController()
-  const view = createViewContext({ uses: ["a/b/own"], signal: controller.signal, from, input: {}, ui: {}, ports: { call: () => pending.promise, state: () => ({ read: () => null, watch: () => () => {} }) } })
+  const view = createViewContext({ uses: ["a/b/own"], signal: controller.signal, from, input: {}, ui, ports: { call: () => pending.promise, state: () => ({ read: () => null, watch: () => () => {} }) } })
   const call = view.ctx.call({ op: "a/b/own" }, {})
   view.close()
   await assert.rejects(call, (error: unknown) => error instanceof CallError && error.code === "cancelled")
@@ -95,7 +102,7 @@ test("foreign state starts at its public definition default and malformed descri
 })
 
 test("only a trusted adapter may preserve an uncertain abort; external signal reasons never choose a call result", async () => {
-  const options = { uses: ["a/b/own"], from, input: {}, ui: {}, ports: {
+  const options = { uses: ["a/b/own"], from, input: {}, ui, ports: {
     call: () => new Promise<Json>(() => {}), state: () => ({ read: () => null, watch: () => () => {} }),
   } }
   const external = new AbortController()
@@ -115,7 +122,7 @@ test("view snapshot keeps value and draft hints in one frame and refuses stale c
   let frame = { value: { text: "first" }, drafts }
   let reads = 0
   const listeners = new Set<() => void>()
-  const view = createViewContext({ uses: [], signal: new AbortController().signal, from, input: {}, ui: {}, ports: {
+  const view = createViewContext({ uses: [], signal: new AbortController().signal, from, input: {}, ui, ports: {
     call: async () => null,
     state: () => ({ read: () => { reads += 1; return frame.value }, snapshot: () => frame,
       watch: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } } }),
@@ -138,7 +145,7 @@ test("view snapshot keeps value and draft hints in one frame and refuses stale c
 
 test("an authorized empty draft list differs from initial data with an equal value", () => {
   let frame: ViewSnapshot<Json> = { value: "same" }
-  const view = createViewContext({ uses: [], signal: new AbortController().signal, from, input: {}, ui: {}, ports: {
+  const view = createViewContext({ uses: [], signal: new AbortController().signal, from, input: {}, ui, ports: {
     call: async () => null, state: () => ({ read: () => frame.value, snapshot: () => frame, watch: () => () => {} }),
   } })
   const state = view.ctx.state({ id: "a/b/state", initial: "same" })
@@ -150,4 +157,22 @@ test("an authorized empty draft list differs from initial data with an equal val
   assert.deepEqual(authorized.drafts, [])
   assert.equal(state.read(), "same")
   view.close()
+})
+
+test("view closes its theme subscriptions without closing the borrowed source", () => {
+  const listeners = new Set<() => void>()
+  const source = { read: ui.theme.read, watch: (listener: () => void) => {
+    listeners.add(listener); return () => { listeners.delete(listener) }
+  } }
+  const controller = new AbortController()
+  const view = createViewContext({ uses: [], input: {}, ui: { ...ui, theme: source }, from, signal: controller.signal,
+    ports: { call: async () => null, state: () => ({ read: () => null, watch: () => () => {} }) } })
+  let notifications = 0
+  view.ctx.ui.theme.watch(() => { notifications++ })
+  for (const listener of listeners) listener()
+  assert.equal(notifications, 1)
+  view.close(); view.close()
+  assert.equal(listeners.size, 0)
+  assert.equal(source.read().dark, false)
+  assert.throws(() => view.ctx.ui.theme.watch(() => {}), refused)
 })

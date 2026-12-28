@@ -67,14 +67,15 @@ export function plugin(views: Readonly<Record<string, () => Promise<unknown>>>):
 }
 export const point = { link: (_input: Json) => ({ target: "app/main/tabs" }), add: undefined }
 export const Failure: ComponentType<FailureProps> = (props) => createElement("button", { onClick: props.repeat }, `${props.pluginTitle}:${props.reason}`)
-export async function page(props: Omit<PluginHostProps, "children">, children: ReactNode, strict = false) {
+export async function page(props: Omit<PluginHostProps, "children" | "theme"> & Partial<Pick<PluginHostProps, "theme">>, children: ReactNode, strict = false) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>")
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
   const container = document.createElement("div")
   document.body.append(container)
   const { createRoot } = await import("react-dom/client")
   const root = createRoot(container)
-  const render = async (next: ReactNode) => { await act(async () => { root.render(strict ? createElement(StrictMode, null, createElement(PluginHost, props, next)) : createElement(PluginHost, props, next)) }) }
+  const theme = props.theme ?? { read: () => ({ dark: false, direction: "ltr" as const, language: "en", reducedMotion: false }), watch: () => () => {} }
+  const render = async (next: ReactNode) => { await act(async () => { root.render(strict ? createElement(StrictMode, null, createElement(PluginHost, { ...props, theme }, next)) : createElement(PluginHost, { ...props, theme }, next)) }) }
   await render(children)
   return { container, render, close: async () => { await act(async () => root.unmount()); dom.window.close() } }
 }

@@ -1,7 +1,8 @@
-import { createPluginClient, formOf, inputOf, type PluginClient, type Transport, type ViewItem } from "@extension-foundation/host/client";
+import { browserTheme, createPluginClient, formOf, inputOf, type PluginClient, type Transport, type ViewItem } from "@extension-foundation/host/client";
 import { PluginHost } from "@extension-foundation/host/react";
 import { useValue } from "@extension-foundation/core/ui/react";
 import type { Json } from "@extension-foundation/core";
+import type { ThemeSource } from "@extension-foundation/core/ui";
 import { objectTypes } from "@notes/app-contract";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -112,8 +113,17 @@ function Application() {
     else setNotifications(previous => [...previous.slice(-19), value]);
   }) }));
   const components = useMemo(() => standardComponents(client, setError), [client]);
+  const [theme, setTheme] = useState<ThemeSource>();
+  useEffect(() => {
+    const owned = browserTheme(document, window);
+    setTheme(owned.source);
+    const close = () => owned.close();
+    window.addEventListener("pagehide", close, { once: true });
+    return () => { window.removeEventListener("pagehide", close); owned.close(); };
+  }, []);
   useEffect(() => { const close = () => client.close(); window.addEventListener("pagehide", close, { once: true }); return () => { window.removeEventListener("pagehide", close); client.close(); }; }, [client]);
-  return <PluginHost client={client} components={components} builtIn={builtIn} failure={({ pluginTitle, repeat }) => <div role="alert">{pluginTitle} could not be displayed. <button onClick={repeat}>Repeat</button></div>}>
+  if (theme === undefined) return null;
+  return <PluginHost theme={theme} client={client} components={components} builtIn={builtIn} failure={({ pluginTitle, repeat }) => <div role="alert">{pluginTitle} could not be displayed. <button onClick={repeat}>Repeat</button></div>}>
     {error === undefined ? null : <p role="alert">{error}</p>}<Shell client={client} notes={notes} notifications={notifications} report={setError} />
   </PluginHost>;
 }
