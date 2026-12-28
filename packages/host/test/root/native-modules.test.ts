@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { isolate, type EffectIsolated } from "@get-modular/effect/testing"
-import { Effect } from "effect"
+import { Effect, Exit } from "effect"
 import { instanceFactoryModule } from "../../src/composition/instance-factory.module.ts"
 import { accessModule } from "../../src/features/access/composition/access.module.ts"
 import { actionsModule } from "../../src/features/actions/composition/actions.module.ts"
@@ -105,24 +105,38 @@ test("every Host module passes native isolation and closes before its borrowed p
     const places = keep(yield* isolate(placeChoicesModule, { dependencies: { storage } }))
     const newer = keep(yield* isolate(newerVersionsModule, { dependencies: { packages, installations } }))
     const versions = keep(yield* isolate(versionChangesModule, { dependencies: { "state-sets": stateSets, files } }))
-    const commands = keep(yield* isolate(commandsModule, { dependencies: {
+    const commandsOwner = yield* isolate(commandsModule, { dependencies: {
       installations, "plugin-states": pluginStates, running, actions, calls,
       "relation-graph": relationGraph, packages, diagnostics, files, capabilities,
       access, "guarded-states": guardedStates, settings, grants, questions, history, rights, names,
       "permission-summary": permissionSummary, "place-choices": places, "newer-versions": newer,
       "version-changes": versions, session, archive, "state-sets": stateSets,
-    } }))
-    const area = yield* commands.area("TEST/native")
-    assert.deepEqual(yield* area.list(), [])
+    } })
+    const commands = keep(commandsOwner)
     keep(yield* isolate(connectionsModule, { dependencies: { commands, grants, "place-choices": places, questions } }))
     const instance = keep(yield* isolate(pluginInstanceModule, {
       dependencies: { installation: installation(), manifest: manifest([]), ports, files },
     }))
     assert.equal(typeof instance.invoke, "function")
     assert.equal(opened.length, 26)
+    const closed = []
+    const lists: Exit.Exit<unknown, unknown>[] = []
     for (const module of opened.toReversed()) {
-      assert.deepEqual(yield* module.close, { complete: true, failures: [] })
+      // A borrowed provider must not start background work during another isolate's handle check.
+      // Exercise Commands after its consumers close, then close that actual owner immediately.
+      if (module === commandsOwner) {
+        lists.push(yield* commands.area("TEST/native").pipe(Effect.flatMap((area) => area.list()), Effect.exit))
+      }
+      closed.push({ module, report: yield* module.close })
     }
+    // Observe every original close before asserting; a failed diagnostic must not strand providers.
+    for (const { module, report } of closed) {
+      const capabilities = typeof module.capabilities === "object" && module.capabilities !== null
+        ? Object.keys(module.capabilities) : ["invalid-capabilities"]
+      assert.deepEqual(report, { complete: true, failures: [] }, capabilities.join(", "))
+    }
+    assert.equal(lists.length, 1)
+    assert.deepEqual(lists.at(0), Exit.succeed([]))
     assert.equal(networkCalls, 0)
     context.diagnostic(JSON.stringify({ profile: "native-module-isolation", modules: opened.length, networkCalls }))
   })
@@ -152,6 +166,10 @@ test("native isolation closes the real running module and each acquired instance
     const { isolated, installations, lifetimes } = yield* nativeRunning(seen)
     const current = yield* installations.create(runningInstallation(), runningManifest())
     yield* isolated.instance.start(current, runningManifest(), runningPorts)
+    // This fresh fixture has no durable events; establish the real complete-restoration barrier.
+    const events = yield* Effect.promise(() => seen.storage.list("events", { from: "", to: "\u007f" }))
+    assert.deepEqual(events, [])
+    yield* lifetimes.restored(current.key.area, true)
     const lifetime = yield* lifetimes.open(current.key.area, cause.root)
     assert.equal(yield* isolated.instance.invoke(runningKey(), "c", { input: 1 }, { cause, lifetime, admitted: () => true }).pipe(
       Effect.ensuring(Effect.sync(lifetime.release))), 1)
