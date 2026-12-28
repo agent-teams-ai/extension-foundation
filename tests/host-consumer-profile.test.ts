@@ -9,7 +9,6 @@ import { createRequire } from "node:module";
 import { promisify } from "node:util";
 
 import {
-  checkHostConsumerProfile,
   checkHostModules,
   checkHostBoundarySources,
   readHostProfileInput,
@@ -36,10 +35,6 @@ async function fixture(files: Readonly<Record<string, string>>, run: (directory:
 
 const declaration = (moduleId: string): string =>
   `export const declaration = { moduleId: "${moduleId}", implementationId: "${moduleId}/default", owner: { authority: "${moduleId.split("/")[0]}", path: ["x"] } };\n`;
-
-test("the checked-in host profile passes", async () => {
-  await checkHostConsumerProfile(root);
-});
 
 test("a foreign namespace is refused", async () => {
   await fixture({ "packages/host/src/features/x/composition/x.declaration.ts": declaration("other/x") }, async directory => {
@@ -113,8 +108,17 @@ test("Host adoption rejects shared pin drift, evidence drift and premature compl
     ["native gate missing", candidate => { delete object(object(candidate.manifest).scripts)["qualification:host-native:check"]; }, /native qualification command/u],
     ["trial adapter classification removed", candidate => { object(candidate.profile).outerAdapters = []; }, /reviewed adoption/u],
     ["trial adapter claims production", candidate => { object(candidate.profile).outerAdapters = [{ classification: "production" }]; }, /reviewed adoption/u],
-    ["unreviewed exception", candidate => { object(candidate.profile).exceptions = ["*"]; }, /reviewed adoption/u],
-    ["no-op leaf", candidate => { object(object(candidate.manifest).scripts)["architecture:host-profile"] = "echo passed"; }, /enforcement command/u],
+    ["wildcard exception", candidate => {
+      object(candidate.profile).exceptions = ["packages/host/**"];
+    }, /reviewed adoption/u],
+    ["stale exception path", candidate => {
+      object(candidate.profile).exceptions = ["packages/host/src/composition/removed.root.ts"];
+    }, /reviewed adoption/u],
+    ["echo-only leaf", candidate => { object(object(candidate.manifest).scripts)["architecture:host-profile"] = "echo passed"; }, /enforcement command/u],
+    ["true-only leaf", candidate => { object(object(candidate.manifest).scripts)["architecture:host-profile"] = "true"; }, /enforcement command/u],
+    ["tests without the actual checker", candidate => {
+      object(object(candidate.manifest).scripts)["architecture:host-profile"] = "node --test tests/host-consumer-profile.test.ts";
+    }, /enforcement command/u],
     ["missing leaf", candidate => { delete object(object(candidate.manifest).scripts)["architecture:host-profile"]; }, /enforcement command/u],
   ];
   for (const [name, mutate, expected] of mutations) await context.test(name, () => {
