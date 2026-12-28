@@ -1,0 +1,32 @@
+import { describeCapability, type In, type Out } from "@extension-foundation/core";
+import type { Capabilities } from "@extension-foundation/host";
+import { createHash } from "node:crypto";
+import { Compile } from "typebox/compile";
+import { renameCapability, renameInput, type rename } from "./contract.ts";
+import type { ProjectsPort, RenameInput, RenameResult } from "./projects-history/features/projects/contracts/projects.ts";
+
+type Same<Left, Right> = [Left] extends [Right] ? [Right] extends [Left] ? true : false : false;
+
+// The installed typecheck catches drift between this private wire contract and the Projects owner.
+export const contractMatchesProjects: [Same<In<typeof rename>, RenameInput>, Same<Out<typeof rename>, RenameResult>] =
+  [true, true];
+
+export function projectsRenameCapabilities(
+  existing: Capabilities,
+  renameProject: ProjectsPort["renameProject"],
+  trustedPerson: string,
+): Capabilities {
+  const capability = describeCapability(renameCapability, text => createHash("sha256").update(text).digest("hex"));
+  const validateInput = Compile(renameInput);
+  return {
+    list: () => [...existing.list(), capability],
+    async run(id, input, origin) {
+      if (id !== capability.id) return existing.run(id, input, origin);
+      if (!validateInput.Check(input)) throw new TypeError("invalid Projects rename input");
+      if (origin.subject.kind !== "person" || origin.subject.id !== trustedPerson) {
+        return { kind: "rejected", reason: "forbidden" };
+      }
+      return renameProject(input, { signal: origin.signal });
+    },
+  };
+}
