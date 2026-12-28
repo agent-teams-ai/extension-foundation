@@ -1,0 +1,6 @@
+import type { Ctx, In, Out } from "@extension-foundation/core";
+import type { rename } from "./contract.ts";
+
+export function run(input: In<typeof rename>, ctx: Ctx<{ operation: typeof rename }>): Promise<Out<typeof rename>> {
+  return ctx.projects.rename(input);
+}

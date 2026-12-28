@@ -1,0 +1,7 @@
+import { definePlugin } from "@extension-foundation/core";
+import { rename } from "./contract.ts";
+
+export default definePlugin({
+  id: "qualification/projects-rename",
+  contributes: [rename.handle("main", { run: () => import("./rename.ts") })],
+});
