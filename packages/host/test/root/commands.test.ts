@@ -92,6 +92,33 @@ test("preview says what is missing and what it would replace", async () => {
   await host.close()
 })
 
+test("a valid replacement is refused before its archive is stored and the original remains useful", async (t) => {
+  const given = data()
+  const stored: string[] = []
+  const host = await open({ ...given, files: { ...given.files, put: async (digest, files) => {
+    stored.push(digest)
+    await given.files.put(digest, files)
+  } } })
+  t.after(async () => { assert.equal((await host.close()).complete, true) })
+  const area = await host.area("notes")
+  const original = await area.preview("mem:acme/a")
+  await area.install(original, ann)
+  const before = await area.list()
+  assert.equal(await area.call(write, { text: "kept" }, ann), "kept")
+
+  given.archives.set("acme/a", archiveOf("acme/a", { version: "2.0.0" }))
+  const replacement = await area.preview("mem:acme/a")
+  assert.equal(replacement.manifest.version, "2.0.0")
+  assert.notEqual(replacement.digest, original.digest)
+  assert.deepEqual(replacement.replaces, { version: "1.0.0", revision: await revisionOf(area, "acme/a") })
+  assert.deepEqual(replacement.missing, [])
+  await assert.rejects(area.install(replacement, ann), { name: "HostError", code: "updates-not-supported" })
+
+  assert.deepEqual(stored, [original.digest])
+  assert.deepEqual(await area.list(), before)
+  assert.equal(await area.call(write, {}, ann), "kept")
+})
+
 test("the first area fails with the storage and the next call succeeds", async () => {
   const given = data()
   let failing = true
