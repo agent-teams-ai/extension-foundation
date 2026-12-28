@@ -1,8 +1,8 @@
 /** Tokens belong to exactly one field mount and are never sent over a transport. */
-declare const receiptBrand: unique symbol
-declare const resetBrand: unique symbol
-export interface EditReceipt { readonly [receiptBrand]: true }
-export interface ResetIntent { readonly [resetBrand]: true }
+declare class ReceiptBrand { private readonly editReceipt: void }
+declare class ResetBrand { private readonly resetIntent: void }
+export type EditReceipt = ReceiptBrand
+export type ResetIntent = ResetBrand
 export type EditIntent =
   | { readonly kind: "ack"; readonly receipt: EditReceipt }
   | { readonly kind: "reset"; readonly reset: ResetIntent }
