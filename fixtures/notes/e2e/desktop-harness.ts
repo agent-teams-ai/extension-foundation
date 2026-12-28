@@ -81,25 +81,27 @@ export async function openDesktop(application: string, data: string, profile: "l
         transport: bridge !== null && typeof bridge === "object" && "open" in bridge && typeof bridge.open === "function" };
     }), { require: "undefined", process: "undefined", transport: true });
     await window.getByRole("status").filter({ hasText: "Connection: open" }).waitFor();
-    const modifier = process.platform === "darwin" ? "Meta" : "Control";
+    const menuCommand = async (label: string): Promise<void> => {
+      await app.evaluate(({ BrowserWindow, Menu }, name) => {
+        const items = Menu.getApplicationMenu()?.items.flatMap(item => item.submenu?.items ?? [])
+          .filter(item => item.label === name) ?? [];
+        const focused = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+        const item = items[0];
+        if (items.length !== 1 || item === undefined || focused === undefined) throw new Error("notes-menu-command-required");
+        item.click({} as Parameters<typeof item.click>[0], focused, focused.webContents);
+      }, label);
+    };
     return { window, close,
       newWindow: async () => {
         const opened = app.waitForEvent("window", { timeout: 30_000 });
-        await window.keyboard.press(modifier + "+Shift+N");
+        await menuCommand("New Notes window");
         const next = await opened;
         await next.getByRole("status").filter({ hasText: "Connection: open" }).waitFor();
         return next;
       },
       reconnect: async () => {
         const offline = window.getByText("Waiting for fresh authorization", { exact: true }).waitFor();
-        await app.evaluate(({ BrowserWindow, Menu }) => {
-          const items = Menu.getApplicationMenu()?.items.flatMap(item => item.submenu?.items ?? [])
-            .filter(item => item.label === "Reconnect Notes service") ?? [];
-          const focused = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
-          const item = items[0];
-          if (items.length !== 1 || item === undefined || focused === undefined) throw new Error("reconnect-menu-required");
-          item.click({} as Parameters<typeof item.click>[0], focused, focused.webContents);
-        });
+        await menuCommand("Reconnect Notes service");
         await offline;
         await window.getByRole("status").filter({ hasText: "Connection: open" }).waitFor();
       },
