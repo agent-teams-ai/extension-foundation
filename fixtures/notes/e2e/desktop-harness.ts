@@ -87,8 +87,8 @@ export async function openDesktop(application: string, data: string, profile: "l
           .filter(item => item.label === name) ?? [];
         const focused = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
         const item = items[0];
-        if (items.length !== 1 || item === undefined || focused === undefined) throw new Error("notes-menu-command-required");
-        item.click({} as Parameters<typeof item.click>[0], focused, focused.webContents);
+        if (items.length !== 1 || item === undefined || focused === undefined) { throw new Error("notes-menu-command-required"); }
+        item.click({}, focused, focused.webContents);
       }, label);
     };
     return { window, close,
