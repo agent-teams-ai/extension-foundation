@@ -49,6 +49,11 @@ for (const choice of ["keep", "delete"] as const) test(`reviewed removal uses ${
       await removal.getByRole("status").filter({ hasText: "Removal: removed" }).waitFor();
       assert.equal(await review.count(), 0, "reconnect must not replay removal or reconstruct its review");
       if (choice === "keep") {
+        const previewButton = install.getByRole("button", { name: "Preview package", exact: true });
+        assert.equal(await previewButton.isDisabled(), true, "the earlier installation must be rechecked after reconnect");
+        await install.getByRole("button", { name: "Check installation status", exact: true }).click();
+        await install.getByRole("status").filter({ hasText: "Installation: selected" }).waitFor();
+        assert.equal(await previewButton.isEnabled(), true);
         await install.getByLabel("Package file source", { exact: true }).fill("file:" + plugin.archive);
         await install.getByRole("button", { name: "Preview package", exact: true }).click();
         await installPreview.getByText("Digest: " + plugin.digest, { exact: true }).waitFor();
