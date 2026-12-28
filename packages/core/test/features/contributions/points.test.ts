@@ -64,6 +64,12 @@ test("operation and payload contract are one binding, including optional cross-o
   const addOnly = { ...observed, contracts: observed.contracts.filter(value => value.operation === "add") };
   deepEqual(matchPointContributions([{ ...entry("observe"), required: false }], [addOnly]),
     refused("unsupported-point-operation", entry("observe")));
+  const optionalUnknown = { ...entry(), required: false, contract: { id: "absent/contract", revision: 1 } };
+  const omitted = matchPointContributions([optionalUnknown], [observed]);
+  deepEqual(omitted, { ok: true, selected: [], omitted: [{
+    id: "document/add", extensionPoint: { id: "document/actions", revision: 1 },
+    contract: { id: "absent/contract", revision: 1 }, operation: "add", reason: "unknown-contract",
+  }] });
   equal(calls, 0);
 
   const explicitlyShared = { ...point, contracts: [...point.contracts, {
@@ -130,6 +136,8 @@ test("metadata and owner bindings are captured before a validator can mutate lat
   } };
   const result = matchPointContributions([entry(), later], [{ ...point, contracts: [first, changed] }]);
   ok(result.ok);
+  later.extensionPoint.revision = 100;
+  later.payload.text = "changed after matching";
   deepEqual(result.selected.at(1), { ...entry("observe"), payload: { text: "original" } });
   equal(Object.isFrozen(result), true);
   equal(Object.isFrozen(result.selected), true);
@@ -169,10 +177,16 @@ test("invalid owner configuration refuses before validators, including getters, 
 
 test("throwing, mutating or non-boolean trusted validators fail with the bounded result", () => {
   for (const validate of [() => { throw new Error("owner failure"); }, () => "yes", () => Promise.resolve(true), () => undefined]) {
-    const binding = { ...point.contracts.at(0)! };
+    let prefixCalls = 0;
+    const first = { ...point.contracts.at(0)!, validate: (value: unknown): value is Title => {
+      prefixCalls += 1;
+      return validateTitle(value);
+    } };
+    const binding = { ...point.contracts.at(1)! };
     Object.defineProperty(binding, "validate", { value: validate });
-    deepEqual(matchPointContributions([entry()], [{ ...point, contracts: [binding] }]),
-      refused("invalid-owner-validator", entry()));
+    deepEqual(matchPointContributions([entry(), entry("observe")], [{ ...point, contracts: [first, binding] }]),
+      refused("invalid-owner-validator", entry("observe")));
+    equal(prefixCalls, 1);
   }
   const mutating: OperationContract<Title> = { ...point.contracts.at(0)!, validate: (value): value is Title => {
     if (record(value)) value.text = "changed";
