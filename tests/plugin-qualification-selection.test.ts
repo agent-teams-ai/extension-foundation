@@ -225,7 +225,6 @@ test("unknown event, missing history, wrong tested HEAD and real rename cannot o
     put(repository, "README.md", "changed docs\n");
     const head = await save(repository, "docs");
     for (const input of [
-      { repository, event: "workflow_dispatch", base, head },
       { repository, event: "pull_request", base: "f".repeat(40), head },
       { repository, event: "push", base, head: base },
       { repository: join(repository, "tests"), event: "push", base, head },
@@ -297,7 +296,7 @@ test("the actual CLI separates protected source from feature comparison and neve
       const env: NodeJS.ProcessEnv = { ...process.env,
         EF_PLUGIN_EVENT: "push", EF_PLUGIN_REPOSITORY: repository, EF_PLUGIN_BASE: base, EF_PLUGIN_HEAD: head,
         GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: join(temporary, "no-global-config") };
-      for (const key of ["GITHUB_OUTPUT", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+      for (const key of ["EF_PLUGIN_MODE", "GITHUB_OUTPUT", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
         "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS"]) delete env[key];
       if (trustedIdentity === undefined) delete env.EF_PLUGIN_TRUSTED_SHA;
       else env.EF_PLUGIN_TRUSTED_SHA = trustedIdentity;
@@ -337,6 +336,59 @@ test("the actual CLI separates protected source from feature comparison and neve
         },
       });
     }
+
+    let explicitAttempt = 0;
+    const explicit = (mode: string | undefined, identity = trustedSourceSHA, event = "workflow_dispatch", testedHead = head, comparisonBase = trustedSourceSHA, launchRoot = trusted) => {
+      const output = join(temporary, "explicit-output-" + explicitAttempt++);
+      return { output, run: processExecutor.run({
+        command: execPath, args: [join(launchRoot, "architecture/checks/plugin-qualification/select.ts")],
+        cwd: trusted, timeoutMs: 30_000, strictUtf8: true, maxCaptureBytesTotal: PROCESS_CAPTURE_LIMIT_BYTES,
+        environment: { ...environment(identity), ...(mode === undefined ? {} : { EF_PLUGIN_MODE: mode }),
+          EF_PLUGIN_EVENT: event, EF_PLUGIN_BASE: comparisonBase, EF_PLUGIN_HEAD: testedHead, GITHUB_OUTPUT: output },
+      }) };
+    };
+    const accepted = explicit("notes-desktop");
+    const selected = await accepted.run;
+    assert.equal(selected.exitCode, 0);
+    assert.deepEqual(JSON.parse(selected.stdout), { ...expected, base: trustedSourceSHA, comparisonBase: trustedSourceSHA, event: "workflow_dispatch", mode: "notes-desktop",
+      profiles: {
+        native: { selected: false, reason: "explicit:notes-desktop" },
+        registry: { selected: false, reason: "explicit:notes-desktop" },
+        desktop: { selected: true, reason: "explicit:notes-desktop" },
+        notes: { selected: true, reason: "explicit:notes-desktop" },
+      },
+    });
+    assert.match(readFileSync(accepted.output, "utf8"), /^mode=notes-desktop$/m);
+    for (const control of [
+      { start: () => explicit(undefined), reason: /missing explicit qualification mode/ },
+      { start: () => explicit("unknown"), reason: /unsupported explicit qualification mode or event/ },
+      { start: () => explicit(""), reason: /unsupported explicit qualification mode or event/ },
+      { start: () => explicit("notes-desktop", trustedSourceSHA, "push"), reason: /unsupported explicit qualification mode or event/ },
+      { start: () => explicit("notes-desktop", base), reason: /wrong trusted source/ },
+      { start: () => explicit("notes-desktop", trustedSourceSHA, "workflow_dispatch", head, base), reason: /explicit base must equal trusted source/ },
+      { start: () => explicit("notes-desktop", trustedSourceSHA, "workflow_dispatch", base), reason: /wrong candidate checkout/ },
+    ]) {
+      const rejected = control.start();
+      const outcome = await rejected.run;
+      assert.notEqual(outcome.exitCode, 0);
+      assert.match(outcome.stderr, control.reason);
+      assert.equal(outcome.stdout, "", "explicit refusal must not emit an all-profiles fallback");
+      assert.equal(existsSync(rejected.output), false, "refusal must not publish runnable profile outputs");
+    }
+    // The protected main advances independently of the tested branch. Manual
+    // comparison must use that exact pin, never their older merge base.
+    await git(repository, "checkout", "-q", "-b", "advanced-main", trustedSourceSHA);
+    put(repository, "README.md", "independent protected main\n");
+    const advanced = await save(repository, "advance protected main");
+    await git(repository, "checkout", "-q", "--detach", head);
+    const advancedTrusted = join(temporary, "advanced-trusted");
+    await git(repository, "worktree", "add", "--quiet", "--detach", advancedTrusted, advanced);
+    symlinkSync(fileURLToPath(new URL("../node_modules", import.meta.url)), join(advancedTrusted, "node_modules"), "junction");
+    const divergent = await explicit("notes-desktop", advanced, "workflow_dispatch", head, advanced, advancedTrusted).run;
+    assert.equal(divergent.exitCode, 0);
+    assert.deepEqual(JSON.parse(divergent.stdout), { ...JSON.parse(selected.stdout),
+      base: advanced, comparisonBase: advanced, trustedSourceSHA: advanced,
+    });
 
     const importOutput = join(temporary, "import-output");
     const imported = await processExecutor.run({
