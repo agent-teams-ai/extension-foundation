@@ -202,6 +202,101 @@ test("an admitted TEST tab uses a Notes port while the Host reorders installed p
     }
   }));
 
+test("the installed History tab crosses static disable and re-enable without admitting Projects authority", { timeout: 15_000 },
+  () => withData(async (data) => {
+    const actor = { kind: "person", id: "local" } as const;
+    const orm = await openDatabase(data);
+    try {
+      const notes = notesIn(orm);
+      const product = applicationCapabilities(notes);
+      let capabilityCalls = 0;
+      const host = await openHost({
+        storage: pluginStorage(orm), files: pluginFiles(data, orm), history: pluginHistory(orm),
+        capabilities: { ...product, async run(target, input, origin) {
+          capabilityCalls += 1;
+          return product.run(target, input, origin);
+        } },
+        rights: applicationRights(actor.id), secrets: createMemorySecrets(),
+      });
+      try {
+        const area = await host.area("notes");
+        for (const plugin of ["acme/projects", "bob/history"]) {
+          const preview = await area.preview("file:" + archiveOf(plugin), actor);
+          await area.install(preview.preview, actor);
+        }
+
+        const [tab] = projectTabs.contracts;
+        const row = createPointContribution(projectTabs, tab, { id: "bob/history/tab", payload: { label: "History" } });
+        let activations = 0;
+        const notesPort: ProjectTabCommand = {
+          async createTask(title) {
+            activations += 1;
+            const written = await area.call(createTask, { projectId: "p1", title }, actor);
+            assert.ok(written && typeof written === "object" && "id" in written && typeof written.id === "string");
+            assert.ok("title" in written && typeof written.title === "string");
+            return { id: written.id, title: written.title };
+          },
+        };
+        for (const [carrier, reason] of [
+          [{ ...row, contract: { ...row.contract, revision: row.contract.revision + 1 } }, "unsupported-required-revision"],
+          [{ ...row, contract: { ...row.contract, id: "test/undeclared-project-tab" } }, "unknown-required-contract"],
+          [{ ...row, operation: "observe" }, "unsupported-operation-contract"],
+        ] as const) {
+          const result = acceptProjectTabs([carrier], notesPort);
+          assert.ok(!result.ok);
+          assert.equal(result.reason, reason);
+        }
+        const admitted = acceptProjectTabs([row], notesPort);
+        assert.ok(admitted.ok);
+        const snapshot = admitted.tabs[0]?.row;
+        assert.ok(snapshot && Object.isFrozen(snapshot));
+        assert.equal(snapshot.id, "bob/history/tab");
+        assert.equal(activations, 0);
+
+        for (const [operation, input] of [
+          ["example/projects/rename", { projectId: "P7", name: "Парус", expectedRevision: 4 }],
+          ["example/projects/history", { projectId: "P7" }],
+        ] as const) {
+          await assert.rejects(area.call(operation, input, actor), { code: "unavailable", retry: "never" });
+        }
+        assert.equal(capabilityCalls, 0);
+        assert.deepEqual(await notes.list(), []);
+
+        const visible = () => area.items(projectTabs.id).map(({ id }) => id);
+        const status = async () => {
+          const bob = (await area.list()).find(({ plugin }) => plugin === "bob/history");
+          assert.ok(bob);
+          return bob;
+        };
+        assert.deepEqual(visible(), ["acme/projects/overview", "bob/history/tab"]);
+        const before = await status();
+        await area.disable(before.plugin, before.revision, actor);
+        assert.equal((await status()).status, "disabled");
+        assert.deepEqual(visible(), ["acme/projects/overview"]);
+        await assert.rejects(area.enable(before.plugin, before.revision, actor), { code: "revision-changed" });
+        assert.deepEqual(await notes.list(), []);
+
+        await area.allow("acme/projects", [{
+          contribution: "acme/projects/main", target: "app/issues.create",
+          object: { type: "app/project", id: ["p1"] }, lasts: "always",
+        }], actor);
+        const kept = await notesPort.createTask("while History was disabled");
+        const disabled = await status();
+        await area.enable(disabled.plugin, disabled.revision, actor);
+        assert.equal((await status()).status, "running");
+        assert.deepEqual(visible(), ["acme/projects/overview", "bob/history/tab"]);
+        assert.deepEqual(await notes.list(), [{ ...kept, project: "p1", text: "" }]);
+        assert.equal(activations, 1);
+        assert.equal(capabilityCalls, 1);
+        assert.equal(snapshot.id, "bob/history/tab");
+      } finally {
+        assert.deepEqual(await host.close(), { complete: true, settled: true, debts: [] });
+      }
+    } finally {
+      await orm.close();
+    }
+  }));
+
 test("scenario 1: a note is still there in a new process", () => withData(data => {
   const added = { project: "p1", title: "abc", text: "body" };
   const [add] = session(data, request("note.add", added), request("close"));
