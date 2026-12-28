@@ -6,6 +6,7 @@ import { app, BrowserWindow, ipcMain, Menu } from "electron";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import { relayChildFrame } from "./child-frame.js";
+import { sameLocalFileUrl } from "./file-url.js";
 import { desktopLaunchInputs } from "./launch-input.js";
 
 const session = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
@@ -59,7 +60,7 @@ const closeWindow = (window: BrowserWindow): void => {
 ipcMain.on("notes:transport", (event, value: unknown) => {
   const window = [...windows].find(candidate => !candidate.isDestroyed() && candidate.webContents === event.sender);
   const frame = event.senderFrame;
-  if (window === undefined || frame === null || frame.detached || frame !== window.webContents.mainFrame || frame.url !== expected || event.sender.getURL() !== expected) return;
+  if (window === undefined || frame === null || frame.detached || frame !== window.webContents.mainFrame || !sameLocalFileUrl(frame.url, expected) || !sameLocalFileUrl(event.sender.getURL(), expected)) return;
   if (!Value.Check(request, value)) return;
   if (reconnecting || childEnded || quitting || unavailable) {
     if (unavailable) window.webContents.send("notes:frame", { kind: "message", session: value.session,
