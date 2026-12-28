@@ -9,5 +9,5 @@
     "types": [],
     "skipLibCheck": false
   },
-  "include": ["features/contract", "features/manifest", "features/describe", "features/run", "features/ui", "features/ui-react", "features/package"]
+  "include": ["features/contract", "features/contributions", "features/manifest", "features/describe", "features/run", "features/ui", "features/ui-react", "features/package"]
 }

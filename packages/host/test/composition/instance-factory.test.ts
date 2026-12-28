@@ -17,19 +17,22 @@ import { scheduleDeclaration, scheduleModule } from "./schedule.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Json } from "@extension-foundation/core"
-import { effectFor, implement } from "@get-modular/effect"
+import { effectFor, implement, type EffectAssembly } from "@get-modular/effect"
 import { smoke } from "@get-modular/effect/testing"
 import { declareModule } from "@get-modular/assembly"
 import { Context, Effect, Exit, Fiber, Layer, Scope } from "effect"
 import { TestClock } from "effect/testing"
 import { instanceFactoryDeclaration } from "../../src/composition/instance-factory.declaration.ts"
+import { instanceFactoryModule } from "../../src/composition/instance-factory.module.ts"
 import { instancesGroup } from "../../src/composition/instances.group.ts"
-import { PluginFilesContract } from "../../src/features/plugin-instance/composition/plugin-instance.contracts.ts"
+import { PluginFilesContract, type PluginInstancePorts } from "../../src/features/plugin-instance/composition/plugin-instance.contracts.ts"
 import type { PluginFiles } from "../../src/features/plugin-instance/contracts/files.ts"
+import type { InstanceFactory } from "../../src/features/plugin-instance/contracts/instance-factory.ts"
+import type { StartFailed } from "../../src/features/plugin-instance/contracts/errors.ts"
 import { runningModule } from "../../src/features/running/composition/running.module.ts"
 import type { RunningPorts } from "../../src/features/running/composition/running.contracts.ts"
 import { barrier, cause, installation, key, manifest, ports } from "../features/running/support.ts"
-import { contribution, testLifetime, installation as pluginInstallation, manifest as pluginManifest, ports as pluginPorts } from "../features/plugin-instance/support.ts"
+import { contribution, testLifetime, installation as pluginInstallation, manifest as pluginManifest, operation, ports as pluginPorts } from "../features/plugin-instance/support.ts"
 import type { Ctx } from "../features/plugin-instance/support.ts"
 import { instanceFactoryBindings } from "../bindings/instance-factory.ts"
 import { runningBindings } from "../bindings/running.ts"
@@ -53,6 +56,7 @@ import type { History } from "../../src/features/history/contracts/history.ts"
 import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
 
 class Roots extends Context.Service<Roots, { readonly running: Running; readonly installations: Installations }>()("test/instance/Roots") {}
+class FactoryRoots extends Context.Service<FactoryRoots, { readonly factory: InstanceFactory }>()("test/instance/FactoryRoots") {}
 
 type Ports = RunningPorts & InstanceFactoryPorts & RootLifetimePorts
 
@@ -149,22 +153,35 @@ test("the inner root binds the four inputs as the bindings say", async () => {
   })
 })
 
-test("native smoke builds the actual plugin-instance root over borrowed inputs", async () => {
+test("native smoke prepares the actual plugin-instance root through its supplied API", async () => {
   let loads = 0
   let disposals = 0
   const files = {
     put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => { loads += 1; return {} }, remove: async () => {},
     [Symbol.dispose]: () => { disposals += 1 },
   }
+  const inputs = {
+    installation: { "extension-foundation/host/plugin-installation": pluginInstallation() },
+    manifest: { "extension-foundation/host/plugin-manifest": pluginManifest([]) },
+    ports: { "extension-foundation/host/plugin-ports": pluginPorts },
+    files: { "extension-foundation/host/files": files },
+  }
+  const preparations = new Set<unknown>()
   const steps = await Effect.runPromise(smoke({
-    compose: preparePluginInstance,
-    inputs: {
-      installation: { "extension-foundation/host/plugin-installation": pluginInstallation() },
-      manifest: { "extension-foundation/host/plugin-manifest": pluginManifest([]) },
-      ports: { "extension-foundation/host/plugin-ports": pluginPorts },
-      files: { "extension-foundation/host/files": files },
+    compose: async (api: EffectAssembly<PluginInstancePorts>) => {
+      const result = await preparePluginInstance({
+        prepare: async (input) => {
+          const prepared = await api.prepare(input)
+          preparations.add(prepared)
+          return prepared
+        },
+      })
+      assert.ok(preparations.has(result))
+      return result
     },
+    inputs,
   }))
+  assert.equal(preparations.size, 1)
   assert.deepEqual(steps.map(({ inject }) => inject), ["none", "fail", "die", "interrupt"])
   assert.equal(loads, 0)
   assert.equal(disposals, 0)
@@ -180,6 +197,77 @@ const pendingCall = (report: { readonly complete: boolean; readonly settled: boo
   assert.equal(native.kind, "runtime-still-owned")
   assert.deepEqual(caller, { kind: "call-still-running", contribution: "acme/projects/c" })
 }
+
+test("the factory builds fresh instances in caller scopes and leaves borrowed files open", async () => {
+  const loads: string[] = []
+  let disposals = 0
+  const released: string[] = []
+  const files = {
+    put: async () => {},
+    read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) },
+    load: async (digest: string) => {
+      assert.equal(disposals, 0)
+      loads.push(digest)
+      return { run: async () => digest }
+    },
+    remove: async () => {},
+    [Symbol.dispose]: () => { disposals += 1 },
+  }
+  const entry = contribution()
+  const baseManifest = pluginManifest([entry])
+  const instanceManifest = { ...baseManifest, opens: { ...baseManifest.opens, operations: [operation([])] } }
+  const program = Effect.gen(function* () {
+    yield* Effect.addFinalizer(() => Effect.sync(() => files[Symbol.dispose]()))
+    const result = yield* Effect.promise(() => effectFor<Ports>().prepare({
+      profileId: "test/instance-factory",
+      modules: [instancesGroup, filesModule(files)],
+      roots: { factory: instanceFactoryModule },
+    }))
+    if (result.status !== "prepared") {
+      assert.fail(JSON.stringify(result))
+    }
+    assert.deepEqual(loads, [])
+    const built = yield* Layer.build(result.prepared.layer(FactoryRoots))
+    const { factory } = Context.get(built, FactoryRoots)
+    const firstScope = yield* Scope.fork(yield* Scope.Scope)
+    const secondScope = yield* Scope.fork(yield* Scope.Scope)
+    const run = (digest: string) => factory.create({ ...pluginInstallation(), digest }, instanceManifest, pluginPorts)
+    const build = (digest: string) => Effect.gen(function* () {
+      yield* Effect.addFinalizer(() => Effect.sync(() => void released.push(digest)))
+      return yield* run(digest)
+    })
+
+    // An ordinary runnable Effect must not hide the instance's Scope obligation.
+    // @ts-expect-error Scope.Scope is required by create.
+    const withoutScope: Effect.Effect<unknown, StartFailed> = run("unused")
+    void withoutScope
+
+    const first = yield* Scope.provide(build("sha256:first"), firstScope)
+    const second = yield* Scope.provide(build("sha256:second"), secondScope)
+    assert.notEqual(first, second)
+    assert.deepEqual(loads, [])
+    assert.deepEqual(released, [])
+    const invoke = (instance: typeof first) => {
+      const lifetime = testLifetime()
+      return Effect.promise(() =>
+        instance.invoke(entry.id, { lifetime }, { ...cause, deadline: Number.MAX_SAFE_INTEGER }, new AbortController().signal)
+          .finally(() => lifetime.release()))
+    }
+    assert.equal(yield* invoke(first), "sha256:first")
+    yield* Scope.close(firstScope, Exit.void)
+    assert.deepEqual(released, ["sha256:first"])
+    assert.equal(yield* invoke(second), "sha256:second")
+    assert.equal(yield* invoke(second), "sha256:second")
+    yield* Scope.close(secondScope, Exit.void)
+    assert.deepEqual(released, ["sha256:first", "sha256:second"])
+    assert.deepEqual(loads, ["sha256:first", "sha256:second"])
+    assert.equal(disposals, 0)
+    yield* Effect.promise(() => files.load("sha256:external-owner"))
+    assert.deepEqual(loads, ["sha256:first", "sha256:second", "sha256:external-owner"])
+  })
+  await Effect.runPromise(Effect.scoped(program))
+  assert.equal(disposals, 1)
+})
 
 test("a call that ignores the signal is left, and its later write is refused", async () => {
   const gate = barrier()

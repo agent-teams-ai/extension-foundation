@@ -1,6 +1,7 @@
-import { deepEqual, equal, throws } from "node:assert/strict";
+import { deepEqual, equal, ok, throws } from "node:assert/strict";
 import test from "node:test";
-import { isContributionOperation, type ContributionOperation, createPointContribution, matchPointContributions, type OwnerExtensionPoint,
+import { contributionsForBinding, createPointContribution, isContributionOperation, matchPointContributions,
+  type ContributionOperation, type MatchedPointContribution, type OwnerExtensionPoint, type PointContribution,
   type PointContributionFor } from "../../../src/features/contributions/index.ts";
 
 const text = { operation: "add", id: "review/text", revision: 1,
@@ -11,13 +12,23 @@ const count = { operation: "observe", id: "review/count", revision: 2,
     value !== null && "count" in value && typeof value.count === "number" } as const;
 const point = { id: "review/rules", revision: 3, contracts: [text, count] } as const satisfies OwnerExtensionPoint<unknown>;
 
-// Compiled with strict NodeNext and Bundler in the Core handoff.
+// Compiled by the Core test typecheck.
 function typeProbes(): void {
   const declaration = createPointContribution(point, text, { id: "title", payload: { text: "Hello" } });
   const exact: PointContributionFor<typeof point> = declaration;
   const operation: "add" = declaration.operation;
   const revision: 3 = declaration.extensionPoint.revision;
   void [exact, operation, revision];
+  const crossed = { ...declaration, operation: "observe" as const };
+  // @ts-expect-error observe cannot use the add contract even when both are valid separately.
+  const wrongAuthorPair: PointContributionFor<typeof point> = crossed;
+  // @ts-expect-error admitted metadata preserves the same operation-contract pairing.
+  const wrongMatchedPair: MatchedPointContribution<typeof point> = crossed;
+  const widened: readonly PointContribution[] = [declaration];
+  const unproven = contributionsForBinding(widened, point, text);
+  // @ts-expect-error projecting plain metadata does not validate the payload.
+  const uncheckedPayload: { readonly text: string } = unproven.at(0)!.payload;
+  void [wrongAuthorPair, wrongMatchedPair, uncheckedPayload];
   // @ts-expect-error a foreign payload cannot widen the binding's declared payload.
   createPointContribution(point, text, { id: "wrong", payload: { count: 1 } });
   // @ts-expect-error wrong operation-contract pairing is not a member.
@@ -46,6 +57,26 @@ test("author construction preserves valid schema2 bytes and defaults required", 
   equal(matchPointContributions([result], [point]).ok, true);
   throws(() => createPointContribution(point, { ...text, operation: "replace" } as never,
     { id: "title", payload: { text: "Hello" } } as never), /contribution.invalid-binding/u);
+});
+
+test("binding projection retains only admitted rows with all five exact coordinates", () => {
+  const title = createPointContribution(point, text, { id: "title", payload: { text: "Hello" } });
+  const counter = createPointContribution(point, count, { id: "counter", payload: { count: 1 } });
+  const result = matchPointContributions([counter, title], [point]);
+  ok(result.ok);
+
+  const projected = contributionsForBinding(result.selected, point, text);
+  deepEqual(projected, [{
+    schemaVersion: 2, id: "title", payload: { text: "Hello" }, required: true,
+    extensionPoint: { id: "review/rules", revision: 3 }, contract: { id: "review/text", revision: 1 }, operation: "add",
+  }]);
+  equal(projected.at(0), result.selected.at(1));
+  equal(Object.isFrozen(projected), true);
+  deepEqual(contributionsForBinding(result.selected, { ...point, id: "review/other" }, text), []);
+  deepEqual(contributionsForBinding(result.selected, { ...point, revision: 4 }, text), []);
+  deepEqual(contributionsForBinding(result.selected, point, { ...text, operation: "observe" }), []);
+  deepEqual(contributionsForBinding(result.selected, point, { ...text, id: "review/other" }), []);
+  deepEqual(contributionsForBinding(result.selected, point, { ...text, revision: 2 }), []);
 });
 
 test("unknown and reserved input fields refuse before payload access, including nonliteral input", () => {

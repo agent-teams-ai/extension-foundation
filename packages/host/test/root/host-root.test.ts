@@ -11,7 +11,7 @@ import type { NewerVersionsPorts } from "../../src/features/newer-versions/compo
 import type { PlaceChoicesPorts } from "../../src/features/place-choices/composition/place-choices.contracts.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
-import { effectFor, implement } from "@get-modular/effect"
+import { effectFor, implement, type EffectAssembly } from "@get-modular/effect"
 import { smoke } from "@get-modular/effect/testing"
 import { Cause, Effect, Exit, Layer, Scope } from "effect"
 import { instanceFactoryModule } from "../../src/composition/instance-factory.module.ts"
@@ -164,12 +164,24 @@ test("native Host Scope releases its storage writer before a fresh handle acquir
 
 test("native smoke builds the actual Host root under failure, defect and interruption", async (context) => {
   let inputBuilds = 0
+  const preparations = new Set<unknown>()
   const steps = await Effect.runPromise(smoke({
-    compose: prepareHost,
+    compose: async (api: EffectAssembly<HostPorts>) => {
+      const result = await prepareHost({
+        prepare: async (input) => {
+          const prepared = await api.prepare(input)
+          preparations.add(prepared)
+          return prepared
+        },
+      })
+      assert.ok(preparations.has(result))
+      return result
+    },
     // Each attempt needs a fresh handle after its predecessor's Scope closes.
     get inputs() { inputBuilds += 1; return inputs() },
   }))
   assert.equal(inputBuilds, steps.length)
+  assert.equal(preparations.size, 1)
   const inputIds = new Set<string>([
     storageInputDeclaration, filesInputDeclaration, capabilitiesInputDeclaration, collectionsInputDeclaration,
     eventsInputDeclaration, sourcesInputDeclaration, networkAllowInputDeclaration,
@@ -183,6 +195,12 @@ test("native smoke builds the actual Host root under failure, defect and interru
     assert.deepEqual(steps.filter(({ at }) => at === implementationId).map(({ inject }) => inject),
       ["fail", "die", "interrupt"])
   }
+})
+
+test("native smoke rejects Host preparation from another API", async () => {
+  const failure = await Effect.runPromise(Effect.flip(smoke({ compose: (_api: EffectAssembly<HostPorts>) => prepareHost(), inputs: inputs() })))
+  assert.equal(failure.code, "conformance.smoke.failed")
+  assert.match(failure.message, /preparation its api did not produce/u)
 })
 
 // A module is released before every module it uses: the slots give this order.
