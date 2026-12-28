@@ -45,6 +45,22 @@ for (const choice of ["keep", "delete"] as const) test(`reviewed removal uses ${
       await removal.getByRole("button", { name: "Check removal status", exact: true }).click();
       await removal.getByRole("status").filter({ hasText: "Removal: removed" }).waitFor();
       assert.equal(await review.count(), 0, "reconnect must not replay removal or reconstruct its review");
+      if (choice === "keep") {
+        await install.getByLabel("Package file source", { exact: true }).fill("file:" + plugin.archive);
+        await install.getByRole("button", { name: "Preview package", exact: true }).click();
+        await installPreview.getByText("Digest: " + plugin.digest, { exact: true }).waitFor();
+        await installPreview.getByRole("region", { name: "Reuse kept data", exact: true })
+          .getByRole("heading", { name: "Reuse kept version 1.0.0", exact: true }).waitFor();
+        assert.equal(await installPreview.getByRole("button", { name: "Install fresh", exact: true }).count(), 0);
+        await installPreview.getByRole("button", { name: "Reuse kept data", exact: true }).click();
+        await install.getByRole("status").filter({ hasText: "Installation: selected" }).waitFor();
+        await page.getByRole("listitem", { name: "dave/sender", exact: true })
+          .getByText("dave/sender 1.0.0: running", { exact: true }).waitFor();
+        await desktop.reconnect();
+        await install.getByRole("button", { name: "Check installation status", exact: true }).click();
+        await install.getByRole("status").filter({ hasText: "Installation: selected" }).waitFor();
+        assert.equal(await installPreview.count(), 0, "reuse must not be replayed after fresh authentication");
+      }
     } finally { await desktop.close(); }
     complete = true;
   } finally {

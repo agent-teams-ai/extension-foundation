@@ -51,6 +51,9 @@ export async function openDesktop(application: string, data: string, profile: "l
   };
   try {
     const window = await app.firstWindow();
+    const runtime = await app.evaluate(() => ({ electron: process.versions.electron,
+      platform: process.platform, arch: process.arch }));
+    assert.deepEqual(runtime, { electron: "45.5.0", platform: process.platform, arch: process.arch });
     const isolation = await app.evaluate(({ BrowserWindow, app: electron }) => ({
       noSandbox: electron.commandLine.hasSwitch("no-sandbox"),
       windows: BrowserWindow.getAllWindows().map(one => ({

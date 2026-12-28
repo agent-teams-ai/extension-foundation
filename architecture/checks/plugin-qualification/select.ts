@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { InputLeaf } from "@agent-teams/ci-input-proof";
 import { createProcessExecutor, PROCESS_CAPTURE_LIMIT_BYTES } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
-import { selectAll, selectProfiles, type Selections } from "./selection.ts";
+import { notesDesktopProfiles, selectAll, selectProfiles, type Selections } from "./selection.ts";
 
 const processExecutor = createProcessExecutor(createNodeProcessAdapter());
 const commit = (value: unknown): value is string =>
@@ -49,6 +49,7 @@ export async function readTree(repository: string, revisionId: string): Promise<
 }
 
 export interface SelectionInput {
+  readonly mode?: string;
   readonly repository: string;
   readonly event: string;
   readonly base: string;
@@ -56,6 +57,7 @@ export interface SelectionInput {
 }
 export interface SelectionReport {
   readonly schemaVersion: 1;
+  readonly mode?: "notes-desktop";
   readonly event: string | null;
   readonly base: string | null;
   readonly head: string | null;
@@ -69,12 +71,24 @@ export function fallback(input: Partial<SelectionInput>, reason: string): Select
     comparisonBase: null, trustedSourceSHA: null, profiles: selectAll(reason) };
 }
 
+function explicitMode(input: SelectionInput): "notes-desktop" | undefined {
+  if (input.mode === undefined) {
+    if (input.event === "workflow_dispatch") throw new Error("missing explicit qualification mode");
+    return undefined;
+  }
+  if (input.mode !== "notes-desktop" || input.event !== "workflow_dispatch") {
+    throw new Error("unsupported explicit qualification mode or event");
+  }
+  return input.mode;
+}
+
 /** Complete immutable Git inventories; no PR pagination or latest-commit shortcut. */
 export async function selectRepository(input: SelectionInput): Promise<SelectionReport> {
+  const mode = explicitMode(input);
   const captured = { repository: input.repository, event: input.event, base: input.base, head: input.head };
   let stage = "input";
   try {
-    if (!events.has(captured.event) || !commit(captured.base) || !commit(captured.head)) throw new Error("unknown event or revision");
+    if ((mode === undefined && !events.has(captured.event)) || !commit(captured.base) || !commit(captured.head)) throw new Error("unknown event or revision");
     stage = "checkout-directory";
     const repository = realpathSync(captured.repository);
     const reportedRoot = (await git(repository, ["rev-parse", "--show-toplevel"])).trim();
@@ -91,7 +105,7 @@ export async function selectRepository(input: SelectionInput): Promise<Selection
     await revision(repository, captured.head);
     let comparisonBase = captured.base;
     stage = "comparison-base";
-    if (captured.event !== "push") {
+    if (mode === undefined && captured.event !== "push") {
       const bases = (await git(repository, ["merge-base", "--all", "--", captured.base, captured.head])).trim().split("\n");
       const onlyBase = bases[0];
       if (bases.length !== 1 || !commit(onlyBase)) throw new Error("unknown merge base");
@@ -102,14 +116,16 @@ export async function selectRepository(input: SelectionInput): Promise<Selection
     stage = "after-tree";
     const after = await readTree(repository, captured.head);
     stage = "profile-inputs";
-    return { schemaVersion: 1, event: captured.event, base: captured.base, head: captured.head,
-      comparisonBase, trustedSourceSHA: null, profiles: selectProfiles(before, after) };
+    return { schemaVersion: 1, ...(mode === undefined ? {} : { mode }),
+      event: captured.event, base: captured.base, head: captured.head, comparisonBase, trustedSourceSHA: null,
+      profiles: mode === undefined ? selectProfiles(before, after) : notesDesktopProfiles() };
   } catch (error) {
     if (process.env.EF_PLUGIN_SELECTION_DIAGNOSTICS === "1") {
       const code = error instanceof Error && "code" in error && typeof error.code === "string"
         && /^[A-Za-z0-9_-]{1,64}$/.test(error.code) ? error.code : null;
       process.stderr.write(JSON.stringify({ diagnostic: "plugin-selection-refused", stage, code }) + "\n");
     }
+    if (mode !== undefined) throw error;
     return fallback(captured, "input-unavailable-or-unsupported");
   }
 }
@@ -131,11 +147,13 @@ export async function assertTrustedSource(trustedRoot: string, trustedSourceSHA:
 
 async function main(): Promise<void> {
   const input = {
+    ...(process.env.EF_PLUGIN_MODE === undefined ? {} : { mode: process.env.EF_PLUGIN_MODE }),
     repository: process.env.EF_PLUGIN_REPOSITORY ?? "",
     event: process.env.EF_PLUGIN_EVENT ?? "",
     base: process.env.EF_PLUGIN_BASE ?? "",
     head: process.env.EF_PLUGIN_HEAD ?? "",
   };
+  const mode = explicitMode(input);
   let report: SelectionReport;
   try {
     // Comparison BASE may be an unreviewed feature-branch predecessor. The
@@ -143,8 +161,10 @@ async function main(): Promise<void> {
     const trustedSourceSHA = process.env.EF_PLUGIN_TRUSTED_SHA;
     if (!commit(trustedSourceSHA)) throw new Error("missing trusted source identity");
     await assertTrustedSource(resolve(dirname(fileURLToPath(import.meta.url)), "../../.."), trustedSourceSHA);
+    if (mode !== undefined && input.base !== trustedSourceSHA) throw new Error("explicit base must equal trusted source");
     report = { ...(await selectRepository(input)), trustedSourceSHA };
-  } catch {
+  } catch (error) {
+    if (mode !== undefined) throw error;
     report = fallback(input, "trusted-source-unavailable");
   }
   process.stdout.write(JSON.stringify(report) + "\n");
@@ -154,6 +174,7 @@ async function main(): Promise<void> {
     "registry=" + report.profiles.registry.selected + "\n" +
     "desktop=" + report.profiles.desktop.selected + "\n" +
     "notes=" + report.profiles.notes.selected + "\n" +
+    (report.mode === undefined ? "" : "mode=" + report.mode + "\n") +
     "report=" + JSON.stringify(report) + "\n");
 }
 // Runtime entry identity survives directory aliases and macOS temporary paths.

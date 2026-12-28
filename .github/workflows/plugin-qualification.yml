@@ -4,6 +4,13 @@ on:
   pull_request:
   merge_group:
   push:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Explicit isolated Notes desktop campaign
+        required: true
+        type: choice
+        options: [notes-desktop]
 
 permissions:
   contents: read
@@ -22,6 +29,7 @@ jobs:
       desktop: ${{ steps.select.outputs.desktop }}
       notes: ${{ steps.select.outputs.notes }}
       report: ${{ steps.select.outputs.report }}
+      mode: ${{ steps.select.outputs.mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,6 +48,7 @@ jobs:
           EF_PLUGIN_EVENT: ${{ github.event_name }}
           EF_PLUGIN_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           EF_PLUGIN_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EF_REQUESTED_MODE: ${{ inputs.mode }}
           EF_TARGET_REF: ${{ github.event.pull_request.base.ref || github.event.merge_group.base_ref || github.ref }}
         shell: bash
         run: |
@@ -49,6 +58,12 @@ jobs:
           test "$(git -C "$EF_CANDIDATE" rev-parse HEAD)" = "$EF_PLUGIN_HEAD"
           EF_TRUSTED_SHA=''
           case "$EF_PLUGIN_EVENT" in
+            workflow_dispatch)
+              test "$EF_REQUESTED_MODE" = notes-desktop
+              EF_TRUSTED_SHA="$(git -C "$EF_CANDIDATE" rev-parse --verify refs/remotes/origin/main)"
+              EF_PLUGIN_BASE="$EF_TRUSTED_SHA"
+              printf 'EF_PLUGIN_MODE=notes-desktop\n' >> "$GITHUB_ENV"
+              ;;
             pull_request|merge_group)
               case "$EF_TARGET_REF" in main|refs/heads/main) EF_TRUSTED_SHA="$EF_PLUGIN_BASE";; esac
               ;;
@@ -74,10 +89,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [ "$EF_PLUGIN_EVENT" = workflow_dispatch ]; then
+            test "$EF_PLUGIN_TRUSTED_READY" = true
+            pnpm --dir "$EF_PLUGIN_TRUSTED_ROOT" install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+            node "$EF_PLUGIN_TRUSTED_ROOT/architecture/checks/plugin-qualification/select.ts" > "$RUNNER_TEMP/ef-notes-selection.json"
+            export EF_EXPLICIT_REPORT="$RUNNER_TEMP/ef-notes-selection.json"
+            node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; const r=JSON.parse(readFileSync(process.env.EF_EXPLICIT_REPORT,"utf8")); assert.equal(r.mode,"notes-desktop"); assert.equal(r.event,"workflow_dispatch"); assert.equal(r.head,process.env.EF_PLUGIN_HEAD); assert.equal(r.trustedSourceSHA,process.env.EF_PLUGIN_TRUSTED_SHA); assert.equal(r.base,process.env.EF_PLUGIN_TRUSTED_SHA); assert.equal(r.comparisonBase,process.env.EF_PLUGIN_TRUSTED_SHA); assert.equal(r.profiles.native.selected,false); assert.equal(r.profiles.registry.selected,false); assert.equal(r.profiles.desktop.selected,true); assert.equal(r.profiles.notes.selected,true)'
+            exit 0
+          fi
           if [ "$EF_PLUGIN_TRUSTED_READY" = true ] &&
               pnpm --dir "$EF_PLUGIN_TRUSTED_ROOT" install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies; then
             if node "$EF_PLUGIN_TRUSTED_ROOT/architecture/checks/plugin-qualification/select.ts"; then exit 0; fi
           fi
+          # Explicit requests must refuse, never fall into the automatic all-profile route.
+          if [ "$EF_PLUGIN_EVENT" = workflow_dispatch ]; then exit 1; fi
           # A missing initial selector, history or dependency never permits omission.
           printf '%s\n' 'native=true' 'registry=true' 'desktop=true' 'notes=true' >> "$GITHUB_OUTPUT"
           printf 'report={"schemaVersion":1,"head":"%s","reason":"trusted-selector-unavailable","allSelected":true}\n' "$EF_PLUGIN_HEAD" >> "$GITHUB_OUTPUT"
@@ -85,6 +110,7 @@ jobs:
             "$EF_PLUGIN_HEAD" "$EF_PLUGIN_TRUSTED_SHA" "$EF_PLUGIN_BASE"
 
   shared:
+    if: github.event_name != 'workflow_dispatch'
     name: plugin-shared-checks
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -113,7 +139,7 @@ jobs:
   native:
     name: plugin-native
     needs: [select, shared]
-    if: needs.select.outputs.native == 'true'
+    if: github.event_name != 'workflow_dispatch' && needs.select.outputs.native == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
@@ -164,7 +190,7 @@ jobs:
     name: plugin-ghcr
     needs: [select, shared]
     # Credentialed publication is never selected for pull_request/merge_group.
-    if: needs.select.outputs.registry == 'true' && github.event_name == 'push' && github.repository_id == '1333298097'
+    if: github.event_name != 'workflow_dispatch' && needs.select.outputs.registry == 'true' && github.event_name == 'push' && github.repository_id == '1333298097'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -228,7 +254,7 @@ jobs:
   harbor:
     name: plugin-harbor
     needs: [select, shared]
-    if: needs.select.outputs.registry == 'true'
+    if: github.event_name != 'workflow_dispatch' && needs.select.outputs.registry == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -268,7 +294,7 @@ jobs:
   desktop:
     name: plugin-desktop
     needs: [select, shared]
-    if: needs.select.outputs.desktop == 'true'
+    if: github.event_name != 'workflow_dispatch' && needs.select.outputs.desktop == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -356,7 +382,7 @@ jobs:
     name: plugin-notes
     needs: [select, shared]
     # A trusted selector that predates this output leaves it empty, which runs the job.
-    if: needs.select.outputs.notes != 'false'
+    if: github.event_name != 'workflow_dispatch' && needs.select.outputs.notes != 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -385,9 +411,105 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: node --test --test-concurrency=1 "fixtures/notes/e2e/*.test.ts"
 
+  notes-desktop:
+    name: plugin-notes-desktop-${{ matrix.os }}
+    needs: [select]
+    if: github.event_name == 'workflow_dispatch' && needs.select.outputs.mode == 'notes-desktop'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux, arch: x64 }
+          - { os: macos-15, platform: darwin, arch: arm64 }
+          - { os: windows-2025, platform: win32, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 26.12.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - name: Bind the platform before selecting any executable
+        shell: bash
+        env:
+          EXPECTED_PLATFORM: ${{ matrix.platform }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          node --input-type=module -e 'import assert from "node:assert/strict"; assert.equal(process.platform,process.env.EXPECTED_PLATFORM); assert.equal(process.arch,process.env.EXPECTED_ARCH)'
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies
+      - name: Select official Linux Electron with the existing sandbox owner policy
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 --output "$RUNNER_TEMP/ef-electron.zip" 'https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-linux-x64.zip'
+          printf '%s  %s\n' '36b44cd0c3d355ee74557bea2353e4539f96e1a09733a52a052bd093134a6142' "$RUNNER_TEMP/ef-electron.zip" | sha256sum --check --strict -
+          mkdir "$RUNNER_TEMP/ef-electron"
+          unzip -q "$RUNNER_TEMP/ef-electron.zip" -d "$RUNNER_TEMP/ef-electron"
+          printf '%s  %s\n' '7daeab5c35ae8416f7aa05fd9a0401e4482ead8316b43c571ec503ffa8aabcc6' "$RUNNER_TEMP/ef-electron/electron" | sha256sum --check --strict -
+          sudo chown root:root "$RUNNER_TEMP/ef-electron/chrome-sandbox"
+          sudo chmod 4755 "$RUNNER_TEMP/ef-electron/chrome-sandbox"
+          test "$(stat -c '%u:%a' "$RUNNER_TEMP/ef-electron/chrome-sandbox")" = 0:4755
+          printf 'EF_ELECTRON_PATH=%s/ef-electron/electron\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Select publisher-hashed macOS arm64 bundle and launcher
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 --output "$RUNNER_TEMP/ef-electron.zip" 'https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-darwin-arm64.zip'
+          printf '%s  %s\n' '00d345b061064de7e6e2c02bec7ffa1adb7ef488fe4b673bd8ad3e059a182245' "$RUNNER_TEMP/ef-electron.zip" | shasum --algorithm 256 --check --strict -
+          mkdir "$RUNNER_TEMP/ef-electron"
+          /usr/bin/ditto -x -k "$RUNNER_TEMP/ef-electron.zip" "$RUNNER_TEMP/ef-electron"
+          printf '%s  %s\n' '2d8c7df55d1cd0273761fee695e242689efa7c23fb753bed88e998a0a665ac90' "$RUNNER_TEMP/ef-electron/Electron.app/Contents/MacOS/Electron" | shasum --algorithm 256 --check --strict -
+          printf 'EF_ELECTRON_PATH=%s/ef-electron/Electron.app/Contents/MacOS/Electron\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Select publisher-hashed Windows x64 archive and executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'ef-electron.zip'
+          Invoke-WebRequest -Uri 'https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-win32-x64.zip' -OutFile $archive
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant() -ne '20155c8b8aa5b1f575f3757bdf21490e0bac2f19a65a26ce9ba99bcf9f2c69bd') { throw 'Electron archive digest mismatch' }
+          $directory = Join-Path $env:RUNNER_TEMP 'ef-electron'
+          Expand-Archive -LiteralPath $archive -DestinationPath $directory
+          $binary = Join-Path $directory 'electron.exe'
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $binary).Hash.ToLowerInvariant() -ne '231ab12bb3b6dbe647855f969d282920a8544968510f6274311ba06da406a63d') { throw 'Electron executable digest mismatch' }
+          "EF_ELECTRON_PATH=$binary" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build the exact Notes archive prerequisites
+        run: pnpm --filter "@ef-qualification/notes^..." --filter "@extension-foundation/kit..." build
+      - name: Check the installed desktop journey declarations
+        run: pnpm --filter ./fixtures/notes exec tsc --project e2e/tsconfig.desktop.json --noEmit --pretty false
+      - name: Execute installed Notes journeys under the official sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${ELECTRON_RUN_AS_NODE:-}"
+          EF_NOTES_TESTS=(fixtures/notes/e2e/desktop.journey.ts fixtures/notes/e2e/desktop.update.journey.ts fixtures/notes/e2e/desktop.rollback.journey.ts fixtures/notes/e2e/desktop.removal.journey.ts)
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run --auto-servernum node --test --test-concurrency=1 "${EF_NOTES_TESTS[@]}" | tee "$RUNNER_TEMP/ef-notes-desktop.log"
+          else
+            node --test --test-concurrency=1 "${EF_NOTES_TESTS[@]}" | tee "$RUNNER_TEMP/ef-notes-desktop.log"
+          fi
+      - name: Retain actual Notes desktop observations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-notes-desktop-${{ matrix.os }}
+          path: ${{ runner.temp }}/ef-notes-desktop.log
+          if-no-files-found: warn
+          retention-days: 30
+
   gate:
     name: plugin-qualification
-    if: always()
+    if: always() && github.event_name != 'workflow_dispatch'
     needs: [select, shared, native, harbor, desktop, notes, ghcr, cleanup-ghcr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

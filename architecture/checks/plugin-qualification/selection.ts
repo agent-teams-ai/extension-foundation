@@ -16,6 +16,17 @@ export function selectAll(reason: string): Selections {
   });
 }
 
+/** Explicit Notes desktop campaign; flags are selection facts, not execution evidence. */
+export function notesDesktopProfiles(): Selections {
+  const reason = "explicit:notes-desktop";
+  return Object.freeze({
+    native: Object.freeze({ selected: false, reason }),
+    registry: Object.freeze({ selected: false, reason }),
+    desktop: Object.freeze({ selected: true, reason }),
+    notes: Object.freeze({ selected: true, reason }),
+  });
+}
+
 function inventory(leaves: readonly InputLeaf[], profile: Profile): LeafInventory {
   return {
     version: 1, digestScheme: "git-object-sha1",
