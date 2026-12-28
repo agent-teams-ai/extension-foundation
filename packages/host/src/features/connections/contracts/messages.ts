@@ -1,7 +1,7 @@
-import type { Json, ManifestSetting, Prepared } from "@extension-foundation/core"
-import type { Allowed, Changed, ObjectId, Permissions, PluginView, Questionnaire, QuestionAnswer, Wider } from "../../commands/contracts/host.ts"
-import type { ItemDescription } from "../../commands/contracts/view.ts"
-import type { SettingsEdit, SettingsOwner, SettingsReview } from "../../settings/contracts/settings.ts"
+import type { DraftMatch, Json, ManifestSetting, Prepared } from "@extension-foundation/core"
+import type { ActivityPage, HistoryFilter, InstallPreview, RemovalPreview, RollbackData, RollbackPreview, OperationStatus, Allowed, Changed, ObjectId, Permissions, PluginView, Questionnaire, QuestionAnswer, Wider } from "../../commands/contracts/host.ts"
+import type { ItemDescription } from "../../commands/contracts/view-data.ts"
+import type { SettingsEdit, SettingsOwner, SettingsReview } from "../../settings/contracts/review.ts"
 
 /** Connection-local authorization binding. Descriptive metadata never replaces it. */
 export interface ViewFrom { readonly reference: string }
@@ -14,8 +14,17 @@ export type Topic =
   | { readonly part: "place"; readonly place: string }
   | { readonly part: "state"; readonly from: ViewFrom; readonly state: string; readonly key?: Json }
 
-/** Explicit page allowlist; unimplemented reviewed update/status operations are absent. */
+/** Explicit page allowlist: only implemented, actor-bound command ports. */
 export interface PageRequests {
+  readonly preview: { readonly source: string }
+  readonly install: { readonly preview: string; readonly choice: "fresh" | "reuse" | "delete" }
+  readonly update: { readonly preview: string }
+  readonly previewRollback: { readonly plugin: string }
+  readonly rollback: { readonly preview: string; readonly data: RollbackData }
+  readonly previewRemoval: { readonly plugin: string }
+  readonly remove: { readonly preview: string; readonly choice: "keep" | "delete" }
+  readonly operation: { readonly plugin: string; readonly operation: string }
+  readonly history: { readonly filter: HistoryFilter; readonly limit: number }
   readonly enable: { readonly plugin: string; readonly revision: number }
   readonly disable: { readonly plugin: string; readonly revision: number }
   readonly choose: { readonly target: string; readonly contribution?: string }
@@ -30,6 +39,15 @@ export interface PageRequests {
   readonly arrange: { readonly place: string; readonly hidden: readonly string[]; readonly order: readonly string[] }
 }
 export interface PageAnswers {
+  readonly preview: InstallPreview
+  readonly install: OperationStatus
+  readonly update: OperationStatus
+  readonly previewRollback: RollbackPreview
+  readonly rollback: OperationStatus
+  readonly previewRemoval: RemovalPreview
+  readonly remove: OperationStatus
+  readonly operation: OperationStatus
+  readonly history: ActivityPage
   readonly enable: Changed
   readonly disable: Changed
   readonly choose: Changed
@@ -63,5 +81,5 @@ export interface TopicValues {
   readonly place: readonly ViewItem[]
   readonly permissions: Permissions
   readonly settings: SettingsPart
-  readonly state: { readonly value: Json }
+  readonly state: { readonly value: Json; readonly drafts?: readonly DraftMatch[] }
 }

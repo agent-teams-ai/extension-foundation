@@ -1,9 +1,12 @@
-import type { Json, Manifest } from "@extension-foundation/core"
+import type { OperationStatus } from "./operation.ts"
+import type { RollbackData } from "./version-choice.ts"
+export type { RollbackData } from "./version-choice.ts"
+import type { DataPlan, Json, Manifest } from "@extension-foundation/core"
 import type { Capabilities } from "../../access/contracts/capabilities.ts"
 import type { Conflict, PlacedItem } from "../../actions/contracts/items.ts"
 import type { DiagnosticEntry } from "../../diagnostics/contracts/entry.ts"
 import type { PluginStorage } from "../../installations/contracts/storage.ts"
-import type { Activity, PluginHistory } from "../../history/contracts/lines.ts"
+import type { ActivityCursor, ActivityPage, PluginHistory } from "../../history/contracts/lines.ts"
 import type { NeedProblem } from "../../names/contracts/names.ts"
 import type { Grant } from "../../grants/contracts/grant.ts"
 import type { ObjectId } from "../../installations/contracts/object.ts"
@@ -16,10 +19,14 @@ import type { PackageSource } from "../../packages/contracts/source.ts"
 import type { PluginFiles } from "../../plugin-instance/contracts/files.ts"
 import type { Relations } from "../../relation-graph/contracts/relations.ts"
 import type { CleanupReport } from "../../running/contracts/report.ts"
+import type { Connection, ConnectionDisplayPolicy } from "./connection.ts"
+export type { Connection, ConnectionDisplayPolicy } from "./connection.ts"
+
+export type { ChangeAction, OperationStatus } from "./operation.ts"
 
 export type { NeedProblem } from "../../names/contracts/names.ts"
 export type { Grant } from "../../grants/contracts/grant.ts"
-export type { Activity } from "../../history/contracts/lines.ts"
+export type { Activity, ActivityCursor, ActivityPage } from "../../history/contracts/lines.ts"
 export type { ObjectId } from "../../installations/contracts/object.ts"
 export type { PermissionItem } from "../../permission-summary/contracts/items.ts"
 export type { Answer as QuestionAnswer, Question } from "../../questions/contracts/question.ts"
@@ -76,6 +83,7 @@ export interface HistoryFilter {
   readonly plugin?: string
   readonly object?: ObjectId
   readonly before?: number
+  readonly cursor?: ActivityCursor
 }
 export interface CallOptions {
   readonly signal?: AbortSignal
@@ -85,11 +93,18 @@ export interface CallOptions {
 
 /** Every command that changes something takes the person or agent who asks as its last argument. */
 export interface Area {
-  readonly preview: (source: string) => Promise<InstallPreview>
-  readonly install: (preview: InstallPreview, by: Subject) => Promise<Changed>
+  readonly connect: (by: Subject, send: (text: string) => void, display?: ConnectionDisplayPolicy) => Promise<Connection>
+  /** Reads the original accepted change. An operation ID itself grants no authority. */
+  readonly operation: (plugin: string, operation: string, by: Subject) => Promise<OperationStatus>
+  readonly preview: (source: string, by: Subject) => Promise<InstallPreview>
+  readonly install: (preview: string, by: Subject, choice?: "fresh" | "reuse" | "delete") => Promise<OperationStatus>
+  readonly update: (preview: string, by: Subject) => Promise<OperationStatus>
+  readonly previewRollback: (plugin: string, by: Subject) => Promise<RollbackPreview>
+  readonly rollback: (preview: string, by: Subject, data?: RollbackData) => Promise<OperationStatus>
   readonly enable: (plugin: string, revision: number, by: Subject) => Promise<Changed>
   readonly disable: (plugin: string, revision: number, by: Subject) => Promise<Changed>
-  readonly remove: (plugin: string, revision: number, data: "keep" | "delete", by: Subject) => Promise<Changed>
+  readonly previewRemoval: (plugin: string, by: Subject) => Promise<RemovalPreview>
+  readonly remove: (preview: string, by: Subject, choice?: "keep" | "delete") => Promise<OperationStatus>
   readonly choose: (target: string, contribution: string | undefined, by: Subject) => Promise<Changed>
   readonly order: (target: string, contributions: readonly string[], by: Subject) => Promise<Changed>
   readonly list: () => Promise<readonly PluginView[]>
@@ -119,13 +134,49 @@ export interface Area {
     by: Subject,
     shown?: ShownOrigins,
   ) => Promise<void>
-  readonly history: (filter: HistoryFilter, limit: number, by: Subject) => Promise<readonly Activity[]>
+  readonly history: (filter: HistoryFilter, limit: number, by: Subject) => Promise<ActivityPage>
   /** The application removed an object: what plugins and persons stored about it goes. Repeating is allowed. */
   readonly objectRemoved: (object: ObjectId) => Promise<void>
   readonly objectRenamed: (from: ObjectId, to: ObjectId) => Promise<void>
 }
 
+export interface RemovalPreview {
+  readonly preview: string; readonly operation: string; readonly expiresAt: number
+  readonly plugin: string; readonly version: string; readonly choices: readonly ("keep" | "delete")[]
+  readonly waits: readonly { readonly plugin: string; readonly because: Because }[]
+  readonly keeps: readonly ("ordinary-data" | "settings")[]
+  readonly alwaysRemoves: readonly ("tokens" | "grants")[]
+}
+export interface UpdatePreview {
+  readonly from: string
+  readonly downgrade: boolean
+  readonly data: DataPlan
+  readonly grown: readonly { readonly plugin: string; readonly items: readonly PermissionItem[] }[]
+  readonly affected: readonly { readonly plugin: string; readonly contribution: string; readonly target: string; readonly reason: "removed" | "changed" }[]
+  readonly waits: readonly { readonly plugin: string; readonly because: Because }[]
+}
+export interface RollbackPreview extends Omit<InstallPreview, "choices" | "update"> {
+  readonly choices: readonly RollbackData[]
+  readonly rollback: {
+    readonly from: string; readonly to: string; readonly updatedAt: number; readonly choices: readonly RollbackData[]
+    readonly oneWay: readonly { readonly state: string; readonly name: string }[]
+    readonly drops: readonly string[]
+    readonly affected: UpdatePreview["affected"]
+  }
+}
 export interface InstallPreview {
+  readonly reuse?: {
+    readonly version: string; readonly removedAt: number; readonly expiresAt?: number; readonly data: DataPlan
+    readonly transfers: readonly ("ordinary-data" | "settings")[]
+    readonly clears: readonly ("old-namespace" | "tokens" | "grants")[]
+  }
+  readonly update?: UpdatePreview
+  readonly preview: string
+  readonly operation: string
+  readonly expiresAt: number
+  readonly choices: readonly ("fresh" | "reuse" | "delete" | "update")[]
+  readonly grown: readonly { readonly plugin: string; readonly items: readonly PermissionItem[] }[]
+  readonly waits: readonly { readonly plugin: string; readonly because: Because }[]
   readonly source: string
   readonly digest: string
   readonly manifest: Manifest

@@ -1,9 +1,11 @@
 // Builds the fixture plugins as an author does: each in a folder of its own, with the installed command.
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
+import { packageDigest, readManifest } from "@extension-foundation/core";
+import { createHash } from "node:crypto";
 
 export const repository = fileURLToPath(new URL("../../../", import.meta.url));
 export const installFlags = ["install", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies",
@@ -15,6 +17,10 @@ export interface BuiltPlugin {
   readonly archive: string;
   /** As the archive states it. */
   readonly manifest: Manifest;
+  readonly digest: string;
+  readonly source: string;
+  readonly sourceFiles: readonly { readonly path: string; readonly digest: string }[];
+  readonly contract?: string;
 }
 
 export interface Manifest {
@@ -70,6 +76,8 @@ export interface Fixture {
   readonly version?: string;
   readonly title: string;
   readonly view: boolean;
+  /** Desktop rollback fixture: an authored ordinary state addition makes a real copy plan. */
+  readonly addedOrdinaryState?: true;
 }
 
 // The order of their dependencies: a later plugin sees the contract packages of the earlier ones.
@@ -96,12 +104,19 @@ interface Answer {
   readonly ok: boolean;
   readonly file?: string;
   readonly contract?: string;
+  readonly digest?: string;
 }
 
 /** A copy of the sources of one plugin, installed with nothing but archives and the registry. */
-async function prepare(folder: string, { id, title, view, version: own = "1.0.0" }: Fixture,
+async function prepare(folder: string, { id, title, view, version: own = "1.0.0", addedOrdinaryState }: Fixture,
   archives: Readonly<Record<string, string>>): Promise<void> {
   await cp(join(repository, "fixtures/plugins", id.replace("/", "-")), folder, { recursive: true });
+  if (addedOrdinaryState) {
+    if (id !== "dave/sender" || own !== "3.0.0") throw new Error("unexpected-rollback-fixture");
+    const source = await readFile(join(folder, "plugin.ts"), "utf8");
+    if (!source.includes("export default definePlugin({")) throw new Error("rollback-fixture-entry-required");
+    await writeFile(join(folder, "plugin.ts"), 'import { defineLogic as rollbackLogic } from "@extension-foundation/core";\nimport { sent as rollbackState } from "./contract";\n' + source.replace("export default definePlugin({", "export default definePlugin({\n  logic: rollbackLogic({ rollbackState }),"));
+  }
   // A view needs a written lower bound of React, which "catalog:" does not give.
   const catalog = await readFile(join(repository, "pnpm-workspace.yaml"), "utf8");
   const version = (name: string): string => new RegExp(`^  "?${name}"?: (.+)$`, "mu").exec(catalog)?.[1] ?? "catalog:";
@@ -127,20 +142,30 @@ async function pack(folder: string, out: string): Promise<Answer> {
 
 /** Builds the chain inside `work`, outside the repository; no plugin sees the sources of another. */
 export async function buildPlugins(work: string,
-  archives: Readonly<Record<string, string>>): Promise<{ plugins: readonly BuiltPlugin[]; extra: readonly BuiltPlugin[] }> {
+  archives: Readonly<Record<string, string>>, desktop = false): Promise<{ plugins: readonly BuiltPlugin[]; extra: readonly BuiltPlugin[]; desktop: readonly BuiltPlugin[] }> {
   const needed = ["@extension-foundation/core", "@extension-foundation/kit", "@notes/app-contract"];
   const installed: Record<string, string> = Object.fromEntries(needed.map((name) => [name, archives[name] ?? ""]));
   const built: BuiltPlugin[] = [];
-  for (const fixture of [...fixtures, ...extraFixtures]) {
+  const desktopFixtures: readonly Fixture[] = desktop ? [{ id: "hana/desk", title: "Desk", view: true },
+    { id: "dave/sender", title: "Sender with ordinary state", version: "3.0.0", view: false, addedOrdinaryState: true }] : [];
+  for (const fixture of [...fixtures, ...extraFixtures, ...desktopFixtures]) {
     const folder = join(work, fixture.id.replace("/", "-") + "-" + (fixture.version ?? "1.0.0"));
     await mkdir(folder, { recursive: true });
     await prepare(folder, fixture, installed);
-    const { file, contract } = await pack(folder, join(work, "packed", fixture.version ?? "1.0.0"));
+    const sourceFiles = await Promise.all((await readdir(folder)).filter(file => /\.(?:ts|tsx)$/u.test(file)).sort().map(async path => ({
+      path, digest: createHash("sha256").update(await readFile(join(folder, path))).digest("hex"),
+    })));
+    const { file, contract, digest } = await pack(folder, join(work, "packed", fixture.version ?? "1.0.0"));
     if (file === undefined) throw new Error("no archive of " + fixture.id);
     // A relative name: some `tar` programs read `C:` in a path as a host.
     const manifest = await execute("tar", ["-xzOf", basename(file), "package/plugin.json"], dirname(file));
-    built.push({ id: fixture.id, archive: file, manifest: JSON.parse(manifest) as Manifest });
+    const reading = readManifest(new TextEncoder().encode(manifest));
+    if (!reading.ok) throw new Error("packed manifest was refused");
+    const verified = packageDigest(reading.manifest, text => createHash("sha256").update(text).digest("hex"));
+    if (digest !== verified) throw new Error("packed digest differs from its verified manifest");
+    built.push({ id: fixture.id, archive: file, manifest: reading.manifest, digest: verified, source: folder, sourceFiles,
+      ...(contract === undefined ? {} : { contract }) });
     if (contract !== undefined) installed["@" + fixture.id + "-contract"] ??= "file:" + contract;
   }
-  return { plugins: built.slice(0, fixtures.length), extra: built.slice(fixtures.length) };
+  return { plugins: built.slice(0, fixtures.length), extra: built.slice(fixtures.length, fixtures.length + extraFixtures.length), desktop: built.slice(fixtures.length + extraFixtures.length) };
 }

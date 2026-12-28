@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { isAbsolute, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { _electron, type ElectronApplication, type Page } from "playwright";
+
+const live = new Set<ElectronApplication>();
+export const desktopsClosed = (): boolean => live.size === 0;
+
+/** Uses only an already installed application and the operator's qualified binary.
+ * No download, sandbox bypass, alternate Host or permission override is provided.
+ */
+export async function openDesktop(application: string, data: string, profile: "local" | "other" = "local"): Promise<{
+  readonly window: Page;
+  readonly close: () => Promise<void>;
+  readonly newWindow: () => Promise<Page>;
+  readonly reconnect: () => Promise<void>;
+}> {
+  const executablePath = process.env["EF_ELECTRON_PATH"];
+  assert.ok(executablePath !== undefined && isAbsolute(executablePath), "select the qualified Electron executable");
+  assert.ok(isAbsolute(application) && isAbsolute(data));
+  assert.equal(process.env["ELECTRON_RUN_AS_NODE"], undefined);
+  if (process.platform === "linux") {
+    assert.notEqual(process.getuid?.(), 0, "the official sandbox profile launches as a nonroot user");
+    assert.ok(process.env["DISPLAY"], "use the operator-selected Xvfb display");
+  }
+  for (const name of ["NOTES_APP", "NOTES_KILL", "NOTES_FAULT", "NOTES_ALLOW"]) {
+    assert.equal(process.env[name], undefined, `desktop journey requires ordinary application policy: ${name}`);
+  }
+  const environment = Object.fromEntries(Object.entries(process.env)
+    .filter((entry): entry is [string, string] => entry[1] !== undefined));
+  const app = await _electron.launch({ executablePath, chromiumSandbox: true,
+    args: [join(application, "desktop/out/main.js"), data], cwd: application,
+    env: { ...environment, EF_NOTES_NODE_PATH: process.execPath, EF_NOTES_PROFILE: profile }, timeout: 30_000 });
+  live.add(app);
+  const child = app.process();
+  const ended = once(child, "exit");
+  // The real main waits for its sole external Node Host before exiting normally.
+  // Failure retains this owner in live, so callers do not erase active data.
+  const close = async (): Promise<void> => {
+    if (!live.has(app)) return;
+    const closed = app.waitForEvent("close", { timeout: 30_000 });
+    await app.evaluate(({ BrowserWindow }) => {
+      for (const window of BrowserWindow.getAllWindows()) window.close();
+    });
+    await closed;
+    const [code, signal] = await ended;
+    assert.equal(signal, null, "normal window close must drain the external Node Host");
+    assert.equal(code, 0, "desktop or Host cleanup failed");
+    live.delete(app);
+  };
+  try {
+    const window = await app.firstWindow();
+    const isolation = await app.evaluate(({ BrowserWindow, app: electron }) => ({
+      noSandbox: electron.commandLine.hasSwitch("no-sandbox"),
+      windows: BrowserWindow.getAllWindows().map(one => ({
+        url: one.webContents.getURL(),
+        renderer: one.webContents.getOSProcessId(),
+      })),
+    }));
+    assert.equal(isolation.noSandbox, false);
+    assert.equal(isolation.windows.length, 1);
+    assert.equal(isolation.windows[0]?.url, pathToFileURL(join(application, "desktop/out/index.html")).href);
+    assert.equal(isolation.windows[0]?.url, window.url());
+    assert.ok((isolation.windows[0]?.renderer ?? 0) > 0);
+    // The actual preload checks process.sandboxed/contextIsolated before exposing
+    // notes. Its bridge requires those startup guards to pass; the main world
+    // must still have neither Node global.
+    assert.deepEqual(await window.evaluate(() => {
+      const bridge: unknown = Reflect.get(globalThis, "notes");
+      return { require: typeof Reflect.get(globalThis, "require"),
+        process: typeof Reflect.get(globalThis, "process"),
+        transport: bridge !== null && typeof bridge === "object" && "open" in bridge && typeof bridge.open === "function" };
+    }), { require: "undefined", process: "undefined", transport: true });
+    await window.getByRole("status").filter({ hasText: "Connection: open" }).waitFor();
+    const modifier = process.platform === "darwin" ? "Meta" : "Control";
+    return { window, close,
+      newWindow: async () => {
+        const opened = app.waitForEvent("window", { timeout: 30_000 });
+        await window.keyboard.press(modifier + "+Shift+N");
+        const next = await opened;
+        await next.getByRole("status").filter({ hasText: "Connection: open" }).waitFor();
+        return next;
+      },
+      reconnect: async () => {
+        const offline = window.getByText("Waiting for fresh authorization", { exact: true }).waitFor();
+        await window.keyboard.press(modifier + "+Shift+R");
+        await offline;
+        await window.getByRole("status").filter({ hasText: "Connection: open" }).waitFor();
+      },
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}

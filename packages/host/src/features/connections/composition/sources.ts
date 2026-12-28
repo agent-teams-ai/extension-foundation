@@ -1,0 +1,48 @@
+import { canonicalJson } from "@extension-foundation/core"
+import { Effect } from "effect"
+import type { AuthorizedItem, ResolvedSource } from "../../commands/contracts/view.ts"
+import { HostError } from "../../commands/contracts/host-error.ts"
+import { newReference } from "../adapters/reference.ts"
+
+interface Binding { readonly reference: string; readonly item: AuthorizedItem }
+const keyOf = (source: ResolvedSource): string => canonicalJson({ ...source })
+/** Attachment-local map. Tokens never enter manifests, diagnostics or storage. */
+export function sourceReferences() {
+  const bindings = new Map<string, Binding>()
+  const sourceKeys = new Map<string, string>()
+  const observed = new Map<string, Set<string>>()
+  const forget = (reference: string): void => {
+    const prior = bindings.get(reference)
+    if (prior !== undefined) {sourceKeys.delete(keyOf(prior.item.source))}
+    bindings.delete(reference)
+  }
+  const project = (place: string, items: readonly AuthorizedItem[]) => {
+    if (!observed.has(place) && observed.size >= 1000) {throw new HostError("limited", undefined, "limited", "later")}
+    const current = new Set(items.map((item) => keyOf(item.source)))
+    const retained = new Set([...observed.entries()].filter(([name]) => name !== place).flatMap(([, keys]) => [...keys]))
+    for (const key of current) {retained.add(key)}
+    if (retained.size > 10000) {throw new HostError("limited", undefined, "limited", "later")}
+    // Refuse before changing either the observations or any already issued reference.
+    observed.set(place, current)
+    for (const [key, reference] of sourceKeys) {if (!retained.has(key)) {forget(reference)}}
+    return items.map((item) => {
+      const key = keyOf(item.source)
+      let reference = sourceKeys.get(key)
+      if (reference === undefined) {
+        reference = newReference()
+        sourceKeys.set(key, reference)
+      }
+      bindings.set(reference, { reference, item })
+      const { source: _source, ...description } = item
+      return { ...description, from: { reference } }
+    })
+  }
+  const resolve = (reference: string) => Effect.suspend(() => {
+    const found = bindings.get(reference)
+    return found === undefined ? Effect.fail(new HostError("unavailable", undefined, "unavailable", "later")) : Effect.succeed(found.item)
+  })
+  return {
+    project, resolve,
+    clear: (): void => { bindings.clear(); sourceKeys.clear(); observed.clear() },
+  }
+}

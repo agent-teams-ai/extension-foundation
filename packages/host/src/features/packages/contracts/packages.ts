@@ -9,6 +9,9 @@ export interface CheckedPackage {
   readonly files: ReadonlyMap<string, Uint8Array>
 }
 /** `source` is a reference such as `file:/abs/a.tgz` or `npm:@acme/projects@1.2.0`. */
+export type { SourceVersion } from "./source.ts"
+import type { SourceVersion } from "./source.ts"
 export interface Packages {
+  readonly versions: (source: string, signal: AbortSignal) => Effect.Effect<readonly SourceVersion[], PackageRefused>
   readonly open: (source: string, signal: AbortSignal) => Effect.Effect<CheckedPackage, PackageRefused>
 }

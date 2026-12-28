@@ -15,7 +15,9 @@ export const shapes = {
   },
 } as const;
 
-const project = defineObject("app/project");
+export const objectTypes = { project: "app/project", note: "app/note" } as const;
+export const project = defineObject(objectTypes.project);
+export const note = defineObject(objectTypes.note);
 
 export const projects = {
   read: defineCapability("app/projects.read", { ...shapes.projectsRead, object: project.from({ id: "id" }) }),

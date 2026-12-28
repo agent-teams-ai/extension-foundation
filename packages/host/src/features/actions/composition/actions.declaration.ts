@@ -1,3 +1,4 @@
+import { RootLifetimeContract } from "../../root-lifetime/composition/root-lifetime.contracts.ts"
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { AccessContract, CapabilitiesContract } from "../../access/composition/access.contracts.ts"
@@ -12,7 +13,7 @@ export const actionsDeclaration = declareModule({
   implementationId: "extension-foundation/host/actions/default",
   owner: { authority: "extension-foundation", path: ["host"] },
   provides: [ActionsContract.provide()],
-  slots: [
+  slots: [RootLifetimeContract.slot("root-lifetime", required()),
     RunningContract.slot("running", required()),
     AccessContract.slot("access", required()),
     CapabilitiesContract.slot("capabilities", required()),

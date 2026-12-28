@@ -1,6 +1,8 @@
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import {
+  VersionChangesContract, NewerVersionsContract, InstallationSessionContract,
+  PlaceChoicesContract,
   AccessContract,
   ActionsContract,
   CallsContract,
@@ -10,6 +12,8 @@ import {
   GrantsContract,
   GuardedStatesContract,
   HistoryContract,
+  ArchiveContract,
+  StateSetsContract,
   InstallationsContract,
   NamesContract,
   PermissionSummaryContract,
@@ -29,6 +33,11 @@ export const commandsDeclaration = declareModule({
   owner: { authority: "extension-foundation", path: ["host"] },
   provides: [CommandsContract.provide()],
   slots: [
+    VersionChangesContract.slot("version-changes", required()),
+    NewerVersionsContract.slot("newer-versions", required()),
+    InstallationSessionContract.slot("session", required()),
+    ArchiveContract.slot("archive", required()),
+    StateSetsContract.slot("state-sets", required()),
     InstallationsContract.slot("installations", required()),
     PluginStatesContract.slot("plugin-states", required()),
     RunningContract.slot("running", required()),
@@ -39,6 +48,7 @@ export const commandsDeclaration = declareModule({
     DiagnosticsContract.slot("diagnostics", required()),
     PluginFilesContract.slot("files", required()),
     CapabilitiesContract.slot("capabilities", required()),
+    PlaceChoicesContract.slot("place-choices", required()),
     AccessContract.slot("access", required()),
     GuardedStatesContract.slot("guarded-states", required()),
     PluginSettingsContract.slot("settings", required()),

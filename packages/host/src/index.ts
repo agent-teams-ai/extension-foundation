@@ -1,4 +1,4 @@
-export type { RecordKind, StoredRecord, PluginStorage } from "./features/installations/contracts/storage.ts"
+export type { RecordKind, StoredRecord, PluginStorage, ConditionalRecord, InstallationSlots } from "./features/installations/contracts/storage.ts"
 export type { Subject } from "./features/installations/contracts/subject.ts"
 export type { PluginFiles } from "./features/plugin-instance/contracts/files.ts"
 export type { CapabilityInfo, Capabilities } from "./features/access/contracts/capabilities.ts"
@@ -12,16 +12,25 @@ export type { ObjectId } from "./features/installations/contracts/object.ts"
 export { HostError } from "./features/commands/contracts/host-error.ts"
 export type {
   Activity,
+  ActivityCursor,
+  ActivityPage,
   Allowed,
   Area,
   Because,
   CallOptions,
+  ChangeAction,
+  OperationStatus,
   Changed,
+  Connection,
   Grant,
   HistoryFilter,
   Host,
   HostOptions,
   InstallPreview,
+  UpdatePreview,
+  RollbackData,
+  RollbackPreview,
+  RemovalPreview,
   Missing,
   NeedProblem,
   PermissionItem,
@@ -36,3 +45,6 @@ export type { Conflict, PlacedItem } from "./features/actions/contracts/items.ts
 export type { DiagnosticEntry } from "./features/diagnostics/contracts/entry.ts"
 export type { Answer, GraphLink, GraphNode, LinkKind, NodeKind, Relations } from "./features/relation-graph/contracts/relations.ts"
 export type { CleanupReport } from "./features/running/contracts/report.ts"
+
+export type { ConnectionDisplayPolicy } from "./features/commands/contracts/connection.ts"
+export type { OrdinaryDraftField } from "./features/commands/contracts/view-data.ts"

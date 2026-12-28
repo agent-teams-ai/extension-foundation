@@ -1,12 +1,14 @@
 import { implement } from "@get-modular/effect"
-import { Effect, Scope } from "effect"
+import { Clock, Effect, Scope, Semaphore } from "effect"
 import { makeLanes, newActivity } from "../adapters/delivery-queue.ts"
+import { deliveryScope } from "../adapters/delivery-scope.ts"
 import { matcher } from "../application/operation/values.ts"
 import { makeDeliveries } from "../application/use-cases/emit-event.ts"
 import { WORKERS } from "../application/records/events.ts"
 import type { Delivery } from "../application/records/events.ts"
-import { refreshActions } from "../application/use-cases/refresh-actions.ts"
+import { prepareActions } from "../application/use-cases/prepare-actions.ts"
 import type { Sets } from "../application/use-cases/refresh-actions.ts"
+import { captureOperation } from "../application/operation/captured-operation.ts"
 import { runOperation } from "../application/use-cases/run-operation.ts"
 import type { Actions } from "../contracts/actions.ts"
 import { CallFailed } from "../../plugin-instance/contracts/errors.ts"
@@ -20,37 +22,41 @@ const failures = Object.freeze({
 
 export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (dependencies) =>
   Effect.gen(function* () {
-    const { running, access, capabilities, diagnostics, events, storage, history } = dependencies
-    const scope = yield* Effect.scope
+    const { running, access, capabilities, diagnostics, events, storage, history, "root-lifetime": rootLifetime } = dependencies
+    const clock = yield* Clock.Clock
+    const { scope, stop } = yield* deliveryScope
     const sets: Sets = new Map()
+    const preparing = new Map<string, object>()
+    const publishing = new Map<string, Semaphore.Semaphore>()
     const applicationEvents = new Map(events.map(({ id, data }) => [id, matcher(data)]))
     const lanes = (run: (delivery: Delivery) => Effect.Effect<void>) =>
       Scope.provide(makeLanes({ workers: WORKERS, run }), scope)
     const neighbours = { running, access, diagnostics, failures, sets }
-    const stored = { storage, history, scope }
+    const stored = { storage, history, scope, stop, rootLifetime, now: () => clock.currentTimeMillisUnsafe() }
     const deliveries = makeDeliveries({ ...neighbours, ...stored, applicationEvents, newActivity, lanes })
+    yield* Effect.addFinalizer(() => deliveries.finalize)
     const operations = { ...neighbours, deliveries }
     const actions: Actions = Object.freeze({
-      refresh: (area, active, choices, idle) =>
-        Effect.suspend(() => {
-          const known = { sets, capabilities, applicationEvents: events.map(({ id }) => id) }
-          const installed = { manifests: active.map((p) => p.manifest), choices, idle }
-          const { conflicts, facts } = refreshActions(known, area, installed)
-          // Stored deliveries go on only with the new plan and its rights.
-          return access.refresh(area, facts).pipe(Effect.andThen(deliveries.replanned(area)), Effect.as(conflicts))
-        }),
+      prepare: (area, active, choices, idle) => prepareActions({ sets, capabilities, access, preparing, publishing,
+        applicationEvents: events.map(({ id }) => id) }, area,
+      { manifests: active.map((p) => p.manifest),
+        installations: active.map(({ installation }) => ({ plugin: installation.key.plugin, installationId: installation.installationId })),
+        choices, idle }),
+      resume: deliveries.replanned,
+      capture: (request, options) => captureOperation(operations, request, options),
       run: (request) => runOperation(operations, request),
       items: (area, place) => structuredClone(sets.get(area)?.plan.places.get(place) ?? []),
       describe: (area, operation) => {
         const found = sets.get(area)?.operations.get(operation)
-        return found && structuredClone({
+        return found?.admission.current === true ? structuredClone({
           input: found.declared.input,
           output: found.declared.output,
           long: found.declared.long === true,
           effect: found.effect,
-        })
+        }) : undefined
       },
       emit: deliveries.emit,
+      close: deliveries.close,
     } satisfies Actions)
     return { instance: actions, capabilities: { "extension-foundation/host/actions": actions } }
   }),

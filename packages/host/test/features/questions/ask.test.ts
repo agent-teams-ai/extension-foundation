@@ -127,12 +127,13 @@ test("the text of an input is nowhere in the storage", async () => {
   assert.ok(!JSON.stringify(all).includes("secret text"))
 })
 
-test("a corrupt record blocks neither the area nor removeAll", async () => {
+test("after complete recovery a corrupt record blocks neither the area nor removeAll", async () => {
   const neighbours = world()
   const broken = "team/acme%2Fnotes/broken/"
-  await neighbours.memory.save({ kind: "questions", key: broken, value: { target: 1 }, expected: "absent" })
   await withQuestions(neighbours, ({ questions }) =>
     Effect.gen(function* () {
+      assert.deepEqual((yield* questions.list("team")).items, [])
+      yield* Effect.promise(() => neighbours.memory.save({ kind: "questions", key: broken, value: { target: 1 }, expected: "absent" }))
       yield* questions.ask(asked())
       assert.equal((yield* questions.list("team")).items.length, 1)
       yield* questions.moveObject("team", project("x"), project("y"))
@@ -140,4 +141,27 @@ test("a corrupt record blocks neither the area nor removeAll", async () => {
     }),
   )
   assert.deepEqual(await neighbours.memory.list("questions", { from: "", to: "~" }), [])
+})
+
+test("corrupt startup evidence cannot reclaim claims and explicit removal permits recovery", async () => {
+  const original = world()
+  const broken = "team/acme%2Fnotes/broken/"
+  await original.memory.save({ kind: "questions", key: broken, value: { target: 1 }, expected: "absent" })
+  let recoveries = 0
+  const neighbours = { ...original, grants: { ...original.grants,
+    recoverClaims: (...args: Parameters<typeof original.grants.recoverClaims>) =>
+      Effect.sync(() => { recoveries += 1 }).pipe(Effect.andThen(original.grants.recoverClaims(...args))),
+  } }
+  await withQuestions(neighbours, ({ questions }) => Effect.gen(function* () {
+    assert.equal((yield* Effect.flip(questions.ask(asked())))._tag, "StorageFailed")
+    assert.equal((yield* Effect.flip(questions.list("team")))._tag, "StorageFailed")
+    assert.equal(recoveries, 0, "incomplete evidence must not prune any claim")
+    assert.equal((yield* Effect.promise(() => original.memory.list("questions", { from: "", to: "~" }))).length, 1)
+    yield* questions.removeAll(asked().key)
+    assert.equal(yield* questions.ask(asked()), "asked")
+    assert.equal((yield* questions.list("team")).items.length, 1)
+    assert.equal(recoveries, 1)
+    yield* questions.removeAll(asked().key)
+  }))
+  assert.deepEqual(await original.memory.list("questions", { from: "", to: "~" }), [])
 })

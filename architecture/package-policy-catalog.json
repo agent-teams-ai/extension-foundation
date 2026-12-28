@@ -60,28 +60,76 @@
         "names",
         "guarded-states",
         "grants",
+        "root-lifetime",
         "questions",
         "history",
         "settings",
         "permission-summary",
+        "newer-versions",
+        "version-changes",
         "network",
         "capabilities",
         "packages",
         "commands",
+        "place-choices",
         "connections"
       ],
       "platformLayout": {
         "surfaces": [
           {
             "id": "client",
-            "role": "contract-only",
+            "role": "fixed-feature",
             "files": [
-              "src/client/contracts.ts"
+              "src/client/commands.ts",
+              "src/client/composition/client.factory.ts",
+              "src/client/composition/projections.ts",
+              "src/client/connection.ts",
+              "src/client/contracts.ts",
+              "src/client/decode.ts",
+              "src/client/form.ts",
+              "src/client/index.ts",
+              "src/client/options.ts",
+              "src/client/projection.ts",
+              "src/client/session.ts",
+              "src/client/topics.ts",
+              "src/client/views.ts"
             ],
             "entrypoints": [
-              "src/client/contracts.ts"
+              "src/client/contracts.ts",
+              "src/client/connection.ts",
+              "src/client/index.ts",
+              "src/client/options.ts",
+              "src/client/composition/client.factory.ts"
             ],
-            "tests": []
+            "tests": [
+              {
+                "id": "client.test",
+                "root": "test/features/client"
+              }
+            ]
+          },
+          {
+            "id": "react",
+            "role": "react-adapter",
+            "files": [
+              "src/react/context.ts",
+              "src/react/contracts.ts",
+              "src/react/failure.ts",
+              "src/react/host.ts",
+              "src/react/index.ts",
+              "src/react/loader.ts",
+              "src/react/place.ts",
+              "src/react/view.ts"
+            ],
+            "entrypoints": [
+              "src/react/index.ts"
+            ],
+            "tests": [
+              {
+                "id": "react.test",
+                "root": "test/features/react"
+              }
+            ]
           },
           {
             "id": "trial",
@@ -123,15 +171,17 @@
             "tests": []
           }
         ],
-        "contractFeatures": [
+        "contractFeatures": [],
+        "testDependencies": [
           {
-            "name": "connections",
-            "entrypoints": [
-              "src/features/connections/contracts/messages.ts"
-            ]
+            "from": "commands",
+            "to": "version-changes"
+          },
+          {
+            "from": "commands",
+            "to": "plugin-instance"
           }
-        ],
-        "testDependencies": []
+        ]
       }
     },
     "extension.kit": {

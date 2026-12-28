@@ -7,9 +7,9 @@ import { wire } from "./wiring.ts"
 
 export const commandsModule = implement<CommandsPorts>()(commandsDeclaration, (dependencies) =>
   Effect.gen(function* () {
-    const commands = commandsOf(wire(dependencies), yield* Effect.scope)
-    // Released first: every slot it uses is still there.
-    yield* Effect.addFinalizer(() => commands.close)
-    return { instance: commands, capabilities: { "extension-foundation/host/commands": commands } }
+    const owner = commandsOf(wire(dependencies), yield* Effect.scope)
+    // Join our actual task first; provider finalizers then drain their own tasks.
+    yield* Effect.addFinalizer(() => owner.finalize)
+    return { instance: owner.commands, capabilities: { "extension-foundation/host/commands": owner.commands } }
   }),
 )

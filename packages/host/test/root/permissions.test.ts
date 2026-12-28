@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { HostError, oneOwner } from "../../src/index.ts"
 import type { Subject } from "../../src/index.ts"
-import { ann, code, revisionOf, write } from "./host-support.ts"
+import { ann, code, remove, revisionOf, write } from "./host-support.ts"
 import { bound, caller, fixture, info, installed, only, opened, p1, post, shape } from "./permission-support.ts"
 
 const bob: Subject = { kind: "person", id: "bob" }
@@ -12,10 +12,10 @@ const allowP1 = { contribution: caller, target: info.id, object: p1, lasts: "alw
 test("a call without a grant is refused and asked; the answer lets the next call through", async () => {
   const given = fixture()
   const { host, area } = await opened(given)
-  const preview = await area.preview("mem:acme/a")
+  const preview = await area.preview("mem:acme/a", ann)
   assert.deepEqual(preview.problems, [])
   assert.deepEqual(preview.permissions.filter((item) => item.kind === "need").map((item) => item.target), [info.id])
-  await area.install(preview, ann)
+  await area.install(preview.preview, ann)
   const words = post(area, "p1", "private words")
   await assert.rejects(words, (error) => error instanceof HostError && error.retry === "after-grant")
   assert.equal(await code(words), "denied")
@@ -119,13 +119,13 @@ test("allow takes what the plugin asks for, and only that", async () => {
 test("managing the area and its history take `host/manage`", async () => {
   const given = fixture()
   const { host, area } = await opened(given)
-  const preview = await area.preview("mem:acme/a")
-  assert.equal(await code(area.install(preview, bob)), "not-allowed")
-  await area.install(preview, ann)
+  const preview = await area.preview("mem:acme/a", ann)
+  assert.equal(await code(area.install(preview.preview, bob)), "not-allowed")
+  await area.install(preview.preview, ann)
   const revision = await revisionOf(area, "acme/a")
   for (const refused of [
     () => area.disable("acme/a", revision, bob), () => area.enable("acme/a", revision, bob),
-    () => area.remove("acme/a", revision, "keep", bob), () => area.choose(write, caller, bob),
+    () => remove(area, "acme/a", "keep", bob), () => area.choose(write, caller, bob),
     () => area.order(write, [caller], bob), () => area.history({}, 10, bob),
     () => area.saveSettings("acme/a", { label: "b" }, bob), () => area.trust("acme/a", true, bob, true),
   ]) {
@@ -143,19 +143,19 @@ test("managing the area and its history take `host/manage`", async () => {
   assert.equal(await code(post(area)), "done")
   assert.equal(await code(area.history({}, 0, ann)), "bad-value")
   const activities = await area.history({ plugin: "acme/a" }, 10, ann)
-  assert.equal(activities.length > 0, true)
+  assert.equal(activities.activities.length > 0, true)
   await host.close()
 })
 
 test("a decision that cannot be written stops the command, except taking a permission away", async () => {
   const given = fixture()
   const { host, area } = await opened(given)
-  const preview = await area.preview("mem:acme/a")
+  const preview = await area.preview("mem:acme/a", ann)
   given.down.history = true
-  assert.equal(await code(area.install(preview, ann)), "storage-failed")
+  assert.equal(await code(area.install(preview.preview, ann)), "storage-failed")
   assert.deepEqual(await area.list(), [])
   given.down.history = false
-  await area.install(preview, ann)
+  await area.install(preview.preview, ann)
   await area.allow("acme/a", [allowP1], ann)
   const { grants } = await area.permissions("acme/a", ann)
   given.down.history = true
@@ -174,11 +174,11 @@ test("a removed plugin leaves no grant and no question for the next one of its n
   await area.allow("acme/a", [allowP1], ann)
   assert.equal(await code(post(area, "p2")), "denied")
   given.removed.length = 0
-  await area.remove("acme/a", await revisionOf(area, "acme/a"), "keep", ann)
+  await remove(area, "acme/a", "keep")
   // Questions go first: an answer in between must not leave a grant.
   assert.ok(given.removed.indexOf("questions") < given.removed.indexOf("grants"), given.removed.join(" "))
   assert.deepEqual((await area.questions(ann)).items, [])
-  await installed(area)
+  await installed(area, "reuse")
   assert.deepEqual((await area.permissions("acme/a", ann)).grants, [])
   assert.equal(await code(post(area)), "denied")
   await host.close()
@@ -187,9 +187,9 @@ test("a removed plugin leaves no grant and no question for the next one of its n
 test("a need that names no object is refused at installation", async () => {
   const given = fixture(shape([{ id: info.id }]))
   const { host, area } = await opened(given)
-  const preview = await area.preview("mem:acme/a")
+  const preview = await area.preview("mem:acme/a", ann)
   assert.deepEqual(preview.problems.map((problem) => problem.code), ["need-without-object"])
-  assert.equal(await code(area.install(preview, ann)), "need-problems")
+  assert.equal(await code(area.install(preview.preview, ann)), "need-problems")
   assert.deepEqual(await area.list(), [])
   await host.close()
 })

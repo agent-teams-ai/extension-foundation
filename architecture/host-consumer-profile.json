@@ -16,7 +16,8 @@
     "@get-modular/assembly": "0.9.0",
     "@get-modular/effect": "0.4.0",
     "@get-modular/conformance": "0.7.0",
-    "@get-modular/resources": "0.3.0"
+    "@get-modular/resources": "0.3.0",
+    "@get-modular/observation": "0.3.0"
   },
   "roots": [
     "packages/host/src/composition/host.root.ts",
@@ -44,14 +45,18 @@
     "installations",
     "names",
     "network",
+    "newer-versions",
     "packages",
     "permission-summary",
+    "place-choices",
     "plugin-instance",
     "questions",
     "relation-graph",
     "rights",
+    "root-lifetime",
     "running",
-    "settings"
+    "settings",
+    "version-changes"
   ],
   "declarations": [
     "packages/host/src/composition/host-inputs.declaration.ts",
@@ -61,6 +66,7 @@
     "packages/host/src/features/calls/composition/calls.declaration.ts",
     "packages/host/src/features/capabilities/composition/capabilities.declaration.ts",
     "packages/host/src/features/commands/composition/commands.declaration.ts",
+    "packages/host/src/features/connections/composition/connections.declaration.ts",
     "packages/host/src/features/diagnostics/composition/diagnostics.declaration.ts",
     "packages/host/src/features/grants/composition/grants.declaration.ts",
     "packages/host/src/features/guarded-states/composition/guarded-states.declaration.ts",
@@ -69,44 +75,186 @@
     "packages/host/src/features/installations/composition/plugin-states.declaration.ts",
     "packages/host/src/features/names/composition/names.declaration.ts",
     "packages/host/src/features/network/composition/network.declaration.ts",
+    "packages/host/src/features/newer-versions/composition/newer-versions.declaration.ts",
     "packages/host/src/features/packages/composition/packages.declaration.ts",
     "packages/host/src/features/permission-summary/composition/permission-summary.declaration.ts",
+    "packages/host/src/features/place-choices/composition/place-choices.declaration.ts",
     "packages/host/src/features/plugin-instance/composition/plugin-instance.declaration.ts",
     "packages/host/src/features/questions/composition/questions.declaration.ts",
     "packages/host/src/features/relation-graph/composition/relation-graph.declaration.ts",
+    "packages/host/src/features/root-lifetime/composition/root-lifetime.declaration.ts",
     "packages/host/src/features/running/composition/running.declaration.ts",
-    "packages/host/src/features/settings/composition/settings.declaration.ts"
+    "packages/host/src/features/settings/composition/settings.declaration.ts",
+    "packages/host/src/features/version-changes/composition/version-changes.declaration.ts"
   ],
   "boundaries": [
     {
+      "id": "version-changes",
+      "classification": "composed",
+      "execution": "native-effect",
+      "sourceRoot": "packages/host/src/features/version-changes",
+      "sources": [
+        "packages/host/src/features/version-changes/index.ts",
+        "packages/host/src/features/version-changes/composition/version-changes.contracts.ts",
+        "packages/host/src/features/version-changes/contracts/version-changes.ts",
+        "packages/host/src/features/version-changes/composition/version-changes.declaration.ts",
+        "packages/host/src/features/version-changes/composition/version-changes.module.ts",
+        "packages/host/src/features/version-changes/composition/version-changes.group.ts"
+      ],
+      "typesOnly": [
+        "packages/host/src/features/version-changes/index.ts"
+      ],
+      "tests": [
+        "packages/host/test/features/version-changes/version-changes.module.test.ts",
+        "packages/host/test/features/version-changes/migrate.test.ts",
+        "packages/host/test/features/version-changes/take-back.test.ts",
+        "packages/host/test/features/version-changes/affected.test.ts",
+        "packages/host/test/bindings/version-changes.ts",
+        "packages/host/test/root/version-changes-bindings.test.ts"
+      ],
+      "pending": "D2 state-set and file providers, I7 root wiring and installed migration qualification",
+      "forbiddenPackages": []
+    },
+    {
       "id": "connections",
-      "classification": "contracts-only",
-      "execution": "none",
+      "classification": "composed",
+      "execution": "native-effect",
       "sourceRoot": "packages/host/src/features/connections",
       "sources": [
-        "packages/host/src/features/connections/contracts/messages.ts"
+        "packages/host/src/features/connections/contracts/messages.ts",
+        "packages/host/src/features/connections/composition/connections.contracts.ts",
+        "packages/host/src/features/connections/composition/connections.declaration.ts",
+        "packages/host/src/features/connections/composition/connections.module.ts",
+        "packages/host/src/features/connections/composition/connections.group.ts"
       ],
       "typesOnly": [
         "packages/host/src/features/connections/contracts/messages.ts"
       ],
       "tests": [
-        "packages/host/test/features/connections/messages.types.ts"
+        "packages/host/test/features/connections/messages.types.ts",
+        "packages/host/test/features/connections/connections.module.test.ts",
+        "packages/host/test/bindings/connections.ts",
+        "packages/host/test/root/connections-root.test.ts"
       ],
-      "pending": "V1 authorized transport"
+      "pending": "joined connection root, invalidation and installed view qualification",
+      "forbiddenPackages": []
     },
     {
       "id": "client",
-      "classification": "contracts-only",
-      "execution": "none",
+      "classification": "fixed-feature",
+      "execution": "resources-observation",
       "sourceRoot": "packages/host/src/client",
       "sources": [
-        "packages/host/src/client/contracts.ts"
+        "packages/host/src/client/contracts.ts",
+        "packages/host/src/client/composition/client.factory.ts",
+        "packages/host/src/client/composition/projections.ts"
       ],
       "typesOnly": [
         "packages/host/src/client/contracts.ts"
       ],
-      "tests": [],
-      "pending": "V3 browser composition"
+      "tests": [
+        "packages/host/test/features/client/client.test.ts",
+        "packages/host/test/features/client/connection.test.ts",
+        "packages/host/test/features/client/bundle.test.ts",
+        "packages/host/test/features/client/lifetime.test.ts"
+      ],
+      "pending": "exact bundle, lifecycle, browser and installed qualification",
+      "forbiddenPackages": [
+        "@get-modular/assembly",
+        "@get-modular/core",
+        "@get-modular/effect",
+        "effect"
+      ]
+    },
+    {
+      "id": "react",
+      "classification": "adapter",
+      "execution": "borrowed-client",
+      "sourceRoot": "packages/host/src/react",
+      "sources": [
+        "packages/host/src/react/context.ts",
+        "packages/host/src/react/contracts.ts",
+        "packages/host/src/react/failure.ts",
+        "packages/host/src/react/host.ts",
+        "packages/host/src/react/index.ts",
+        "packages/host/src/react/loader.ts",
+        "packages/host/src/react/place.ts",
+        "packages/host/src/react/view.ts"
+      ],
+      "typesOnly": [],
+      "tests": [
+        "packages/host/test/features/react/failures.test.ts",
+        "packages/host/test/features/react/lifetime.test.ts"
+      ],
+      "pending": "actual React lifecycle and browser qualification",
+      "forbiddenPackages": []
+    },
+    {
+      "id": "place-choices",
+      "classification": "composed",
+      "execution": "native-effect",
+      "sourceRoot": "packages/host/src/features/place-choices",
+      "sources": [
+        "packages/host/src/features/place-choices/composition/place-choices.contracts.ts",
+        "packages/host/src/features/place-choices/composition/place-choices.declaration.ts",
+        "packages/host/src/features/place-choices/composition/place-choices.module.ts",
+        "packages/host/src/features/place-choices/composition/place-choices.group.ts"
+      ],
+      "typesOnly": [],
+      "tests": [
+        "packages/host/test/features/place-choices/place-choices.test.ts",
+        "packages/host/test/bindings/place-choices.ts",
+        "packages/host/test/root/view-commands.test.ts"
+      ],
+      "pending": "H3 grants lifetime, D4 running generation capture and installed view command qualification",
+      "forbiddenPackages": []
+    },
+    {
+      "id": "newer-versions",
+      "classification": "composed",
+      "execution": "native-effect",
+      "sourceRoot": "packages/host/src/features/newer-versions",
+      "sources": [
+        "packages/host/src/features/newer-versions/composition/newer-versions.contracts.ts",
+        "packages/host/src/features/newer-versions/composition/newer-versions.declaration.ts",
+        "packages/host/src/features/newer-versions/composition/newer-versions.module.ts",
+        "packages/host/src/features/newer-versions/composition/newer-versions.group.ts",
+        "packages/host/src/features/newer-versions/application/use-cases/find-newer-versions.ts"
+      ],
+      "typesOnly": [],
+      "tests": [
+        "packages/host/test/features/newer-versions/newer-versions.module.test.ts",
+        "packages/host/test/bindings/newer-versions.ts"
+      ],
+      "pending": "hint-only metadata and stale-source checks, I7 root wiring and actual installed qualification",
+      "forbiddenPackages": []
+    },
+    {
+      "id": "root-lifetime",
+      "classification": "composed",
+      "execution": "native-effect",
+      "sourceRoot": "packages/host/src/features/root-lifetime",
+      "sources": [
+        "packages/host/src/features/root-lifetime/index.ts",
+        "packages/host/src/features/root-lifetime/composition/root-lifetime.contracts.ts",
+        "packages/host/src/features/root-lifetime/composition/root-lifetime.declaration.ts",
+        "packages/host/src/features/root-lifetime/composition/root-lifetime.module.ts",
+        "packages/host/src/features/root-lifetime/composition/root-lifetime.group.ts",
+        "packages/host/src/features/root-lifetime/contracts/lifetime.ts",
+        "packages/host/src/features/root-lifetime/application/records/lifetimes.ts"
+      ],
+      "typesOnly": [
+        "packages/host/src/features/root-lifetime/index.ts"
+      ],
+      "tests": [
+        "packages/host/test/features/root-lifetime/root-lifetime.module.test.ts",
+        "packages/host/test/features/root-lifetime/lifetime.test.ts",
+        "packages/host/test/bindings/root-lifetime.ts",
+        "packages/host/test/root/lifetime-revisions.test.ts",
+        "packages/host/test/root/root-retirement.test.ts"
+      ],
+      "pending": "joined nested authority, original retirement acknowledgement and recovery qualification",
+      "forbiddenPackages": []
     }
   ],
   "outerAdapters": [
@@ -118,6 +266,23 @@
       "network": "plan-only",
       "clock": "effect-test-clock"
     }
+  ],
+  "integrationEvidence": [
+    "packages/host/src/composition/host.modules.ts",
+    "packages/host/test/composition/version-application/graph.ts",
+    "packages/host/test/composition/plugin-states-revision.test.ts",
+    "packages/host/test/root/guarded-states-revision.test.ts",
+    "packages/host/test/features/installations/state-corruption.test.ts",
+    "packages/host/test/root/guarded-states-objects.test.ts",
+    "packages/host/test/root/held-nested.test.ts",
+    "packages/host/test/root/reviewed-install.test.ts",
+    "packages/host/test/root/version-application.test.ts",
+    "packages/host/test/root/close-owner.test.ts",
+    "packages/host/test/features/commands/close-owner.test.ts",
+    "packages/host/test/features/running/live-update.test.ts",
+    "packages/host/test/features/running/update-close.test.ts",
+    "packages/host/test/features/running/retirement.test.ts",
+    "packages/host/test/features/running/native-lifetime.test.ts"
   ],
   "nativeQualification": {
     "command": "qualification:host-native:check",

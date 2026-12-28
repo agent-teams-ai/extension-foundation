@@ -1,5 +1,6 @@
 import type { Json } from "@extension-foundation/core"
 import { Effect } from "effect"
+import { settingsAuthorization } from "../records/settings-admission.ts"
 import type { AreaState } from "../records/area-state.ts"
 import { note, requireManage, requirePerson } from "../records/guard.ts"
 import type { Subject } from "../ports/records.ts"
@@ -29,12 +30,19 @@ export function saveSettings(deciding: Deciding, state: AreaState, saving: Savin
     const { plugin, values, by, shown } = saving
     yield* requirePerson(deciding, by)
     const key = yield* installed(deciding, state.area, plugin)
-    if (yield* forEveryone(deciding, state, saving)) {
+    const selected = yield* deciding.installations.get(key)
+    if (selected === undefined) {return yield* Effect.fail(deciding.failures.notFound(plugin))}
+    const shared = yield* forEveryone(deciding, state, saving)
+    if (shared) {
       yield* requireManage(deciding, state.area, by)
     }
     // Names only: a value may be a secret.
     const what = `settings ${Object.keys(values).join(",")}`
     yield* note(deciding, { area: state.area, plugin, by, what, objects: [] })
-    yield* deciding.permissions.settings.save(key, by, values, shown)
+    // This is the final rights check for this bounded admission, after the audit await.
+    yield* requirePerson(deciding, by)
+    if (shared) {yield* requireManage(deciding, state.area, by)}
+    yield* deciding.permissions.settings.saveAdmitted(key, by, { values, installationId: selected.installationId, installationRevision: selected.revision,
+      ...(shown === undefined ? {} : { shown }) }, settingsAuthorization(deciding, state.area, by, shared))
   })
 }

@@ -122,7 +122,7 @@ test("Host and Kit agree on one archive corpus and refusal leaves the consumer u
       await writeFile(join(folder, "package.json"), description)
       await writeFile(file, await entry.bytes())
       let outcome = "opened"
-      try { await area.preview(pathToFileURL(file).href) }
+      try { await area.preview(pathToFileURL(file).href, { kind: "person", id: "package-corpus" }) }
       catch (error) { assert.ok(error instanceof HostError); outcome = error.code }
       assert.equal(outcome, entry.expected, entry.name)
       const used = await useArchive(file, folder, entry.expected === "opened")

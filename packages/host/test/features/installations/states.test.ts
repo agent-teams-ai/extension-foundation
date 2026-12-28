@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect, Exit, Fiber, Scope } from "effect"
-import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
+import { createMemoryStorage, createMemoryStorageBacking } from "../../../src/features/installations/testing/memory-storage.ts"
 import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
 import type { Subject } from "../../../src/features/installations/contracts/subject.ts"
 import type { PluginStates } from "../../../src/features/installations/contracts/plugin-states.ts"
@@ -122,13 +122,15 @@ test("11: each person has a value of their own, an agent acting for a person sha
 })
 
 test("12: a session value lives only in the module", async () => {
-  const storage = createMemoryStorage()
+  const backing = createMemoryStorageBacking()
+  let storage = createMemoryStorage(backing)
   await run(storage, (states) =>
     Effect.gen(function* () {
       yield* states.write(ref("acme/notes/session"), { value: 9, activity: "a" })
       assert.equal((yield* states.read(ref("acme/notes/session"))).value, 9)
     }),
   )
+  storage = createMemoryStorage(backing)
   await withFeature(storage, ({ states }) =>
     Effect.gen(function* () {
       assert.equal((yield* states.read(ref("acme/notes/session"))).value, 0)
@@ -196,7 +198,7 @@ test("a corrupted state record is reported and left as it is", async () => {
       const [record] = yield* Effect.promise(() => storage.list("state", { from: "a", to: "z" }))
       assert.ok(record !== undefined)
       yield* Effect.promise(() => storage.save({ kind: "state", key: record.key, value: 5, expected: 1 }))
-      assert.equal((yield* Effect.flip(states.read(ref())))._tag, "InvalidValue")
+      assert.equal((yield* Effect.flip(states.read(ref())))._tag, "StateCorrupt")
       assert.equal((yield* Effect.flip(states.write(ref(), { value: 2, activity: "a" })))._tag, "InvalidValue")
       assert.equal((yield* Effect.promise(() => storage.read("state", record.key)))?.value, 5)
     }),
@@ -323,9 +325,11 @@ test("a write that waited while the plugin was removed is refused", async () => 
       while (gate.reads.installation === before) {
         yield* Effect.yieldNow
       }
-      yield* Effect.orDie(installations.remove(ref().key, 1))
+      const removing = yield* Effect.forkChild(Effect.orDie(installations.remove(ref().key, 1)), { startImmediately: true })
+      yield* Effect.yieldNow
       gate.release()
       yield* Fiber.join(first)
+      yield* Fiber.join(removing)
       assert.equal((yield* Fiber.join(late))._tag, "InvalidValue")
       assert.equal((yield* Effect.promise(() => gate.inner.list("state", { from: "a", to: "z" }))).length, 1)
     }),
@@ -379,4 +383,24 @@ test("an item key is read once", async () => {
       assert.equal((yield* states.read({ ...tally, itemKey: { id: "one" } })).value, 5)
     }),
   )
+})
+
+test("caller interruption retains an admitted state save until actual settlement", async () => {
+  const gate = held()
+  await run(gate.storage, (states, installations) => Effect.gen(function* () {
+    const source = (yield* installations.get(ref().key))!
+    yield* installations.create(installation("bob/notes"), { ...manifest, id: "bob/notes" })
+    const saving = yield* Effect.forkChild(states.write(ref(), { value: 1, activity: "a" }))
+    yield* Effect.promise(() => gate.entered)
+    const interrupting = yield* Effect.forkChild(Fiber.interrupt(saving), { startImmediately: true })
+    const removing = yield* Effect.forkChild(installations.remove(source.key, source.revision), { startImmediately: true })
+    const neighbour = { ...ref(), key: { area: "team", plugin: "bob/notes" } }
+    yield* states.write(neighbour, { value: 8, activity: "unrelated" })
+    assert.equal((yield* installations.get(source.key))?.installationId, source.installationId)
+    assert.equal((yield* states.read(neighbour)).value, 8)
+    gate.release()
+    yield* Fiber.join(interrupting)
+    yield* Fiber.join(removing)
+    assert.equal(yield* installations.get(source.key), undefined)
+  }))
 })

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { storageChecks } from "@extension-foundation/host/testing";
-import { openDatabase } from "../src/db/orm.ts";
+import { closeDatabase, openDatabase } from "../src/db/orm.ts";
 import { pluginFiles } from "../src/db/plugin-files.ts";
 import { pluginStorage } from "../src/db/plugin-storage.ts";
 
@@ -18,7 +18,7 @@ const checks = storageChecks(async () => {
   return {
     storage: pluginStorage(orm),
     async dispose() {
-      await orm.close();
+      await closeDatabase(orm);
       rmSync(data, { recursive: true, force: true });
     },
   };

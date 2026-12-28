@@ -27,7 +27,14 @@ export function killing(ports: Ports, spec: string | undefined): Ports {
   };
   const { storage, files } = ports;
   return {
-    storage: { ...storage, save: record => counted("save", () => storage.save(record)) },
+    storage: {
+      ...storage,
+      save: record => counted("save", () => storage.save(record)),
+      installationSlots: {
+        ...storage.installationSlots,
+        compare: record => counted("save", () => storage.installationSlots.compare(record)),
+      },
+    },
     files: { ...files, put: (digest, content) => counted("put", () => files.put(digest, content)) },
   };
 }

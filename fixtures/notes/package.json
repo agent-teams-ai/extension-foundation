@@ -4,19 +4,30 @@
   "private": true,
   "type": "module",
   "description": "Private single-user TEST application without a window: JSON commands on stdin, SQLite storage.",
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json --pretty false && tsc --project e2e/tsconfig.desktop.json --pretty false && tsc --project desktop/tsconfig.renderer.json --pretty false && tsc --project desktop/tsconfig.json --noEmit --pretty false && tsc --project desktop/tsconfig.preload.json --noEmit --pretty false && tsc --project desktop/tsconfig.build.json --pretty false"
+  },
   "dependencies": {
     "@extension-foundation/core": "workspace:*",
     "@extension-foundation/host": "workspace:*",
     "@notes/app-contract": "workspace:*",
     "@mikro-orm/core": "catalog:",
     "@mikro-orm/sqlite": "catalog:",
-    "typebox": "catalog:"
+    "typebox": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@extension-foundation/kit": "workspace:*",
     "tar": "catalog:",
     "@types/better-sqlite3": "catalog:",
     "@types/node": "catalog:",
-    "node-or-bun": "catalog:"
+    "node-or-bun": "catalog:",
+    "electron": "catalog:",
+    "esbuild": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@hana/desk": "workspace:*",
+    "playwright": "catalog:"
   }
 }

@@ -48,6 +48,9 @@ const PluginRecordSchema = defineEntity({
     key: p.string().primary(),
     revision: p.integer(),
     value: p.text(),
+    condition: p.string().default(""),
+    writer: p.string().default(""),
+    deleted: p.boolean().default(false),
   },
 });
 export class PluginRecord extends PluginRecordSchema.class {}

@@ -27,6 +27,8 @@
     "@get-modular/assembly": "catalog:",
     "@get-modular/core": "catalog:",
     "@get-modular/effect": "catalog:",
+    "@get-modular/resources": "catalog:",
+    "@get-modular/observation": "catalog:",
     "effect": "catalog:",
     "live-module-updates": "catalog:",
     "semver": "catalog:",
@@ -35,16 +37,39 @@
   },
   "devDependencies": {
     "@get-modular/conformance": "catalog:",
-    "@types/semver": "catalog:"
+    "@types/semver": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
+    "@types/jsdom": "catalog:",
+    "esbuild": "catalog:"
   },
   "files": [
     "dist",
     "CHANGELOG.md"
   ],
+  "peerDependencies": {
+    "react": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
     },
     "./testing": {
       "types": "./dist/testing.d.ts",

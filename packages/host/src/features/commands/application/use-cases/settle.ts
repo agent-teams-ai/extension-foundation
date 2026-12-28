@@ -5,6 +5,7 @@ import type { Starting } from "../records/cause.ts"
 import { selectActive } from "../../domain/select-active.ts"
 import type { Because, Selection } from "../../domain/select-active.ts"
 import type { AreaState } from "../records/area-state.ts"
+import { runningSelection, sameRunningSelection } from "../records/area-state.ts"
 import type { Failure } from "../ports/failures.ts"
 import type { Installations } from "../ports/records.ts"
 import type { Conflict, Neighbours } from "../ports/runtime.ts"
@@ -15,6 +16,12 @@ import type { Listing } from "./read-area.ts"
 export interface Settling<Ports, Relations, Entry> extends Starting {
   readonly installations: Installations
   readonly neighbours: Neighbours<Ports, Relations, Entry>
+  /** Required by native adoption; ordinary settlement has no borrowed native authority. */
+  readonly adoptionGuard?: Effect.Effect<void, Failure>
+}
+const checked = <Ports, Relations, Entry, A, E>(settling: Settling<Ports, Relations, Entry>, work: Effect.Effect<A, E>) => {
+  const guard = settling.adoptionGuard ?? Effect.void
+  return guard.pipe(Effect.andThen(work), Effect.tap(() => guard))
 }
 export interface Changed {
   readonly started: readonly string[]
@@ -25,7 +32,8 @@ export interface Changed {
 
 const select = (state: AreaState, listing: Listing): Selection =>
   selectActive(
-    listing.items.map((item) => ({ plugin: item.key.plugin, version: item.version, enabled: item.enabled })),
+    listing.items.map((item) => ({ plugin: item.key.plugin, version: item.version,
+      enabled: item.enabled && item.pending?.binding.action !== "remove" })),
     new Map([...listing.manifests].map(([plugin, manifest]) => [plugin, manifest.requires])),
     { broken: listing.broken, failed: new Set(state.failed.keys()) },
   )
@@ -35,16 +43,20 @@ const stopExtra = <Ports, Relations, Entry>(
   settling: Settling<Ports, Relations, Entry>,
   state: AreaState,
   listing: Listing,
+  selection: Selection,
 ) =>
   Effect.gen(function* () {
-    const digests = new Map(listing.items.map((item) => [item.key.plugin, item.digest]))
-    const wanted = new Set(select(state, listing).active)
+    const selections = new Map(listing.items.map((item) => [item.key.plugin, runningSelection(item)]))
+    const wanted = new Set(selection.active)
     const extra = [...state.running]
-      .filter(([plugin, digest]) => !wanted.has(plugin) || digests.get(plugin) !== digest)
+      .filter(([plugin, running]) => {
+        const selected = selections.get(plugin)
+        return !wanted.has(plugin) || selected === undefined || !sameRunningSelection(running, selected)
+      })
       .map(([plugin]) => plugin)
       .toReversed()
     for (const plugin of extra) {
-      yield* stopOne(settling.neighbours.running, state, plugin)
+      yield* checked(settling, stopOne(settling.neighbours.running, state, plugin))
     }
     return extra
   })
@@ -54,28 +66,36 @@ const startMissing = <Ports, Relations, Entry>(
   settling: Settling<Ports, Relations, Entry>,
   state: AreaState,
   listing: Listing,
+  initial: Selection,
 ) =>
   Effect.gen(function* () {
     const installed = new Map(listing.items.map((item) => [item.key.plugin, item]))
     const started: string[] = []
-    for (let selection = select(state, listing); ; selection = select(state, listing)) {
+    const stopped: string[] = []
+    let selection = initial
+    for (;;) {
       const next = selection.active.find((plugin) => !state.running.has(plugin))
       const item = next === undefined ? undefined : installed.get(next)
       const manifest = next === undefined ? undefined : listing.manifests.get(next)
       if (next === undefined || item === undefined || manifest === undefined) {
         state.inactive = selection.inactive
-        return started
+        return { started, stopped }
       }
       const { running, portsOf } = settling.neighbours
       const ports = portsOf(state.area, (id) => state.rename(id))
-      const exit = yield* Effect.exit(running.start(item, manifest, ports))
+      const exit = yield* checked(settling, Effect.exit(running.start(item, manifest, ports)).pipe(Effect.tap(result => Effect.sync(() => {
+        // Account for the actual acquisition before a revoked post-await guard can fail.
+        // This is cleanup ownership, not an adoption or actions acknowledgement.
+        if (Exit.isSuccess(result)) {state.running.set(next, runningSelection(item))}
+      }))))
       if (Exit.isSuccess(exit)) {
-        state.running.set(next, item.digest)
         started.push(next)
       } else if (Exit.hasInterrupts(exit)) {
         return yield* Effect.interrupt
       } else {
         state.failed.set(next, item.digest)
+        selection = select(state, listing)
+        stopped.push(...(yield* stopExtra(settling, state, listing, selection)))
       }
     }
   })
@@ -116,7 +136,7 @@ const recheck = <Ports, Relations, Entry>(
     for (const [plugin, problems] of found) {
       if (JSON.stringify(problems) !== JSON.stringify(state.problems.get(plugin) ?? [])) {
         const detail = { plugin, problems: problems.map(({ code, at, need }) => ({ code, at, need })) }
-        yield* diagnostics.record(state.area, { code: "need-problems", activity: settling.newActivity(), detail })
+        yield* checked(settling, diagnostics.record(state.area, { code: "need-problems", activity: settling.newActivity(), detail }))
       }
     }
     state.problems = new Map([...found].filter(([, problems]) => problems.length > 0))
@@ -130,13 +150,19 @@ const publish = <Ports, Relations, Entry>(
 ) =>
   Effect.gen(function* () {
     const { access, actions, summary } = settling.neighbours
+    yield* (settling.adoptionGuard ?? Effect.void)
     const flows = flowsOf(summary.of(plan.active, plan.choices))
-    yield* access.setFlows(state.area, bothFlows(state.flows, flows))
-    const conflicts = yield* actions.refresh(state.area, plan.active, plan.choices, plan.idle)
-    yield* access.setFlows(state.area, flows)
+    const prepared = actions.prepare(state.area, plan.active, plan.choices, plan.idle)
+    const guarded = bothFlows(state.flows, flows)
+    state.flows = guarded
+    yield* checked(settling, access.setFlows(state.area, guarded))
+    const conflicts = yield* checked(settling, prepared.publish)
+    yield* checked(settling, access.setFlows(state.area, flows))
     state.flows = flows
     return conflicts
-  })
+  }).pipe(Effect.tapCause(() => settling.neighbours.diagnostics.record(state.area, {
+    code: "adoption-degraded", activity: settling.newActivity(),
+  })))
 
 /** Makes what runs follow what is stored. Doing it twice without changes does nothing. */
 export function settle<Ports, Relations, Entry>(
@@ -144,13 +170,26 @@ export function settle<Ports, Relations, Entry>(
   state: AreaState,
 ): Effect.Effect<Changed, Failure> {
   return Effect.gen(function* () {
-    const listing = yield* readArea(settling.installations, state.area)
-    const choices = yield* settling.installations.choices(state.area)
+    const listing = yield* checked(settling, readArea(settling.installations, state.area))
+    const choices = yield* checked(settling, settling.installations.choices(state.area))
     const current = settling.neighbours.names.current([...listing.manifests.values()])
     state.rename = current.rename
     forgetFailures(state, listing)
-    const stopped = yield* stopExtra(settling, state, listing)
-    const started = yield* startMissing(settling, state, listing)
+    const selection = select(state, listing)
+    const selected = new Map(listing.items.filter((item) => item.enabled).map((item) => [item.key.plugin, runningSelection(item)]))
+    const retained = state.active.filter(({ installation }) =>
+      selected.get(installation.key.plugin) !== undefined && sameRunningSelection(selected.get(installation.key.plugin)!, installation) &&
+      selection.active.includes(installation.key.plugin))
+    if (retained.length !== state.active.length) {
+      yield* publish(settling, state, { active: retained, choices: state.choices, idle: new Set(listing.items
+        .filter((item) => item.enabled && !retained.some((entry) => entry.installation.key.plugin === item.key.plugin))
+        .map((item) => item.key.plugin)) })
+      state.active = retained
+    }
+    const stopped = yield* stopExtra(settling, state, listing, selection)
+    const starting = yield* startMissing(settling, state, listing, selection)
+    stopped.push(...starting.stopped)
+    const started = starting.started
     // `current` answers in the order it was asked.
     const plugins = [...listing.manifests.keys()]
     const renamed = new Map(current.manifests.map((manifest, at) => [plugins.at(at) ?? manifest.id, manifest]))

@@ -23,3 +23,5 @@ export type { KeyArg, StateBase, Step, StepAbout, Whose } from "./state.ts";
 export type { Load, LimitedOptions, UseOptions } from "./descriptors.ts";
 export type { Options, Parts } from "./contributions.ts";
 export { isDescribed, isListed } from "./descriptors.ts";
+
+export type { DraftMatch, ViewSnapshot, ReadonlyViewState } from "./view-state.ts";

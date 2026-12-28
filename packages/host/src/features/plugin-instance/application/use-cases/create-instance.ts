@@ -26,6 +26,8 @@ interface Call {
   /** The contribution that runs. */
   readonly caller: Port.Caller
   readonly cause: Port.Cause
+  readonly lifetime: Port.RootLease
+  readonly installationId: string
   readonly signal: AbortSignal
   readonly settings: Port.Settings | undefined
   /** True for the answer to a read-only operation: it writes no state. */
@@ -79,7 +81,9 @@ async function callOut(call: Call, target: string, input: Json): Promise<Json> {
     throw new CallError("denied", "never", { reason: "not-bound", target })
   }
   const deeper = { ...cause, depth: cause.depth + 1 }
-  return await fromPort(call, sources.ports.call(call.caller, target, sent, deeper))
+  return await fromPort(call, sources.ports.call(call.caller, target, sent, {
+    cause: deeper, lifetime: call.lifetime, installationId: call.installationId,
+  }))
 }
 
 /** The first two segments of a state ID name the plugin that owns it. */
@@ -279,22 +283,30 @@ async function runIn(call: Omit<Call, "live" | "outer">, entry: ManifestContribu
 }
 
 export function createInstance(sources: InstanceSources): Port.PluginInstance {
+  const key = Object.freeze({ ...sources.installation.key, installationId: sources.installation.installationId })
   const load = fileLoader(sources)
   return Object.freeze({
-    invoke: async (id: string, invocation: Port.Invocation, cause: Port.Cause, signal: AbortSignal) => {
-      const entry = sources.manifest.contributes.find((known) => known.id === id)
-      if (entry?.file === undefined || !callable(entry)) {
-        throw sources.failures.call("unavailable", "never")
-      }
-      const run = await load(entry.file).catch(() => {
-        throw sources.failures.call("failed", "never")
-      })
-      const uses = usesOf(sources.manifest, entry)
-      const { installation: { key }, manifest } = sources
-      const caller = { plugin: key.plugin, version: manifest.version, contribution: entry.id }
-      const settings = await loadSettings(sources, uses, { key, subject: cause.subject }, signal)
-      const readOnly = answersReadOnly(manifest, entry, invocation.readOnly)
-      return await runIn({ sources, uses, caller, cause, signal, settings, readOnly }, entry, invocation, run)
+    invoke: async (id: string, invocation: Port.InstanceInvocation, cause: Port.Cause, signal: AbortSignal) => {
+      let lifetime: Port.RootLease
+      try {
+        if (signal.aborted || typeof key.installationId !== "string" || key.installationId.length === 0) {throw unavailable()}
+        lifetime = invocation.lifetime.retain()
+      } catch { throw sources.failures.call("unavailable", "never") }
+      try {
+        const entry = sources.manifest.contributes.find((known) => known.id === id)
+        if (entry?.file === undefined || !callable(entry)) {
+          throw sources.failures.call("unavailable", "never")
+        }
+        const run = await load(entry.file).catch(() => {
+          throw sources.failures.call("failed", "never")
+        })
+        const uses = usesOf(sources.manifest, entry)
+        const { manifest } = sources
+        const caller = { plugin: key.plugin, version: manifest.version, contribution: entry.id }
+        const settings = await loadSettings(sources, uses, { key, subject: cause.subject }, signal)
+        const readOnly = answersReadOnly(manifest, entry, invocation.readOnly)
+        return await runIn({ sources, uses, caller, cause, signal, settings, readOnly, lifetime, installationId: key.installationId }, entry, invocation, run)
+      } finally { lifetime.release() }
     },
   })
 }

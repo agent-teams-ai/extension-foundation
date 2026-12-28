@@ -1,5 +1,8 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import test from "node:test"
 
 // An application compiles the root types without having Effect installed. Read from the built declarations,
@@ -7,8 +10,9 @@ import test from "node:test"
 const reachable = (file: URL, seen = new Set<string>()): Set<string> => {
   if (seen.has(file.href)) return seen
   seen.add(file.href)
-  for (const [, specifier = ""] of readFileSync(file, "utf8").matchAll(/from "([^"]+)"/g)) {
-    assert.doesNotMatch(specifier, /^effect/, file.pathname)
+  for (const match of readFileSync(file, "utf8").matchAll(/\bfrom\s+["']([^"']+)["']|\b(?:import|require)\s*\(\s*["']([^"']+)["']/g)) {
+    const specifier = match[1] ?? match[2] ?? ""
+    assert.doesNotMatch(specifier, /^(?:effect(?:\/|$)|@effect\/)/, file.pathname)
     if (specifier.startsWith(".")) reachable(new URL(specifier.replace(/\.(ts|js)$/, ".d.ts"), file), seen)
   }
   return seen
@@ -19,8 +23,12 @@ test("the public root reaches only the application types, none of which needs Ef
   assert.deepEqual(files.sort(), [
     "features/access/contracts/capabilities.d.ts",
     "features/actions/contracts/items.d.ts",
+    "features/commands/contracts/connection.d.ts",
     "features/commands/contracts/host-error.d.ts",
     "features/commands/contracts/host.d.ts",
+    "features/commands/contracts/operation.d.ts",
+    "features/commands/contracts/version-choice.d.ts",
+    "features/commands/contracts/view-data.d.ts",
     "features/diagnostics/contracts/entry.d.ts",
     "features/grants/contracts/grant.d.ts",
     "features/history/contracts/lines.d.ts",
@@ -41,4 +49,22 @@ test("the public root reaches only the application types, none of which needs Ef
     "index.d.ts",
     "open-host.d.ts",
   ])
+})
+
+test("client and React built public declarations also exclude Effect", () => {
+  reachable(new URL("../../dist/client/index.d.ts", import.meta.url))
+  reachable(new URL("../../dist/react/index.d.ts", import.meta.url))
+})
+
+test("the declaration gate rejects transitive and inline Effect imports", () => {
+  const directory = mkdtempSync(join(tmpdir(), "host-declaration-rejection-"))
+  try {
+    const root = pathToFileURL(join(directory, "index.d.ts"))
+    writeFileSync(root, 'export type { Policy } from "./policy.js";\n')
+    for (const text of ['import type { Effect } from "effect"; export type Policy = Effect.Effect<void>;\n',
+      'export type Policy = import("effect/Effect").Effect<void>;\n']) {
+      writeFileSync(join(directory, "policy.d.ts"), text)
+      assert.throws(() => reachable(root), /policy\.d\.ts/)
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }) }
 })

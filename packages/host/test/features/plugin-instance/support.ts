@@ -1,3 +1,4 @@
+import { installationOf } from "../../../src/features/installations/testing/installation.ts"
 import type { Json, Manifest, ManifestContribution, ManifestOperation, NeedUse } from "@extension-foundation/core"
 import { effectFor, input } from "@get-modular/effect"
 import { Context, Effect, Layer } from "effect"
@@ -16,8 +17,8 @@ import {
 } from "../../../src/features/plugin-instance/composition/plugin-instance.declaration.ts"
 import { pluginInstanceModule } from "../../../src/features/plugin-instance/composition/plugin-instance.module.ts"
 import { CallFailed } from "../../../src/features/plugin-instance/index.ts"
-import type { Cause, PluginFiles, PluginInstance, PluginPorts } from "../../../src/features/plugin-instance/index.ts"
-export const installation = () => ({
+import type { Cause, Invocation, PluginFiles, PluginInstance, PluginPorts, RootLease } from "../../../src/features/plugin-instance/index.ts"
+export const installation = () => installationOf({
   key: { area: "w1", plugin: "acme/projects" },
   revision: 1,
   version: "1.0.0",
@@ -46,6 +47,8 @@ export const manifest = (contributes: readonly ManifestContribution[]): Manifest
 export const ports: PluginPorts = {
   call: () => Effect.die(new Error("unexpected call")),
   states: {
+    invalidate: () => Effect.void,
+    resolve: () => Effect.die(new Error("unexpected resolve")),
     read: () => Effect.die(new Error("unexpected read")),
     write: () => Effect.die(new Error("unexpected write")),
     watch: () => Effect.die(new Error("unexpected watch")),
@@ -124,6 +127,7 @@ export const operation = (uses: readonly NeedUse[]): ManifestOperation => ({
 })
 
 export interface Given {
+  readonly installation?: ReturnType<typeof installation>
   readonly contributes?: readonly ManifestContribution[]
   readonly operations?: readonly ManifestOperation[]
   readonly run?: unknown
@@ -133,7 +137,7 @@ export interface Given {
 
 const manifestOf = (given: Given): Manifest => {
   const base = manifest(given.contributes ?? [contribution()])
-  return { ...base, opens: { ...base.opens, operations: given.operations ?? [operation([])] } }
+  return { ...base, id: given.installation?.key.plugin ?? base.id, opens: { ...base.opens, operations: given.operations ?? [operation([])] } }
 }
 
 const filesOf = (given: Given): PluginFiles => ({
@@ -158,13 +162,13 @@ export const prepareFeature = () =>
   })
 
 /** Builds one instance over its four inputs. */
-export async function instanceOf(given: Given) {
+export async function rawInstanceOf(given: Given) {
   const prepared = await prepareFeature()
   if (prepared.status !== "prepared") {
     throw new Error("plugin-instance does not compose")
   }
   const inputs = {
-    installation: { [InstallationContract.id]: installation() },
+    installation: { [InstallationContract.id]: given.installation ?? installation() },
     manifest: { [ManifestContract.id]: manifestOf(given) },
     ports: { [PluginPortsContract.id]: { ...ports, readForeign: readFrom(given.ports?.states ?? ports.states), ...given.ports } },
     files: { [PluginFilesContract.id]: filesOf(given) },
@@ -176,3 +180,27 @@ export async function instanceOf(given: Given) {
 }
 
 export const why: Cause = { activity: "a1", root: "r1", depth: 2, deadline: 100, subject: { kind: "person", id: "ann" } }
+
+/** A scoped proof fixture; production receives its proof from the actual native invoker. */
+export const testLifetime = (identity = Object.freeze({})): RootLease => {
+  let released = false
+  return Object.freeze({
+    identity,
+    retain: () => {
+      if (released) throw Object.assign(new Error("test root closed"), { code: "root-lifetime.closed" })
+      return testLifetime(identity)
+    },
+    release: () => { released = true },
+  })
+}
+
+export async function instanceOf(given: Given) {
+  const raw = await rawInstanceOf(given)
+  return {
+    invoke: async (id: string, invocation: Invocation, cause: Cause, signal: AbortSignal) => {
+      const lifetime = testLifetime()
+      try { return await raw.invoke(id, { ...invocation, lifetime }, cause, signal) }
+      finally { lifetime.release() }
+    },
+  }
+}

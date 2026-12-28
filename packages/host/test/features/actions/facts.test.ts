@@ -62,8 +62,9 @@ const chosenFactsOf = async (picked: Record<string, string>, ...manifests: reado
   const state = known()
   await withActions(state, (actions) => actions.refresh("team", active(...manifests), { ...none, picked }, new Set()).pipe(Effect.asVoid))
   assert.deepEqual(state.refreshed.map(({ area }) => area), ["team"])
-  const { targets = [], contributions = [] } = state.refreshed[0]?.facts ?? {}
+  const { installations = [], targets = [], contributions = [] } = state.refreshed[0]?.facts ?? {}
   return {
+    installations,
     targets: targets.toSorted((left, right) => (left.id < right.id ? -1 : 1)),
     contributions: contributions.toSorted((left, right) => (left.caller.contribution < right.caller.contribution ? -1 : 1)),
   }

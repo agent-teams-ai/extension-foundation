@@ -37,6 +37,7 @@ export type { Change, ManifestReading } from "./features/manifest/index.ts";
 export { compareSchemas, isExportName, limitCovers, isPluginId, isSegment, isVersion, readManifest } from "./features/manifest/index.ts";
 export { checkPackageContents, createPackageEntryGate, isBadPackagePath, manifestText, packageDigest, packageLayout, packageLimits, pluginPackageName } from "./features/package/index.ts";
 export type { PackageContents, PackageEntryHeader, PackageStructureCode } from "./features/package/index.ts";
+export type { DataPlan, DataProblem } from "./features/manifest/index.ts";
 
-export { dataPlan, stateMapping } from "./features/manifest/index.ts";
-export type { DataPlan, DataProblem, StatePair, StateMapping } from "./features/manifest/index.ts";
+export { dataPlan, stateMapping, olderValue } from "./features/manifest/index.ts";
+export type { StatePair, StateMapping, OlderValue } from "./features/manifest/index.ts";

@@ -2,7 +2,7 @@ import type { Json, JsonSchema, Prepared } from "@extension-foundation/core"
 import type { ViewContext } from "@extension-foundation/core/run"
 import type { ObjectId, Permissions, PluginView, Questionnaire } from "../features/commands/contracts/host.ts"
 import type { PageCommands, SettingsPart, ViewItem } from "../features/connections/contracts/messages.ts"
-import type { SettingsOwner } from "../features/settings/contracts/settings.ts"
+import type { SettingsOwner } from "../features/settings/contracts/review.ts"
 
 /** Unknown until the current connection has delivered an authorized snapshot. */
 export interface Live<T> {

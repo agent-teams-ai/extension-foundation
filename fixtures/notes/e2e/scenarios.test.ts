@@ -1,3 +1,4 @@
+import { reviewedInstall, reviewedSession, sendReviewed, type ReviewedStep } from "./reviewed.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync }
@@ -6,10 +7,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { applicationCapabilities } from "../src/app.ts";
 import { notesIn } from "../src/db/notes.ts";
-import { openDatabase } from "../src/db/orm.ts";
+import { closeDatabase, openDatabase } from "../src/db/orm.ts";
 import { pluginStorage } from "../src/db/plugin-storage.ts";
 import { grants } from "./grants.ts";
-import { conversation, encoded, installation, installOnce, lines, request, result, session, start, withData,
+import { conversation, installation, installOnce, lines, request, result, session, withData,
   type Reply, type Request } from "./process.ts";
 
 installOnce();
@@ -20,7 +21,7 @@ const archiveOf = (plugin: string): string => {
   assert.ok(built !== undefined, plugin);
   return built.archive;
 };
-const install = (plugin: string): Request => request("install", { source: "file:" + archiveOf(plugin) });
+const install = (plugin: string): ReviewedStep => reviewedInstall("file:" + archiveOf(plugin));
 const createTask = "acme/projects/create-task";
 const call = (title: string): Request =>
   request("call", { operation: createTask, input: { projectId: "p1", title } });
@@ -69,7 +70,7 @@ test("the application capabilities answer from the project list and store issues
     await assert.rejects(capabilities.run("app/projects.read", { id: "p2" }, origin));
     await assert.rejects(capabilities.run("app/issues.create", { project: "p1" }, origin));
   } finally {
-    await orm.close();
+    await closeDatabase(orm);
   }
 }));
 
@@ -103,7 +104,8 @@ test("an application compiles the Host types without Effect installed", () => wi
   writeFileSync(join(consumer, "package.json"), JSON.stringify({ type: "module" }));
   writeFileSync(join(consumer, "use.ts"),
     "import type { Host, HostOptions } from \"@extension-foundation/host\";\n" +
-    "export type Used = readonly [Host, HostOptions];\n");
+    "import type { PluginClient, Transport } from \"@extension-foundation/host/client\";\n" +
+    "export type Used = readonly [Host, HostOptions, PluginClient, Transport];\n");
   const compiled = spawnSync(process.execPath, [join(installation.app, "node_modules/typescript/bin/tsc"),
     "--strict", "--noEmit", "--target", "ES2024", "--lib", "ES2024,DOM", "--module", "NodeNext", "--types", "",
     "--preserveSymlinks", "--skipLibCheck", "false", "--explainFiles", "--pretty", "false", "use.ts"],
@@ -116,7 +118,7 @@ test("a refused line is answered and the process goes on", () => withData(data =
   const one = (id: number, cmd: string, args: object = {}) => JSON.stringify({ id, cmd, args });
   const replies = lines(data, [
     "not json", JSON.stringify({ cmd: "note.list", args: {} }), one(1, "note.add", { project: "p1" }),
-    one(2, "unknown"), one(3, "install", { source: "x" }), one(4, "note.list"),
+    one(2, "unknown"), one(3, "preview", { source: "x" }), one(4, "note.list"),
   ]);
   assert.deepEqual(replies.map(reply => [reply.id, reply.ok, reply.error?.code]), [
     [null, false, "bad-request"], [null, false, "bad-request"], [1, false, "bad-request"],
@@ -129,8 +131,8 @@ test("scenario 2: the install order changes nothing", async () => {
     ["bob/history", "carol/rules", "acme/projects"]];
   const observed: unknown[] = [];
   for (const order of orders) {
-    await withData(data => {
-      const replies = session(data, ...order.map(install), ...grants, items("acme/projects/tabs"),
+    await withData(async data => {
+      const replies = await reviewedSession(data, ...order.map(install), ...grants, items("acme/projects/tabs"),
         items("bob/history/entry-panels"), ...pluginIds.map(plugin => request("explain", { plugin })), call("abcd"));
       const answers = replies.slice(order.length + grants.length).map(reply => result<unknown>(reply));
       observed.push(JSON.parse(JSON.stringify(answers, (key, value: unknown) => key === "id" &&
@@ -149,30 +151,30 @@ async function lastTask(data: string): Promise<unknown> {
     const row = rows.find(one => decodeURIComponent(one.key).includes("carol/rules/last-task"));
     return (row?.value as { readonly value?: unknown } | undefined)?.value;
   } finally {
-    await orm.close();
+    await closeDatabase(orm);
   }
 }
 
 /**
  * The state after scenario 3: all installed, one task before the choice and one after it. An observer
- * runs after its call is answered, so the process lives until the observation of the last one is stored.
+ * runs after its call is answered. Verify its durable value only after the actual owner has drained and closed.
  */
 async function scenarioThree(data: string): Promise<readonly Reply[]> {
   const app = conversation(data);
   const replies: Reply[] = [];
-  for (const one of [...pluginIds.map(install), ...grants, call("a".repeat(40)), call("abcd"), items("acme/projects/tabs"),
-    items("bob/history/entry-panels"), request("choose", { target: createTask, contribution: "carol/rules/local" }),
-    call("abcd"), request("note.list")]) {
-    replies.push(await app.send(one));
-  }
-  // Waits for the row itself, at most 10 s; a queued observation does not outlive `close`.
-  const until = performance.now() + 10_000;
-  while (await lastTask(data) !== "local-1") {
-    assert.ok(performance.now() < until, "the observation was not stored");
-    await app.send(request("note.list"));
-  }
-  await app.send(request("close"));
-  await app.end();
+  try {
+    for (const one of [...pluginIds.map(install), ...grants, call("a".repeat(40)), call("abcd"), items("acme/projects/tabs"),
+      items("bob/history/entry-panels"), request("choose", { target: createTask, contribution: "carol/rules/local" }),
+      call("abcd"), request("note.list")]) {
+      replies.push(await sendReviewed(app, one));
+    }
+    const closed = result<{ complete: boolean; settled: boolean }>(await app.send(request("close")));
+    assert.equal(closed.complete, true);
+    assert.equal(closed.settled, true);
+  } finally { await app.end(); }
+  // BEGIN EXCLUSIVE remains enforced: the read gets its own profile only after
+  // the Node Host exits, never alongside a live writer or by bypassing its lock.
+  assert.equal(await lastTask(data), "local-1", "the final observation must be durable after successful close");
   return replies;
 }
 
@@ -204,8 +206,8 @@ test("scenario 4: a new process has the same state, choice and flags", () => wit
   assert.deepEqual(result(answer), { id: "local-1", title: "[Team] abcd" });
 }));
 
-test("scenario 5: disabling the middle plugin switches off exactly its dependants", () => withData(data => {
-  const [before] = session(data, ...pluginIds.map(install), request("state")).slice(pluginIds.length);
+test("scenario 5: disabling the middle plugin switches off exactly its dependants", () => withData(async data => {
+  const [before] = (await reviewedSession(data, ...pluginIds.map(install), request("state"))).slice(pluginIds.length);
   const history = result<View[]>(before).find(view => view.plugin === "bob/history");
   assert.ok(history !== undefined);
   const [, state, tabs] = session(data, request("disable", { plugin: history.plugin, revision: history.revision }),
@@ -225,13 +227,19 @@ test("scenario 6: a killed installation is complete or absent", async () => {
   for (const moment of ["before:put", "after:put", "before:save", "after:save"]) {
     let kills = 0;
     for (let count = 1, killed = true; killed; count += 1) {
-      await withData(data => {
-        const sent = encoded([install("acme/projects")]).map(line => line + "\n").join("");
-        const run = start(data, sent, { NOTES_KILL: moment + ":" + count });
+      await withData(async data => {
+        const app = conversation(data, { NOTES_KILL: moment + ":" + count });
+        let failure: unknown;
+        try {
+          const installed = await sendReviewed(app, install("acme/projects"));
+          assert.equal(result<{ status: string }>(installed).status, "selected");
+          await app.end();
+        } catch (error) { failure = error; await app.end().catch(() => {}); }
+        const run = await app.exited;
         // Windows has no signals: a process that kills itself ends with status 1.
-        killed = run.signal === "SIGKILL" || (process.platform === "win32" && run.status === 1);
+        killed = run.signal === "SIGKILL" || (process.platform === "win32" && run.code === 1);
         if (killed) kills += 1;
-        else assert.equal(run.status, 0, run.stderr);
+        else { assert.equal(run.code, 0); if (failure !== undefined) throw failure; }
         const [state] = session(data, request("state"));
         const views = result<View[]>(state).map(view => [view.plugin, view.status]);
         if (views.length > 0 || !killed) assert.deepEqual(views, [["acme/projects", "running"]]);
@@ -241,8 +249,8 @@ test("scenario 6: a killed installation is complete or absent", async () => {
   }
 });
 
-test("scenario 7: close leaves no debt and the process ends by itself", () => withData(data => {
-  const replies = session(data, ...pluginIds.map(install), ...grants, call("abcd"), request("close"));
+test("scenario 7: close leaves no debt and the process ends by itself", () => withData(async data => {
+  const replies = await reviewedSession(data, ...pluginIds.map(install), ...grants, call("abcd"), request("close"));
   const report = result<{ complete: boolean; debts: unknown }>(replies.at(-1));
   assert.equal(report.complete, true);
   assert.deepEqual(report.debts, []);

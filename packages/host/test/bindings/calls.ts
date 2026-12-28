@@ -19,4 +19,5 @@ export const callsBindings = [
     slot: "history",
     provider: "extension-foundation/host/history/memory",
   },
+  { module: "extension-foundation/host/calls/default", slot: "root-lifetime", provider: "extension-foundation/host/root-lifetime/memory" },
 ]

@@ -14,10 +14,15 @@ export function readArea(installations: Installations, area: string) {
     const { items, broken } = yield* installations.list(area)
     const unreadable = new Set(broken)
     const manifests = new Map<string, Manifest>()
+    const loaded = new Map<string, Manifest | null>()
     for (const item of items) {
-      const found = yield* installations.manifest(area, item.digest).pipe(
-        Effect.catchTag("NotFound", () => Effect.succeed(null)),
-      )
+      let found = loaded.get(item.digest)
+      if (found === undefined) {
+        found = yield* installations.manifest(area, item.digest).pipe(
+          Effect.catchTag("NotFound", () => Effect.succeed(null)),
+        )
+        loaded.set(item.digest, found)
+      }
       if (found === null) {
         unreadable.add(item.key.plugin)
       } else {

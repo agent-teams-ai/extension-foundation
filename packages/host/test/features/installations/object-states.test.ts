@@ -4,7 +4,7 @@ import { Effect } from "effect"
 import { StorageFailed } from "../../../src/features/installations/contracts/errors.ts"
 import type { PluginStates } from "../../../src/features/installations/contracts/plugin-states.ts"
 import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
-import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
+import { createMemoryStorage, createMemoryStorageBacking } from "../../../src/features/installations/testing/memory-storage.ts"
 import { installation, manifest, withFeature } from "./support.ts"
 
 const ann = { kind: "person" as const, id: "ann" }
@@ -115,14 +115,15 @@ test("a renamed object moves once, even after storage failed between the two ste
   )
 })
 
-test("a value that the new object already has stays", async () => {
+test("an occupied object destination refuses without losing either record", async () => {
   await withPlugins(createMemoryStorage(), (states) =>
     Effect.gen(function* () {
       yield* set(states, ref("tally", "p1"), 7)
       yield* set(states, ref("tally", "p2"), 5)
-      yield* states.moveObject("team", thing("p1"), thing("p2"))
+      const failure = yield* Effect.flip(states.moveObject("team", thing("p1"), thing("p2")))
+      assert.equal(failure._tag, "StorageFailed")
       assert.equal(yield* valueOf(states, ref("tally", "p2")), 5)
-      assert.equal(yield* valueOf(states, ref("tally", "p1")), 0)
+      assert.equal(yield* valueOf(states, ref("tally", "p1")), 7)
     }),
   )
 })
@@ -194,13 +195,15 @@ test("a record of a state that stopped naming this object goes with the object",
 })
 
 test("a plugin with a broken manifest does not stop the move of the others, and the failure is told", async () => {
-  const inner = createMemoryStorage()
+  const backing = createMemoryStorageBacking()
+  let inner = createMemoryStorage(backing)
   await withPlugins(inner, (states) =>
     Effect.gen(function* () {
       yield* set(states, ref("tally", "p1"), 7)
       yield* set(states, other("bob/notes", "team", "p1"), 8)
     }),
   )
+  inner = createMemoryStorage(backing)
   const storage: PluginStorage = {
     ...inner,
     read: async (kind, key) => {
@@ -213,6 +216,7 @@ test("a plugin with a broken manifest does not stop the move of the others, and 
       assert.ok((yield* Effect.flip(states.moveObject("team", thing("p1"), undefined))) instanceof StorageFailed)
     }),
   )
+  inner = createMemoryStorage(backing)
   await withFeature(inner, ({ states }) =>
     Effect.gen(function* () {
       assert.equal(yield* valueOf(states, ref("tally", "p1")), 7)

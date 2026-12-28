@@ -34,6 +34,8 @@ export interface StoredQuestion extends Asked {
   readonly revision: number
   readonly more: boolean
   readonly given?: Given
+  /** Durable logical retirement: grant publication settled and this claim can never add again. */
+  readonly applied?: true
 }
 
 const closed = { additionalProperties: false }
@@ -70,6 +72,7 @@ const question = Type.Object(
     activity: text,
     at: Type.Number(),
     given: Type.Optional(given),
+    applied: Type.Optional(Type.Literal(true)),
   },
   closed,
 )

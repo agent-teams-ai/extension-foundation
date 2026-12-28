@@ -1,3 +1,6 @@
+import { RootLifetimeContract } from "../../root-lifetime/composition/root-lifetime.contracts.ts"
+import type { RootLifetimeContracts } from "../../root-lifetime/composition/root-lifetime.contracts.ts"
+export { RootLifetimeContract }
 import { defineContract } from "@get-modular/assembly"
 import type { CapabilitiesOf } from "@get-modular/assembly"
 import { AccessContract, CapabilitiesContract } from "../../access/composition/access.contracts.ts"
@@ -8,9 +11,9 @@ import type { Calls } from "../contracts/calls.ts"
 /** The slots of `calls`. */
 export { AccessContract, ActionsContract, CapabilitiesContract, HistoryContract }
 
-export const CallsContract = defineContract<Calls>()({ id: "extension-foundation/host/calls", revision: 1 })
+export const CallsContract = defineContract<Calls>()({ id: "extension-foundation/host/calls", revision: 3 })
 
-export interface CallsPorts extends CapabilitiesOf<
+export interface CallsPorts extends CapabilitiesOf<RootLifetimeContracts>, CapabilitiesOf<
   | typeof CallsContract
   | typeof ActionsContract
   | typeof AccessContract

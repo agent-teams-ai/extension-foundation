@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,9 +10,9 @@ import { installNotes, type Installation } from "./install.ts";
 export let installation: Installation;
 
 /** Installs the application and builds the plugins once for the tests of one file. */
-export function installOnce(): void {
+export function installOnce(options: Parameters<typeof installNotes>[0] = {}): void {
   before(async () => {
-    installation = await installNotes();
+    installation = await installNotes(options);
   });
   after(async () => {
     await installation?.dispose();
@@ -66,12 +65,16 @@ export async function withData(body: (data: string) => void | Promise<void>): Pr
 }
 
 /** A process that answers one request at a time, so that a test can act between two of them. */
-export function conversation(data: string, env: Readonly<Record<string, string>> = {}) {
-  const child = spawn(process.execPath, [join(installation.app, "src/main.ts"), data],
+export function conversation(data: string, env: Readonly<Record<string, string>> = {}, application = installation.app) {
+  const child = spawn(process.execPath, [join(application, "src/main.ts"), data],
     { stdio: ["pipe", "pipe", "inherit"], timeout: 60_000, env: environment(env) });
   const replies = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const exited = new Promise<{ readonly code: number | null; readonly signal: NodeJS.Signals | null }>(resolve => {
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+  });
   let id = 0;
   return {
+    exited,
     async send({ cmd, args }: Request): Promise<Reply> {
       child.stdin.write(JSON.stringify({ id: ++id, cmd, args }) + "\n");
       const next = await replies.next();
@@ -79,14 +82,12 @@ export function conversation(data: string, env: Readonly<Record<string, string>>
       return JSON.parse(next.value) as Reply;
     },
     async kill(): Promise<void> {
-      const exited = once(child, "exit");
       child.kill("SIGKILL");
       await exited;
     },
     async end(): Promise<void> {
-      const exited = once(child, "exit");
       child.stdin.end();
-      const [code] = await exited;
+      const { code } = await exited;
       assert.equal(code, 0);
     },
   };

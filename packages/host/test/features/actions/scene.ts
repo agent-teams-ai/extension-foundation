@@ -1,6 +1,6 @@
 import type { ManifestAction, ManifestOperation } from "@extension-foundation/core"
 import { Effect } from "effect"
-import type { Actions } from "../../../src/features/actions/contracts/actions.ts"
+import type { TestActions as Actions } from "./support.ts"
 import type { AccessRequest } from "../../../src/features/access/contracts/access.ts"
 import { titled } from "./behaviors.ts"
 import { contribution, manifest, operation } from "./manifests.ts"
@@ -38,7 +38,7 @@ export const request = (extra: Partial<AccessRequest> = {}): AccessRequest => ({
 })
 
 export const refresh = (actions: Actions, ...manifests: readonly ReturnType<typeof manifest>[]) =>
-  actions.refresh("team", active(...manifests), none, new Set())
+  actions.refresh("team", active(...manifests), none, new Set()).pipe(Effect.tap(() => actions.resume("team")))
 
 /** Lets the workers and forked fibers run until nothing new happens. */
 export const settle = (state: World) =>

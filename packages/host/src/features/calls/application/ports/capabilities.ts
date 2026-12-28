@@ -13,6 +13,7 @@ export interface CapabilitiesPort {
     readonly listed?: true
   }[]
   readonly run: (id: string, input: Json, origin: {
+    readonly installationId?: string
     readonly activity: string
     readonly subject: Subject
     readonly signal: AbortSignal

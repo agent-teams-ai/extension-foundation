@@ -6,7 +6,7 @@ export function stopPlugin<Ports>(plugins: Plugins<Ports>, key: PluginKey): Effe
   return Effect.suspend(() => {
     const id = recordId(key)
     const record = plugins.records.get(id)
-    if (record === undefined || record.state === "failed") {
+    if (record === undefined) {
       return Effect.succeed(nothing)
     }
     const report = stopRecord(plugins, id, record)

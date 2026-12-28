@@ -8,6 +8,7 @@ export interface Caller {
   readonly contribution: string
 }
 export interface AccessRequest {
+  readonly installationId?: string
   readonly area: string
   readonly target: string
   readonly input: Json
@@ -37,6 +38,7 @@ export interface ContributionFacts {
   readonly uses: readonly NeedUse[]
 }
 export interface AccessFacts {
+  readonly installations: readonly { readonly plugin: string; readonly installationId: string }[]
   readonly targets: readonly TargetFacts[]
   readonly contributions: readonly ContributionFacts[]
 }
