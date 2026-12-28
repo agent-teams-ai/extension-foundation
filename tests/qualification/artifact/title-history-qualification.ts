@@ -14,7 +14,7 @@ const object = (value: unknown): Record<string, unknown> => {
   assert.ok(value !== null && typeof value === "object" && !Array.isArray(value)); return value as Record<string, unknown>;
 };
 
-/** Separate installed Title0.5 cohort and fresh schema2 domain. Default0.4 evidence stays independent. */
+/** Separate installed Title cohort and fresh schema2 domain. Default0.4 evidence stays independent. */
 export async function qualifyTitleRecentHistory(input: {
   readonly repository: string; readonly temporary: string; readonly pnpm: Pnpm; readonly project: ProjectKit;
   readonly bin: string; readonly title: IsolatedTitleInputs;

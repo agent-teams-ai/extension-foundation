@@ -13,6 +13,7 @@ import { installRelocatedProject } from "./project-execution.ts";
 import type { ProjectKit } from "./project-packet.ts";
 import { createRegistryFixture } from "./registry-fixture.ts";
 import { installTitleAuthoringDriver, openTitleAuthoringPublisher, startTitleAuthoringDriver } from "./title-authoring-qualification.ts";
+import { titleKitProfile, titleLmuVersion } from "../../fixtures/packaged-artifact/title-kit-profile.ts";
 
 /** Parent-only TEST launcher. Give the independent writer only publicPacket, never this handle or owner paths.
  * Calling this function launches real native/process resources; importing it does not launch anything.
@@ -26,8 +27,8 @@ export async function openColdTitleAuthor(input: {
 }) {
   assert.ok(isAbsolute(input.root));
   assert.ok(Number.isSafeInteger(input.lifetimeMs) && input.lifetimeMs >= 60_000 && input.lifetimeMs <= 3_600_000);
-  assert.equal(input.retainedProject.facts.profile, "title-rule-integration-v1");
-  assert.equal(input.retainedProject.facts.lmu.version, "0.5.0");
+  assert.equal(input.retainedProject.facts.profile, titleKitProfile);
+  assert.equal(input.retainedProject.facts.lmu.version, titleLmuVersion);
   assert.equal(sha256(await readFile(input.contractArchive)), input.contractDigest);
   // Existing roots are refused. A failed or unknown session is retained, never automatically retried.
   await mkdir(input.root, { mode: 0o700 });

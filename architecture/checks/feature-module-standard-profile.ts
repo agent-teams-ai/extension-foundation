@@ -96,14 +96,14 @@ const TITLE_PROFILE = {
   "owner": "architecture",
   "standard": {
     "repository": "agent-teams-ai/get-modular",
-    "revision": "a89136533ee2fbb3072dcb116efcf25f920ebe2e",
+    "revision": "f9b4a0e679505540c019cfe4a518c3af19698269",
     "path": "docs/architecture/common-assembly.md",
     "anchor": "consumer-module-standard",
     "sha256": "2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317"
   },
   "evidence": {
-    "path": "docs/research/evidence/cms-review-a891365.tar.gz",
-    "sha256": "4a12fc41ae19a7321cf092d256696c4068634a24b82143d51414febdf4532880"
+    "path": "docs/research/evidence/cms-review-f9b4a0e.tar.gz",
+    "sha256": "2e2c6d8df1b2245b9bddeab5190ec3f2729a3f6f478ffc05611bf7d453bc1356"
   },
   "profileDocument": "docs/architecture/feature-module-standard-profile.md",
   "profiles": [
@@ -126,10 +126,10 @@ const TITLE_PROFILE = {
   "layout": "flat-TEST-composition-and-test-mapping-no-production-exemption",
   "runtimeQualification": "separate-native-artifact-packed-campaign",
   "cohort": {
-    "@get-modular/core": "0.8.1",
-    "@get-modular/assembly": "0.8.1",
-    "@get-modular/conformance": "0.6.0",
-    "@get-modular/resources": "0.2.3"
+    "@get-modular/core": "0.9.0",
+    "@get-modular/assembly": "0.9.0",
+    "@get-modular/conformance": "0.7.0",
+    "@get-modular/resources": "0.3.0"
   },
   "enforcement": "qualification:title-cms:check",
   "enforcementConfiguration": {

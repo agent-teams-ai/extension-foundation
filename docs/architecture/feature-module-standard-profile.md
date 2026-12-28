@@ -486,31 +486,31 @@ LMU's existing update operation: zero shared runtime LOC. This change adds only
 consumer policy checks; a shared manager or a second runtime would duplicate
 those owners. No shared behavior changed, so canonical GM examples need no edit.
 
-### Current published 0.8 native phase and ADR-0047 review
+### Published 0.9 fixture cohort and ADR-0047 review
 
-Both consumer profiles now select exact revision
-`a89136533ee2fbb3072dcb116efcf25f920ebe2e`, complete-document SHA-256
+Both consumer profiles select exact revision
+`f9b4a0e679505540c019cfe4a518c3af19698269`, complete-document SHA-256
 `2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317`.
-The [new retained review packet](../research/evidence/cms-review-a891365.tar.gz)
-has SHA-256 `4a12fc41ae19a7321cf092d256696c4068634a24b82143d51414febdf4532880`. The observed later main
-`f9b4a0e679505540c019cfe4a518c3af19698269` has identical document bytes; the
-profiles select the reviewed immutable revision rather than moving main.
-The original packet and accepted ADR bytes are preserved.
+The [retained review packet](../research/evidence/cms-review-f9b4a0e.tar.gz) compares
+it with `a89136533ee2fbb3072dcb116efcf25f920ebe2e`. Both complete documents
+have the same bytes. The [previous review](../research/evidence/cms-review-a891365.tar.gz)
+records the ADR-0047 change, which adds scope preflight for resource-owning
+ordinary Promise entries.
 
-The canonical delta adds ADR-0047's typed and runtime scope preflight for
-selected resource-owning ordinary Promise entries. Native Effect explicitly
-keeps its separate execution contract. The current Host uses native Effect;
-the selected Title Promise TEST graphs are pure and borrow Host-owned inputs,
-without a selected Resources scoped adapter. No new 0.8 native requirement,
-resource owner, lifecycle-kernel dependency or physical cleanup claim follows.
+The fixture cohort uses the published Core/Assembly 0.9.0, Conformance 0.7.0,
+the native Effect adapter 0.4.0 with Effect 4.2.2, Resources 0.3.0 and LMU 0.6.0.
+Native Effect owns construction Scope, typed failure and interruption.
+Title uses pure Promise entries with borrowed Host-owned inputs and the
+explicit Title TEST Conformance/Resources peer selection. The Title packet
+retains the published LMU archive, verifies its bytes and exact closed
+installation, and checks the installed project declarations.
 
-The current delivery selects the published Core/Assembly 0.8.1, Conformance
-0.6.0 and Effect adapter 0.3.0 with Resources 0.2.3 and exact Effect 4.2.2.
-Coordinated 0.9/Resources 0.3 adoption remains pending separately. Before a
-resource-owning Promise graph is admitted under that family, migrate its scope
-requirement and captured validator, preserve it through groups and `wrapEntry`,
-and qualify `assembly.run.invalid-context` before every factory. The separate
-0.9/LMU 0.6 TEST receipts do not claim that this 0.8 phase executes that guarantee.
+LMU owns the live operation. The fixture Host owns admission, authority,
+physical cleanup and recovery. The optional lifecycle kernel is not selected.
+Before admitting any resource-owning Promise entry, preserve its declared scope
+requirement and validator through groups and `wrapEntry`, and exercise
+`assembly.run.invalid-context` before all factories. These fixtures establish
+the selected TEST profiles only.
 
 ### Host inventory and rejecting commands
 
@@ -534,9 +534,7 @@ retain `qualification:title-cms:check`. Existing root binding tests retain their
 hand-authored expected rows. Inventory checks cannot detect a semantic boundary
 hidden in an existing function; review remains necessary.
 
-The native TEST cohort selects Core/Assembly 0.8.1, Conformance 0.6.0 and
-Effect adapter 0.3.0 with Effect 4.2.2 and Resources 0.2.3. Both architecture
-paths require `qualification:host-native:check`: it builds the portable Core and
+Both architecture paths require `qualification:host-native:check`: it builds the portable Core and
 Host, then executes the independent binding oracle, both actual native root
 smoke campaigns, all 21 module isolates and running-resource partial-failure
 controls. Missing/no-op commands, a removed gate path, missing native test files
