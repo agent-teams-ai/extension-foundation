@@ -1,9 +1,10 @@
 import type { Props } from "@extension-foundation/core/ui";
 import type { PluginClient } from "@extension-foundation/host/client";
 import type { Components } from "@extension-foundation/host/react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 function Field(props: Props["field"]): ReactNode {
+  const id = useId();
   const error = props.error === undefined ? null : <span role="alert">{props.error}</span>;
   if (props.type === "switch") return <label>{props.label}<input type="checkbox" checked={props.value} disabled={props.disabled} readOnly={props.readOnly}
     onChange={event => props.onChange?.(event.currentTarget.checked)} />{error}</label>;
@@ -11,8 +12,8 @@ function Field(props: Props["field"]): ReactNode {
     onChange={event => props.onChange?.(event.currentTarget.value)}>{props.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{error}</label>;
   if (props.type === "number") return <label>{props.label}<input type="number" value={props.value ?? ""} disabled={props.disabled} readOnly={props.readOnly}
     onChange={event => props.onChange?.(event.currentTarget.value === "" ? undefined : event.currentTarget.valueAsNumber)} />{error}</label>;
-  if (props.type === "long-text") return <label>{props.label}<textarea value={props.value} disabled={props.disabled} readOnly={props.readOnly}
-    onChange={event => props.onChange?.(event.currentTarget.value)} />{error}</label>;
+  if (props.type === "long-text") return <div><label htmlFor={id}>{props.label}</label><textarea id={id} value={props.value} disabled={props.disabled} readOnly={props.readOnly}
+    onChange={event => props.onChange?.(event.currentTarget.value)} />{error}</div>;
   return <label>{props.label}<input type={props.type === "date" ? "date" : "text"} value={props.value} disabled={props.disabled} readOnly={props.readOnly}
     onChange={event => props.onChange?.(event.currentTarget.value)} />{error}</label>;
 }
