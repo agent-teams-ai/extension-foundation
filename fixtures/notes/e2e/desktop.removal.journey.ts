@@ -29,7 +29,10 @@ for (const choice of ["keep", "delete"] as const) test(`reviewed removal uses ${
       await installPreview.getByRole("button", { name: "Install fresh", exact: true }).click();
       await install.getByRole("status").filter({ hasText: "Installation: selected" }).waitFor();
       const removal = page.getByRole("region", { name: "Remove plugin", exact: true });
-      await removal.getByLabel("Plugin to remove", { exact: true }).selectOption("dave/sender");
+      const target = removal.getByLabel("Plugin to remove", { exact: true });
+      await target.waitFor();
+      await target.getByRole("option", { name: "dave/sender", exact: true }).waitFor({ state: "attached" });
+      await target.selectOption("dave/sender");
       await removal.getByRole("button", { name: "Review removal", exact: true }).click();
       const review = removal.getByRole("article", { name: "Removal preview", exact: true });
       await review.getByRole("heading", { name: "dave/sender 1.0.0", exact: true }).waitFor();
