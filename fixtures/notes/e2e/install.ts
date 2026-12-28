@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { buildPlugins, installFlags, pnpm, repository, run, workspaceFile, type BuiltPlugin } from "./build-plugins.ts";
+import { materializeBuiltIns } from "./built-ins.ts";
 
 export interface Installation {
   /** The application, installed from archives only. */
@@ -9,6 +10,7 @@ export interface Installation {
   readonly plugins: readonly BuiltPlugin[];
   /** `dave/sender`, `eve/hostile`, `eve/leak` and `dave/sender` 2.0.0. */
   readonly extra: readonly BuiltPlugin[];
+  readonly desktop?: { readonly entry: string; readonly node: string; readonly plugins: readonly BuiltPlugin[] };
   readonly dispose: () => Promise<void>;
 }
 
@@ -22,6 +24,7 @@ const packed = {
   "@extension-foundation/host": "packages/host",
   "@extension-foundation/kit": "packages/kit",
   "@notes/app-contract": "fixtures/notes-contract",
+  "@hana/desk": "fixtures/plugins/hana-desk",
 };
 /** `pnpm pack` replaces `catalog:` and `workspace:`. The packages are built before the tests run. */
 async function pack(work: string): Promise<Readonly<Record<string, string>>> {
@@ -37,23 +40,33 @@ async function pack(work: string): Promise<Readonly<Record<string, string>>> {
   return specifiers;
 }
 
-async function copyApplication(app: string, archives: Readonly<Record<string, string>>): Promise<void> {
+async function copyApplication(app: string, archives: Readonly<Record<string, string>>, builtIns: readonly BuiltPlugin[]): Promise<void> {
   const source = join(repository, "fixtures/notes");
   await cp(join(source, "src"), join(app, "src"), { recursive: true });
+  await cp(join(source, "desktop"), join(app, "desktop"), { recursive: true });
   const declared = JSON.parse(await readFile(join(source, "package.json"), "utf8")) as PackageFile;
   const installed = (dependencies: Readonly<Record<string, string>>) => Object.fromEntries(
-    Object.entries(dependencies).map(([name, range]) => [name, range === "workspace:*" ? archives[name] : range]));
+    Object.entries(dependencies).map(([name, range]) => {
+      if (range !== "workspace:*") {
+        return [name, range];
+      }
+      const archive = archives[name];
+      if (archive === undefined) {
+        throw new Error("unpacked application dependency: " + name);
+      }
+      return [name, archive];
+    }));
   await writeFile(join(app, "package.json"), JSON.stringify({
     name: "notes-installed", private: true, type: "module",
     dependencies: installed(declared.dependencies),
-    devDependencies: { ...installed(declared.devDependencies), typescript: "catalog:",
+    devDependencies: { ...installed(declared.devDependencies), ...Object.fromEntries(builtIns.flatMap(plugin => plugin.contract === undefined ? [] : [["@" + plugin.id + "-contract", "file:" + plugin.contract]])), typescript: "catalog:",
       "@extension-foundation/kit": archives["@extension-foundation/kit"] },
   }));
   await cp(join(repository, "patches"), join(app, "patches"), { recursive: true });
   await workspaceFile(app, archives, ["patchedDependencies"]);
   await writeFile(join(app, "tsconfig.json"), JSON.stringify({
     compilerOptions: {
-      target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2024", "DOM"], types: ["node"],
+      target: "ES2024", module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2024"], types: ["node"],
       strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, skipLibCheck: false,
       noEmit: true, allowImportingTsExtensions: true,
     },
@@ -75,19 +88,22 @@ async function isolated(app: string): Promise<void> {
   }
 }
 
-export async function installNotes(): Promise<Installation> {
+export async function installNotes(options: { readonly desktop?: boolean } = {}): Promise<Installation> {
   const work = await mkdtemp(join(tmpdir(), "ef-notes-install-"));
   const dispose = () => rm(work, { recursive: true, force: true });
   try {
     const archives = await pack(work);
-    const { plugins, extra } = await buildPlugins(join(work, "plugins"), archives);
+    const { plugins, extra, desktop } = await buildPlugins(join(work, "plugins"), archives, options.desktop);
+    const builtIns = options.desktop ? [...plugins, ...desktop] : [];
     const app = join(work, "app");
     await mkdir(app);
-    await copyApplication(app, archives);
+    await copyApplication(app, archives, builtIns);
+    if (options.desktop) await materializeBuiltIns(app, builtIns);
     await pnpm(installFlags, app);
     await isolated(app);
     await run([join(app, "node_modules/typescript/bin/tsc"), "--project", "tsconfig.json", "--pretty", "false"], app);
-    return { app, plugins, extra, dispose };
+    if (options.desktop) await run([join(app, "desktop/build.ts")], app);
+    return { app, plugins, extra, dispose, ...(options.desktop ? { desktop: { entry: join(app, "desktop/out/main.js"), node: process.execPath, plugins: desktop } } : {}) };
   } catch (error) {
     await dispose();
     throw error;

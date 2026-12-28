@@ -1,3 +1,18 @@
+import { createMemoryStorage } from "../../src/testing.ts"
+import { installationsGroup } from "../../src/features/installations/composition/installations.group.ts"
+import { installationsModule } from "../../src/features/installations/composition/installations.module.ts"
+import { installationsDeclaration } from "../../src/features/installations/composition/installations.declaration.ts"
+import { pluginStatesDeclaration } from "../../src/features/installations/composition/plugin-states.declaration.ts"
+import { PluginStorageContract } from "../../src/features/installations/composition/installations.contracts.ts"
+import type { Installations } from "../../src/features/installations/contracts/installations.ts"
+import { grantsGroup } from "../../src/features/grants/composition/grants.group.ts"
+import { grantsDeclaration } from "../../src/features/grants/composition/grants.declaration.ts"
+import { rootLifetimeGroup } from "../../src/features/root-lifetime/composition/root-lifetime.group.ts"
+import { rootLifetimeDeclaration } from "../../src/features/root-lifetime/composition/root-lifetime.declaration.ts"
+import type { RootLifetimePorts } from "../../src/features/root-lifetime/composition/root-lifetime.contracts.ts"
+import { installationsBindings } from "../bindings/installations.ts"
+import { grantsBindings } from "../bindings/grants.ts"
+import { rootLifetimeBindings } from "../bindings/root-lifetime.ts"
 import { scheduleDeclaration, scheduleModule } from "./schedule.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
@@ -14,7 +29,7 @@ import type { PluginFiles } from "../../src/features/plugin-instance/contracts/f
 import { runningModule } from "../../src/features/running/composition/running.module.ts"
 import type { RunningPorts } from "../../src/features/running/composition/running.contracts.ts"
 import { barrier, cause, installation, key, manifest, ports } from "../features/running/support.ts"
-import { contribution, installation as pluginInstallation, manifest as pluginManifest, ports as pluginPorts } from "../features/plugin-instance/support.ts"
+import { contribution, testLifetime, installation as pluginInstallation, manifest as pluginManifest, ports as pluginPorts } from "../features/plugin-instance/support.ts"
 import type { Ctx } from "../features/plugin-instance/support.ts"
 import { instanceFactoryBindings } from "../bindings/instance-factory.ts"
 import { runningBindings } from "../bindings/running.ts"
@@ -37,9 +52,9 @@ import { HistoryContract } from "../../src/features/history/composition/history.
 import type { History } from "../../src/features/history/contracts/history.ts"
 import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
 
-class Roots extends Context.Service<Roots, { readonly running: Running }>()("test/instance/Roots") {}
+class Roots extends Context.Service<Roots, { readonly running: Running; readonly installations: Installations }>()("test/instance/Roots") {}
 
-type Ports = RunningPorts & InstanceFactoryPorts
+type Ports = RunningPorts & InstanceFactoryPorts & RootLifetimePorts
 
 const filesDeclaration = declareModule({
   moduleId: "extension-foundation/host/files",
@@ -66,19 +81,33 @@ const history: History = {
   start: () => Effect.void,
   finish: () => Effect.succeed({ done: [] }),
   decided: () => Effect.void,
-  activities: () => Effect.succeed([]),
+  activities: () => Effect.succeed({ activities: [], partial: false }),
 }
 
 const historyModule = implement<Ports>()(historyDeclaration, () =>
   Effect.succeed({ instance: history, capabilities: { [HistoryContract.id]: history } }))
+
+const storageDeclaration = declareModule({
+  moduleId: "extension-foundation/host/storage",
+  implementationId: "extension-foundation/host/storage/memory",
+  owner: { authority: "extension-foundation", path: ["host"] },
+  provides: [PluginStorageContract.provide()],
+  slots: [],
+})
+
+const storageModule = implement<Ports>()(storageDeclaration, () => {
+  const storage = createMemoryStorage()
+  return Effect.succeed({ instance: storage, capabilities: { [PluginStorageContract.id]: storage } })
+})
 
 const prepare = (files: PluginFiles) =>
   effectFor<Ports>().prepare({
     profileId: "test/instances",
     modules: [
       runningModule, scheduleModule, historyModule, rightsModule, diagnosticsModule, instancesGroup, filesModule(files),
+      storageModule, installationsGroup, grantsGroup, rootLifetimeGroup,
     ],
-    roots: { running: runningModule },
+    roots: { running: runningModule, installations: installationsModule },
   })
 
 test("the Host modules are wired as the bindings say", async () => {
@@ -88,12 +117,17 @@ test("the Host modules are wired as the bindings say", async () => {
   }
   const declarations = [
     runningDeclaration, instanceFactoryDeclaration, filesDeclaration, diagnosticsDeclaration,
-    historyDeclaration, rightsDeclaration, scheduleDeclaration,
+    historyDeclaration, rightsDeclaration, scheduleDeclaration, storageDeclaration, installationsDeclaration,
+    pluginStatesDeclaration, grantsDeclaration, rootLifetimeDeclaration,
   ]
   checkBindings(result.composition, declarations, {
-    bindings: [...runningBindings, ...instanceFactoryBindings],
-    roots: [runningDeclaration.implementationId],
-    unused: { "extension-foundation/host/running": runningDeclaration.implementationId },
+    bindings: [...runningBindings, ...instanceFactoryBindings, ...installationsBindings, ...grantsBindings, ...rootLifetimeBindings],
+    roots: [runningDeclaration.implementationId, installationsDeclaration.implementationId],
+    unused: {
+      "extension-foundation/host/running": runningDeclaration.implementationId,
+      "extension-foundation/host/archive": installationsDeclaration.implementationId,
+      "extension-foundation/host/plugin-states": pluginStatesDeclaration.implementationId,
+    },
   })
 })
 
@@ -136,6 +170,17 @@ test("native smoke builds the actual plugin-instance root over borrowed inputs",
   assert.equal(disposals, 0)
 })
 
+/** Native generation custody and the abandoned caller are separate facts of this same call. */
+const pendingCall = (report: { readonly complete: boolean; readonly settled: boolean; readonly debts: readonly unknown[] }) => {
+  assert.equal(report.complete, false)
+  assert.equal(report.settled, false)
+  assert.equal(report.debts.length, 2)
+  const [native, caller] = report.debts
+  assert.ok(typeof native === "object" && native !== null && "kind" in native)
+  assert.equal(native.kind, "runtime-still-owned")
+  assert.deepEqual(caller, { kind: "call-still-running", contribution: "acme/projects/c" })
+}
+
 test("a call that ignores the signal is left, and its later write is refused", async () => {
   const gate = barrier()
   const written = barrier()
@@ -154,28 +199,29 @@ test("a call that ignores the signal is left, and its later write is refused", a
   if (result.status !== "prepared") {
     return
   }
-  const program = Effect.gen(function* () {
-    const scope = yield* Scope.make()
+  const program = Effect.acquireUseRelease(Scope.make(), (scope) => Effect.gen(function* () {
     const built = yield* Layer.build(result.prepared.layer(Roots)).pipe(Effect.provideService(Scope.Scope, scope))
-    const { running } = Context.get(built, Roots)
-    yield* running.start(installation(), manifest([contribution()]), {
+    const { running, installations } = Context.get(built, Roots)
+    const declared = manifest([contribution()])
+    const installed = yield* installations.create(installation(), declared)
+    yield* running.start(installed, declared, {
       ...ports,
       states: {
         ...ports.states,
         write: () => Effect.sync(() => ({ revision: ++writes, value: null, activity: undefined })),
       },
     })
-    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", { readOnly: false }, cause)))
+    const lifetime = yield* Effect.acquireRelease(Effect.sync(testLifetime), (lease) => Effect.sync(lease.release))
+    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", { readOnly: false }, { cause, admitted: () => true, lifetime })))
     yield* gate.entered
     const stopping = yield* Effect.forkChild(running.stop(key()), { startImmediately: true })
     yield* TestClock.adjust("5 seconds")
     const report = yield* Fiber.join(stopping)
-    assert.equal(report.debts.length, 1)
+    pendingCall(report)
     assert.equal((yield* Fiber.join(call)).code, "cancelled")
     gate.release()
     yield* written.entered
-    yield* Scope.close(scope, Exit.void)
-  })
+  }), (scope) => Effect.andThen(Effect.sync(() => { gate.release(); written.release() }), Scope.close(scope, Exit.void)))
   await Effect.runPromise(Effect.scoped(program).pipe(Effect.provide(TestClock.layer())))
   assert.deepEqual([code, writes], ["unavailable", 0])
 })
@@ -192,11 +238,12 @@ test("a write in flight keeps a plugin from a clean stop, and its nested port ca
   if (result.status !== "prepared") {
     assert.fail("the Host modules do not compose")
   }
-  const program = Effect.gen(function* () {
-    const scope = yield* Scope.make()
+  const program = Effect.acquireUseRelease(Scope.make(), (scope) => Effect.gen(function* () {
     const built = yield* Layer.build(result.prepared.layer(Roots)).pipe(Effect.provideService(Scope.Scope, scope))
-    const { running } = Context.get(built, Roots)
-    yield* running.start(installation(), manifest([contribution({ uses: [{ id: "host/notify" }] })]), {
+    const { running, installations } = Context.get(built, Roots)
+    const declared = manifest([contribution({ uses: [{ id: "host/notify" }] })])
+    const installed = yield* installations.create(installation(), declared)
+    yield* running.start(installed, declared, {
       call: () =>
         nested.block.pipe(
           Effect.as(null),
@@ -217,19 +264,18 @@ test("a write in flight keeps a plugin from a clean stop, and its nested port ca
           ),
       },
     })
-    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", { readOnly: false }, cause)))
+    const lifetime = yield* Effect.acquireRelease(Effect.sync(testLifetime), (lease) => Effect.sync(lease.release))
+    const call = yield* Effect.forkChild(Effect.flip(running.invoke(key(), "acme/projects/c", { readOnly: false }, { cause, admitted: () => true, lifetime })))
     yield* gate.entered
     yield* nested.entered
     const stopping = yield* Effect.forkChild(running.stop(key()), { startImmediately: true })
     yield* TestClock.adjust("5 seconds")
     const report = yield* Fiber.join(stopping)
-    assert.equal(report.complete, false)
-    assert.equal(report.debts.length, 1)
+    pendingCall(report)
     yield* Fiber.join(call)
     gate.release()
     yield* Effect.promise(() => new Promise(setImmediate))
-    yield* Scope.close(scope, Exit.void)
-  })
+  }), (scope) => Effect.andThen(Effect.sync(() => { gate.release(); nested.release() }), Scope.close(scope, Exit.void)))
   await Effect.runPromise(Effect.scoped(program).pipe(Effect.provide(TestClock.layer())))
   assert.deepEqual(log, ["nested interrupted", "written"])
 })

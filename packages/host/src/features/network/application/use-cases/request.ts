@@ -43,11 +43,11 @@ async function withSecrets(
   const headers = new Map(Object.entries(given.plain))
   const sendTo: (readonly string[])[] = []
   for (const { header, name, prefix } of given.secrets) {
-    const { area, subject, caller, signal } = origin
-    if (caller === undefined) {
+    const { area, subject, caller, signal, installationId } = origin
+    if (caller === undefined || typeof installationId !== "string" || installationId.length === 0) {
       throw failed("secret", { name })
     }
-    const secret = await dependencies.secret({ area, plugin: caller.plugin }, subject, name, signal)
+    const secret = await dependencies.secret({ area, plugin: caller.plugin, installationId }, subject, name, signal)
       .catch(() => { throw signal.aborted ? cancelled() : failed("secret", { name, retry: "later" }) })
     const value = secret === undefined ? "" : `${prefix}${secret.value}`
     if (secret === undefined || !secret.sendTo.includes(url.origin) || !validValue(value)) {
@@ -123,6 +123,7 @@ export async function runRequest(
   const { signal, limits } = origin
   stopIfCancelled(signal)
   const prepared = await prepare(dependencies, input, origin)
+  stopIfCancelled(signal)
   let hop = prepared.first
   let left = false
   for (let redirects = 0; ; redirects += 1) {

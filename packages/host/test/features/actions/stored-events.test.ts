@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Clock, Deferred, Effect } from "effect"
 import { TestClock } from "effect/testing"
-import type { Actions } from "../../../src/features/actions/contracts/actions.ts"
+import type { TestActions as Actions } from "./support.ts"
 import type { Cause } from "../../../src/features/plugin-instance/contracts/instance-factory.ts"
 import { fail } from "./behaviors.ts"
 import { contribution, manifest, operation } from "./manifests.ts"
@@ -376,14 +376,13 @@ test("held deliveries do not fill the queue, and are dropped after 30 days", asy
   assert.deepEqual(events(state), [])
 })
 
-test("an emit tried again after a lost answer delivers the stored event once", async () => {
+test("an emit reconciles a lost answer before admitting its stored event", async () => {
   const state = eventsWorld(event)
   state.handlers.set("x/a/on0", () => Effect.void)
   await withActions(state, (actions) =>
     Effect.gen(function* () {
       yield* listen(actions, "a")
       state.store.losesAnswer = true
-      assert.equal((yield* Effect.flip(publish(actions, "1"))).code, "failed")
       yield* publish(actions, "1")
       yield* settle(state)
     }),
@@ -392,13 +391,22 @@ test("an emit tried again after a lost answer delivers the stored event once", a
   assert.deepEqual(events(state), [])
 })
 
-test("an emit of an event that is stored and not loaded takes it into work", async () => {
+test("an emit cannot bypass incomplete stored-root recovery", async () => {
   const state = eventsWorld(event)
   state.handlers.set("x/a/on0", () => Effect.never)
   await loading(state, (actions) => Effect.andThen(listen(actions, "a"), publish(actions, "1")))
   state.handlers.set("x/a/on0", () => Effect.void)
   state.store.blind = true
-  await loading(state, (actions) => Effect.andThen(listen(actions, "a"), publish(actions, "1")))
+  await loading(state, (actions) => Effect.gen(function* () {
+    yield* listen(actions, "a")
+    const refused = yield* Effect.flip(publish(actions, "1"))
+    assert.deepEqual({ code: refused.code, retry: refused.retry, detail: refused.detail },
+      { code: "failed", retry: "later", detail: { reason: "storage" } })
+    assert.equal(count(state, "x/a/on0"), 1)
+    assert.equal(events(state).length, 1, "the original durable delivery remains owned")
+    state.store.blind = false
+    yield* after(state, 1_000)
+  }))
   assert.equal(count(state, "x/a/on0"), 2)
   assert.deepEqual(events(state), [])
 })

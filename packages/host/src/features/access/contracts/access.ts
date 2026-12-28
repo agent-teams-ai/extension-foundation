@@ -9,6 +9,8 @@ export type { Caller } from "../../installations/contracts/subject.ts"
 export interface AccessRequest {
   readonly area: string; readonly target: string; readonly input: Json; readonly cause: Cause
   readonly caller?: Caller            // absent: the application itself
+  /** Captured by the actual plugin factory, never resolved again from its key. */
+  readonly installationId?: string
   readonly takesPart?: true           // caller.contribution takes part in `target` and does not call it
 }
 /**
@@ -26,7 +28,10 @@ export interface TargetFacts {
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]   // of the active handler or replacement
 }
 export interface ContributionFacts { readonly caller: Caller; readonly action: ManifestAction; readonly target: string; readonly uses: readonly NeedUse[] }
-export interface AccessFacts { readonly targets: readonly TargetFacts[]; readonly contributions: readonly ContributionFacts[] }
+export interface AccessFacts {
+  readonly installations: readonly { readonly plugin: string; readonly installationId: string }[]
+  readonly targets: readonly TargetFacts[]; readonly contributions: readonly ContributionFacts[]
+}
 export interface Flow { readonly target: string; readonly reads: readonly string[]; readonly sends: readonly string[] }
 export interface Access {
   readonly decide: (request: AccessRequest) => Effect.Effect<Decision>

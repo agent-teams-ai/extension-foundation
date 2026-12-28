@@ -20,6 +20,7 @@ const optionalPart = (text: string): string => (text === "" ? "-" : `.${text}`)
 
 export const stateRecordKey = (
   plugin: { readonly area: string; readonly plugin: string },
+  set: string,
   state: string,
   record: { readonly owner: string; readonly item: string },
-): string => recordKey(plugin.area, plugin.plugin, state, optionalPart(record.owner), optionalPart(record.item))
+): string => recordKey(plugin.area, plugin.plugin, set, state, optionalPart(record.owner), optionalPart(record.item))

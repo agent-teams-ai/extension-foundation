@@ -109,6 +109,8 @@ export const neighbours = (script: Script = {}) => {
     background: async () => undefined,
   }
   const grants: Grants = {
+    changes: () => Effect.void,
+    revocation: () => 0,
     of: broken.of ?? (() => Effect.succeed({ revision: 1, grants: [...stored], trusted: script.trusted ?? [] })),
     use: broken.use ?? ((_key, id, root) => Effect.sync(() => {
       seen.used.push(id)
@@ -121,9 +123,12 @@ export const neighbours = (script: Script = {}) => {
       return true
     })),
     add: () => Effect.die("unused"), revoke: () => Effect.die("unused"), trust: () => Effect.die("unused"),
+    retireClaim: () => Effect.die("unused"), recoverClaims: () => Effect.die("unused"),
+    retireRoot: () => Effect.die("unused"), recoverRoots: () => Effect.die("unused"),
     removeAll: () => Effect.die("unused"), moveObject: () => Effect.die("unused"),
   }
   const questions: Questions = {
+    changes: () => Effect.void,
     ask: broken.ask ?? ((question) => Effect.sync(() => {
       seen.asked.push(question)
       return "asked" as const
@@ -132,6 +137,7 @@ export const neighbours = (script: Script = {}) => {
     removeAll: () => Effect.die("unused"), moveObject: () => Effect.die("unused"),
   }
   const settings: PluginSettings = {
+    discardReuse: () => Effect.die("unused"), reuse: () => Effect.die("unused"), retire: () => Effect.die("unused"), saveAdmitted: () => Effect.die("unused"), review: () => Effect.die("unused"), saveReviewed: () => Effect.die("unused"),
     read: broken.read ?? (() => Effect.succeed(script.settings ?? {})),
     save: () => Effect.die("unused"), secret: () => Effect.die("unused"), removeAll: () => Effect.die("unused"),
   }
@@ -213,7 +219,13 @@ export const late = <A>(work: Effect.Effect<A>): Effect.Effect<A> => Effect.gen(
   return yield* Fiber.join(fiber)
 })
 
-export const facts = (given: Partial<AccessFacts> = {}): AccessFacts => ({ targets: [], contributions: [], ...given })
+export const facts = (given: Partial<AccessFacts> = {}): AccessFacts => ({
+  targets: [], contributions: [],
+  installations: [...new Set([...(given.contributions ?? []).map(({ caller }) => caller.plugin),
+    ...(given.targets ?? []).flatMap(({ needs }) => needs.map(({ caller }) => caller.plugin))])]
+    .map((plugin) => ({ plugin, installationId: `test-installation:${plugin}` })),
+  ...given,
+})
 
 export const request = (target: string, extra: {
   readonly input?: Json
@@ -222,6 +234,7 @@ export const request = (target: string, extra: {
   readonly subject?: Subject
   readonly root?: string
   readonly open?: readonly ObjectId[]
+  readonly installationId?: string
 } = {}): AccessRequest => {
   const name = extra.caller === undefined ? contribution : extra.caller
   return {
@@ -231,6 +244,7 @@ export const request = (target: string, extra: {
       ...(extra.open === undefined ? {} : { open: extra.open }),
     },
     ...(name === null ? {} : { caller: { plugin: name.split("/").slice(0, 2).join("/"), version: "1.0.0", contribution: name } }),
+    ...(name === null ? {} : { installationId: extra.installationId ?? `test-installation:${name.split("/").slice(0, 2).join("/")}` }),
     ...(extra.takesPart === true ? { takesPart: true } : {}),
   }
 }

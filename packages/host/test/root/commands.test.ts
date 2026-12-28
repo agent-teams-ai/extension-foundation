@@ -3,7 +3,7 @@ import test from "node:test"
 import { HostError, oneOwner, openHost } from "../../src/index.ts"
 import type { Area, HostOptions } from "../../src/index.ts"
 import {
-  ann, archiveOf, capabilities, code, data, install, installAll, note, open, place, plugins, revisionOf, write,
+  ann, archiveOf, capabilities, code, data, install, installAll, note, open, place, plugins, remove, revisionOf, write,
 } from "./host-support.ts"
 import type { Data } from "./host-support.ts"
 
@@ -72,9 +72,9 @@ test("an archive that changed between preview and install installs nothing", asy
   const given = data()
   const host = await open(given)
   const area = await host.area("notes")
-  const preview = await area.preview("mem:acme/a")
+  const preview = await area.preview("mem:acme/a", ann)
   given.archives.set("acme/a", archiveOf("acme/a", { title: "another" }))
-  assert.equal(await code(area.install(preview, ann)), "revision-changed")
+  assert.equal(await code(area.install(preview.preview, ann)), "revision-changed")
   assert.deepEqual(await area.list(), [])
   await host.close()
 })
@@ -83,32 +83,38 @@ test("preview says what is missing and what it would replace", async () => {
   const given = data()
   const host = await open(given)
   const area = await host.area("notes")
-  const preview = await area.preview("mem:bob/b")
+  const preview = await area.preview("mem:bob/b", ann)
   assert.deepEqual(preview.missing, [{ kind: "plugin", id: "acme/a", reason: "absent", optional: false }])
   await install(area, "bob/b")
-  const again = await area.preview("mem:bob/b")
+  const again = await area.preview("mem:bob/b", ann)
   assert.equal(again.replaces?.version, "1.0.0")
-  assert.equal(await code(area.install(again, ann)), "updates-not-supported")
+  assert.deepEqual(again.choices, ["update"])
+  assert.equal(again.update?.from, "1.0.0")
+  const before = await area.list()
+  assert.equal(await code(area.install(again.preview, ann)), "already-installed")
+  assert.deepEqual(await area.list(), before)
+  assert.equal((await area.operation("bob/b", again.operation, ann)).status, "unavailable")
   await host.close()
 })
 
 test("the first area fails with the storage and the next call succeeds", async () => {
   const given = data()
-  let failing = true
+  let choiceReads = 0
   const storage: Data["storage"] = {
     ...given.storage,
-    list: async (kind, range) => {
-      if (failing) {
-        failing = false
-        throw new Error("disk")
-      }
-      return given.storage.list(kind, range)
+    read: async (kind, key) => {
+      // Cold maintenance is a separate debt-bearing pass. Fail the authoritative settle read, not its passive inventory.
+      if (kind === "choices" && ++choiceReads === 1) {throw new Error("disk")}
+      return given.storage.read(kind, key)
     },
   }
   const host = await open({ ...given, storage })
   assert.equal(await code(host.area("notes")), "storage-failed")
+  assert.equal(choiceReads, 1)
   const area = await host.area("notes")
+  assert.equal(choiceReads, 2)
   assert.equal(await host.area("notes"), area)
+  assert.equal(choiceReads, 2)
   await host.close()
 })
 
@@ -120,36 +126,60 @@ test("an area id that cannot be a key is refused", async () => {
   await host.close()
 })
 
-test("close waits for the running install and every method is refused afterwards", async () => {
+test("close retains an accepted preparation, fences publication, and refuses new work", { timeout: 15_000 }, async t => {
   const given = data()
-  const reached = Promise.withResolvers<void>()
-  const released = Promise.withResolvers<void>()
+  const reached = Promise.withResolvers<void>(), released = Promise.withResolvers<void>()
+  let puts = 0, loads = 0, stages = 0, commits = 0, exclusions = 0
   const files: Data["files"] = {
     ...given.files,
     put: async (digest, content) => {
+      puts += 1
       reached.resolve()
       await released.promise
       await given.files.put(digest, content)
     },
+    load: async (...args) => {loads += 1; return given.files.load(...args)},
   }
-  const host = await open({ ...given, files })
+  const storage: Data["storage"] = { ...given.storage, installationSlots: { ...given.storage.installationSlots,
+    compare: async change => {
+      const bytes = JSON.stringify(change.value)
+      if (bytes.includes('"stageClaimed":true')) {stages += 1}
+      if (bytes.includes('"status":"committed"')) {commits += 1}
+      return given.storage.installationSlots.compare(change)
+    },
+    release: async owner => {exclusions += 1; await given.storage.installationSlots.release(owner)},
+  } }
+  const host = await open({ ...given, files, storage })
+  t.after(async () => {released.resolve(); await host.close()})
   const area = await host.area("notes")
-  const preview = await area.preview("mem:acme/a")
-  const installing = area.install(preview, ann)
+  const preview = await area.preview("mem:acme/a", ann)
+  const installing = area.install(preview.preview, ann)
   await reached.promise
-  let closed = false
-  const closing = host.close().then((report) => {
-    closed = true
-    return report
-  })
-  assert.equal(closed, false)
+  const reserved = await storage.read("installation", "notes/acme%2Fa/")
+  assert.match(JSON.stringify(reserved?.value), /"pending":/u)
+  assert.ok(JSON.stringify(reserved?.value).includes(JSON.stringify(preview.operation)))
+  const pending = await host.close()
+  assert.equal(pending.complete, false)
+  assert.equal(pending.settled, false)
+  assert.equal(exclusions, 0)
+  assert.equal(await code(area.list()), "host-closed")
   released.resolve()
-  assert.deepEqual((await installing).started, ["acme/a"])
-  assert.deepEqual(await closing, { complete: true, settled: true, debts: [] })
+  assert.deepEqual(await installing, { operation: preview.operation, status: "refused", action: "install", code: "cancelled" })
+  const terminal = await storage.read("installation", "notes/acme%2Fa/")
+  assert.match(JSON.stringify(terminal?.value), /"vacant":true/u)
+  assert.match(JSON.stringify(terminal?.value), /"status":"rejected"/u)
+  assert.match(JSON.stringify(terminal?.value), /"reason":"cancelled"/u)
+  assert.doesNotMatch(JSON.stringify(terminal?.value), /"pending":/u)
+  assert.ok(JSON.stringify(terminal?.value).includes(JSON.stringify(preview.operation)))
+  assert.deepEqual([puts, stages, commits, loads], [1, 0, 0, 0])
+  const settled = await host.close()
+  assert.deepEqual(settled, { complete: true, settled: true, debts: [] })
+  assert.equal(exclusions, 1)
+  assert.deepEqual(await host.close(), settled)
 
   const refused = [
-    host.area("notes"), host.close(), area.preview("mem:acme/a"), area.install(preview, ann),
-    area.enable("acme/a", 1, ann), area.disable("acme/a", 1, ann), area.remove("acme/a", 1, "keep", ann), area.choose(place, undefined, ann),
+    host.area("notes"), area.preview("mem:acme/a", ann), area.install(preview.preview, ann),
+    area.enable("acme/a", 1, ann), area.disable("acme/a", 1, ann), area.remove("closed-ref", ann, "keep"), area.choose(place, undefined, ann),
     area.order(place, [], ann), area.list(), area.call(write, {}, ann), area.emit("x/y", null, { eventId: "1", by: ann }),
     area.relations(), area.diagnostics(),
   ]
@@ -165,10 +195,10 @@ test("state is written by the plugin and kept or deleted on remove", async () =>
   const area = await host.area("notes")
   await install(area, "acme/a")
   assert.equal(await area.call(write, { text: "kept" }, ann), "kept")
-  await area.remove("acme/a", await revisionOf(area, "acme/a"), "keep", ann)
-  await install(area, "acme/a")
+  await remove(area, "acme/a", "keep")
+  await install(area, "acme/a", "reuse")
   assert.equal(await area.call(write, {}, ann), "kept")
-  await area.remove("acme/a", await revisionOf(area, "acme/a"), "delete", ann)
+  await remove(area, "acme/a", "delete")
   await install(area, "acme/a")
   assert.equal(await area.call(write, {}, ann), "empty")
   assert.ok((await area.relations()).explain("plugin:acme/a").items.length > 0, note)

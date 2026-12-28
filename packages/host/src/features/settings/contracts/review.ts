@@ -27,3 +27,11 @@ export interface SettingsEdit {
   readonly values: { readonly [name: string]: Json }
   readonly shown?: SettingsOrigins
 }
+
+export type SettingsWrite = {
+  readonly values: { readonly [name: string]: Json }
+  readonly shown?: SettingsOrigins
+} & (
+  | { readonly expected: SettingsExpected; readonly installationId?: never; readonly installationRevision?: never }
+  | { readonly installationId: string; readonly installationRevision: number; readonly expected?: never }
+)

@@ -1,5 +1,4 @@
 import { declareModule } from "@get-modular/assembly"
-import type { CapabilitiesOf } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect, Scope } from "effect"
@@ -7,14 +6,17 @@ import { TestClock } from "effect/testing"
 import type { Access, AccessRequest, Decision } from "../../../src/features/access/contracts/access.ts"
 import {
   AccessContract,
+  GrantsContract,
   GuardedStatesContract,
   PluginStatesContract,
   RightsContract,
 } from "../../../src/features/guarded-states/composition/guarded-states.contracts.ts"
 import type { GuardedStatesPorts } from "../../../src/features/guarded-states/composition/guarded-states.contracts.ts"
 import { guardedStatesGroup } from "../../../src/features/guarded-states/composition/guarded-states.group.ts"
+import type { Grants } from "../../../src/features/grants/contracts/grants.ts"
 import type { GuardedStates } from "../../../src/features/guarded-states/contracts/guarded-states.ts"
 import { InvalidValue } from "../../../src/features/installations/contracts/errors.ts"
+import type { ObjectId } from "../../../src/features/installations/contracts/object.ts"
 import type { PluginStates, StateRef, StateValue } from "../../../src/features/installations/contracts/plugin-states.ts"
 import type { Rights, RightsQuestion } from "../../../src/features/rights/contracts/rights.ts"
 
@@ -57,6 +59,9 @@ const rootDeclaration = declareModule({
 })
 
 export interface World {
+  installation: { readonly installationId: string; readonly data: string }
+  mappedObject?: ObjectId
+  beforeRead?: () => Effect.Effect<void>
   /** What the application answers; by default yes to every question. */
   may: (questions: readonly RightsQuestion[]) => Promise<readonly boolean[]>
   decide: (request: AccessRequest) => Decision
@@ -64,6 +69,7 @@ export interface World {
   readonly requests: AccessRequest[]
 }
 export const world = (): World => ({
+  installation: { installationId: "test-installation", data: "test-data" },
   may: async (questions) => questions.map(() => true),
   decide: () => ({ allowed: true, limits: [], objects: "every" }),
   asked: [],
@@ -90,19 +96,29 @@ const accessOf = (seen: World): Access => ({
 })
 
 /** In-memory neighbour: counters by plugin, state and key; `acme/notes/tally` belongs to a project. */
-export const memoryStates = (): PluginStates => {
+export const memoryStates = (seen = world()): PluginStates => {
   const values = new Map<string, StateValue>()
   const listeners = new Map<string, Set<() => void>>()
   const keyOf = (ref: StateRef) => JSON.stringify([ref.key, ref.state, ref.itemKey ?? null])
   const known = (ref: StateRef): Effect.Effect<string, InvalidValue> =>
-    ref.state === "acme/notes/mine" || ref.state === "acme/notes/tally"
+    (ref.state === "acme/notes/mine" || ref.state === "acme/notes/tally") && (ref.installation === undefined ||
+      (ref.installation.installationId === seen.installation.installationId && ref.installation.data === seen.installation.data))
       ? Effect.succeed(keyOf(ref))
       : Effect.fail(new InvalidValue({ target: ref.state, problems: ["unknown state"] }))
   const current = (key: string): StateValue => values.get(key) ?? { revision: 0, value: 0, activity: undefined }
   return {
-    read: (ref) => Effect.map(known(ref), current),
+    invalidate: () => Effect.void,
+    resolve: (ref) => Effect.map(known(ref), () => ({ ref: { ...ref, installation: { ...seen.installation } },
+      ...(ref.state === "acme/notes/tally" ? { object: seen.mappedObject ?? { type: "acme/project", id: [String((ref.itemKey as { id: string }).id)] } } : {}),
+    })),
+    read: (ref) => Effect.flatMap(known(ref), (key) => {
+      const snapshot = current(key)
+      return Effect.as(Effect.suspend(() => seen.beforeRead?.() ?? Effect.void), snapshot)
+    }),
     write: (ref, change) =>
-      Effect.map(known(ref), (key) => {
+      Effect.gen(function* () {
+        const key = yield* known(ref)
+        if (change.authorize !== undefined) yield* change.authorize()
         const next = { revision: current(key).revision + 1, value: change.value, activity: change.activity }
         values.set(key, next)
         for (const listener of listeners.get(key) ?? []) {
@@ -137,7 +153,7 @@ export class Roots extends Context.Service<Roots, { readonly feature: { readonly
 ) {}
 
 export const prepareGuarded = (seen: World) => {
-  const states = memoryStates()
+  const states = memoryStates(seen)
   const statesModule = implement<Ports>()(statesDeclaration, () =>
     Effect.succeed({ instance: states, capabilities: { [PluginStatesContract.id]: states } }),
   )
@@ -149,13 +165,23 @@ export const prepareGuarded = (seen: World) => {
   const accessModule = implement<Ports>()(accessDeclaration, () =>
     Effect.succeed({ instance: access, capabilities: { [AccessContract.id]: access } }),
   )
+  const listeners = new Set<() => void>()
+  const unused = () => Effect.die("unexpected grant mutation in a guarded-state unit fixture")
+  const grants: Grants = {
+    revocation: () => 0,
+    changes: (_area, listener) => Effect.acquireRelease(Effect.sync(() => { listeners.add(listener) }), () => Effect.sync(() => { listeners.delete(listener) })),
+    of: unused, add: unused, use: unused, revoke: unused, trust: unused, removeAll: unused, moveObject: unused,
+    recoverClaims: unused, retireClaim: unused, retireRoot: unused, recoverRoots: unused,
+  }
+  const grantsDeclaration = declareModule({ moduleId: "extension-foundation/host/grants", implementationId: "extension-foundation/host/grants/memory", owner, provides: [GrantsContract.provide()], slots: [] })
+  const grantsModule = implement<Ports>()(grantsDeclaration, () => Effect.succeed({ instance: grants, capabilities: { "extension-foundation/host/grants": grants } }))
   const root = implement<Ports>()(rootDeclaration, (dependencies) =>
     Effect.succeed({ instance: dependencies, capabilities: {} }),
   )
   return effectFor<Ports>().prepare({
     profileId: "extension-foundation/host/guarded-states/test",
     modules: [
-      statesModule, rightsModule, accessModule,
+      grantsModule, statesModule, rightsModule, accessModule,
       group("extension-foundation/host/test", [guardedStatesGroup, root]),
     ],
     roots: { feature: root },
@@ -163,8 +189,8 @@ export const prepareGuarded = (seen: World) => {
 }
 
 export const installationKey = { area: "team", plugin: "acme/notes" }
-export const tally = (id: string) => ({ key: installationKey, state: "acme/notes/tally", subject: ann, itemKey: { id } })
-export const mine = { key: installationKey, state: "acme/notes/mine", subject: ann }
+export const tally = (id: string) => ({ installation: { installationId: "test-installation", data: "test-data" }, key: installationKey, state: "acme/notes/tally", subject: ann, itemKey: { id } })
+export const mine = { installation: { installationId: "test-installation", data: "test-data" }, key: installationKey, state: "acme/notes/mine", subject: ann }
 
 /** Runs `body` against the real module under a `TestClock`. */
 export async function scenario<A, E>(

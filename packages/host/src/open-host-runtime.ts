@@ -1,12 +1,14 @@
 import { Cause, Effect, Exit, Layer, Logger, ManagedRuntime } from "effect"
 import { HostRoots, prepareHost } from "./composition/host.root.ts"
+import { areaConnection } from "./composition/area-connection.ts"
+import { hostCloser } from "./composition/close-host.ts"
 import type { ApplicationEvents } from "./features/actions/composition/actions.contracts.ts"
 import type { AreaCommands } from "./features/commands/contracts/commands.ts"
 import { HostError } from "./features/commands/contracts/host-error.ts"
 import type { Area, Host, HostOptions } from "./features/commands/contracts/host.ts"
-import type { Schedule } from "./features/running/contracts/running.ts"
-import type { Send } from "./features/network/application/ports/request.ts"
 import { hostError } from "./host-errors.ts"
+import type { Schedule } from "./features/running/contracts/schedule.ts"
+import type { Send } from "./features/network/application/ports/request.ts"
 
 // `defineEvent` keeps the id and the schema on the value; other described values are not events.
 const eventsOf = (events: readonly object[]): ApplicationEvents =>
@@ -40,13 +42,18 @@ const permissionsOf = (run: Run, commands: AreaCommands): PermissionMethods => (
 })
 
 // The names of the commands are the names of the public methods; only `items` and `call` differ.
-const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Area => {
-  const area: Area = {
-    preview: (source) => run(commands.preview(source)),
-    install: (preview, by) => run(commands.install(preview, by)),
+const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Omit<Area, "connect"> => {
+  const access = { connection: undefined, current: () => !closed() }
+  const area: Omit<Area, "connect"> = {
+    preview: (source, by) => run(commands.preview(source, by, access)),
+    install: (preview, by, choice) => run(commands.install(preview, by, choice ?? "fresh", access)),
+    update: (preview, by) => run(commands.update(preview, by, access)),
+    previewRollback: (plugin, by) => run(commands.previewRollback(plugin, by, access)),
+    rollback: (preview, by, data) => run(commands.rollback(preview, by, data ?? "keep", access)),
     enable: (plugin, revision, by) => run(commands.enable(plugin, revision, by)),
     disable: (plugin, revision, by) => run(commands.disable(plugin, revision, by)),
-    remove: (plugin, revision, data, by) => run(commands.remove(plugin, revision, data, by)),
+    previewRemoval: (plugin, by) => run(commands.previewRemoval(plugin, by, access)),
+    remove: (preview, by, choice) => run(commands.remove(preview, by, choice ?? "keep", access)),
     choose: (target, contribution, by) => run(commands.choose(target, contribution, by)),
     order: (target, contributions, by) => run(commands.order(target, contributions, by)),
     list: () => run(commands.list()),
@@ -60,6 +67,7 @@ const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Area =
       run(commands.call(operation, input, by, options?.open), options?.signal),
     emit: (event, data, options) => run(commands.emit(event, data, options)),
     relations: () => run(commands.relations()),
+    operation: (plugin, operation, by) => run(commands.operation(plugin, operation, by)),
     diagnostics: () => run(commands.diagnostics()),
     ...permissionsOf(run, commands),
   }
@@ -105,10 +113,11 @@ export async function openHostRuntime<Services>(
   const toStderr = Layer.succeed(Logger.LogToStderr, true)
   const layer = prepared.prepared.layer(HostRoots, { inputs }).pipe(Layer.provideMerge(toStderr), Layer.provideMerge(services))
   const runtime = ManagedRuntime.make(layer)
-  const { commands } = await runtime.runPromise(HostRoots)
+  const { commands, connections } = await runtime.runPromise(HostRoots)
+  let closing = false
   // Everything runs in the runtime; once it is gone, the answer is that the Host is closed.
   const run: Run = async (work, signal) => {
-    if (commands.closed()) {
+    if (closing || commands.closed()) {
       throw new HostError("host-closed")
     }
     const exit = await runtime.runPromiseExit(work, signal === undefined ? {} : { signal })
@@ -121,21 +130,21 @@ export async function openHostRuntime<Services>(
     throw hostError(Cause.squash(exit.cause))
   }
   const areas = new WeakMap<AreaCommands, Area>()
+  const close = hostCloser({
+    stopAdmission: () => { closing = true },
+    connections: () => runtime.runPromise(connections.close()),
+    commands: () => runtime.runPromise(commands.close),
+    dispose: () => runtime.dispose(),
+  })
   const host = Object.freeze({
     area: async (id: string) => {
       const known = await run(commands.area(id))
-      const area = areas.get(known) ?? areaOf(run, known, commands.closed)
+      if (closing) {throw new HostError("host-closed")}
+      const area = areas.get(known) ?? Object.freeze({ ...areaOf(run, known, () => closing || commands.closed()), ...areaConnection({ run, connections, area: id }) })
       areas.set(known, area)
       return area
     },
-    close: async () => {
-      if (commands.closed()) {
-        throw new HostError("host-closed")
-      }
-      const report = await runtime.runPromise(commands.close)
-      await runtime.dispose()
-      return report
-    },
+    close,
   } satisfies Host)
   return { host, run: <A, E>(work: Effect.Effect<A, E, Services>) => runtime.runPromise(work) }
 }

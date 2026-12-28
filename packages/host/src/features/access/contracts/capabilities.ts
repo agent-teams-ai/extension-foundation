@@ -6,6 +6,7 @@ export interface CapabilityInfo extends DescribedCapability { readonly importanc
 export interface CapabilityOrigin {
   readonly activity: string; readonly subject: Subject; readonly signal: AbortSignal; readonly area: string
   readonly caller?: Caller; readonly limits: readonly Json[]                       // empty: no limit; else the input has to fit one of them
+  readonly installationId?: string // captured plugin lifetime; required for resolving a plugin secret
 }
 export interface Capabilities {
   readonly list: () => readonly CapabilityInfo[]                                            // fixed for the life of the Host

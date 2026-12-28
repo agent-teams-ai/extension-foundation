@@ -56,11 +56,13 @@ for (const [who, denied, changer] of [
   })
 }
 
-test("every participant is asked as its plugin; a failing decision is a refusal", async () => {
+test("preflight and live decisions keep each participant's identity; a failing decision is a refusal", async () => {
   const state = setup({ "x/a/p": passing, "x/c/p": answer(true) })
   const asked: AccessRequest[] = []
+  const phases: string[] = []
   state.decide = (decision) => {
     asked.push(decision)
+    phases.push(`${decision.caller?.contribution}:${state.journal.length}`)
     if (decision.caller?.contribution === "x/a/p") {
       throw new Error("no access service")
     }
@@ -68,16 +70,31 @@ test("every participant is asked as its plugin; a failing decision is a refusal"
   }
   const installed = [app(), plugin("a", "wrap"), plugin("c", "check")]
   assert.deepEqual(output(await call(state, installed)), { title: "saved:a" })
-  // Every participant is asked for the operation it takes part in, as its contribution.
+  // Preflight refuses before chain effects; live decisions run again at each admitted code entry.
+  assert.deepEqual(phases, ["acme/app/h:0", "x/c/p:0", "x/a/p:0", "x/c/p:0", "acme/app/h:1"])
+  // Every decision keeps the same target, effective input and contribution identity.
+  assert.deepEqual(asked.map(({ input: given }) => given), [input, input, input, input, input])
   const contribution = (name: string, id: string) => ({ plugin: name, version: "1.0.0", contribution: id })
   assert.deepEqual(asked.map(({ target, takesPart, caller }) => ({ target, takesPart, caller }))
     .toSorted((left, right) => ((left.caller?.plugin ?? "") < (right.caller?.plugin ?? "") ? -1 : 1)), [
     { target: op, takesPart: true, caller: contribution("acme/app", "acme/app/h") },
+    { target: op, takesPart: true, caller: contribution("acme/app", "acme/app/h") },
     { target: op, takesPart: true, caller: contribution("x/a", "x/a/p") },
+    { target: op, takesPart: true, caller: contribution("x/c", "x/c/p") },
     { target: op, takesPart: true, caller: contribution("x/c", "x/c/p") },
   ])
   assert.deepEqual(runs(state, "x/a/p"), [])
+  assert.deepEqual(runs(state, "x/c/p"), [`x/c/p {"title":"a"}`])
+  assert.deepEqual(runs(state, "acme/app/h"), [`acme/app/h {"title":"a"}`])
   assert.deepEqual(codes(state), ["participant-denied"])
+})
+
+test("a preflight refusal of the answerer precedes every wrapper and check effect", async () => {
+  const state = setup({ "x/a/p": passing, "x/c/p": answer(true) })
+  state.decide = ({ caller }) => caller?.contribution === "acme/app/h" ? "denied" : "allowed"
+  const exit = await call(state, [app(), plugin("a", "wrap"), plugin("c", "check")])
+  assert.equal(exit._tag, "Failure")
+  assert.deepEqual(state.journal, [])
 })
 
 test("a wrapper without any grant never runs", async () => {

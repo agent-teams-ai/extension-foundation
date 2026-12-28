@@ -1,3 +1,5 @@
+import { InstallationSessionContract } from "../../../src/features/questions/composition/questions.contracts.ts"
+import { unusedInstallationSlots } from "../../../src/features/installations/testing/storage.ts"
 import { canonicalJson } from "@extension-foundation/core"
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
@@ -81,10 +83,17 @@ export const prepareFeature = (neighbours: Effect.Effect<Neighbours, Error>) => 
   const grants = implement<Ports>()(grantsDeclaration, () =>
     Effect.map(neighbours, ({ grants: value }) => ({ instance: value, capabilities: { [GrantsContract.id]: value } })),
   )
+  const session = implement<Ports>()(declareModule({
+    moduleId: "extension-foundation/host/test-session", implementationId: "extension-foundation/host/test-session/default",
+    owner: { authority: "extension-foundation", path: ["host"] },
+    provides: [InstallationSessionContract.provide()], slots: [],
+  }), () => Effect.succeed({ instance: undefined,
+    capabilities: { "extension-foundation/host/installation-session": { exclusiveOwner: Effect.succeed("test-profile") } },
+  }))
   const root = implement<Ports>()(rootDeclaration, (dependencies) => Effect.succeed({ instance: dependencies, capabilities: {} }))
   return effectFor<Ports>().prepare({
     profileId: "extension-foundation/host/questions/test",
-    modules: [storage, rights, history, grants, group("extension-foundation/host/test", [questionsGroup, root])],
+    modules: [session, storage, rights, history, grants, group("extension-foundation/host/test", [questionsGroup, root])],
     roots: { feature: root },
   })
 }
@@ -110,12 +119,14 @@ export const withQuestions = async <A, E>(
 /** Records in memory, as JSON text, with the revision rule of the storage contract. */
 export const memoryStorage = (): PluginStorage => {
   const kept = new Map<string, { readonly revision: number; readonly text: string }>()
+  const revisions = new Map<string, number>()
   const at = (kind: string, key: string) => `${kind} ${key}`
   const stored = (kind: string, key: string) => {
     const found = kept.get(at(kind, key))
     return found === undefined ? undefined : { key, revision: found.revision, value: JSON.parse(found.text) }
   }
   return {
+    installationSlots: unusedInstallationSlots,
     read: async (kind, key) => stored(kind, key),
     list: async (kind, { from, to }) =>
       [...kept.keys()]
@@ -129,7 +140,8 @@ export const memoryStorage = (): PluginStorage => {
       if ((current?.revision ?? "absent") !== expected) {
         return { saved: false }
       }
-      const revision = (current?.revision ?? 0) + 1
+      const revision = (revisions.get(at(kind, key)) ?? 0) + 1
+      revisions.set(at(kind, key), revision)
       kept.set(at(kind, key), { revision, text: JSON.stringify(value) })
       return { saved: true, revision }
     },
@@ -142,6 +154,8 @@ const memoryGrants = (spend: () => void): Grants => {
   const held = new Map<string, readonly Grant[]>()
   const of = ({ area, plugin }: PluginKey) => held.get(`${area} ${plugin}`) ?? []
   return {
+    changes: () => Effect.void,
+    revocation: () => 0,
     of: (at) => Effect.sync(() => ({ revision: of(at).length, grants: of(at), trusted: [] })),
     add: (at, added) =>
       Effect.try({ try: spend, catch: (cause) => new StorageFailed({ cause }) }).pipe(
@@ -151,6 +165,10 @@ const memoryGrants = (spend: () => void): Grants => {
         })),
       ),
     use: () => Effect.die(new Error("unexpected use")),
+    retireClaim: () => Effect.void,
+    recoverClaims: () => Effect.void,
+    retireRoot: () => Effect.die(new Error("unexpected retireRoot")),
+    recoverRoots: () => Effect.die(new Error("unexpected recoverRoots")),
     revoke: () => Effect.die(new Error("unexpected revoke")),
     trust: () => Effect.die(new Error("unexpected trust")),
     removeAll: () => Effect.die(new Error("unexpected removeAll")),
@@ -176,9 +194,10 @@ export const faults = (storage: PluginStorage) => {
       Effect.try({ try: spend, catch: (cause) => new StorageFailed({ cause }) }).pipe(
         Effect.andThen(Effect.sync(() => void lines.set(canonicalJson({ ...line, by: { ...line.by }, objects: line.objects.map((object) => ({ type: object.type, id: [...object.id] })) }), line))),
       ),
-    activities: () => Effect.succeed([]),
+    activities: () => Effect.succeed({ activities: [], partial: false }),
   }
   const failing: PluginStorage = {
+    installationSlots: storage.installationSlots,
     read: storage.read,
     list: storage.list,
     save: async (record) => {

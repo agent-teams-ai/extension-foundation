@@ -34,6 +34,9 @@ function command<Args extends TSchema>(args: Args, run: (value: Static<Args>) =>
 
 const Plugin = Type.Object({ plugin: Type.String(), revision: Type.Number() });
 const Source = Type.Object({ source: Type.String() });
+const Install = Type.Object({ preview: Type.String(), choice: Type.Optional(Type.Union([
+  Type.Literal("fresh"), Type.Literal("reuse"), Type.Literal("delete"),
+])) }, { additionalProperties: false });
 const Named = Type.Object({ plugin: Type.String() });
 const ObjectIdSchema = Type.Object({ type: Type.String(), id: Type.Array(Type.String()) }, { additionalProperties: false });
 const Target = Type.Union([ObjectIdSchema, Type.Literal("every")]);
@@ -41,13 +44,22 @@ const Call = Type.Object({ operation: Type.String(), input: Type.Unknown() });
 
 function pluginCommands({ area }: Application): readonly (readonly [string, Command])[] {
   return [
-    ["preview", command(Source, ({ source }) => area.preview(source))],
-    ["install", command(Source, async ({ source }) => area.install(await area.preview(source), local))],
+    ["preview", command(Source, ({ source }) => area.preview(source, local))],
+    ["install", command(Install, ({ preview, choice }) => area.install(preview, local, choice ?? "fresh"))],
+    ["update", command(Type.Object({ preview: Type.String() }, { additionalProperties: false }),
+      ({ preview }) => area.update(preview, local))],
+    ["previewRollback", command(Type.Object({ plugin: Type.String() }, { additionalProperties: false }),
+      ({ plugin }) => area.previewRollback(plugin, local))],
+    ["rollback", command(Type.Object({ preview: Type.String(), data: Type.Union([Type.Literal("keep"), Type.Literal("before-update")]) }, { additionalProperties: false }),
+      ({ preview, data }) => area.rollback(preview, local, data))],
+    ["operation", command(Type.Object({ plugin: Type.String(), operation: Type.String() }, { additionalProperties: false }),
+      ({ plugin, operation }) => area.operation(plugin, operation, local))],
     ["enable", command(Plugin, ({ plugin, revision }) => area.enable(plugin, revision, local))],
     ["disable", command(Plugin, ({ plugin, revision }) => area.disable(plugin, revision, local))],
-    ["remove", command(Type.Object({ plugin: Type.String(), revision: Type.Number(),
-      data: Type.Optional(Type.Union([Type.Literal("keep"), Type.Literal("delete")])) }),
-      ({ plugin, revision, data }) => area.remove(plugin, revision, data ?? "keep", local))],
+    ["previewRemoval", command(Type.Object({ plugin: Type.String() }, { additionalProperties: false }),
+      ({ plugin }) => area.previewRemoval(plugin, local))],
+    ["remove", command(Type.Object({ preview: Type.String(), choice: Type.Optional(Type.Union([Type.Literal("keep"), Type.Literal("delete")])) }, { additionalProperties: false }),
+      ({ preview, choice }) => area.remove(preview, local, choice ?? "keep"))],
     ["choose", command(Type.Object({ target: Type.String(), contribution: Type.Optional(Type.String()) }),
       ({ target, contribution }) => area.choose(target, contribution, local))],
     ["call", command(Call, ({ operation, input }) => area.call(operation, input as Parameters<Area["call"]>[1], local))],
@@ -81,8 +93,11 @@ function permissionCommands({ area }: Application): readonly (readonly [string, 
       ({ plugin, grants }) => area.revoke(plugin, grants, local))],
     ["trust", command(Type.Object({ plugin: Type.String(), on: Type.Boolean() }),
       ({ plugin, on }) => area.trust(plugin, on, local))],
-    ["history", command(Type.Object({ plugin: Type.Optional(Type.String()) }),
-      ({ plugin }) => area.history(plugin === undefined ? {} : { plugin }, 100, local))],
+    ["history", command(Type.Object({ plugin: Type.Optional(Type.String()), object: Type.Optional(ObjectIdSchema),
+      before: Type.Optional(Type.Number()), limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000 })),
+      cursor: Type.Optional(Type.Object({ scope: Type.String(), at: Type.Number(), id: Type.String() }, { additionalProperties: false })) },
+    { additionalProperties: false }),
+    ({ limit, ...filter }) => area.history(filter, limit ?? 100, local))],
     ["saveSettings", command(Type.Object({ plugin: Type.String(), values: Type.Object({}),
       shown: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))) }),
       ({ plugin, values, shown }) =>

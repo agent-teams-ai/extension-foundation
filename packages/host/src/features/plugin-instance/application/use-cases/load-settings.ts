@@ -15,7 +15,7 @@ interface Sources {
 export async function loadSettings(
   { run, ports, failures }: Sources,
   uses: readonly NeedUse[],
-  from: { readonly key: Port.PluginKey; readonly subject: Port.Subject },
+  from: { readonly key: Port.CapturedInstallationKey; readonly subject: Port.Subject },
   signal: AbortSignal,
 ): Promise<Port.Settings | undefined> {
   if (!uses.some((use) => use.id === "host/settings" || bindsSetting(use))) {

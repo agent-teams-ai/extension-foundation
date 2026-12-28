@@ -89,14 +89,18 @@
         "names",
         "guarded-states",
         "grants",
+        "root-lifetime",
         "questions",
         "history",
         "settings",
         "permission-summary",
+        "newer-versions",
+        "version-changes",
         "network",
         "capabilities",
         "packages",
         "commands",
+        "place-choices",
         "connections"
       ]
     },

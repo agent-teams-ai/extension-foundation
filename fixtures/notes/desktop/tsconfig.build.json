@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["node"], "skipLibCheck": false },
+  "include": ["build.ts", "bundle-policy.ts"]
+}

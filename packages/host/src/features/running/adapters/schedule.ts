@@ -18,6 +18,7 @@ export function tick(run: ScheduledRun): Effect.Effect<void> {
     if (!run.alive()) { return }
     const activity = randomUUID()
     const deadline = (yield* Clock.currentTimeMillis) + limit
+    if (!run.alive()) { return }
     yield* Effect.exit(run.run(activity, deadline))
   })
 }

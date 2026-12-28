@@ -50,6 +50,29 @@ const wholeActivities = async (history: PluginHistory) => {
   same(await ids(history, { before: 2 }), ["3", "1"])
 }
 
+const activityPages = async (history: PluginHistory) => {
+  await add(history, started("a", 1, "acme/a"), started("b", 1, "acme/a"))
+  for (let index = 0; index < 20; index += 1) {
+    await add(history, decision(`d${index}`, 10 + index, "acme/a"))
+  }
+  await add(history, finished("end-a", 40, "a", "bob/finisher"))
+  const filter = { area: "team", object: card, plugin: "bob/finisher" }
+  const first = await history.scan(filter, 1)
+  same(first.lines.map((line) => line.id), [])
+  same(first.partial, true)
+  if (first.next === undefined) {throw new Error("empty partial page must advance")}
+  const second = await history.scan({ ...filter, cursor: first.next }, 1)
+  same(second.lines.map((line) => line.id), ["a", "end-a"])
+  same(second.partial, false)
+  same(await history.scan({ ...filter, area: "other", cursor: first.next }, 1).then(() => false, () => true), true)
+  same(await history.scan({ ...filter, plugin: "acme/a", cursor: first.next }, 1).then(() => false, () => true), true)
+  const newest = await history.scan({ area: "team" }, 1)
+  same(newest.lines.map((line) => line.id), ["b"])
+  await add(history, finished("end-b", 50, "b", "bob/finisher"))
+  const delayed = await history.scan(filter, 1)
+  same(delayed.lines.map((line) => line.id), ["b", "end-b"])
+}
+
 const activityLimits = async (history: PluginHistory) => {
   await add(history, started("1", 1, "acme/a"), finished("2", 1, "1", "acme/a"), started("3", 2, "acme/a"))
   await add(history, finished("4", 20, "3", "acme/a"), started("5", 21, "acme/a"), started("6", 3, "bob/b"))
@@ -76,6 +99,7 @@ export function historyChecks(
   const checks = Object.entries({
     "a line appended twice is one line and the newest come first": onceAndNewestFirst,
     "a query selects whole activities": wholeActivities,
+    "activity pages order starts, join finishes and advance across empty matches": activityPages,
     "activities are pruned by age and by number for each plugin": activityLimits,
     "decisions of an installed plugin have no age": decisionLimits,
   })

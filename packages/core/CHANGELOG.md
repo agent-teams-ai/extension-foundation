@@ -9,6 +9,8 @@
   generated contracts to carry the manifest default before the first live read.
 - Add page, settings-section, widget and panel kinds, and a browser-safe view
   context with stable read-only state, canonical prepared calls and scoped close.
+- A trusted view adapter can preserve an uncertain call failure during abort;
+  ordinary cancellation and untrusted external signal reasons keep their existing behavior.
 
 ## 0.2.0
 

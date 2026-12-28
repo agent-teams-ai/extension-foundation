@@ -18,7 +18,8 @@ const problemsOf = <A>(effect: Effect.Effect<A, unknown>) =>
 test("1: own values for each person, one shared value; an agent for a person reads as that person", async () => {
   const given = world([value("mine", { default: "none" }), value("shared", { for: "everyone" })])
   const seen = await run(given, (settings) => Effect.gen(function* () {
-    yield* settings.save(key, ann, { mine: "a", shared: "s" })
+    yield* settings.save(key, ann, { mine: "a" })
+    yield* settings.save(key, ann, { shared: "s" })
     yield* settings.save(key, bob, { mine: "b" })
     return yield* Effect.all([ann, bob, agent, service, { kind: "agent" as const, id: "alone" }]
       .map((subject) => settings.read(key, subject)))
@@ -140,19 +141,22 @@ test("8: an origin has no path, user name or wildcard and is written in its norm
 test("removeAll forgets the secrets first and then, for all, the records", async () => {
   const given = world([value("mine"), secretSetting("token"), secretSetting("team", undefined, "everyone")])
   await run(given, (settings) => Effect.gen(function* () {
-    yield* settings.save(key, ann, { mine: "a", token: "t", team: "u" }, shown)
+    yield* settings.save(key, ann, { mine: "a", token: "t" }, shown)
+    yield* settings.save(key, ann, { team: "u" }, shown)
     yield* settings.save(key, bob, { token: "v" }, shown)
     given.secrets.failing.add("remove")
     yield* Effect.flip(settings.removeAll(key, "secrets"))
     given.secrets.failing.clear()
-    assert.equal((yield* settings.secret(key, ann, "token"))?.value, "t")
+    assert.equal(yield* settings.secret(key, ann, "token"), undefined)
     yield* settings.removeAll(key, "secrets")
     assert.equal(given.secrets.refs.size, 0)
     assert.deepEqual((yield* settings.read(key, ann)).mine, "a" satisfies Json)
     yield* settings.removeAll(key, "all")
     assert.deepEqual((yield* settings.read(key, ann)).mine, "" satisfies Json)
   }))
-  assert.deepEqual(await given.storage.list("settings", { from: "", to: "~" }), [])
+  const tombstones = await given.storage.list("settings", { from: "", to: "~" })
+  assert.equal(tombstones.length, 3)
+  assert.ok(tombstones.every(({ value }) => typeof value === "object" && value !== null && "closed" in value && value.closed === true))
 })
 
 test("a secret is refused unless the person was shown exactly where it goes", async () => {
@@ -186,7 +190,10 @@ test("a save that failed after it was stored keeps the new secret", async () => 
     ...inner,
     save: async (record) => {
       const saved = await inner.save(record)
-      if (state.fail) throw new Error("the answer was lost")
+      if (state.fail && typeof record.value === "object" && record.value !== null && !("pending" in record.value)) {
+        state.fail = false
+        throw new Error("the answer was lost")
+      }
       return saved
     },
   }

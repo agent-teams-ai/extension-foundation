@@ -4,6 +4,7 @@ packages:
   - "fixtures/pubgrub-wasm-spike"
   - "fixtures/notes"
   - "fixtures/notes-contract"
+  - "fixtures/plugins/hana-desk"
 
 engineStrict: true
 strictPeerDependencies: true
@@ -25,6 +26,7 @@ catalog:
   "@get-modular/effect": 0.4.0
   "@get-modular/conformance": 0.7.0
   "@get-modular/resources": 0.3.0
+  "@get-modular/observation": 0.3.0
   effect: 4.2.2
   live-module-updates: 0.6.0
   "@dagrejs/graphlib": 4.0.5

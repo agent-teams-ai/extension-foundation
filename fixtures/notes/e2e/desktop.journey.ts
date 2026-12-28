@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { allowCreate, installDesk, notifyDesk, submitPalette } from "./desktop-desk.ts";
+import { conversation, request, result } from "./process.ts";
+import { desktopsClosed, openDesktop } from "./desktop-harness.ts";
+import { installNotes, type Installation } from "./install.ts";
+
+let installed: Installation | undefined;
+before(async () => { installed = await installNotes({ desktop: true }); });
+after(async () => {
+  assert.ok(desktopsClosed(), "retain the installed application while desktop cleanup is unresolved");
+  await installed?.dispose();
+});
+
+test("an installed sandboxed Notes window works without executing any plugin", async () => {
+  assert.ok(installed !== undefined && installed.desktop !== undefined);
+  const data = await mkdtemp(join(tmpdir(), "ef-notes-desktop-empty-"));
+  let complete = false;
+  try {
+    const desktop = await openDesktop(installed.app, data);
+    try {
+      const page = desktop.window;
+      await page.getByRole("heading", { name: "Notes", exact: true }).waitFor();
+      await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+      await page.getByRole("region", { name: "Plugins", exact: true }).getByText("No plugins installed", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Disable", exact: true }).count(), 0);
+      await page.getByRole("tab", { name: "Needs your decision", exact: true }).click();
+      await page.getByRole("region", { name: "Needs your decision", exact: true }).getByText("No pending questions", { exact: true }).waitFor();
+    } finally { await desktop.close(); }
+    // Reopen the same durable area through a fresh real Node Host, never a second writer.
+    const reopened = await openDesktop(installed.app, data);
+    try {
+      await reopened.window.getByRole("tab", { name: "Plugins", exact: true }).click();
+      await reopened.window.getByRole("region", { name: "Plugins", exact: true })
+        .getByText("No plugins installed", { exact: true }).waitFor();
+    } finally { await reopened.close(); }
+    complete = true;
+  } finally {
+    // Retain failure evidence and any unresolved live owner instead of deleting its data.
+    if (complete && desktopsClosed()) await rm(data, { recursive: true });
+    else process.stderr.write(`Retained Notes desktop evidence: ${data}\n`);
+  }
+});
+
+test("installed Desk asks before writing, shares confirmed effects and reconnects without replay", async () => {
+  assert.ok(installed?.desktop !== undefined);
+  const hana = installed.desktop.plugins.find(plugin => plugin.id === "hana/desk");
+  assert.ok(hana !== undefined);
+  const data = await mkdtemp(join(tmpdir(), "ef-notes-desktop-desk-"));
+  let complete = false;
+  try {
+    const desktop = await openDesktop(installed.app, data);
+    try {
+      const page = desktop.window;
+      await installDesk(page, hana.archive, hana.digest);
+      const notes = page.getByRole("region", { name: "Note list", exact: true });
+      await notes.getByText("No notes yet", { exact: true }).waitFor();
+      const panel = page.getByRole("region", { name: "Desk panel", exact: true });
+      const main = panel.getByRole("article", { name: "Desk panel", exact: true });
+      await main.getByRole("button", { name: "Create Desk note", exact: true }).click();
+      // The request reached real authority, but the application has not written.
+      await page.getByRole("dialog", { name: "Important permission decision", exact: true }).waitFor();
+      assert.equal(await notes.getByRole("button").count(), 0);
+      await allowCreate(page);
+      assert.equal(await notes.getByRole("button").count(), 0, "consent must not replay the refused request");
+      await main.getByRole("button", { name: "Create Desk note", exact: true }).click();
+      await notes.getByRole("button", { name: "Desk note", exact: true }).waitFor();
+      assert.equal(await notes.getByRole("button").count(), 1);
+      const second = await desktop.newWindow();
+      await second.getByRole("region", { name: "Note list", exact: true })
+        .getByRole("button", { name: "Desk note", exact: true }).waitFor();
+      for (const name of ["Desk pages", "Desk overview", "Note menu"]) {
+        await page.getByRole("region", { name, exact: true }).waitFor();
+      }
+      await page.setViewportSize({ width: 400, height: 720 });
+      await panel.getByRole("article", { name: "Desk panel 3", exact: true }).waitFor();
+      await page.waitForFunction(() => document.querySelector('section[aria-label="Desk panel"]')?.querySelectorAll("article").length === 3);
+      assert.equal(await panel.getByRole("article").count(), 3);
+      await panel.getByRole("button", { name: "More", exact: true }).click();
+      await panel.getByRole("article", { name: "Desk panel 7", exact: true }).waitFor();
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Desk panel 4");
+      await page.getByRole("tab", { name: "Settings", exact: true }).click();
+      await page.getByRole("region", { name: "Desk settings", exact: true }).waitFor();
+      await page.getByRole("tab", { name: "Notes", exact: true }).click();
+      await page.getByRole("region", { name: "Note menu", exact: true })
+        .getByRole("button", { name: "Create note", exact: true }).click();
+      const menuForm = page.getByRole("dialog", { name: "Create note", exact: true });
+      await menuForm.getByLabel("Title", { exact: true }).fill("Menu note");
+      await menuForm.getByRole("button", { name: "Run Create note", exact: true }).click();
+      await notes.getByRole("button", { name: "Menu note", exact: true }).waitFor();
+      await submitPalette(page, "Palette note");
+      await notes.getByRole("button", { name: "Palette note", exact: true }).waitFor();
+      await second.getByRole("region", { name: "Note list", exact: true })
+        .getByRole("button", { name: "Palette note", exact: true }).waitFor();
+      assert.equal(await notes.getByRole("button").count(), 3);
+      await notifyDesk(page);
+      // Native application command drains the old Host before acquiring another.
+      await desktop.reconnect();
+      await notes.getByRole("button", { name: "Palette note", exact: true }).waitFor();
+      assert.equal(await notes.getByRole("button").count(), 3, "reconnect must not submit any operation again");
+      await second.getByRole("status").filter({ hasText: "Connection: open" }).waitFor();
+      await second.getByRole("region", { name: "Note list", exact: true })
+        .getByRole("button", { name: "Menu note", exact: true }).waitFor();
+      await page.getByRole("tab", { name: "History", exact: true }).click();
+      const history = page.getByRole("region", { name: "History", exact: true });
+      await history.getByRole("button", { name: "Refresh history", exact: true }).click();
+      await history.getByRole("listitem").filter({ hasText: "app/issues.create" }).first().waitFor();
+      await page.getByRole("tab", { name: "Notes", exact: true }).click();
+      await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+      const plugin = page.getByRole("listitem", { name: "hana/desk", exact: true });
+      await plugin.getByRole("button", { name: "Disable", exact: true }).click();
+      await plugin.getByRole("button", { name: "Enable", exact: true }).waitFor();
+      await page.getByRole("tab", { name: "Notes", exact: true }).click();
+      await panel.getByText("No contributions", { exact: true }).waitFor();
+      assert.equal(await notes.getByRole("button").count(), 3, "disabling a plugin must not erase application data");
+      await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+      await plugin.getByRole("button", { name: "Enable", exact: true }).click();
+      await plugin.getByRole("button", { name: "Disable", exact: true }).waitFor();
+      await page.getByRole("tab", { name: "Notes", exact: true }).click();
+      await main.getByRole("button", { name: "Create Desk note", exact: true }).waitFor();
+    } finally { await desktop.close(); }
+    // A fresh CLI Host observes durable effects only after every Electron window
+    // and the previous Node Host have closed, so there is never a second writer.
+    const cli = conversation(data, {}, installed.app);
+    try {
+      const notes = result<readonly { title: string }[]>(await cli.send(request("note.list")));
+      assert.deepEqual(notes.map(note => note.title).sort(), ["Desk note", "Menu note", "Palette note"]);
+    } finally { await cli.end(); }
+    complete = true;
+  } finally {
+    if (complete && desktopsClosed()) await rm(data, { recursive: true });
+    else process.stderr.write(`Retained Notes Desk evidence: ${data}\n`);
+  }
+});
+
+test("same-account pairing restores an unsaved draft; refusal and another account cannot replay writes", async () => {
+  assert.ok(installed?.desktop !== undefined);
+  const hana = installed.desktop.plugins.find(plugin => plugin.id === "hana/desk");
+  assert.ok(hana !== undefined);
+  const data = await mkdtemp(join(tmpdir(), "ef-notes-desktop-pair-"));
+  let complete = false;
+  try {
+    const owner = await openDesktop(installed.app, data, "local");
+    try {
+      const page = owner.window;
+      await installDesk(page, hana.archive, hana.digest);
+      const main = page.getByRole("region", { name: "Desk panel", exact: true })
+        .getByRole("article", { name: "Desk panel", exact: true });
+      const draft = main.getByLabel("Desk draft", { exact: true });
+      await page.waitForFunction(() => {
+        const field = document.querySelector('article[aria-label="Desk panel"] textarea');
+        return field instanceof HTMLTextAreaElement && !field.disabled;
+      });
+      await draft.fill("private unsaved owner edit");
+      await main.getByRole("button", { name: "Create Desk note", exact: true }).click();
+      const decision = page.getByRole("dialog", { name: "Important permission decision", exact: true });
+      await decision.getByRole("checkbox", { name: "Apply this decision to everyone", exact: true }).check();
+      await decision.getByRole("button", { name: "Refuse app/issues.create", exact: true }).click();
+      await decision.waitFor({ state: "hidden" });
+      const second = await owner.newWindow();
+      await owner.reconnect();
+      await page.waitForFunction(() => {
+        const field = document.querySelector('article[aria-label="Desk panel"] textarea');
+        return field instanceof HTMLTextAreaElement && field.value === "private unsaved owner edit";
+      });
+      assert.equal(await draft.inputValue(), "private unsaved owner edit");
+      await second.getByRole("status").filter({ hasText: "Connection: open" }).waitFor();
+      const otherView = second.getByRole("region", { name: "Desk panel", exact: true })
+        .getByRole("article", { name: "Desk panel", exact: true }).getByLabel("Desk draft", { exact: true });
+      await otherView.waitFor();
+      assert.equal(await otherView.inputValue(), "", "unsaved drafts belong to one browser view");
+      await page.getByRole("region", { name: "Note list", exact: true }).getByText("No notes yet", { exact: true }).waitFor();
+    } finally { await owner.close(); }
+    // Fixed actor selection is a trusted application launch option. The previous
+    // Host is closed before the other fixture instance opens the same data.
+    const stranger = await openDesktop(installed.app, data, "other");
+    try {
+      const page = stranger.window;
+      assert.equal(await page.getByLabel("Desk draft", { exact: true }).count(), 0);
+      assert.equal(await page.getByText("private unsaved owner edit", { exact: true }).count(), 0);
+      await page.getByRole("tab", { name: "History", exact: true }).click();
+      const history = page.getByRole("region", { name: "History", exact: true });
+      await history.getByRole("button", { name: "Refresh history", exact: true }).click();
+      await history.getByRole("alert").filter({ hasText: "History is unavailable to this connection." }).waitFor();
+      await stranger.reconnect();
+      assert.equal(await page.getByLabel("Desk draft", { exact: true }).count(), 0);
+    } finally { await stranger.close(); }
+    const cli = conversation(data, {}, installed.app);
+    try { assert.deepEqual(result(await cli.send(request("note.list"))), []); }
+    finally { await cli.end(); }
+    complete = true;
+  } finally {
+    if (complete && desktopsClosed()) await rm(data, { recursive: true });
+    else process.stderr.write(`Retained Notes pairing evidence: ${data}\n`);
+  }
+});

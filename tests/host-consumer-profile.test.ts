@@ -105,6 +105,13 @@ test("Host adoption rejects shared pin drift, evidence drift and premature compl
       object(object(candidate.profile).standard).revision = "main";
       object(object(candidate.titleProfile).standard).revision = "main";
     }, /reviewed pin/u],
+    ["prior reviewed revision in both profiles", candidate => {
+      object(object(candidate.profile).standard).revision = "2adf2ea794cbdccede514798385fccce65a9fb45";
+      object(object(candidate.titleProfile).standard).revision = "2adf2ea794cbdccede514798385fccce65a9fb45";
+    }, /reviewed pin/u],
+    ["prior retained evidence bytes", candidate => {
+      candidate.evidenceSha256 = "e08a8e7c067e953f4ae7b79d5cf96b35fbea4cf237f1864bee14e6efa7a27a58";
+    }, /evidence bytes/u],
     ["retained evidence bytes", candidate => { candidate.evidenceSha256 = "a".repeat(64); }, /evidence bytes/u],
     ["evidence location", candidate => { object(object(candidate.profile).evidence).path = "elsewhere.tar.gz"; }, /reviewed adoption/u],
     ["premature adoption", candidate => { object(candidate.profile).status = "adopted"; }, /reviewed adoption/u],
@@ -161,16 +168,40 @@ test("new declarations inside an existing feature and new roots require classifi
   ]), /root classification/u);
 });
 
-test("actual source mutants cannot turn S8 contracts into runtime code", async () => {
-  const sources = {
-    "packages/host/src/features/connections/contracts/messages.ts": "export type Message = string;\n",
-    "packages/host/src/client/contracts.ts": "export type Client = string;\n",
-  };
-  await fixture(sources, async directory => {
+test("actual source mutants reject graph and contract drift", async () => {
+  const input = await readHostProfileInput(root);
+  const boundaries = object(input.profile).boundaries;
+  assert.ok(Array.isArray(boundaries));
+  const paths = boundaries.flatMap(value => {
+    const sources = object(value).sources;
+    assert.ok(Array.isArray(sources));
+    return sources.map(path => String(path));
+  });
+  await fixture(Object.fromEntries(paths.map(path => [path, "export type Fixture = string;\n"])), async directory => {
     await checkHostBoundarySources(directory);
-    const hidden = "packages/host/src/features/connections/contracts/hidden.ts";
+    const messages = "packages/host/src/features/connections/contracts/messages.ts";
+    await writeFile(join(directory, messages), "export const hidden = () => 1;\n");
+    await assert.rejects(checkHostBoundarySources(directory), /connections type-only source exports a runtime value/u);
+    await writeFile(join(directory, messages), 'export * from "@get-modular/resources";\n');
+    await assert.rejects(checkHostBoundarySources(directory), /connections type-only export facts are unavailable/u);
+    await writeFile(join(directory, messages), "export type Message = string;\n");
+    const clientRoot = "packages/host/src/client/composition/hidden.root.ts";
+    await writeFile(join(directory, clientRoot), "export const hidden = () => 1;\n");
+    await assert.rejects(checkHostBoundarySources(directory), /client fixed-feature cannot own a composition graph/u);
+    await rm(join(directory, clientRoot));
+    const factory = "packages/host/src/client/composition/client.factory.ts";
+    for (const name of ["@get-modular/assembly", "@get-modular/core", "@get-modular/effect", "effect"]) {
+      await writeFile(join(directory, factory), `import "${name}";\nexport const factory = () => undefined;\n`);
+      await assert.rejects(checkHostBoundarySources(directory), /client imports a forbidden composition or executor package/u);
+    }
+    await writeFile(join(directory, factory), "export type Factory = string;\n");
+    const reactRoot = "packages/host/src/react/hidden.root.ts";
+    await writeFile(join(directory, reactRoot), "export const hidden = () => 1;\n");
+    await assert.rejects(checkHostBoundarySources(directory), /react adapter cannot own a composition graph/u);
+    await rm(join(directory, reactRoot));
+    const hidden = "packages/host/src/features/version-changes/composition/hidden.declaration.ts";
     await writeFile(join(directory, hidden), "export const hidden = () => 1;\n");
-    await assert.rejects(checkHostBoundarySources(directory), /connections contracts-only scope has an unknown source/u);
+    await assert.rejects(checkHostBoundarySources(directory), /unknown scoped declaration/u);
     await rm(join(directory, hidden));
     await writeFile(join(directory, "packages/host/src/client/contracts.ts"), "export const hidden = () => 1;\n");
     await assert.rejects(checkHostBoundarySources(directory), /client type-only source exports a runtime value/u);

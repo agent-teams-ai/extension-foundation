@@ -5,8 +5,15 @@ import type { StoredQuestion } from "../../domain/merge.ts"
 import type { Failures, StorageFailure } from "../ports/failures.ts"
 import type { Grants, History, Rights } from "../ports/neighbours.ts"
 import type { Storage, StoredRecord } from "../ports/storage.ts"
+import { retainWrite } from "./writes.ts"
+import type { Writes } from "./writes.ts"
 
 export interface Env {
+  readonly writing: Writes
+  readonly session: { readonly exclusiveOwner: Effect.Effect<string, StorageFailure> }
+  readonly recovered: Set<string>
+  /** Completed authoritative mutations, including partial multi-record work. */
+  writes: number
   readonly storage: Storage
   readonly failures: Failures
   readonly grants: Grants
@@ -61,10 +68,15 @@ export const saveQuestion = (env: Env, key: string, question: StoredQuestion, ex
   return value === undefined
     ? Effect.fail(env.failures.storage(new Error("invalid question")))
     : Effect.map(
-        call(env, () => env.storage.save({ kind: "questions", key, value, expected })),
-        (result) => (result.saved ? result.revision : false),
+        write(env, key, () => env.storage.save({ kind: "questions", key, value, expected }), (result) => result.saved),
+        (result) => result.saved ? result.revision : false,
       )
 }
 
 export const removeQuestion = (env: Env, key: string, expected: number) =>
-  call(env, () => env.storage.remove("questions", key, expected))
+  write(env, key, () => env.storage.remove("questions", key, expected), (removed) => removed)
+
+const write = <A>(env: Env, key: string, run: () => Promise<A>, completed: (value: A) => boolean) =>
+  call(env, () => retainWrite({ writes: env.writing, key, run, failed: env.failures.storage,
+    completed: (value) => { const changed = completed(value); if (changed) {env.writes += 1;} return changed },
+  })).pipe(Effect.catch((failure) => { env.writing.failed.delete(key); return Effect.fail(failure) }))

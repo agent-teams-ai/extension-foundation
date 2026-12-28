@@ -5,7 +5,7 @@ import { fail } from "./behaviors.ts"
 import { contribution, manifest, operation } from "./manifests.ts"
 import { active, cause, withActions, world } from "./support.ts"
 import type { Handler, World } from "./support.ts"
-import type { Actions } from "../../../src/features/actions/contracts/actions.ts"
+import type { TestActions as Actions } from "./support.ts"
 import type { Cause } from "../../../src/features/plugin-instance/contracts/instance-factory.ts"
 
 const choices = { revision: 1, picked: {}, order: {} }
@@ -115,8 +115,14 @@ test("the cascade counter of a root is dropped once nothing of it waits or runs"
   assert.deepEqual(state.diagnostics, [])
 })
 
-test("a full queue answers `limited` and takes no delivery of the event", async () => {
-  const state = eventsWorld("acme/app/ping", "acme/app/pair")
+test("a full queue refuses a pair and admits its final slot after the original save acknowledgement", async () => {
+  const original = eventsWorld("acme/app/ping", "acme/app/pair")
+  let acknowledged = 0
+  const state: World = { ...original, store: { ...original.store, save: async (record) => {
+    const saved = await original.store.save(record)
+    if (saved.saved) { acknowledged += 1 }
+    return saved
+  } } }
   const installed = [listener("a", "acme/app/ping", "acme/app/pair"), listener("b", "acme/app/pair")]
   const outcome = await withActions(state, (actions) =>
     Effect.gen(function* () {
@@ -130,7 +136,9 @@ test("a full queue answers `limited` and takes no delivery of the event", async 
       }
       const refused = yield* Effect.flip(publish(actions, "acme/app/pair", cause({ root: "p" })))
       const before = state.journal.length
+      assert.equal(acknowledged, 1_000, "every preceding emit has its original save ACK")
       yield* publish(actions, "acme/app/ping", cause({ root: "last" }))
+      assert.equal(acknowledged, 1_001, "the one remaining delivery slot is admitted without a scheduler delay")
       yield* Deferred.succeed(gate, undefined)
       yield* settle(state)
       return { refused, before }

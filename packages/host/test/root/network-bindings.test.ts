@@ -17,6 +17,7 @@ const bound = (bindings: readonly { readonly consumerImplementationId: string; r
 
 test("the network module is bound as written by hand", async () => {
   const settings: PluginSettings = {
+    discardReuse: () => Effect.die("unused"), reuse: () => Effect.die("unused"), retire: () => Effect.die("unused"), saveAdmitted: () => Effect.die("unused"), review: () => Effect.die("unused"), saveReviewed: () => Effect.die("unused"),
     read: () => Effect.succeed({}), save: () => Effect.void, removeAll: () => Effect.void, secret: () => Effect.succeed(undefined),
   }
   const result = await prepareNetwork(Effect.succeed(settings))

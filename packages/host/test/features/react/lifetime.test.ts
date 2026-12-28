@@ -1,0 +1,134 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { act, createElement, useState } from "react"
+import { useValue } from "@extension-foundation/core/ui/react"
+import type { ViewContext } from "@extension-foundation/core/run"
+import { Place, type ShownItem } from "../../../src/react/index.ts"
+import { clock, deferred, Failure, fixture, item, page, plugin, point } from "./support.ts"
+
+// These cases fail if a rerender or an unrelated snapshot replaces the attachment,
+// if a hidden item loads code, or if StrictMode cleanup owns its successor.
+test("only displayed elements load; equal input and unrelated changes retain typed text and focus", async () => {
+  const f = fixture()
+  const time = clock()
+  const loaded: string[] = []
+  const Editor = () => {
+    const [value, setValue] = useState("")
+    return createElement("input", { value, onInput: (event) => setValue(event.currentTarget.value) })
+  }
+  const built = plugin({ a: async () => { loaded.push("a"); return { default: Editor } },
+    b: async () => { loaded.push("b"); return { default: () => "B" } },
+    c: async () => { loaded.push("c"); return { default: () => "C" } } })
+  f.place("app/main/tabs").write([item("a"), item("b"), item("c")])
+  const draw = () => createElement(Place, { point, input: { nested: { a: 1, b: 2 } },
+    children: (items: readonly ShownItem[]) => items.slice(0, 2).map(({ element }) => element) })
+  const p = await page({ client: f.client, components: {}, timer: time.timer, builtIn: [{ plugin: built, version: "1.0.0", digest: "sha256:one" }], failure: Failure }, draw())
+  try {
+    assert.deepEqual(loaded, ["a", "b"])
+    const input = p.container.querySelector("input")
+    assert.ok(input)
+    await act(async () => {
+      input.value = "draft"
+      input.dispatchEvent(new window.Event("input", { bubbles: true }))
+    })
+    input.focus()
+    input.setSelectionRange(2, 3)
+    for (let n = 0; n < 100; n++) await p.render(draw())
+    await act(async () => f.place("app/main/tabs").write([item("b"), item("a"), { ...item("c"), hidden: true }]))
+    assert.equal(p.container.querySelector("input"), input)
+    assert.equal(input.value, "draft")
+    assert.equal(document.activeElement, input)
+    assert.equal(input.selectionStart, 2)
+    assert.equal(f.attachments.length, 2)
+    assert.equal(time.count(), 0)
+  } finally { await p.close() }
+  assert.ok(f.attachments.every(({ closed }) => closed === 1))
+  assert.equal(f.place("app/main/tabs").count(), 0)
+  assert.equal(f.closedClient(), 0)
+})
+
+test("StrictMode delayed first load and same-version reinstall never retain a closed context", async () => {
+  const f = fixture()
+  const time = clock()
+  const file = deferred<{ default: (props: { ctx: ViewContext }) => string }>()
+  const built = plugin({ a: () => file.promise })
+  f.place("app/main/tabs").write([item("a", "old")])
+  const p = await page({ client: f.client, components: {}, timer: time.timer, builtIn: [{ plugin: built, version: "1.0.0", digest: "sha256:one" }], failure: Failure },
+    createElement(Place, { point, input: {} }), true)
+  try {
+    assert.ok(f.attachments.length >= 2)
+    assert.equal(f.attachments.filter(({ closed }) => closed === 0).length, 1)
+    await act(async () => f.place("app/main/tabs").write([item("a", "fresh")]))
+    assert.ok(f.attachments.filter(({ reference }) => reference === "old").every(({ closed }) => closed === 1))
+    await act(async () => file.resolve({ default: ({ ctx }) => {
+      useValue(ctx.state({ id: "acme/one/value", initial: 0 }))
+      return "fresh view"
+    } }))
+    assert.equal(f.attachments.reduce((sum, value) => sum + value.subscriptions.size, 0), 1)
+    assert.equal(p.container.textContent, "fresh view")
+    assert.equal(f.attachments.filter(({ closed }) => closed === 0).length, 1)
+  } finally { await p.close() }
+  assert.ok(f.attachments.every(({ closed }) => closed === 1))
+  assert.equal(time.count(), 0)
+  assert.equal(f.attachments.reduce((sum, value) => sum + value.subscriptions.size, 0), 0)
+})
+
+test("changing settings or canonical input replaces only the affected attachment", async () => {
+  const f = fixture()
+  const time = clock()
+  const built = plugin({ a: async () => ({ default: () => "A" }), b: async () => ({ default: () => "B" }) })
+  f.place("app/main/tabs").write([item("a"), item("b")])
+  const draw = (input: { a: number; b: number }) => createElement(Place, { point, input })
+  const p = await page({ client: f.client, components: {}, timer: time.timer, builtIn: [{ plugin: built, version: "1.0.0", digest: "sha256:one" }], failure: Failure }, draw({ a: 1, b: 2 }))
+  try {
+    await p.render(draw({ b: 2, a: 1 }))
+    assert.equal(f.attachments.length, 2)
+    await act(async () => f.place("app/main/tabs").write([{ ...item("a"), settings: { mode: "new" } }, item("b")]))
+    assert.equal(f.attachments.length, 3)
+    assert.equal(f.attachments.filter(({ reference, closed }) => reference === "b" && closed === 0).length, 1)
+    await p.render(draw({ a: 2, b: 2 }))
+    assert.equal(f.attachments.length, 5)
+  } finally { await p.close() }
+  assert.ok(f.attachments.every(({ closed }) => closed === 1))
+})
+
+// V2 keeps the original place item ID while the current renderer's full manifest
+// contribution ID and plugin change. Matching the short name or item.id is wrong.
+test("full renderer contribution ID follows sibling replacement while another editor stays mounted", async () => {
+  const f = fixture()
+  const time = clock()
+  const loads: string[] = []
+  const Editor = () => createElement("input", { defaultValue: "draft" })
+  const built = plugin({ editor: async () => ({ default: Editor }),
+    tab: async () => { loads.push("original"); return { default: () => "original tab" } } })
+  const replacement = { ...plugin({ tab: async () => {
+    loads.push("replacement"); return { default: () => "replacement tab" }
+  } }), id: "other/two" }
+  const original = { ...item("tab", "original-source"), id: "app/main/stable-item" }
+  f.place("app/main/tabs").write([item("editor"), original])
+  const p = await page({ client: f.client, components: {}, timer: time.timer, builtIn: [
+    { plugin: built, version: "1.0.0", digest: "sha256:one" },
+    { plugin: replacement, version: "1.0.0", digest: "sha256:two" },
+  ], failure: Failure }, createElement(Place, { point, input: {} }))
+  try {
+    assert.equal(original.contribution, "acme/one/tab")
+    assert.match(p.container.textContent ?? "", /original tab/u)
+    const editor = p.container.querySelector("input")
+    assert.ok(editor)
+    editor.focus()
+    editor.setSelectionRange(1, 3)
+    await act(async () => f.place("app/main/tabs").write([item("editor"), {
+      ...original, plugin: "other/two", contribution: "other/two/tab", digest: "sha256:two",
+      from: { reference: "replacement-source" },
+    }]))
+    assert.match(p.container.textContent ?? "", /replacement tab/u)
+    assert.doesNotMatch(p.container.textContent ?? "", /original tab|no-view/u)
+    assert.deepEqual(loads, ["original", "replacement"])
+    assert.equal(p.container.querySelector("input"), editor)
+    assert.equal(document.activeElement, editor)
+    assert.equal(editor.selectionStart, 1)
+    assert.equal(f.attachments.find(({ reference }) => reference === "original-source")?.closed, 1)
+    assert.equal(f.attachments.filter(({ reference }) => reference === "editor").length, 1)
+  } finally { await p.close() }
+  assert.ok(f.attachments.every(({ closed }) => closed === 1))
+})

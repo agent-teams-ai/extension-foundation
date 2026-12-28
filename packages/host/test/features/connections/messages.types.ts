@@ -14,3 +14,11 @@ const generic: ClientMessage = { kind: "ask", id: 7, command: "call", args: {} }
 // @ts-expect-error settings reads must select one owner
 const mixed: Topic = { part: "settings", plugin: "a/b" }
 void [actor, metadata, generic, mixed]
+
+// @ts-expect-error review display facts are not publication authority
+const edited: PageRequests["install"] = { preview: "ref", choice: "fresh", digest: "page-digest" }
+// @ts-expect-error the source must first be reviewed by the Host
+const sourceInstall: PageRequests["install"] = { source: "file:plugin.tgz", choice: "fresh" }
+// @ts-expect-error history cannot select another authenticated actor
+const historyActor: PageRequests["history"] = { filter: {}, limit: 10, by: { kind: "person", id: "other" } }
+void [edited, sourceInstall, historyActor]
