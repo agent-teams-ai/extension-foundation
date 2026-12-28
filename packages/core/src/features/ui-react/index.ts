@@ -7,3 +7,5 @@ export { useCall, useValue } from "./hooks.ts"
 export type * from "../ui/index.ts"
 export type { Container, PlacePoint, Resolve } from "./components.ts"
 export type { Answer } from "./hooks.ts"
+
+export { createTypedEdit } from "../ui/typed-edit.ts"

@@ -1193,6 +1193,7 @@ boundaries:
       - packages/core/src/features/ui
     entrypoints:
       - packages/core/src/features/ui/index.ts
+      - packages/core/src/features/ui/typed-edit.ts
     allow:
       boundaries:
         - package.extension.core.feature.contract

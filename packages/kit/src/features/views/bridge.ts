@@ -1,7 +1,8 @@
 // Bundled into every `web.js`: React components that draw through the port of the Host.
 import { createElement, Fragment, useLayoutEffect, useRef, useState, type FC, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { createTypedEdit, type DelayedTextFieldProps, type TypedEdit, type ViewHost } from "@extension-foundation/core/ui"
+import type { DelayedTextFieldProps, TypedEdit, ViewHost } from "@extension-foundation/core/ui"
+import { createTypedEdit } from "@extension-foundation/core/ui/react"
 
 type Drawn = FC<{ children?: ReactNode }>
 
