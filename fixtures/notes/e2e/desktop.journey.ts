@@ -80,8 +80,14 @@ test("installed Desk asks before writing, shares confirmed effects and reconnect
       await page.waitForFunction(() => document.querySelector('section[aria-label="Desk panel"]')?.querySelectorAll("article").length === 3);
       assert.equal(await panel.getByRole("article").count(), 3);
       await panel.getByRole("button", { name: "More", exact: true }).click();
-      await panel.getByRole("article", { name: "Desk panel 7", exact: true }).waitFor();
+      await panel.getByRole("article", { name: "Desk panel 10", exact: true }).waitFor();
       await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Desk panel 4");
+      assert.equal(await panel.getByRole("article").count(), 10);
+      await panel.getByText("Arrange this place", { exact: true }).click();
+      await panel.getByRole("button", { name: "Hide Desk panel 10", exact: true }).click();
+      await panel.getByRole("button", { name: "Show Desk panel 10", exact: true }).waitFor();
+      await panel.getByRole("button", { name: "Move Desk panel 2 earlier", exact: true }).click();
+      await page.waitForFunction(() => document.querySelector('section[aria-label="Desk panel"] article')?.getAttribute("aria-label") === "Desk panel 2");
       await page.getByRole("tab", { name: "Settings", exact: true }).click();
       await page.getByRole("region", { name: "Desk settings", exact: true }).waitFor();
       await page.getByRole("tab", { name: "Notes", exact: true }).click();
@@ -91,6 +97,13 @@ test("installed Desk asks before writing, shares confirmed effects and reconnect
       await menuForm.getByLabel("Title", { exact: true }).fill("Menu note");
       await menuForm.getByRole("button", { name: "Run Create note", exact: true }).click();
       await notes.getByRole("button", { name: "Menu note", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Command palette", exact: true }).click();
+      await page.getByRole("dialog", { name: "Command palette", exact: true })
+        .getByRole("button", { name: "Nested Desk command", exact: true }).click();
+      const unsupported = page.getByRole("dialog", { name: "Nested Desk command", exact: true });
+      await unsupported.getByText("This command is not usable here: unsupported input.", { exact: true }).waitFor();
+      assert.equal(await unsupported.getByRole("button", { name: "Run Nested Desk command", exact: true }).count(), 0);
+      await unsupported.getByRole("button", { name: "Cancel", exact: true }).click();
       await submitPalette(page, "Palette note");
       await notes.getByRole("button", { name: "Palette note", exact: true }).waitFor();
       await second.getByRole("region", { name: "Note list", exact: true })
@@ -101,6 +114,10 @@ test("installed Desk asks before writing, shares confirmed effects and reconnect
       await desktop.reconnect();
       await notes.getByRole("button", { name: "Palette note", exact: true }).waitFor();
       assert.equal(await notes.getByRole("button").count(), 3, "reconnect must not submit any operation again");
+      await page.waitForFunction(() => document.querySelector('section[aria-label="Desk panel"] article')?.getAttribute("aria-label") === "Desk panel 2");
+      await panel.getByText("Arrange this place", { exact: true }).click();
+      await panel.getByRole("button", { name: "Show Desk panel 10", exact: true }).waitFor();
+      assert.equal(await panel.getByRole("article", { name: "Desk panel 10", exact: true }).count(), 0);
       await second.getByRole("status").filter({ hasText: "Connection: open" }).waitFor();
       await second.getByRole("region", { name: "Note list", exact: true })
         .getByRole("button", { name: "Menu note", exact: true }).waitFor();
