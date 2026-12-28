@@ -13,7 +13,12 @@ test("page theme observes media and root attributes, deduplicates and closes", a
     return { get matches() { return state.matches }, addEventListener: (_: string, cb: () => void) => state.listeners.add(cb),
       removeEventListener: (_: string, cb: () => void) => state.listeners.delete(cb) }
   } })
+  let languageListeners = 0
+  const add = window.addEventListener.bind(window), remove = window.removeEventListener.bind(window)
+  window.addEventListener = (...args) => { if (args[0] === "languagechange") languageListeners++; add(...args) }
+  window.removeEventListener = (...args) => { if (args[0] === "languagechange") languageListeners--; remove(...args) }
   const owned = browserTheme(document, window)
+  assert.equal(languageListeners, 1)
   assert.deepEqual(owned.source.read(), { dark: false, direction: "ltr", language: "en", reducedMotion: false })
   let calls = 0
   const off = owned.source.watch(() => { calls++ })
@@ -44,9 +49,43 @@ test("page theme observes media and root attributes, deduplicates and closes", a
   await changed
   assert.equal(owned.source.read().reducedMotion, true)
   assert.equal(calls, 4)
+  changed = next()
+  document.documentElement.removeAttribute("lang")
+  await changed
+  assert.equal(owned.source.read().language, window.navigator.language)
+  changed = next()
+  Object.defineProperty(window.navigator, "language", { configurable: true, value: "ja" })
+  window.dispatchEvent(new window.Event("languagechange"))
+  await changed
+  assert.equal(owned.source.read().language, "ja")
   off(); owned.close(); owned.close()
   assert.equal(dark.listeners.size, 0)
+  assert.equal(languageListeners, 0)
   assert.equal(media.get("(prefers-reduced-motion: reduce)")!.listeners.size, 0)
   assert.throws(() => owned.source.read(), /closed/)
+  dom.window.close()
+})
+
+
+test("failed later acquisition releases the observer and earlier media listeners", () => {
+  const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>")
+  let disconnected = 0
+  class Observer {
+    observe() {}
+    disconnect() { disconnected++ }
+  }
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, MutationObserver: Observer })
+  const dark = new Set<() => void>(), motion = new Set<() => void>()
+  Object.defineProperty(window, "matchMedia", { value: (query: string) => {
+    const handlers = query.includes("color-scheme") ? dark : motion
+    return { matches: false, addEventListener: (_: string, cb: () => void) => {
+      handlers.add(cb)
+      if (handlers === motion) throw new Error("motion registration failed")
+    }, removeEventListener: (_: string, cb: () => void) => { handlers.delete(cb) } }
+  } })
+  assert.throws(() => browserTheme(document, window), /motion registration failed/)
+  assert.equal(disconnected, 1)
+  assert.equal(dark.size, 0)
+  assert.equal(motion.size, 0)
   dom.window.close()
 })

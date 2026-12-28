@@ -37,9 +37,9 @@ export function browserTheme(document: Document, window: Window): { readonly sou
     if (!scheduled) { scheduled = true; queueMicrotask(deliver) }
   }
   const observer = new MutationObserver(update)
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["dir", "lang"] })
-  dark.addEventListener("change", update)
-  motion.addEventListener("change", update)
+  let release: () => unknown[]
+  try { release = acquire({ window, dark, motion, observer, update, root: document.documentElement }) }
+  catch (error) { closed = true; throw error }
   return {
     source: Object.freeze({ read: () => { if (closed) throw new Error("theme source is closed"); return value }, watch: (listener: () => void) => {
       if (closed) throw new Error("theme source is closed")
@@ -50,10 +50,39 @@ export function browserTheme(document: Document, window: Window): { readonly sou
     close: () => {
       if (closed) return
       closed = true
-      observer.disconnect()
-      dark.removeEventListener("change", update)
-      motion.removeEventListener("change", update)
+      const failures = release()
       listeners.clear()
+      if (failures.length > 0) throw new AggregateError(failures, "theme cleanup failed")
     },
   }
+}
+
+function acquire(options: {
+  readonly window: Window; readonly dark: MediaQueryList; readonly motion: MediaQueryList
+  readonly observer: MutationObserver; readonly update: () => void; readonly root: HTMLElement
+}): () => unknown[] {
+  const { window, dark, motion, observer, update, root } = options
+  const cleanups: (() => void)[] = []
+  const release = (): unknown[] => {
+    const failures: unknown[] = []
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      try { cleanup() } catch (error) { failures.push(error) }
+    }
+    return failures
+  }
+  try {
+    cleanups.push(() => observer.disconnect())
+    observer.observe(root, { attributes: true, attributeFilter: ["dir", "lang"] })
+    cleanups.push(() => dark.removeEventListener("change", update))
+    dark.addEventListener("change", update)
+    cleanups.push(() => motion.removeEventListener("change", update))
+    motion.addEventListener("change", update)
+    cleanups.push(() => window.removeEventListener("languagechange", update))
+    window.addEventListener("languagechange", update)
+  } catch (error) {
+    const failures = release()
+    if (failures.length > 0) throw new AggregateError([error, ...failures], "theme acquisition and cleanup failed")
+    throw error
+  }
+  return release
 }
