@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { isolate, type EffectIsolated } from "@get-modular/effect/testing"
-import { Effect, Exit } from "effect"
+import { Cause, Deferred, Effect, Exit, Fiber } from "effect"
 import { instanceFactoryModule } from "../../src/composition/instance-factory.module.ts"
 import { accessModule } from "../../src/features/access/composition/access.module.ts"
 import { actionsModule } from "../../src/features/actions/composition/actions.module.ts"
@@ -27,6 +27,7 @@ import { newerVersionsModule } from "../../src/features/newer-versions/compositi
 import { placeChoicesModule } from "../../src/features/place-choices/composition/place-choices.module.ts"
 import { rootLifetimeModule } from "../../src/features/root-lifetime/composition/root-lifetime.module.ts"
 import { versionChangesModule } from "../../src/features/version-changes/composition/version-changes.module.ts"
+import type { InstanceFactory } from "../../src/features/plugin-instance/contracts/instance-factory.ts"
 import { StartFailed } from "../../src/features/plugin-instance/contracts/errors.ts"
 import {
   cause, factoryOf, installation as runningInstallation, key as runningKey, manifest as runningManifest,
@@ -36,9 +37,10 @@ import { schedule } from "../../src/features/running/index.ts"
 import { settingsModule } from "../../src/features/settings/composition/settings.module.ts"
 import { oneOwner } from "../../src/index.ts"
 import { createMemoryHistory, createMemorySecrets, createMemoryStorage } from "../../src/testing.ts"
-import { installation, manifest, ports } from "../features/plugin-instance/support.ts"
+import { contribution, installation, manifest, operation, ports, testLifetime } from "../features/plugin-instance/support.ts"
 
 test("every Host module passes native isolation and closes before its borrowed providers", async (context) => {
+  let disposals = 0
   const program = Effect.gen(function* () {
     const opened: EffectIsolated<unknown, unknown>[] = []
     const ticks = Object.freeze({ schedule })
@@ -50,7 +52,20 @@ test("every Host module passes native isolation and closes before its borrowed p
     // This TEST graph is explicit, not a production composition or binding oracle.
     // Each provider is acquired once; the next isolate borrows its port.
     const storage = createMemoryStorage()
-    const files = { put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => ({}), remove: async () => {} }
+    const files = {
+      put: async () => {},
+      read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) },
+      load: async () => {
+        assert.equal(disposals, 0)
+        return { run: async () => "isolated" }
+      },
+      remove: async () => {},
+      [Symbol.dispose]: () => { disposals += 1 },
+    }
+    yield* Effect.addFinalizer(() => Effect.sync(files[Symbol.dispose]))
+    const entry = contribution()
+    const seed = manifest([entry])
+    const declared = { ...seed, opens: { ...seed.opens, operations: [operation([])] } }
     const diagnostics = keep(yield* isolate(diagnosticsModule, { dependencies: {} }))
     const relationGraph = keep(yield* isolate(relationGraphModule, { dependencies: {} }))
     const rights = oneOwner("ann")
@@ -92,8 +107,21 @@ test("every Host module passes native isolation and closes before its borrowed p
     const names = keep(yield* isolate(namesModule, { dependencies: { capabilities, collections: [] } }))
     const permissionSummary = keep(yield* isolate(permissionSummaryModule, { dependencies: { capabilities } }))
     const factory = keep(yield* isolate(instanceFactoryModule, { dependencies: { files } }))
+    let liveInstances = 0
+    let releases = 0
+    const trackedFactory: InstanceFactory = {
+      create: (...args) => Effect.acquireRelease(
+        Effect.sync(() => { liveInstances += 1 }),
+        () => Effect.sync(() => {
+          assert.equal(disposals, 0)
+          liveInstances -= 1
+          releases += 1
+        }),
+      ).pipe(Effect.andThen(factory.create(...args))),
+    }
     const running = keep(yield* isolate(runningModule, {
-      dependencies: { "instance-factory": factory, rights, history, diagnostics, schedule: ticks, installations, "root-lifetime": rootLifetime, "state-sets": stateSets },
+      dependencies: { "instance-factory": trackedFactory, rights, history, diagnostics, schedule: ticks, installations, "root-lifetime": rootLifetime, "state-sets": stateSets },
+      live: () => liveInstances,
     }))
     const actions = keep(yield* isolate(actionsModule, {
       dependencies: { running, access, capabilities, diagnostics, events: [], collections: [], storage, history, "root-lifetime": rootLifetime },
@@ -115,9 +143,15 @@ test("every Host module passes native isolation and closes before its borrowed p
     const commands = keep(commandsOwner)
     keep(yield* isolate(connectionsModule, { dependencies: { commands, grants, "place-choices": places, questions } }))
     const instance = keep(yield* isolate(pluginInstanceModule, {
-      dependencies: { installation: installation(), manifest: manifest([]), ports, files },
+      dependencies: { installation: installation(), manifest: declared, ports, files },
     }))
-    assert.equal(typeof instance.invoke, "function")
+    const current = yield* installations.create(installation(), declared)
+    yield* running.start(current, declared, ports)
+    const lifetime = testLifetime()
+    try {
+      assert.equal(yield* Effect.promise(() => instance.invoke(entry.id, { lifetime }, cause, new AbortController().signal)), "isolated")
+    } finally { lifetime.release() }
+    assert.equal(liveInstances, 1)
     assert.equal(opened.length, 26)
     const closed = []
     const lists: Exit.Exit<unknown, unknown>[] = []
@@ -137,10 +171,18 @@ test("every Host module passes native isolation and closes before its borrowed p
     }
     assert.equal(lists.length, 1)
     assert.deepEqual(lists.at(0), Exit.succeed([]))
+    assert.equal(liveInstances, 0)
+    assert.equal(releases, 1)
+    assert.equal(disposals, 0)
+    yield* Effect.promise(() => files.load())
     assert.equal(networkCalls, 0)
-    context.diagnostic(JSON.stringify({ profile: "native-module-isolation", modules: opened.length, networkCalls }))
+    context.diagnostic(JSON.stringify({
+      profile: "native-module-isolation", modules: opened.length, networkCalls, liveInstances, releases,
+      borrowedFileDisposals: disposals,
+    }))
   })
   await Effect.runPromise(Effect.scoped(program))
+  assert.equal(disposals, 1)
 })
 
 /** Real providers are borrowed by the isolated Running module and close after it. */
@@ -198,3 +240,106 @@ test("native isolation releases a partial failed build before a later successful
   })))
   assert.deepEqual([seen.acquired, seen.released], [2, 2])
 })
+
+test("native isolation rejects an extra runtime dependency on the real running module", async () => {
+  const seen = world()
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    const owner = yield* isolate(installationsModule, { dependencies: { storage: seen.storage } })
+    const custody = owner.capabilities["extension-foundation/host/installation-custody"]
+    const states = yield* isolate(pluginStatesModule, { dependencies: { storage: seen.storage, custody } })
+    const grants = yield* isolate(grantsModule, { dependencies: { storage: seen.storage } })
+    const session = owner.capabilities["extension-foundation/host/installation-session"]
+    const lifetimes = yield* isolate(rootLifetimeModule, { dependencies: { grants: grants.instance, session } })
+    const stateSets = states.capabilities["extension-foundation/host/state-sets"]
+    const dependencies = { "instance-factory": factoryOf(seen), ...neighbourPorts(seen), installations: owner.instance,
+      "state-sets": stateSets, "root-lifetime": lifetimes.instance }
+    // @ts-expect-error running requires its other declared slots
+    void isolate(runningModule, { dependencies: { "instance-factory": dependencies["instance-factory"] } })
+    // @ts-expect-error an object literal may not declare an extra slot
+    void isolate(runningModule, { dependencies: { ...dependencies, extra: true } })
+    const malformed = { ...dependencies, extra: true }
+    const failure = yield* Effect.flip(Effect.scoped(isolate(runningModule, { dependencies: malformed })))
+    assert.equal(failure.code, "conformance.argument.invalid")
+    assert.match(failure.message, /received dependency extra/u)
+    assert.deepEqual([seen.acquired, seen.released], [0, 0])
+  })))
+})
+
+for (const mode of ["complete", "incomplete"] as const) {
+  test(`native isolation retains ${mode} running cleanup after interrupting its close observer`, { timeout: 10000 }, async context => {
+    const started = Deferred.makeUnsafe<void>()
+    const proceed = Deferred.makeUnsafe<void>()
+    let cleanupRuns = 0
+    let live = 0
+    const seen = world({
+      building: () => Effect.acquireRelease(
+        Effect.sync(() => { live += 1 }),
+        () => Effect.gen(function* () {
+          cleanupRuns += 1
+          yield* Deferred.succeed(started, undefined)
+          yield* Deferred.await(proceed)
+          if (mode === "complete") live -= 1
+        }),
+      ),
+    })
+    const unblock = () => { Effect.runSync(Deferred.succeed(proceed, undefined)) }
+    context.signal.addEventListener("abort", unblock, { once: true })
+    try {
+      const exit = await Effect.runPromiseExit(Effect.scoped(Effect.gen(function* () {
+        const owner = yield* isolate(installationsModule, { dependencies: { storage: seen.storage } })
+        const custody = owner.capabilities["extension-foundation/host/installation-custody"]
+        const states = yield* isolate(pluginStatesModule, { dependencies: { storage: seen.storage, custody } })
+        const grants = yield* isolate(grantsModule, { dependencies: { storage: seen.storage } })
+        const session = owner.capabilities["extension-foundation/host/installation-session"]
+        const lifetimes = yield* isolate(rootLifetimeModule, { dependencies: { grants: grants.instance, session } })
+        const stateSets = states.capabilities["extension-foundation/host/state-sets"]
+        const isolated = yield* isolate(runningModule, {
+          dependencies: { "instance-factory": factoryOf(seen), ...neighbourPorts(seen), installations: owner.instance,
+            "state-sets": stateSets, "root-lifetime": lifetimes.instance },
+          live: () => live + seen.acquired - seen.released,
+        })
+        const current = yield* owner.instance.create(installation(), manifest([]))
+        yield* isolated.instance.start(current, manifest([]), ports)
+        const first = yield* Effect.forkChild(isolated.close)
+        yield* Deferred.await(started)
+        const second = mode === "complete"
+          ? yield* Effect.forkChild(isolated.close, { startImmediately: true })
+          : undefined
+        const third = mode === "complete"
+          ? yield* Effect.forkChild(isolated.close, { startImmediately: true })
+          : undefined
+        const interrupting = yield* Effect.forkChild(Fiber.interrupt(first), { startImmediately: true })
+        const held = [live, seen.released, first.pollUnsafe(), second?.pollUnsafe(), third?.pollUnsafe()]
+        yield* Deferred.succeed(proceed, undefined)
+        assert.deepEqual(held, [1, 0, undefined, undefined, undefined])
+        yield* Fiber.join(interrupting)
+        const observer = yield* Fiber.await(first)
+        assert.ok(Exit.isFailure(observer))
+        assert.equal(Cause.hasInterruptsOnly(observer.cause), true)
+        if (second !== undefined && third !== undefined) {
+          const report = yield* Fiber.join(second)
+          assert.deepEqual(report, { complete: true, failures: [] })
+          assert.equal(yield* Fiber.join(third), report)
+          assert.equal(yield* isolated.close, report)
+        }
+      })), { signal: context.signal })
+      assert.deepEqual([seen.acquired, seen.released, cleanupRuns], [1, 1, 1])
+      if (mode === "incomplete") {
+        assert.ok(Exit.isFailure(exit))
+        const error = Cause.squash(exit.cause)
+        assert.ok(error instanceof Error && "code" in error)
+        assert.equal(error.code, "conformance.cleanup.incomplete")
+        assert.equal(live, 1)
+      } else {
+        assert.ok(Exit.isSuccess(exit))
+        assert.equal(live, 0)
+      }
+    } finally {
+      context.signal.removeEventListener("abort", unblock)
+      unblock()
+      // Reclaim the handle-free TEST token if the scripted finalizer left it behind.
+      live = 0
+    }
+  })
+}
+
