@@ -174,7 +174,8 @@ test("same-account pairing restores an unsaved draft; refusal and another accoun
       await draft.fill("private unsaved owner edit");
       await main.getByRole("button", { name: "Create Desk note", exact: true }).click();
       const decision = page.getByRole("dialog", { name: "Important permission decision", exact: true });
-      await decision.getByRole("checkbox", { name: "Apply this decision to everyone", exact: true }).check();
+      await decision.getByRole("heading", { name: "app/issues.create", exact: true }).waitFor();
+      assert.equal(await decision.getByRole("checkbox", { name: "Apply this decision to everyone", exact: true }).count(), 0);
       await decision.getByRole("button", { name: "Refuse app/issues.create", exact: true }).click();
       await decision.waitFor({ state: "hidden" });
       const second = await owner.newWindow();

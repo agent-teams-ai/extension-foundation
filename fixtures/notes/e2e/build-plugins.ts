@@ -4,7 +4,7 @@ import { basename, dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
-import { packageDigest, readManifest } from "@extension-foundation/core";
+import { dataPlan, packageDigest, readManifest } from "@extension-foundation/core";
 import { createHash } from "node:crypto";
 
 export const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -117,9 +117,11 @@ async function prepare(folder: string, { id, title, view, version: own = "1.0.0"
   });
   if (addedOrdinaryState) {
     if (id !== "dave/sender" || own !== "3.0.0") throw new Error("unexpected-rollback-fixture");
+    const contract = join(folder, "contract.ts");
+    await writeFile(contract, (await readFile(contract, "utf8")) + '\nexport const rollbackState = defineState("dave/sender/rollback-state", { value: Type.String(), initial: "" })\n');
     const source = await readFile(join(folder, "plugin.ts"), "utf8");
     if (!source.includes("export default definePlugin({")) throw new Error("rollback-fixture-entry-required");
-    await writeFile(join(folder, "plugin.ts"), 'import { defineLogic as rollbackLogic } from "@extension-foundation/core";\nimport { sent as rollbackState } from "./contract";\n' + source.replace("export default definePlugin({", "export default definePlugin({\n  logic: rollbackLogic({ rollbackState }),"));
+    await writeFile(join(folder, "plugin.ts"), 'import { defineLogic as rollbackLogic } from "@extension-foundation/core";\nimport { rollbackState } from "./contract";\n' + source.replace("export default definePlugin({", "export default definePlugin({\n  logic: rollbackLogic({ rollbackState }),"));
   }
   // A view needs a written lower bound of React, which "catalog:" does not give.
   const catalog = await readFile(join(repository, "pnpm-workspace.yaml"), "utf8");
@@ -170,6 +172,12 @@ export async function buildPlugins(work: string,
     const manifest = await execute("tar", ["-xzOf", basename(file), "package/plugin.json"], dirname(file));
     const reading = readManifest(new TextEncoder().encode(manifest));
     if (!reading.ok) throw new Error("packed manifest was refused");
+    if (fixture.addedOrdinaryState) {
+      const prior = built.find(item => item.id === fixture.id && item.manifest.version === "1.0.0");
+      if (prior === undefined) throw new Error("rollback-fixture-prior-required");
+      const priorReading = readManifest(new TextEncoder().encode(await execute("tar", ["-xzOf", basename(prior.archive), "package/plugin.json"], dirname(prior.archive))));
+      if (!priorReading.ok || dataPlan(priorReading.manifest, reading.manifest).set !== "copy") throw new Error("rollback-fixture-copy-required");
+    }
     const verified = packageDigest(reading.manifest, text => createHash("sha256").update(text).digest("hex"));
     if (digest !== verified) throw new Error("packed digest differs from its verified manifest");
     built.push({ id: fixture.id, archive: file, manifest: reading.manifest, digest: verified, source: folder, sourceFiles,

@@ -6,9 +6,8 @@ export async function allowCreate(page: Page): Promise<void> {
   await decision.getByRole("heading", { name: "app/issues.create", exact: true }).waitFor();
   const everyone = decision.getByRole("checkbox", { name: "Apply this decision to everyone", exact: true });
   const always = decision.getByRole("button", { name: "Always allow app/issues.create", exact: true });
-  assert.equal(await everyone.isChecked(), false);
-  assert.equal(await always.isDisabled(), true);
-  await everyone.check();
+  assert.equal(await everyone.count(), 0, "a personal question must not imply an everyone grant");
+  assert.equal(await always.isDisabled(), false);
   await always.click();
   await decision.waitFor({ state: "hidden" });
 }
@@ -50,7 +49,8 @@ export async function notifyDesk(page: Page): Promise<void> {
   };
   await submit();
   const decision = page.getByRole("dialog", { name: "Important permission decision", exact: true });
-  await decision.getByRole("checkbox", { name: "Apply this decision to everyone", exact: true }).check();
+  await decision.getByRole("heading", { name: "host/notify", exact: true }).waitFor();
+  assert.equal(await decision.getByRole("checkbox", { name: "Apply this decision to everyone", exact: true }).count(), 0);
   await decision.getByRole("button", { name: "Always allow host/notify", exact: true }).click();
   await decision.waitFor({ state: "hidden" });
   const notifications = page.getByRole("region", { name: "Notifications", exact: true });
