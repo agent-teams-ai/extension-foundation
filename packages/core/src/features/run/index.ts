@@ -3,7 +3,7 @@ export type { RunPorts } from "./context.ts"
 export { runLogic } from "./run-logic.ts"
 export type { Cell, RunningLogic } from "./run-logic.ts"
 // The types that the signatures above name.
-export type { Described, DraftMatch, In, Logic, MinimalSignal, Out, Prepared, ReadonlyViewState, Signal, State, ViewSnapshot } from "../contract/index.ts"
+export type { Described, DraftMatch, FromPage, In, Logic, MinimalSignal, Out, PageElement, PageRoot, Place, Prepared, ReadonlyViewState, Signal, State, Theme, ThemeSource, Ui, ViewSnapshot } from "../contract/index.ts"
 export type { Json, ManifestAction, NeedUse } from "../manifest/index.ts"
 export { createViewContext } from "./view-context.ts"
 export type { ViewContext, ViewContextOptions, ViewPorts, ViewState, ViewSource } from "./view-context.ts"
