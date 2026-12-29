@@ -136,9 +136,11 @@ test("settled asset output retains local custody through write and routes the ex
   const incoming: string[] = [];
   const holder: { asset?: AssetDelivery } = {};
   let closed = 0;
-  const retirement = Promise.withResolvers<void>();
+  const retirement = new Set<() => void>();
   const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: output.send,
-    assets: { forAttachment: () => ({ acquire: () => undefined, retired: () => retirement.promise }), write: output.settled },
+    assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: listener => {
+      retirement.add(listener); return () => { retirement.delete(listener); };
+    } }), write: output.settled },
     area: { connect: async (_by, _send, policy) => {
       if (policy?.assets !== undefined) holder.asset = policy.assets;
       return { receive: text => { incoming.push(text); }, close: async () => { closed++; } };
@@ -165,9 +167,11 @@ test("settled asset output retains local custody through write and routes the ex
   assert.equal(lines.length, 2);
   // No retirement is invented from disconnect or the local write callback.
   let retired = false;
-  void asset.retired().then(() => { retired = true; });
+  const unsubscribe = asset.onRetired(() => { retired = true; });
   assert.equal(retired, false);
-  retirement.resolve(); await retirement.promise;
+  for (const listener of retirement) listener();
+  assert.equal(retired, true);
+  unsubscribe();
   await bridge.close(); output.close(); stream.destroy();
 });
 
@@ -180,7 +184,7 @@ test("a writable error rejects the asset and retires its attachment", async () =
   const output = connectionOutput(stream, error => { failed.resolve(error); });
   const holder: { asset?: AssetDelivery } = {};
   const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: output.send,
-    assets: { forAttachment: () => ({ acquire: () => undefined, retired: () => new Promise<void>(() => {}) }), write: output.settled },
+    assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: output.settled },
     area: { connect: async (_by, _send, policy) => {
       if (policy?.assets !== undefined) holder.asset = policy.assets;
       return { receive: () => {}, close: async () => { closed++; } };
@@ -194,4 +198,33 @@ test("a writable error rejects the asset and retires its attachment", async () =
   assert.equal(closed, 1);
   await assert.rejects(asset.sendFrame("late"), /connection-unavailable/u);
   await bridge.close(); output.close(); stream.destroy();
+});
+
+test("a closed writable rejects a held frame exactly once without claiming retirement", async () => {
+  const entered = Promise.withResolvers<void>();
+  const stopped = Promise.withResolvers<Error>();
+  let complete: ((error?: Error | null) => void) | undefined;
+  const stream = new Writable({ write(_chunk, _encoding, callback) { complete = callback; entered.resolve(); } });
+  const output = connectionOutput(stream, error => { stopped.resolve(error); });
+  let settlements = 0;
+  const frame = output.settled({ kind: "message", connection: 1, text: "frame" });
+  void frame.then(() => { settlements++; }, () => { settlements++; });
+  await entered.promise;
+  stream.destroy();
+  await assert.rejects(frame, /connection-output-closed/u);
+  assert.match((await stopped.promise).message, /connection-output-closed/u);
+  await assert.rejects(output.settled({ kind: "message", connection: 1, text: "later" }), /connection-output-closed/u);
+  complete?.();
+  output.close();
+  assert.equal(settlements, 1);
+});
+
+test("a finished writable rejects later frames", async () => {
+  const stopped = Promise.withResolvers<Error>();
+  const stream = new Writable({ write(_chunk, _encoding, callback) { callback(); } });
+  const output = connectionOutput(stream, error => { stopped.resolve(error); });
+  stream.end();
+  assert.match((await stopped.promise).message, /connection-output-finished/u);
+  await assert.rejects(output.settled({ kind: "message", connection: 1, text: "late" }), /connection-output-finished/u);
+  output.close(); stream.destroy();
 });

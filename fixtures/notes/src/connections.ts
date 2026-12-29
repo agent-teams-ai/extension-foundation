@@ -20,7 +20,7 @@ export function connectionLines(options: {
   readonly send: (message: object) => void;
   /** A qualified caller owns admission; Notes owns only the attachment's settled output. */
   readonly assets?: {
-    readonly forAttachment: (connection: number) => Pick<AssetDelivery, "acquire" | "retired">;
+    readonly forAttachment: (connection: number) => Pick<AssetDelivery, "acquire" | "onRetired">;
     readonly write: (message: object) => Promise<void>;
   };
 }) {
@@ -68,12 +68,12 @@ export function connectionLines(options: {
     const assets = options.assets;
     let display: ConnectionDisplayPolicy | undefined = options.display;
     if (assets !== undefined) {
-      let custody: Pick<AssetDelivery, "acquire" | "retired">;
+      let custody: Pick<AssetDelivery, "acquire" | "onRetired">;
       try { custody = assets.forAttachment(key); }
       catch (error) { attachments.delete(key); throw error; }
       display = { ...options.display, assets: {
         acquire: (bytes, maxFrame) => custody.acquire(bytes, maxFrame),
-        retired: () => custody.retired(),
+        onRetired: listener => custody.onRetired(listener),
         sendFrame: async (text: string): Promise<void> => {
           if (stopped || !opening.active) throw new Error("connection-unavailable");
           try { await assets.write({ kind: "message", connection: key, text }); }
