@@ -186,6 +186,24 @@
       "forbiddenPackages": ["@get-modular/assembly", "@get-modular/core", "@get-modular/effect", "effect"]
     },
     {
+      "id": "dom-testing",
+      "classification": "adapter",
+      "execution": "fixture-only",
+      "sourceRoot": "packages/host/src/dom/testing",
+      "sources": [
+        "packages/host/src/dom/testing/index.ts",
+        "packages/host/src/dom/testing/fixtures.ts",
+        "packages/host/src/dom/testing/flags.ts",
+        "packages/host/src/dom/testing/inspect.ts",
+        "packages/host/src/dom/testing/keyboard.ts",
+        "packages/host/src/dom/testing/reopen.ts"
+      ],
+      "typesOnly": [],
+      "tests": ["packages/host/test/features/dom-testing/check-blocks.test.ts"],
+      "pending": "trusted fixture and three-browser qualification; no production or accessibility-tree audit claim",
+      "forbiddenPackages": ["@get-modular/assembly", "@get-modular/core", "@get-modular/effect", "effect"]
+    },
+    {
       "id": "react",
       "classification": "adapter",
       "execution": "borrowed-client-and-page",

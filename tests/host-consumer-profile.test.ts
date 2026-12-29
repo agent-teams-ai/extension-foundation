@@ -120,6 +120,8 @@ test("Host adoption rejects shared pin drift, evidence drift and premature compl
     ["native gate missing", candidate => { delete object(object(candidate.manifest).scripts)["qualification:host-native:check"]; }, /native qualification command/u],
     ["trial adapter classification removed", candidate => { object(candidate.profile).outerAdapters = []; }, /reviewed adoption/u],
     ["trial adapter claims production", candidate => { object(candidate.profile).outerAdapters = [{ classification: "production" }]; }, /reviewed adoption/u],
+    ["missing DOM testing export", candidate => { delete object(object(candidate.hostManifest).exports)["./dom/testing"]; }, /fixture DOM testing export/u],
+    ["redirected DOM testing export", candidate => { object(object(candidate.hostManifest).exports)["./dom/testing"] = { import: "./dist/index.js" }; }, /fixture DOM testing export/u],
     ["unreviewed exception", candidate => { object(candidate.profile).exceptions = ["*"]; }, /reviewed adoption/u],
     ["no-op leaf", candidate => { object(object(candidate.manifest).scripts)["architecture:host-profile"] = "echo passed"; }, /enforcement command/u],
     ["missing leaf", candidate => { delete object(object(candidate.manifest).scripts)["architecture:host-profile"]; }, /enforcement command/u],

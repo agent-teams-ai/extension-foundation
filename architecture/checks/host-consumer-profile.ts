@@ -168,6 +168,24 @@ const BOUNDARIES = [
     "forbiddenPackages": ["@get-modular/assembly", "@get-modular/core", "@get-modular/effect", "effect"]
   },
   {
+    "id": "dom-testing",
+    "classification": "adapter",
+    "execution": "fixture-only",
+    "sourceRoot": "packages/host/src/dom/testing",
+    "sources": [
+      "packages/host/src/dom/testing/index.ts",
+      "packages/host/src/dom/testing/fixtures.ts",
+      "packages/host/src/dom/testing/flags.ts",
+      "packages/host/src/dom/testing/inspect.ts",
+      "packages/host/src/dom/testing/keyboard.ts",
+      "packages/host/src/dom/testing/reopen.ts"
+    ],
+    "typesOnly": [],
+    "tests": ["packages/host/test/features/dom-testing/check-blocks.test.ts"],
+    "pending": "trusted fixture and three-browser qualification; no production or accessibility-tree audit claim",
+    "forbiddenPackages": ["@get-modular/assembly", "@get-modular/core", "@get-modular/effect", "effect"]
+  },
+  {
     "id": "react",
     "classification": "adapter",
     "execution": "borrowed-client-and-page",
@@ -292,6 +310,7 @@ export interface HostProfileInput {
   readonly titleProfile: unknown;
   readonly workspace: unknown;
   readonly manifest: unknown;
+  readonly hostManifest: unknown;
   readonly evidenceSha256: string;
 }
 
@@ -311,6 +330,11 @@ export function validateHostConsumerProfile(input: HostProfileInput): void {
   const profile = object(input.profile, "profile");
   const catalog = object(object(input.workspace, "workspace").catalog, "catalog");
   const scripts = object(object(input.manifest, "manifest").scripts, "scripts");
+  const hostExports = object(object(input.hostManifest, "host manifest").exports, "host exports");
+  requireCondition(isDeepStrictEqual(hostExports["./dom/testing"], {
+    types: "./dist/dom/testing/index.d.ts",
+    import: "./dist/dom/testing/index.js",
+  }), "fixture DOM testing export differs");
   const cohort = Object.fromEntries(Object.entries(catalog).filter(([name]) => name.startsWith("@get-modular/")));
   requireCondition(isDeepStrictEqual(profile.standard, object(input.titleProfile, "title profile").standard),
     "standard differs from the Title TEST pin");
@@ -431,6 +455,7 @@ export async function readHostProfileInput(root: string): Promise<HostProfileInp
     titleProfile: parseStrictJson(await read(TITLE_PROFILE_PATH)),
     workspace: parseYaml(await read("pnpm-workspace.yaml")),
     manifest: parseStrictJson(await read("package.json")),
+    hostManifest: parseStrictJson(await read("packages/host/package.json")),
     evidenceSha256: createHash("sha256").update(await readFile(join(root, EVIDENCE.path))).digest("hex"),
   };
 }

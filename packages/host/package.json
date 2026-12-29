@@ -75,6 +75,10 @@
       "types": "./dist/dom/index.d.ts",
       "import": "./dist/dom/index.js"
     },
+    "./dom/testing": {
+      "types": "./dist/dom/testing/index.d.ts",
+      "import": "./dist/dom/testing/index.js"
+    },
     "./react": {
       "types": "./dist/react/index.d.ts",
       "import": "./dist/react/index.js"
