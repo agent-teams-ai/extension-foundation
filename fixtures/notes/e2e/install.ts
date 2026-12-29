@@ -94,7 +94,7 @@ export async function installNotes(options: { readonly desktop?: boolean; readon
   const dispose = () => rm(work, { recursive: true, force: true });
   try {
     const archives = await pack(work);
-    const { plugins, extra, desktop } = await buildPlugins(join(work, "plugins"), archives, options.desktop);
+    const { plugins, extra, desktop } = await buildPlugins(join(work, "plugins"), archives, options.desktop, options.i8b);
     const builtIns = options.desktop ? [...plugins, ...desktop] : [];
     const app = join(work, "app");
     await mkdir(app);
