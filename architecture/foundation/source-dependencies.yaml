@@ -176,6 +176,7 @@ boundaries:
       - fixtures/notes/src/main.ts
       - fixtures/notes/src/app.ts
       - fixtures/notes/src/connections.ts
+      - fixtures/notes/src/faults.ts
       - fixtures/notes/src/close-application.ts
       - fixtures/notes/src/page-data.ts
       - fixtures/notes/src/profile.ts
