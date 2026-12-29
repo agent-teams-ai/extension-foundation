@@ -39,18 +39,34 @@ export function attemptView(options: AttemptOptions): () => void {
   element.append(shell)
   const abort = new AbortController()
   const releases: (() => void)[] = []
+  const styleReleases: (() => void)[] = []
+  let styleReservation: PageReservation | undefined
+  let styleCleanupFailed = false
   let attachment: ViewAttachment | undefined
   let dispose: (() => void) | undefined
   let closeComponents: (() => void) | undefined
   let closed = false
   let running = false
   const live = () => !closed && attachment?.ctx.signal.aborted === false
+  const trusted = () => live() && fixture.allows(item, index)
+  const releaseStyle = (stop: () => void): void => {
+    try { stop() } catch (error) { styleCleanupFailed = true; report(error) }
+  }
   const cleanup = (): void => {
     if (closed) return
     closed = true; abort.abort()
     release(attachment?.close, report)
     release(dispose, report); dispose = undefined
     release(closeComponents, report); closeComponents = undefined
+    for (const stop of styleReleases.reverse()) releaseStyle(stop)
+    if (styleReservation !== undefined) {
+      const held = styleReservation
+      try {
+        if (styleCleanupFailed) held.retainUntilRealmRetired()
+        else held.release()
+      } catch (error) { report(error) }
+      styleReservation = undefined
+    }
     for (const stop of releases.reverse()) release(stop, report)
     shell.remove()
   }
@@ -73,7 +89,7 @@ export function attemptView(options: AttemptOptions): () => void {
     if (reservation === undefined) throw new CallError("limited", "later")
     try {
       const bytes = await client.viewFile(item, index, part, abort.signal)
-      if (!live()) throw new CallError("unavailable", "never")
+      if (!trusted()) throw new CallError("unavailable", "never")
       return { bytes, reservation }
     } catch (error) { release(() => reservation.release(), report); throw error }
   }
@@ -82,25 +98,25 @@ export function attemptView(options: AttemptOptions): () => void {
     if (item.views[index]?.style !== undefined) {
       const style = await read("style")
       if (!live()) { release(() => style.reservation.release(), report); return }
-      releases.push(() => style.reservation.release())
+      styleReservation = style.reservation
       const text = new TextDecoder("utf-8", { fatal: true }).decode(style.bytes)
       const parts = splitStyles(text)
       viewCss = parts.view
-      if (parts.document !== "") releases.push(page.styles.use(document, `${item.digest}:${index}:${way}:document`, parts.document))
+      if (parts.document !== "") styleReleases.push(page.styles.use(document, `${item.digest}:${index}:${way}:document`, parts.document))
     }
-    if (!live()) return
-    if (way === "shared" && viewCss !== "") releases.push(page.styles.use(document, `${item.digest}:${index}:${way}:view`,
+    if (!trusted()) { fail("error"); return }
+    if (way === "shared" && viewCss !== "") styleReleases.push(page.styles.use(document, `${item.digest}:${index}:${way}:view`,
       `@scope ([data-plugin-view="${prefix}"]) to ([data-plugin-border]) {\n${viewCss}\n}`))
     if (way === "own") {
-      if (page.sheet !== undefined) releases.push(page.styles.use(root, `${item.digest}:${index}:${way}:page`, page.sheet))
-      if (viewCss !== "") releases.push(page.styles.use(root, `${item.digest}:${index}:${way}:view`, viewCss))
+      if (page.sheet !== undefined) styleReleases.push(page.styles.use(root, `${item.digest}:${index}:${way}:page`, page.sheet))
+      if (viewCss !== "") styleReleases.push(page.styles.use(root, `${item.digest}:${index}:${way}:view`, viewCss))
     }
     const module = await read("web")
-    if (!live()) { module.reservation.release(); return }
+    if (!trusted()) { release(() => module.reservation.release(), report); fail("error"); return }
     try { module.reservation.retainUntilRealmRetired() }
     catch (error) { module.reservation.release(); throw error }
     const mount: KitMount = await fixture.load(module.bytes)
-    if (!live()) return
+    if (!trusted()) { fail("error"); return }
     const issued = new WeakSet<Prepared>()
     const source = attachment!.ctx
     const ctx: ViewContext = Object.freeze({ ...source, prepare: (operation: { readonly op: string }, input: Json) => {
@@ -110,14 +126,15 @@ export function attemptView(options: AttemptOptions): () => void {
       declared: item.views[index]?.components ?? [], special: page.special ?? [],
       key: `${item.digest}:${index}:${way}`, ...(page.create === undefined ? {} : { create: page.create }),
       ...(page.look === undefined ? {} : { look: page.look }),
-      live, client, issued, failed: () => fail("component"), report })
+      live, client, issued, failed: () => fail("error"), componentFailed: () => fail("component"), report, releaseStyle })
     closeComponents = components.close
     const mounted = await mount(mountPoint, ctx, components.host)
     if (typeof mounted === "function") {
       if (closed) release(mounted, report)
       else dispose = mounted
     }
-    if (!live()) return
+    if (!trusted()) { fail("error"); return }
+    components.refresh()
     running = true; stopTimer()
   }
   void launch().catch((error: unknown) => { report(error); if (!closed) fail(running ? "component" : "error") })

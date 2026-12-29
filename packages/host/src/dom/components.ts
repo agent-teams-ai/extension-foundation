@@ -11,7 +11,8 @@ interface Options {
   readonly declared: readonly string[]; readonly special: readonly string[]
   readonly create?: CreateComponent; readonly look?: { readonly create: CreateComponent; readonly css: string }
   readonly live: () => boolean; readonly client: PluginClient; readonly issued: WeakSet<Prepared>
-  readonly failed: (error: unknown) => void; readonly report: (error: unknown) => void
+  readonly failed: (error: unknown) => void; readonly componentFailed: (error: unknown) => void; readonly report: (error: unknown) => void
+  readonly releaseStyle: (stop: () => void) => void
 }
 const contentNode = (content: DrawnComponent["content"]): HTMLElement | ShadowRoot =>
   content.nodeType === 9 ? (content as Document).body : content as HTMLElement | ShadowRoot
@@ -30,11 +31,18 @@ function normalized(options: Options, kind: string, value: object, look: boolean
 }
 
 /** App components remain detached until show, including during discarded React renders. */
-export function componentHost(options: Options): { readonly host: ViewHost; readonly close: () => void } {
+export function componentHost(options: Options): { readonly host: ViewHost; readonly close: () => void; readonly refresh: () => void } {
   const active = new Set<() => void>()
   const reported = new Set<string>()
+  const pending = new Set<() => boolean>()
   let sequence = 0
   let closed = false
+  const refresh = (): void => {
+    for (const install of pending) {
+      try { if (install()) pending.delete(install) }
+      catch (error) { pending.delete(install); options.report(error); options.componentFailed(error) }
+    }
+  }
   const create = (kind: string): DrawnComponent => {
     if (closed || !options.live()) throw new CallError("unavailable", "never")
     if (kind.includes("/") && (!options.declared.includes(kind) || !options.special.includes(kind))) throw new CallError("unavailable", "never")
@@ -66,17 +74,26 @@ export function componentHost(options: Options): { readonly host: ViewHost; read
         } else element.append(current.element)
         contentNode(current.content).append(holder)
         if (fallback && options.look !== undefined) {
-          const root = current.element.getRootNode()
-          if (root.nodeType !== 9 && (root.nodeType !== 11 || !("host" in root))) throw new CallError("unavailable", "never")
-          releases.push(options.styles.use(root as Document | ShadowRoot, "plugin-look", options.look.css))
+          const install = (): boolean => {
+            if (!current.element.isConnected) return false
+            const root = options.way === "shared" ? options.document : current.element.getRootNode()
+            if (root.nodeType !== 9 && (root.nodeType !== 11 || !("host" in root))) return false
+            releases.push(options.styles.use(root as Document | ShadowRoot, "plugin-look", options.look!.css))
+            return true
+          }
+          if (!install()) { pending.add(install); releases.push(() => { pending.delete(install) }) }
         }
+        refresh()
       } catch (error) {
-        for (const release of releases.reverse()) { try { release() } catch (failure) { options.report(failure) } }
-        holder.remove(); current.element.remove(); throw error
+        for (const release of releases.reverse()) options.releaseStyle(release)
+        try { holder.remove() } catch (failure) { options.report(failure) }
+        try { current.element.remove() } catch (failure) { options.report(failure) }
+        throw error
       }
       return () => {
-        for (const release of releases.reverse()) { try { release() } catch (error) { options.report(error) } }
-        holder.remove(); current.element.remove()
+        for (const release of releases.reverse()) options.releaseStyle(release)
+        try { holder.remove() } catch (error) { options.report(error) }
+        try { current.element.remove() } catch (error) { options.report(error) }
       }
     }
     const close = () => {
@@ -92,17 +109,19 @@ export function componentHost(options: Options): { readonly host: ViewHost; read
       } catch (error) {
         if (!look && options.look !== undefined) {
           if (!reported.has(kind)) { reported.add(kind); options.report(error) }
-          try { close(); drawn = options.look.create(kind); look = true; if (drawn === undefined) throw error; show(props); return }
+          try { close() } catch (failure) { options.report(failure) }
+          try { drawn = options.look.create(kind); look = true; if (drawn === undefined) throw error; show(props); return }
           catch (failure) { options.report(failure) }
         } else options.report(error)
         try { close() } catch (failure) { options.report(failure) }
-        options.failed(error)
+        options.componentFailed(error)
       }
     }
     return { element, content, show, close }
   }
-  return { host: { create, failed: options.failed }, close: () => {
+  return { host: { create, failed: options.failed }, refresh, close: () => {
     closed = true
+    pending.clear()
     for (const stop of active) { try { stop() } catch (error) { options.report(error) } }
   } }
 }

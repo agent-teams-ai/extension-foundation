@@ -19,8 +19,10 @@ export interface PageReservation {
 }
 /** Trusted fixture policy, supplied explicitly; absent in unqualified production compositions. */
 export interface FixturePage {
+  /** Checks the exact current installed source, digest and view against the trusted fixture. */
   readonly allows: (item: ViewItem, view: number) => boolean
-  /** Reserves the asset and every page-owned copy before viewFile allocates it. */
+  /** Reserves the asset and every page-owned copy before viewFile allocates it.
+   * The page owner retains each grant until release or realm retirement, including failed cleanup. */
   readonly reserve: (part: "web" | "style", maximumBytes: number) => PageReservation | undefined
   /** Imports only the supplied verified Kit-built bytes; revokes its Blob URL after import settles. */
   readonly load: (bytes: Uint8Array) => Promise<KitMount>

@@ -32,9 +32,9 @@ export function createStyleOwner(): StyleOwner {
     let active = true
     return () => {
       if (!active) return
-      active = false
+      if (held.count === 1) { held.release(); entries.delete(key) }
       held.count -= 1
-      if (held.count === 0) { held.release(); entries.delete(key) }
+      active = false
     }
   } }
 }

@@ -20,7 +20,9 @@ export function mountView(options: MountOptions): Mounted {
     cleanup?.(); cleanup = undefined
     if (fixture === undefined || prefix === undefined) { options.failed(failure ?? "no-view"); return }
     const scope = options.element.ownerDocument.defaultView
-    const allowed = options.page.allowStyles?.(options.item) ?? ["shared", "own"]
+    let allowed: readonly ("shared" | "own")[]
+    try { allowed = options.page.allowStyles?.(options.item) ?? ["shared", "own"] }
+    catch (error) { options.page.reportError(error); options.failed("error"); return }
     let cursor = start
     while (cursor < options.item.views.length) {
       const choice = chooseView(options.item.views.slice(cursor), {
@@ -29,7 +31,10 @@ export function mountView(options: MountOptions): Mounted {
       if (choice === undefined) break
       const index = cursor + choice.index
       cursor = index + 1
-      if (!fixture.allows(options.item, index)) continue
+      let permitted: boolean
+      try { permitted = fixture.allows(options.item, index) }
+      catch (error) { options.page.reportError(error); options.failed("error"); return }
+      if (!permitted) continue
       let pending: FailureReason | undefined
       let ready = false
       const stop = attemptView({ ...options, input, index, way: choice.styles, prefix, failedAttempt: (reason) => {
