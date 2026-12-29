@@ -1,4 +1,4 @@
-import type { AssetDelivery } from "../../src/features/connections/domain/asset.ts"
+import type { AssetDelivery } from "../../src/features/connections/index.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Json } from "@extension-foundation/core"

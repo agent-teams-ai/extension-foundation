@@ -1,4 +1,4 @@
-import type { AssetDelivery } from "../../../src/features/connections/domain/asset.ts"
+import type { AssetDelivery } from "../../../src/features/connections/index.ts"
 import { declareModule } from "@get-modular/assembly"
 import { effectFor, implement } from "@get-modular/effect"
 import type { FactoryDependencies } from "@get-modular/assembly"

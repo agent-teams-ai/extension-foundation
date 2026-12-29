@@ -1,4 +1,4 @@
-import type { AssetDelivery } from "../../src/features/connections/domain/asset.ts"
+import type { AssetDelivery } from "../../src/features/connections/index.ts"
 import { schedule } from "../../src/features/running/index.ts"
 import { nodeTransport, systemResolve } from "../../src/features/network/adapters/node-request.ts"
 import type { Connections } from "../../src/features/connections/contracts/connections.ts"

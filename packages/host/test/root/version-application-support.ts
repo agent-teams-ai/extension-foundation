@@ -1,4 +1,4 @@
-import type { AssetDelivery } from "../../src/features/connections/domain/asset.ts"
+import type { AssetDelivery } from "../../src/features/connections/index.ts"
 import { prepareVersionHost } from "../composition/version-application/graph.ts"
 import assert from "node:assert/strict"
 import { Clock, Context, Effect } from "effect"
