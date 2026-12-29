@@ -5,7 +5,8 @@ import { createTypedEdit, useValue } from "@extension-foundation/core/ui/react"
 import type { ViewContext } from "@extension-foundation/core/run"
 import type { DrawnComponent, EditReceipt, EditRender, ThemeSource, ViewHost } from "@extension-foundation/core/ui"
 import { Place, type NativeFieldProps, type ShownItem } from "../../../src/react/index.ts"
-import { createStyleOwner } from "../../../src/dom/index.ts"
+import { createStyleOwner, type KitMount } from "../../../src/dom/index.ts"
+import type { ViewItem } from "../../../src/client/contracts.ts"
 import { clock, deferred, Failure, fixture, item, page, plugin, point } from "./support.ts"
 
 // These cases fail if a rerender or an unrelated snapshot replaces the attachment,
@@ -209,6 +210,80 @@ test("installed fixture borrows one page owner, updates through W1 and ignores a
   assert.equal(listeners.size, 0)
   assert.throws(() => seen[1]?.theme.read(), { code: "unavailable" })
   assert.equal(currentClosed, 1)
+})
+
+test("installed file-URL caller uses the selected source and never rereads its web file", async () => {
+  for (const delayed of [false, true]) {
+    const f = fixture(), time = clock(), entered = deferred<void>(), pending = deferred<KitMount>()
+    const calls: { item: ViewItem; view: number; part: string; signal: AbortSignal }[] = []
+    const reads: string[] = []
+    let retained = 0, mounted = 0, disposed = 0, mountElement: HTMLElement | undefined
+    const client = { ...f.client, viewFile: async (_item: ViewItem, _view: number, part: "web" | "style") => {
+      reads.push(part); return new TextEncoder().encode("p { color: red }")
+    } }
+    const owner = {
+      styles: { use: () => () => {} }, timer: time.timer, reportError: (_error: unknown) => {},
+      fixture: {
+        allows: () => true,
+        reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => { retained++ } }),
+        loadFile: async (current: ViewItem, view: number, part: "web", signal: AbortSignal): Promise<KitMount> => {
+          calls.push({ item: current, view, part, signal }); entered.resolve()
+          if (delayed) return pending.promise
+          return element => { mounted++; mountElement = element; element.textContent = "file view"; return () => { disposed++ } }
+        },
+      },
+    }
+    const installed = { ...item("remote", "selected-source"), digest: `sha256:${"a".repeat(64)}`,
+      views: [{ web: "skip.js", styles: "frame" as const, html: false },
+        { web: "chosen.js", style: "chosen.css", styles: "own" as const, html: false }] }
+    f.place("app/main/tabs").write([installed])
+    const p = await page({ client, components: {}, page: owner, failure: Failure }, createElement(Place, { point, input: {} }))
+    let closed = false
+    try {
+      await entered.promise
+      assert.deepEqual(reads, ["style"])
+      assert.equal(calls.length, 1)
+      assert.equal(calls[0]?.item.from.reference, "selected-source")
+      assert.equal(calls[0]?.view, 1)
+      assert.equal(calls[0]?.part, "web")
+      assert.equal(calls[0]?.signal.aborted, false)
+      assert.equal(retained, 1)
+      if (delayed) {
+        await p.close(); closed = true
+        assert.equal(calls[0]?.signal.aborted, true)
+        await act(async () => { pending.resolve(() => { mounted++ }); await pending.promise })
+        assert.equal(mounted, 0)
+      } else {
+        assert.equal(mountElement?.textContent, "file view")
+        assert.equal(mounted, 1)
+      }
+    } finally { if (!closed) await p.close() }
+    assert.equal(disposed, delayed ? 0 : 1)
+    assert.ok(f.attachments.every(attachment => attachment.closed === 1))
+  }
+})
+
+test("installed file-URL caller stops if its source is revoked during reservation", async () => {
+  const f = fixture(), time = clock()
+  let allowed = true, requests = 0, reads = 0, retained = 0
+  const client = { ...f.client, viewFile: async () => { reads++; return new Uint8Array() } }
+  const owner = { styles: createStyleOwner(), timer: time.timer, reportError: (_error: unknown) => {},
+    fixture: {
+      allows: () => allowed,
+      reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => { retained++; allowed = false } }),
+      loadFile: async (): Promise<KitMount> => { requests++; return () => {} },
+    },
+  }
+  f.place("app/main/tabs").write([{ ...item("remote"), digest: `sha256:${"a".repeat(64)}`,
+    views: [{ web: "chosen.js", styles: "own", html: false }] }])
+  const p = await page({ client, components: {}, page: owner, failure: Failure }, createElement(Place, { point, input: {} }))
+  try {
+    assert.equal(retained, 1)
+    assert.equal(reads, 0)
+    assert.equal(requests, 0)
+    assert.match(p.container.textContent ?? "", /error/u)
+  } finally { await p.close() }
+  assert.ok(f.attachments.every(attachment => attachment.closed === 1))
 })
 
 test("installed application components share the surrounding React context and update independently", async () => {

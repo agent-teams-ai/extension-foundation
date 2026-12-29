@@ -139,11 +139,22 @@ export function attemptView(options: AttemptOptions): () => void {
       if (page.sheet !== undefined) styleReleases.push(page.styles.use(root, `${item.digest}:${index}:${way}:page`, page.sheet))
       if (viewCss !== "") styleReleases.push(page.styles.use(root, `${item.digest}:${index}:${way}:view`, viewCss))
     }
-    const module = await read("web")
-    if (!trusted()) { release(() => module.reservation.release(), report); fail("error"); return }
-    try { module.reservation.retainUntilRealmRetired() }
-    catch (error) { release(() => module.reservation.release(), report); throw error }
-    const mount: KitMount = await fixture.load(module.bytes)
+    let mount: KitMount
+    if (fixture.loadFile === undefined) {
+      const module = await read("web")
+      if (!trusted()) { release(() => module.reservation.release(), report); fail("error"); return }
+      try { module.reservation.retainUntilRealmRetired() }
+      catch (error) { release(() => module.reservation.release(), report); throw error }
+      mount = await fixture.load(module.bytes)
+    } else {
+      const reservation = fixture.reserve("web", limit)
+      if (reservation === undefined) throw new CallError("limited", "later")
+      if (!trusted()) { release(() => reservation.release(), report); fail("error"); return }
+      try { reservation.retainUntilRealmRetired() }
+      catch (error) { release(() => reservation.release(), report); throw error }
+      if (!trusted()) { fail("error"); return }
+      mount = await fixture.loadFile(item, index, "web", abort.signal)
+    }
     if (!trusted()) { fail("error"); return }
     const issued = new WeakSet<Prepared>()
     const source = attachment!.ctx

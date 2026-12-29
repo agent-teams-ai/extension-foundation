@@ -17,16 +17,21 @@ export interface PageReservation {
   readonly retainUntilRealmRetired: () => void
 }
 /** Trusted fixture policy, supplied explicitly; absent in unqualified production compositions. */
-export interface FixturePage {
+interface FixturePolicy {
   /** Checks the exact installed source, digest and view against the fixture trust for this page lifetime.
    * The page owner closes its mounts before changing that trust; client source authority stays live. */
   readonly allows: (item: ViewItem, view: number) => boolean
   /** Reserves the asset and every page-owned copy before viewFile allocates it.
    * The page owner retains each grant until release or realm retirement, including failed cleanup. */
   readonly reserve: (part: "web" | "style", maximumBytes: number) => PageReservation | undefined
-  /** Imports only the supplied verified Kit-built bytes; revokes its Blob URL after import settles. */
-  readonly load: (bytes: Uint8Array) => Promise<KitMount>
 }
+/** Exactly one explicitly supplied web route is active for this page. */
+export type FixturePage = FixturePolicy & (
+  /** Imports verified Kit-built bytes and revokes its Blob URL after import settles. */
+  | { readonly load: (bytes: Uint8Array) => Promise<KitMount>; readonly loadFile?: never }
+  /** Rechecks the exact current source and signal before import; revokes the one-use URL on settlement. */
+  | { readonly load?: never; readonly loadFile: (item: ViewItem, view: number, part: "web", signal: AbortSignal) => Promise<KitMount> }
+)
 export interface PageSetup {
   readonly theme: ThemeSource
   readonly styles: StyleOwner
