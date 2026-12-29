@@ -1,0 +1,125 @@
+import { CallError } from "@extension-foundation/core/run"
+import type { Json, Prepared } from "@extension-foundation/core"
+import type { ViewContext } from "@extension-foundation/core/run"
+import { browserTimer } from "../client/options.ts"
+import type { ViewAttachment } from "../client/contracts.ts"
+import { componentHost } from "./components.ts"
+import { splitStyles } from "./styles.ts"
+import type { FailureReason, KitMount, MountOptions, PageReservation } from "./index.ts"
+
+const limit = 5 * 1024 * 1024
+const release = (work: (() => void) | undefined, report: (error: unknown) => void): void => {
+  if (work !== undefined) { try { work() } catch (error) { report(error) } }
+}
+
+interface AttemptOptions extends MountOptions {
+  readonly index: number; readonly way: "shared" | "own"; readonly prefix: string
+  readonly failedAttempt: (reason: FailureReason) => void
+}
+
+/** Every attempted view owns an element, context and cleanup independently. */
+export function attemptView(options: AttemptOptions): () => void {
+  const { page, item, element, index, way, prefix, client, failedAttempt } = options
+  const report = (error: unknown): void => { try { page.reportError(error) } catch { /* cleanup must continue */ } }
+  const fixture = page.fixture
+  if (fixture === undefined) { failedAttempt("no-view"); return () => {} }
+  const document = element.ownerDocument
+  const shell = document.createElement("div")
+  shell.style.display = "contents"
+  shell.setAttribute("data-plugin-view", prefix)
+  const root = way === "own" ? shell.attachShadow({ mode: "open" }) : document
+  const target: HTMLElement | ShadowRoot = way === "own" ? root as ShadowRoot : shell
+  const overlay = document.createElement("div")
+  overlay.setAttribute("data-plugin-view", prefix)
+  const mountPoint = document.createElement("div")
+  mountPoint.style.display = "contents"
+  const styleTarget = way === "own" ? document.createElement("div") : document.head
+  if (way === "own") { styleTarget.style.display = "none"; target.append(styleTarget) }
+  target.append(mountPoint, overlay)
+  element.append(shell)
+  const abort = new AbortController()
+  const releases: (() => void)[] = []
+  let attachment: ViewAttachment | undefined
+  let dispose: (() => void) | undefined
+  let closeComponents: (() => void) | undefined
+  let closed = false
+  let running = false
+  const live = () => !closed && attachment?.ctx.signal.aborted === false
+  const cleanup = (): void => {
+    if (closed) return
+    closed = true; abort.abort()
+    release(attachment?.close, report)
+    release(dispose, report); dispose = undefined
+    release(closeComponents, report); closeComponents = undefined
+    for (const stop of releases.reverse()) release(stop, report)
+    shell.remove()
+  }
+  const fail = (reason: FailureReason): void => {
+    if (closed) return
+    cleanup(); failedAttempt(reason)
+  }
+  const stopClock = (page.timer ?? browserTimer).after(10_000, () => fail("timeout"))
+  let timerActive = true
+  const stopTimer = () => { if (timerActive) { timerActive = false; stopClock() } }
+  releases.push(stopTimer)
+  try {
+    attachment = client.view(item, options.input, { root, styles: styleTarget, overlay, theme: page.theme,
+      place: () => { throw new CallError("unavailable", "never") } })
+    attachment.ctx.signal.addEventListener("abort", cleanup, { once: true })
+  } catch (error) { report(error); fail("error"); return cleanup }
+
+  const read = async (part: "web" | "style"): Promise<{ readonly bytes: Uint8Array; readonly reservation: PageReservation }> => {
+    const reservation = fixture.reserve(part, limit)
+    if (reservation === undefined) throw new CallError("limited", "later")
+    try {
+      const bytes = await client.viewFile(item, index, part, abort.signal)
+      if (!live()) throw new CallError("unavailable", "never")
+      return { bytes, reservation }
+    } catch (error) { release(() => reservation.release(), report); throw error }
+  }
+  const launch = async (): Promise<void> => {
+    let viewCss = ""
+    if (item.views[index]?.style !== undefined) {
+      const style = await read("style")
+      if (!live()) { release(() => style.reservation.release(), report); return }
+      releases.push(() => style.reservation.release())
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(style.bytes)
+      const parts = splitStyles(text)
+      viewCss = parts.view
+      if (parts.document !== "") releases.push(page.styles.use(document, `${item.digest}:${index}:${way}:document`, parts.document))
+    }
+    if (!live()) return
+    if (way === "shared" && viewCss !== "") releases.push(page.styles.use(document, `${item.digest}:${index}:${way}:view`,
+      `@scope ([data-plugin-view="${prefix}"]) to ([data-plugin-border]) {\n${viewCss}\n}`))
+    if (way === "own") {
+      if (page.sheet !== undefined) releases.push(page.styles.use(root, `${item.digest}:${index}:${way}:page`, page.sheet))
+      if (viewCss !== "") releases.push(page.styles.use(root, `${item.digest}:${index}:${way}:view`, viewCss))
+    }
+    const module = await read("web")
+    if (!live()) { module.reservation.release(); return }
+    try { module.reservation.retainUntilRealmRetired() }
+    catch (error) { module.reservation.release(); throw error }
+    const mount: KitMount = await fixture.load(module.bytes)
+    if (!live()) return
+    const issued = new WeakSet<Prepared>()
+    const source = attachment!.ctx
+    const ctx: ViewContext = Object.freeze({ ...source, prepare: (operation: { readonly op: string }, input: Json) => {
+      const result = source.prepare(operation, input); issued.add(result); return result
+    } })
+    const components = componentHost({ document, way, prefix, sheet: page.sheet ?? "", viewCss, styles: page.styles,
+      declared: item.views[index]?.components ?? [], special: page.special ?? [],
+      key: `${item.digest}:${index}:${way}`, ...(page.create === undefined ? {} : { create: page.create }),
+      ...(page.look === undefined ? {} : { look: page.look }),
+      live, client, issued, failed: () => fail("component"), report })
+    closeComponents = components.close
+    const mounted = await mount(mountPoint, ctx, components.host)
+    if (typeof mounted === "function") {
+      if (closed) release(mounted, report)
+      else dispose = mounted
+    }
+    if (!live()) return
+    running = true; stopTimer()
+  }
+  void launch().catch((error: unknown) => { report(error); if (!closed) fail(running ? "component" : "error") })
+  return cleanup
+}
