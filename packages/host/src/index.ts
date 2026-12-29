@@ -46,6 +46,6 @@ export type { DiagnosticEntry } from "./features/diagnostics/contracts/entry.ts"
 export type { Answer, GraphLink, GraphNode, LinkKind, NodeKind, Relations } from "./features/relation-graph/contracts/relations.ts"
 export type { CleanupReport } from "./features/running/contracts/report.ts"
 
-export type { Area, Host } from "./public-host.ts"
-export type { ConnectionDisplayPolicy, AssetDelivery, AssetLease } from "./features/connections/contracts/connections.ts"
+export type { Area, Host, ConnectionDisplayPolicy } from "./public-host.ts"
+export type { AssetDelivery, AssetLease } from "./features/connections/index.ts"
 export type { OrdinaryDraftField } from "./features/commands/contracts/view-data.ts"
