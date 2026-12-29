@@ -26,7 +26,10 @@ export default function Desk({ ctx, draftSlot = "page" }: { readonly ctx: Contex
   const text = edit?.source === source && edit.match === match && (match !== undefined || snapshot.drafts === undefined) ? edit.text : undefined;
   const save = draftSave(source.snapshot, match, text, next => ctx.call(saveDraft, { projectId: ctx.input.projectId, text: next }));
   return <section aria-label="Desk contribution"><Text>{value}</Text>
-    <Field type="long-text" label="Desk draft" disabled={match === undefined} value={text ?? snapshot.value.text} onChange={next => { setEdit({ source, match, text: next }); edits.remember(slot, match, next); }} />
+    {ctx.signal.aborted || match === undefined ? null : <Field type="long-text" label="Desk draft" value={text ?? snapshot.value.text} onChange={next => {
+      if (ctx.signal.aborted || draftMatch(source.snapshot()) !== match) return;
+      setEdit({ source, match, text: next }); edits.remember(slot, match, next);
+    }} />}
     {match === undefined ? <Text>{snapshot.drafts === undefined ? "Waiting for authorized draft" : "Draft editing unavailable"}</Text> : null}
     <Action label="Save Desk draft" disabled={save.disabled} onPress={() => {
       setSaveFailed(false);

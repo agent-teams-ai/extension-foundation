@@ -197,6 +197,10 @@ test("same-account pairing restores an unsaved draft; refusal and another accoun
     const stranger = await openDesktop(installed.app, data, "other");
     try {
       const page = stranger.window;
+      const strangerPanel = page.getByRole("region", { name: "Desk panel", exact: true })
+        .getByRole("article", { name: "Desk panel", exact: true });
+      await strangerPanel.getByText("Desk ready", { exact: true }).waitFor();
+      await strangerPanel.getByText("Draft editing unavailable", { exact: true }).waitFor();
       assert.equal(await page.getByLabel("Desk draft", { exact: true }).count(), 0);
       assert.equal(await page.getByText("private unsaved owner edit", { exact: true }).count(), 0);
       await page.getByRole("tab", { name: "History", exact: true }).click();
@@ -204,6 +208,9 @@ test("same-account pairing restores an unsaved draft; refusal and another accoun
       await history.getByRole("button", { name: "Refresh history", exact: true }).click();
       await history.getByRole("alert").filter({ hasText: "History is unavailable to this connection." }).waitFor();
       await stranger.reconnect();
+      await page.getByRole("tab", { name: "Notes", exact: true }).click();
+      await strangerPanel.getByText("Desk ready", { exact: true }).waitFor();
+      await strangerPanel.getByText("Draft editing unavailable", { exact: true }).waitFor();
       assert.equal(await page.getByLabel("Desk draft", { exact: true }).count(), 0);
     } finally { await stranger.close(); }
     const cli = conversation(data, {}, installed.app);
