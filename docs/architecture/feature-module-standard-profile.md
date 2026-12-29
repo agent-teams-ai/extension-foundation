@@ -770,6 +770,11 @@ including subpaths. Messages and client contracts require complete type-only
 export facts, rejecting runtime exports and unsupported re-exports. React borrows
 the client and owns no graph. Earlier client graph evidence is historical.
 
+The W3 fixture adapter also borrows the page's mount policy and style owner. Its
+portal entries live with the mounted view and use the application's React root;
+no second lifecycle owner is introduced. The React field transition, actual
+installed integration and browser qualification remain pending.
+
 The cleanup successor retains failed transport custody, reports safe failure
 and retries through the same GM scope only on explicit close. The separate
 owner-approved bundle policy `5e2818e7` uses a 14 KiB target and 16 KiB maximum

@@ -1,5 +1,5 @@
 import {
-  createElement, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ElementType, type ReactNode,
+  createElement, Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementType, type ReactNode,
 } from "react"
 import { canonicalJson, type Json } from "@extension-foundation/core"
 import { ComponentsProvider } from "@extension-foundation/core/ui/react"
@@ -10,6 +10,7 @@ import type { BuiltIn } from "./contracts.ts"
 import { FailureBoundary, missingComponent, unavailablePlace, ViewFailure } from "./failure.ts"
 import { useHost, useNestedPlace, ViewOwner } from "./context.ts"
 import { builtInView, type ViewProps } from "./loader.ts"
+import { createDrawnComponents, DrawnPortals } from "./drawn-components.ts"
 
 interface ItemProps { readonly item: ViewItem; readonly input: Json }
 function Ready(props: { readonly loaded: ElementType<ViewProps>; readonly attachment: ViewAttachment; readonly ready: () => void }): ReactNode {
@@ -55,7 +56,22 @@ function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme"> 
   const element = useRef<HTMLSpanElement>(null)
   const mounted = useRef<InstalledMount | undefined>(undefined)
   const [failure, setFailure] = useState<FailureReason>()
-  const page = useMemo(() => ({ ...props.page, theme: host.theme }), [props.page, host.theme])
+  const [drawn] = useState(createDrawnComponents)
+  const latest = useRef({ components: host.components, special: host.special, create: props.page.create })
+  useLayoutEffect(() => { latest.current = { components: host.components, special: host.special, create: props.page.create } },
+    [host.components, host.special, props.page.create])
+  const create = useCallback<NonNullable<PageSetup["create"]>>((kind, failed) => {
+    const value = latest.current
+    // Field drafts remain with W2 until the shared transition seam reaches React adapters.
+    if (kind === "field") return undefined
+    if (failed !== undefined) {
+      const [, standard] = Object.entries(value.components).find(([name]) => name === kind) ?? []
+      const component = standard ?? value.special?.(kind)
+      if (component !== undefined) return drawn.make(component as ElementType, failed)
+    }
+    return value.create?.(kind, failed)
+  }, [drawn])
+  const page = useMemo(() => ({ ...props.page, theme: host.theme, create }), [props.page, host.theme, create])
   const identity = sourceKey(props.item)
   useEffect(() => {
     if (element.current === null) return
@@ -66,8 +82,10 @@ function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme"> 
     return () => { active = false; if (mounted.current === owned) mounted.current = undefined; owned.close() }
   }, [host.client, identity, page])
   useEffect(() => { mounted.current?.update(props.input) }, [props.input])
+  useEffect(() => () => drawn.clear(), [drawn])
   if (failure !== undefined) throw new ViewFailure(failure)
-  return createElement("span", { ref: element, style: { display: "contents" } })
+  return createElement(Fragment, null, createElement("span", { ref: element, style: { display: "contents" } }),
+    createElement(DrawnPortals, { store: drawn }))
 }
 
 export function builtInFor(item: ViewItem, builds: readonly BuiltIn[] | undefined): BuiltIn | undefined {

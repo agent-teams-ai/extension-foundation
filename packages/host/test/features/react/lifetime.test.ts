@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { act, createElement, useState } from "react"
+import { act, createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react"
 import { useValue } from "@extension-foundation/core/ui/react"
 import type { ViewContext } from "@extension-foundation/core/run"
+import type { DrawnComponent, ViewHost } from "@extension-foundation/core/ui"
 import { Place, type ShownItem } from "../../../src/react/index.ts"
 import { createStyleOwner } from "../../../src/dom/index.ts"
 import { clock, deferred, Failure, fixture, item, page, plugin, point } from "./support.ts"
@@ -195,4 +196,82 @@ test("installed fixture borrows one page owner, updates through W1 and ignores a
     assert.equal(retained, 2)
   } finally { await p.close() }
   assert.equal(currentClosed, 1)
+})
+
+test("installed application components share the surrounding React context and update independently", async () => {
+  const f = fixture(), time = clock(), ComponentContext = createContext("missing")
+  const mounts = deferred<{ readonly first: DrawnComponent; readonly second: DrawnComponent }>()
+  const renders = new Map<string, number>(), cleaned: string[] = []
+  const Text = (props: { readonly size?: "small" | "medium" | "large"; readonly children?: ReactNode }) => {
+    const context = useContext(ComponentContext), size = props.size ?? "none"
+    renders.set(size, (renders.get(size) ?? 0) + 1)
+    useEffect(() => () => { cleaned.push(size) }, [])
+    return createElement("strong", null, `${context}:${size}`, props.children)
+  }
+  const client = { ...f.client, viewFile: async () => new Uint8Array([1]) }
+  const owner = {
+    styles: { use: () => () => {} }, timer: time.timer, reportError: (_error: unknown) => {},
+    fixture: {
+      allows: () => true,
+      reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+      load: async () => (element: HTMLElement, _ctx: ViewContext, host: ViewHost) => {
+        host.create("text") // A detached, never-shown component creates no React entry.
+        const retired = host.create("text")
+        element.append(retired.element); retired.show({ size: "small" }); retired.close()
+        const first = host.create("text"), second = host.create("text")
+        element.append(first.element, second.element)
+        first.show({ size: "small" }); second.show({ size: "large" })
+        mounts.resolve({ first, second })
+        return () => { first.close(); second.close() }
+      },
+    },
+  }
+  const installed = { ...item("remote"), digest: `sha256:${"a".repeat(64)}`,
+    views: [{ web: "view.js", styles: "own" as const, html: false }] }
+  f.place("app/main/tabs").write([installed])
+  const tree = createElement(ComponentContext.Provider, { value: "application" }, createElement(Place, { point, input: {} }))
+  const p = await page({ client, components: { text: Text }, page: owner, failure: Failure }, tree)
+  try {
+    const { first } = await mounts.promise
+    assert.equal(renders.get("small"), 1)
+    assert.equal(renders.get("large"), 1)
+    const output = p.container.querySelector("strong")
+    assert.equal(output?.textContent, "application:small")
+    await act(async () => first.show({ size: "medium" }))
+    assert.equal(renders.get("medium"), 1)
+    assert.equal(renders.get("large"), 1)
+    await act(async () => f.place("app/main/tabs").write([]))
+    assert.equal(cleaned.length, 2)
+  } finally { await p.close() }
+})
+
+test("an asynchronous application component failure reaches W1's actual fallback", async () => {
+  const f = fixture(), time = clock(), reported = deferred<void>()
+  let reports = 0
+  const Broken = (): ReactNode => { throw new Error("broken application component") }
+  const client = { ...f.client, viewFile: async () => new Uint8Array([1]) }
+  const owner = {
+    styles: { use: () => () => {} }, timer: time.timer,
+    reportError: (_error: unknown) => { reports++; reported.resolve() },
+    fixture: {
+      allows: () => true,
+      reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+      load: async () => (element: HTMLElement, _ctx: ViewContext, host: ViewHost) => {
+        const drawn = host.create("text")
+        element.append(drawn.element); drawn.show({})
+        return () => drawn.close()
+      },
+    },
+  }
+  const installed = { ...item("remote"), digest: `sha256:${"a".repeat(64)}`,
+    views: [{ web: "view.js", styles: "own" as const, html: false }] }
+  f.place("app/main/tabs").write([installed])
+  const p = await page({ client, components: { text: Broken }, page: owner, failure: Failure }, createElement(Place, { point, input: {} }))
+  try {
+    await reported.promise
+    assert.equal(reports, 1)
+    assert.equal(f.attachments[0]?.closed, 0)
+    assert.doesNotMatch(p.container.textContent ?? "", /One:component/u)
+  } finally { await p.close() }
+  assert.equal(f.attachments[0]?.closed, 1)
 })
