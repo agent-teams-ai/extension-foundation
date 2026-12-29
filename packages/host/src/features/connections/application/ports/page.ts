@@ -25,10 +25,11 @@ export interface Page {
 }
 export interface Execution {
   readonly newClaim: () => string
+  readonly resourceUnavailable: (error: unknown) => boolean
   readonly fork: (work: Effect.Effect<void, unknown>) => void
   readonly run: <A>(work: Effect.Effect<A, unknown>) => Promise<A>
   readonly refusal: (error: unknown) => Refusal
   readonly report: (code: string) => void
-  readonly failure: (code: string, retry?: "never" | "later") => unknown
+  readonly failure: (code: string, retry?: "never" | "later" | "after-grant") => unknown
   readonly released: () => void
 }

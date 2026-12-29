@@ -16,7 +16,7 @@ export async function checkedAssetFile(session: Session, request: AssetRequest):
   const exit = await session.execution.run(Effect.exit(session.page.assetFile(request)))
   if (Exit.isSuccess(exit)) return exit.value
   const refusal = session.execution.refusal(Cause.squash(exit.cause))
-  throw session.execution.failure(refusal.code, refusal.retry === "later" ? "later" : "never")
+  throw session.execution.failure(refusal.code, refusal.retry)
 }
 
 /** One expected acknowledgement, registered before the frame is sent. */

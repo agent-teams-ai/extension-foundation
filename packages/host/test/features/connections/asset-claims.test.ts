@@ -3,7 +3,6 @@ import test from "node:test"
 import { Effect, Queue } from "effect"
 import type { AssetDelivery } from "../../../src/features/connections/index.ts"
 import { HostError } from "../../../src/features/commands/contracts/host-error.ts"
-import { PluginFileUnavailable } from "../../../src/features/plugin-instance/contracts/files.ts"
 import type { AuthorizedItem } from "../../../src/features/commands/contracts/view.ts"
 import { sourceReferences } from "../../../src/features/connections/composition/sources.ts"
 import { harness, idlePage } from "./session-support.ts"
@@ -46,11 +45,12 @@ test("claim consumes once on a separate ACK stream and rechecks the source", asy
 test("a verified file read refusal remains an expected typed denial", async () => {
   await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
     let closed = 0
+    const unavailable = new Error("test unavailable")
     const delivery: AssetDelivery = {
-      acquire: () => ({ read: async () => { throw new PluginFileUnavailable() }, close: async () => { closed++ } }),
+      acquire: () => ({ read: async () => { throw unavailable }, close: async () => { closed++ } }),
       sendFrame: async () => { throw new Error("unexpected frame") }, onRetired: () => () => {},
     }
-    const session = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(file) }, () => {}, delivery)
+    const session = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(file) }, () => {}, delivery, error => error === unavailable)
     const facet = session.connection.claims
     assert.ok(facet)
     const claim = yield* Effect.promise(() => facet.issue(request))
@@ -84,6 +84,18 @@ test("connections without the asset owner deny claim issuance", async () => {
   await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
     const session = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(file) })
     assert.equal(session.connection.claims, undefined)
+  })))
+})
+
+test("a source refusal preserves its typed after-grant retry", async () => {
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    const assets: AssetDelivery = { acquire: () => undefined, sendFrame: async () => {}, onRetired: () => () => {} }
+    const denied = new HostError("denied", undefined, "denied", "after-grant")
+    const session = yield* harness({ ...idlePage(), assetFile: () => Effect.fail(denied) }, () => {}, assets)
+    const facet = session.connection.claims
+    assert.ok(facet)
+    yield* Effect.promise(() => assert.rejects(facet.issue(request), (error: unknown) =>
+      error instanceof HostError && error.code === "denied" && error.retry === "after-grant"))
   })))
 })
 

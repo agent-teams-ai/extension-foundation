@@ -2,7 +2,6 @@ import type { PluginFile } from "@extension-foundation/core"
 import type { AssetDelivery } from "../../domain/asset.ts"
 import type { AssetRequest } from "../../domain/messages.ts"
 import { checkedAssetFile, sameAssetFile, transferAsset, type Transfer } from "../use-cases/serve-asset.ts"
-import { PluginFileUnavailable } from "../../../plugin-instance/contracts/files.ts"
 import type { Session } from "./connection.ts"
 
 type Requested = Omit<AssetRequest, "kind" | "id">
@@ -53,7 +52,7 @@ export function assetClaims(session: Session) {
       const acquired = lease
       return { read: async (file, signal) => {
         try { return await acquired.read(file, signal) }
-        catch (error) { if (error instanceof PluginFileUnavailable) throw error; throw new Error("asset-read-failed") }
+        catch (error) { if (session.execution.resourceUnavailable(error)) throw error; throw new Error("asset-read-failed") }
       }, close: () => acquired.close() }
     }, sendFrame: async (text) => {
       try { await writer.sendFrame(text) } catch { throw new Error("asset-writer-failed") }
@@ -68,7 +67,7 @@ export function assetClaims(session: Session) {
       try { await transferAsset(transfer, { expected: claim.file, normalizeSource: true }) }
       catch (error) {
         if (transfer.cleanupFailed) throw new Error("asset-cleanup-failed")
-        if (error instanceof PluginFileUnavailable) throw session.execution.failure("unavailable", "later")
+        if (session.execution.resourceUnavailable(error)) throw session.execution.failure("unavailable", "later")
         throw error
       }
     })()

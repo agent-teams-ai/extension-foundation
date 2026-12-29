@@ -7,7 +7,8 @@ import { HostError } from "../../../src/features/commands/contracts/host-error.t
 import type { AssetDelivery } from "../../../src/features/connections/index.ts"
 
 let claimSequence = 0
-export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: AssetDelivery) => Effect.gen(function* () {
+export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: AssetDelivery,
+  resourceUnavailable: (error: unknown) => boolean = () => false) => Effect.gen(function* () {
   const context = yield* Effect.context<never>()
   const scope = yield* Effect.scope
   const frames = yield* Queue.unbounded<ServerMessage>()
@@ -20,6 +21,7 @@ export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: 
     Queue.offerUnsafe(frames, message)
   }, {
     newClaim: () => `test-claim-${++claimSequence}`,
+    resourceUnavailable,
     fork: (work) => { Effect.runForkWith(context)(Effect.forkIn(work, scope)) },
     run: Effect.runPromiseWith(context), refusal: refusalOf, report: (code) => { reports.push(code) },
     failure: (code, retry) => new HostError(code, undefined, code, retry),
