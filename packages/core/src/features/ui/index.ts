@@ -10,4 +10,4 @@ export type {
   ActionProps, CardProps, Color, ComponentData, Editable, FieldProps, FormProps, Icon, ImageProps, ListProps, OwnColor, Props, SectionProps, Size,
   Space, StackProps, StatusProps, TableProps, TableSort, TabsProps, TextProps,
 } from "./properties.ts"
-export type { Ui, Theme, ThemeSource } from "../contract/index.ts"
+export type { DescribedContribution, Fits, InputMap, Link, Mapped, Need, Place as PlaceDefinition, Theme, ThemeSource, Ui, Uses, Views } from "../contract/index.ts"
