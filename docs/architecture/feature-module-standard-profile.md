@@ -1100,20 +1100,29 @@ kernel is not selected and no second lifetime owner is introduced.
 
 ### Connection claim evidence
 
-Connections revision 3 adds a trusted opt-in claim facet to the existing
-connection capability. Its pure contract leaf is classified as type-only;
+Connections revision 4 returns `{ claim, size, fileDigest }` from the trusted
+opt-in claim facet of the existing connection capability. Its pure contract
+leaf is classified as type-only;
 `asset-claims.ts` remains an internal connection helper. Neither is a new
 composition node or cleanup owner. Trusted Notes composition supplies the
 existing asset owner; renderer messages cannot mint claims.
 
 The Host profile requires both `asset-claims.test.ts` and
-`claim-compatibility.test.ts`. The latter checks the actual revision 3
-descriptor positively and refuses a same-ID revision 2 provider with
+`claim-compatibility.test.ts`. The latter checks the actual revision 4
+descriptor positively and refuses same-ID revision 2 and 3 providers with
 `binding.compatibility-mismatch` before construction. The unchanged Host
 package test command selects both through `test/**/*.test.ts`; the profile
 rejects replacing that discovery with a no-op. Both normal repository check
 routes retain package checks. Runtime, typing and installed Notes results
 remain claims of their exact joined qualification receipt.
+
+The receipt source checkpoint is
+`c4e6a84458200f0cda98897c065a20d352a24422`. The compatibility file also
+contains the token-only return type-negative. Receipt validation and bounded
+admission controls remain in `asset-claims.test.ts`,
+`packages/host/test/features/client/claim-frame-receiver.test.ts` and
+`fixtures/notes/e2e/claim-broker.test.ts` for the same joined run.
+The reviewed CMS pin and retained packet above remain unchanged.
 
 This paired metadata candidate requires Title owner review of its three
 mechanical standard mirror edits before promotion. Its retained packet and
