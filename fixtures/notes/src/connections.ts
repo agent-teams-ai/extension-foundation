@@ -1,4 +1,4 @@
-import type { Area, CleanupReport, Connection, ConnectionDisplayPolicy, Subject } from "@extension-foundation/host";
+import type { Area, AssetDelivery, CleanupReport, Connection, ConnectionDisplayPolicy, Subject } from "@extension-foundation/host";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import type { PageData } from "./page-data.ts";
@@ -16,9 +16,15 @@ interface Attachment { active: boolean; connection?: Connection; closing?: Promi
 export function connectionLines(options: {
   readonly area: Pick<Area, "connect">;
   readonly by: Subject;
-  readonly display?: ConnectionDisplayPolicy;
+  readonly display?: Omit<ConnectionDisplayPolicy, "assets">;
   readonly send: (message: object) => void;
+  /** A qualified caller owns admission; Notes owns only the attachment's settled output. */
+  readonly assets?: {
+    readonly forAttachment: (connection: number) => Pick<AssetDelivery, "acquire" | "retired">;
+    readonly write: (message: object) => Promise<void>;
+  };
 }) {
+  if (options.display !== undefined && "assets" in options.display) throw new Error("invalid-connection-display");
   const attachments = new Map<number, Attachment>();
   const by = Object.freeze({ ...options.by });
   let last = 0;
@@ -59,9 +65,26 @@ export function connectionLines(options: {
     last = key;
     const opening: Attachment = { active: true, pending: [], bytes: 0 };
     attachments.set(key, opening);
+    const assets = options.assets;
+    let display: ConnectionDisplayPolicy | undefined = options.display;
+    if (assets !== undefined) {
+      let custody: Pick<AssetDelivery, "acquire" | "retired">;
+      try { custody = assets.forAttachment(key); }
+      catch (error) { attachments.delete(key); throw error; }
+      display = { ...options.display, assets: {
+        acquire: (bytes, maxFrame) => custody.acquire(bytes, maxFrame),
+        retired: () => custody.retired(),
+        sendFrame: async (text: string): Promise<void> => {
+          if (stopped || !opening.active) throw new Error("connection-unavailable");
+          try { await assets.write({ kind: "message", connection: key, text }); }
+          catch (error) { retire(key, opening); throw error; }
+          if (stopped || !opening.active) throw new Error("connection-unavailable");
+        },
+      } };
+    }
     void options.area.connect(by, message => {
       if (!stopped && opening.active) options.send({ kind: "message", connection: key, text: message });
-    }, options.display).then(connection => {
+    }, display).then(connection => {
       opening.connection = connection;
       if (stopped || !opening.active) { retire(key, opening); return; }
       options.send({ kind: "connected", connection: key });

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Connection } from "@extension-foundation/host";
+import { Writable } from "node:stream";
+import type { AssetDelivery, Connection } from "@extension-foundation/host";
 import { connectionLines } from "../src/connections.ts";
+import { connectionOutput } from "../src/connection-output.ts";
+import { relayChildFrame } from "../desktop/child-frame.ts";
 
 test("Node binds each page to its application actor and closes once before late delivery", async () => {
   const messages: object[] = [];
@@ -118,4 +121,77 @@ test("application data follows the captured actor, is immutable on publication a
   assert.equal(messages.length, disconnected);
   await bridge.close();
   assert.equal((await bridge.close()).settled, true);
+});
+
+
+test("settled asset output retains local custody through write and routes the existing ACK", async () => {
+  const entered = Promise.withResolvers<void>();
+  let complete: ((error?: Error | null) => void) | undefined;
+  const lines: string[] = [];
+  const stream = new Writable({ write(chunk, _encoding, callback) {
+    lines.push(String(chunk));
+    if (lines.length === 2) { complete = callback; entered.resolve(); } else callback();
+  } });
+  const output = connectionOutput(stream, () => { assert.fail("unexpected output failure"); });
+  const incoming: string[] = [];
+  const holder: { asset?: AssetDelivery } = {};
+  let closed = 0;
+  const retirement = Promise.withResolvers<void>();
+  const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: output.send,
+    assets: { forAttachment: () => ({ acquire: () => undefined, retired: () => retirement.promise }), write: output.settled },
+    area: { connect: async (_by, _send, policy) => {
+      if (policy?.assets !== undefined) holder.asset = policy.assets;
+      return { receive: text => { incoming.push(text); }, close: async () => { closed++; } };
+    } },
+  });
+  await bridge.receive('{"kind":"connect","connection":1}');
+  const asset = holder.asset;
+  assert.ok(asset);
+  const sent = asset.sendFrame('{"kind":"asset-frame","id":5,"offset":0}');
+  let settled = false;
+  void sent.then(() => { settled = true; }, () => { settled = true; });
+  await entered.promise;
+  const routed: string[] = [];
+  relayChildFrame(lines[1]!, (id, text) => { if (id === 1 && text !== undefined) routed.push(text); });
+  assert.deepEqual(routed, ['{"kind":"asset-frame","id":5,"offset":0}']);
+  await bridge.receive(JSON.stringify({ kind: "message", connection: 1, text: '{"kind":"asset-ack","id":5,"offset":0}' }));
+  assert.deepEqual(incoming, ['{"kind":"asset-ack","id":5,"offset":0}']);
+  assert.equal(settled, false);
+  await bridge.receive('{"kind":"disconnect","connection":1}');
+  complete?.();
+  await assert.rejects(sent, /connection-unavailable/u);
+  assert.equal(closed, 1);
+  await assert.rejects(asset.sendFrame("late"), /connection-unavailable/u);
+  assert.equal(lines.length, 2);
+  // No retirement is invented from disconnect or the local write callback.
+  let retired = false;
+  void asset.retired().then(() => { retired = true; });
+  assert.equal(retired, false);
+  retirement.resolve(); await retirement.promise;
+  await bridge.close(); output.close(); stream.destroy();
+});
+
+test("a writable error rejects the asset and retires its attachment", async () => {
+  const failed = Promise.withResolvers<Error>();
+  let calls = 0, closed = 0;
+  const stream = new Writable({ write(_chunk, _encoding, callback) {
+    if (++calls === 1) callback(); else callback(new Error("write-failed"));
+  } });
+  const output = connectionOutput(stream, error => { failed.resolve(error); });
+  const holder: { asset?: AssetDelivery } = {};
+  const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: output.send,
+    assets: { forAttachment: () => ({ acquire: () => undefined, retired: () => new Promise<void>(() => {}) }), write: output.settled },
+    area: { connect: async (_by, _send, policy) => {
+      if (policy?.assets !== undefined) holder.asset = policy.assets;
+      return { receive: () => {}, close: async () => { closed++; } };
+    } },
+  });
+  await bridge.receive('{"kind":"connect","connection":1}');
+  const asset = holder.asset;
+  assert.ok(asset);
+  await assert.rejects(asset.sendFrame("frame"), /write-failed/u);
+  assert.match((await failed.promise).message, /write-failed/u);
+  assert.equal(closed, 1);
+  await assert.rejects(asset.sendFrame("late"), /connection-unavailable/u);
+  await bridge.close(); output.close(); stream.destroy();
 });

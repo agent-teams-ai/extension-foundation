@@ -14,6 +14,7 @@ import { closeDatabase, openDatabase } from "./db/orm.ts";
 import { pluginFiles } from "./db/plugin-files.ts";
 import { pluginStorage } from "./db/plugin-storage.ts";
 import { connectionLines } from "./connections.ts";
+import { connectionOutput } from "./connection-output.ts";
 import { applicationCloser } from "./close-application.ts";
 import type { PageData } from "./page-data.ts";
 import type { Json } from "@extension-foundation/core";
@@ -93,12 +94,19 @@ async function openApplication(directory: string): Promise<Application & { reado
     network: { allow: (process.env["NOTES_ALLOW"] ?? "").split(",").filter(origin => origin !== "") },
   });
   const area = await host.area("notes");
-  connections = process.argv[3] === "--connections" ? connectionLines({ area, by: account,
-    display: { ordinaryDraftFields: [{ plugin: "hana/desk", state: "hana/desk/draft", field: "/text" }] },
-    send: message => { process.stdout.write(JSON.stringify(message) + "\n"); },
+  const output = process.argv[3] === "--connections" ? connectionOutput(process.stdout, () => {
+    process.exitCode = 1; void connections?.close(); process.stdin.destroy();
   }) : undefined;
+  connections = output === undefined ? undefined : connectionLines({ area, by: account,
+    display: { ordinaryDraftFields: [{ plugin: "hana/desk", state: "hana/desk/draft", field: "/text" }] },
+    send: output.send,
+  });
   if (account.id === local.id) connections?.publish({ kind: "notes", items: await notes.list() }, local.id);
-  const close = applicationCloser({ before: () => connections?.close() ?? Promise.resolve({ complete: true, settled: true, debts: [] }),
+  const close = applicationCloser({ before: async () => {
+    const report = await (connections?.close() ?? Promise.resolve({ complete: true, settled: true, debts: [] }));
+    if (report.settled) output?.close();
+    return report;
+  },
     host: host.close, database: () => closeDatabase(orm),
   });
   return { notes, host, area, close, connections };
