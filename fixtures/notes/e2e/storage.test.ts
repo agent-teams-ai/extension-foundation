@@ -99,6 +99,25 @@ test("plugin resources reject corrupt storage and transaction failure preserves 
   await assert.rejects(store.read(tuple, new AbortController().signal), { code: "resource-unavailable" });
 }));
 
+test("plugin resources refuse a non-BLOB storage value", () => withFiles(async (_data, store, orm) => {
+  await store.put(contents());
+  const db = await orm.em.getConnection().getNativeClient();
+  db.prepare("UPDATE resource_file SET bytes = ? WHERE digest = ? AND path = ?").run("x".repeat(payload.length), digest, tuple.path);
+  await assert.rejects(store.read(tuple, new AbortController().signal), { code: "resource-unavailable" });
+}));
+
+test("plugin resources read a valid BLOB at the exact size limit", () => withFiles(async (_data, store) => {
+  const bytes = new Uint8Array(5 * 1024 * 1024);
+  const bounded: Manifest = { ...manifest, files: [{ path: "views/max.bin", digest: `sha256:${sha(bytes)}`, size: bytes.length, purpose: "view" }] };
+  const boundedDigest = packageDigest(bounded, sha);
+  await store.put({ digest: boundedDigest, manifest: bounded, files: new Map([["views/max.bin", bytes]]) });
+  const file = { packageDigest: boundedDigest, path: "views/max.bin", fileDigest: bounded.files[0]!.digest, size: bytes.length };
+  const read = await store.read(file, new AbortController().signal);
+  assert.equal(read.length, bytes.length);
+  assert.deepEqual(read, bytes);
+  assert.notEqual(read.buffer, bytes.buffer);
+}));
+
 test("verified resources survive a reopen without backfilling missing rows", async () => {
   const data = temporary();
   let orm = await openDatabase(data);

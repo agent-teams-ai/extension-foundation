@@ -87,7 +87,8 @@ export function pluginFiles(data: string, orm: MikroORM): PluginFiles {
       validateResourceTuple(request, signal);
       return run(async () => {
         const db = await orm.em.getConnection().getNativeClient();
-        const row: unknown = db.prepare("SELECT f.bytes FROM resource_file f JOIN resource_package p ON p.digest = f.digest WHERE f.digest = ? AND f.path = ? AND f.file_digest = ? AND f.size = ? AND length(f.bytes) = ? AND f.size <= ?")
+        // The BLOB guard bounds returned application payload copies, not SQLite's native memory.
+        const row: unknown = db.prepare("SELECT f.bytes FROM resource_file f JOIN resource_package p ON p.digest = f.digest WHERE f.digest = ? AND f.path = ? AND f.file_digest = ? AND f.size = ? AND CASE WHEN typeof(f.bytes) = 'blob' THEN length(f.bytes) ELSE NULL END = ? AND f.size <= ?")
           .get(request.packageDigest, request.path, request.fileDigest, request.size, request.size, pluginResourceLimit);
         const bytes = typeof row === "object" && row !== null && "bytes" in row && row.bytes instanceof Uint8Array ? row.bytes : undefined;
         return verifiedResource(request, bytes, signal);
