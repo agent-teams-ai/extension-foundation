@@ -4,6 +4,8 @@ import { JSDOM } from "jsdom"
 import type { Theme } from "@extension-foundation/core/ui"
 import { box, text } from "../../../src/dom/look/layout.ts"
 import { status } from "../../../src/dom/look/status.ts"
+import { action } from "../../../src/dom/look/action.ts"
+import { form } from "../../../src/dom/look/containers.ts"
 
 test("layout keeps children and observes the actual page theme only while shown", () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>")
@@ -69,4 +71,31 @@ test("status exposes its label and progress without attaching its content target
   component.show({ label: "Ready" })
   assert.equal(progress.hidden, true)
   component.close(); dom.window.close()
+})
+
+
+test("action and form invoke current callbacks and detach on close", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document })
+  const theme = { read: (): Theme => ({ dark: false, direction: "ltr", language: "en", reducedMotion: false }), watch: () => () => {} }
+  let calls = 0
+  const button = action(theme)
+  button.show({ label: "Save", icon: "check", iconOnly: true, onPress: () => { calls++ } })
+  assert.equal(button.element.getAttribute("aria-label"), "Save")
+  assert.equal(button.content.isConnected, false)
+  button.element.click()
+  assert.equal(calls, 1)
+  button.close(); button.element.click()
+  assert.equal(calls, 1)
+  button.show({ label: "Save", busy: true, onPress: () => { calls++ } })
+  button.element.click()
+  assert.equal(calls, 1)
+  button.close()
+  const container = form(theme)
+  container.show({ submitLabel: "Submit", onSubmit: () => { calls++ } })
+  container.element.dispatchEvent(new dom.window.Event("submit", { cancelable: true }))
+  assert.equal(calls, 2)
+  container.close(); container.element.dispatchEvent(new dom.window.Event("submit", { cancelable: true }))
+  assert.equal(calls, 2)
+  dom.window.close()
 })

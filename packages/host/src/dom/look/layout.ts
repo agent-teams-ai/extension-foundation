@@ -4,18 +4,18 @@ const roles = new Set(["surface", "panel", "text", "muted", "accent", "onAccent"
 const spaces = { none: "0", small: "var(--plugin-space-small, 0.25rem)",
   medium: "var(--plugin-space-medium, 0.75rem)", large: "var(--plugin-space-large, 1.5rem)" } as const
 
-function set(element: HTMLElement, name: string, value: string | undefined): void {
+export function set(element: HTMLElement, name: string, value: string | undefined): void {
   if (value === undefined) element.style.removeProperty(name); else element.style.setProperty(name, value)
 }
-function space(value: StackProps["gap"]): string | undefined {
+export function space(value: StackProps["gap"]): string | undefined {
   return value === undefined ? undefined : typeof value === "number" ? `${value}px` : spaces[value]
 }
-function color(value: Color | undefined, dark: boolean): string | undefined {
+export function color(value: Color | undefined, dark: boolean): string | undefined {
   if (value === undefined) return undefined
   if (typeof value !== "string") return dark ? value.dark : value.light
   return roles.has(value) ? `var(--plugin-${value}, var(--plugin-look-default-${value}))` : value
 }
-function attribute(element: HTMLElement, name: string, value: string | boolean | undefined): void {
+export function attribute(element: HTMLElement, name: string, value: string | boolean | undefined): void {
   if (value === undefined || value === false) element.removeAttribute(name)
   else element.setAttribute(name, value === true ? "true" : value)
 }

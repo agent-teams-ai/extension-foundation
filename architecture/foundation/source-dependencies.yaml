@@ -2477,6 +2477,8 @@ boundaries:
       - packages/host/src/dom/look/layout.ts
       - packages/host/src/dom/look/layout-css.ts
       - packages/host/src/dom/look/status.ts
+      - packages/host/src/dom/look/action.ts
+      - packages/host/src/dom/look/containers.ts
     allow:
       boundaries:
         - package.extension.core
