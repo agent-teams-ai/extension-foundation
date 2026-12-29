@@ -5,6 +5,7 @@ import { browserTimer } from "../client/options.ts"
 import type { ViewAttachment } from "../client/contracts.ts"
 import { componentHost } from "./components.ts"
 import { splitStyles } from "./styles.ts"
+import { createSimpleLook, simpleLookCss } from "./look/index.ts"
 import type { FailureReason, KitMount, MountOptions, PageReservation } from "./index.ts"
 
 const limit = 5 * 1024 * 1024
@@ -137,7 +138,7 @@ export function attemptView(options: AttemptOptions): () => void {
     const components = componentHost({ document, way, prefix, sheet: page.sheet ?? "", viewCss, styles: page.styles,
       declared: item.views[index]?.components ?? [], special: page.special ?? [],
       key: `${item.digest}:${index}:${way}`, ...(page.create === undefined ? {} : { create: page.create }),
-      ...(page.look === undefined ? {} : { look: page.look }),
+      look: { create: createSimpleLook(page.theme), css: simpleLookCss },
       live, client, issued, failed: () => fail("error"), componentFailed: () => fail("component"), report, releaseStyle })
     closeComponents = components.close
     startTimer()

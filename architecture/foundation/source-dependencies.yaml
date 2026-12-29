@@ -2530,6 +2530,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.host.client
+        - package.extension.host.dom.look
         - package.extension.core
       packages:
         - "@extension-foundation/core"
