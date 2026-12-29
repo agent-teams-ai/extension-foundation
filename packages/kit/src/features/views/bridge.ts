@@ -1,7 +1,7 @@
 // Bundled into every `web.js`: React components that draw through the port of the Host.
 import { createElement, Fragment, useLayoutEffect, useRef, useState, type FC, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import type { DelayedTextFieldProps, TypedEdit, ViewHost } from "@extension-foundation/core/ui"
+import type { DelayedTextFieldProps, DrawnFieldPresentation, TypedEdit, ViewHost } from "@extension-foundation/core/ui"
 import { createTypedEdit } from "@extension-foundation/core/ui/react"
 
 type Drawn = FC<{ children?: ReactNode }>
@@ -25,19 +25,24 @@ const drawn = (host: ViewHost, kind: string): Drawn => function Component({ chil
     return () => { edit.current?.close(); edit.current = undefined; component.close() }
   }, [component])
   useLayoutEffect(() => {
-    if (kind === "field" && isDelayed(props)) {
+    // Authors cannot supply the Host's page-local presentation marker.
+    const { editTransition: _untrusted, ...fieldProps } = props as typeof props & { readonly editTransition?: unknown }
+    const input = kind === "field" ? fieldProps : props
+    if (kind === "field" && isDelayed(input)) {
       let authority = edit.current
       if (authority === undefined) {
-        authority = edit.current = createTypedEdit(props.value)
-        props.onReady({ reset: authority.reset })
+        authority = edit.current = createTypedEdit(input.value)
+        input.onReady({ reset: authority.reset })
       }
-      const { mode: _mode, intent, onReady: _onReady, onChange, ...rest } = props
-      component.show({ ...rest, value: authority.render(props.value, intent).value,
+      const { mode: _mode, intent, onReady: _onReady, onChange, ...rest } = input
+      const result = authority.render(input.value, intent)
+      const presentation: DrawnFieldPresentation = { editTransition: result.transition }
+      component.show({ ...rest, ...presentation, value: result.value,
         onChange: (value: string) => onChange(value, authority.change(value)) })
     } else {
       edit.current?.close()
       edit.current = undefined
-      component.show(props)
+      component.show(input)
     }
   })
   const content = component.content instanceof Document ? component.content.body : component.content
