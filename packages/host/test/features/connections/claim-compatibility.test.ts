@@ -4,16 +4,22 @@ import { compileComposition, required } from "@get-modular/core"
 import { declareModule, defineContract } from "@get-modular/assembly"
 import { ConnectionsContract } from "../../../src/features/connections/composition/connections.contracts.ts"
 import type { Connections } from "../../../src/features/connections/contracts/connections.ts"
-import type { AssetDelivery } from "../../../src/features/connections/index.ts"
+import type { AssetDelivery, ClaimFacet } from "../../../src/features/connections/index.ts"
 
-test("the current connection capability rejects a revision 2 provider before construction", async () => {
-  const old = defineContract<Connections<AssetDelivery>>()({ id: "extension-foundation/host/connections", revision: 2 })
+const oldIssue = async () => "token"
+// @ts-expect-error The old token-only claim result cannot satisfy the current receipt contract.
+const invalidIssue: ClaimFacet["issue"] = oldIssue
+void invalidIssue
+
+test("the current connection capability rejects revision 2 and 3 providers before construction", async () => {
+  const old2 = defineContract<Connections<AssetDelivery>>()({ id: "extension-foundation/host/connections", revision: 2 })
+  const old3 = defineContract<Connections<AssetDelivery>>()({ id: "extension-foundation/host/connections", revision: 3 })
   const owner = { authority: "test", path: ["claims"] }
-  const provider = (stale: boolean) => declareModule({ moduleId: "test/connection-provider", implementationId: "test/connection-provider/default",
-    owner, provides: [stale ? old.provide() : ConnectionsContract.provide()], slots: [] })
+  const provider = (stale: 2 | 3 | undefined) => declareModule({ moduleId: "test/connection-provider", implementationId: "test/connection-provider/default",
+    owner, provides: [stale === 2 ? old2.provide() : stale === 3 ? old3.provide() : ConnectionsContract.provide()], slots: [] })
   const consumer = declareModule({ moduleId: "test/connection-consumer", implementationId: "test/connection-consumer/default",
     owner, provides: [], slots: [ConnectionsContract.slot("connection", required())] })
-  const compile = async (stale: boolean) => {
+  const compile = async (stale: 2 | 3 | undefined) => {
     const source = provider(stale)
     return compileComposition({ declarations: [source, consumer], profile: {
       kind: "get-modular.composition-profile", schemaVersion: 1, profileId: "test/claim-contract", roots: [consumer.moduleId],
@@ -21,8 +27,10 @@ test("the current connection capability rejects a revision 2 provider before con
       bindings: [{ consumerImplementationId: consumer.implementationId, slotId: "connection", providerImplementationIds: [source.implementationId] }],
     } })
   }
-  assert.equal((await compile(false)).ok, true)
-  const mismatch = await compile(true)
-  assert.equal(mismatch.ok, false)
-  assert.ok(mismatch.diagnostics.some(({ code }) => code === "binding.compatibility-mismatch"))
+  assert.equal((await compile(undefined)).ok, true)
+  for (const revision of [2, 3] as const) {
+    const mismatch = await compile(revision)
+    assert.equal(mismatch.ok, false)
+    assert.ok(mismatch.diagnostics.some(({ code }) => code === "binding.compatibility-mismatch"))
+  }
 })

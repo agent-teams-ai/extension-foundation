@@ -23,7 +23,7 @@ export function assetClaims(session: Session) {
     void work.then(() => { pending.delete(work) }, () => { pending.delete(work) })
     return work
   }
-  const issue = (input: Requested): Promise<string> => {
+  const issue = (input: Requested): Promise<{ readonly claim: string; readonly size: number; readonly fileDigest: string }> => {
     if (closed || session.closed || session.assets === undefined) return Promise.reject(fail())
     if (claims.size + active.size + pending.size >= 32) return Promise.reject(session.execution.failure("limited", "later"))
     if (typeof input !== "object" || input === null || typeof input.from !== "object" || input.from === null ||
@@ -35,8 +35,9 @@ export function assetClaims(session: Session) {
       if (closed || session.closed || !session.page.sourceCurrent(request.from.reference)) throw fail()
       const claim = session.execution.newClaim()
       if (claims.has(claim) || active.has(claim)) throw fail()
-      claims.set(claim, { request, file: { ...file } })
-      return claim
+      const snapshot = { ...file }
+      claims.set(claim, { request, file: snapshot })
+      return Object.freeze({ claim, size: snapshot.size, fileDigest: snapshot.fileDigest })
     })())
   }
   const consume = (token: string, writer: ClaimWriter): Promise<void> => {

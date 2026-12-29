@@ -7,11 +7,12 @@ import { connectionLines } from "../src/connections.ts";
 import { connectionOutput } from "../src/connection-output.ts";
 import { relayChildFrame } from "../desktop/child-frame.ts";
 
+const receipt = (claim: string) => ({ claim, size: 1, fileDigest: "sha256:" + "0".repeat(64) });
 const testClaimScope = { packageDigest: "sha256:" + "0".repeat(64), contribution: "hana/desk/page", view: 0, part: "web" } as const;
 
 test("claim issue is retained as cleanup debt across disconnect", async () => {
   const entered = Promise.withResolvers<void>();
-  const issued = Promise.withResolvers<string>();
+  const issued = Promise.withResolvers<ReturnType<typeof receipt>>();
   const cancelled = Promise.withResolvers<string>();
   const output: object[] = [];
   const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: message => { output.push(message); },
@@ -30,7 +31,7 @@ test("claim issue is retained as cleanup debt across disconnect", async () => {
   await entered.promise;
   await bridge.receive('{"kind":"disconnect","connection":1}');
   assert.equal((await bridge.close()).settled, false);
-  issued.resolve("claim");
+  issued.resolve(receipt("claim"));
   assert.equal(await cancelled.promise, "claim");
   await new Promise<void>(resolve => { setImmediate(resolve); });
   assert.equal((await bridge.close()).settled, true);
@@ -45,7 +46,7 @@ test("a late claim ACK reaches retained custody after disconnect", async () => {
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {} },
     claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
-      policy?.claims?.({ issue: async () => "claim", consume: async (_claim, writer) => {
+      policy?.claims?.({ issue: async () => receipt("claim"), consume: async (_claim, writer) => {
         await writer.sendFrame('{"kind":"asset-frame","id":1,"offset":0}'); entered.resolve();
         await acked.promise; done.resolve();
       }, ack: (claim, offset) => { assert.equal(claim, "claim"); assert.equal(offset, 0); acked.resolve(); }, stop: () => {} });
@@ -75,7 +76,7 @@ test("claim request IDs are never reused within an attachment", async () => {
     } },
     claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
-      policy?.claims?.({ issue: async () => { issues += 1; return "claim"; }, consume: async () => {}, ack: () => {}, stop: () => {} });
+      policy?.claims?.({ issue: async () => { issues += 1; return receipt("claim"); }, consume: async () => {}, ack: () => {}, stop: () => {} });
       return { receive: () => {}, close: async () => {} };
     } },
   });
@@ -121,7 +122,7 @@ test("blocked claim writes bound refusal work and fence only that attachment", a
     } },
     claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
-      policy?.claims?.({ issue: async () => `claim-${++issued}`, consume: async () => {}, ack: () => {}, stop: () => { stopped += 1; } });
+      policy?.claims?.({ issue: async () => receipt(`claim-${++issued}`), consume: async () => {}, ack: () => {}, stop: () => { stopped += 1; } });
       return { receive: () => {}, close: async () => {} };
     } },
   });
@@ -147,7 +148,7 @@ test("claim cleanup failure remains debt after disconnect", async () => {
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {} },
     claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
-      policy?.claims?.({ issue: async () => "claim", consume: () => { entered.resolve(); return pending.promise; }, ack: () => {}, stop: () => {} });
+      policy?.claims?.({ issue: async () => receipt("claim"), consume: () => { entered.resolve(); return pending.promise; }, ack: () => {}, stop: () => {} });
       return { receive: () => {}, close: async () => {} };
     } },
   });
@@ -169,7 +170,7 @@ test("a live claim cleanup error fences the attachment and remains debt", async 
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {} },
     claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
-      policy?.claims?.({ issue: async () => "claim", consume: async () => {
+      policy?.claims?.({ issue: async () => receipt("claim"), consume: async () => {
         failed.resolve(); throw new HostError("connection-cleanup-pending", undefined, "connection-cleanup-pending", "later");
       }, ack: () => {}, stop: () => {} });
       return { receive: () => {}, close: async () => {} };
@@ -194,7 +195,7 @@ for (const disconnected of [false, true]) {
       assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: () => { entered.resolve(); return pending.promise; } },
       claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
       area: { connect: async (_by, _send, policy) => {
-        policy?.claims?.({ issue: async () => "claim", consume: (_claim, writer) => writer.sendFrame('{"kind":"asset-frame","id":1,"offset":0}'),
+        policy?.claims?.({ issue: async () => receipt("claim"), consume: (_claim, writer) => writer.sendFrame('{"kind":"asset-frame","id":1,"offset":0}'),
           ack: () => {}, stop: () => {} });
         return { receive: () => {}, close: async () => {} };
       } },
@@ -220,7 +221,7 @@ test("global close does not invent an ACK or release unsettled claim work", asyn
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {} },
     claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
-      policy?.claims?.({ issue: async () => "claim", consume: () => { entered.resolve(); return pending.promise; },
+      policy?.claims?.({ issue: async () => receipt("claim"), consume: () => { entered.resolve(); return pending.promise; },
         ack: () => { acknowledgements += 1; }, stop: () => {} });
       return { receive: () => {}, close: async () => {} };
     } },
@@ -245,7 +246,7 @@ test("a pending connection close retries the same owner after claim settlement",
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {} },
     claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
-      policy?.claims?.({ issue: async () => "claim", consume: async () => { entered.resolve(); await pending.promise; },
+      policy?.claims?.({ issue: async () => receipt("claim"), consume: async () => { entered.resolve(); await pending.promise; },
         ack: () => {}, stop: () => {} });
       return { receive: () => {}, close: async () => {
         closes += 1;
@@ -278,7 +279,7 @@ test("unused claim stop reports revocation through the settled child writer", as
     } },
     claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
-      policy?.claims?.({ issue: async () => "claim", consume: async () => {}, ack: () => {}, stop: () => { stopped += 1; } });
+      policy?.claims?.({ issue: async () => receipt("claim"), consume: async () => {}, ack: () => {}, stop: () => { stopped += 1; } });
       return { receive: () => {}, close: async () => {} };
     } },
   });

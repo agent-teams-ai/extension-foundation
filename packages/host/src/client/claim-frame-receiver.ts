@@ -1,10 +1,13 @@
 import { CallError } from "@extension-foundation/core/run"
-import { AssetBudget, AssetReceiver } from "./assets.ts"
+import { assetReservation, AssetBudget, AssetReceiver } from "./assets.ts"
 import { decode } from "./decode.ts"
 import type { ClientDigest } from "./options.ts"
 
 /** The caller separately owns and reserves every Response/realm copy after take. */
-export function createClaimFrameReceiver(options: { readonly parserBytes: number; readonly crypto: ClientDigest }) {
+export function createClaimFrameReceiver(options: { readonly parserBytes: number; readonly crypto: ClientDigest; readonly expected: { readonly size: number; readonly fileDigest: string } }) {
+  const { size, fileDigest } = options.expected
+  const reservationBytes = assetReservation(size)
+  if (!/^sha256:[0-9a-f]{64}$/u.test(fileDigest) || reservationBytes > options.parserBytes) throw new CallError("bad-message", "never")
   const budget = new AssetBudget(options.parserBytes, 1)
   const release = budget.acquire()
   const receiver = new AssetReceiver(budget, options.crypto)
@@ -17,7 +20,7 @@ export function createClaimFrameReceiver(options: { readonly parserBytes: number
     if (verified || pending !== undefined) { failed = true; receiver.cancel(); return Promise.reject(bad()) }
     try {
       const message = decode(text)
-      if (message.kind !== "asset-frame" || message.id !== 1) throw bad()
+      if (message.kind !== "asset-frame" || message.id !== 1 || message.total !== size || message.digest !== fileDigest) throw bad()
       const final = receiver.frame(message)
       if (!final) return Promise.resolve({ offset: message.offset, final: false })
       const work = receiver.verify().then(() => {
@@ -53,5 +56,5 @@ export function createClaimFrameReceiver(options: { readonly parserBytes: number
     })()
     return closing
   }
-  return Object.freeze({ frame, complete, close })
+  return Object.freeze({ reservationBytes, frame, complete, close })
 }

@@ -82,7 +82,7 @@ test("trusted claim scope follows the resolved source and is detached before use
     yield* Effect.promise(() => assert.rejects(facet.issue({ from, view: 1, part: "web" })))
     yield* Effect.promise(() => assert.rejects(facet.issue({ from, view: 0, part: "style" })))
     assert.equal(checks, 0)
-    const claim = yield* Effect.promise(() => facet.issue({ from, view: 0, part: "web" }))
+    const { claim } = yield* Effect.promise(() => facet.issue({ from, view: 0, part: "web" }))
     assert.equal(checks, 1)
     digest = `sha256:${"3".repeat(64)}`
     yield* Effect.promise(() => assert.rejects(facet.consume(claim, assets)))

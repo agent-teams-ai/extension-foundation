@@ -21,6 +21,7 @@ interface Ticket {
   readonly connection: number; readonly request: number; readonly path: string;
   readonly resolveUrl: (url: string) => void; readonly rejectUrl: (error: Error) => void;
   claim?: string; closed: boolean; consuming: boolean; retained: boolean;
+  charge: number; parser: number;
   receiver?: ReturnType<typeof createClaimFrameReceiver>;
   resolveResponse?: (response: Response) => void; rejectResponse?: (error: Error) => void;
 }
@@ -39,6 +40,8 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
   for (const value of [limits.maxTransfers, limits.budgetBytes, limits.chargeBytes, limits.parserBytes]) {
     if (!Number.isSafeInteger(value) || value <= 0) throw new RangeError("notes-claim-budget-required");
   }
+  if (limits.parserBytes >= limits.chargeBytes) throw new RangeError("notes-claim-budget-required");
+  const responseBytes = limits.chargeBytes - limits.parserBytes;
   const tickets = new Set<Ticket>();
   const sequences = new Map<number, number>();
   let held = 0;
@@ -49,13 +52,15 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
   const settled = (): void => { if (pending() === 0) notifyDrain?.(); };
   const release = (ticket: Ticket): void => {
     if (ticket.retained || !tickets.delete(ticket)) return;
-    held -= limits.chargeBytes;
+    held -= ticket.charge;
+    ticket.charge = 0; ticket.parser = 0;
+    void ticket.receiver?.close();
     settled();
   };
-  const stop = (ticket: Ticket): void => {
+  const stop = (ticket: Ticket, error: ClaimError = unavailable()): void => {
     if (ticket.closed) return;
     ticket.closed = true;
-    ticket.rejectUrl(unavailable()); ticket.rejectResponse?.(unavailable());
+    ticket.rejectUrl(error); ticket.rejectResponse?.(error);
     if (ticket.claim !== undefined) {
       send({ kind: "claim-stop", connection: ticket.connection, claim: ticket.claim });
     }
@@ -63,7 +68,7 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
   };
   const open = (connection: number, from: Source, view: number) => {
     if (!admitting) throw unavailable();
-    if (tickets.size >= limits.maxTransfers || limits.chargeBytes > limits.budgetBytes - held) throw limited();
+    if (tickets.size >= limits.maxTransfers) throw limited();
     const request = (sequences.get(connection) ?? 0) + 1;
     if (!Number.isSafeInteger(request)) throw unavailable();
     sequences.set(connection, request);
@@ -71,8 +76,8 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
     let rejectUrl: (error: Error) => void = () => {};
     const url = new Promise<string>((resolve, reject) => { resolveUrl = resolve; rejectUrl = reject; });
     const ticket: Ticket = { connection, request, path: `notes://app/modules/${randomUUID()}.js`, resolveUrl, rejectUrl,
-      closed: false, consuming: false, retained: false };
-    tickets.add(ticket); held += limits.chargeBytes;
+      closed: false, consuming: false, retained: false, charge: 0, parser: 0 };
+    tickets.add(ticket);
     if (!send({ kind: "claim-issue", connection, request, from, view, part: "web" })) {
       ticket.closed = true; rejectUrl(unavailable()); release(ticket);
     }
@@ -80,9 +85,7 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
   };
   const read = (connection: number, url: string): Promise<Response> | undefined => {
     const ticket = [...tickets].find(item => item.connection === connection && item.path === url);
-    if (ticket === undefined || ticket.closed || ticket.consuming || ticket.claim === undefined) return undefined;
-    try { ticket.receiver = createClaimFrameReceiver({ parserBytes: limits.parserBytes, crypto }); }
-    catch (error) { stop(ticket); return Promise.reject(error); }
+    if (ticket === undefined || ticket.closed || ticket.consuming || ticket.claim === undefined || ticket.receiver === undefined) return undefined;
     ticket.consuming = true;
     const response = new Promise<Response>((resolve, reject) => { ticket.resolveResponse = resolve; ticket.rejectResponse = reject; });
     if (!send({ kind: "claim-consume", connection, claim: ticket.claim })) {
@@ -96,11 +99,23 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
       if (typeof value.request !== "number" || !Number.isSafeInteger(value.request)) return true;
       const ticket = [...tickets].find(item => item.connection === value.connection && item.request === value.request);
       if (ticket === undefined) return true;
+      if (ticket.claim !== undefined) return true;
       if (value.kind === "claim-refused") { ticket.rejectUrl(refusal(value)); release(ticket); return true; }
       if (typeof value.claim !== "string" || value.claim.length === 0 || value.claim.length > 200) { stop(ticket); return true; }
       ticket.claim = value.claim;
       if (ticket.closed) send({ kind: "claim-stop", connection: ticket.connection, claim: ticket.claim });
-      else ticket.resolveUrl(ticket.path);
+      else {
+        if (typeof value.size !== "number" || typeof value.fileDigest !== "string") { stop(ticket); return true; }
+        let receiver: ReturnType<typeof createClaimFrameReceiver>;
+        try { receiver = createClaimFrameReceiver({ parserBytes: limits.parserBytes, crypto, expected: { size: value.size, fileDigest: value.fileDigest } }); }
+        catch { stop(ticket); return true; }
+        const charge = responseBytes + receiver.reservationBytes;
+        if (!Number.isSafeInteger(charge) || charge > limits.budgetBytes - held) {
+          void receiver.close(); stop(ticket, limited()); return true;
+        }
+        ticket.receiver = receiver; ticket.parser = receiver.reservationBytes; ticket.charge = charge; held += charge;
+        ticket.resolveUrl(ticket.path);
+      }
       return true;
     }
     if (value.kind === "claim-stopped") {
@@ -128,6 +143,7 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
         if (ticket.closed) { release(ticket); return true; }
         // Response and Chromium can retain copies; retain this charge as explicit debt.
         const response = new Response(Uint8Array.from(bytes).buffer, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+        held -= ticket.parser; ticket.charge -= ticket.parser; ticket.parser = 0;
         ticket.retained = true; ticket.resolveResponse?.(response); settled();
       } catch { stop(ticket); }
       return true;

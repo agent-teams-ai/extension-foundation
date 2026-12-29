@@ -8,6 +8,12 @@ const frameReserve = 9 * 1_048_576 + 2 * 786_432 + 10 * 8192
 const validDigest = /^sha256:[0-9a-f]{64}$/u
 const validBase64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u
 
+/** Same bounded parser allowance used by the frame and verified payload owner. */
+export function assetReservation(size: number): number {
+  if (!Number.isSafeInteger(size) || size < 0 || size > maximum) throw new CallError("bad-message", "never")
+  return frameReserve + size * 2 + 32
+}
+
 /** Page owner supplies both aggregate bytes and concurrent control-slot bounds. */
 export class AssetBudget {
   private held = 0

@@ -19,7 +19,7 @@ export interface ClaimScope {
 }
 /** Trusted application adapter only; claim ACKs are separate from renderer message IDs. */
 export interface ClaimFacet {
-  readonly issue: (request: Omit<AssetRequest, "kind" | "id">) => Promise<string>
+  readonly issue: (request: Omit<AssetRequest, "kind" | "id">) => Promise<{ readonly claim: string; readonly size: number; readonly fileDigest: string }>
   readonly consume: (claim: string, writer: ClaimWriter) => Promise<void>
   readonly ack: (claim: string, offset: number) => void
   readonly stop: (claim: string) => void

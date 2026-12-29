@@ -131,13 +131,14 @@ export function connectionLines(options: {
           return;
         }
         entry.issues.add(value.request);
-        const work = Promise.resolve().then(() => facet.issue({ from: value.from, view: value.view, part: value.part })).then(async claim => {
+        const work = Promise.resolve().then(() => facet.issue({ from: value.from, view: value.view, part: value.part })).then(async receipt => {
+          const { claim, size, fileDigest } = receipt;
           if (!entry.active || stopped) {
             facet.stop(claim);
             if (!stopped) await write({ kind: "claim-refused", connection: key, request: value.request, code: "unavailable", retry: "never" });
             return;
           }
-          try { await write({ kind: "claim-issued", connection: key, request: value.request, claim }); }
+          try { await write({ kind: "claim-issued", connection: key, request: value.request, claim, size, fileDigest }); }
           catch (error) { facet.stop(claim); throw error; }
           if (!entry.active || stopped) facet.stop(claim);
         }, async error => {

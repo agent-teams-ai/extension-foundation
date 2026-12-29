@@ -12,6 +12,6 @@ import type { PlaceChoicesPorts } from "../../place-choices/composition/place-ch
 import type { Connections } from "../contracts/connections.ts"
 
 export { CommandsContract, QuestionsContract, GrantsContract, PlaceChoicesContract }
-export const ConnectionsContract = defineContract<Connections<AssetDelivery>>()({ id: "extension-foundation/host/connections", revision: 3 })
+export const ConnectionsContract = defineContract<Connections<AssetDelivery>>()({ id: "extension-foundation/host/connections", revision: 4 })
 /** Neighbours still publish their complete manual maps; preserve those conflict checks. */
 export interface ConnectionsPorts extends CommandsPorts, QuestionsPorts, GrantsPorts, PlaceChoicesPorts, CapabilitiesOf<typeof ConnectionsContract> {}

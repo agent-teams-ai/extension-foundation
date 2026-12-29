@@ -23,7 +23,9 @@ test("claim consumes once on a separate ACK stream and rechecks the source", asy
     const session = yield* harness(page, () => {}, delivery)
     const facet = session.connection.claims
     assert.ok(facet)
-    const claim = yield* Effect.promise(() => facet.issue(request))
+    const issued = yield* Effect.promise(() => facet.issue(request))
+    assert.equal(issued.size, file.size); assert.equal(issued.fileDigest, file.fileDigest)
+    const { claim } = issued
     const done = facet.consume(claim, delivery)
     yield* Effect.promise(() => assert.rejects(facet.consume(claim, delivery)))
     const frame = yield* Queue.take(frames)
@@ -34,7 +36,7 @@ test("claim consumes once on a separate ACK stream and rechecks the source", asy
     yield* Effect.promise(() => done)
     assert.equal(reads, 1); assert.equal(released, 1)
     yield* Effect.promise(() => assert.rejects(facet.consume(claim, delivery)))
-    const stale = yield* Effect.promise(() => facet.issue(request))
+    const { claim: stale } = yield* Effect.promise(() => facet.issue(request))
     current = false
     yield* Effect.promise(() => assert.rejects(facet.consume(stale, delivery), (error: unknown) =>
       error instanceof HostError && error.code === "unavailable"))
@@ -53,10 +55,25 @@ test("a verified file read refusal remains an expected typed denial", async () =
     const session = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(file) }, () => {}, delivery, error => error === unavailable)
     const facet = session.connection.claims
     assert.ok(facet)
-    const claim = yield* Effect.promise(() => facet.issue(request))
+    const { claim } = yield* Effect.promise(() => facet.issue(request))
     yield* Effect.promise(() => assert.rejects(facet.consume(claim, delivery), (error: unknown) =>
       error instanceof HostError && error.code === "unavailable" && error.retry === "later"))
     assert.equal(closed, 1)
+  })))
+})
+
+test("a claim cannot consume after its issued file size changes", async () => {
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    let current = file, reads = 0
+    const assets: AssetDelivery = { acquire: () => ({ read: async () => { reads++; return new Uint8Array() }, close: async () => {} }),
+      sendFrame: async () => {}, onRetired: () => () => {} }
+    const session = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(current) }, () => {}, assets)
+    const facet = session.connection.claims
+    assert.ok(facet)
+    const issued = yield* Effect.promise(() => facet.issue(request))
+    current = { ...file, size: 2 }
+    yield* Effect.promise(() => assert.rejects(facet.consume(issued.claim, assets)))
+    assert.equal(reads, 0)
   })))
 })
 
@@ -109,12 +126,12 @@ test("source revocation removes issued claims and the per-session budget is boun
     const facet = session.connection.claims
     assert.ok(facet)
     const claims: string[] = []
-    for (let index = 0; index < 32; index++) claims.push(yield* Effect.promise(() => facet.issue(request)))
+    for (let index = 0; index < 32; index++) claims.push((yield* Effect.promise(() => facet.issue(request))).claim)
     yield* Effect.promise(() => assert.rejects(facet.issue(request), (error: unknown) =>
       error instanceof HostError && error.code === "limited" && error.retry === "later"))
     notify("source")
     yield* Effect.promise(() => assert.rejects(facet.consume(claims[0]!, assets)))
-    const replacement = yield* Effect.promise(() => facet.issue(request))
+    const { claim: replacement } = yield* Effect.promise(() => facet.issue(request))
     facet.stop(replacement)
   })))
 })
@@ -133,7 +150,7 @@ test("a real source replacement revokes claims and a token cannot cross connecti
     const other = yield* harness(page, () => {}, assets)
     const left = first.connection.claims, right = other.connection.claims
     assert.ok(left && right)
-    const token = yield* Effect.promise(() => left.issue({ ...request, from: shown.from }))
+    const { claim: token } = yield* Effect.promise(() => left.issue({ ...request, from: shown.from }))
     yield* Effect.promise(() => assert.rejects(right.consume(token, assets)))
     sources.project("place", [])
     yield* Effect.promise(() => assert.rejects(left.consume(token, assets)))
@@ -151,7 +168,7 @@ test("connection close retains a dispatched frame until its ACK settles custody"
     const session = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(file) }, () => {}, assets)
     const facet = session.connection.claims
     assert.ok(facet)
-    const claim = yield* Effect.promise(() => facet.issue(request))
+    const { claim } = yield* Effect.promise(() => facet.issue(request))
     const flight = facet.consume(claim, assets)
     const refused = assert.rejects(flight)
     yield* Effect.promise(() => started.promise)
