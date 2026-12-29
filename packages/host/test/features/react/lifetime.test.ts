@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { act, createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react"
-import { useValue } from "@extension-foundation/core/ui/react"
+import { act, createContext, createElement, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react"
+import { createTypedEdit, useValue } from "@extension-foundation/core/ui/react"
 import type { ViewContext } from "@extension-foundation/core/run"
-import type { DrawnComponent, ViewHost } from "@extension-foundation/core/ui"
-import { Place, type ShownItem } from "../../../src/react/index.ts"
+import type { DrawnComponent, EditReceipt, EditRender, ViewHost } from "@extension-foundation/core/ui"
+import { Place, type NativeFieldProps, type ShownItem } from "../../../src/react/index.ts"
 import { createStyleOwner } from "../../../src/dom/index.ts"
 import { clock, deferred, Failure, fixture, item, page, plugin, point } from "./support.ts"
 
@@ -274,4 +274,96 @@ test("an asynchronous application component failure reaches W1's actual fallback
     assert.doesNotMatch(p.container.textContent ?? "", /One:component/u)
   } finally { await p.close() }
   assert.equal(f.attachments[0]?.closed, 1)
+})
+
+test("trusted native field binds W2 to the same Kit edit authority and clears on close", async () => {
+  const f = fixture(), time = clock(), edit = createTypedEdit("")
+  const ready = deferred<(rendered: EditRender) => void>(), bound = deferred<void>()
+  const receipts: EditReceipt[] = [], appKeys = new Set<string>()
+  const Native = (props: NativeFieldProps): ReactNode => {
+    useLayoutEffect(() => { bound.resolve() }, [])
+    for (const key of Object.keys(props)) appKeys.add(key)
+    return createElement("label", null, props.label, createElement("input", { ref: props.bindInput, type: "text" }))
+  }
+  const client = { ...f.client, viewFile: async () => new Uint8Array([1]) }
+  const owner = {
+    styles: { use: () => () => {} }, timer: time.timer, reportError: (_error: unknown) => {},
+    fixture: {
+      allows: () => true,
+      reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+      load: async () => (element: HTMLElement, _ctx: ViewContext, host: ViewHost) => {
+        const drawn = host.create("field")
+        const show = (rendered: EditRender): void => drawn.show({ type: "text", label: "Editor", value: rendered.value,
+          editTransition: rendered.transition, onChange: (value: string) => { receipts.push(edit.change(value)) } })
+        element.append(drawn.element); show(edit.render("")); ready.resolve(show)
+        return () => { drawn.close(); edit.close() }
+      },
+    },
+  }
+  const installed = { ...item("remote"), digest: `sha256:${"a".repeat(64)}`,
+    views: [{ web: "view.js", styles: "own" as const, html: false }] }
+  f.place("app/main/tabs").write([installed])
+  const p = await page({ client, components: {}, nativeField: Native, page: owner, failure: Failure }, createElement(Place, { point, input: {} }))
+  let input: HTMLInputElement | null = null
+  try {
+    const show = await ready.promise
+    await bound.promise
+    input = p.container.querySelector("input")
+    assert.ok(input)
+    const control = input, window = control.ownerDocument.defaultView!
+    const type = async (value: string) => { await act(async () => { control.value = value; control.dispatchEvent(new window.Event("input", { bubbles: true })) }) }
+    await type("A"); await type("AB"); await type("A")
+    assert.equal(receipts.length, 3)
+    await act(async () => show(edit.render("old", { kind: "ack", receipt: receipts[1]! })))
+    assert.equal(control.value, "A")
+    control.focus(); control.setSelectionRange(1, 1)
+    await act(async () => show(edit.render("corrected", { kind: "ack", receipt: receipts[2]! })))
+    assert.equal(control.value, "corrected")
+    assert.equal(control.selectionStart, 1)
+    for (const composition of ["first", "second"]) {
+      await act(async () => {
+        control.dispatchEvent(new window.CompositionEvent("compositionstart", { bubbles: true }))
+        control.value = composition
+        control.dispatchEvent(new window.Event("input", { bubbles: true }))
+        const reset = edit.reset()
+        show(edit.render("corrected", { kind: "reset", reset }))
+        control.dispatchEvent(new window.CompositionEvent("compositionend", { bubbles: true }))
+      })
+      assert.equal(control.value, "corrected")
+    }
+    assert.equal(appKeys.has("value"), false)
+    assert.equal(appKeys.has("onChange"), false)
+    assert.equal(appKeys.has("editTransition"), false)
+  } finally { await p.close() }
+  assert.equal(input?.value, "")
+})
+
+test("an absent or unsupported native binding falls back through W1", async () => {
+  const presenters = [
+    (_props: NativeFieldProps) => createElement("div"),
+    (props: NativeFieldProps) => createElement("input", { ref: props.bindInput, type: "password" }),
+  ]
+  for (const Native of presenters) {
+    const f = fixture(), time = clock(), reported = deferred<void>()
+    const client = { ...f.client, viewFile: async () => new Uint8Array([1]) }
+    const owner = {
+      styles: { use: () => () => {} }, timer: time.timer, reportError: (_error: unknown) => { reported.resolve() },
+      fixture: {
+        allows: () => true,
+        reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+        load: async () => (element: HTMLElement, _ctx: ViewContext, host: ViewHost) => {
+          const drawn = host.create("field")
+          element.append(drawn.element); drawn.show({ type: "text", label: "Editor", value: "", onChange: () => {} })
+          return () => drawn.close()
+        },
+      },
+    }
+    const installed = { ...item("remote"), digest: `sha256:${"a".repeat(64)}`,
+      views: [{ web: "view.js", styles: "own" as const, html: false }] }
+    f.place("app/main/tabs").write([installed])
+    const p = await page({ client, components: {}, nativeField: Native, page: owner, failure: Failure }, createElement(Place, { point, input: {} }))
+    try { await reported.promise; assert.equal(f.attachments[0]?.closed, 0) }
+    finally { await p.close() }
+    assert.equal(f.attachments[0]?.closed, 1)
+  }
 })

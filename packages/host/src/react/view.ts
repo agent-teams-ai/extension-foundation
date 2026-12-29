@@ -11,6 +11,7 @@ import { FailureBoundary, missingComponent, unavailablePlace, ViewFailure } from
 import { useHost, useNestedPlace, ViewOwner } from "./context.ts"
 import { builtInView, type ViewProps } from "./loader.ts"
 import { createDrawnComponents, DrawnPortals } from "./drawn-components.ts"
+import { nativeField } from "./native-field.ts"
 
 interface ItemProps { readonly item: ViewItem; readonly input: Json }
 function Ready(props: { readonly loaded: ElementType<ViewProps>; readonly attachment: ViewAttachment; readonly ready: () => void }): ReactNode {
@@ -51,18 +52,19 @@ function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly a
       createElement(Ready, { loaded, attachment, ready }))))
 }
 /** W1 owns each attachment; React owns only its host element and the mount handle. */
-function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme"> }): ReactNode {
+function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme" | "createField"> }): ReactNode {
   const host = useHost()
   const element = useRef<HTMLSpanElement>(null)
   const mounted = useRef<InstalledMount | undefined>(undefined)
   const [failure, setFailure] = useState<FailureReason>()
   const [drawn] = useState(createDrawnComponents)
-  const latest = useRef({ components: host.components, special: host.special, create: props.page.create })
-  useLayoutEffect(() => { latest.current = { components: host.components, special: host.special, create: props.page.create } },
-    [host.components, host.special, props.page.create])
+  const latest = useRef({ components: host.components, special: host.special, create: props.page.create, nativeField: host.nativeField })
+  useLayoutEffect(() => {
+    latest.current = { components: host.components, special: host.special, create: props.page.create, nativeField: host.nativeField }
+  }, [host.components, host.special, host.nativeField, props.page.create])
   const create = useCallback<NonNullable<PageSetup["create"]>>((kind, failed) => {
     const value = latest.current
-    // Field drafts remain with W2 until the shared transition seam reaches React adapters.
+    // Fields use the dedicated W2-backed creation path only.
     if (kind === "field") return undefined
     if (failed !== undefined) {
       const [, standard] = Object.entries(value.components).find(([name]) => name === kind) ?? []
@@ -71,7 +73,11 @@ function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme"> 
     }
     return value.create?.(kind, failed)
   }, [drawn])
-  const page = useMemo(() => ({ ...props.page, theme: host.theme, create }), [props.page, host.theme, create])
+  const createField = useCallback<NonNullable<PageSetup["createField"]>>(failed => {
+    const Presenter = latest.current.nativeField
+    return Presenter === undefined ? undefined : nativeField(drawn, Presenter, failed)
+  }, [drawn])
+  const page = useMemo(() => ({ ...props.page, theme: host.theme, create, createField }), [props.page, host.theme, create, createField])
   const identity = sourceKey(props.item)
   useEffect(() => {
     if (element.current === null) return
