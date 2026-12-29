@@ -24,7 +24,7 @@ export interface AssetDelivery {
   /** Reserves the complete read and all live frame/encoding copies, including transport copies.
    * No waiting queue: absence means retriable overload before read or allocation. */
   readonly acquire: (bytes: number, maxFrame: number) => AssetLease | undefined
-  /** Resolves or rejects only after the local frame write settles or custody is transferred. */
+  /** Invocation starts owned dispatch; resolves or rejects only after local write settlement or custody transfer. */
   readonly sendFrame: (text: string) => Promise<void>
   /** Reports only proved terminal transport retirement; synchronous if already retired. The returned unsubscribe is idempotent. */
   readonly onRetired: (listener: () => void) => () => void

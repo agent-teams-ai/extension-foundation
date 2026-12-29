@@ -17,7 +17,7 @@ function acknowledge(session: Session, id: number, offset: number, abort: AbortC
   return new Promise((resolve) => {
     const done = (): void => { session.assetAcks.delete(id); resolve() }
     // An invalid acknowledgement cancels delivery but cannot discharge custody.
-    session.assetAcks.set(id, { offset, accept: done, reject: () => abort.abort() })
+    session.assetAcks.set(id, { offset, armed: false, accept: done, reject: () => abort.abort() })
   })
 }
 
@@ -44,6 +44,9 @@ async function sendFrames(input: {
     let dispatched = false
     state.pending = Promise.resolve().then(() => {
       if (abort.signal.aborted || state.retired) throw unavailable()
+      const waiting = session.assetAcks.get(entry.id)
+      if (waiting === undefined) throw unavailable()
+      waiting.armed = true
       dispatched = true
       return delivery.sendFrame(text)
     })

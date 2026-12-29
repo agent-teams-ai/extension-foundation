@@ -6,7 +6,7 @@ import { HostError } from "../../../src/features/commands/contracts/host-error.t
 import type { AssetFrame, ServerMessage } from "../../../src/features/connections/contracts/messages.ts"
 import { harness, idlePage } from "./session-support.ts"
 
-const file = { packageDigest: `sha256:${"1".repeat(64)}`, path: "views/main.js", fileDigest: `sha256:${"2".repeat(64)}`, size: 600_000 }
+const file = { packageDigest: `sha256:${"1".repeat(64)}`, path: "views/main.js", fileDigest: "sha256:1358f4ce65f0d1ed482d572e4eac6ea90d465c0ab878f477297474f8f23226c3", size: 600_000 }
 const request = { kind: "asset", id: 1, from: { reference: "issued" }, view: 0, part: "web" }
 const isFrame = (value: ServerMessage): value is AssetFrame => value.kind === "asset-frame"
 
@@ -81,6 +81,29 @@ test("an admitted asset sends ordered frames only after each acknowledgement", a
     assert.deepEqual(yield* Queue.take(output), { kind: "asset-complete", id: 1 })
     yield* Effect.promise(client.connection.close)
     assert.equal(closed, 1)
+  })))
+})
+
+test("an acknowledgement during the actual send is accepted", async () => {
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    const output = yield* Queue.unbounded<ServerMessage>()
+    let receive: ((message: object) => void) | undefined
+    const assets: AssetDelivery = {
+      acquire: (size) => ({ read: async () => new Uint8Array(size), close: async () => {} }),
+      sendFrame: async (text) => {
+        const frame = JSON.parse(text) as ServerMessage
+        Queue.offerUnsafe(output, frame)
+        if (isFrame(frame)) receive?.({ kind: "asset-ack", id: frame.id, offset: frame.offset })
+      },
+      onRetired: () => () => {},
+    }
+    const client = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(file) }, () => {}, assets)
+    receive = client.receive
+    yield* client.hello
+    client.receive(request)
+    assert.ok(isFrame(yield* Queue.take(output)))
+    assert.ok(isFrame(yield* Queue.take(output)))
+    assert.deepEqual(yield* Queue.take(output), { kind: "asset-complete", id: 1 })
   })))
 })
 

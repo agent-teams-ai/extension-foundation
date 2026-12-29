@@ -15,7 +15,7 @@ export interface Session {
   readonly active: Map<number, Active>
   readonly send: (text: string) => void
   readonly assets?: AssetDelivery
-  readonly assetAcks: Map<number, { readonly offset: number; readonly accept: () => void; readonly reject: () => void }>
+  readonly assetAcks: Map<number, { readonly offset: number; armed: boolean; readonly accept: () => void; readonly reject: () => void }>
   readonly finish: (entry: Active) => void
   readonly emit: (message: object) => boolean
   readonly refuse: (entry: Active, refusal: Refusal) => void
