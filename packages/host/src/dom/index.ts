@@ -1,0 +1,50 @@
+import type { Json } from "@extension-foundation/core"
+import type { ThemeSource, ViewHost } from "@extension-foundation/core/ui"
+import type { ViewContext } from "@extension-foundation/core/run"
+import type { PluginClient, ViewItem } from "../client/contracts.ts"
+import type { ClientTimer } from "../client/options.ts"
+import type { StyleOwner } from "./styles.ts"
+import type { CreateComponent, ImageLease } from "./contracts.ts"
+
+export type FailureReason = "error" | "timeout" | "no-view" | "component"
+export interface Mounted { readonly update: (input: Json) => void; readonly close: () => void }
+export type KitMount = (element: HTMLElement, ctx: ViewContext, host: ViewHost) => void | (() => void) | Promise<void | (() => void)>
+
+/** A page owner holds a module reservation until the actual fixture realm retires. */
+export interface PageReservation {
+  readonly release: () => void
+  /** Transfers custody to the page's realm owner; failure must leave custody with the caller. */
+  readonly retainUntilRealmRetired: () => void
+}
+/** Trusted fixture policy, supplied explicitly; absent in unqualified production compositions. */
+export interface FixturePage {
+  /** Checks the exact installed source, digest and view against the fixture trust for this page lifetime.
+   * The page owner closes its mounts before changing that trust; client source authority stays live. */
+  readonly allows: (item: ViewItem, view: number) => boolean
+  /** Reserves the asset and every page-owned copy before viewFile allocates it.
+   * The page owner retains each grant until release or realm retirement, including failed cleanup. */
+  readonly reserve: (part: "web" | "style", maximumBytes: number) => PageReservation | undefined
+  /** Imports only the supplied verified Kit-built bytes; revokes its Blob URL after import settles. */
+  readonly load: (bytes: Uint8Array) => Promise<KitMount>
+}
+export interface PageSetup {
+  readonly theme: ThemeSource
+  readonly styles: StyleOwner
+  readonly create?: CreateComponent
+  readonly special?: readonly string[]
+  readonly allowStyles?: (item: ViewItem) => readonly ("shared" | "own")[]
+  readonly sheet?: string
+  readonly timer?: ClientTimer
+  readonly reportError: (error: unknown) => void
+  readonly fixture?: FixturePage
+  /** Resolves only page-owner-approved media for this attachment; no implicit network access. */
+  readonly image?: (item: ViewItem, view: number, source: string) => ImageLease | undefined
+}
+export interface MountOptions {
+  readonly client: PluginClient; readonly item: ViewItem; readonly input: Json; readonly element: HTMLElement
+  readonly page: PageSetup; readonly failed: (reason: FailureReason) => void
+}
+export { mountView } from "./mount-view.ts"
+export { createStyleOwner } from "./styles.ts"
+export type { StyleOwner } from "./styles.ts"
+export type { CreateComponent, ImageLease } from "./contracts.ts"

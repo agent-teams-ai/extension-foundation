@@ -167,6 +167,25 @@
       ]
     },
     {
+      "id": "dom",
+      "classification": "adapter",
+      "execution": "borrowed-client",
+      "sourceRoot": "packages/host/src/dom",
+      "sources": [
+        "packages/host/src/dom/attempt.ts",
+        "packages/host/src/dom/choose-view.ts",
+        "packages/host/src/dom/contracts.ts",
+        "packages/host/src/dom/components.ts",
+        "packages/host/src/dom/index.ts",
+        "packages/host/src/dom/mount-view.ts",
+        "packages/host/src/dom/styles.ts"
+      ],
+      "typesOnly": [],
+      "tests": ["packages/host/test/features/dom/styles.test.ts"],
+      "pending": "trusted installed fixture, lifecycle and three-browser qualification; no production or hostile-code isolation claim",
+      "forbiddenPackages": ["@get-modular/assembly", "@get-modular/core", "@get-modular/effect", "effect"]
+    },
+    {
       "id": "react",
       "classification": "adapter",
       "execution": "borrowed-client",

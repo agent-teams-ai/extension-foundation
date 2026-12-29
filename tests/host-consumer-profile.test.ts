@@ -195,6 +195,14 @@ test("actual source mutants reject graph and contract drift", async () => {
       await assert.rejects(checkHostBoundarySources(directory), /client imports a forbidden composition or executor package/u);
     }
     await writeFile(join(directory, factory), "export type Factory = string;\n");
+    const domRoot = "packages/host/src/dom/hidden.root.ts";
+    await writeFile(join(directory, domRoot), "export const hidden = () => 1;\n");
+    await assert.rejects(checkHostBoundarySources(directory), /dom adapter cannot own a composition graph/u);
+    await rm(join(directory, domRoot));
+    const domAttempt = "packages/host/src/dom/attempt.ts";
+    await writeFile(join(directory, domAttempt), 'import "@get-modular/effect";\nexport const attempt = () => undefined;\n');
+    await assert.rejects(checkHostBoundarySources(directory), /dom imports a forbidden composition or executor package/u);
+    await writeFile(join(directory, domAttempt), "export type Fixture = string;\n");
     const reactRoot = "packages/host/src/react/hidden.root.ts";
     await writeFile(join(directory, reactRoot), "export const hidden = () => 1;\n");
     await assert.rejects(checkHostBoundarySources(directory), /react adapter cannot own a composition graph/u);
