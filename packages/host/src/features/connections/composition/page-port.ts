@@ -50,6 +50,8 @@ export function pagePort(context: PageContext, signals: PageSignals): Page {
     read: (topic) => readPage(context, topic),
     observe: (topic, observer) => observePage(context, signals, { topic, observer }),
     ask: (request) => answerPage(context, request),
+    assetFile: (request) => Effect.flatMap(context.sources.resolve(request.from.reference),
+      (item) => context.area.assetFile(item.source, request.view, request.part)),
     clear: () => { context.closeReviews(); context.sources.clear() },
   }
 }

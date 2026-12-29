@@ -4,8 +4,9 @@ import { openSession } from "../../../src/features/connections/application/recor
 import type { ServerMessage } from "../../../src/features/connections/contracts/messages.ts"
 import { refusalOf } from "../../../src/features/connections/composition/refusal.ts"
 import { HostError } from "../../../src/features/commands/contracts/host-error.ts"
+import type { AssetDelivery } from "../../../src/features/commands/contracts/connection.ts"
 
-export const harness = (page: Page, beforeSend: () => void = () => {}) => Effect.gen(function* () {
+export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: AssetDelivery) => Effect.gen(function* () {
   const context = yield* Effect.context<never>()
   const scope = yield* Effect.scope
   const frames = yield* Queue.unbounded<ServerMessage>()
@@ -21,7 +22,7 @@ export const harness = (page: Page, beforeSend: () => void = () => {}) => Effect
     run: Effect.runPromiseWith(context), refusal: refusalOf, report: (code) => { reports.push(code) },
     failure: (code) => new HostError(code),
     released: () => {},
-  })
+  }, assets)
   yield* Effect.addFinalizer(() => Effect.promise(connection.close))
   return {
     connection, sent, reports,
@@ -32,5 +33,6 @@ export const harness = (page: Page, beforeSend: () => void = () => {}) => Effect
 })
 
 export const idlePage = (): Page => ({
-  read: () => Effect.succeed([]), observe: () => Effect.void, ask: () => Effect.succeed(null), clear: () => {},
+  read: () => Effect.succeed([]), observe: () => Effect.void, ask: () => Effect.succeed(null),
+  assetFile: () => Effect.fail(new HostError("unavailable")), clear: () => {},
 })

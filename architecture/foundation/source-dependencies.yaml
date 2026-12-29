@@ -2455,6 +2455,7 @@ boundaries:
         - effect
         - typebox
       builtins:
+        - node:buffer
         - node:crypto
       runtimeReferences: []
   - id: package.extension.host.feature.connections.test

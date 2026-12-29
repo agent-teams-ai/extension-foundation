@@ -49,6 +49,10 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
     open: (id, subject, send, display) => Effect.gen(function* () {
       if (isClosed()) { return yield* Effect.fail(new HostError("host-closed")) }
       const ordinaryDraftFields = yield* Effect.try({ try: () => snapshotDraftFields(display?.ordinaryDraftFields ?? []), catch: () => new HostError("bad-value") })
+      const owner = display?.assets
+      const assets = owner === undefined ? undefined : Object.freeze({
+        acquire: owner.acquire.bind(owner), sendFrame: owner.sendFrame.bind(owner), onRetired: owner.onRetired.bind(owner),
+      })
       const by = Object.freeze({ ...subject })
       const area = yield* commands.area(id)
       if (isClosed()) { return yield* Effect.fail(new HostError("host-closed")) }
@@ -64,7 +68,7 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
       }, signals)
       let connection: Connection
       const inner = openSession(page, send, { fork: (work) => { fork(work.pipe(Effect.catchCause(() => Effect.logWarning("connection-cleanup-pending")))) }, run,
-        refusal: refusalOf, failure: (code) => new HostError(code, undefined, code, "later"), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } })
+        refusal: refusalOf, failure: (code) => new HostError(code, undefined, code, "later"), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } }, assets)
       connection = { receive: inner.receive, close: inner.close }
       sessions.add(connection)
       return connection

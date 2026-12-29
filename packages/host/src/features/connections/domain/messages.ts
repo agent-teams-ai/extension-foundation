@@ -62,6 +62,11 @@ const topic = Type.Union([
 const message = Type.Union([
   Type.Object({ kind: Type.Literal("hello"), format: Type.Integer() }, closed),
   Type.Object({ kind: Type.Literal("watch"), id: positive, topic }, closed), ask,
+  Type.Object({ kind: Type.Literal("asset"), id: positive, from,
+    view: Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+    part: Type.Union([Type.Literal("web"), Type.Literal("style")]) }, closed),
+  Type.Object({ kind: Type.Literal("asset-ack"), id: positive,
+    offset: Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }) }, closed),
   Type.Object({ kind: Type.Literal("stop"), id: positive }, closed),
 ])
 const prepared = Type.Object({ from: Type.Object({ reference: text, plugin: text, version: text, contribution: text }, closed), target: text, input: json }, closed)
@@ -69,6 +74,7 @@ const prepared = Type.Object({ from: Type.Object({ reference: text, plugin: text
 export type Incoming = Static<typeof message>
 export type Ask = Static<typeof ask>
 export type Watched = Static<typeof topic>
+export type AssetRequest = Extract<Incoming, { readonly kind: "asset" }>
 export const FRAME_LIMIT = 1048576
 export const encodedSize = (frame: string): number => new TextEncoder().encode(frame).byteLength
 
