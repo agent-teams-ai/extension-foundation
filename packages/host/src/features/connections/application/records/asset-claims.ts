@@ -1,7 +1,8 @@
 import type { PluginFile } from "@extension-foundation/core"
 import type { AssetDelivery } from "../../domain/asset.ts"
 import type { AssetRequest } from "../../domain/messages.ts"
-import { sameAssetFile, transferAsset, type Transfer } from "../use-cases/serve-asset.ts"
+import { checkedAssetFile, sameAssetFile, transferAsset, type Transfer } from "../use-cases/serve-asset.ts"
+import { PluginFileUnavailable } from "../../../plugin-instance/contracts/files.ts"
 import type { Session } from "./connection.ts"
 
 type Requested = Omit<AssetRequest, "kind" | "id">
@@ -30,7 +31,7 @@ export function assetClaims(session: Session) {
         !Number.isSafeInteger(input.view) || input.view < 0 || (input.part !== "web" && input.part !== "style")) return Promise.reject(fail())
     const request: AssetRequest = { kind: "asset", id: 1, from: { reference: input.from.reference }, view: input.view, part: input.part }
     return track((async () => {
-      const file = await session.execution.run(session.page.assetFile(request))
+      const file = await checkedAssetFile(session, request)
       if (closed || session.closed || !session.page.sourceCurrent(request.from.reference)) throw fail()
       const claim = session.execution.newClaim()
       if (claims.has(claim) || active.has(claim)) throw fail()
@@ -45,15 +46,31 @@ export function assetClaims(session: Session) {
     if (claim === undefined) return Promise.reject(fail())
     claims.delete(token)
     let delivery: AssetDelivery
-    try { delivery = { acquire: owner.acquire.bind(owner), sendFrame: writer.sendFrame.bind(writer), onRetired: writer.onRetired.bind(writer) } }
+    try { delivery = { acquire: (size, maxFrame) => {
+      let lease: ReturnType<AssetDelivery["acquire"]>
+      try { lease = owner.acquire(size, maxFrame) } catch { throw new Error("asset-owner-failed") }
+      if (lease === undefined) return undefined
+      const acquired = lease
+      return { read: async (file, signal) => {
+        try { return await acquired.read(file, signal) }
+        catch (error) { if (error instanceof PluginFileUnavailable) throw error; throw new Error("asset-read-failed") }
+      }, close: () => acquired.close() }
+    }, sendFrame: async (text) => {
+      try { await writer.sendFrame(text) } catch { throw new Error("asset-writer-failed") }
+    }, onRetired: writer.onRetired.bind(writer) } }
     catch { return Promise.reject(fail()) }
     const entry = { id: 1, live: true }
     const child: Session = { ...session, assets: delivery, active: new Map(), assetAcks: new Map() }
     const transfer: Transfer = { session: child, entry, request: claim.request, abort: new AbortController(), cleanupFailed: false }
     const done = (async () => {
-      const file = await session.execution.run(session.page.assetFile(claim.request))
+      const file = await checkedAssetFile(session, claim.request)
       if (closed || session.closed || !entry.live || !sameAssetFile(file, claim.file)) throw fail()
-      await transferAsset(transfer, claim.file)
+      try { await transferAsset(transfer, { expected: claim.file, normalizeSource: true }) }
+      catch (error) {
+        if (transfer.cleanupFailed) throw new Error("asset-cleanup-failed")
+        if (error instanceof PluginFileUnavailable) throw session.execution.failure("unavailable", "later")
+        throw error
+      }
     })()
     const flight: Flight = { entry, transfer, done, session: child }
     active.set(token, flight)

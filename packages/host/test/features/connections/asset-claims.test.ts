@@ -3,6 +3,7 @@ import test from "node:test"
 import { Effect, Queue } from "effect"
 import type { AssetDelivery } from "../../../src/features/connections/index.ts"
 import { HostError } from "../../../src/features/commands/contracts/host-error.ts"
+import { PluginFileUnavailable } from "../../../src/features/plugin-instance/contracts/files.ts"
 import type { AuthorizedItem } from "../../../src/features/commands/contracts/view.ts"
 import { sourceReferences } from "../../../src/features/connections/composition/sources.ts"
 import { harness, idlePage } from "./session-support.ts"
@@ -25,6 +26,7 @@ test("claim consumes once on a separate ACK stream and rechecks the source", asy
     assert.ok(facet)
     const claim = yield* Effect.promise(() => facet.issue(request))
     const done = facet.consume(claim, delivery)
+    yield* Effect.promise(() => assert.rejects(facet.consume(claim, delivery)))
     const frame = yield* Queue.take(frames)
     assert.equal(frame.kind, "asset-frame")
     assert.equal(frame.offset, 0)
@@ -35,8 +37,26 @@ test("claim consumes once on a separate ACK stream and rechecks the source", asy
     yield* Effect.promise(() => assert.rejects(facet.consume(claim, delivery)))
     const stale = yield* Effect.promise(() => facet.issue(request))
     current = false
-    yield* Effect.promise(() => assert.rejects(facet.consume(stale, delivery)))
+    yield* Effect.promise(() => assert.rejects(facet.consume(stale, delivery), (error: unknown) =>
+      error instanceof HostError && error.code === "unavailable"))
     assert.equal(reads, 1)
+  })))
+})
+
+test("a verified file read refusal remains an expected typed denial", async () => {
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    let closed = 0
+    const delivery: AssetDelivery = {
+      acquire: () => ({ read: async () => { throw new PluginFileUnavailable() }, close: async () => { closed++ } }),
+      sendFrame: async () => { throw new Error("unexpected frame") }, onRetired: () => () => {},
+    }
+    const session = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(file) }, () => {}, delivery)
+    const facet = session.connection.claims
+    assert.ok(facet)
+    const claim = yield* Effect.promise(() => facet.issue(request))
+    yield* Effect.promise(() => assert.rejects(facet.consume(claim, delivery), (error: unknown) =>
+      error instanceof HostError && error.code === "unavailable" && error.retry === "later"))
+    assert.equal(closed, 1)
   })))
 })
 
@@ -105,5 +125,32 @@ test("a real source replacement revokes claims and a token cannot cross connecti
     yield* Effect.promise(() => assert.rejects(right.consume(token, assets)))
     sources.project("place", [])
     yield* Effect.promise(() => assert.rejects(left.consume(token, assets)))
+  })))
+})
+
+test("connection close retains a dispatched frame until its ACK settles custody", async () => {
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    const started = Promise.withResolvers<void>()
+    let released = 0, settled = false
+    const assets: AssetDelivery = {
+      acquire: () => ({ read: async () => new Uint8Array([7]), close: async () => { released++ } }),
+      sendFrame: async () => { started.resolve() }, onRetired: () => () => {},
+    }
+    const session = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(file) }, () => {}, assets)
+    const facet = session.connection.claims
+    assert.ok(facet)
+    const claim = yield* Effect.promise(() => facet.issue(request))
+    const flight = facet.consume(claim, assets)
+    const refused = assert.rejects(flight)
+    yield* Effect.promise(() => started.promise)
+    const closed = session.connection.close()
+    void closed.then(() => { settled = true })
+    yield* Effect.promise(() => Promise.resolve())
+    assert.equal(settled, false)
+    assert.equal(released, 0)
+    facet.ack(claim, 0)
+    yield* Effect.promise(() => refused)
+    yield* Effect.promise(() => closed)
+    assert.equal(released, 1)
   })))
 })

@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer"
-import { Cause, Effect, Scope } from "effect"
+import { Cause, Effect, Exit, Scope } from "effect"
 import type { PluginFile } from "@extension-foundation/core"
 import type { AssetDelivery } from "../../domain/asset.ts"
 import { encodedSize, FRAME_LIMIT } from "../../domain/messages.ts"
@@ -10,6 +10,14 @@ const chunkSize = 512 * 1024
 export const sameAssetFile = (a: PluginFile, b: PluginFile): boolean => a.packageDigest === b.packageDigest && a.path === b.path
   && a.fileDigest === b.fileDigest && a.size === b.size
 const unavailable = (session: Session) => session.execution.failure("unavailable", "later")
+
+/** Keep expected source refusals typed at the trusted Promise boundary. */
+export async function checkedAssetFile(session: Session, request: AssetRequest): Promise<PluginFile> {
+  const exit = await session.execution.run(Effect.exit(session.page.assetFile(request)))
+  if (Exit.isSuccess(exit)) return exit.value
+  const refusal = session.execution.refusal(Cause.squash(exit.cause))
+  throw session.execution.failure(refusal.code, refusal.retry === "later" ? "later" : "never")
+}
 
 /** One expected acknowledgement, registered before the frame is sent. */
 function acknowledge(session: Session, id: number, offset: number, abort: AbortController): Promise<void> {
@@ -62,18 +70,18 @@ async function sendFrames(input: {
   }
 }
 
-export async function transferAsset(transfer: Transfer, expected?: PluginFile): Promise<void> {
+export async function transferAsset(transfer: Transfer, options: { readonly expected?: PluginFile; readonly normalizeSource?: true } = {}): Promise<void> {
   const { session, entry, request, abort } = transfer
   const delivery = session.assets
   if (delivery === undefined) throw unavailable(session)
   const current = async (): Promise<PluginFile> => {
     if (abort.signal.aborted || !entry.live || session.closed) throw unavailable(session)
-    const file = await session.execution.run(session.page.assetFile(request))
+    const file = options.normalizeSource === true ? await checkedAssetFile(session, request) : await session.execution.run(session.page.assetFile(request))
     if (abort.signal.aborted || !entry.live || session.closed) throw unavailable(session)
     return file
   }
   const file = await current()
-  if (expected !== undefined && !sameAssetFile(file, expected)) throw unavailable(session)
+  if (options.expected !== undefined && !sameAssetFile(file, options.expected)) throw unavailable(session)
   const lease = delivery.acquire(file.size, FRAME_LIMIT)
   if (lease === undefined) throw session.execution.failure("limited", "later")
   const state: FrameState = { retired: false }
