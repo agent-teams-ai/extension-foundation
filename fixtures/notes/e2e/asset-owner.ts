@@ -25,8 +25,10 @@ export function testAssetOwner(options: {
     const weight = 2 * size + 4 * maxFrame + writerFrameBytes;
     if (!Number.isSafeInteger(weight) || weight > maxBytes - used || active >= maxReads) return undefined;
     used += weight; active += 1;
+    const acquiredActive = active, acquiredHeld = used;
     let closed = false;
     let started = false;
+    let observed: { packageDigest: string; fileDigest: string; size: number; bytes: number } | undefined;
     let flight: Promise<void> | undefined;
     let closing: Promise<void> | undefined;
     return {
@@ -34,7 +36,10 @@ export function testAssetOwner(options: {
         if (closed || started || file.size !== size) return Promise.reject(new Error("TEST asset lease unavailable"));
         started = true;
         const request = { ...file };
-        const pending = Promise.resolve().then(() => files.read(request, signal));
+        const pending = Promise.resolve().then(() => files.read(request, signal)).then(value => {
+          observed = { packageDigest: request.packageDigest, fileDigest: request.fileDigest, size, bytes: value.byteLength };
+          return value;
+        });
         flight = pending.then(() => {}, () => {});
         return pending;
       },
@@ -45,6 +50,7 @@ export function testAssetOwner(options: {
           await flight;
           flight = undefined;
           used -= weight; active -= 1;
+          if (observed !== undefined) process.stderr.write(`notes-i8b-read ${JSON.stringify({ ...observed, reserved: weight, acquiredActive, acquiredHeld, active, held: used })}\n`);
         })();
         return closing;
       },

@@ -11,11 +11,12 @@ export const desktopsClosed = (): boolean => live.size === 0;
 /** Uses only an already installed application and the operator's qualified binary.
  * No download, sandbox bypass, alternate Host or permission override is provided.
  */
-export async function openDesktop(application: string, data: string, profile: "local" | "other" = "local"): Promise<{
+export async function openDesktop(application: string, data: string, profile: "local" | "other" = "local", observeI8b = false): Promise<{
   readonly window: Page;
   readonly close: () => Promise<void>;
   readonly newWindow: () => Promise<Page>;
   readonly reconnect: () => Promise<void>;
+  readonly i8bReceipts: () => readonly { readonly kind: string; readonly value: unknown }[];
 }> {
   const executablePath = process.env["EF_ELECTRON_PATH"];
   assert.ok(executablePath !== undefined && isAbsolute(executablePath), "select the qualified Electron executable");
@@ -38,6 +39,27 @@ export async function openDesktop(application: string, data: string, profile: "l
   live.add(app);
   const child = app.process();
   const ended = once(child, "exit");
+  const receipts: { kind: string; value: unknown }[] = [];
+  let receiptError: Error | undefined;
+  let stderrEnded: Promise<unknown> | undefined;
+  if (observeI8b) {
+    assert.ok(child.stderr !== null, "the owned Electron process must expose stderr");
+    let line = "";
+    stderrEnded = once(child.stderr, "end");
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk: string) => {
+      for (const character of chunk) {
+        if (character !== "\n") { if (line.length < 4096) line += character; continue; }
+        const found = /^(notes-i8b-(?:read|frame)) (.*)$/u.exec(line);
+        line = "";
+        if (found === null) continue;
+        try {
+          if (receipts.length >= 128) throw new Error("notes-i8b-receipts-overflow");
+          receipts.push({ kind: found[1]!, value: JSON.parse(found[2]!) as unknown });
+        } catch { receiptError = new Error("notes-i8b-receipt-invalid"); }
+      }
+    });
+  }
   // The real main waits for its sole external Node Host before exiting normally.
   // Failure retains this owner in live, so callers do not erase active data.
   const close = async (): Promise<void> => {
@@ -48,6 +70,8 @@ export async function openDesktop(application: string, data: string, profile: "l
     });
     await closed;
     const [code, signal] = await ended;
+    await stderrEnded;
+    if (receiptError !== undefined) throw receiptError;
     assert.equal(signal, null, "normal window close must drain the external Node Host");
     assert.equal(code, 0, "desktop or Host cleanup failed");
     live.delete(app);
@@ -100,7 +124,7 @@ export async function openDesktop(application: string, data: string, profile: "l
         item.click({}, focused, focused.webContents);
       }, label);
     };
-    return { window, close,
+    return { window, close, i8bReceipts: () => receipts.slice(),
       newWindow: async () => {
         const opened = app.waitForEvent("window", { timeout: 30_000 });
         await menuCommand("New Notes window");

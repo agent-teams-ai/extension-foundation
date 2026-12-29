@@ -167,7 +167,19 @@ createInterface({ input: owned.stdout }).on("line", text => {
   if (claimBroker !== undefined) {
     let message: unknown;
     try { message = JSON.parse(text); } catch { return; }
-    if (claimBroker.message(message)) return;
+    if (claimBroker.message(message)) {
+      // The only configured claimant is the installed TEST fixture. Report sizes,
+      // never the opaque claim or frame contents. This is not IPC retirement.
+      if (claimLimits !== undefined && typeof message === "object" && message !== null &&
+          "kind" in message && message.kind === "claim-frame" && "text" in message && typeof message.text === "string") {
+        let kind: unknown;
+        try { const frame: unknown = JSON.parse(message.text); if (typeof frame === "object" && frame !== null && "kind" in frame) kind = frame.kind; } catch { /* malformed frame */ }
+        if (kind === "asset-frame" || kind === "asset-complete") process.stderr.write(`notes-i8b-frame ${JSON.stringify({
+          fixture: claimLimits.fixture, kind, encodedTextBytes: Buffer.byteLength(message.text), ...claimBroker.usage(), pending: claimBroker.pending(),
+        })}\n`);
+      }
+      return;
+    }
   }
   relayChildFrame(text, (id, frame) => {
     const attachment = attachments.get(id);

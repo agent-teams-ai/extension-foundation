@@ -230,7 +230,7 @@ test("installed Desk view acts, is revoked, and reopens through the ordinary Ele
   try {
     const desk = installed.desktop?.plugins.find(plugin => plugin.id === "hana/desk");
     assert.ok(desk !== undefined);
-    const desktop = await openDesktop(installed.app, data);
+    const desktop = await openDesktop(installed.app, data, "local", true);
     try {
       const page = desktop.window;
       await installDesk(page, desk.archive, desk.digest);
@@ -257,6 +257,28 @@ test("installed Desk view acts, is revoked, and reopens through the ordinary Ele
       await page.getByRole("tab", { name: "Notes", exact: true }).click();
       await contribution.getByRole("button", { name: "Create Desk note", exact: true }).waitFor();
     } finally { await desktop.close(); }
+    const page = desk.manifest.contributes.find(item => item.id === "hana/desk/page");
+    const file = desk.manifest.files.find(item => item.path === page?.views?.at(0)?.web && item.purpose === "view");
+    assert.ok(file !== undefined);
+    const receipts = desktop.i8bReceipts();
+    const reads = receipts.filter(item => item.kind === "notes-i8b-read").map(item => item.value);
+    assert.ok(reads.length > 0, "the installed source must complete an actual Host read");
+    for (const value of reads) {
+      assert.ok(value !== null && typeof value === "object" && "packageDigest" in value && "fileDigest" in value && "size" in value && "bytes" in value && "active" in value && "held" in value && "acquiredActive" in value && "acquiredHeld" in value);
+      assert.equal(value.packageDigest, desk.digest); assert.equal(value.fileDigest, file.digest);
+      assert.equal(value.size, file.size); assert.equal(value.bytes, file.size);
+      assert.ok(typeof value.acquiredActive === "number" && value.acquiredActive > 0 && typeof value.acquiredHeld === "number" && value.acquiredHeld > 0);
+    }
+    assert.ok(reads.some(value => value !== null && typeof value === "object" && "active" in value && "held" in value && value.active === 0 && value.held === 0), "an actual lease settled");
+    const frames = receipts.filter(item => item.kind === "notes-i8b-frame").map(item => item.value);
+    for (const value of frames) {
+      assert.ok(value !== null && typeof value === "object" && "fixture" in value);
+      assert.deepEqual(value.fixture, { plugin: desk.id, contribution: "hana/desk/page", digest: desk.digest, view: 0 });
+    }
+    assert.ok(frames.some(value => value !== null && typeof value === "object" && "kind" in value && value.kind === "asset-frame" && "encodedTextBytes" in value && typeof value.encodedTextBytes === "number" && value.encodedTextBytes > 0 && "held" in value && typeof value.held === "number" && value.held > 0));
+    assert.ok(frames.some(value => value !== null && typeof value === "object" && "kind" in value && value.kind === "asset-complete" && "retained" in value && typeof value.retained === "number" && value.retained > 0));
+    process.stdout.write(`Notes I8b custody receipts: ${JSON.stringify(receipts)}\n` +
+      "Excluded: SQLite and Chromium native allocations, IPC/OS buffers, GC and realm retirement. Reservations are not measured memory.\n");
     complete = true;
   } finally {
     if (complete && desktopsClosed()) { await installed.dispose(); await rm(data, { recursive: true }); }
