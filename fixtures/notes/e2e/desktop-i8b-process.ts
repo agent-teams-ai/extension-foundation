@@ -95,6 +95,7 @@ async function main(): Promise<void> {
       }
     }
     if (carry + decoder.decode() !== "") throw new Error("i8b-test-control-truncated");
+    throw new Error("i8b-test-control-closed-without-close");
   } finally {
     if (owner !== undefined && !complete) await owner.close();
   }

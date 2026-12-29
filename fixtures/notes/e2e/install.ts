@@ -104,7 +104,8 @@ export async function installNotes(options: { readonly desktop?: boolean; readon
       const target = join(app, "e2e");
       await mkdir(target);
       for (const file of ["asset-owner.ts", "build-plugins.ts", "built-ins.ts", "desktop-i8b-notes.ts",
-        "desktop-i8b-process.ts", "desktop-i8b-server.ts", "desktop-i8b-transport.ts", "desktop-w1-fixture.ts", "install.ts"]) {
+        "desktop-i8b-process.ts", "desktop-i8b-server.ts", "desktop-i8b-transport.ts", "desktop-w1-browser-page.ts",
+        "desktop-w1-fixture.ts", "install.ts"]) {
         await cp(join(source, file), join(target, file));
       }
     }
