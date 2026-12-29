@@ -1272,6 +1272,7 @@ boundaries:
     dependencyMode: runtime
     roots:
       - packages/host/src/index.ts
+      - packages/host/src/public-host.ts
       - packages/host/src/testing.ts
       - packages/host/src/open-host.ts
       - packages/host/src/open-host-runtime.ts
@@ -1296,6 +1297,7 @@ boundaries:
         - package.extension.host.feature.relation-graph
         - package.extension.host.feature.packages
         - package.extension.host.feature.commands
+        - package.extension.host.feature.connections
         - package.extension.host.composition
         - package.extension.core
         - package.extension.host.feature.history

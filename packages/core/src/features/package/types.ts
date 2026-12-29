@@ -27,3 +27,11 @@ export interface PackageRefusal {
 
 /** Trusted adapter returning lowercase SHA-256 hex for bytes or UTF-8 text. */
 export type Sha256 = (data: Uint8Array | string) => string
+
+/** Verified archive-file identity; knowing the tuple grants no access. */
+export interface PluginFile {
+  readonly packageDigest: string
+  readonly path: string
+  readonly fileDigest: string
+  readonly size: number
+}

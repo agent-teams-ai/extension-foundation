@@ -1,6 +1,6 @@
 import type { Effect, Scope } from "effect"
 import type { Execution, Page, Refusal } from "../ports/page.ts"
-import type { AssetDelivery } from "../../contracts/connections.ts"
+import type { AssetDelivery } from "../../domain/asset.ts"
 
 export interface Active {
   readonly id: number

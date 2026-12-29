@@ -1,7 +1,7 @@
 import type { Json } from "@extension-foundation/core"
 import type { Effect, Scope } from "effect"
 import type { Ask, AssetRequest, Watched } from "../../domain/messages.ts"
-import type { PluginFile } from "../../contracts/connections.ts"
+import type { PluginFile } from "@extension-foundation/core"
 
 export interface Refusal {
   readonly code: string

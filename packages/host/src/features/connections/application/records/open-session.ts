@@ -1,7 +1,7 @@
 import { Effect, Exit, Option, Scope } from "effect"
 import type { Execution, Page } from "../ports/page.ts"
 import type { Active, Session } from "./connection.ts"
-import type { AssetDelivery } from "../../contracts/connections.ts"
+import type { AssetDelivery } from "../../domain/asset.ts"
 import { encodedSize, FRAME_LIMIT, parseMessage } from "../../domain/messages.ts"
 import { receiveMessage } from "../use-cases/receive-message.ts"
 

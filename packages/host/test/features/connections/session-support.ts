@@ -4,7 +4,7 @@ import { openSession } from "../../../src/features/connections/application/recor
 import type { ServerMessage } from "../../../src/features/connections/contracts/messages.ts"
 import { refusalOf } from "../../../src/features/connections/composition/refusal.ts"
 import { HostError } from "../../../src/features/commands/contracts/host-error.ts"
-import type { AssetDelivery } from "../../../src/features/commands/contracts/connection.ts"
+import type { AssetDelivery } from "../../../src/features/connections/contracts/connections.ts"
 
 export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: AssetDelivery) => Effect.gen(function* () {
   const context = yield* Effect.context<never>()
