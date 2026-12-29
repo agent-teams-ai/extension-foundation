@@ -1,5 +1,13 @@
 import type { PluginFile } from "@extension-foundation/core"
 
+/** Trusted TEST cohort selected from the application's verified archive, never renderer input. */
+export interface ClaimScope {
+  readonly packageDigest: string
+  readonly contribution: string
+  readonly view: number
+  readonly part: "web" | "style"
+}
+
 /** Trusted owner admits all read and encoding custody before any asset allocation. */
 export interface AssetLease {
   /** Authenticates the complete tuple and returns detached bytes; cancellation cannot release unsettled I/O. */

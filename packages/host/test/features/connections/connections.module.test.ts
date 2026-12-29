@@ -24,18 +24,22 @@ test("claim facet requires explicit owner opt-in and closes with its connection"
     const by = { kind: "person" as const, id: "alice" }
     const writer = yield* channel()
     const captured: { facet?: ClaimFacet } = {}
-    const denied = yield* Effect.exit(feature.open("work", by, writer.send, { claims: value => { captured.facet = value } }))
+    const claimScope = { packageDigest: `sha256:${"1".repeat(64)}`, contribution: "a/plugin/page", view: 0, part: "web" as const }
+    const denied = yield* Effect.exit(feature.open("work", by, writer.send, { claimScope, claims: value => { captured.facet = value } }))
     assert.equal(denied._tag, "Failure")
     assert.equal(captured.facet, undefined)
     const assets = { acquire: () => undefined, sendFrame: async () => {}, onRetired: () => () => {} }
-    const connection = yield* feature.open("work", by, writer.send, { assets, claims: value => { captured.facet = value } })
+    const unscoped = yield* Effect.exit(feature.open("work", by, writer.send, { assets, claims: value => { captured.facet = value } }))
+    assert.equal(unscoped._tag, "Failure")
+    assert.equal(captured.facet, undefined)
+    const connection = yield* feature.open("work", by, writer.send, { assets, claimScope, claims: value => { captured.facet = value } })
     assert.ok(captured.facet)
     assert.deepEqual(Object.keys(connection).sort(), ["close", "receive"])
     yield* Effect.promise(connection.close)
     const closedFacet = captured.facet
     yield* Effect.promise(() => assert.rejects(closedFacet.issue({ from: { reference: "missing" }, view: 0, part: "web" })))
     const failed: { facet?: ClaimFacet } = {}
-    const refused = yield* Effect.exit(feature.open("work", by, writer.send, { assets, claims: value => {
+    const refused = yield* Effect.exit(feature.open("work", by, writer.send, { assets, claimScope, claims: value => {
       failed.facet = value
       throw new Error("test callback failed")
     } }))
@@ -43,6 +47,47 @@ test("claim facet requires explicit owner opt-in and closes with its connection"
     assert.ok(failed.facet)
     const failedFacet = failed.facet
     yield* Effect.promise(() => assert.rejects(failedFacet.issue({ from: { reference: "missing" }, view: 0, part: "web" })))
+  }), prepared.prepared.layer(Roots)))
+})
+
+test("trusted claim scope follows the resolved source and is detached before use", async () => {
+  const fake = neighbours()
+  let checks = 0, digest = `sha256:${"1".repeat(64)}`
+  const area = { ...fake.area, assetFile: () => Effect.sync(() => { checks++; return {
+    packageDigest: digest, path: "view.js", fileDigest: `sha256:${"2".repeat(64)}`, size: 1,
+  } }) }
+  const dependencies = { ...fake.dependencies, commands: { ...fake.dependencies.commands, area: () => Effect.succeed(area) } }
+  const prepared = await prepareFeature(Effect.succeed(dependencies))
+  assert.equal(prepared.status, "prepared")
+  if (prepared.status !== "prepared") return
+  await Effect.runPromise(Effect.provide(Effect.gen(function* () {
+    const { feature } = yield* Roots
+    const writer = yield* channel()
+    const captured: { facet?: ClaimFacet } = {}
+    const assets = { acquire: () => undefined, sendFrame: async () => {}, onRetired: () => () => {} }
+    const scope: { packageDigest: string; contribution: string; view: number; part: "web" | "style" } = {
+      packageDigest: digest, contribution: "a/plugin/page", view: 0, part: "web",
+    }
+    const connection = yield* feature.open("work", { kind: "person", id: "alice" }, writer.send,
+      { assets, claimScope: scope, claims: facet => { captured.facet = facet } })
+    scope.contribution = "other/plugin/page"
+    receive(connection, { kind: "hello", format: 1 }); yield* writer.next
+    receive(connection, { kind: "watch", id: 1, topic: { part: "place", place: "page" } })
+    const shown = yield* writer.next
+    assert.equal(shown.kind, "value")
+    if (shown.kind !== "value") throw new Error("missing projection")
+    const match = /"reference":"([^"]+)"/u.exec(JSON.stringify(shown.value))
+    assert.ok(match?.[1]); assert.ok(captured.facet)
+    const facet = captured.facet, from = { reference: match[1] }
+    yield* Effect.promise(() => assert.rejects(facet.issue({ from, view: 1, part: "web" })))
+    yield* Effect.promise(() => assert.rejects(facet.issue({ from, view: 0, part: "style" })))
+    assert.equal(checks, 0)
+    const claim = yield* Effect.promise(() => facet.issue({ from, view: 0, part: "web" }))
+    assert.equal(checks, 1)
+    digest = `sha256:${"3".repeat(64)}`
+    yield* Effect.promise(() => assert.rejects(facet.consume(claim, assets)))
+    assert.equal(checks, 2)
+    yield* Effect.promise(connection.close)
   }), prepared.prepared.layer(Roots)))
 })
 

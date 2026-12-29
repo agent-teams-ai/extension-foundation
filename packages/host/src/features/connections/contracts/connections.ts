@@ -4,13 +4,14 @@ import type { Connection, ConnectionDisplayPolicy as VisibilityPolicy } from "..
 export type { Connection } from "../../commands/contracts/connection.ts"
 import type { CommandFailure } from "../../commands/contracts/commands.ts"
 import type { HostError } from "../../commands/contracts/host-error.ts"
-import type { ClaimFacet } from "./claim.ts"
+import type { ClaimFacet, ClaimScope } from "./claim.ts"
 
 /** Server-only attachment policy; delivery remains owned by this connection. */
 export interface ConnectionDisplayPolicy<Assets> extends VisibilityPolicy {
   readonly assets?: Assets
   /** Trusted application-only opt-in, only when an asset owner is configured. */
   readonly claims?: (facet: ClaimFacet) => void
+  readonly claimScope?: ClaimScope
 }
 
 export interface Connections<Assets> {

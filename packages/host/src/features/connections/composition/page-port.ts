@@ -52,6 +52,15 @@ export function pagePort(context: PageContext, signals: PageSignals): Page {
     ask: (request) => answerPage(context, request),
     assetFile: (request) => Effect.flatMap(context.sources.resolve(request.from.reference),
       (item) => context.area.assetFile(item.source, request.view, request.part)),
+    claimFile: (request, scope) => Effect.gen(function* () {
+      const unavailable = () => new HostError("unavailable", undefined, "unavailable", "later")
+      if (request.view !== scope.view || request.part !== scope.part) return yield* Effect.fail(unavailable())
+      const item = yield* context.sources.resolve(request.from.reference)
+      if (item.source.contribution !== scope.contribution) return yield* Effect.fail(unavailable())
+      const file = yield* context.area.assetFile(item.source, request.view, request.part)
+      if (file.packageDigest !== scope.packageDigest || !context.sources.current(request.from.reference)) return yield* Effect.fail(unavailable())
+      return file
+    }),
     sourceCurrent: context.sources.current,
     onSourceRevoked: context.sources.onRevoked,
     clear: () => { context.closeReviews(); context.sources.clear() },

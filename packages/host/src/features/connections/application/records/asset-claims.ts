@@ -1,6 +1,7 @@
 import type { PluginFile } from "@extension-foundation/core"
 import type { AssetDelivery } from "../../domain/asset.ts"
 import type { AssetRequest } from "../../domain/messages.ts"
+import type { ClaimScope } from "../../domain/asset.ts"
 import { checkedAssetFile, sameAssetFile, transferAsset, type Transfer } from "../use-cases/serve-asset.ts"
 import type { Session } from "./connection.ts"
 
@@ -10,7 +11,8 @@ interface Claim { readonly request: AssetRequest; readonly file: PluginFile }
 interface Flight { readonly entry: { live: boolean }; readonly transfer: Transfer; readonly done: Promise<void>; readonly session: Session }
 
 /** Connection-owned, private substreams; their ACK namespace is separate from renderer IDs. */
-export function assetClaims(session: Session) {
+export function assetClaims(session: Session, scope: ClaimScope) {
+  const scoped: Session = { ...session, page: { ...session.page, assetFile: (request) => session.page.claimFile(request, scope) } }
   const claims = new Map<string, Claim>()
   const active = new Map<string, Flight>()
   const pending = new Set<Promise<unknown>>()
@@ -30,7 +32,7 @@ export function assetClaims(session: Session) {
         !Number.isSafeInteger(input.view) || input.view < 0 || (input.part !== "web" && input.part !== "style")) return Promise.reject(fail())
     const request: AssetRequest = { kind: "asset", id: 1, from: { reference: input.from.reference }, view: input.view, part: input.part }
     return track((async () => {
-      const file = await checkedAssetFile(session, request)
+      const file = await checkedAssetFile(scoped, request)
       if (closed || session.closed || !session.page.sourceCurrent(request.from.reference)) throw fail()
       const claim = session.execution.newClaim()
       if (claims.has(claim) || active.has(claim)) throw fail()
@@ -59,10 +61,10 @@ export function assetClaims(session: Session) {
     }, onRetired: writer.onRetired.bind(writer) } }
     catch { return Promise.reject(fail()) }
     const entry = { id: 1, live: true }
-    const child: Session = { ...session, assets: delivery, active: new Map(), assetAcks: new Map() }
+    const child: Session = { ...scoped, assets: delivery, active: new Map(), assetAcks: new Map() }
     const transfer: Transfer = { session: child, entry, request: claim.request, abort: new AbortController(), cleanupFailed: false }
     const done = (async () => {
-      const file = await checkedAssetFile(session, claim.request)
+      const file = await checkedAssetFile(scoped, claim.request)
       if (closed || session.closed || !entry.live || !sameAssetFile(file, claim.file)) throw fail()
       try { await transferAsset(transfer, { expected: claim.file, normalizeSource: true }) }
       catch (error) {

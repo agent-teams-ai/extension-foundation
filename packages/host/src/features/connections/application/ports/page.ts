@@ -2,6 +2,7 @@ import type { Json } from "@extension-foundation/core"
 import type { Effect, Scope } from "effect"
 import type { Ask, AssetRequest, Watched } from "../../domain/messages.ts"
 import type { PluginFile } from "@extension-foundation/core"
+import type { ClaimScope } from "../../domain/asset.ts"
 
 export interface Refusal {
   readonly code: string
@@ -19,6 +20,7 @@ export interface Page {
   readonly observe: (topic: Watched, observer: TopicObserver) => Effect.Effect<void, unknown, Scope.Scope>
   readonly ask: (request: Ask) => Effect.Effect<Json, unknown, Scope.Scope>
   readonly assetFile: (request: AssetRequest) => Effect.Effect<PluginFile, unknown>
+  readonly claimFile: (request: AssetRequest, scope: ClaimScope) => Effect.Effect<PluginFile, unknown>
   readonly sourceCurrent: (reference: string) => boolean
   readonly onSourceRevoked: (listener: (reference: string) => void) => () => void
   readonly clear: () => void

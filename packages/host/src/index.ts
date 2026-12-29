@@ -48,5 +48,5 @@ export type { CleanupReport } from "./features/running/contracts/report.ts"
 
 export type { Area, Host, ConnectionDisplayPolicy } from "./public-host.ts"
 export type { AssetDelivery, AssetLease } from "./features/connections/index.ts"
-export type { ClaimFacet } from "./features/connections/contracts/claim.ts"
+export type { ClaimFacet, ClaimScope } from "./features/connections/contracts/claim.ts"
 export type { OrdinaryDraftField } from "./features/commands/contracts/view-data.ts"
