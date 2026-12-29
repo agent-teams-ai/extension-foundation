@@ -200,7 +200,7 @@ test("a writable error rejects the asset and retires its attachment", async () =
   await bridge.close(); output.close(); stream.destroy();
 });
 
-test("a closed writable rejects a held frame exactly once without claiming retirement", async () => {
+test("a closed writable refuses new frames but waits for the held write callback", async () => {
   const entered = Promise.withResolvers<void>();
   const stopped = Promise.withResolvers<Error>();
   let complete: ((error?: Error | null) => void) | undefined;
@@ -211,10 +211,12 @@ test("a closed writable rejects a held frame exactly once without claiming retir
   void frame.then(() => { settlements++; }, () => { settlements++; });
   await entered.promise;
   stream.destroy();
-  await assert.rejects(frame, /connection-output-closed/u);
   assert.match((await stopped.promise).message, /connection-output-closed/u);
+  assert.equal(settlements, 0);
   await assert.rejects(output.settled({ kind: "message", connection: 1, text: "later" }), /connection-output-closed/u);
+  assert.equal(settlements, 0);
   complete?.();
+  await assert.rejects(frame, /connection-output-closed/u);
   output.close();
   assert.equal(settlements, 1);
 });

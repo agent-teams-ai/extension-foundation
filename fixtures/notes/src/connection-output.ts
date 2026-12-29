@@ -1,4 +1,4 @@
-/** One stdout owner. Settlement proves only a local write or terminal writable outcome. */
+/** One stdout owner. Settlement waits for the local write callback, never downstream retirement. */
 export function connectionOutput(output: NodeJS.WritableStream, failed: (error: Error) => void) {
   let failure: Error | undefined;
   let awaitingError = false;
@@ -14,7 +14,6 @@ export function connectionOutput(output: NodeJS.WritableStream, failed: (error: 
     awaitingError = false;
     if (failure === undefined) {
       failure = error;
-      for (const settle of [...pending]) settle(error);
       failed(error);
     }
     detach();
