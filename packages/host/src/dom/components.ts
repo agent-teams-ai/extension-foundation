@@ -10,6 +10,7 @@ interface Options {
   readonly sheet: string; readonly viewCss: string; readonly styles: StyleOwner; readonly key: string
   readonly declared: readonly string[]; readonly special: readonly string[]
   readonly create?: CreateComponent; readonly look?: { readonly create: CreateComponent; readonly css: string }
+  readonly createField?: (onFailure: (error: unknown) => void) => DrawnComponent | undefined
   readonly live: () => boolean; readonly client: PluginClient; readonly issued: WeakSet<Prepared>
   readonly failed: (error: unknown) => void; readonly componentFailed: (error: unknown) => void; readonly report: (error: unknown) => void
   readonly releaseStyle: (stop: () => void) => void
@@ -17,9 +18,9 @@ interface Options {
 const contentNode = (content: DrawnComponent["content"]): HTMLElement | ShadowRoot =>
   content.nodeType === 9 ? (content as Document).body : content as HTMLElement | ShadowRoot
 
-function normalized(options: Options, kind: string, value: object, look: boolean): object {
+function normalized(options: Options, kind: string, value: object, presentation: boolean): object {
   const properties = { ...value } as Record<string, unknown>
-  if (!look) delete properties["editTransition"]
+  if (!presentation) delete properties["editTransition"]
   if (kind !== "action" || !("run" in properties)) return properties
   const prepared = properties["run"]
   if (typeof prepared !== "object" || prepared === null || !options.issued.has(prepared as Prepared)) throw new CallError("unavailable", "never")
@@ -48,6 +49,7 @@ export function componentHost(options: Options): { readonly host: ViewHost; read
     if (kind.includes("/") && (!options.declared.includes(kind) || !options.special.includes(kind))) throw new CallError("unavailable", "never")
     let drawn: DrawnComponent | undefined
     let look = false
+    let trustedField = false
     let generation = 0
     let lastProps: object | undefined
     const slot = options.way === "own" ? options.document.createElement("slot") : undefined
@@ -100,6 +102,7 @@ export function componentHost(options: Options): { readonly host: ViewHost; read
       if (!shown) return
       shown = false; active.delete(close); generation += 1
       const previous = drawn; drawn = undefined
+      trustedField = false
       try { previous?.close() } finally { detach?.(); detach = undefined }
     }
     const failure = (error: unknown): void => {
@@ -123,14 +126,18 @@ export function componentHost(options: Options): { readonly host: ViewHost; read
         if (drawn === undefined) {
           if (!look) {
             const current = ++generation
-            drawn = options.create?.(kind, (error) => { if (current === generation) failure(error) })
+            const onFailure = (error: unknown): void => { if (current === generation) failure(error) }
+            if (kind === "field" && options.createField !== undefined) {
+              drawn = options.createField(onFailure)
+              trustedField = drawn !== undefined
+            } else drawn = options.create?.(kind, onFailure)
             if (drawn === undefined) look = true
           }
           if (look) drawn = options.look?.create(kind)
           if (drawn === undefined) throw new CallError("unavailable", "never")
         }
         if (!shown) { detach = attach(drawn, look); shown = true; active.add(close) }
-        drawn.show(normalized(options, kind, props, look))
+        drawn.show(normalized(options, kind, props, look || trustedField))
       } catch (error) {
         if (shown) failure(error)
         else { generation += 1; drawn = undefined; options.report(error); options.componentFailed(error) }

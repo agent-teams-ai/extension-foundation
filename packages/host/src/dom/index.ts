@@ -1,5 +1,5 @@
 import type { Json } from "@extension-foundation/core"
-import type { ThemeSource, ViewHost } from "@extension-foundation/core/ui"
+import type { DrawnComponent, ThemeSource, ViewHost } from "@extension-foundation/core/ui"
 import type { ViewContext } from "@extension-foundation/core/run"
 import type { PluginClient, ViewItem } from "../client/contracts.ts"
 import type { ClientTimer } from "../client/options.ts"
@@ -31,6 +31,8 @@ export interface PageSetup {
   readonly theme: ThemeSource
   readonly styles: StyleOwner
   readonly create?: CreateComponent
+  /** Trusted native-field adapter; ordinary application components do not receive presentation metadata. */
+  readonly createField?: (onFailure: (error: unknown) => void) => DrawnComponent | undefined
   readonly special?: readonly string[]
   readonly allowStyles?: (item: ViewItem) => readonly ("shared" | "own")[]
   readonly sheet?: string
