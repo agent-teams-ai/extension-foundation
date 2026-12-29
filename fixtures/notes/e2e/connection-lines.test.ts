@@ -237,6 +237,36 @@ test("global close does not invent an ACK or release unsettled claim work", asyn
   assert.equal((await bridge.close()).settled, true);
 });
 
+test("a pending connection close retries the same owner after claim settlement", async () => {
+  const entered = Promise.withResolvers<void>();
+  const pending = Promise.withResolvers<void>();
+  let settled = false, closes = 0;
+  const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: () => {},
+    assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {} },
+    claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
+    area: { connect: async (_by, _send, policy) => {
+      policy?.claims?.({ issue: async () => "claim", consume: async () => { entered.resolve(); await pending.promise; },
+        ack: () => {}, stop: () => {} });
+      return { receive: () => {}, close: async () => {
+        closes += 1;
+        if (!settled) throw new HostError("connection-cleanup-pending");
+      } };
+    } },
+  });
+  await bridge.receive('{"kind":"connect","connection":1}');
+  await bridge.receive('{"kind":"claim-consume","connection":1,"claim":"claim"}');
+  await entered.promise;
+  await bridge.receive('{"kind":"disconnect","connection":1}');
+  await new Promise<void>(resolve => { setImmediate(resolve); });
+  assert.equal((await bridge.close()).settled, false);
+  settled = true; pending.resolve();
+  await new Promise<void>(resolve => { setImmediate(resolve); });
+  await bridge.close();
+  await new Promise<void>(resolve => { setImmediate(resolve); });
+  assert.equal((await bridge.close()).settled, true);
+  assert.ok(closes >= 2);
+});
+
 test("unused claim stop reports revocation through the settled child writer", async () => {
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();

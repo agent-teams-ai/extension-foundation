@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { webcrypto } from "node:crypto";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -50,15 +51,37 @@ let reconnecting = false;
 let quitting = false;
 let unavailable = false;
 let sequence = 0;
+let ending: Promise<void> | undefined;
+const failTransport = (): void => {
+  if (unavailable) return;
+  unavailable = true;
+  queueMicrotask(disconnectAll);
+};
+// This writer remains available to settle already admitted claim control while
+// ordinary renderer admission is fenced during reconnect or shutdown.
+const sendControl = (value: object): boolean => {
+  if (childEnded || child.stdin.writableEnded || child.stdin.writableLength > 2097152) return false;
+  try { child.stdin.write(JSON.stringify(value) + "\n"); return true; }
+  catch { failTransport(); return false; }
+};
 const send = (value: object): boolean => {
   if (childEnded || unavailable || child.stdin.writableEnded) return false;
   if (child.stdin.writableLength > 2097152) {
-    unavailable = true; disconnectAll(); child.stdin.end(); return false;
+    failTransport(); endWhenDrained(); return false;
   }
   try { child.stdin.write(JSON.stringify(value) + "\n"); return true; }
-  catch { unavailable = true; disconnectAll(); child.stdin.end(); return false; }
+  catch { failTransport(); endWhenDrained(); return false; }
 };
-const claimBroker = claimLimits === undefined ? undefined : createClaimBroker(claimLimits, send);
+const claimBroker = claimLimits === undefined ? undefined : createClaimBroker(claimLimits, sendControl, webcrypto.subtle);
+const endWhenDrained = (): void => {
+  if (ending !== undefined) return;
+  const owned = child;
+  ending = (async () => {
+    await (claimBroker?.drain() ?? Promise.resolve());
+    if (owned === child && !childEnded && !owned.stdin.writableEnded) owned.stdin.end();
+  })();
+  void ending.catch(() => { unavailable = true; });
+};
 const disconnectAll = (): void => {
   for (const attachment of attachments.values()) {
     for (const module of attachment.modules.values()) module.close();
@@ -83,7 +106,7 @@ ipcMain.on("notes:transport", (event, value: unknown) => {
   if (window === undefined || frame === null || frame.detached || frame !== window.webContents.mainFrame || !sameNotesDocument(frame.url) || !sameNotesDocument(event.sender.getURL())) return;
   if (!Value.Check(request, value)) return;
   if (reconnecting || childEnded || quitting || unavailable) {
-    if (unavailable) window.webContents.send("notes:frame", { kind: "message", session: value.session,
+    if (unavailable || (reconnecting && (claimBroker?.pending() ?? 0) > 0)) window.webContents.send("notes:frame", { kind: "message", session: value.session,
       text: JSON.stringify({ kind: "application", value: { kind: "unavailable", code: "cleanup-not-settled" } }) });
     window.webContents.send("notes:frame", { kind: "closed", session: value.session });
     return;
@@ -159,21 +182,26 @@ owned.on("exit", code => {
   if (owned !== child) return;
   childEnded = true;
   disconnectAll();
-  if (quitting || windows.size === 0) { app.exit(code ?? 1); return; }
+  if (quitting || windows.size === 0) { app.exit((claimBroker?.pending() ?? 0) > 0 ? 1 : code ?? 1); return; }
   if (reconnecting && code === 0) {
+    if ((claimBroker?.pending() ?? 0) > 0) { reconnecting = false; unavailable = true; return; }
+    claimBroker?.resume(); ending = undefined;
     reconnecting = false; unavailable = false; childEnded = false;
     child = createChild(); observeChild(child);
   } else { reconnecting = false; unavailable = true; }
 });
 }
 observeChild(child);
-app.on("window-all-closed", () => { quitting = true; if (childEnded) app.quit(); else child.stdin.end(); });
+app.on("window-all-closed", () => { quitting = true; if (childEnded) app.quit(); else endWhenDrained(); });
 app.on("before-quit", event => {
   quitting = true;
-  if (childEnded) return;
+  if (childEnded) {
+    if ((claimBroker?.pending() ?? 0) > 0) { event.preventDefault(); app.exit(1); }
+    return;
+  }
   event.preventDefault();
   for (const window of windows) window.close();
-  child.stdin.end();
+  endWhenDrained();
 });
 
 async function createWindow(): Promise<void> {
@@ -216,8 +244,8 @@ void app.whenReady().then(async () => {
     { label: "New Notes window", accelerator: "CmdOrCtrl+Shift+N", click: () => { void createWindow().catch(() => app.quit()); } },
     { label: "Reconnect Notes service", accelerator: "CmdOrCtrl+Shift+R", click: () => {
       if (reconnecting || quitting || unavailable) return;
-      reconnecting = true; disconnectAll(); child.stdin.end();
+      reconnecting = true; disconnectAll(); endWhenDrained();
     } }, { role: "quit" },
   ] }]));
   await createWindow();
-}).catch(() => { quitting = true; for (const window of windows) window.close(); child.stdin.end(); });
+}).catch(() => { quitting = true; for (const window of windows) window.close(); endWhenDrained(); });

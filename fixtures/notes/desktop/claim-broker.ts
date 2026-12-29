@@ -1,5 +1,5 @@
-import { randomUUID, webcrypto } from "node:crypto";
-import { createClaimFrameReceiver } from "@extension-foundation/host/client";
+import { randomUUID } from "node:crypto";
+import { createClaimFrameReceiver, type ClientDigest } from "@extension-foundation/host/client";
 
 /** TEST capacity must account separately for parser, Response and page/realm copies. */
 export interface ClaimLimits {
@@ -35,16 +35,22 @@ const refusal = (value: Record<string, unknown>): ClaimError => {
 };
 
 /** One application owner. No renderer can mint a Host claim or select another attachment. */
-export function createClaimBroker(limits: ClaimLimits, send: (value: object) => boolean) {
+export function createClaimBroker(limits: ClaimLimits, send: (value: object) => boolean, crypto: ClientDigest) {
   for (const value of [limits.maxTransfers, limits.budgetBytes, limits.chargeBytes, limits.parserBytes]) {
     if (!Number.isSafeInteger(value) || value <= 0) throw new RangeError("notes-claim-budget-required");
   }
   const tickets = new Set<Ticket>();
   const sequences = new Map<number, number>();
   let held = 0;
+  let admitting = true;
+  let drainFlight: Promise<void> | undefined;
+  let notifyDrain: (() => void) | undefined;
+  const pending = (): number => [...tickets].filter(ticket => !ticket.retained).length;
+  const settled = (): void => { if (pending() === 0) notifyDrain?.(); };
   const release = (ticket: Ticket): void => {
     if (ticket.retained || !tickets.delete(ticket)) return;
     held -= limits.chargeBytes;
+    settled();
   };
   const stop = (ticket: Ticket): void => {
     if (ticket.closed) return;
@@ -56,6 +62,7 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
     // An unused claim waits for child revocation acknowledgement; dispatched work waits for its terminal.
   };
   const open = (connection: number, from: Source, view: number) => {
+    if (!admitting) throw unavailable();
     if (tickets.size >= limits.maxTransfers || limits.chargeBytes > limits.budgetBytes - held) throw limited();
     const request = (sequences.get(connection) ?? 0) + 1;
     if (!Number.isSafeInteger(request)) throw unavailable();
@@ -74,7 +81,7 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
   const read = (connection: number, url: string): Promise<Response> | undefined => {
     const ticket = [...tickets].find(item => item.connection === connection && item.path === url);
     if (ticket === undefined || ticket.closed || ticket.consuming || ticket.claim === undefined) return undefined;
-    try { ticket.receiver = createClaimFrameReceiver({ parserBytes: limits.parserBytes, crypto: webcrypto.subtle }); }
+    try { ticket.receiver = createClaimFrameReceiver({ parserBytes: limits.parserBytes, crypto }); }
     catch (error) { stop(ticket); return Promise.reject(error); }
     ticket.consuming = true;
     const response = new Promise<Response>((resolve, reject) => { ticket.resolveResponse = resolve; ticket.rejectResponse = reject; });
@@ -121,7 +128,7 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
         if (ticket.closed) { release(ticket); return true; }
         // Response and Chromium can retain copies; retain this charge as explicit debt.
         const response = new Response(Uint8Array.from(bytes).buffer, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
-        ticket.retained = true; ticket.resolveResponse?.(response);
+        ticket.retained = true; ticket.resolveResponse?.(response); settled();
       } catch { stop(ticket); }
       return true;
     }
@@ -134,5 +141,17 @@ export function createClaimBroker(limits: ClaimLimits, send: (value: object) => 
     sequences.delete(connection);
     for (const ticket of tickets) if (ticket.connection === connection) stop(ticket);
   };
-  return { open, read, message, disconnect, usage: () => ({ held, retained: [...tickets].filter(ticket => ticket.retained).length }) };
+  const drain = (): Promise<void> => {
+    admitting = false;
+    for (const ticket of tickets) if (!ticket.retained) stop(ticket);
+    if (pending() === 0) return Promise.resolve();
+    drainFlight ??= new Promise<void>(resolve => { notifyDrain = resolve; });
+    return drainFlight;
+  };
+  const resume = (): void => {
+    if (pending() !== 0) throw new Error("notes-claim-cleanup-pending");
+    drainFlight = undefined; notifyDrain = undefined; admitting = true;
+  };
+  return { open, read, message, disconnect, drain, resume, pending,
+    usage: () => ({ held, retained: [...tickets].filter(ticket => ticket.retained).length }) };
 }

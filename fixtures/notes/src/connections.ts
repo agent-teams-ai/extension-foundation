@@ -76,8 +76,9 @@ export function connectionLines(options: {
     try { entry.closing = entry.connection.close(); }
     catch { entry.closing = Promise.reject(new Error("connection-cleanup-failed")); }
     const observer = entry.closing;
-    void observer.then(() => { entry.closed = true; release(key, entry); }, () => {
-      entry.failed = true;
+    void observer.then(() => { entry.closed = true; release(key, entry); }, error => {
+      // A bounded observer may be retried against the same owner after real work settles.
+      if (!(error instanceof HostError && error.code === "connection-cleanup-pending")) entry.failed = true;
       if (entry.closing === observer) delete entry.closing;
     });
   };
@@ -131,14 +132,18 @@ export function connectionLines(options: {
         }
         entry.issues.add(value.request);
         const work = Promise.resolve().then(() => facet.issue({ from: value.from, view: value.view, part: value.part })).then(async claim => {
-          if (!entry.active || stopped) { facet.stop(claim); return; }
+          if (!entry.active || stopped) {
+            facet.stop(claim);
+            if (!stopped) await write({ kind: "claim-refused", connection: key, request: value.request, code: "unavailable", retry: "never" });
+            return;
+          }
           try { await write({ kind: "claim-issued", connection: key, request: value.request, claim }); }
           catch (error) { facet.stop(claim); throw error; }
           if (!entry.active || stopped) facet.stop(claim);
         }, async error => {
           const refusal = claimRefusal(error);
           if (refusal === undefined) throw error;
-          if (entry.active && !stopped) await write({ kind: "claim-refused", connection: key, request: value.request, ...refusal });
+          if (!stopped) await write({ kind: "claim-refused", connection: key, request: value.request, ...refusal });
         })
           .finally(() => { entry.issues.delete(value.request); });
         track(key, entry, work);
