@@ -353,7 +353,7 @@ test("an absent or unsupported native binding falls back through W1", async () =
         reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
         load: async () => (element: HTMLElement, _ctx: ViewContext, host: ViewHost) => {
           const drawn = host.create("field")
-          element.append(drawn.element); drawn.show({ type: "text", label: "Editor", value: "", onChange: () => {} })
+          element.append(drawn.element); drawn.show({ type: "text", label: "Editor", value: "fallback value", onChange: () => {} })
           return () => drawn.close()
         },
       },
@@ -362,8 +362,19 @@ test("an absent or unsupported native binding falls back through W1", async () =
       views: [{ web: "view.js", styles: "own" as const, html: false }] }
     f.place("app/main/tabs").write([installed])
     const p = await page({ client, components: {}, nativeField: Native, page: owner, failure: Failure }, createElement(Place, { point, input: {} }))
-    try { await reported.promise; assert.equal(f.attachments[0]?.closed, 0) }
-    finally { await p.close() }
+    let fallback: HTMLInputElement | null = null
+    try {
+      await reported.promise
+      assert.equal(f.attachments[0]?.closed, 0)
+      fallback = p.container.querySelector(".plugin-look-field input")
+      assert.ok(fallback, "W2 look must actually draw the fallback input")
+      assert.equal(fallback.type, "text")
+      assert.equal(fallback.value, "fallback value")
+      assert.match(fallback.closest("label")?.textContent ?? "", /Editor/u)
+      fallback.value = "transient draft"
+    } finally { await p.close() }
     assert.equal(f.attachments[0]?.closed, 1)
+    assert.equal(fallback?.value, "")
+    assert.equal(fallback?.isConnected, false)
   }
 })
