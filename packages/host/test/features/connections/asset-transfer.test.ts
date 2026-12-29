@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect, Queue } from "effect"
-import type { AssetDelivery } from "../../../src/features/connections/contracts/connections.ts"
+import type { AssetDelivery } from "../../../src/features/connections/index.ts"
 import { HostError } from "../../../src/features/commands/contracts/host-error.ts"
 import type { AssetFrame, ServerMessage } from "../../../src/features/connections/contracts/messages.ts"
 import { harness, idlePage } from "./session-support.ts"
