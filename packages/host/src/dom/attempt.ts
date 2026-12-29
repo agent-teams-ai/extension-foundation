@@ -75,12 +75,18 @@ export function attemptView(options: AttemptOptions): () => void {
     cleanup(); failedAttempt(reason)
   }
   let stopClock = () => {}
-  let timerActive = true
+  let timerActive = false
   const stopTimer = () => { if (timerActive) { timerActive = false; stopClock() } }
-  releases.push(stopTimer)
-  try {
+  const startTimer = () => {
+    stopTimer()
+    stopClock = () => {}
+    timerActive = true
     stopClock = (page.timer ?? browserTimer).after(10_000, () => fail("timeout"))
     if (!timerActive) stopClock()
+  }
+  releases.push(stopTimer)
+  try {
+    startTimer()
   } catch (error) { report(error); fail("error"); return cleanup }
   if (closed) return cleanup
   try {
@@ -134,6 +140,8 @@ export function attemptView(options: AttemptOptions): () => void {
       ...(page.look === undefined ? {} : { look: page.look }),
       live, client, issued, failed: () => fail("error"), componentFailed: () => fail("component"), report, releaseStyle })
     closeComponents = components.close
+    startTimer()
+    if (!trusted()) { fail("error"); return }
     const mounted = await mount(mountPoint, ctx, components.host)
     if (typeof mounted === "function") {
       if (closed) release(mounted, report)

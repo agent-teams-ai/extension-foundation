@@ -19,7 +19,8 @@ export interface PageReservation {
 }
 /** Trusted fixture policy, supplied explicitly; absent in unqualified production compositions. */
 export interface FixturePage {
-  /** Checks the exact current installed source, digest and view against the trusted fixture. */
+  /** Checks the exact installed source, digest and view against the fixture trust for this page lifetime.
+   * The page owner closes its mounts before changing that trust; client source authority stays live. */
   readonly allows: (item: ViewItem, view: number) => boolean
   /** Reserves the asset and every page-owned copy before viewFile allocates it.
    * The page owner retains each grant until release or realm retirement, including failed cleanup. */
