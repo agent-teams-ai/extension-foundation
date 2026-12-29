@@ -242,8 +242,17 @@ test("installed Desk view acts, is revoked, and reopens through the ordinary Ele
       await Promise.all([create.waitFor(), second.getByRole("region", { name: "Desk contribution", exact: true }).waitFor()]);
       const old = await create.elementHandle();
       assert.ok(old !== null);
-      await create.click(); await allowCreate(page); await create.click();
       const notes = page.getByRole("region", { name: "Note list", exact: true });
+      await create.focus();
+      await create.click();
+      const decision = page.getByRole("dialog", { name: "Important permission decision", exact: true });
+      await decision.getByRole("heading", { name: "app/issues.create", exact: true }).waitFor();
+      assert.equal(await decision.evaluate(element => element.matches(":modal") && element.contains(document.activeElement)), true);
+      assert.equal(await notes.getByRole("button").count(), 0);
+      await allowCreate(page);
+      await page.waitForFunction(element => element.matches(":focus"), old);
+      assert.equal(await notes.getByRole("button").count(), 0, "answering the question must not replay the refused action");
+      await create.click();
       await notes.getByRole("button", { name: "Desk note", exact: true }).waitFor();
       assert.equal(await notes.getByRole("button").count(), 1);
       await page.getByRole("tab", { name: "Plugins", exact: true }).click();
@@ -259,6 +268,21 @@ test("installed Desk view acts, is revoked, and reopens through the ordinary Ele
       await plugin.getByRole("button", { name: "Disable", exact: true }).waitFor();
       await page.getByRole("tab", { name: "Notes", exact: true }).click();
       await contribution.getByRole("button", { name: "Create Desk note", exact: true }).waitFor();
+      // Request a different, still-ungranted effect and close the actual page while
+      // its real Host question is open. Observe pagehide, not a synthetic event.
+      await page.getByRole("button", { name: "Command palette", exact: true }).click();
+      await page.getByRole("dialog", { name: "Command palette", exact: true })
+        .getByRole("button", { name: "Notify from Desk", exact: true }).click();
+      const notify = page.getByRole("dialog", { name: "Notify from Desk", exact: true });
+      await notify.getByLabel("projectId", { exact: true }).fill("p1");
+      await notify.getByRole("button", { name: "Run Notify from Desk", exact: true }).click();
+      await page.getByRole("dialog", { name: "Important permission decision", exact: true })
+        .getByRole("heading", { name: "host/notify", exact: true }).waitFor();
+      await page.evaluate(() => { window.addEventListener("pagehide", () => console.info("i8c-real-pagehide"), { once: true }); });
+      const pagehide = page.waitForEvent("console", { predicate: message => message.text() === "i8c-real-pagehide", timeout: 30_000 });
+      await Promise.all([pagehide, desktop.close()]);
+      assert.equal(page.isClosed(), true);
+      assert.equal(desktopsClosed(), true);
     } finally { await desktop.close(); }
     const page = desk.manifest.contributes.find(item => item.id === "hana/desk/page");
     const file = desk.manifest.files.find(item => item.path === page?.views?.at(0)?.web && item.purpose === "view");
