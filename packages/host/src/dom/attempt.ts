@@ -50,6 +50,21 @@ export function attemptView(options: AttemptOptions): () => void {
   let running = false
   const live = () => !closed && attachment?.ctx.signal.aborted === false
   const trusted = () => live() && fixture.allows(item, index)
+  const resolveImage = (source: string) => {
+    if (!trusted() || page.image === undefined) return undefined
+    try {
+      const lease = page.image(item, index, source)
+      if (lease === undefined) return undefined
+      let safe = /^data:image\/(?:gif|png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(lease.url)
+      if (!safe) {
+        try { const url = new URL(lease.url); safe = url.protocol === "blob:" && url.origin === document.location.origin }
+        catch { /* refuse non-URLs */ }
+      }
+      if (safe && trusted()) return lease
+      release(lease.close, report)
+    } catch (error) { report(error) }
+    return undefined
+  }
   const releaseStyle = (stop: () => void): void => {
     try { stop() } catch (error) { styleCleanupFailed = true; report(error) }
   }
@@ -138,7 +153,7 @@ export function attemptView(options: AttemptOptions): () => void {
     const components = componentHost({ document, way, prefix, sheet: page.sheet ?? "", viewCss, styles: page.styles,
       declared: item.views[index]?.components ?? [], special: page.special ?? [],
       key: `${item.digest}:${index}:${way}`, ...(page.create === undefined ? {} : { create: page.create }),
-      look: { create: createSimpleLook(page.theme), css: simpleLookCss },
+      look: { create: createSimpleLook(page.theme, resolveImage), css: simpleLookCss },
       live, client, issued, failed: () => fail("error"), componentFailed: () => fail("component"), report, releaseStyle })
     closeComponents = components.close
     startTimer()

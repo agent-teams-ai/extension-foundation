@@ -1,12 +1,11 @@
 import type { Json } from "@extension-foundation/core"
 import type { ThemeSource, ViewHost } from "@extension-foundation/core/ui"
 import type { ViewContext } from "@extension-foundation/core/run"
-import type { DrawnComponent } from "@extension-foundation/core/ui"
 import type { PluginClient, ViewItem } from "../client/contracts.ts"
 import type { ClientTimer } from "../client/options.ts"
 import type { StyleOwner } from "./styles.ts"
+import type { CreateComponent, ImageLease } from "./contracts.ts"
 
-export type CreateComponent = (kind: string, onFailure?: (error: unknown) => void) => DrawnComponent | undefined
 export type FailureReason = "error" | "timeout" | "no-view" | "component"
 export interface Mounted { readonly update: (input: Json) => void; readonly close: () => void }
 export type KitMount = (element: HTMLElement, ctx: ViewContext, host: ViewHost) => void | (() => void) | Promise<void | (() => void)>
@@ -38,6 +37,8 @@ export interface PageSetup {
   readonly timer?: ClientTimer
   readonly reportError: (error: unknown) => void
   readonly fixture?: FixturePage
+  /** Resolves only page-owner-approved media for this attachment; no implicit network access. */
+  readonly image?: (item: ViewItem, view: number, source: string) => ImageLease | undefined
 }
 export interface MountOptions {
   readonly client: PluginClient; readonly item: ViewItem; readonly input: Json; readonly element: HTMLElement
@@ -46,3 +47,4 @@ export interface MountOptions {
 export { mountView } from "./mount-view.ts"
 export { createStyleOwner } from "./styles.ts"
 export type { StyleOwner } from "./styles.ts"
+export type { CreateComponent, ImageLease } from "./contracts.ts"

@@ -156,6 +156,7 @@ const BOUNDARIES = [
     "sources": [
       "packages/host/src/dom/attempt.ts",
       "packages/host/src/dom/choose-view.ts",
+      "packages/host/src/dom/contracts.ts",
       "packages/host/src/dom/components.ts",
       "packages/host/src/dom/index.ts",
       "packages/host/src/dom/mount-view.ts",
