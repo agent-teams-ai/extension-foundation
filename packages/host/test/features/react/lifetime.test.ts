@@ -4,6 +4,7 @@ import { act, createElement, useState } from "react"
 import { useValue } from "@extension-foundation/core/ui/react"
 import type { ViewContext } from "@extension-foundation/core/run"
 import { Place, type ShownItem } from "../../../src/react/index.ts"
+import { createStyleOwner } from "../../../src/dom/index.ts"
 import { clock, deferred, Failure, fixture, item, page, plugin, point } from "./support.ts"
 
 // These cases fail if a rerender or an unrelated snapshot replaces the attachment,
@@ -151,4 +152,47 @@ test("built-in view borrows the supplied theme across StrictMode attachment clea
   } finally { await p.close() }
   assert.equal(listeners.size, 0)
   assert.equal(theme.read().dark, true)
+})
+
+test("installed fixture borrows one page owner, updates through W1 and ignores a late mount", async () => {
+  const f = fixture(), time = clock()
+  const late = deferred<() => void>(), started = deferred<void>()
+  const seen: { readonly input: unknown; readonly theme: unknown }[] = []
+  let lateClosed = 0, currentClosed = 0, retained = 0
+  const theme = { read: () => ({ dark: false, direction: "ltr" as const, language: "en", reducedMotion: false }), watch: () => () => {} }
+  const client = { ...f.client, viewFile: async () => new Uint8Array([1]) }
+  const owner = {
+    styles: createStyleOwner(), timer: time.timer, reportError: (_error: unknown) => {},
+    fixture: {
+      allows: () => true,
+      reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => { retained++ } }),
+      load: async () => (element: HTMLElement, ctx: ViewContext) => {
+        seen.push({ input: ctx.input, theme: ctx.ui.theme })
+        element.textContent = JSON.stringify(ctx.input)
+        if (seen.length === 1) { started.resolve(); return late.promise }
+        return () => { currentClosed++ }
+      },
+    },
+  }
+  const installed = { ...item("remote"), digest: `sha256:${"a".repeat(64)}`,
+    views: [{ web: "view.js", styles: "own" as const, html: false }] }
+  f.place("app/main/tabs").write([installed])
+  const p = await page({ client, components: {}, theme, page: owner, failure: Failure }, createElement(Place, { point, input: { n: 1 } }))
+  try {
+    await started.promise
+    await p.render(createElement(Place, { point, input: { n: 2 } }))
+    assert.deepEqual(seen.map(value => value.input), [{ n: 1 }, { n: 2 }])
+    assert.ok(seen.every(value => value.theme === theme))
+    assert.equal(f.attachments.length, 2)
+    assert.equal(f.attachments[0]?.closed, 1)
+    assert.equal(f.attachments[1]?.closed, 0)
+    await act(async () => { late.resolve(() => { lateClosed++ }); await late.promise })
+    assert.equal(lateClosed, 1)
+    assert.equal(f.attachments[1]?.closed, 0)
+    await act(async () => f.place("app/main/tabs").write([]))
+    assert.equal(f.attachments[1]?.closed, 1)
+    assert.equal(currentClosed, 1)
+    assert.equal(retained, 2)
+  } finally { await p.close() }
+  assert.equal(currentClosed, 1)
 })
