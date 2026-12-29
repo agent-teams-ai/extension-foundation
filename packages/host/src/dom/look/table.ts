@@ -10,7 +10,7 @@ interface RowData { readonly id: string; readonly cells: ReadonlyMap<string, Cel
 function ownData(value: unknown, array: boolean): Map<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value) !== array) throw new Error("shape")
   const prototype: unknown = Object.getPrototypeOf(value)
-  if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) throw new Error("prototype")
+  if (prototype !== Object.getPrototypeOf(array ? [] : {}) && (array || prototype !== null)) throw new Error("prototype")
   if (Object.getOwnPropertySymbols(value).length !== 0) throw new Error("symbols")
   const result = new Map<string, unknown>()
   for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
