@@ -297,10 +297,8 @@ public export and all actual dependencies in one minified ES2024 browser ESM
 output. It records the exact gzip byte count and rejects external dependencies,
 missing exports, Effect, TypeBox, React and Node runtime imports.
 
-The design target is 14 KiB gzip (14,336 bytes). This is a non-blocking guide:
-exceeding the target alone does not fail the check. The hard maximum is 16 KiB
-gzip (16,384 bytes), inclusive. All dependency and completeness checks still
-apply below that maximum.
+The test reports the gzip byte count without a size threshold. The dependency
+and completeness checks remain blocking.
 
 Client close revokes callbacks, topics and calls immediately. A transport close
 that throws is reported as `transport-close-failed`; the client stops reconnecting

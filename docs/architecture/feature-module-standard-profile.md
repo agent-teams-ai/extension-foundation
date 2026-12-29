@@ -771,11 +771,12 @@ export facts, rejecting runtime exports and unsupported re-exports. React borrow
 the client and owns no graph. Earlier client graph evidence is historical.
 
 The cleanup successor retains failed transport custody, reports safe failure
-and retries through the same GM scope only on explicit close. The separate
-owner-approved bundle policy `5e2818e7` uses a 14 KiB target and 16 KiB maximum
-for the complete public export surface. This profile changes no budget or
-assertion and does not relabel the earlier 12 KiB failure. Actual bundle,
-lifecycle, browser and installed results remain with their owners.
+and retries through the same GM scope only on explicit close. At that checkpoint,
+owner-approved bundle policy `5e2818e7` used a 14 KiB target and 16 KiB maximum
+for the complete public export surface. On 2026-12-29 the owner removed the size
+threshold; the test still reports gzip bytes and enforces its dependency and
+completeness assertions. This does not relabel the earlier 12 KiB failure. Actual
+bundle, lifecycle, browser and installed results remain with their owners.
 
 ### Latest unchanged standard source review
 

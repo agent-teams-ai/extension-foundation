@@ -17,7 +17,5 @@ test("the actual browser client bundles without framework, schema or Node runtim
   }
   assert.deepEqual(outputs[0]!.exports.toSorted(), ["answersOf", "browserTheme", "browserTimer", "createPluginClient", "formOf", "formValue", "inputOf"].toSorted())
   const bytes = gzipSync(bundle.outputFiles[0]!.contents).byteLength
-  const targetBytes = 14 * 1024, maximumBytes = 16 * 1024
-  t.diagnostic(`client gzip bytes: ${bytes}; target: ${targetBytes}; maximum: ${maximumBytes}`)
-  assert.ok(bytes <= maximumBytes, `client gzip ${bytes} exceeds ${maximumBytes} bytes`)
+  t.diagnostic(`client gzip bytes: ${bytes}`)
 })
