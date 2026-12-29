@@ -2479,6 +2479,7 @@ boundaries:
       - packages/host/src/dom/look/status.ts
       - packages/host/src/dom/look/action.ts
       - packages/host/src/dom/look/containers.ts
+      - packages/host/src/dom/look/tabs.ts
     allow:
       boundaries:
         - package.extension.core

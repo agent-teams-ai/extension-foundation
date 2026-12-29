@@ -6,6 +6,7 @@ import { box, text } from "../../../src/dom/look/layout.ts"
 import { status } from "../../../src/dom/look/status.ts"
 import { action } from "../../../src/dom/look/action.ts"
 import { form } from "../../../src/dom/look/containers.ts"
+import { tabs } from "../../../src/dom/look/tabs.ts"
 
 test("layout keeps children and observes the actual page theme only while shown", () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>")
@@ -98,4 +99,28 @@ test("action and form invoke current callbacks and detach on close", () => {
   container.close(); container.element.dispatchEvent(new dom.window.Event("submit", { cancelable: true }))
   assert.equal(calls, 2)
   dom.window.close()
+})
+
+test("tabs use keyboard navigation without replacing the focused tab", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document })
+  const theme = { read: (): Theme => ({ dark: false, direction: "ltr", language: "en", reducedMotion: false }), watch: () => () => {} }
+  const component = tabs(theme)
+  document.body.append(component.element)
+  const child = document.createElement("p")
+  component.content.append(child)
+  let selected = "one"
+  const items = [{ id: "one", label: "One" }, { id: "two", label: "Two" }]
+  const show = () => component.show({ items, value: selected, onChange: (id: string) => { selected = id } })
+  show()
+  const buttons = component.element.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+  buttons[0]!.focus()
+  buttons[0]!.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }))
+  assert.equal(selected, "two")
+  assert.equal(document.activeElement, buttons[1])
+  show()
+  assert.equal(component.element.querySelectorAll('[role="tab"]')[1], buttons[1])
+  assert.equal(document.activeElement, buttons[1])
+  assert.equal(component.content.firstChild, child)
+  component.close(); dom.window.close()
 })
