@@ -3,7 +3,7 @@ import test from "node:test"
 import { act, createContext, createElement, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react"
 import { createTypedEdit, useValue } from "@extension-foundation/core/ui/react"
 import type { ViewContext } from "@extension-foundation/core/run"
-import type { DrawnComponent, EditReceipt, EditRender, ViewHost } from "@extension-foundation/core/ui"
+import type { DrawnComponent, EditReceipt, EditRender, ThemeSource, ViewHost } from "@extension-foundation/core/ui"
 import { Place, type NativeFieldProps, type ShownItem } from "../../../src/react/index.ts"
 import { createStyleOwner } from "../../../src/dom/index.ts"
 import { clock, deferred, Failure, fixture, item, page, plugin, point } from "./support.ts"
@@ -158,9 +158,12 @@ test("built-in view borrows the supplied theme across StrictMode attachment clea
 test("installed fixture borrows one page owner, updates through W1 and ignores a late mount", async () => {
   const f = fixture(), time = clock()
   const late = deferred<() => void>(), started = deferred<void>()
-  const seen: { readonly input: unknown; readonly theme: unknown }[] = []
+  const seen: { readonly input: unknown; readonly theme: ThemeSource }[] = []
+  const changed: unknown[] = [], listeners = new Set<() => void>()
   let lateClosed = 0, currentClosed = 0, retained = 0
-  const theme = { read: () => ({ dark: false, direction: "ltr" as const, language: "en", reducedMotion: false }), watch: () => () => {} }
+  let value = { dark: false, direction: "ltr" as const, language: "en", reducedMotion: false }
+  const theme = { read: () => value,
+    watch: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } } }
   const client = { ...f.client, viewFile: async () => new Uint8Array([1]) }
   const owner = {
     styles: createStyleOwner(), timer: time.timer, reportError: (_error: unknown) => {},
@@ -169,6 +172,7 @@ test("installed fixture borrows one page owner, updates through W1 and ignores a
       reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => { retained++ } }),
       load: async () => (element: HTMLElement, ctx: ViewContext) => {
         seen.push({ input: ctx.input, theme: ctx.ui.theme })
+        ctx.ui.theme.watch(() => { changed.push(ctx.input) })
         element.textContent = JSON.stringify(ctx.input)
         if (seen.length === 1) { started.resolve(); return late.promise }
         return () => { currentClosed++ }
@@ -183,7 +187,14 @@ test("installed fixture borrows one page owner, updates through W1 and ignores a
     await started.promise
     await p.render(createElement(Place, { point, input: { n: 2 } }))
     assert.deepEqual(seen.map(value => value.input), [{ n: 1 }, { n: 2 }])
-    assert.ok(seen.every(value => value.theme === theme))
+    // Each view receives a scoped facade of the page-owned source, not the source object itself.
+    assert.equal(listeners.size, 1)
+    assert.throws(() => seen[0]?.theme.read(), { code: "unavailable" })
+    assert.deepEqual(seen[1]?.theme.read(), value)
+    value = { ...value, dark: true }
+    for (const listener of listeners) listener()
+    assert.deepEqual(changed, [{ n: 2 }])
+    assert.deepEqual(seen[1]?.theme.read(), value)
     assert.equal(f.attachments.length, 2)
     assert.equal(f.attachments[0]?.closed, 1)
     assert.equal(f.attachments[1]?.closed, 0)
@@ -195,6 +206,8 @@ test("installed fixture borrows one page owner, updates through W1 and ignores a
     assert.equal(currentClosed, 1)
     assert.equal(retained, 2)
   } finally { await p.close() }
+  assert.equal(listeners.size, 0)
+  assert.throws(() => seen[1]?.theme.read(), { code: "unavailable" })
   assert.equal(currentClosed, 1)
 })
 
