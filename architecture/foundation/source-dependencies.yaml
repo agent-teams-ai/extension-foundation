@@ -242,6 +242,7 @@ boundaries:
         - node:url
       packages:
         - ws
+        - typebox
         - "@hana/desk"
         - playwright
         - esbuild
