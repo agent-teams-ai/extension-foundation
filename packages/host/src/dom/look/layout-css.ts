@@ -8,7 +8,7 @@ export const layoutCss = `
     --plugin-look-default-border: #6b7280; --plugin-look-default-focus: #1d4ed8;
     --plugin-look-default-danger: #b91c1c; --plugin-look-default-success: #166534;
     --plugin-look-default-warning: #92400e;
-    box-sizing: border-box; min-width: 0; font-family: var(--plugin-font, system-ui, sans-serif);
+    box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; font-family: var(--plugin-font, system-ui, sans-serif);
   }
   .plugin-look[data-plugin-look-dark="true"] {
     --plugin-look-default-surface: #111827; --plugin-look-default-panel: #1f2937;
@@ -76,6 +76,7 @@ export const layoutCss = `
   }
   .plugin-look-field[data-size="small"] { font-size: var(--plugin-font-size-small, 0.875rem); }
   .plugin-look-field[data-size="large"] { font-size: var(--plugin-font-size-large, 1.25rem); }
+  .plugin-look-action:disabled, .plugin-look-field :disabled { opacity: var(--plugin-disabled-opacity, 0.55); }
   .plugin-look-field [aria-invalid="true"] { border-color: var(--plugin-danger, var(--plugin-look-default-danger)); }
   .plugin-look-field [role="alert"] { color: var(--plugin-danger, var(--plugin-look-default-danger)); }
   .plugin-look-field [aria-readonly="true"] { cursor: default; }
@@ -89,6 +90,7 @@ export const layoutCss = `
   .plugin-look-form [role="alert"] { color: var(--plugin-danger, var(--plugin-look-default-danger)); }
   @media (forced-colors: active) {
     .plugin-look-action { color: ButtonText; background: ButtonFace; border-color: ButtonText; }
+    .plugin-look-action:disabled, .plugin-look-field :disabled { color: GrayText; opacity: 1; }
   }
   .plugin-look-status { color: var(--plugin-text, var(--plugin-look-default-text)); }
   .plugin-look-status[data-tone="success"] { color: var(--plugin-success, var(--plugin-look-default-success)); }

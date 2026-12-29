@@ -7,7 +7,7 @@ type Presentation = ImmediateFieldProps & DrawnFieldPresentation
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 interface FieldState {
   readonly element: HTMLDivElement; readonly label: HTMLLabelElement; readonly title: HTMLSpanElement
-  readonly hint: HTMLParagraphElement; readonly error: HTMLParagraphElement
+  readonly hint: HTMLParagraphElement; readonly error: HTMLParagraphElement; readonly readonlyNotice: HTMLSpanElement
   control: Control | undefined; kind: Presentation["type"] | undefined; current: Presentation | undefined
   text: ReturnType<typeof typedText> | undefined
   listening: boolean; incomplete: boolean; changed: () => void; blur: () => void
@@ -17,12 +17,13 @@ let sequence = 0
 /** A type change is incompatible with a mounted native control and must remount. */
 export function field(theme: ThemeSource): DrawnComponent {
   const element = document.createElement("div"), label = document.createElement("label"), title = document.createElement("span")
-  const hint = document.createElement("p"), error = document.createElement("p")
+  const hint = document.createElement("p"), error = document.createElement("p"), readonlyNotice = document.createElement("span")
+  readonlyNotice.setAttribute("aria-hidden", "true")
   element.className = "plugin-look plugin-look-field"
   const id = `plugin-look-field-${++sequence}`
   hint.id = `${id}-hint`; error.id = `${id}-error`; error.setAttribute("role", "alert")
-  label.append(title); element.append(label, hint, error)
-  const state: FieldState = { element, label, title, hint, error, control: undefined, kind: undefined,
+  label.append(title); element.append(label, hint, error, readonlyNotice)
+  const state: FieldState = { element, label, title, hint, error, readonlyNotice, control: undefined, kind: undefined,
     current: undefined, text: undefined, listening: false, incomplete: false, changed: () => {}, blur: () => {} }
   state.changed = () => { changed(state) }
   state.blur = () => { state.incomplete = false }
@@ -73,6 +74,7 @@ function paint(state: FieldState, props: Presentation): void {
   const control = state.control
   if (control === undefined) return
   state.title.textContent = props.label
+  state.readonlyNotice.textContent = props.readOnly === true ? "Read only" : ""
   state.hint.textContent = props.hint ?? ""; state.hint.hidden = props.hint === undefined
   state.error.textContent = props.error ?? ""; state.error.hidden = props.error === undefined
   control.setAttribute("aria-invalid", props.error === undefined ? "false" : "true")

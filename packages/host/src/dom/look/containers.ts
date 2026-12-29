@@ -55,12 +55,15 @@ export function form(theme: ThemeSource): DrawnComponent {
   const element = document.createElement("form")
   element.className = "plugin-look plugin-look-form"
   const content = document.createElement("div"), error = document.createElement("p"), button = document.createElement("button")
+  const waiting = document.createElement("span")
+  waiting.setAttribute("aria-hidden", "true")
   error.setAttribute("role", "alert"); button.type = "submit"
-  element.append(content, error, button)
+  element.append(content, error, button, waiting)
   let submit: (() => void) | undefined, listening = false
   const run = (event: Event) => { event.preventDefault(); if (!button.disabled) submit?.() }
   const draw = withTheme<FormProps>(theme, element, props => {
     submit = props.onSubmit; button.textContent = props.submitLabel; button.disabled = props.busy === true
+    waiting.textContent = props.busy === true ? " …" : ""
     element.setAttribute("aria-label", props.submitLabel); element.setAttribute("aria-busy", props.busy === true ? "true" : "false")
     error.textContent = props.error ?? ""; error.hidden = props.error === undefined
   }, content)

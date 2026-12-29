@@ -84,6 +84,13 @@
             "tests": [{ "id": "dom-look.test", "root": "test/features/dom-look" }]
           },
           {
+            "id": "dom-testing",
+            "role": "outer-adapter",
+            "files": ["src/dom/testing/index.ts", "src/dom/testing/fixtures.ts", "src/dom/testing/flags.ts", "src/dom/testing/inspect.ts", "src/dom/testing/keyboard.ts"],
+            "entrypoints": ["src/dom/testing/index.ts"],
+            "tests": [{ "id": "dom-testing.test", "root": "test/features/dom-testing" }]
+          },
+          {
             "id": "client",
             "role": "fixed-feature",
             "files": [

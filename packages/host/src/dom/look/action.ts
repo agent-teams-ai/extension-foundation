@@ -12,8 +12,9 @@ export function action(theme: ThemeSource): DrawnComponent {
   element.className = "plugin-look plugin-look-action"
   const icon = document.createElement("span")
   icon.setAttribute("aria-hidden", "true")
-  const label = document.createElement("span")
-  element.append(icon, label)
+  const label = document.createElement("span"), waiting = document.createElement("span")
+  waiting.setAttribute("aria-hidden", "true")
+  element.append(icon, label, waiting)
   let press: (() => void) | undefined
   let listening = false
   const click = () => { press?.() }
@@ -25,6 +26,7 @@ export function action(theme: ThemeSource): DrawnComponent {
     icon.textContent = props.icon === undefined ? "" : icons[props.icon] ?? ""
     label.textContent = props.label
     label.hidden = props.iconOnly === true
+    waiting.textContent = props.busy === true ? " …" : ""
     attribute(element, "data-tone", props.tone)
     attribute(element, "data-size", props.size)
     set(element, "--plugin-look-background", color(props.look?.background, dark))
