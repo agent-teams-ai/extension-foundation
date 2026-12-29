@@ -1,5 +1,6 @@
 import { CallError } from "@extension-foundation/core/run"
 import type { AssetFrame, AssetRequest as WireAssetRequest, ClientMessage, ServerMessage } from "../features/connections/contracts/messages.ts"
+import type { ClientDigest } from "./options.ts"
 
 const maximum = 5 * 1024 * 1024
 // Incoming UTF-16 text and its UTF-8 size check, two base64 strings, decoded string and a bounded numeric conversion chunk.
@@ -39,7 +40,7 @@ export class AssetReceiver {
   private verified = false
   private cancelled = false
   private release: (() => void) | undefined
-  constructor(private readonly budget: AssetBudget, private readonly crypto: Pick<SubtleCrypto, "digest">) {}
+  constructor(private readonly budget: AssetBudget, private readonly crypto: ClientDigest) {}
 
   frame(frame: AssetFrame, discard = false): boolean {
     if (this.verifying || this.verified || frame.offset !== this.offset || frame.total > maximum
@@ -116,7 +117,7 @@ export class AssetTransfer {
   private verifying = false
   private settled = false
   private ackOffset: number | undefined
-  constructor(budget: AssetBudget, crypto: Pick<SubtleCrypto, "digest">, private readonly channel: AssetChannel) {
+  constructor(budget: AssetBudget, crypto: ClientDigest, private readonly channel: AssetChannel) {
     this.release = budget.acquire()
     this.receiver = new AssetReceiver(budget, crypto)
     this.promise = new Promise((resolve, reject) => { this.resolve = resolve; this.reject = reject })

@@ -3,6 +3,7 @@ import { effectFor, implement } from "@get-modular/effect"
 import type { FactoryDependencies } from "@get-modular/assembly"
 import { Context, Effect } from "effect"
 import type { AreaCommands } from "../../../src/features/commands/contracts/commands.ts"
+import { HostError } from "../../../src/features/commands/contracts/host-error.ts"
 import type { AuthorizedItem, ViewCommands } from "../../../src/features/commands/contracts/view.ts"
 import type { Connections } from "../../../src/features/connections/contracts/connections.ts"
 import { CommandsContract, GrantsContract, PlaceChoicesContract, QuestionsContract } from "../../../src/features/connections/composition/connections.contracts.ts"
@@ -38,6 +39,7 @@ export function neighbours() {
     saveSettingsReviewed: () => Effect.void,
     changes,
     viewItems: () => Effect.succeed([described]),
+    assetFile: () => Effect.fail(new HostError("unavailable")),
     callFrom: (_source, _target, request, by) => Effect.sync(() => { calls.push(by.id); return request.input }),
     watchState: (_source, _wanted, by, observer) => Effect.andThen(changes(() => {}), Effect.sync(() => observer.value(by.id))),
   }

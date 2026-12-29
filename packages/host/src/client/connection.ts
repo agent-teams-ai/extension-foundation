@@ -5,7 +5,7 @@ import type { AssetRequest, ClientMessage, ServerMessage, Topic } from "../featu
 import type { Transport } from "./contracts.ts"
 import { decode } from "./decode.ts"
 import { AssetBudget, AssetTransfer } from "./assets.ts"
-import type { ClientTimer } from "./options.ts"
+import type { ClientDigest, ClientTimer } from "./options.ts"
 
 // The Promise executor replaces this before ask exposes its cancellation closure.
 const ignoreRejection = (): void => {}
@@ -163,7 +163,7 @@ export class ClientConnection {
   }
 
   readonly asset = (request: Omit<AssetRequest, "kind" | "id">, budget: AssetBudget,
-    crypto: Pick<SubtleCrypto, "digest">, current: () => boolean): AssetFlight => {
+    crypto: ClientDigest, current: () => boolean): AssetFlight => {
     const unavailable = (): AssetFlight => ({ promise: Promise.reject(new CallError("unavailable", "never")), cancel: () => {} })
     if (!this.opened || this.ended || this.next >= Number.MAX_SAFE_INTEGER || !current()) return unavailable()
     const id = this.next + 1, incarnation = this.incarnation
