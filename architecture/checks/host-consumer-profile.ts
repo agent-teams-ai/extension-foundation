@@ -198,6 +198,7 @@ const BOUNDARIES = [
       "packages/host/src/react/host.ts",
       "packages/host/src/react/index.ts",
       "packages/host/src/react/loader.ts",
+      "packages/host/src/react/native-field.ts",
       "packages/host/src/react/place.ts",
       "packages/host/src/react/view.ts"
     ],
@@ -206,7 +207,7 @@ const BOUNDARIES = [
       "packages/host/test/features/react/failures.test.ts",
       "packages/host/test/features/react/lifetime.test.ts"
     ],
-    "pending": "fixture portal and W2 field integration, installed React lifecycle and browser qualification",
+    "pending": "fixture native field and portal qualification, installed React lifecycle and browser qualification",
     "forbiddenPackages": []
   },
   {

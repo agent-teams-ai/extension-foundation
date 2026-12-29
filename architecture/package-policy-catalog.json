@@ -161,6 +161,7 @@
               "src/react/host.ts",
               "src/react/index.ts",
               "src/react/loader.ts",
+              "src/react/native-field.ts",
               "src/react/place.ts",
               "src/react/view.ts"
             ],

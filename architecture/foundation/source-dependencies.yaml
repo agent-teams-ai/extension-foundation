@@ -3660,6 +3660,7 @@ boundaries:
       - packages/host/src/react/host.ts
       - packages/host/src/react/index.ts
       - packages/host/src/react/loader.ts
+      - packages/host/src/react/native-field.ts
       - packages/host/src/react/place.ts
       - packages/host/src/react/view.ts
     entrypoints:
