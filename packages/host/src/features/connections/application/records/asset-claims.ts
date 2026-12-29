@@ -23,7 +23,8 @@ export function assetClaims(session: Session) {
     return work
   }
   const issue = (input: Requested): Promise<string> => {
-    if (closed || session.closed || session.assets === undefined || claims.size + active.size + pending.size >= 32) return Promise.reject(fail())
+    if (closed || session.closed || session.assets === undefined) return Promise.reject(fail())
+    if (claims.size + active.size + pending.size >= 32) return Promise.reject(session.execution.failure("limited", "later"))
     if (typeof input !== "object" || input === null || typeof input.from !== "object" || input.from === null ||
         typeof input.from.reference !== "string" || input.from.reference.length === 0 || input.from.reference.length > 200 ||
         !Number.isSafeInteger(input.view) || input.view < 0 || (input.part !== "web" && input.part !== "style")) return Promise.reject(fail())

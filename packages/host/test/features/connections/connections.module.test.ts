@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { canonicalJson } from "@extension-foundation/core"
 import { Deferred, Effect, Fiber, Queue } from "effect"
-import type { ClaimFacet, Connection } from "../../../src/features/connections/contracts/connections.ts"
+import type { ClaimFacet, Connection } from "../../../src/features/connections/index.ts"
 import type { ServerMessage } from "../../../src/features/connections/contracts/messages.ts"
 import { described, neighbours, prepareFeature, Roots } from "./module-support.ts"
 

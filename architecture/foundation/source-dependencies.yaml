@@ -2532,6 +2532,7 @@ boundaries:
     entrypoints:
       - packages/host/src/features/connections/index.ts
       - packages/host/src/features/connections/contracts/messages.ts
+      - packages/host/src/features/connections/contracts/claim.ts
       - packages/host/src/features/connections/contracts/connections.ts
       - packages/host/src/features/connections/application/ports/page.ts
       - packages/host/src/features/connections/application/records/open-session.ts

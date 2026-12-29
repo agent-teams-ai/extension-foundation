@@ -2,16 +2,12 @@ import type { DraftMatch, Json, ManifestSetting, Prepared } from "@extension-fou
 import type { ActivityPage, HistoryFilter, InstallPreview, RemovalPreview, RollbackData, RollbackPreview, OperationStatus, Allowed, Changed, ObjectId, Permissions, PluginView, Questionnaire, QuestionAnswer, Wider } from "../../commands/contracts/host.ts"
 import type { ItemDescription } from "../../commands/contracts/view-data.ts"
 import type { SettingsEdit, SettingsOwner, SettingsReview } from "../../settings/contracts/review.ts"
+import type { AssetRequest, ViewFrom } from "./claim.ts"
+export type { AssetRequest, ViewFrom } from "./claim.ts"
 
 /** Connection-local authorization binding. Descriptive metadata never replaces it. */
-export interface ViewFrom { readonly reference: string }
 export interface ViewItem extends ItemDescription { readonly from: ViewFrom }
 export interface SettingsPart extends SettingsReview { readonly fields: readonly ManifestSetting[] }
-/** `id` is a positive, never-reused request id in this connection incarnation. */
-export interface AssetRequest {
-  readonly kind: "asset"; readonly id: number; readonly from: ViewFrom
-  readonly view: number; readonly part: "web" | "style"
-}
 /** Offset is the frame's starting byte, not its accepted end. IDs cannot be reused in an incarnation. */
 export interface AssetAck { readonly kind: "asset-ack"; readonly id: number; readonly offset: number }
 /** Data is canonical base64. Offsets and total are decoded byte counts, digest is the manifest file digest. */

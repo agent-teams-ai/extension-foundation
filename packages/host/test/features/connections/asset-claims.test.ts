@@ -78,7 +78,8 @@ test("source revocation removes issued claims and the per-session budget is boun
     assert.ok(facet)
     const claims: string[] = []
     for (let index = 0; index < 32; index++) claims.push(yield* Effect.promise(() => facet.issue(request)))
-    yield* Effect.promise(() => assert.rejects(facet.issue(request)))
+    yield* Effect.promise(() => assert.rejects(facet.issue(request), (error: unknown) =>
+      error instanceof HostError && error.code === "limited" && error.retry === "later"))
     notify("source")
     yield* Effect.promise(() => assert.rejects(facet.consume(claims[0]!, assets)))
     const replacement = yield* Effect.promise(() => facet.issue(request))
