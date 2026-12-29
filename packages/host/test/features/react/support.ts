@@ -1,7 +1,7 @@
 import { JSDOM } from "jsdom"
 import { act, createElement, StrictMode, type ComponentType, type ReactNode } from "react"
 import type { Json, Plugin } from "@extension-foundation/core"
-import { createViewContext } from "@extension-foundation/core/run"
+import { CallError, createViewContext } from "@extension-foundation/core/run"
 import type { PluginClient, ViewItem } from "../../../src/client/contracts.ts"
 import type { ClientTimer } from "../../../src/client/options.ts"
 import { PluginHost, type FailureProps, type PluginHostProps } from "../../../src/react/index.ts"
@@ -38,6 +38,7 @@ export function fixture() {
     do: { preview: unused, install: unused, update: unused, previewRollback: unused, rollback: unused, previewRemoval: unused, remove: unused, operation: unused, history: unused, enable: unused, disable: unused, choose: unused, order: unused, answer: unused, allow: unused,
       revoke: unused, trust: unused, saveSettings: unused, callFrom: unused, runPrepared: unused, arrange: unused },
     run: unused, runPrepared: unused, setOpen: () => {},
+    viewFile: () => Promise.reject(new CallError("unavailable", "never")),
     view: (item, input, ui) => {
       const record = { reference: item.from.reference, closed: 0, subscriptions: new Set<() => void>() }
       attachments.push(record)

@@ -5,6 +5,8 @@ export interface ClientTimer { readonly after: (milliseconds: number, run: () =>
 export interface ClientError { readonly subscription: string; readonly cause: unknown }
 export interface ClientOptions {
   readonly transport: Transport
+  /** Explicit page-owner budget; no asset loading is available unless configured. */
+  readonly assets?: { readonly budgetBytes: number; readonly maxTransfers: number; readonly crypto: Pick<SubtleCrypto, "digest"> }
   readonly timer?: ClientTimer
   readonly reportError?: (error: ClientError) => void
 }

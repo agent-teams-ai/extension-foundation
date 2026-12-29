@@ -31,6 +31,7 @@ export interface PluginClient {
   readonly runPrepared: (prepared: Prepared) => Promise<Json>
   readonly setOpen: (objects: readonly ObjectId[]) => void
   readonly view: (item: ViewItem, input: Json, ui: Ui) => ViewAttachment
+  readonly viewFile: (item: ViewItem, view: number, part: "web" | "style", signal: AbortSignal) => Promise<Uint8Array>
   readonly close: () => void
 }
 export interface FormField {
