@@ -1,8 +1,7 @@
 import type { Effect } from "effect"
 import type { Area } from "../features/commands/contracts/host.ts"
 import type { Connections } from "../features/connections/contracts/connections.ts"
-import type { AssetDelivery } from "../features/connections/index.ts"
-import type { ConnectionDisplayPolicy } from "../public-host.ts"
+import type { AssetDelivery, ConnectionDisplayPolicy } from "../features/connections/index.ts"
 
 /** Authentication belongs to the application; only this method attaches its subject to the page. */
 export const areaConnection = (options: {
