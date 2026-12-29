@@ -130,7 +130,8 @@
             "id": "dom.contracts",
             "role": "contract-only",
             "files": ["src/dom/contracts.ts"],
-            "entrypoints": ["src/dom/contracts.ts"]
+            "entrypoints": ["src/dom/contracts.ts"],
+            "tests": []
           },
           {
             "id": "dom",
