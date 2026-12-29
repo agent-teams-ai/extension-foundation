@@ -12,7 +12,7 @@ const item: ViewItem = { id: "acme/p/tab", contribution: "acme/p/tab", plugin: "
   views: [{ web: "view.js", styles: "shared", html: false }] }
 
 async function setup(crypto: Pick<SubtleCrypto, "digest"> = globalThis.crypto.subtle,
-  budgetBytes = 20_000_000, maxTransfers = 4) {
+  budgetBytes = 25_000_000, maxTransfers = 4) {
   const memory = new MemoryTransport(), opened = memory.opened()
   const waiting = new Map<string, () => void>()
   const transport: Transport = { open: on => {
@@ -96,7 +96,7 @@ test("cancel during a native digest retains budget until the digest settles", as
     digestStarted(); await gate
     return globalThis.crypto.subtle.digest(algorithm, data)
   } }
-  const { client, peer, selected } = await setup(crypto, 2 * (7 * 1_048_576 + 2 * 786_432 + 10 * 8192) + 70, 2); t.after(client.close)
+  const { client, peer, selected } = await setup(crypto, 2 * (9 * 1_048_576 + 2 * 786_432 + 10 * 8192) + 70, 2); t.after(client.close)
   const abort = new AbortController(), first = client.viewFile(selected, 0, "web", abort.signal), id = request(peer)
   peer.deliver({ kind: "asset-frame", id, offset: 0, total: 3, digest, data: "YWJj" })
   await started
@@ -115,7 +115,7 @@ test("cancel during a native digest retains budget until the digest settles", as
 
 
 test("a cancelled slot remains bounded until the late frame is acknowledged and Host aborts", async t => {
-  const { client, peer, selected } = await setup(globalThis.crypto.subtle, 10_000_000, 1); t.after(client.close)
+  const { client, peer, selected } = await setup(globalThis.crypto.subtle, 12_000_000, 1); t.after(client.close)
   const abort = new AbortController(), first = client.viewFile(selected, 0, "web", abort.signal), id = request(peer)
   const refused = assert.rejects(first); abort.abort(); await refused
   await assert.rejects(client.viewFile(selected, 0, "web", new AbortController().signal))
@@ -141,4 +141,21 @@ test("source invalidation stops the flight and discards a late frame", async t =
   peer.deliver({ kind: "asset-frame", id, offset: 0, total: 3, digest, data: "YWJj" })
   assert.ok(peer.messages.some(message => message.kind === "asset-ack" && message.id === id && message.offset === 0))
   peer.deliver({ kind: "asset-aborted", id })
+})
+
+test("a terminal complete or refusal racing cancellation releases the slot without exposing bytes", async t => {
+  const { client, peer, selected, ack } = await setup(globalThis.crypto.subtle, 12_000_000, 1); t.after(client.close)
+  const abort = new AbortController(), first = client.viewFile(selected, 0, "web", abort.signal), id = request(peer)
+  const ready = ack(id, 0)
+  peer.deliver({ kind: "asset-frame", id, offset: 0, total: 3, digest, data: "YWJj" })
+  await ready
+  const cancelled = assert.rejects(first); abort.abort(); await cancelled
+  peer.deliver({ kind: "asset-complete", id })
+  const secondAbort = new AbortController(), second = client.viewFile(selected, 0, "web", secondAbort.signal), secondId = request(peer)
+  assert.ok(secondId > id)
+  const secondCancelled = assert.rejects(second); secondAbort.abort(); await secondCancelled
+  peer.deliver({ kind: "refused", id: secondId, code: "unavailable", retry: "never" })
+  const third = client.viewFile(selected, 0, "web", new AbortController().signal), thirdId = request(peer)
+  assert.ok(thirdId > secondId)
+  const thirdCancelled = assert.rejects(third); client.close(); await thirdCancelled
 })

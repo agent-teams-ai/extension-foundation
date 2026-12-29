@@ -3,7 +3,7 @@ import type { AssetFrame, AssetRequest as WireAssetRequest, ClientMessage, Serve
 
 const maximum = 5 * 1024 * 1024
 // Incoming UTF-16 text and its UTF-8 size check, two base64 strings, decoded string and a bounded numeric conversion chunk.
-const frameReserve = 7 * 1_048_576 + 2 * 786_432 + 10 * 8192
+const frameReserve = 9 * 1_048_576 + 2 * 786_432 + 10 * 8192
 const validDigest = /^sha256:[0-9a-f]{64}$/u
 const validBase64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u
 
@@ -85,6 +85,7 @@ export class AssetReceiver {
   }
   take(): Uint8Array {
     if (this.cancelled || !this.verified || this.buffer === undefined) throw new CallError("bad-message", "never")
+    // The verified buffer moves to the page owner; it must account for subsequent retention.
     const bytes = this.buffer
     this.dispose()
     return bytes
@@ -127,9 +128,10 @@ export class AssetTransfer {
   readonly receive = (reply: AssetReply): void => {
     if (reply.kind === "asset-aborted") { this.rejectOnce(new CallError("cancelled", "later")); this.finish(); return }
     if (reply.kind === "refused") {
-      if (!this.cancelled) { this.rejectOnce(new CallError(reply.code, reply.retry, reply.detail)); this.finish() }
-      return
+      this.rejectOnce(new CallError(reply.code, reply.retry, reply.detail)); this.finish(); return
     }
+    // A terminal message may already be in transit when stop is sent.
+    if (reply.kind === "asset-complete" && this.cancelled) { this.finish(); return }
     if (!this.channel.current() && !this.cancelled) this.cancel(new CallError("unavailable", "never"))
     if (reply.kind === "asset-frame") { this.receiveFrame(reply); return }
     if (reply.kind === "asset-complete" && !this.cancelled && !this.verifying && this.channel.current()) {

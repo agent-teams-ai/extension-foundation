@@ -9,7 +9,8 @@ const id = (value: unknown): value is number => typeof value === "number" && Num
 
 /** A hostile or corrupt transport frame never becomes a partial projection. */
 export function decode(text: string): ServerMessage {
-  if (new TextEncoder().encode(text).byteLength > 1_048_576) {throw new Error("too-large")}
+  // UTF-8 never uses fewer bytes than UTF-16 code units; bound allocation before encoding.
+  if (text.length > 1_048_576 || new TextEncoder().encode(text).byteLength > 1_048_576) {throw new Error("too-large")}
   const message: unknown = JSON.parse(text)
   if (!object(message)) {throw new Error("bad-message")}
   switch (message.kind) {
