@@ -2469,6 +2469,36 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
+  - id: package.extension.host.dom.look
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/dom/look
+    entrypoints:
+      - packages/host/src/dom/look/layout.ts
+      - packages/host/src/dom/look/layout-css.ts
+      - packages/host/src/dom/look/status.ts
+    allow:
+      boundaries:
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.dom.look.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/dom-look
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.host.dom.look
+      packages:
+        - "@extension-foundation/core"
+        - "jsdom"
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.client
     dependencyMode: runtime
     roots:
