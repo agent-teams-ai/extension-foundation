@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { dataPlan, packageDigest, readManifest } from "@extension-foundation/core";
+import type { Manifest } from "@extension-foundation/core";
 import { createHash } from "node:crypto";
 
 export const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -21,12 +22,6 @@ export interface BuiltPlugin {
   readonly source: string;
   readonly sourceFiles: readonly { readonly path: string; readonly digest: string }[];
   readonly contract?: string;
-}
-
-export interface Manifest {
-  readonly version: string;
-  readonly contributes: readonly { readonly id: string }[];
-  readonly requires: readonly { readonly plugin: string }[];
 }
 
 async function execute(command: string, args: readonly string[], cwd: string): Promise<string> {

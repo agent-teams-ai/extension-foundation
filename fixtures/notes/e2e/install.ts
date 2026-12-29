@@ -88,7 +88,8 @@ async function isolated(app: string): Promise<void> {
   }
 }
 
-export async function installNotes(options: { readonly desktop?: boolean } = {}): Promise<Installation> {
+export async function installNotes(options: { readonly desktop?: boolean; readonly i8b?: boolean } = {}): Promise<Installation> {
+  if (options.i8b === true && options.desktop !== true) throw new Error("i8b-test-desktop-required");
   const work = await mkdtemp(join(tmpdir(), "ef-notes-install-"));
   const dispose = () => rm(work, { recursive: true, force: true });
   try {
@@ -98,6 +99,16 @@ export async function installNotes(options: { readonly desktop?: boolean } = {})
     const app = join(work, "app");
     await mkdir(app);
     await copyApplication(app, archives, builtIns);
+    if (options.i8b) {
+      const source = join(repository, "fixtures/notes/e2e");
+      const target = join(app, "e2e");
+      await mkdir(target);
+      for (const file of ["asset-owner.ts", "build-plugins.ts", "built-ins.ts", "desktop-i8b-notes.ts",
+        "desktop-i8b-process.ts", "desktop-i8b-server.ts", "desktop-i8b-transport.ts", "desktop-w1-browser-page.ts",
+        "desktop-w1-fixture.ts", "install.ts"]) {
+        await cp(join(source, file), join(target, file));
+      }
+    }
     if (options.desktop) await materializeBuiltIns(app, builtIns);
     await pnpm(installFlags, app);
     await isolated(app);
