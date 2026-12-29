@@ -1,3 +1,4 @@
+import type { AssetDelivery } from "../../src/features/connections/domain/asset.ts"
 import { schedule } from "../../src/features/running/index.ts"
 import { nodeTransport, systemResolve } from "../../src/features/network/adapters/node-request.ts"
 import type { Connections } from "../../src/features/connections/contracts/connections.ts"
@@ -195,8 +196,8 @@ const answering = (construction: Effect.Effect<never>): Effect.Effect<{
 }> => construction
 
 const answeringConnection = (construction: Effect.Effect<never>): Effect.Effect<{
-  readonly instance: Connections
-  readonly capabilities: { readonly "extension-foundation/host/connections": Connections }
+  readonly instance: Connections<AssetDelivery>
+  readonly capabilities: { readonly "extension-foundation/host/connections": Connections<AssetDelivery> }
 }> => construction
 
 const chosenModules = (index: number, construction: Effect.Effect<never>) =>

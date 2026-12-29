@@ -1,3 +1,4 @@
+import type { AssetDelivery } from "../../src/features/connections/domain/asset.ts"
 import { prepareVersionHost } from "../composition/version-application/graph.ts"
 import assert from "node:assert/strict"
 import { Clock, Context, Effect } from "effect"
@@ -16,7 +17,7 @@ import { nativeInputs, ann, archiveOf, data } from "./host-support.ts"
 import { oneOwner } from "../../src/index.ts"
 
 export const key = { area: "notes", plugin: "acme/a" }
-class Roots extends Context.Service<Roots, { readonly probe: Dependencies; readonly connections: Connections }>()("test/private-version-application/Roots") {}
+class Roots extends Context.Service<Roots, { readonly probe: Dependencies; readonly connections: Connections<AssetDelivery> }>()("test/private-version-application/Roots") {}
 
 export function versionWorld() {
   const given = data(), loaded = new Set<string>(), invoked: string[] = []

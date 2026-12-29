@@ -1,3 +1,4 @@
+import type { AssetDelivery } from "../domain/asset.ts"
 import { newReference } from "../adapters/reference.ts"
 import { Effect } from "effect"
 import type { Context } from "effect"
@@ -44,7 +45,7 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
     void observed.then(clearClosing, clearClosing)
     return Effect.tryPromise({ try: () => observed, catch: (error) => error instanceof HostError ? error : new HostError("connection-cleanup-failed") })
   }
-  const port: Connections = {
+  const port: Connections<AssetDelivery> = {
     close,
     open: (id, subject, send, display) => Effect.gen(function* () {
       if (isClosed()) { return yield* Effect.fail(new HostError("host-closed")) }

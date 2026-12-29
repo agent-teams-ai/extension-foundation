@@ -1,3 +1,4 @@
+import type { AssetDelivery } from "../domain/asset.ts"
 import { defineContract } from "@get-modular/assembly"
 import type { CapabilitiesOf } from "@get-modular/assembly"
 import { CommandsContract } from "../../commands/composition/commands.contracts.ts"
@@ -11,6 +12,6 @@ import type { PlaceChoicesPorts } from "../../place-choices/composition/place-ch
 import type { Connections } from "../contracts/connections.ts"
 
 export { CommandsContract, QuestionsContract, GrantsContract, PlaceChoicesContract }
-export const ConnectionsContract = defineContract<Connections>()({ id: "extension-foundation/host/connections", revision: 2 })
+export const ConnectionsContract = defineContract<Connections<AssetDelivery>>()({ id: "extension-foundation/host/connections", revision: 2 })
 /** Neighbours still publish their complete manual maps; preserve those conflict checks. */
 export interface ConnectionsPorts extends CommandsPorts, QuestionsPorts, GrantsPorts, PlaceChoicesPorts, CapabilitiesOf<typeof ConnectionsContract> {}
