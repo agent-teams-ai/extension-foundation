@@ -80,7 +80,7 @@ export const encodedSize = (frame: string): number => new TextEncoder().encode(f
 
 /** JSON is inert: these validators never compile or evaluate a supplied schema. */
 export function parseMessage(frame: string): Incoming | undefined {
-  if (encodedSize(frame) > FRAME_LIMIT || /[\uD800-\uDFFF]/u.test(frame)) {return undefined}
+  if (frame.length > FRAME_LIMIT || encodedSize(frame) > FRAME_LIMIT || /[\uD800-\uDFFF]/u.test(frame)) {return undefined}
   try {
     const value: unknown = JSON.parse(frame)
     if (!Value.Check(message, value)) {return undefined}
