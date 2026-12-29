@@ -123,7 +123,7 @@ export function attemptView(options: AttemptOptions): () => void {
   }
   const launch = async (): Promise<void> => {
     let viewCss = ""
-    if (item.views[index]?.style !== undefined) {
+    if (item.views.at(index)?.style !== undefined) {
       const style = await read("style")
       if (!live()) { release(() => style.reservation.release(), report); return }
       styleReservation = style.reservation
@@ -151,7 +151,7 @@ export function attemptView(options: AttemptOptions): () => void {
       const result = source.prepare(operation, input); issued.add(result); return result
     } })
     const components = componentHost({ document, way, prefix, sheet: page.sheet ?? "", viewCss, styles: page.styles,
-      declared: item.views[index]?.components ?? [], special: page.special ?? [],
+      declared: item.views.at(index)?.components ?? [], special: page.special ?? [],
       key: `${item.digest}:${index}:${way}`, ...(page.create === undefined ? {} : { create: page.create }),
       ...(page.createField === undefined ? {} : { createField: page.createField }),
       look: { create: createSimpleLook(page.theme, resolveImage), css: simpleLookCss },

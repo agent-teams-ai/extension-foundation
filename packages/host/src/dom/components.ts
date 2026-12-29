@@ -19,12 +19,12 @@ const contentNode = (content: DrawnComponent["content"]): HTMLElement | ShadowRo
   content.nodeType === 9 ? (content as Document).body : content as HTMLElement | ShadowRoot
 
 function normalized(options: Options, kind: string, value: object, presentation: boolean): object {
-  const properties = { ...value } as Record<string, unknown>
-  if (!presentation) delete properties["editTransition"]
+  const properties = { ...value } as Record<string, unknown> & { editTransition?: unknown; run?: unknown }
+  if (!presentation) delete properties.editTransition
   if (kind !== "action" || !("run" in properties)) return properties
-  const prepared = properties["run"]
+  const prepared = properties.run
   if (typeof prepared !== "object" || prepared === null || !options.issued.has(prepared as Prepared)) throw new CallError("unavailable", "never")
-  delete properties["run"]
+  delete properties.run
   return { ...properties, onPress: () => {
     if (!options.live()) return
     void options.client.runPrepared(prepared as Prepared).catch(options.report)

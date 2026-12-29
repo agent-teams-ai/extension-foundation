@@ -34,7 +34,7 @@ export function tabs(theme: ThemeSource): DrawnComponent {
         const forward = (event.key === "ArrowRight") !== (theme.read().direction === "rtl")
         next = (position + (forward ? 1 : -1) + ids.length) % ids.length
       } else return
-      const target = ids[next]
+      const target = ids.at(next)
       if (target === undefined) return
       event.preventDefault(); entries.get(target)?.element.focus(); change?.(target)
     }
