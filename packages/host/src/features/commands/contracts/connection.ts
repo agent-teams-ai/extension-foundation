@@ -1,4 +1,5 @@
 import type { OrdinaryDraftField } from "./view-data.ts"
+import type { PluginFile } from "../../plugin-instance/contracts/files.ts"
 
 /** One authenticated attachment. Closing invalidates admission before awaiting cleanup. */
 export interface Connection {
@@ -12,4 +13,20 @@ export interface Connection {
  * Hints compare a person's installation/object/field and exact current artifact/schema;
  * replacement bytes, data sets or schemas deliberately discard pending drafts.
  */
-export interface ConnectionDisplayPolicy { readonly ordinaryDraftFields?: readonly OrdinaryDraftField[] }
+/** Trusted owner admits all read and encoding custody before any asset allocation. */
+export interface AssetLease {
+  readonly read: (file: PluginFile, signal: AbortSignal) => Promise<Uint8Array>
+  /** Settles only after all work and copies retained by this lease have actually settled. */
+  readonly close: () => Promise<void>
+}
+export interface AssetDelivery {
+  /** No waiting queue: absence means retriable overload before read or allocation. */
+  readonly acquire: (bytes: number, maxFrame: number) => AssetLease | undefined
+  /** Resolves or rejects only after the local frame write settles or custody is transferred. */
+  readonly sendFrame: (text: string) => Promise<void>
+}
+export interface ConnectionDisplayPolicy {
+  readonly ordinaryDraftFields?: readonly OrdinaryDraftField[]
+  /** Explicitly configured only for a qualified asset delivery owner. */
+  readonly assets?: AssetDelivery
+}
