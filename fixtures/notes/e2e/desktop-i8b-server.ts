@@ -56,6 +56,7 @@ export async function openI8bTransport(input: I8bTransportInput) {
   };
   let origin = "";
   let closing = false;
+  let connections = 0;
   const clients = new Set<Session>();
   const failures: unknown[] = [];
   const server = createServer((request, response) => {
@@ -113,7 +114,10 @@ export async function openI8bTransport(input: I8bTransportInput) {
     // Only the caller's separately owned onRetired may report retirement.
     const assets: AssetDelivery = { acquire: (bytes, maxFrame) => custody.acquire(bytes, maxFrame),
       onRetired: listener => custody.onRetired(listener), sendFrame };
-    const opened = Promise.resolve().then(() => input.area.connect(subject, send, { ...input.display, assets }));
+    const opened = Promise.resolve().then(() => {
+      connections += 1;
+      return input.area.connect(subject, send, { ...input.display, assets });
+    });
     void opened.then(value => {
       connection = value;
       if (!alive) return;
@@ -153,7 +157,7 @@ export async function openI8bTransport(input: I8bTransportInput) {
   if (typeof address !== "object" || address === null) throw new Error("i8b-test-listen-failed");
   origin = `http://127.0.0.1:${address.port}`;
   let stopped: Promise<void> | undefined;
-  return { origin, cookieName, sessions, close: (): Promise<void> => {
+  return { origin, cookieName, sessions, connections: () => connections, close: (): Promise<void> => {
     stopped ??= (async () => {
       closing = true;
       const active = [...clients];

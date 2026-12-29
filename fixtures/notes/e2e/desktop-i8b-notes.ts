@@ -62,7 +62,7 @@ export async function openI8bNotes(input: {
       scriptSha256: input.scriptSha256, limits: input.transport, assets: () => owner.forAttachment(neverRetired) });
     let finished: Promise<void> | undefined;
     return { origin: transport.origin, cookieName: transport.cookieName, sessions: transport.sessions,
-      reads: () => reads, usage: owner.usage,
+      connections: transport.connections, reads: () => reads, usage: owner.usage,
       close: (): Promise<void> => {
         finished ??= (async () => {
           await transport.close();

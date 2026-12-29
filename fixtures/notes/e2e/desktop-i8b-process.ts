@@ -88,8 +88,8 @@ async function main(): Promise<void> {
           phase = "active";
         } else {
           if (!Value.Check(commandSchema, value)) throw new Error("i8b-test-command-invalid");
-          if (value.kind === "stats") await send({ kind: "stats", reads: owner.reads(), usage: owner.usage() });
-          else { phase = "closing"; await owner.close(); await send({ kind: "closed", reads: owner.reads(), usage: owner.usage() }); complete = true; return; }
+          if (value.kind === "stats") await send({ kind: "stats", connections: owner.connections(), reads: owner.reads(), usage: owner.usage() });
+          else { phase = "closing"; await owner.close(); await send({ kind: "closed", connections: owner.connections(), reads: owner.reads(), usage: owner.usage() }); complete = true; return; }
         }
         at = carry.indexOf("\n");
       }
