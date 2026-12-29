@@ -1,10 +1,10 @@
-import type { Theme, ThemeSource } from "@extension-foundation/core/ui"
+import type { FromPage, Theme, ThemeSource } from "@extension-foundation/core/ui"
 
 /** One page owner closes this source; views borrow only its read/watch facet.
  * Defaults use system color and motion, root dir (rtl or ltr), and root lang,
  * browser language or "und". Applications can supply their own ready source.
  */
-export function browserTheme(document: Document, window: Window): { readonly source: ThemeSource; readonly close: () => void } {
+export function browserTheme(document: FromPage<"Document">, window: FromPage<"Window">): { readonly source: ThemeSource; readonly close: () => void } {
   const dark = window.matchMedia("(prefers-color-scheme: dark)")
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
   const listeners = new Set<() => void>()

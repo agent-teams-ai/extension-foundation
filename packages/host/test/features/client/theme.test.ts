@@ -14,9 +14,17 @@ test("page theme observes media and root attributes, deduplicates and closes", a
       removeEventListener: (_: string, cb: () => void) => state.listeners.delete(cb) }
   } })
   let languageListeners = 0
-  const add = window.addEventListener.bind(window), remove = window.removeEventListener.bind(window)
-  window.addEventListener = (...args) => { if (args[0] === "languagechange") languageListeners++; add(...args) }
-  window.removeEventListener = (...args) => { if (args[0] === "languagechange") languageListeners--; remove(...args) }
+  const add = window.addEventListener, remove = window.removeEventListener
+  Object.defineProperty(window, "addEventListener", { value: (type: string, listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions) => {
+    if (type === "languagechange") languageListeners++
+    Reflect.apply(add, window, [type, listener, options])
+  } })
+  Object.defineProperty(window, "removeEventListener", { value: (type: string, listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | EventListenerOptions) => {
+    if (type === "languagechange") languageListeners--
+    Reflect.apply(remove, window, [type, listener, options])
+  } })
   const owned = browserTheme(document, window)
   assert.equal(languageListeners, 1)
   assert.deepEqual(owned.source.read(), { dark: false, direction: "ltr", language: "en", reducedMotion: false })
