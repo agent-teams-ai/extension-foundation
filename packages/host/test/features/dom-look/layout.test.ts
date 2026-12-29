@@ -275,3 +275,63 @@ test("image uses only a page-approved lease and releases it on replacement, fail
   assert.equal(active, 0); assert.equal(released, 3)
   dom.window.close()
 })
+
+test("table accepts own plain cells and rejects inherited or accessor data without invoking getters", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document })
+  const theme = { read: (): Theme => ({ dark: false, direction: "ltr", language: "en", reducedMotion: false }), watch: () => () => {} }
+  const component = table(theme)
+  const cells: Record<string, string | number> = Object.create(null)
+  Object.defineProperty(cells, "__proto__", { value: "own value", enumerable: true })
+  const columns = [{ id: "toString", label: "Missing" }, { id: "__proto__", label: "Present" }]
+  const props = { label: "Safe", columns, rows: [{ id: "one", cells }] }
+  component.show(props)
+  const rendered = component.element.querySelectorAll("tbody td")
+  assert.equal(rendered.item(0)?.firstElementChild?.textContent, "")
+  assert.equal(rendered.item(1)?.firstElementChild?.textContent, "own value")
+  const before = component.element.textContent
+  let invoked = 0
+  const ownGetter = Object.defineProperty({}, "toString", { enumerable: true, get: () => { invoked++; return "bad" } })
+  const inherited: object = Object.create({ get toString() { invoked++; return "bad" } })
+  const hidden = Object.defineProperty({}, "toString", { enumerable: false, value: "bad" })
+  const rowGetter = Object.defineProperty({ id: "one" }, "cells", { enumerable: true, get: () => { invoked++; return cells } })
+  const rowsGetter = Object.defineProperty({ label: "Bad", columns }, "rows", { enumerable: true, get: () => { invoked++; return [] } })
+  const arrayGetter: object[] = []
+  Object.defineProperty(arrayGetter, "0", { enumerable: true, get: () => { invoked++; return { id: "one", cells } } })
+  const symbolCells = Object.defineProperty({}, Symbol("hidden"), { enumerable: true, value: "bad" })
+  const refused = (error: unknown) => error instanceof CallError && error.code === "unavailable" && error.retry === "never"
+  for (const invalid of [
+    { label: "Bad", columns, rows: [{ id: "one", cells: ownGetter }] },
+    { label: "Bad", columns, rows: [{ id: "one", cells: inherited }] },
+    { label: "Bad", columns, rows: [{ id: "one", cells: hidden }] },
+    { label: "Bad", columns, rows: [rowGetter] },
+    { label: "Bad", columns, rows: arrayGetter },
+    { label: "Bad", columns, rows: [{ id: "one", cells: symbolCells }] },
+    { label: "Bad", columns, rows: [{ id: "one", cells: { toString: Number.NaN } }] },
+    rowsGetter,
+  ]) {
+    assert.throws(() => component.show(invalid), refused)
+    assert.equal(component.element.textContent, before)
+    assert.equal(invoked, 0)
+  }
+  component.close(); dom.window.close()
+})
+
+test("table does not reread mutable cell data on a theme notification", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document })
+  let value: Theme = { dark: false, direction: "ltr", language: "en", reducedMotion: false }
+  const listeners = new Set<() => void>()
+  const theme = { read: () => value, watch: (listener: () => void) => {
+    listeners.add(listener); return () => { listeners.delete(listener) }
+  } }
+  const component = table(theme), cells = { name: "Original" }
+  const props = { label: "Rows", columns: [{ id: "name", label: "Name" }], rows: [{ id: "one", cells }] }
+  component.show(props)
+  cells.name = "Changed"
+  value = { ...value, dark: true }; for (const listener of listeners) listener()
+  assert.equal(component.element.querySelector("tbody td span")?.textContent, "Original")
+  component.show(props)
+  assert.equal(component.element.querySelector("tbody td span")?.textContent, "Changed")
+  component.close(); dom.window.close()
+})
