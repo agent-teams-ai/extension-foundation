@@ -281,7 +281,6 @@ boundaries:
       - fixtures/notes/e2e/desktop-document.ts
       - fixtures/notes/e2e/desktop-origin.test.ts
       - fixtures/notes/e2e/desktop-harness.ts
-      - fixtures/notes/e2e/desktop-i8b-electron.test.ts
       - fixtures/notes/e2e/desktop-i8b-notes.ts
       - fixtures/notes/e2e/desktop-i8b-process.ts
       - fixtures/notes/e2e/desktop-i8b-server.ts
