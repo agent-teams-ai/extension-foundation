@@ -2562,7 +2562,7 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
-  - id: package.extension.host.dom.look
+  - id: package.extension.host.dom-look
     dependencyMode: runtime
     roots:
       - packages/host/src/dom/look/layout.ts
@@ -2595,7 +2595,7 @@ boundaries:
         - "@extension-foundation/core"
       builtins: []
       runtimeReferences: []
-  - id: package.extension.host.dom.testing
+  - id: package.extension.host.dom-testing
     dependencyMode: runtime
     roots:
       - packages/host/src/dom/testing/index.ts
@@ -2614,14 +2614,14 @@ boundaries:
         - "@extension-foundation/core"
       builtins: []
       runtimeReferences: []
-  - id: package.extension.host.dom.look.test
+  - id: package.extension.host.dom-look.test
     dependencyMode: development
     roots:
       - packages/host/test/features/dom-look
     entrypoints: []
     allow:
       boundaries:
-        - package.extension.host.dom.look
+        - package.extension.host.dom-look
       packages:
         - "@extension-foundation/core"
         - "jsdom"
@@ -2629,14 +2629,14 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
-  - id: package.extension.host.dom.testing.test
+  - id: package.extension.host.dom-testing.test
     dependencyMode: development
     roots:
       - packages/host/test/features/dom-testing
     entrypoints: []
     allow:
       boundaries:
-        - package.extension.host.dom.testing
+        - package.extension.host.dom-testing
       packages:
         - "jsdom"
       builtins:
@@ -2711,7 +2711,7 @@ boundaries:
       boundaries:
         - package.extension.host.client
         - package.extension.host.dom.contracts
-        - package.extension.host.dom.look
+        - package.extension.host.dom-look
         - package.extension.core
       packages:
         - "@extension-foundation/core"
