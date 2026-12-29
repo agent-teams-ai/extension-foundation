@@ -246,7 +246,52 @@ boundaries:
   - id: repository.fixture-notes.e2e
     dependencyMode: development
     roots:
-      - fixtures/notes/e2e
+      - fixtures/notes/e2e/application-transport.test.ts
+      - fixtures/notes/e2e/asset-owner.test.ts
+      - fixtures/notes/e2e/asset-owner.ts
+      - fixtures/notes/e2e/build-plugins.test.ts
+      - fixtures/notes/e2e/build-plugins.ts
+      - fixtures/notes/e2e/built-ins.test.ts
+      - fixtures/notes/e2e/built-ins.ts
+      - fixtures/notes/e2e/bundle-policy.test.ts
+      - fixtures/notes/e2e/child-frame.test.ts
+      - fixtures/notes/e2e/close-application.test.ts
+      - fixtures/notes/e2e/connection-lines.test.ts
+      - fixtures/notes/e2e/desktop-desk.ts
+      - fixtures/notes/e2e/desktop-document.test.ts
+      - fixtures/notes/e2e/desktop-document.ts
+      - fixtures/notes/e2e/desktop-file-url.test.ts
+      - fixtures/notes/e2e/desktop-harness.ts
+      - fixtures/notes/e2e/desktop-i8b-notes.ts
+      - fixtures/notes/e2e/desktop-i8b-process.ts
+      - fixtures/notes/e2e/desktop-i8b-server.ts
+      - fixtures/notes/e2e/desktop-launch-input.test.ts
+      - fixtures/notes/e2e/desktop-w1-browser.test.ts
+      - fixtures/notes/e2e/desktop-w1-fixture.ts
+      - fixtures/notes/e2e/desktop.journey.ts
+      - fixtures/notes/e2e/desktop.removal.journey.ts
+      - fixtures/notes/e2e/desktop.rollback.journey.ts
+      - fixtures/notes/e2e/desktop.update.journey.ts
+      - fixtures/notes/e2e/draft-memory.test.ts
+      - fixtures/notes/e2e/draft-save.test.ts
+      - fixtures/notes/e2e/grants.ts
+      - fixtures/notes/e2e/history-pages.test.ts
+      - fixtures/notes/e2e/history-reader.test.ts
+      - fixtures/notes/e2e/install.ts
+      - fixtures/notes/e2e/network.ts
+      - fixtures/notes/e2e/node-scope.types.ts
+      - fixtures/notes/e2e/package-reader-fixtures.ts
+      - fixtures/notes/e2e/package-readers.test.ts
+      - fixtures/notes/e2e/permissions.test.ts
+      - fixtures/notes/e2e/process.ts
+      - fixtures/notes/e2e/profile.test.ts
+      - fixtures/notes/e2e/reuse.test.ts
+      - fixtures/notes/e2e/reviewed.ts
+      - fixtures/notes/e2e/scenarios.test.ts
+      - fixtures/notes/e2e/secrets.test.ts
+      - fixtures/notes/e2e/shortcuts.test.ts
+      - fixtures/notes/e2e/storage-owner.test.ts
+      - fixtures/notes/e2e/storage.test.ts
     entrypoints: []
     allow:
       boundaries:
@@ -2517,7 +2562,7 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
-  - id: package.extension.host.dom.look
+  - id: package.extension.host.dom-look
     dependencyMode: runtime
     roots:
       - packages/host/src/dom/look/layout.ts
@@ -2550,7 +2595,7 @@ boundaries:
         - "@extension-foundation/core"
       builtins: []
       runtimeReferences: []
-  - id: package.extension.host.dom.testing
+  - id: package.extension.host.dom-testing
     dependencyMode: runtime
     roots:
       - packages/host/src/dom/testing/index.ts
@@ -2569,14 +2614,14 @@ boundaries:
         - "@extension-foundation/core"
       builtins: []
       runtimeReferences: []
-  - id: package.extension.host.dom.look.test
+  - id: package.extension.host.dom-look.test
     dependencyMode: development
     roots:
       - packages/host/test/features/dom-look
     entrypoints: []
     allow:
       boundaries:
-        - package.extension.host.dom.look
+        - package.extension.host.dom-look
       packages:
         - "@extension-foundation/core"
         - "jsdom"
@@ -2584,14 +2629,14 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
-  - id: package.extension.host.dom.testing.test
+  - id: package.extension.host.dom-testing.test
     dependencyMode: development
     roots:
       - packages/host/test/features/dom-testing
     entrypoints: []
     allow:
       boundaries:
-        - package.extension.host.dom.testing
+        - package.extension.host.dom-testing
       packages:
         - "jsdom"
       builtins:
@@ -2666,7 +2711,7 @@ boundaries:
       boundaries:
         - package.extension.host.client
         - package.extension.host.dom.contracts
-        - package.extension.host.dom.look
+        - package.extension.host.dom-look
         - package.extension.core
       packages:
         - "@extension-foundation/core"
