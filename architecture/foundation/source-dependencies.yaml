@@ -2487,6 +2487,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.core
+        - package.extension.host.dom.contracts
         - package.extension.host.client
       packages:
         - "@extension-foundation/core"
@@ -2501,7 +2502,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.core
-        - package.extension.host.dom
+        - package.extension.host.dom.contracts
       packages:
         - "@extension-foundation/core"
       builtins: []

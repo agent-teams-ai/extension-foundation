@@ -67,6 +67,7 @@ export const layoutCss = `
   .plugin-look-table [data-align="end"] { text-align: end; }
   .plugin-look-image { display: inline-block; width: var(--plugin-look-width, auto); height: var(--plugin-look-height, auto);
     max-width: 100%; overflow-wrap: anywhere; color: var(--plugin-text, var(--plugin-look-default-text)); }
+  .plugin-look-image img { max-width: 100%; }
   .plugin-look-field label { display: flex; flex-direction: column; gap: var(--plugin-space-small, 0.25rem); }
   .plugin-look-field input, .plugin-look-field textarea, .plugin-look-field select {
     box-sizing: border-box; max-width: 100%; font: inherit;

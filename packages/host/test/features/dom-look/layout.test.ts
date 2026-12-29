@@ -216,10 +216,9 @@ test("image exposes its alternative without fetching an unapproved source", () =
   const theme = { read: (): Theme => ({ dark: false, direction: "ltr", language: "en", reducedMotion: false }), watch: () => () => {} }
   const component = image(theme)
   component.show({ source: "https://example.invalid/image", label: "Diagram", width: 100 })
-  assert.equal(component.element.getAttribute("role"), "img")
-  assert.equal(component.element.getAttribute("aria-label"), "Diagram")
+  assert.equal(component.element.querySelector('[role="img"]')?.getAttribute("aria-label"), "Diagram")
   assert.equal(component.element.textContent, "Diagram")
-  assert.equal(component.element.querySelector("img"), null)
+  assert.equal(component.element.querySelector("img[src]"), null)
   assert.equal(component.content.isConnected, false)
   component.close(); dom.window.close()
 })
@@ -235,5 +234,44 @@ test("the look recognizes each standard kind and refuses an unknown kind", () =>
     component.close()
   }
   assert.throws(() => create("unknown"), (error: unknown) => error instanceof CallError && error.code === "unavailable")
+  dom.window.close()
+})
+
+
+test("image uses only a page-approved lease and releases it on replacement, failure and close", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document })
+  const theme = { read: (): Theme => ({ dark: false, direction: "ltr", language: "en", reducedMotion: false }), watch: () => () => {} }
+  const url = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
+  let active = 0, acquired = 0, released = 0
+  const component = image(theme, source => {
+    if (source !== "fixture://badge") return undefined
+    active++; acquired++
+    let closed = false
+    return { url, close: () => { if (!closed) { closed = true; active--; released++ } } }
+  })
+  component.show({ source: "fixture://badge", label: "Badge", width: 24, height: 16 })
+  const picture = component.element.querySelector("img")!
+  assert.equal(picture.getAttribute("src"), url)
+  assert.equal(picture.alt, "Badge")
+  assert.equal(picture.getAttribute("width"), "24"); assert.equal(picture.getAttribute("height"), "16")
+  assert.equal(active, 1)
+  component.show({ source: "fixture://badge", label: "Badge" })
+  assert.equal(acquired, 1)
+  component.show({ source: "https://example.invalid/not-approved", label: "Other" })
+  assert.equal(active, 0); assert.equal(released, 1)
+  assert.equal(picture.hasAttribute("src"), false)
+  assert.equal(component.element.querySelector("img"), null)
+  assert.equal(component.element.querySelector('[role="img"]')?.textContent, "Other")
+  component.show({ source: "fixture://badge", label: "Badge" })
+  assert.equal(active, 1)
+  component.element.querySelector("img")!.dispatchEvent(new dom.window.Event("error"))
+  assert.equal(active, 0); assert.equal(released, 2)
+  assert.equal(component.element.querySelector("img"), null)
+  component.close()
+  component.show({ source: "fixture://badge", label: "Badge" })
+  assert.equal(active, 1)
+  component.close(); component.close()
+  assert.equal(active, 0); assert.equal(released, 3)
   dom.window.close()
 })

@@ -1,4 +1,4 @@
-import type { CreateComponent } from "../index.ts"
+import type { CreateComponent } from "../contracts.ts"
 import type { DrawnComponent } from "@extension-foundation/core/ui"
 import { basic, type Problem } from "./inspect.ts"
 import { fixture, kinds, sample } from "./fixtures.ts"
