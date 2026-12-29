@@ -11,3 +11,13 @@ export type {
   Space, StackProps, StatusProps, TableProps, TableSort, TabsProps, TextProps,
 } from "./properties.ts"
 export type { DescribedContribution, Fits, InputMap, Link, Mapped, Need, Place as PlaceDefinition, Theme, ThemeSource, Ui, Uses, Views } from "../contract/index.ts"
+
+export type {
+  AnyCap, AnyOp, AnyReadable, Api, Bare, Calls, Ctx,
+  DescribedUse, DescribedView, InputOf, KeyArg, Load, NeedUnion, NeededSettings,
+  Needs, NeedsOf, OpNeeds, PlatformApi, ReadInRun, ReadInView, ReadableState,
+  Reads, Ready, Secret, SettingOf, SettingValue, Settings, SettingsOf,
+  Styles, View, ViewEntry,
+} from "../contract/index.ts"
+export type { Described, DraftMatch, In, MinimalSignal, Out, ReadonlyViewState, Signal, State, ViewSnapshot } from "../contract/index.ts"
+export type { Json, ManifestAction, NeedUse } from "../manifest/index.ts"

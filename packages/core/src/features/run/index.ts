@@ -10,3 +10,11 @@ export type { ViewContext, ViewContextOptions, ViewPorts, ViewState, ViewSource 
 export { mayCall, outerInputOf } from "./may-call.ts"
 export { CallError } from "../errors/index.ts"
 export { canonicalJson } from "../manifest/canonical-json.ts"
+
+export type {
+  AnyCap, AnyOp, AnyReadable, Api, Bare, Calls, Ctx,
+  DescribedUse, DescribedView, InputOf, KeyArg, Load, NeedUnion, NeededSettings,
+  Needs, NeedsOf, OpNeeds, PlatformApi, ReadInRun, ReadInView, ReadableState,
+  Reads, Ready, Secret, SettingOf, SettingValue, Settings, SettingsOf,
+  Styles, View, ViewEntry,
+} from "../contract/index.ts"
