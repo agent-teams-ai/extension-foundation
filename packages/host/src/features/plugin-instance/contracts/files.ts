@@ -1,12 +1,5 @@
-import type { PackageContents } from "@extension-foundation/core"
-
-/** The tuple must come from the verified manifest, not a requester's assertion. */
-export interface PluginFile {
-  readonly packageDigest: string
-  readonly path: string
-  readonly fileDigest: string
-  readonly size: number
-}
+import type { PackageContents, PluginFile } from "@extension-foundation/core"
+export type { PluginFile } from "@extension-foundation/core"
 
 /** A missing, corrupt or mismatched resource. It confers no installation authority. */
 export class PluginFileUnavailable extends Error {

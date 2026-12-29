@@ -52,9 +52,9 @@ export interface HostOptions {
   readonly network?: { readonly allow: readonly string[] }
 }
 
-export interface Host {
+export interface Host<Display extends ConnectionDisplayPolicy = ConnectionDisplayPolicy> {
   /** `id`: 1-200 characters without a lone surrogate. Resolves after the plugins of the area were started. */
-  readonly area: (id: string) => Promise<Area>
+  readonly area: (id: string) => Promise<Area<Display>>
   readonly close: () => Promise<CleanupReport>
 }
 
@@ -92,8 +92,8 @@ export interface CallOptions {
 }
 
 /** Every command that changes something takes the person or agent who asks as its last argument. */
-export interface Area {
-  readonly connect: (by: Subject, send: (text: string) => void, display?: ConnectionDisplayPolicy) => Promise<Connection>
+export interface Area<Display extends ConnectionDisplayPolicy = ConnectionDisplayPolicy> {
+  readonly connect: (by: Subject, send: (text: string) => void, display?: Display) => Promise<Connection>
   /** Reads the original accepted change. An operation ID itself grants no authority. */
   readonly operation: (plugin: string, operation: string, by: Subject) => Promise<OperationStatus>
   readonly preview: (source: string, by: Subject) => Promise<InstallPreview>

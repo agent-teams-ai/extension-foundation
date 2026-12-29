@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer"
 import { Cause, Effect, Scope } from "effect"
-import type { AssetDelivery, PluginFile } from "../../contracts/connections.ts"
+import type { PluginFile } from "@extension-foundation/core"
+import type { AssetDelivery } from "../../domain/asset.ts"
 import { encodedSize, FRAME_LIMIT } from "../../domain/messages.ts"
 import type { AssetRequest } from "../../domain/messages.ts"
 import type { Active, Session } from "../records/connection.ts"
