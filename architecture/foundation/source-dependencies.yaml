@@ -2480,9 +2480,11 @@ boundaries:
       - packages/host/src/dom/look/action.ts
       - packages/host/src/dom/look/containers.ts
       - packages/host/src/dom/look/tabs.ts
+      - packages/host/src/dom/look/field.ts
     allow:
       boundaries:
         - package.extension.core
+        - package.extension.host.client
       packages:
         - "@extension-foundation/core"
       builtins: []

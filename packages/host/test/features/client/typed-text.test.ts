@@ -9,17 +9,20 @@ test("one authority rejects late edits and resets once after composition", () =>
   const element = dom.window.document.querySelector("input")!
   const edit = createTypedEdit("")
   const changes: { value: string; receipt: EditReceipt }[] = []
-  const field = typedText({ element, edit, change: (value, receipt) => { changes.push({ value, receipt }) } })
+  const field = typedText({ element, change: value => { changes.push({ value, receipt: edit.change(value) }) } })
+  const render = (value: string, intent?: Parameters<typeof edit.render>[1]) => {
+    const result = edit.render(value, intent); field.render(result.value, result.transition)
+  }
   const event = (name: string) => element.dispatchEvent(new dom.window.Event(name))
   const type = (value: string) => { element.value = value; event("input") }
   type("A"); type("AB"); type("A")
-  field.render("old correction", { kind: "ack", receipt: changes[1]!.receipt })
+  render("old correction", { kind: "ack", receipt: changes[1]!.receipt })
   assert.equal(element.value, "A")
   event("compositionstart")
   element.value = "composing"; event("input")
   const reset = edit.reset()
-  field.render("reset", { kind: "reset", reset })
-  field.render("stale", { kind: "ack", receipt: changes[2]!.receipt })
+  render("reset", { kind: "reset", reset })
+  render("stale", { kind: "ack", receipt: changes[2]!.receipt })
   assert.equal(element.value, "composing")
   event("compositionend")
   assert.equal(element.value, "reset")
@@ -29,13 +32,13 @@ test("one authority rejects late edits and resets once after composition", () =>
   element.setSelectionRange(2, 3)
   event("compositionstart")
   element.value = "nextX"; event("input")
-  field.render("correction", { kind: "ack", receipt: changes[3]!.receipt })
+  render("correction", { kind: "ack", receipt: changes[3]!.receipt })
   assert.equal(element.value, "nextX")
   event("compositionend"); event("input")
   assert.equal(changes.length, 5)
   assert.equal(changes[4]!.value, "nextX")
   element.setSelectionRange(2, 4)
-  field.render("cut", { kind: "ack", receipt: changes[4]!.receipt })
+  render("cut", { kind: "ack", receipt: changes[4]!.receipt })
   assert.equal(element.value, "cut")
   assert.equal(element.selectionStart, 2)
   assert.equal(element.selectionEnd, 3)
@@ -51,11 +54,14 @@ test("composition keeps a same-text edit distinct and applies an ack when there 
   const element = dom.window.document.querySelector("textarea")!
   const edit = createTypedEdit("")
   const receipts: EditReceipt[] = []
-  const field = typedText({ element, edit, change: (_value, receipt) => { receipts.push(receipt) } })
+  const field = typedText({ element, change: value => { receipts.push(edit.change(value)) } })
+  const render = (value: string, intent?: Parameters<typeof edit.render>[1]) => {
+    const result = edit.render(value, intent); field.render(result.value, result.transition)
+  }
   const event = (name: string) => element.dispatchEvent(new dom.window.Event(name))
   element.value = "A"; event("input")
   event("compositionstart")
-  field.render("corrected", { kind: "ack", receipt: receipts[0]! })
+  render("corrected", { kind: "ack", receipt: receipts[0]! })
   assert.equal(element.value, "A")
   event("compositionend")
   assert.equal(element.value, "corrected")
@@ -64,7 +70,7 @@ test("composition keeps a same-text edit distinct and applies an ack when there 
   element.value = "A"; event("input")
   event("compositionend"); event("input")
   assert.equal(receipts.length, 3)
-  field.render("stale", { kind: "ack", receipt: receipts[1]! })
+  render("stale", { kind: "ack", receipt: receipts[1]! })
   assert.equal(element.value, "A")
   field.close(); edit.close(); dom.window.close()
 })

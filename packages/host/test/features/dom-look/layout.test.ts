@@ -1,12 +1,14 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { JSDOM } from "jsdom"
-import type { Theme } from "@extension-foundation/core/ui"
+import { createTypedEdit, type EditIntent, type EditReceipt, type Theme } from "@extension-foundation/core/ui"
+import { CallError } from "@extension-foundation/core/run"
 import { box, text } from "../../../src/dom/look/layout.ts"
 import { status } from "../../../src/dom/look/status.ts"
 import { action } from "../../../src/dom/look/action.ts"
 import { form } from "../../../src/dom/look/containers.ts"
 import { tabs } from "../../../src/dom/look/tabs.ts"
+import { field } from "../../../src/dom/look/field.ts"
 
 test("layout keeps children and observes the actual page theme only while shown", () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>")
@@ -122,5 +124,61 @@ test("tabs use keyboard navigation without replacing the focused tab", () => {
   assert.equal(component.element.querySelectorAll('[role="tab"]')[1], buttons[1])
   assert.equal(document.activeElement, buttons[1])
   assert.equal(component.content.firstChild, child)
+  component.close(); dom.window.close()
+})
+
+test("field uses normalized transitions, preserves composition, and rejects changed semantics", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document })
+  let themeValue: Theme = { dark: false, direction: "ltr", language: "en", reducedMotion: false }
+  const listeners = new Set<() => void>()
+  const theme = { read: () => themeValue, watch: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } } }
+  const authority = createTypedEdit("")
+  const receipts: EditReceipt[] = []
+  const component = field(theme)
+  const show = (value: string, intent?: EditIntent) => {
+    const result = authority.render(value, intent)
+    component.show({ type: "text", label: "Name", value: result.value, editTransition: result.transition,
+      onChange: (next: string) => { receipts.push(authority.change(next)) } })
+  }
+  show("")
+  const input = component.element.querySelector("input")!
+  input.value = "A"; input.dispatchEvent(new dom.window.Event("input"))
+  themeValue = { ...themeValue, dark: true }; for (const listener of listeners) listener()
+  assert.equal(input.value, "A")
+  input.value = "AB"; input.dispatchEvent(new dom.window.Event("input"))
+  input.value = "A"; input.dispatchEvent(new dom.window.Event("input"))
+  show("old", { kind: "ack", receipt: receipts[1]! })
+  assert.equal(input.value, "A")
+  input.dispatchEvent(new dom.window.Event("compositionstart"))
+  input.value = "composing"; input.dispatchEvent(new dom.window.Event("input"))
+  const reset = authority.reset()
+  show("reset", { kind: "reset", reset })
+  assert.equal(input.value, "composing")
+  input.dispatchEvent(new dom.window.Event("compositionend"))
+  input.dispatchEvent(new dom.window.Event("input"))
+  assert.equal(input.value, "reset")
+  assert.equal(receipts.length, 3)
+  assert.throws(() => component.show({ type: "number", label: "Name", value: 1, onChange: () => {} }),
+    (error: unknown) => error instanceof CallError && error.code === "unavailable")
+  component.close()
+  assert.equal(input.value, "")
+  component.show({ type: "number", label: "Amount", value: 1, onChange: () => {} })
+  assert.equal(component.element.querySelector("input")?.value, "1")
+  component.close(); authority.close(); dom.window.close()
+})
+
+test("number retains incomplete text through an undefined synchronous update", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document })
+  const theme = { read: (): Theme => ({ dark: false, direction: "ltr", language: "en", reducedMotion: false }), watch: () => () => {} }
+  const component = field(theme)
+  let changed: number | undefined = 1
+  component.show({ type: "number", label: "Amount", value: 1, onChange: (value: number | undefined) => { changed = value } })
+  const input = component.element.querySelector("input")!
+  input.value = "1."; input.dispatchEvent(new dom.window.Event("input"))
+  assert.equal(changed, undefined)
+  component.show({ type: "number", label: "Amount", value: undefined, onChange: (value: number | undefined) => { changed = value } })
+  assert.equal(input.value, "1.")
   component.close(); dom.window.close()
 })

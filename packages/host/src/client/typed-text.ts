@@ -1,12 +1,11 @@
-import type { EditIntent, EditReceipt, TypedEdit } from "@extension-foundation/core/ui"
+import type { DrawnFieldPresentation } from "@extension-foundation/core/ui"
 
-/** A field borrows the mount's edit authority; close only detaches its DOM listeners. */
+/** The renderer owns edit correlation; this adapter only manages DOM input and composition. */
 export function typedText(options: {
   readonly element: HTMLInputElement | HTMLTextAreaElement
-  readonly edit: TypedEdit
-  readonly change: (value: string, receipt: EditReceipt) => void
-}): { readonly render: (value: string, intent?: EditIntent) => void; readonly close: () => void } {
-  const { element, edit, change } = options
+  readonly change: (value: string) => void
+}): { readonly render: (value: string, transition?: DrawnFieldPresentation["editTransition"]) => void; readonly close: () => void } {
+  const { element, change } = options
   let closed = false
   let composing = false
   let pendingReset: string | undefined
@@ -22,7 +21,7 @@ export function typedText(options: {
     const value = element.value
     if (!force && value === published) return
     published = value
-    change(value, edit.change(value))
+    change(value)
   }
   const input = (event: Event) => {
     if (composing) { compositionChanged = true; return }
@@ -44,13 +43,12 @@ export function typedText(options: {
   element.addEventListener("compositionstart", start)
   element.addEventListener("compositionend", end)
   return {
-    render: (value, intent) => {
+    render: (value, transition) => {
       if (closed) throw new Error("typed text is closed")
-      const result = edit.render(value, intent)
       if (composing) {
-        if (result.transition === "reset") pendingReset = result.value
-        else if (result.transition === "ack") pendingAck = result.value
-      } else apply(result.value)
+        if (transition === "reset") pendingReset = value
+        else if (transition === "ack") pendingAck = value
+      } else apply(value)
     },
     close: () => {
       if (closed) return

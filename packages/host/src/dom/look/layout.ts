@@ -21,21 +21,21 @@ export function attribute(element: HTMLElement, name: string, value: string | bo
 }
 
 /** The page owns theme; this component owns only its show-scoped subscription. */
-export function withTheme<P extends object>(theme: ThemeSource, element: HTMLElement, paint: (props: P, dark: boolean) => void, content: HTMLElement = element): DrawnComponent {
+export function withTheme<P extends object>(theme: ThemeSource, element: HTMLElement, paint: (props: P, dark: boolean, cause: "show" | "theme") => void, content: HTMLElement = element): DrawnComponent {
   let current: P | undefined
   let stop: (() => void) | undefined
-  const refresh = () => {
+  const refresh = (cause: "show" | "theme") => {
     if (current === undefined) return
     const { dark } = theme.read()
     attribute(element, "data-plugin-look-dark", dark)
-    paint(current, dark)
+    paint(current, dark, cause)
   }
   return {
     element, content,
     show: (props: object) => {
       current = props as P
-      refresh()
-      if (stop === undefined) stop = theme.watch(refresh)
+      refresh("show")
+      if (stop === undefined) stop = theme.watch(() => { refresh("theme") })
     },
     close: () => {
       current = undefined

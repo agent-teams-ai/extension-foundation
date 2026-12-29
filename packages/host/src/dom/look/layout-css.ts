@@ -59,6 +59,18 @@ export const layoutCss = `
   .plugin-look-action:focus-visible, .plugin-look button:focus-visible {
     outline: 2px solid var(--plugin-focus, var(--plugin-look-default-focus)); outline-offset: 2px;
   }
+  .plugin-look-field label { display: flex; flex-direction: column; gap: var(--plugin-space-small, 0.25rem); }
+  .plugin-look-field input, .plugin-look-field textarea, .plugin-look-field select {
+    box-sizing: border-box; max-width: 100%; font: inherit;
+    color: var(--plugin-text, var(--plugin-look-default-text)); background: var(--plugin-surface, var(--plugin-look-default-surface));
+    border: 1px solid var(--plugin-border, var(--plugin-look-default-border));
+    border-radius: var(--plugin-radius-small, 0.25rem); padding: var(--plugin-space-small, 0.25rem);
+  }
+  .plugin-look-field[data-size="small"] { font-size: var(--plugin-font-size-small, 0.875rem); }
+  .plugin-look-field[data-size="large"] { font-size: var(--plugin-font-size-large, 1.25rem); }
+  .plugin-look-field [aria-invalid="true"] { border-color: var(--plugin-danger, var(--plugin-look-default-danger)); }
+  .plugin-look-field [role="alert"] { color: var(--plugin-danger, var(--plugin-look-default-danger)); }
+  .plugin-look-field [aria-readonly="true"] { cursor: default; }
   .plugin-look-tabs [role="tablist"] { display: flex; flex-wrap: wrap; gap: var(--plugin-space-small, 0.25rem); }
   .plugin-look-tabs [aria-selected="true"] { color: var(--plugin-onAccent, var(--plugin-look-default-onAccent));
     background: var(--plugin-accent, var(--plugin-look-default-accent)); }
