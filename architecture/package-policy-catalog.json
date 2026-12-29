@@ -111,6 +111,23 @@
             ]
           },
           {
+            "id": "dom",
+            "role": "outer-adapter",
+            "files": [
+              "src/dom/attempt.ts",
+              "src/dom/choose-view.ts",
+              "src/dom/components.ts",
+              "src/dom/index.ts",
+              "src/dom/mount-view.ts",
+              "src/dom/styles.ts"
+            ],
+            "entrypoints": [
+              "src/dom/index.ts",
+              "src/dom/styles.ts"
+            ],
+            "tests": [{ "id": "dom.test", "root": "test/features/dom" }]
+          },
+          {
             "id": "react",
             "role": "react-adapter",
             "files": [

@@ -2515,6 +2515,40 @@ boundaries:
         - "@get-modular/observation"
       builtins: []
       runtimeReferences: []
+  - id: package.extension.host.dom
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/dom/attempt.ts
+      - packages/host/src/dom/choose-view.ts
+      - packages/host/src/dom/components.ts
+      - packages/host/src/dom/index.ts
+      - packages/host/src/dom/mount-view.ts
+      - packages/host/src/dom/styles.ts
+    entrypoints:
+      - packages/host/src/dom/index.ts
+      - packages/host/src/dom/styles.ts
+    allow:
+      boundaries:
+        - package.extension.host.client
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.dom.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/dom
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.host.dom
+      packages:
+        - jsdom
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.client.test
     dependencyMode: development
     roots:

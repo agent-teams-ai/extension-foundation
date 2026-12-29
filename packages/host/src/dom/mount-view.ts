@@ -37,7 +37,7 @@ export function mountView(options: MountOptions): Mounted {
       if (!permitted) continue
       let pending: FailureReason | undefined
       let ready = false
-      const stop = attemptView({ ...options, input, index, way: choice.styles, prefix, failedAttempt: (reason) => {
+      const stop = attemptView({ ...options, input, index, way: choice.styles, prefix: `${prefix}v${index}`, failedAttempt: (reason) => {
         if (closed || serial !== generation) return
         if (!ready) { pending = reason; return }
         next(index + 1, reason)

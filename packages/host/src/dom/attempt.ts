@@ -68,20 +68,26 @@ export function attemptView(options: AttemptOptions): () => void {
       styleReservation = undefined
     }
     for (const stop of releases.reverse()) release(stop, report)
-    shell.remove()
+    release(() => shell.remove(), report)
   }
   const fail = (reason: FailureReason): void => {
     if (closed) return
     cleanup(); failedAttempt(reason)
   }
-  const stopClock = (page.timer ?? browserTimer).after(10_000, () => fail("timeout"))
+  let stopClock = () => {}
   let timerActive = true
   const stopTimer = () => { if (timerActive) { timerActive = false; stopClock() } }
   releases.push(stopTimer)
   try {
+    stopClock = (page.timer ?? browserTimer).after(10_000, () => fail("timeout"))
+    if (!timerActive) stopClock()
+  } catch (error) { report(error); fail("error"); return cleanup }
+  if (closed) return cleanup
+  try {
     attachment = client.view(item, options.input, { root, styles: styleTarget, overlay, theme: page.theme,
       place: () => { throw new CallError("unavailable", "never") } })
     attachment.ctx.signal.addEventListener("abort", cleanup, { once: true })
+    if (!trusted()) { fail("error"); return cleanup }
   } catch (error) { report(error); fail("error"); return cleanup }
 
   const read = async (part: "web" | "style"): Promise<{ readonly bytes: Uint8Array; readonly reservation: PageReservation }> => {
@@ -114,7 +120,7 @@ export function attemptView(options: AttemptOptions): () => void {
     const module = await read("web")
     if (!trusted()) { release(() => module.reservation.release(), report); fail("error"); return }
     try { module.reservation.retainUntilRealmRetired() }
-    catch (error) { module.reservation.release(); throw error }
+    catch (error) { release(() => module.reservation.release(), report); throw error }
     const mount: KitMount = await fixture.load(module.bytes)
     if (!trusted()) { fail("error"); return }
     const issued = new WeakSet<Prepared>()

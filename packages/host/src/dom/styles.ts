@@ -8,8 +8,8 @@ const isDocument = (root: Document | ShadowRoot): root is Document => root.nodeT
 export function createStyleOwner(): StyleOwner {
   const roots = new WeakMap<Document | ShadowRoot, Map<string, Entry>>()
   return { use: (root, key, css) => {
-    let entries = roots.get(root)
-    if (entries === undefined) { entries = new Map(); roots.set(root, entries) }
+    const entries = roots.get(root) ?? new Map<string, Entry>()
+    if (!roots.has(root)) roots.set(root, entries)
     let entry = entries.get(key)
     if (entry === undefined) {
       if (isDocument(root)) {
