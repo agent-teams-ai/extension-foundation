@@ -153,6 +153,7 @@ export function attemptView(options: AttemptOptions): () => void {
     const components = componentHost({ document, way, prefix, sheet: page.sheet ?? "", viewCss, styles: page.styles,
       declared: item.views[index]?.components ?? [], special: page.special ?? [],
       key: `${item.digest}:${index}:${way}`, ...(page.create === undefined ? {} : { create: page.create }),
+      ...(page.createField === undefined ? {} : { createField: page.createField }),
       look: { create: createSimpleLook(page.theme, resolveImage), css: simpleLookCss },
       live, client, issued, failed: () => fail("error"), componentFailed: () => fail("component"), report, releaseStyle })
     closeComponents = components.close
