@@ -2668,6 +2668,7 @@ boundaries:
     dependencyMode: runtime
     roots:
       - packages/host/src/client/assets.ts
+      - packages/host/src/client/claim-frame-receiver.ts
       - packages/host/src/client/commands.ts
       - packages/host/src/client/composition/client.factory.ts
       - packages/host/src/client/composition/projections.ts

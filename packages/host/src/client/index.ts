@@ -5,3 +5,4 @@ export type { ClientDigest, ClientError, ClientOptions, ClientTimer } from "./op
 export type { FormField, FormOf, FormValue, Live, PageCommands, PluginClient, SettingsPart, Transport, ViewAttachment, ViewFrom, ViewItem } from "./contracts.ts"
 
 export { browserTheme } from "./theme.ts"
+export { createClaimFrameReceiver } from "./claim-frame-receiver.ts"

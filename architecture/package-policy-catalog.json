@@ -95,6 +95,7 @@
             "role": "fixed-feature",
             "files": [
               "src/client/assets.ts",
+              "src/client/claim-frame-receiver.ts",
               "src/client/commands.ts",
               "src/client/composition/client.factory.ts",
               "src/client/composition/projections.ts",
