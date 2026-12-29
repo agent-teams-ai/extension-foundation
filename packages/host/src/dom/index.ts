@@ -6,7 +6,7 @@ import type { PluginClient, ViewItem } from "../client/contracts.ts"
 import type { ClientTimer } from "../client/options.ts"
 import type { StyleOwner } from "./styles.ts"
 
-export type CreateComponent = (kind: string) => DrawnComponent | undefined
+export type CreateComponent = (kind: string, onFailure?: (error: unknown) => void) => DrawnComponent | undefined
 export type FailureReason = "error" | "timeout" | "no-view" | "component"
 export interface Mounted { readonly update: (input: Json) => void; readonly close: () => void }
 export type KitMount = (element: HTMLElement, ctx: ViewContext, host: ViewHost) => void | (() => void) | Promise<void | (() => void)>
@@ -32,8 +32,6 @@ export interface PageSetup {
   readonly theme: ThemeSource
   readonly styles: StyleOwner
   readonly create?: CreateComponent
-  /** The actual W2 fallback; absent until that implementation is supplied. */
-  readonly look?: { readonly create: CreateComponent; readonly css: string }
   readonly special?: readonly string[]
   readonly allowStyles?: (item: ViewItem) => readonly ("shared" | "own")[]
   readonly sheet?: string

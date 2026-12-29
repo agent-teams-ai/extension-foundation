@@ -46,10 +46,10 @@ export function componentHost(options: Options): { readonly host: ViewHost; read
   const create = (kind: string): DrawnComponent => {
     if (closed || !options.live()) throw new CallError("unavailable", "never")
     if (kind.includes("/") && (!options.declared.includes(kind) || !options.special.includes(kind))) throw new CallError("unavailable", "never")
-    let drawn = options.create?.(kind)
-    let look = drawn === undefined
-    drawn ??= options.look?.create(kind)
-    if (drawn === undefined) throw new CallError("unavailable", "never")
+    let drawn: DrawnComponent | undefined
+    let look = false
+    let generation = 0
+    let lastProps: object | undefined
     const slot = options.way === "own" ? options.document.createElement("slot") : undefined
     const element = slot ?? options.document.createElement("span")
     element.style.display = "contents"
@@ -98,23 +98,42 @@ export function componentHost(options: Options): { readonly host: ViewHost; read
     }
     const close = () => {
       if (!shown) return
-      shown = false; active.delete(close)
-      try { drawn?.close() } finally { detach?.(); detach = undefined }
+      shown = false; active.delete(close); generation += 1
+      const previous = drawn; drawn = undefined
+      try { previous?.close() } finally { detach?.(); detach = undefined }
+    }
+    const failure = (error: unknown): void => {
+      if (closed || !shown || !options.live()) return
+      if (!look && options.look !== undefined && lastProps !== undefined) {
+        if (!reported.has(kind)) { reported.add(kind); options.report(error) }
+        const props = lastProps
+        try { close() } catch (failure) { options.report(failure) }
+        look = true
+        show(props)
+        return
+      }
+      options.report(error)
+      try { close() } catch (failure) { options.report(failure) }
+      options.componentFailed(error)
     }
     const show = (props: object): void => {
-      if (closed || !options.live() || drawn === undefined) return
+      if (closed || !options.live()) return
+      lastProps = props
       try {
+        if (drawn === undefined) {
+          if (!look) {
+            const current = ++generation
+            drawn = options.create?.(kind, (error) => { if (current === generation) failure(error) })
+            if (drawn === undefined) look = true
+          }
+          if (look) drawn = options.look?.create(kind)
+          if (drawn === undefined) throw new CallError("unavailable", "never")
+        }
         if (!shown) { detach = attach(drawn, look); shown = true; active.add(close) }
         drawn.show(normalized(options, kind, props, look))
       } catch (error) {
-        if (!look && options.look !== undefined) {
-          if (!reported.has(kind)) { reported.add(kind); options.report(error) }
-          try { close() } catch (failure) { options.report(failure) }
-          try { drawn = options.look.create(kind); look = true; if (drawn === undefined) throw error; show(props); return }
-          catch (failure) { options.report(failure) }
-        } else options.report(error)
-        try { close() } catch (failure) { options.report(failure) }
-        options.componentFailed(error)
+        if (shown) failure(error)
+        else { generation += 1; drawn = undefined; options.report(error); options.componentFailed(error) }
       }
     }
     return { element, content, show, close }
