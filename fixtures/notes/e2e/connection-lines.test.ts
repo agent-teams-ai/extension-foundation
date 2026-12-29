@@ -7,6 +7,8 @@ import { connectionLines } from "../src/connections.ts";
 import { connectionOutput } from "../src/connection-output.ts";
 import { relayChildFrame } from "../desktop/child-frame.ts";
 
+const testClaimScope = { packageDigest: "sha256:" + "0".repeat(64), contribution: "hana/desk/page", view: 0, part: "web" } as const;
+
 test("claim issue is retained as cleanup debt across disconnect", async () => {
   const entered = Promise.withResolvers<void>();
   const issued = Promise.withResolvers<string>();
@@ -15,7 +17,7 @@ test("claim issue is retained as cleanup debt across disconnect", async () => {
   const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: message => { output.push(message); },
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }),
       write: async message => { output.push(message); } },
-    claims: { forAttachment: () => ({ onRetired: () => () => {} }) },
+    claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
       policy?.claims?.({ issue: () => { entered.resolve(); return issued.promise; },
         consume: async () => {}, ack: () => {}, stop: claim => { cancelled.resolve(claim); } });
@@ -41,7 +43,7 @@ test("a late claim ACK reaches retained custody after disconnect", async () => {
   const done = Promise.withResolvers<void>();
   const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: () => {},
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {} },
-    claims: { forAttachment: () => ({ onRetired: () => () => {} }) },
+    claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
       policy?.claims?.({ issue: async () => "claim", consume: async (_claim, writer) => {
         await writer.sendFrame('{"kind":"asset-frame","id":1,"offset":0}'); entered.resolve();
@@ -71,7 +73,7 @@ test("claim request IDs are never reused within an attachment", async () => {
         assert.ok("code" in message && message.code === "unavailable"); refused.resolve();
       }
     } },
-    claims: { forAttachment: () => ({ onRetired: () => () => {} }) },
+    claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
       policy?.claims?.({ issue: async () => { issues += 1; return "claim"; }, consume: async () => {}, ack: () => {}, stop: () => {} });
       return { receive: () => {}, close: async () => {} };
@@ -88,6 +90,26 @@ test("claim request IDs are never reused within an attachment", async () => {
   assert.equal((await bridge.close()).settled, true);
 });
 
+test("a documented claim denial preserves after-grant", async () => {
+  const result = Promise.withResolvers<object>();
+  const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: () => {},
+    assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async message => { result.resolve(message); } },
+    claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
+    area: { connect: async (_by, _send, policy) => {
+      policy?.claims?.({ issue: async () => { throw new HostError("denied", undefined, "denied", "after-grant"); },
+        consume: async () => {}, ack: () => {}, stop: () => {} });
+      return { receive: () => {}, close: async () => {} };
+    } },
+  });
+  await bridge.receive('{"kind":"connect","connection":1}');
+  await bridge.receive(JSON.stringify({ kind: "claim-issue", connection: 1, request: 1,
+    from: { reference: "source" }, view: 0, part: "web" }));
+  assert.deepEqual(await result.promise, { kind: "claim-refused", connection: 1, request: 1, code: "denied", retry: "after-grant" });
+  await bridge.receive('{"kind":"disconnect","connection":1}');
+  await new Promise<void>(resolve => { setImmediate(resolve); });
+  assert.equal((await bridge.close()).settled, true);
+});
+
 test("blocked claim writes bound refusal work and fence only that attachment", async () => {
   const allEntered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -97,7 +119,7 @@ test("blocked claim writes bound refusal work and fence only that attachment", a
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {
       entered += 1; if (entered === 32) allEntered.resolve(); await release.promise;
     } },
-    claims: { forAttachment: () => ({ onRetired: () => () => {} }) },
+    claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
       policy?.claims?.({ issue: async () => `claim-${++issued}`, consume: async () => {}, ack: () => {}, stop: () => { stopped += 1; } });
       return { receive: () => {}, close: async () => {} };
@@ -123,7 +145,7 @@ test("claim cleanup failure remains debt after disconnect", async () => {
   const pending = Promise.withResolvers<void>();
   const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: () => {},
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {} },
-    claims: { forAttachment: () => ({ onRetired: () => () => {} }) },
+    claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
       policy?.claims?.({ issue: async () => "claim", consume: () => { entered.resolve(); return pending.promise; }, ack: () => {}, stop: () => {} });
       return { receive: () => {}, close: async () => {} };
@@ -145,7 +167,7 @@ test("a live claim cleanup error fences the attachment and remains debt", async 
   const output: object[] = [];
   const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: message => { output.push(message); },
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {} },
-    claims: { forAttachment: () => ({ onRetired: () => () => {} }) },
+    claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
       policy?.claims?.({ issue: async () => "claim", consume: async () => {
         failed.resolve(); throw new HostError("connection-cleanup-pending", undefined, "connection-cleanup-pending", "later");
@@ -170,7 +192,7 @@ for (const disconnected of [false, true]) {
     const output: object[] = [];
     const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: message => { output.push(message); },
       assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: () => { entered.resolve(); return pending.promise; } },
-      claims: { forAttachment: () => ({ onRetired: () => () => {} }) },
+      claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
       area: { connect: async (_by, _send, policy) => {
         policy?.claims?.({ issue: async () => "claim", consume: (_claim, writer) => writer.sendFrame('{"kind":"asset-frame","id":1,"offset":0}'),
           ack: () => {}, stop: () => {} });
@@ -196,7 +218,7 @@ test("global close does not invent an ACK or release unsettled claim work", asyn
   let acknowledgements = 0;
   const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: () => {},
     assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async () => {} },
-    claims: { forAttachment: () => ({ onRetired: () => () => {} }) },
+    claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
     area: { connect: async (_by, _send, policy) => {
       policy?.claims?.({ issue: async () => "claim", consume: () => { entered.resolve(); return pending.promise; },
         ack: () => { acknowledgements += 1; }, stop: () => {} });
@@ -211,6 +233,32 @@ test("global close does not invent an ACK or release unsettled claim work", asyn
   assert.equal(acknowledgements, 0);
   assert.equal((await bridge.close()).settled, false);
   pending.resolve();
+  await new Promise<void>(resolve => { setImmediate(resolve); });
+  assert.equal((await bridge.close()).settled, true);
+});
+
+test("unused claim stop reports revocation through the settled child writer", async () => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let stopped = 0;
+  const output: object[] = [];
+  const bridge = connectionLines({ by: { kind: "person", id: "local" }, send: () => {},
+    assets: { forAttachment: () => ({ acquire: () => undefined, onRetired: () => () => {} }), write: async message => {
+      output.push(message); entered.resolve(); await release.promise;
+    } },
+    claims: { scope: testClaimScope, forAttachment: () => ({ onRetired: () => () => {} }) },
+    area: { connect: async (_by, _send, policy) => {
+      policy?.claims?.({ issue: async () => "claim", consume: async () => {}, ack: () => {}, stop: () => { stopped += 1; } });
+      return { receive: () => {}, close: async () => {} };
+    } },
+  });
+  await bridge.receive('{"kind":"connect","connection":1}');
+  await bridge.receive('{"kind":"claim-stop","connection":1,"claim":"claim"}');
+  await entered.promise;
+  assert.equal(stopped, 1);
+  assert.deepEqual(output, [{ kind: "claim-stopped", connection: 1, claim: "claim" }]);
+  assert.equal((await bridge.close()).settled, false);
+  release.resolve();
   await new Promise<void>(resolve => { setImmediate(resolve); });
   assert.equal((await bridge.close()).settled, true);
 });

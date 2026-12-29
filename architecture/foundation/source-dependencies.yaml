@@ -127,6 +127,7 @@ boundaries:
       boundaries:
         - repository.fixture-hana-desk
         - repository.fixture-notes
+        - repository.fixture-notes.installed-view
       builtins: []
       packages:
         - "@hana/desk"
@@ -136,12 +137,27 @@ boundaries:
         - react
         - react-dom
       runtimeReferences: []
+  - id: repository.fixture-notes.installed-view
+    dependencyMode: development
+    roots:
+      - fixtures/notes/desktop/installed-page.ts
+    entrypoints:
+      - fixtures/notes/desktop/installed-page.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/host"
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-notes.desktop
     dependencyMode: development
     roots:
       - fixtures/notes/desktop/main.ts
       - fixtures/notes/desktop/child-frame.ts
       - fixtures/notes/desktop/app-origin.ts
+      - fixtures/notes/desktop/claim-broker.ts
+      - fixtures/notes/desktop/claim-config.ts
       - fixtures/notes/desktop/launch-input.ts
     entrypoints:
       - fixtures/notes/desktop/main.ts
@@ -152,10 +168,12 @@ boundaries:
       boundaries: []
       builtins:
         - node:child_process
+        - node:crypto
         - node:path
         - node:readline
         - node:url
       packages:
+        - "@extension-foundation/host"
         - electron
         - typebox
       runtimeReferences: []
@@ -255,6 +273,7 @@ boundaries:
       - fixtures/notes/e2e/built-ins.ts
       - fixtures/notes/e2e/bundle-policy.test.ts
       - fixtures/notes/e2e/child-frame.test.ts
+      - fixtures/notes/e2e/claim-broker.test.ts
       - fixtures/notes/e2e/close-application.test.ts
       - fixtures/notes/e2e/connection-lines.test.ts
       - fixtures/notes/e2e/desktop-desk.ts
@@ -262,6 +281,7 @@ boundaries:
       - fixtures/notes/e2e/desktop-document.ts
       - fixtures/notes/e2e/desktop-origin.test.ts
       - fixtures/notes/e2e/desktop-harness.ts
+      - fixtures/notes/e2e/desktop-i8b-electron.test.ts
       - fixtures/notes/e2e/desktop-i8b-notes.ts
       - fixtures/notes/e2e/desktop-i8b-process.ts
       - fixtures/notes/e2e/desktop-i8b-server.ts

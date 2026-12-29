@@ -7,6 +7,8 @@ import { Type } from "typebox";
 import { Value } from "typebox/value";
 import { relayChildFrame } from "./child-frame.js";
 import { notesDocument, notesResource, sameNotesDocument } from "./app-origin.js";
+import { ClaimError, createClaimBroker } from "./claim-broker.js";
+import { claimLimits } from "./claim-config.js";
 import { desktopLaunchInputs } from "./launch-input.js";
 
 const session = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
@@ -16,7 +18,16 @@ const request = Type.Union([
   Type.Object({ kind: Type.Literal("close"), session }, closed),
   Type.Object({ kind: Type.Literal("message"), session, text: Type.String({ maxLength: 1048576 }) }, closed),
 ]);
-interface Attachment { readonly window: BrowserWindow; readonly session: number; readonly id: number }
+const moduleRequest = Type.Union([
+  Type.Object({ kind: Type.Literal("open"), session, request: session,
+    from: Type.Object({ reference: Type.String({ minLength: 1, maxLength: 200 }) }, closed),
+    view: Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }) }, closed),
+  Type.Object({ kind: Type.Literal("close"), session, request: session }, closed),
+]);
+interface Attachment {
+  readonly window: BrowserWindow; readonly session: number; readonly id: number;
+  readonly modules: Map<number, { readonly close: () => void }>; lastModuleRequest: number;
+}
 const attachments = new Map<number, Attachment>();
 const windows = new Set<BrowserWindow>();
 const sequences = new WeakMap<BrowserWindow, number>();
@@ -39,19 +50,27 @@ let reconnecting = false;
 let quitting = false;
 let unavailable = false;
 let sequence = 0;
-const send = (value: object): void => {
-  if (childEnded || child.stdin.writableEnded) return;
+const send = (value: object): boolean => {
+  if (childEnded || unavailable || child.stdin.writableEnded) return false;
   if (child.stdin.writableLength > 2097152) {
-    unavailable = true; disconnectAll(); child.stdin.end(); return;
+    unavailable = true; disconnectAll(); child.stdin.end(); return false;
   }
-  child.stdin.write(JSON.stringify(value) + "\n");
+  try { child.stdin.write(JSON.stringify(value) + "\n"); return true; }
+  catch { unavailable = true; disconnectAll(); child.stdin.end(); return false; }
 };
+const claimBroker = claimLimits === undefined ? undefined : createClaimBroker(claimLimits, send);
 const disconnectAll = (): void => {
-  for (const attachment of attachments.values()) if (!attachment.window.isDestroyed()) attachment.window.webContents.send("notes:frame", { kind: "closed", session: attachment.session });
+  for (const attachment of attachments.values()) {
+    for (const module of attachment.modules.values()) module.close();
+    claimBroker?.disconnect(attachment.id);
+    if (!attachment.window.isDestroyed()) attachment.window.webContents.send("notes:frame", { kind: "closed", session: attachment.session });
+  }
   attachments.clear();
 };
 const detach = (attachment: Attachment): void => {
   attachments.delete(attachment.id);
+  for (const module of attachment.modules.values()) module.close();
+  attachment.modules.clear(); claimBroker?.disconnect(attachment.id);
   send({ kind: "disconnect", connection: attachment.id });
 };
 const closeWindow = (window: BrowserWindow): void => {
@@ -77,9 +96,44 @@ ipcMain.on("notes:transport", (event, value: unknown) => {
   }
   if (value.session <= (sequences.get(window) ?? 0) || [...attachments.values()].some(attachment => attachment.window === window)) return;
   sequences.set(window, value.session);
-  const attachment = { window, session: value.session, id: ++sequence };
+  const attachment: Attachment = { window, session: value.session, id: ++sequence, modules: new Map(), lastModuleRequest: 0 };
   attachments.set(attachment.id, attachment);
   send({ kind: "connect", connection: attachment.id });
+});
+
+ipcMain.on("notes:module", (event, value: unknown) => {
+  const window = [...windows].find(candidate => !candidate.isDestroyed() && candidate.webContents === event.sender);
+  const frame = event.senderFrame;
+  if (window === undefined || frame === null || frame.detached || frame !== window.webContents.mainFrame || !sameNotesDocument(frame.url) || !sameNotesDocument(event.sender.getURL())) return;
+  if (!Value.Check(moduleRequest, value)) return;
+  const attachment = [...attachments.values()].find(item => item.window === window && item.session === value.session);
+  if (attachment === undefined) return;
+  if (value.kind === "close") { attachment.modules.get(value.request)?.close(); attachment.modules.delete(value.request); return; }
+  if (value.request <= attachment.lastModuleRequest) return;
+  attachment.lastModuleRequest = value.request;
+  const reply = (url?: string, error?: unknown): void => {
+    if (attachments.get(attachment.id) !== attachment || window.isDestroyed()) return;
+    window.webContents.send("notes:module", { session: attachment.session, request: value.request,
+      ...(url === undefined ? { kind: "refused", code: error instanceof ClaimError ? error.code : "unavailable",
+        retry: error instanceof ClaimError ? error.retry : "never" } : { kind: "url", url }) });
+  };
+  if (claimBroker === undefined) { reply(); return; }
+  try {
+    const module = claimBroker.open(attachment.id, value.from, value.view);
+    attachment.modules.set(value.request, module);
+    void module.url.then(url => {
+      if (attachment.modules.get(value.request) !== module) { module.close(); return; }
+      reply(url);
+    }, error => { attachment.modules.delete(value.request); reply(undefined, error); });
+  } catch (error) { reply(undefined, error); }
+});
+ipcMain.handle("notes:module-policy", event => {
+  const window = [...windows].find(candidate => !candidate.isDestroyed() && candidate.webContents === event.sender);
+  const frame = event.senderFrame;
+  if (window === undefined || frame === null || frame.detached || frame !== window.webContents.mainFrame || !sameNotesDocument(frame.url) || !sameNotesDocument(event.sender.getURL())) return null;
+  if (claimLimits === undefined) return null;
+  const { fixture, clientBytes, clientTransfers, pageBytes, pageCharge } = claimLimits;
+  return { fixture, clientBytes, clientTransfers, pageBytes, pageCharge };
 });
 
 function observeChild(owned: typeof child): void {
@@ -87,6 +141,11 @@ owned.stderr.pipe(process.stderr);
 owned.stdin.on("error", () => { if (owned === child) disconnectAll(); });
 createInterface({ input: owned.stdout }).on("line", text => {
   if (owned !== child) return;
+  if (claimBroker !== undefined) {
+    let message: unknown;
+    try { message = JSON.parse(text); } catch { return; }
+    if (claimBroker.message(message)) return;
+  }
   relayChildFrame(text, (id, frame) => {
     const attachment = attachments.get(id);
     if (attachment === undefined) return;
@@ -121,8 +180,11 @@ async function createWindow(): Promise<void> {
   const ownedSession = electronSession.fromPartition(`notes-window-${++windowSequence}`);
   ownedSession.protocol.handle("notes", request => {
     const resource = notesResource(request.method, request.url);
-    return resource === undefined ? new Response(null, { status: 404 })
-      : net.fetch(pathToFileURL(join(directory, resource)).href);
+    if (resource !== undefined) return net.fetch(pathToFileURL(join(directory, resource)).href);
+    if (request.method !== "GET" || claimBroker === undefined) return new Response(null, { status: 404 });
+    const attachment = [...attachments.values()].find(item => item.window.webContents.session === ownedSession);
+    const response = attachment === undefined ? undefined : claimBroker.read(attachment.id, request.url);
+    return response?.catch(() => new Response(null, { status: 404 })) ?? new Response(null, { status: 404 });
   });
   let window: BrowserWindow;
   try {

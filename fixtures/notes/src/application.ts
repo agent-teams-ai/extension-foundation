@@ -14,6 +14,7 @@ import { pluginFiles } from "./db/plugin-files.ts";
 import { pluginStorage } from "./db/plugin-storage.ts";
 import { connectionLines } from "./connections.ts";
 import { connectionOutput } from "./connection-output.ts";
+import { claimPolicy } from "./claim-policy.ts";
 import { applicationCloser } from "./close-application.ts";
 import type { PageData } from "./page-data.ts";
 import { connectionAccount } from "./profile.ts";
@@ -68,9 +69,11 @@ export async function openApplication(directory: string, options: {
   const output = options.connections === true ? connectionOutput(process.stdout, () => {
     process.exitCode = 1; void connections?.close(); process.stdin.destroy();
   }) : undefined;
+  const claims = output === undefined ? undefined : claimPolicy(hostPorts.files);
   connections = output === undefined ? undefined : connectionLines({ area, by: account,
     display: { ordinaryDraftFields: [{ plugin: "hana/desk", state: "hana/desk/draft", field: "/text" }] },
     send: output.send,
+    ...(claims === undefined ? {} : { assets: { ...claims.assets, write: output.settled }, claims: claims.claims }),
   });
   if (account.id === local.id) connections?.publish({ kind: "notes", items: await notes.list() }, local.id);
   const closeOwned = applicationCloser({ before: async () => {

@@ -6,11 +6,14 @@ import type { PageData } from "./page-data.ts";
 
 const id = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const closed = { additionalProperties: false };
-const claimRefusal = (error: unknown): { readonly code: "limited" | "unavailable"; readonly retry: "later" | "never" } | undefined => {
+const claimRefusal = (error: unknown): { readonly code: "limited" | "unavailable" | "denied"; readonly retry: "later" | "never" | "after-grant" } | undefined => {
   if (!(error instanceof HostError)) return undefined;
   if (error.code === "limited" && error.retry === "later") return { code: "limited", retry: "later" };
   if (error.code === "unavailable" && (error.retry === "never" || error.retry === "later")) {
     return { code: "unavailable", retry: error.retry };
+  }
+  if (error.code === "denied" && (error.retry === "never" || error.retry === "after-grant")) {
+    return { code: "denied", retry: error.retry };
   }
   return undefined;
 };
@@ -37,7 +40,7 @@ interface Attachment {
 export function connectionLines(options: {
   readonly area: Pick<Area, "connect">;
   readonly by: Subject;
-  readonly display?: Omit<ConnectionDisplayPolicy, "assets" | "claims">;
+  readonly display?: Omit<ConnectionDisplayPolicy, "assets" | "claims" | "claimScope">;
   readonly send: (message: object) => void;
   /** A qualified caller owns admission; Notes owns only the attachment's settled output. */
   readonly assets?: {
@@ -45,9 +48,10 @@ export function connectionLines(options: {
     readonly write: (message: object) => Promise<void>;
   };
   /** Trusted main-process substream; retirement must concern this writer's own custody. */
-  readonly claims?: { readonly forAttachment: (connection: number) => Pick<AssetDelivery, "onRetired"> };
+  readonly claims?: { readonly scope: NonNullable<ConnectionDisplayPolicy["claimScope"]>;
+    readonly forAttachment: (connection: number) => Pick<AssetDelivery, "onRetired"> };
 }) {
-  if (options.display !== undefined && ("assets" in options.display || "claims" in options.display)) throw new Error("invalid-connection-display");
+  if (options.display !== undefined && ("assets" in options.display || "claims" in options.display || "claimScope" in options.display)) throw new Error("invalid-connection-display");
   if (options.claims !== undefined && options.assets === undefined) throw new Error("claim-owner-required");
   const attachments = new Map<number, Attachment>();
   const by = Object.freeze({ ...options.by });
@@ -93,7 +97,18 @@ export function connectionLines(options: {
       const write = (message: object): Promise<void> => Promise.resolve().then(() => assets.write(message))
         .catch(() => { throw new Error("claim-writer-failed"); });
       if (value.kind === "claim-ack" || value.kind === "claim-stop") {
-        try { if (value.kind === "claim-ack") facet.ack(value.claim, value.offset); else facet.stop(value.claim); }
+        if (value.kind === "claim-stop" && entry.operations.size >= 32) {
+          const notify = entry.active; retire(key, entry);
+          if (notify) { try { options.send({ kind: "closed", connection: key }); } catch { entry.failed = true; } }
+          return;
+        }
+        try {
+          if (value.kind === "claim-ack") facet.ack(value.claim, value.offset);
+          else {
+            facet.stop(value.claim);
+            track(key, entry, write({ kind: "claim-stopped", connection: key, claim: value.claim }));
+          }
+        }
         catch { entry.failed = true; retire(key, entry); }
         return;
       }
@@ -159,7 +174,8 @@ export function connectionLines(options: {
       })).catch(async error => {
         const refusal = claimRefusal(error);
         if (refusal === undefined) throw error;
-        if (entry.active && !stopped) await write({ kind: "claim-failed", connection: key, claim, ...refusal });
+        // A terminal cleanup result is still needed after per-window disconnect.
+        if (!stopped) await write({ kind: "claim-failed", connection: key, claim, ...refusal });
       })
         .finally(() => { entry.flights.delete(claim); });
       track(key, entry, work);
@@ -200,7 +216,7 @@ export function connectionLines(options: {
       if (options.claims !== undefined) {
         try { opening.mainCustody = options.claims.forAttachment(key); }
         catch (error) { attachments.delete(key); throw error; }
-        display = { ...display, claims: facet => { opening.claims = facet; } };
+        display = { ...display, claimScope: options.claims.scope, claims: facet => { opening.claims = facet; } };
       }
     }
     void options.area.connect(by, message => {
