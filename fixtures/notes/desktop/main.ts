@@ -2,11 +2,11 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { app, BrowserWindow, ipcMain, Menu } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, net, protocol, session as electronSession } from "electron";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import { relayChildFrame } from "./child-frame.js";
-import { sameLocalFileUrl } from "./file-url.js";
+import { notesDocument, notesResource, sameNotesDocument } from "./app-origin.js";
 import { desktopLaunchInputs } from "./launch-input.js";
 
 const session = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
@@ -21,7 +21,8 @@ const attachments = new Map<number, Attachment>();
 const windows = new Set<BrowserWindow>();
 const sequences = new WeakMap<BrowserWindow, number>();
 const directory = fileURLToPath(new URL(".", import.meta.url));
-const expected = pathToFileURL(join(directory, "index.html")).href;
+protocol.registerSchemesAsPrivileged([{ scheme: "notes", privileges: { standard: true, secure: true } }]);
+let windowSequence = 0;
 const { node, data } = desktopLaunchInputs(process.env);
 if (process.env["ELECTRON_RUN_AS_NODE"] !== undefined) throw new Error("electron-window-required");
 app.enableSandbox();
@@ -60,7 +61,7 @@ const closeWindow = (window: BrowserWindow): void => {
 ipcMain.on("notes:transport", (event, value: unknown) => {
   const window = [...windows].find(candidate => !candidate.isDestroyed() && candidate.webContents === event.sender);
   const frame = event.senderFrame;
-  if (window === undefined || frame === null || frame.detached || frame !== window.webContents.mainFrame || !sameLocalFileUrl(frame.url, expected) || !sameLocalFileUrl(event.sender.getURL(), expected)) return;
+  if (window === undefined || frame === null || frame.detached || frame !== window.webContents.mainFrame || !sameNotesDocument(frame.url) || !sameNotesDocument(event.sender.getURL())) return;
   if (!Value.Check(request, value)) return;
   if (reconnecting || childEnded || quitting || unavailable) {
     if (unavailable) window.webContents.send("notes:frame", { kind: "message", session: value.session,
@@ -117,18 +118,36 @@ app.on("before-quit", event => {
 });
 
 async function createWindow(): Promise<void> {
-  const window = new BrowserWindow({ width: 1000, height: 720, webPreferences: {
-    preload: join(directory, "preload.cjs"), sandbox: true, contextIsolation: true,
-    nodeIntegration: false, nodeIntegrationInWorker: false, nodeIntegrationInSubFrames: false, webviewTag: false, webSecurity: true,
-  } });
-  windows.add(window);
-  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  window.webContents.on("will-navigate", event => { event.preventDefault(); });
-  window.webContents.on("will-frame-navigate", event => { event.preventDefault(); });
-  window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-  window.webContents.session.setPermissionCheckHandler(() => false);
-  window.on("closed", () => closeWindow(window));
-  await window.loadFile(join(directory, "index.html"));
+  const ownedSession = electronSession.fromPartition(`notes-window-${++windowSequence}`);
+  ownedSession.protocol.handle("notes", request => {
+    const resource = notesResource(request.method, request.url);
+    return resource === undefined ? new Response(null, { status: 404 })
+      : net.fetch(pathToFileURL(join(directory, resource)).href);
+  });
+  let window: BrowserWindow;
+  try {
+    window = new BrowserWindow({ width: 1000, height: 720, webPreferences: {
+      session: ownedSession, preload: join(directory, "preload.cjs"), sandbox: true, contextIsolation: true,
+      nodeIntegration: false, nodeIntegrationInWorker: false, nodeIntegrationInSubFrames: false, webviewTag: false, webSecurity: true,
+    } });
+  } catch (error) {
+    try { ownedSession.protocol.unhandle("notes"); }
+    catch (cleanup) { throw new AggregateError([error, cleanup], "notes-window-cleanup-failed"); }
+    throw error;
+  }
+  window.on("closed", () => { try { ownedSession.protocol.unhandle("notes"); } finally { closeWindow(window); } });
+  try {
+    windows.add(window);
+    window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    window.webContents.on("will-navigate", event => { event.preventDefault(); });
+    window.webContents.on("will-frame-navigate", event => { event.preventDefault(); });
+    window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    window.webContents.session.setPermissionCheckHandler(() => false);
+    await window.loadURL(notesDocument);
+  } catch (error) {
+    try { window.destroy(); } catch (cleanup) { throw new AggregateError([error, cleanup], "notes-window-cleanup-failed"); }
+    throw error;
+  }
 }
 void app.whenReady().then(async () => {
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: "Notes", submenu: [

@@ -3,7 +3,7 @@ import { mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
+import { notesDocument } from "../desktop/app-origin.ts";
 import { desktopDocument, rendererUrlState } from "./desktop-document.ts";
 
 test("trusted installation root is resolved before renderer identity checks", { skip: process.platform === "win32" }, async () => {
@@ -13,17 +13,14 @@ test("trusted installation root is resolved before renderer identity checks", { 
     await symlink(temporary, alias);
     const document = await desktopDocument(alias);
     assert.equal(document.root, await realpath(temporary));
-    assert.equal(document.url, pathToFileURL(join(document.root, "desktop/out/index.html")).href);
-    assert.equal(rendererUrlState(pathToFileURL(join(alias, "desktop/out/index.html")).href, document.url), "unexpected");
-  } finally {
-    await rm(temporary, { recursive: true, force: true });
-  }
+    assert.equal(document.url, notesDocument);
+  } finally { await rm(temporary, { recursive: true, force: true }); }
 });
 
 test("renderer diagnostics distinguish pending from unexpected documents", () => {
-  const expected = pathToFileURL(join(tmpdir(), "notes", "index.html")).href;
-  assert.equal(rendererUrlState(expected, expected), "expected");
-  assert.equal(rendererUrlState("about:blank", expected), "pending");
-  assert.equal(rendererUrlState("", expected), "pending");
-  assert.equal(rendererUrlState(expected + "?", expected), "unexpected");
+  assert.equal(rendererUrlState(notesDocument, notesDocument), "expected");
+  assert.equal(rendererUrlState("about:blank", notesDocument), "pending");
+  assert.equal(rendererUrlState("", notesDocument), "pending");
+  assert.equal(rendererUrlState(notesDocument + "?", notesDocument), "unexpected");
+  assert.equal(rendererUrlState(notesDocument, "file:///index.html"), "unexpected");
 });

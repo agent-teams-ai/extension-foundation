@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { isAbsolute, join } from "node:path";
 import { _electron, errors, type ElectronApplication, type Page } from "playwright";
-import { sameLocalFileUrl } from "../desktop/file-url.ts";
+import { sameNotesDocument } from "../desktop/app-origin.ts";
 import { desktopDocument, rendererUrlState } from "./desktop-document.ts";
 
 const live = new Set<ElectronApplication>();
@@ -77,8 +77,8 @@ export async function openDesktop(application: string, data: string, profile: "l
     assert.equal(isolation.noSandbox, false);
     assert.equal(isolation.windows.length, 1);
     const rendererUrl = isolation.windows[0]?.url;
-    assert.ok(rendererUrl !== undefined && sameLocalFileUrl(rendererUrl, document.url));
-    assert.ok(sameLocalFileUrl(window.url(), rendererUrl));
+    assert.ok(rendererUrl !== undefined && sameNotesDocument(rendererUrl));
+    assert.ok(sameNotesDocument(window.url()));
     assert.ok((isolation.windows[0]?.renderer ?? 0) > 0);
     // The actual preload checks process.sandboxed/contextIsolated before exposing
     // notes. Its bridge requires those startup guards to pass; the main world
