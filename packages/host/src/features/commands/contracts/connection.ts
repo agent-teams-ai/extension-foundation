@@ -26,8 +26,8 @@ export interface AssetDelivery {
   readonly acquire: (bytes: number, maxFrame: number) => AssetLease | undefined
   /** Resolves or rejects only after the local frame write settles or custody is transferred. */
   readonly sendFrame: (text: string) => Promise<void>
-  /** Resolves only after this attachment's outstanding transport custody has retired. */
-  readonly retired: () => Promise<void>
+  /** Reports only proved terminal transport retirement; synchronous if already retired. The returned unsubscribe is idempotent. */
+  readonly onRetired: (listener: () => void) => () => void
 }
 export interface ConnectionDisplayPolicy {
   readonly ordinaryDraftFields?: readonly OrdinaryDraftField[]
