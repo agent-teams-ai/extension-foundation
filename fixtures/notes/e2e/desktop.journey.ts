@@ -233,10 +233,13 @@ test("installed Desk view acts, is revoked, and reopens through the ordinary Ele
     const desktop = await openDesktop(installed.app, data, "local", true);
     try {
       const page = desktop.window;
-      await installDesk(page, desk.archive, desk.digest);
+      const second = await desktop.newWindow();
+      await second.getByRole("tab", { name: "Plugins", exact: true }).click();
+      await installDesk(page, desk.archive, desk.digest, false);
+      await Promise.all([page, second].map(window => window.getByRole("tab", { name: "Notes", exact: true }).click()));
       const contribution = page.getByRole("region", { name: "Desk contribution", exact: true });
       const create = contribution.getByRole("button", { name: "Create Desk note", exact: true });
-      await create.waitFor();
+      await Promise.all([create.waitFor(), second.getByRole("region", { name: "Desk contribution", exact: true }).waitFor()]);
       const old = await create.elementHandle();
       assert.ok(old !== null);
       await create.click(); await allowCreate(page); await create.click();
@@ -264,21 +267,27 @@ test("installed Desk view acts, is revoked, and reopens through the ordinary Ele
     const reads = receipts.filter(item => item.kind === "notes-i8b-read").map(item => item.value);
     assert.ok(reads.length > 0, "the installed source must complete an actual Host read");
     for (const value of reads) {
-      assert.ok(value !== null && typeof value === "object" && "packageDigest" in value && "fileDigest" in value && "size" in value && "bytes" in value && "active" in value && "held" in value && "acquiredActive" in value && "acquiredHeld" in value);
+      assert.ok(value !== null && typeof value === "object" && "packageDigest" in value && "fileDigest" in value && "size" in value && "bytes" in value && "connection" in value && "controlledRead" in value && "controlledReleased" in value && "active" in value && "held" in value && "acquiredActive" in value && "acquiredHeld" in value);
       assert.equal(value.packageDigest, desk.digest); assert.equal(value.fileDigest, file.digest);
       assert.equal(value.size, file.size); assert.equal(value.bytes, file.size);
+      assert.ok(typeof value.connection === "number" && Number.isSafeInteger(value.connection));
       assert.ok(typeof value.acquiredActive === "number" && value.acquiredActive > 0 && typeof value.acquiredHeld === "number" && value.acquiredHeld > 0);
     }
+    assert.ok(new Set(reads.map(value => (value as { connection: number }).connection)).size >= 2, "independent connections read the same authorized file");
+    const controlled = reads.filter(value => value !== null && typeof value === "object" && "controlledRead" in value && value.controlledRead === true && "controlledReleased" in value && value.controlledReleased === true);
+    assert.equal(new Set(controlled.map(value => (value as { connection: number }).connection)).size, 2, "two verified reads from independent connections reached the controlled overlap");
     assert.ok(reads.some(value => value !== null && typeof value === "object" && "active" in value && "held" in value && value.active === 0 && value.held === 0), "an actual lease settled");
     const frames = receipts.filter(item => item.kind === "notes-i8b-frame").map(item => item.value);
     for (const value of frames) {
       assert.ok(value !== null && typeof value === "object" && "fixture" in value);
       assert.deepEqual(value.fixture, { plugin: desk.id, contribution: "hana/desk/page", digest: desk.digest, view: 0 });
     }
+    const completed = new Set(frames.filter(value => value !== null && typeof value === "object" && "kind" in value && value.kind === "asset-complete" && "retained" in value && typeof value.retained === "number" && value.retained > 0 && "connection" in value && typeof value.connection === "number").map(value => (value as { connection: number }).connection));
+    for (const value of controlled) assert.ok(completed.has((value as { connection: number }).connection), "each controlled source reached a retained response");
     assert.ok(frames.some(value => value !== null && typeof value === "object" && "kind" in value && value.kind === "asset-frame" && "encodedTextBytes" in value && typeof value.encodedTextBytes === "number" && value.encodedTextBytes > 0 && "held" in value && typeof value.held === "number" && value.held > 0));
     assert.ok(frames.some(value => value !== null && typeof value === "object" && "kind" in value && value.kind === "asset-complete" && "retained" in value && typeof value.retained === "number" && value.retained > 0));
     process.stdout.write(`Notes I8b custody receipts: ${JSON.stringify(receipts)}\n` +
-      "Excluded: SQLite and Chromium native allocations, IPC/OS buffers, GC and realm retirement. Reservations are not measured memory.\n");
+      "The first two verified reads used controlled overlap; this is not normal timing. Excluded: SQLite and Chromium native allocations, IPC/OS buffers, GC and realm retirement. Reservations are not measured memory.\n");
     complete = true;
   } finally {
     if (complete && desktopsClosed()) { await installed.dispose(); await rm(data, { recursive: true }); }

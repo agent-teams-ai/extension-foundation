@@ -175,7 +175,7 @@ createInterface({ input: owned.stdout }).on("line", text => {
         let kind: unknown;
         try { const frame: unknown = JSON.parse(message.text); if (typeof frame === "object" && frame !== null && "kind" in frame) kind = frame.kind; } catch { /* malformed frame */ }
         if (kind === "asset-frame" || kind === "asset-complete") process.stderr.write(`notes-i8b-frame ${JSON.stringify({
-          fixture: claimLimits.fixture, kind, encodedTextBytes: Buffer.byteLength(message.text), ...claimBroker.usage(), pending: claimBroker.pending(),
+          fixture: claimLimits.fixture, connection: "connection" in message ? message.connection : undefined, kind, encodedTextBytes: Buffer.byteLength(message.text), ...claimBroker.usage(), pending: claimBroker.pending(),
         })}\n`);
       }
       return;

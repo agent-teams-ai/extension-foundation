@@ -23,7 +23,7 @@ export async function submitPalette(page: Page, title: string): Promise<void> {
 }
 
 /** The window submits only the Host-issued reviewed reference. */
-export async function installDesk(page: Page, archive: string, digest: string): Promise<void> {
+export async function installDesk(page: Page, archive: string, digest: string, returnToNotes = true): Promise<void> {
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
   const install = page.getByRole("region", { name: "Install plugin", exact: true });
   await install.getByLabel("Package file source", { exact: true }).fill("file:" + archive);
@@ -35,7 +35,7 @@ export async function installDesk(page: Page, archive: string, digest: string): 
   await install.getByRole("status").filter({ hasText: "Installation: selected" }).waitFor();
   await install.getByRole("button", { name: "Check installation status", exact: true }).click();
   await install.getByRole("status").filter({ hasText: "Installation: selected" }).waitFor();
-  await page.getByRole("tab", { name: "Notes", exact: true }).click();
+  if (returnToNotes) await page.getByRole("tab", { name: "Notes", exact: true }).click();
 }
 
 export async function notifyDesk(page: Page): Promise<void> {

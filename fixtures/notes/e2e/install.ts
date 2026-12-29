@@ -122,7 +122,7 @@ export async function installNotes(options: { readonly desktop?: boolean; readon
         throw new Error("i8b-electron-web-required");
       }
       const frame = 1_048_576;
-      const config = { maxTransfers: 2, budgetBytes: 96 * frame, chargeBytes: 48 * frame, parserBytes: 32 * frame,
+      const config = { maxTransfers: 4, budgetBytes: 192 * frame, chargeBytes: 48 * frame, parserBytes: 32 * frame,
         fixture: { plugin: desk.id, contribution: item.id, digest: desk.digest, view: 0 },
         clientBytes: 32 * frame, clientTransfers: 1, pageBytes: 64 * frame, pageCharge: 32 * frame };
       const configPath = join(app, "desktop/claim-config.ts");
@@ -135,9 +135,9 @@ export async function installNotes(options: { readonly desktop?: boolean; readon
       const policyDefault = 'export function claimPolicy(_files: Pick<PluginFiles, "read">): NotesClaimPolicy | undefined { return undefined; }';
       if (policySource.split(policyDefault).length !== 2) throw new Error("i8b-electron-policy-required");
       const policy = `export function claimPolicy(files: Pick<PluginFiles, "read">): NotesClaimPolicy | undefined {\n` +
-        `  const owner = testAssetOwner({ files, maxBytes: ${20 * frame}, maxReads: 1, writerFrameBytes: ${2 * frame} });\n` +
+        `  const owner = testAssetOwner({ files, maxBytes: ${40 * frame}, maxReads: 2, writerFrameBytes: ${2 * frame}, controlledOverlap: true });\n` +
         '  const neverRetired = (): (() => void) => () => {};\n' +
-        `  return { assets: { forAttachment: () => owner.forAttachment(neverRetired) }, claims: { scope: ${JSON.stringify({ packageDigest: desk.digest, contribution: item.id, view: 0, part: "web" })}, forAttachment: () => ({ onRetired: neverRetired }) } };\n}`;
+        `  return { assets: { forAttachment: (connection) => owner.forAttachment(neverRetired, connection) }, claims: { scope: ${JSON.stringify({ packageDigest: desk.digest, contribution: item.id, view: 0, part: "web" })}, forAttachment: () => ({ onRetired: neverRetired }) } };\n}`;
       await writeFile(policyPath, 'import { testAssetOwner } from "../e2e/asset-owner.ts";\n' + policySource.replace(policyDefault, policy));
     }
     await pnpm(installFlags, app);
