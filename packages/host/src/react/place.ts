@@ -5,7 +5,7 @@ import { inputOf } from "../client/index.ts"
 import type { ShownItem } from "./contracts.ts"
 import { ViewFailure } from "./failure.ts"
 import { useHost, ViewOwner } from "./context.ts"
-import { attachmentKey, ItemView } from "./view.ts"
+import { attachmentKey, builtInFor, ItemView, sourceKey } from "./view.ts"
 
 function pointId(point: PlacePoint<unknown>): string {
   const link = point.link(void 0)
@@ -37,9 +37,9 @@ export function Place<I>(props: {
       id: item.id, plugin: item.plugin, fields: item.fields,
       title: typeof item.fields.title === "string" ? item.fields.title : item.id,
       ...(typeof item.fields.icon === "string" ? { icon: item.fields.icon } : {}),
-      element: createElement(ItemView, { key: attachmentKey(item, mapped), item, input: mapped }),
+      element: createElement(ItemView, { key: builtInFor(item, host.builtIn) === undefined ? sourceKey(item) : attachmentKey(item, mapped), item, input: mapped }),
     }
-  }), [items, input])
+  }), [items, input, host.builtIn])
   return props.children === undefined
     ? createElement(Fragment, null, ...shown.map((item) => item.element)) : props.children(shown)
 }

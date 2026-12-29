@@ -1,21 +1,23 @@
 import {
-  createElement, Suspense, useCallback, useEffect, useMemo, useState, type ElementType, type ReactNode,
+  createElement, Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementType, type ReactNode,
 } from "react"
 import { canonicalJson, type Json } from "@extension-foundation/core"
 import { ComponentsProvider } from "@extension-foundation/core/ui/react"
 import type { ViewAttachment, ViewItem } from "../client/contracts.ts"
+import { mountView, type FailureReason, type Mounted as InstalledMount, type PageSetup } from "../dom/index.ts"
 import { browserTimer } from "../client/options.ts"
 import type { BuiltIn } from "./contracts.ts"
 import { FailureBoundary, missingComponent, unavailablePlace, ViewFailure } from "./failure.ts"
 import { useHost, useNestedPlace, ViewOwner } from "./context.ts"
 import { builtInView, type ViewProps } from "./loader.ts"
+import { createDrawnComponents, DrawnPortals } from "./drawn-components.ts"
 
 interface ItemProps { readonly item: ViewItem; readonly input: Json }
 function Ready(props: { readonly loaded: ElementType<ViewProps>; readonly attachment: ViewAttachment; readonly ready: () => void }): ReactNode {
   useEffect(props.ready, [props.ready])
   return createElement(props.loaded, { ctx: props.attachment.ctx })
 }
-function Mounted(props: ItemProps & { readonly build: BuiltIn; readonly attempt: number }): ReactNode {
+function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly attempt: number }): ReactNode {
   const host = useHost()
   const nestedPlace = useNestedPlace()
   const identity = attachmentKey(props.item, props.input)
@@ -48,17 +50,61 @@ function Mounted(props: ItemProps & { readonly build: BuiltIn; readonly attempt:
     createElement(ComponentsProvider, { resolve }, createElement(Suspense, { fallback: null },
       createElement(Ready, { loaded, attachment, ready }))))
 }
+/** W1 owns each attachment; React owns only its host element and the mount handle. */
+function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme"> }): ReactNode {
+  const host = useHost()
+  const element = useRef<HTMLSpanElement>(null)
+  const mounted = useRef<InstalledMount | undefined>(undefined)
+  const [failure, setFailure] = useState<FailureReason>()
+  const [drawn] = useState(createDrawnComponents)
+  const latest = useRef({ components: host.components, special: host.special, create: props.page.create })
+  useLayoutEffect(() => { latest.current = { components: host.components, special: host.special, create: props.page.create } },
+    [host.components, host.special, props.page.create])
+  const create = useCallback<NonNullable<PageSetup["create"]>>((kind, failed) => {
+    const value = latest.current
+    // Field drafts remain with W2 until the shared transition seam reaches React adapters.
+    if (kind === "field") return undefined
+    if (failed !== undefined) {
+      const [, standard] = Object.entries(value.components).find(([name]) => name === kind) ?? []
+      const component = standard ?? value.special?.(kind)
+      if (component !== undefined) return drawn.make(component as ElementType, failed)
+    }
+    return value.create?.(kind, failed)
+  }, [drawn])
+  const page = useMemo(() => ({ ...props.page, theme: host.theme, create }), [props.page, host.theme, create])
+  const identity = sourceKey(props.item)
+  useEffect(() => {
+    if (element.current === null) return
+    let active = true
+    const owned = mountView({ client: host.client, item: props.item, input: props.input, element: element.current, page,
+      failed: reason => { if (active) setFailure(reason) } })
+    mounted.current = owned
+    return () => { active = false; if (mounted.current === owned) mounted.current = undefined; owned.close() }
+  }, [host.client, identity, page])
+  useEffect(() => { mounted.current?.update(props.input) }, [props.input])
+  useEffect(() => () => drawn.clear(), [drawn])
+  if (failure !== undefined) throw new ViewFailure(failure)
+  return createElement(Fragment, null, createElement("span", { ref: element, style: { display: "contents" } }),
+    createElement(DrawnPortals, { store: drawn }))
+}
+
+export function builtInFor(item: ViewItem, builds: readonly BuiltIn[] | undefined): BuiltIn | undefined {
+  return builds?.find(({ plugin, version, digest }) =>
+    plugin.id === item.plugin && version === item.version && digest === item.digest)
+}
 export function ItemView(props: ItemProps): ReactNode {
   const host = useHost()
   const [attempt, retry] = useState(0)
-  const build = host.builtIn?.find(({ plugin, version, digest }) =>
-    plugin.id === props.item.plugin && version === props.item.version && digest === props.item.digest)
-  const fallback = (reason: "error" | "timeout" | "no-view" | "component") => createElement(host.failure, {
+  const build = builtInFor(props.item, host.builtIn)
+  const fallback = (reason: FailureReason) => createElement(host.failure, {
     plugin: props.item.plugin, pluginTitle: props.item.pluginTitle, reason, repeat: () => { retry((value) => value + 1) },
   })
-  return createElement(FailureBoundary, { key: attempt, fallback }, build === undefined
-    ? fallback("no-view") : createElement(Mounted, { ...props, build, attempt }))
+  return createElement(FailureBoundary, { key: attempt, fallback }, build !== undefined
+    ? createElement(BuiltInMounted, { ...props, build, attempt })
+    : host.page === undefined ? fallback("no-view") : createElement(Installed, { ...props, page: host.page }))
 }
+/** Installed input updates go through W1, without replacing the source owner. */
+export function sourceKey(item: ViewItem): string { return attachmentKey(item, null) }
 /** Data identity controls attachment replacement, including a same-version reinstall. */
 export function attachmentKey(item: ViewItem, input: Json): string {
   return canonicalJson([item.plugin, item.version, item.digest, item.contribution, item.from.reference, item.uses, item.settings ?? null, input])

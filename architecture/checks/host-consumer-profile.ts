@@ -170,11 +170,12 @@ const BOUNDARIES = [
   {
     "id": "react",
     "classification": "adapter",
-    "execution": "borrowed-client",
+    "execution": "borrowed-client-and-page",
     "sourceRoot": "packages/host/src/react",
     "sources": [
       "packages/host/src/react/context.ts",
       "packages/host/src/react/contracts.ts",
+      "packages/host/src/react/drawn-components.ts",
       "packages/host/src/react/failure.ts",
       "packages/host/src/react/host.ts",
       "packages/host/src/react/index.ts",
@@ -187,7 +188,7 @@ const BOUNDARIES = [
       "packages/host/test/features/react/failures.test.ts",
       "packages/host/test/features/react/lifetime.test.ts"
     ],
-    "pending": "actual React lifecycle and browser qualification",
+    "pending": "fixture portal and W2 field integration, installed React lifecycle and browser qualification",
     "forbiddenPackages": []
   },
   {

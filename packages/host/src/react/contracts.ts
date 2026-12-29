@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from "react"
 import type { Plugin } from "@extension-foundation/core"
 import type { Kind, Props, ThemeSource } from "@extension-foundation/core/ui"
 import type { ClientTimer } from "../client/options.ts"
+import type { PageSetup } from "../dom/index.ts"
 import type { PluginClient, ViewItem } from "../client/contracts.ts"
 
 /** Built-in view modules export a callable default component. Object wrappers such
@@ -34,6 +35,8 @@ export interface PluginHostProps {
    */
   readonly special?: (name: string) => ComponentType<never> | undefined
   readonly builtIn?: readonly BuiltIn[]
+  /** Page-owned setup; installed views remain unavailable until explicitly supplied. */
+  readonly page?: Omit<PageSetup, "theme">
   readonly failure: ComponentType<FailureProps>
   readonly timer?: ClientTimer
   readonly children?: ReactNode

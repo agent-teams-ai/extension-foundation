@@ -3650,6 +3650,7 @@ boundaries:
     roots:
       - packages/host/src/react/context.ts
       - packages/host/src/react/contracts.ts
+      - packages/host/src/react/drawn-components.ts
       - packages/host/src/react/failure.ts
       - packages/host/src/react/host.ts
       - packages/host/src/react/index.ts
@@ -3661,10 +3662,12 @@ boundaries:
     allow:
       boundaries:
         - package.extension.host.client
+        - package.extension.host.dom
         - package.extension.core
       packages:
         - "@extension-foundation/core"
         - react
+        - react-dom
       builtins: []
       runtimeReferences: []
   - id: package.extension.host.react.test
@@ -3675,6 +3678,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.host.react
+        - package.extension.host.dom
         - package.extension.host.client
         - package.extension.core
       packages:

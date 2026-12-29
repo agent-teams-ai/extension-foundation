@@ -156,6 +156,7 @@
             "files": [
               "src/react/context.ts",
               "src/react/contracts.ts",
+              "src/react/drawn-components.ts",
               "src/react/failure.ts",
               "src/react/host.ts",
               "src/react/index.ts",
