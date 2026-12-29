@@ -20,14 +20,14 @@ const ROOTS = [
 ];
 const STANDARD = {
   "repository": "agent-teams-ai/get-modular",
-  "revision": "f9b4a0e679505540c019cfe4a518c3af19698269",
+  "revision": "1f16208af765a163af63b6076f3e923ed4aae30e",
   "path": "docs/architecture/common-assembly.md",
   "anchor": "consumer-module-standard",
-  "sha256": "2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317"
+  "sha256": "71911b822e9de8ec3124bf53151429a84e48b39f999bcf390bbc75e898ae6f2f"
 };
 const EVIDENCE = {
-  "path": "docs/research/evidence/cms-review-f9b4a0e.tar.gz",
-  "sha256": "2e2c6d8df1b2245b9bddeab5190ec3f2729a3f6f478ffc05611bf7d453bc1356"
+  "path": "docs/research/evidence/cms-review-1f16208.tar.gz",
+  "sha256": "31d543ab033be386ee47394d3831b8c7ab1a063cbbd10a43a046fc80d2f7c348"
 };
 const FEATURES = ["access", "actions", "calls", "capabilities", "commands", "connections", "diagnostics", "grants", "guarded-states", "history", "installations", "names", "network", "newer-versions", "packages", "permission-summary", "place-choices", "plugin-instance", "questions", "relation-graph", "rights", "root-lifetime", "running", "settings", "version-changes"];
 const OUTER_ADAPTERS = [
@@ -104,17 +104,22 @@ const BOUNDARIES = [
     "sourceRoot": "packages/host/src/features/connections",
     "sources": [
       "packages/host/src/features/connections/contracts/messages.ts",
+      "packages/host/src/features/connections/contracts/claim.ts",
+      "packages/host/src/features/connections/application/records/asset-claims.ts",
       "packages/host/src/features/connections/composition/connections.contracts.ts",
       "packages/host/src/features/connections/composition/connections.declaration.ts",
       "packages/host/src/features/connections/composition/connections.module.ts",
       "packages/host/src/features/connections/composition/connections.group.ts"
     ],
     "typesOnly": [
-      "packages/host/src/features/connections/contracts/messages.ts"
+      "packages/host/src/features/connections/contracts/messages.ts",
+      "packages/host/src/features/connections/contracts/claim.ts"
     ],
     "tests": [
       "packages/host/test/features/connections/messages.types.ts",
       "packages/host/test/features/connections/connections.module.test.ts",
+      "packages/host/test/features/connections/asset-claims.test.ts",
+      "packages/host/test/features/connections/claim-compatibility.test.ts",
       "packages/host/test/bindings/connections.ts",
       "packages/host/test/root/connections-root.test.ts"
     ],
@@ -332,6 +337,9 @@ export function validateHostConsumerProfile(input: HostProfileInput): void {
   const catalog = object(object(input.workspace, "workspace").catalog, "catalog");
   const scripts = object(object(input.manifest, "manifest").scripts, "scripts");
   const hostExports = object(object(input.hostManifest, "host manifest").exports, "host exports");
+  const hostScripts = object(object(input.hostManifest, "host manifest").scripts, "host scripts");
+  requireCondition(hostScripts.test === 'node --test --test-concurrency=1 "test/**/*.test.ts"',
+    "Host claim tests must stay in normal test selection");
   requireCondition(isDeepStrictEqual(hostExports["./dom/testing"], {
     types: "./dist/dom/testing/index.d.ts",
     import: "./dist/dom/testing/index.js",

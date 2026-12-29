@@ -105,6 +105,13 @@ test("Host adoption rejects shared pin drift, evidence drift and premature compl
       object(object(candidate.profile).standard).revision = "main";
       object(object(candidate.titleProfile).standard).revision = "main";
     }, /reviewed pin/u],
+    ["Title retains the prior shared standard", candidate => {
+      object(object(candidate.titleProfile).standard).revision = "f9b4a0e679505540c019cfe4a518c3af19698269";
+    }, /Title TEST pin/u],
+    ["prior claim-boundary review pin in both profiles", candidate => {
+      object(object(candidate.profile).standard).revision = "f9b4a0e679505540c019cfe4a518c3af19698269";
+      object(object(candidate.titleProfile).standard).revision = "f9b4a0e679505540c019cfe4a518c3af19698269";
+    }, /reviewed pin/u],
     ["prior reviewed revision in both profiles", candidate => {
       object(object(candidate.profile).standard).revision = "2adf2ea794cbdccede514798385fccce65a9fb45";
       object(object(candidate.titleProfile).standard).revision = "2adf2ea794cbdccede514798385fccce65a9fb45";
@@ -122,6 +129,52 @@ test("Host adoption rejects shared pin drift, evidence drift and premature compl
     ["trial adapter claims production", candidate => { object(candidate.profile).outerAdapters = [{ classification: "production" }]; }, /reviewed adoption/u],
     ["missing DOM testing export", candidate => { delete object(object(candidate.hostManifest).exports)["./dom/testing"]; }, /fixture DOM testing export/u],
     ["redirected DOM testing export", candidate => { object(object(candidate.hostManifest).exports)["./dom/testing"] = { import: "./dist/index.js" }; }, /fixture DOM testing export/u],
+    ["claim leaf classification removed", candidate => {
+      const rows = object(candidate.profile).boundaries;
+      assert.ok(Array.isArray(rows));
+      const boundary = rows.map(object).find(row => row.id === "connections");
+      assert.ok(boundary);
+      const paths = boundary.sources;
+      assert.ok(Array.isArray(paths));
+      boundary.sources = paths.filter(path => path !== "packages/host/src/features/connections/contracts/claim.ts");
+    }, /reviewed adoption/u],
+    ["claim helper classification removed", candidate => {
+      const rows = object(candidate.profile).boundaries;
+      assert.ok(Array.isArray(rows));
+      const boundary = rows.map(object).find(row => row.id === "connections");
+      assert.ok(boundary);
+      const paths = boundary.sources;
+      assert.ok(Array.isArray(paths));
+      boundary.sources = paths.filter(path => path !== "packages/host/src/features/connections/application/records/asset-claims.ts");
+    }, /reviewed adoption/u],
+    ["claim leaf runtime allowance", candidate => {
+      const rows = object(candidate.profile).boundaries;
+      assert.ok(Array.isArray(rows));
+      const boundary = rows.map(object).find(row => row.id === "connections");
+      assert.ok(boundary);
+      const paths = boundary.typesOnly;
+      assert.ok(Array.isArray(paths));
+      boundary.typesOnly = paths.filter(path => path !== "packages/host/src/features/connections/contracts/claim.ts");
+    }, /reviewed adoption/u],
+    ["claim runtime evidence removed", candidate => {
+      const rows = object(candidate.profile).boundaries;
+      assert.ok(Array.isArray(rows));
+      const boundary = rows.map(object).find(row => row.id === "connections");
+      assert.ok(boundary);
+      const paths = boundary.tests;
+      assert.ok(Array.isArray(paths));
+      boundary.tests = paths.filter(path => path !== "packages/host/test/features/connections/asset-claims.test.ts");
+    }, /reviewed adoption/u],
+    ["stale revision rejection evidence removed", candidate => {
+      const rows = object(candidate.profile).boundaries;
+      assert.ok(Array.isArray(rows));
+      const boundary = rows.map(object).find(row => row.id === "connections");
+      assert.ok(boundary);
+      const paths = boundary.tests;
+      assert.ok(Array.isArray(paths));
+      boundary.tests = paths.filter(path => path !== "packages/host/test/features/connections/claim-compatibility.test.ts");
+    }, /reviewed adoption/u],
+    ["Host claim test selection no-op", candidate => { object(object(candidate.hostManifest).scripts).test = "echo passed"; }, /normal test selection/u],
     ["unreviewed exception", candidate => { object(candidate.profile).exceptions = ["*"]; }, /reviewed adoption/u],
     ["no-op leaf", candidate => { object(object(candidate.manifest).scripts)["architecture:host-profile"] = "echo passed"; }, /enforcement command/u],
     ["missing leaf", candidate => { delete object(object(candidate.manifest).scripts)["architecture:host-profile"]; }, /enforcement command/u],
@@ -180,6 +233,13 @@ test("actual source mutants reject graph and contract drift", async () => {
     return sources.map(path => String(path));
   });
   await fixture(Object.fromEntries(paths.map(path => [path, "export type Fixture = string;\n"])), async directory => {
+    await checkHostBoundarySources(directory);
+    const claim = "packages/host/src/features/connections/contracts/claim.ts";
+    await writeFile(join(directory, claim), "export const mint = () => \"renderer-token\";\n");
+    await assert.rejects(checkHostBoundarySources(directory), /connections type-only source exports a runtime value/u);
+    await writeFile(join(directory, claim), 'export * from "@get-modular/resources";\n');
+    await assert.rejects(checkHostBoundarySources(directory), /connections type-only export facts are unavailable/u);
+    await writeFile(join(directory, claim), "export type Claim = string;\n");
     await checkHostBoundarySources(directory);
     const messages = "packages/host/src/features/connections/contracts/messages.ts";
     await writeFile(join(directory, messages), "export const hidden = () => 1;\n");
