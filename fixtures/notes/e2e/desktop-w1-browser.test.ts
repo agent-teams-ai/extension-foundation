@@ -119,7 +119,9 @@ test("trusted Kit view mounts through the actual Notes asset route", async () =>
     assert.equal(stats(await processOwner.send({ kind: "stats" }), "stats").connections, before.connections)
     const engine = process.env["EF_KIT_BROWSER"]
     if (engine !== undefined && engine !== "firefox" && engine !== "webkit") throw new Error("unknown-fixture-browser")
-    browser = await (engine === "firefox" ? firefox : engine === "webkit" ? webkit : chromium).launch({ headless: true })
+    browser = engine === "firefox" ? await firefox.launch({ headless: true })
+      : engine === "webkit" ? await webkit.launch({ headless: true })
+      : await chromium.launch({ headless: true, chromiumSandbox: true })
 
     const normal = await newPage(browser, initial.origin, initial.cookieName, initial.session)
     try {

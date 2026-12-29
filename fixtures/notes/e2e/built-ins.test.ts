@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { materializeBuiltIns } from "./built-ins.ts";
 import type { BuiltPlugin } from "./build-plugins.ts";
+import { manifestFor } from "./package-reader-fixtures.ts";
 
 test("the built-in record pins captured source and archive digest, and refuses source changed after packing", async () => {
   const root = await mkdtemp(join(tmpdir(), "notes-built-in-"));
@@ -15,7 +16,7 @@ test("the built-in record pins captured source and archive digest, and refuses s
   const text = "export default { id: 'hana/desk' };\n";
   await writeFile(join(source, "plugin.ts"), text);
   const plugin: BuiltPlugin = { id: "hana/desk", source, digest: "sha256:verified-archive", archive: join(root, "plugin.tgz"),
-    manifest: { version: "1.0.0", contributes: [], requires: [] },
+    manifest: manifestFor({}, { id: "hana/desk", title: "Desk" }),
     sourceFiles: [{ path: "plugin.ts", digest: createHash("sha256").update(text).digest("hex") }],
   };
   try {
