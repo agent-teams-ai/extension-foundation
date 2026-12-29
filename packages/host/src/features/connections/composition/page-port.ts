@@ -4,6 +4,7 @@ import { HostError } from "../../commands/contracts/host-error.ts"
 import type { Scope } from "effect"
 import type { Page, TopicObserver } from "../application/ports/page.ts"
 import type { Watched } from "../domain/messages.ts"
+import type { ClaimScope } from "../contracts/claim.ts"
 import { answerPage } from "./answer-page.ts"
 import type { PageContext } from "./answer-page.ts"
 
@@ -45,15 +46,16 @@ function observePage(context: PageContext, signals: PageSignals, input: { readon
     case "plugins": return commandChanges
   }
 }
-export function pagePort(context: PageContext, signals: PageSignals): Page {
+export function pagePort(context: PageContext, signals: PageSignals, scope?: ClaimScope): Page {
   return {
     read: (topic) => readPage(context, topic),
     observe: (topic, observer) => observePage(context, signals, { topic, observer }),
     ask: (request) => answerPage(context, request),
     assetFile: (request) => Effect.flatMap(context.sources.resolve(request.from.reference),
       (item) => context.area.assetFile(item.source, request.view, request.part)),
-    claimFile: (request, scope) => Effect.gen(function* () {
+    claimFile: (request) => Effect.gen(function* () {
       const unavailable = () => new HostError("unavailable", undefined, "unavailable", "later")
+      if (scope === undefined) return yield* Effect.fail(unavailable())
       if (request.view !== scope.view || request.part !== scope.part) return yield* Effect.fail(unavailable())
       const item = yield* context.sources.resolve(request.from.reference)
       if (item.source.contribution !== scope.contribution) return yield* Effect.fail(unavailable())

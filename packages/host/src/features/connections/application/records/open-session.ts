@@ -2,7 +2,6 @@ import { Effect, Exit, Option, Scope } from "effect"
 import type { Execution, Page } from "../ports/page.ts"
 import type { Active, Session } from "./connection.ts"
 import type { AssetDelivery } from "../../domain/asset.ts"
-import type { ClaimScope } from "../../domain/asset.ts"
 import { assetClaims } from "./asset-claims.ts"
 import { encodedSize, FRAME_LIMIT, parseMessage } from "../../domain/messages.ts"
 import { receiveMessage } from "../use-cases/receive-message.ts"
@@ -28,7 +27,7 @@ function emitter(session: Session): (message: object) => boolean {
   }
 }
 
-export function openSession(page: Page, send: (text: string) => void, execution: Execution, assets?: AssetDelivery, claimScope?: ClaimScope) {
+export function openSession(page: Page, send: (text: string) => void, execution: Execution, assets?: AssetDelivery, claimsEnabled = false) {
   const closing = new Map<Scope.Closeable, Promise<void>>()
   let actual: Promise<void> | undefined
   let cleanup: Promise<void> | undefined
@@ -79,7 +78,7 @@ export function openSession(page: Page, send: (text: string) => void, execution:
       return Effect.promise(() => cleanup ?? Promise.resolve())
     },
   }
-  const claims = claimScope !== undefined && assets !== undefined ? assetClaims(session, claimScope) : undefined
+  const claims = claimsEnabled && assets !== undefined ? assetClaims(session) : undefined
   return {
     receive: (text: string): void => { receiveMessage(session, parseMessage(text)) },
     close: (): Promise<void> => { session.shutdown(); return cleanup ?? actual ?? Promise.resolve() },

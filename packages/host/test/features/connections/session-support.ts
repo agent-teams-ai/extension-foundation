@@ -14,9 +14,9 @@ export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: 
   const frames = yield* Queue.unbounded<ServerMessage>()
   const sent: ServerMessage[] = []
   const reports: string[] = []
-  const scoped: Page = { ...page, claimFile: (request, scope) => {
-    if (request.view !== scope.view || request.part !== scope.part) return Effect.fail(new HostError("unavailable"))
-    return Effect.flatMap(page.assetFile(request), file => file.packageDigest === scope.packageDigest
+  const scoped: Page = { ...page, claimFile: (request) => {
+    if (request.view !== 0 || request.part !== "web") return Effect.fail(new HostError("unavailable"))
+    return Effect.flatMap(page.assetFile(request), file => file.packageDigest === `sha256:${"1".repeat(64)}`
       ? Effect.succeed(file) : Effect.fail(new HostError("unavailable")))
   } }
   const connection = openSession(scoped, (text) => {
@@ -31,7 +31,7 @@ export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: 
     run: Effect.runPromiseWith(context), refusal: refusalOf, report: (code) => { reports.push(code) },
     failure: (code, retry) => new HostError(code, undefined, code, retry),
     released: () => {},
-  }, assets, assets === undefined ? undefined : { packageDigest: `sha256:${"1".repeat(64)}`, contribution: "a/p/view", view: 0, part: "web" })
+  }, assets, assets !== undefined)
   yield* Effect.addFinalizer(() => Effect.promise(connection.close))
   return {
     connection, sent, reports,

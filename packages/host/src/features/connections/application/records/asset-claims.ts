@@ -1,7 +1,6 @@
 import type { PluginFile } from "@extension-foundation/core"
 import type { AssetDelivery } from "../../domain/asset.ts"
 import type { AssetRequest } from "../../domain/messages.ts"
-import type { ClaimScope } from "../../domain/asset.ts"
 import { checkedAssetFile, sameAssetFile, transferAsset, type Transfer } from "../use-cases/serve-asset.ts"
 import type { Session } from "./connection.ts"
 
@@ -11,8 +10,8 @@ interface Claim { readonly request: AssetRequest; readonly file: PluginFile }
 interface Flight { readonly entry: { live: boolean }; readonly transfer: Transfer; readonly done: Promise<void>; readonly session: Session }
 
 /** Connection-owned, private substreams; their ACK namespace is separate from renderer IDs. */
-export function assetClaims(session: Session, scope: ClaimScope) {
-  const scoped: Session = { ...session, page: { ...session.page, assetFile: (request) => session.page.claimFile(request, scope) } }
+export function assetClaims(session: Session) {
+  const scoped: Session = { ...session, page: { ...session.page, assetFile: (request) => session.page.claimFile(request) } }
   const claims = new Map<string, Claim>()
   const active = new Map<string, Flight>()
   const pending = new Set<Promise<unknown>>()
