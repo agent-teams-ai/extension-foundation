@@ -212,6 +212,37 @@ boundaries:
         - typebox
       runtimeReferences:
         - dynamic
+  # The installed I8b page and its browser transport are a narrowly scoped test adapter.
+  - id: repository.fixture-notes.e2e.browser-page
+    dependencyMode: development
+    roots:
+      - fixtures/notes/e2e/desktop-w1-browser-page.ts
+      - fixtures/notes/e2e/desktop-i8b-transport.ts
+    entrypoints:
+      - fixtures/notes/e2e/desktop-w1-browser-page.ts
+    allow:
+      boundaries:
+        - repository.fixture-notes.e2e.verified-loader
+      builtins: []
+      packages:
+        - "@notes/app-contract"
+        - "@extension-foundation/core"
+        - "@extension-foundation/host"
+      runtimeReferences: []
+  # Only this TEST file imports bytes verified against the exact installed Kit archive.
+  - id: repository.fixture-notes.e2e.verified-loader
+    dependencyMode: development
+    roots:
+      - fixtures/notes/e2e/desktop-w1-verified-loader.ts
+    entrypoints:
+      - fixtures/notes/e2e/desktop-w1-verified-loader.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/host"
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-notes.e2e
     dependencyMode: development
     roots:
@@ -219,6 +250,7 @@ boundaries:
     entrypoints: []
     allow:
       boundaries:
+        - repository.fixture-notes.e2e.browser-page
         - repository.fixture-notes
         - repository.fixture-notes.renderer
         - repository.fixture-notes.desktop-build

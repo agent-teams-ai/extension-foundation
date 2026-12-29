@@ -6,6 +6,7 @@ import type { FixturePage, KitMount, Mounted, PageReservation } from "@extension
 import { objectTypes } from "@notes/app-contract"
 import { i8bBrowserTransport } from "./desktop-i8b-transport.ts"
 import type { I8bBrowserLimits } from "./desktop-i8b-transport.ts"
+import { verifiedKitMount } from "./desktop-w1-verified-loader.ts"
 
 /** Immutable identity comes from the actual Kit archive; all budgets are TEST inputs. */
 export interface W1BrowserConfig {
@@ -82,19 +83,6 @@ function first<T>(source: Live<T>, matches: (value: T) => boolean, signal: Abort
     stop = source.watch(check)
     if (settled) stop(); else check()
   })
-}
-
-async function verifiedKitMount(bytes: Uint8Array, config: W1BrowserConfig): Promise<KitMount> {
-  if (bytes.length !== config.webSize) throw new Error("fixture-web-size-mismatch")
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes)))
-  const hex = Array.from(digest, value => value.toString(16).padStart(2, "0")).join("")
-  if (`sha256:${hex}` !== config.webDigest) throw new Error("fixture-web-digest-mismatch")
-  const url = URL.createObjectURL(new Blob([Uint8Array.from(bytes)], { type: "text/javascript" }))
-  try {
-    const module: unknown = await import(url)
-    if (typeof module !== "object" || module === null || !("mount" in module) || typeof module.mount !== "function") throw new Error("fixture-mount-missing")
-    return module.mount as KitMount
-  } finally { URL.revokeObjectURL(url) }
 }
 
 /** Called only by a pinned TEST bundle served by the disposable fixture server. */
