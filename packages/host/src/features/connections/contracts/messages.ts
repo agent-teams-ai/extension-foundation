@@ -21,6 +21,8 @@ export interface AssetFrame {
 }
 /** Sent after the last acknowledgement and a final authority check. */
 export interface AssetComplete { readonly kind: "asset-complete"; readonly id: number }
+/** The stopped transfer's read, write and dispatched-frame custody have settled. */
+export interface AssetAborted { readonly kind: "asset-aborted"; readonly id: number }
 export type Topic =
   | { readonly part: "plugins" | "questions" | "commands" }
   | { readonly part: "permissions"; readonly plugin: string }
@@ -88,7 +90,7 @@ export type ServerMessage =
   | { readonly kind: "refused-format"; readonly format: 1 }
   | { readonly kind: "value"; readonly id: number; readonly value: Json }
   | { readonly kind: "answer"; readonly id: number; readonly value: Json }
-  | AssetFrame | AssetComplete
+  | AssetFrame | AssetComplete | AssetAborted
   | { readonly kind: "refused"; readonly id: number; readonly code: string; readonly retry: "never" | "later" | "after-grant"; readonly detail?: Json }
 export interface TopicValues {
   readonly plugins: readonly PluginView[]
