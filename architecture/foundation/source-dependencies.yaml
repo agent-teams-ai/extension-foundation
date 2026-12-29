@@ -178,6 +178,7 @@ boundaries:
       - fixtures/notes/src
     entrypoints:
       - fixtures/notes/src/main.ts
+      - fixtures/notes/src/application.ts
       - fixtures/notes/src/app.ts
       - fixtures/notes/src/connections.ts
       - fixtures/notes/src/faults.ts
