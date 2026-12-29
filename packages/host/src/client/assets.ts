@@ -12,7 +12,11 @@ const validBase64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3
 export class AssetBudget {
   private held = 0
   private active = 0
-  constructor(private readonly limit: number, private readonly slots: number) {
+  private readonly limit: number
+  private readonly slots: number
+  constructor(limit: number, slots: number) {
+    this.limit = limit
+    this.slots = slots
     if (!Number.isSafeInteger(limit) || limit < 0 || !Number.isSafeInteger(slots) || slots < 1) throw new RangeError("invalid asset budget")
   }
   reserve(bytes: number): () => void {
@@ -40,7 +44,12 @@ export class AssetReceiver {
   private verified = false
   private cancelled = false
   private release: (() => void) | undefined
-  constructor(private readonly budget: AssetBudget, private readonly crypto: ClientDigest) {}
+  private readonly budget: AssetBudget
+  private readonly crypto: ClientDigest
+  constructor(budget: AssetBudget, crypto: ClientDigest) {
+    this.budget = budget
+    this.crypto = crypto
+  }
 
   frame(frame: AssetFrame, discard = false): boolean {
     if (this.verifying || this.verified || frame.offset !== this.offset || frame.total > maximum
@@ -117,7 +126,9 @@ export class AssetTransfer {
   private verifying = false
   private settled = false
   private ackOffset: number | undefined
-  constructor(budget: AssetBudget, crypto: ClientDigest, private readonly channel: AssetChannel) {
+  private readonly channel: AssetChannel
+  constructor(budget: AssetBudget, crypto: ClientDigest, channel: AssetChannel) {
+    this.channel = channel
     this.release = budget.acquire()
     this.receiver = new AssetReceiver(budget, crypto)
     this.promise = new Promise((resolve, reject) => { this.resolve = resolve; this.reject = reject })
