@@ -77,6 +77,20 @@
       "platformLayout": {
         "surfaces": [
           {
+            "id": "dom-look",
+            "role": "outer-adapter",
+            "files": ["src/dom/look/layout.ts", "src/dom/look/layout-css.ts", "src/dom/look/status.ts", "src/dom/look/action.ts", "src/dom/look/containers.ts", "src/dom/look/tabs.ts", "src/dom/look/field.ts", "src/dom/look/table.ts", "src/dom/look/image.ts", "src/dom/look/index.ts"],
+            "entrypoints": ["src/dom/look/layout.ts", "src/dom/look/layout-css.ts", "src/dom/look/status.ts", "src/dom/look/action.ts", "src/dom/look/containers.ts", "src/dom/look/tabs.ts", "src/dom/look/field.ts", "src/dom/look/table.ts", "src/dom/look/image.ts", "src/dom/look/index.ts"],
+            "tests": [{ "id": "dom-look.test", "root": "test/features/dom-look" }]
+          },
+          {
+            "id": "dom-testing",
+            "role": "outer-adapter",
+            "files": ["src/dom/testing/index.ts", "src/dom/testing/fixtures.ts", "src/dom/testing/flags.ts", "src/dom/testing/inspect.ts", "src/dom/testing/keyboard.ts", "src/dom/testing/reopen.ts"],
+            "entrypoints": ["src/dom/testing/index.ts"],
+            "tests": [{ "id": "dom-testing.test", "root": "test/features/dom-testing" }]
+          },
+          {
             "id": "client",
             "role": "fixed-feature",
             "files": [
@@ -94,6 +108,7 @@
               "src/client/session.ts",
               "src/client/topics.ts",
               "src/client/theme.ts",
+              "src/client/typed-text.ts",
               "src/client/views.ts"
             ],
             "entrypoints": [
@@ -101,6 +116,7 @@
               "src/client/connection.ts",
               "src/client/index.ts",
               "src/client/options.ts",
+              "src/client/typed-text.ts",
               "src/client/composition/client.factory.ts"
             ],
             "tests": [

@@ -49,12 +49,18 @@ const LOCAL_EXTENSIONS = {
   composition: "static-library-module-entrypoint",
   applicationComposition: "not-applicable",
 };
-// Existing published pure JSON leaf, also exported by the manifest facade.
+// Explicitly curated leaves, also exported by their feature facades.
 const PUBLIC_SURFACES = [
   {
     "featureRoot": "packages/core/src/features/manifest",
     "paths": [
       "packages/core/src/features/manifest/canonical-json.ts"
+    ]
+  },
+  {
+    "featureRoot": "packages/core/src/features/ui",
+    "paths": [
+      "packages/core/src/features/ui/typed-edit.ts"
     ]
   }
 ];
