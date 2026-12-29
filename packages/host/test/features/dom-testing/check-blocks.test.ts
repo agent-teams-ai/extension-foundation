@@ -22,3 +22,23 @@ test("reports missing table name and keyboard handling rather than treating them
   assert.equal(result.filter(item => item.check === "simple-look").length, 12)
   dom.window.close()
 })
+
+test("distinguishes a reopened section from a connected but inactive one", async () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document, Document: dom.window.Document, Node: dom.window.Node,
+    HTMLInputElement: dom.window.HTMLInputElement, HTMLSelectElement: dom.window.HTMLSelectElement,
+    HTMLTextAreaElement: dom.window.HTMLTextAreaElement, getComputedStyle: dom.window.getComputedStyle.bind(dom.window) })
+  const run = (reopens: boolean) => checkBlocks(kind => {
+    if (kind !== "section") return undefined
+    const element = document.createElement("section"), title = document.createElement("h3"), content = document.createElement("div")
+    element.append(title, content)
+    let closed = false
+    return { element, content, show: (props: object) => {
+      if (!closed || reopens) title.textContent = (props as { title: string }).title
+    }, close: () => { closed = true } }
+  }, async () => {})
+  const good = await run(true), broken = await run(false)
+  assert.equal(good.some(item => item.kind === "section" && item.check === "reopen"), false)
+  assert.ok(broken.some(item => item.kind === "section" && item.check === "reopen"))
+  dom.window.close()
+})

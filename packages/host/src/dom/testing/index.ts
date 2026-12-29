@@ -4,6 +4,7 @@ import { basic, type Problem } from "./inspect.ts"
 import { fixture, kinds, sample } from "./fixtures.ts"
 import { flags } from "./flags.ts"
 import { keyboard, lateField } from "./keyboard.ts"
+import { reopen } from "./reopen.ts"
 
 /** Runs in a real page with caller-supplied trusted keyboard input.
  * DOM checks report observable failures, not a complete browser accessibility-tree audit.
@@ -31,8 +32,7 @@ export async function checkBlocks(create: CreateComponent, press: (key: string) 
       await keyboard({ component, kind, before, press, calls: example.calls, report })
       if (kind === "field") await lateField(component, press, report)
       flags(component, kind, report)
-      component.close()
-      component.show(example.props)
+      reopen(component, kind, example.props, report)
       if (!component.element.isConnected) report("reopen", "show after close did not draw the component")
       await keyboard({ component, kind, before, press, calls: example.calls, report: (_check, problem) => { report("reopen", problem) } })
     } catch { report("execution", "Drawing or exercising the component threw") }
