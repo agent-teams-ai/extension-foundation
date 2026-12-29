@@ -5,7 +5,7 @@ export {
   tableSchema, tabsSchema, textSchema,
 } from "./properties.ts"
 export type { FromPage, PageElement, PageRoot, Prepared } from "../contract/index.ts"
-export type { DrawnComponent, ViewHost } from "./view-host.ts"
+export type { DrawnComponent, DrawnFieldPresentation, ViewHost } from "./view-host.ts"
 export type {
   ActionProps, CardProps, Color, ComponentData, DelayedTextFieldProps, Editable, FieldProps, ImmediateFieldProps, FormProps, Icon, ImageProps, ListProps, OwnColor, Props, SectionProps, Size,
   Space, StackProps, StatusProps, TableProps, TableSort, TabsProps, TextProps,
