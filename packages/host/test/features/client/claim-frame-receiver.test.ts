@@ -15,6 +15,16 @@ test("claim frames require verified content and terminal before transfer", async
   await receiver.close()
 })
 
+test("ordered multi-frame input verifies before final acknowledgement", async () => {
+  const receiver = createClaimFrameReceiver({ parserBytes: 12_000_000, crypto })
+  const first = JSON.stringify({ kind: "asset-frame", id: 1, offset: 0, total: 3, digest, data: "YQ==" })
+  const last = JSON.stringify({ kind: "asset-frame", id: 1, offset: 1, total: 3, digest, data: "YmM=" })
+  assert.deepEqual(await receiver.frame(first), { offset: 0, final: false })
+  assert.deepEqual(await receiver.frame(last), { offset: 1, final: true })
+  assert.equal(new TextDecoder().decode(receiver.complete(complete)), "abc")
+  await receiver.close()
+})
+
 test("invalid frame or digest cannot be recovered into a completed transfer", async () => {
   for (const text of [JSON.stringify({ kind: "asset-frame", id: 2, offset: 0, total: 3, digest, data: "YWJj" }),
     JSON.stringify({ kind: "asset-frame", id: 1, offset: 0, total: 3, digest, data: "YWJk" })]) {
@@ -28,6 +38,14 @@ test("invalid frame or digest cannot be recovered into a completed transfer", as
   assert.throws(() => early.complete(complete))
   await assert.rejects(early.frame(frame))
   await early.close()
+  const wrongOffset = createClaimFrameReceiver({ parserBytes: 12_000_000, crypto })
+  await assert.rejects(wrongOffset.frame(JSON.stringify({ kind: "asset-frame", id: 1, offset: 1, total: 3, digest, data: "YQ==" })))
+  await wrongOffset.close()
+  const terminal = createClaimFrameReceiver({ parserBytes: 12_000_000, crypto })
+  await terminal.frame(frame)
+  assert.throws(() => terminal.complete(JSON.stringify({ kind: "asset-complete", id: 2 })))
+  assert.throws(() => terminal.complete(complete))
+  await terminal.close()
 })
 
 test("close retains parser custody until an in-flight digest settles", async () => {
@@ -49,4 +67,20 @@ test("close retains parser custody until an in-flight digest settles", async () 
   await refused
   await closing
   assert.equal(settled, true)
+})
+
+test("a concurrent frame during digest rejects and fences the first", async () => {
+  const digestResult = Promise.withResolvers<ArrayBuffer>()
+  const entered = Promise.withResolvers<void>()
+  const receiver = createClaimFrameReceiver({ parserBytes: 12_000_000, crypto: { digest: () => {
+    entered.resolve(); return digestResult.promise
+  } } })
+  const first = receiver.frame(frame)
+  const rejected = assert.rejects(first)
+  await entered.promise
+  await assert.rejects(receiver.frame(frame))
+  digestResult.resolve(new Uint8Array(32).buffer)
+  await rejected
+  assert.throws(() => receiver.complete(complete))
+  await receiver.close()
 })
