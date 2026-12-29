@@ -157,12 +157,12 @@ test("stop retains a dispatched frame until its late acknowledgement", async () 
 test("proved transport retirement can settle a stopped frame without an acknowledgement", async () => {
   await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
     const output = yield* Queue.unbounded<ServerMessage>()
-    let retired: (() => void) | undefined
+    const retirement: { listener?: () => void } = {}
     let closed = 0
     const assets: AssetDelivery = {
       acquire: (size) => ({ read: async () => new Uint8Array(size), close: async () => { closed += 1 } }),
       sendFrame: async (text) => { Queue.offerUnsafe(output, JSON.parse(text) as ServerMessage) },
-      onRetired: (listener) => { retired = listener; return () => { retired = undefined } },
+      onRetired: (listener) => { retirement.listener = listener; return () => { delete retirement.listener } },
     }
     const client = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(file) }, () => {}, assets)
     yield* client.hello
@@ -170,8 +170,8 @@ test("proved transport retirement can settle a stopped frame without an acknowle
     assert.ok(isFrame(yield* Queue.take(output)))
     client.receive({ kind: "stop", id: 1 })
     assert.equal(closed, 0)
-    assert.ok(retired)
-    retired()
+    assert.ok(retirement.listener)
+    retirement.listener()
     assert.deepEqual(yield* client.next, { kind: "asset-aborted", id: 1 })
     assert.equal(closed, 1)
   })))

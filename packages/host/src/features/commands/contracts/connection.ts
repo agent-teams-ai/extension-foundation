@@ -26,7 +26,8 @@ export interface AssetDelivery {
   readonly acquire: (bytes: number, maxFrame: number) => AssetLease | undefined
   /** Invocation starts owned dispatch; resolves or rejects only after local write settlement or custody transfer. */
   readonly sendFrame: (text: string) => Promise<void>
-  /** Reports only proved terminal transport retirement; synchronous if already retired. The returned unsubscribe is idempotent. */
+  /** Reports only proved terminal transport retirement; synchronous if already retired.
+   * The idempotent unsubscribe prevents further callbacks. */
   readonly onRetired: (listener: () => void) => () => void
 }
 export interface ConnectionDisplayPolicy {
