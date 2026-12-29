@@ -12,6 +12,7 @@ import { createMemoryHistory, storageChecks } from "@extension-foundation/host/t
 import { faulty } from "../src/faults.ts";
 import { closeDatabase, openDatabase } from "../src/db/orm.ts";
 import { pluginFiles } from "../src/db/plugin-files.ts";
+import { notesIn } from "../src/db/notes.ts";
 import { pluginStorage } from "../src/db/plugin-storage.ts";
 
 const temporary = (): string => mkdtempSync(join(tmpdir(), "ef-notes-"));
@@ -124,6 +125,8 @@ test("verified resources survive a reopen without backfilling missing rows", asy
   try {
     await pluginFiles(data, orm).put(contents());
     await pluginStorage(orm).save({ kind: "state", key: "kept", value: { text: "preserve" }, expected: "absent" });
+    const note = { project: "legacy", title: "Kept note", text: "Preserve this note" };
+    const { id } = await notesIn(orm).add(note);
     await closeDatabase(orm);
     orm = await openDatabase(data);
     const store = pluginFiles(data, orm);
@@ -135,6 +138,7 @@ test("verified resources survive a reopen without backfilling missing rows", asy
     orm = await openDatabase(data);
     await assert.rejects(pluginFiles(data, orm).read(tuple, new AbortController().signal), { code: "resource-unavailable" });
     assert.deepEqual((await pluginStorage(orm).read("state", "kept"))?.value, { text: "preserve" });
+    assert.deepEqual(await notesIn(orm).list(), [{ id, ...note }]);
     assert.equal((await pluginFiles(data, orm).load(digest, tuple.path) as { default: string }).default, "run");
   } finally { await closeDatabase(orm); rmSync(data, { recursive: true, force: true }); }
 });
