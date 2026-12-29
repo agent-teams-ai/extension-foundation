@@ -9,6 +9,9 @@ import { action } from "../../../src/dom/look/action.ts"
 import { form } from "../../../src/dom/look/containers.ts"
 import { tabs } from "../../../src/dom/look/tabs.ts"
 import { field } from "../../../src/dom/look/field.ts"
+import { table } from "../../../src/dom/look/table.ts"
+import { image } from "../../../src/dom/look/image.ts"
+import { createSimpleLook } from "../../../src/dom/look/index.ts"
 
 test("layout keeps children and observes the actual page theme only while shown", () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>")
@@ -181,4 +184,56 @@ test("number retains incomplete text through an undefined synchronous update", (
   component.show({ type: "number", label: "Amount", value: undefined, onChange: (value: number | undefined) => { changed = value } })
   assert.equal(input.value, "1.")
   component.close(); dom.window.close()
+})
+
+test("table preserves row buttons and invokes sort and row commands", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document })
+  const theme = { read: (): Theme => ({ dark: false, direction: "ltr", language: "en", reducedMotion: false }), watch: () => () => {} }
+  const component = table(theme)
+  document.body.append(component.element)
+  const selected: string[] = [], sorts: string[] = []
+  const props = { label: "Results", columns: [{ id: "name", label: "Name" }], rows: [{ id: "one", cells: { name: "First" } }],
+    onSort: (sort: { column: string; direction: "asc" | "desc" }) => { sorts.push(`${sort.column}:${sort.direction}`) },
+    onRowPress: (id: string) => { selected.push(id) } }
+  component.show(props)
+  const rowButton = component.element.querySelector<HTMLButtonElement>("tbody button")!
+  rowButton.focus(); rowButton.click()
+  component.element.querySelector<HTMLButtonElement>("thead button")!.click()
+  assert.deepEqual(selected, ["one"]); assert.deepEqual(sorts, ["name:asc"])
+  component.show({ ...props, sort: { column: "name", direction: "asc" } })
+  assert.equal(component.element.querySelector("tbody button"), rowButton)
+  assert.equal(document.activeElement, rowButton)
+  assert.equal(component.element.querySelector("th")?.getAttribute("aria-sort"), "ascending")
+  component.close(); rowButton.click()
+  assert.deepEqual(selected, ["one"])
+  dom.window.close()
+})
+
+test("image exposes its alternative without fetching an unapproved source", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document })
+  const theme = { read: (): Theme => ({ dark: false, direction: "ltr", language: "en", reducedMotion: false }), watch: () => () => {} }
+  const component = image(theme)
+  component.show({ source: "https://example.invalid/image", label: "Diagram", width: 100 })
+  assert.equal(component.element.getAttribute("role"), "img")
+  assert.equal(component.element.getAttribute("aria-label"), "Diagram")
+  assert.equal(component.element.textContent, "Diagram")
+  assert.equal(component.element.querySelector("img"), null)
+  assert.equal(component.content.isConnected, false)
+  component.close(); dom.window.close()
+})
+
+test("the look recognizes each standard kind and refuses an unknown kind", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>")
+  Object.assign(globalThis, { document: dom.window.document })
+  const theme = { read: (): Theme => ({ dark: false, direction: "ltr", language: "en", reducedMotion: false }), watch: () => () => {} }
+  const create = createSimpleLook(theme)
+  for (const kind of ["stack", "row", "text", "action", "field", "list", "section", "card", "form", "tabs", "table", "image", "status"]) {
+    const component = create(kind)
+    assert.ok(component.element)
+    component.close()
+  }
+  assert.throws(() => create("unknown"), (error: unknown) => error instanceof CallError && error.code === "unavailable")
+  dom.window.close()
 })

@@ -44,7 +44,7 @@ export const layoutCss = `
   .plugin-look-text[data-size="small"] { font-size: var(--plugin-font-size-small, 0.875rem); }
   .plugin-look-text[data-size="large"] { font-size: var(--plugin-font-size-large, 1.25rem); }
   .plugin-look-text[data-weight="strong"] { font-weight: var(--plugin-font-weight-strong, 700); }
-  .plugin-look-action, .plugin-look-card button, .plugin-look-list button, .plugin-look-form button, .plugin-look-tabs button {
+  .plugin-look-action, .plugin-look-card button, .plugin-look-list button, .plugin-look-form button, .plugin-look-tabs button, .plugin-look-table button {
     font: inherit; color: var(--plugin-look-color, var(--plugin-text, var(--plugin-look-default-text)));
     background: var(--plugin-look-background, var(--plugin-panel, var(--plugin-look-default-panel)));
     border: 1px solid var(--plugin-look-border, var(--plugin-border, var(--plugin-look-default-border)));
@@ -59,6 +59,14 @@ export const layoutCss = `
   .plugin-look-action:focus-visible, .plugin-look button:focus-visible {
     outline: 2px solid var(--plugin-focus, var(--plugin-look-default-focus)); outline-offset: 2px;
   }
+  .plugin-look-table-scroll { max-width: 100%; overflow: auto; }
+  .plugin-look-table table { border-collapse: collapse; max-width: 100%; }
+  .plugin-look-table th, .plugin-look-table td { padding: var(--plugin-space-small, 0.25rem); overflow-wrap: anywhere; }
+  .plugin-look-table [data-align="start"] { text-align: start; }
+  .plugin-look-table [data-align="center"] { text-align: center; }
+  .plugin-look-table [data-align="end"] { text-align: end; }
+  .plugin-look-image { display: inline-block; width: var(--plugin-look-width, auto); height: var(--plugin-look-height, auto);
+    max-width: 100%; overflow-wrap: anywhere; color: var(--plugin-text, var(--plugin-look-default-text)); }
   .plugin-look-field label { display: flex; flex-direction: column; gap: var(--plugin-space-small, 0.25rem); }
   .plugin-look-field input, .plugin-look-field textarea, .plugin-look-field select {
     box-sizing: border-box; max-width: 100%; font: inherit;

@@ -2481,6 +2481,9 @@ boundaries:
       - packages/host/src/dom/look/containers.ts
       - packages/host/src/dom/look/tabs.ts
       - packages/host/src/dom/look/field.ts
+      - packages/host/src/dom/look/table.ts
+      - packages/host/src/dom/look/image.ts
+      - packages/host/src/dom/look/index.ts
     allow:
       boundaries:
         - package.extension.core

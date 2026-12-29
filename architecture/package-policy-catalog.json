@@ -79,8 +79,8 @@
           {
             "id": "dom-look",
             "role": "outer-adapter",
-            "files": ["src/dom/look/layout.ts", "src/dom/look/layout-css.ts", "src/dom/look/status.ts", "src/dom/look/action.ts", "src/dom/look/containers.ts", "src/dom/look/tabs.ts", "src/dom/look/field.ts"],
-            "entrypoints": ["src/dom/look/layout.ts", "src/dom/look/layout-css.ts", "src/dom/look/status.ts", "src/dom/look/action.ts", "src/dom/look/containers.ts", "src/dom/look/tabs.ts", "src/dom/look/field.ts"],
+            "files": ["src/dom/look/layout.ts", "src/dom/look/layout-css.ts", "src/dom/look/status.ts", "src/dom/look/action.ts", "src/dom/look/containers.ts", "src/dom/look/tabs.ts", "src/dom/look/field.ts", "src/dom/look/table.ts", "src/dom/look/image.ts", "src/dom/look/index.ts"],
+            "entrypoints": ["src/dom/look/layout.ts", "src/dom/look/layout-css.ts", "src/dom/look/status.ts", "src/dom/look/action.ts", "src/dom/look/containers.ts", "src/dom/look/tabs.ts", "src/dom/look/field.ts", "src/dom/look/table.ts", "src/dom/look/image.ts", "src/dom/look/index.ts"],
             "tests": [{ "id": "dom-look.test", "root": "test/features/dom-look" }]
           },
           {
