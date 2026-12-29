@@ -1,7 +1,7 @@
 import type { Json } from "@extension-foundation/core"
 import type { Effect, Scope } from "effect"
 import type { Ask, AssetRequest, Watched } from "../../domain/messages.ts"
-import type { PluginFile } from "../../../plugin-instance/contracts/files.ts"
+import type { PluginFile } from "../../contracts/connections.ts"
 
 export interface Refusal {
   readonly code: string
@@ -26,6 +26,6 @@ export interface Execution {
   readonly run: <A>(work: Effect.Effect<A, unknown>) => Promise<A>
   readonly refusal: (error: unknown) => Refusal
   readonly report: (code: string) => void
-  readonly failure: (code: string) => unknown
+  readonly failure: (code: string, retry?: "never" | "later") => unknown
   readonly released: () => void
 }

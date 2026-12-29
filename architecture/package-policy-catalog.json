@@ -157,7 +157,8 @@
               "src/trial/answers.ts",
               "src/trial/journal.ts",
               "src/trial/report.ts",
-              "src/trial/schedule.ts"
+              "src/trial/schedule.ts",
+              "src/trial/files.ts"
             ],
             "tests": []
           },

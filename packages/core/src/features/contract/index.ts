@@ -26,3 +26,5 @@ export { isDescribed, isListed } from "./descriptors.ts";
 
 export type { DraftMatch, ViewSnapshot, ReadonlyViewState } from "./view-state.ts";
 export type { Theme, ThemeSource } from "./theme.ts";
+
+export type { Json, ManifestAction, NeedUse } from "../manifest/index.ts";

@@ -1,7 +1,8 @@
 import type { Effect } from "effect"
 import type { Subject } from "../../installations/contracts/subject.ts"
 import type { Connection, ConnectionDisplayPolicy } from "../../commands/contracts/connection.ts"
-export type { Connection, ConnectionDisplayPolicy } from "../../commands/contracts/connection.ts"
+export type { AssetDelivery, Connection, ConnectionDisplayPolicy } from "../../commands/contracts/connection.ts"
+export type { PluginFile } from "../../plugin-instance/contracts/files.ts"
 import type { CommandFailure } from "../../commands/contracts/commands.ts"
 import type { HostError } from "../../commands/contracts/host-error.ts"
 

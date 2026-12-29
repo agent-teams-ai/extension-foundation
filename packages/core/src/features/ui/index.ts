@@ -20,4 +20,4 @@ export type {
   Styles, View, ViewEntry,
 } from "../contract/index.ts"
 export type { Described, DraftMatch, In, MinimalSignal, Out, ReadonlyViewState, Signal, State, ViewSnapshot } from "../contract/index.ts"
-export type { Json, ManifestAction, NeedUse } from "../manifest/index.ts"
+export type { Json, ManifestAction, NeedUse } from "../contract/index.ts"

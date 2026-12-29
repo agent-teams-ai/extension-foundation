@@ -68,7 +68,7 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
       }, signals)
       let connection: Connection
       const inner = openSession(page, send, { fork: (work) => { fork(work.pipe(Effect.catchCause(() => Effect.logWarning("connection-cleanup-pending")))) }, run,
-        refusal: refusalOf, failure: (code) => new HostError(code, undefined, code, "later"), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } }, assets)
+        refusal: refusalOf, failure: (code, retry = "later") => new HostError(code, undefined, code, retry), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } }, assets)
       connection = { receive: inner.receive, close: inner.close }
       sessions.add(connection)
       return connection

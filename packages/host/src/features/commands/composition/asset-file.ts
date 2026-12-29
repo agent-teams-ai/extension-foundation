@@ -14,7 +14,8 @@ export const assetFile = (wired: Wired, state: AreaState, source: ResolvedSource
       active.installation.generationId !== source.generationId || active.installation.digest !== found.installation.digest) {
     return yield* Effect.fail(unavailable())
   }
-  const path = found.contribution.views?.[view]?.[part]
+  const selected = found.contribution.views?.find((_, index) => index === view)
+  const path = part === "web" ? selected?.web : selected?.style
   const file = active.manifest.files.find((entry) => entry.path === path && entry.purpose === (part === "web" ? "view" : "style"))
   if (file === undefined || !Number.isSafeInteger(file.size) || file.size < 0 || file.size > 5 * 1024 * 1024) {
     return yield* Effect.fail(unavailable())

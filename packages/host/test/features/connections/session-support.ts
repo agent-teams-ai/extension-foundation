@@ -20,7 +20,7 @@ export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: 
   }, {
     fork: (work) => { Effect.runForkWith(context)(Effect.forkIn(work, scope)) },
     run: Effect.runPromiseWith(context), refusal: refusalOf, report: (code) => { reports.push(code) },
-    failure: (code) => new HostError(code),
+    failure: (code, retry) => new HostError(code, undefined, code, retry),
     released: () => {},
   }, assets)
   yield* Effect.addFinalizer(() => Effect.promise(connection.close))
