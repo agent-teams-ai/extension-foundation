@@ -47,5 +47,5 @@ export type { Answer, GraphLink, GraphNode, LinkKind, NodeKind, Relations } from
 export type { CleanupReport } from "./features/running/contracts/report.ts"
 
 export type { Area, Host, ConnectionDisplayPolicy } from "./public-host.ts"
-export type { AssetDelivery, AssetLease } from "./features/connections/index.ts"
+export type { AssetDelivery, AssetLease, ClaimFacet } from "./features/connections/index.ts"
 export type { OrdinaryDraftField } from "./features/commands/contracts/view-data.ts"

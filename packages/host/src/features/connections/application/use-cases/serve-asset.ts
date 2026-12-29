@@ -7,7 +7,7 @@ import type { AssetRequest } from "../../domain/messages.ts"
 import type { Active, Session } from "../records/connection.ts"
 
 const chunkSize = 512 * 1024
-const sameFile = (a: PluginFile, b: PluginFile): boolean => a.packageDigest === b.packageDigest && a.path === b.path
+export const sameAssetFile = (a: PluginFile, b: PluginFile): boolean => a.packageDigest === b.packageDigest && a.path === b.path
   && a.fileDigest === b.fileDigest && a.size === b.size
 const unavailable = (session: Session) => session.execution.failure("unavailable", "later")
 
@@ -20,8 +20,8 @@ function acknowledge(session: Session, id: number, offset: number, abort: AbortC
   })
 }
 
-interface Transfer {
-  readonly session: Session; readonly entry: Active; readonly request: AssetRequest; readonly abort: AbortController
+export interface Transfer {
+  readonly session: Session; readonly entry: Pick<Active, "id" | "live">; readonly request: AssetRequest; readonly abort: AbortController
   cleanupFailed: boolean
 }
 interface FrameState { retired: boolean; wake?: () => void; pending?: Promise<void> }
@@ -32,7 +32,7 @@ async function sendFrames(input: {
 }): Promise<void> {
   const { transfer: { session, entry, abort }, delivery, state, file, bytes, current } = input
   for (let offset = 0; offset < bytes.length || (offset === 0 && bytes.length === 0); offset += chunkSize) {
-    if (!sameFile(file, await current())) throw unavailable(session)
+    if (!sameAssetFile(file, await current())) throw unavailable(session)
     const end = Math.min(offset + chunkSize, bytes.length)
     const data = Buffer.from(bytes.buffer, bytes.byteOffset + offset, end - offset).toString("base64")
     const text = JSON.stringify({ kind: "asset-frame", id: entry.id, offset, total: bytes.length, digest: file.fileDigest, data })
@@ -62,7 +62,7 @@ async function sendFrames(input: {
   }
 }
 
-async function transferAsset(transfer: Transfer): Promise<void> {
+export async function transferAsset(transfer: Transfer, expected?: PluginFile): Promise<void> {
   const { session, entry, request, abort } = transfer
   const delivery = session.assets
   if (delivery === undefined) throw unavailable(session)
@@ -73,6 +73,7 @@ async function transferAsset(transfer: Transfer): Promise<void> {
     return file
   }
   const file = await current()
+  if (expected !== undefined && !sameAssetFile(file, expected)) throw unavailable(session)
   const lease = delivery.acquire(file.size, FRAME_LIMIT)
   if (lease === undefined) throw session.execution.failure("limited", "later")
   const state: FrameState = { retired: false }
@@ -83,9 +84,9 @@ async function transferAsset(transfer: Transfer): Promise<void> {
     catch (error) { transfer.cleanupFailed = true; throw error }
     if (state.retired || abort.signal.aborted) throw unavailable(session)
     bytes = await lease.read(file, abort.signal)
-    if (bytes.length !== file.size || !sameFile(file, await current())) throw unavailable(session)
+    if (bytes.length !== file.size || !sameAssetFile(file, await current())) throw unavailable(session)
     await sendFrames({ transfer, delivery, state, file, bytes, current })
-    if (!sameFile(file, await current()) || state.retired) throw unavailable(session)
+    if (!sameAssetFile(file, await current()) || state.retired) throw unavailable(session)
     state.pending = delivery.sendFrame(JSON.stringify({ kind: "asset-complete", id: entry.id }))
     await state.pending
     delete state.pending

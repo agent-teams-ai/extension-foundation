@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { canonicalJson } from "@extension-foundation/core"
 import { Deferred, Effect, Fiber, Queue } from "effect"
-import type { Connection } from "../../../src/features/connections/contracts/connections.ts"
+import type { ClaimFacet, Connection } from "../../../src/features/connections/contracts/connections.ts"
 import type { ServerMessage } from "../../../src/features/connections/contracts/messages.ts"
 import { described, neighbours, prepareFeature, Roots } from "./module-support.ts"
 
@@ -13,6 +13,38 @@ const channel = () => {
   }))
 }
 const receive = (connection: Connection, message: object): void => connection.receive(JSON.stringify(message))
+
+test("claim facet requires explicit owner opt-in and closes with its connection", async () => {
+  const fake = neighbours()
+  const prepared = await prepareFeature(Effect.succeed(fake.dependencies))
+  assert.equal(prepared.status, "prepared")
+  if (prepared.status !== "prepared") return
+  await Effect.runPromise(Effect.provide(Effect.gen(function* () {
+    const { feature } = yield* Roots
+    const by = { kind: "person" as const, id: "alice" }
+    const writer = yield* channel()
+    const captured: { facet?: ClaimFacet } = {}
+    const denied = yield* Effect.exit(feature.open("work", by, writer.send, { claims: value => { captured.facet = value } }))
+    assert.equal(denied._tag, "Failure")
+    assert.equal(captured.facet, undefined)
+    const assets = { acquire: () => undefined, sendFrame: async () => {}, onRetired: () => () => {} }
+    const connection = yield* feature.open("work", by, writer.send, { assets, claims: value => { captured.facet = value } })
+    assert.ok(captured.facet)
+    assert.deepEqual(Object.keys(connection).sort(), ["close", "receive"])
+    yield* Effect.promise(connection.close)
+    const closedFacet = captured.facet
+    yield* Effect.promise(() => assert.rejects(closedFacet.issue({ from: { reference: "missing" }, view: 0, part: "web" })))
+    const failed: { facet?: ClaimFacet } = {}
+    const refused = yield* Effect.exit(feature.open("work", by, writer.send, { assets, claims: value => {
+      failed.facet = value
+      throw new Error("test callback failed")
+    } }))
+    assert.equal(refused._tag, "Failure")
+    assert.ok(failed.facet)
+    const failedFacet = failed.facet
+    yield* Effect.promise(() => assert.rejects(failedFacet.issue({ from: { reference: "missing" }, view: 0, part: "web" })))
+  }), prepared.prepared.layer(Roots)))
+})
 
 test("the native module authenticates each attachment and resolves prepared calls through its own reference", async () => {
   const fake = neighbours()

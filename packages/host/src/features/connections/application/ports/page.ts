@@ -19,9 +19,12 @@ export interface Page {
   readonly observe: (topic: Watched, observer: TopicObserver) => Effect.Effect<void, unknown, Scope.Scope>
   readonly ask: (request: Ask) => Effect.Effect<Json, unknown, Scope.Scope>
   readonly assetFile: (request: AssetRequest) => Effect.Effect<PluginFile, unknown>
+  readonly sourceCurrent: (reference: string) => boolean
+  readonly onSourceRevoked: (listener: (reference: string) => void) => () => void
   readonly clear: () => void
 }
 export interface Execution {
+  readonly newClaim: () => string
   readonly fork: (work: Effect.Effect<void, unknown>) => void
   readonly run: <A>(work: Effect.Effect<A, unknown>) => Promise<A>
   readonly refusal: (error: unknown) => Refusal

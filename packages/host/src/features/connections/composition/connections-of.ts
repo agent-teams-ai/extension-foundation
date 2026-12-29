@@ -1,6 +1,6 @@
 import type { AssetDelivery } from "../domain/asset.ts"
 import { newReference } from "../adapters/reference.ts"
-import { Effect } from "effect"
+import { Effect, Exit } from "effect"
 import type { Context } from "effect"
 import type { FactoryDependencies } from "@get-modular/assembly"
 import type { Connections, Connection } from "../contracts/connections.ts"
@@ -51,6 +51,8 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
       if (isClosed()) { return yield* Effect.fail(new HostError("host-closed")) }
       const ordinaryDraftFields = yield* Effect.try({ try: () => snapshotDraftFields(display?.ordinaryDraftFields ?? []), catch: () => new HostError("bad-value") })
       const owner = display?.assets
+      const receiveClaims = display?.claims
+      if (receiveClaims !== undefined && (typeof receiveClaims !== "function" || owner === undefined)) return yield* Effect.fail(new HostError("bad-value"))
       const assets = owner === undefined ? undefined : Object.freeze({
         acquire: owner.acquire.bind(owner), sendFrame: owner.sendFrame.bind(owner), onRetired: owner.onRetired.bind(owner),
       })
@@ -68,10 +70,19 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
         arrange: (place, value) => by.kind === "person" ? choices.save(id, by, place, value) : Effect.fail(new HostError("denied")),
       }, signals)
       let connection: Connection
-      const inner = openSession(page, send, { fork: (work) => { fork(work.pipe(Effect.catchCause(() => Effect.logWarning("connection-cleanup-pending")))) }, run,
-        refusal: refusalOf, failure: (code, retry = "later") => new HostError(code, undefined, code, retry), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } }, assets)
+      const inner = openSession(page, send, { newClaim: newReference, fork: (work) => { fork(work.pipe(Effect.catchCause(() => Effect.logWarning("connection-cleanup-pending")))) }, run,
+        refusal: refusalOf, failure: (code, retry = "later") => new HostError(code, undefined, code, retry), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } }, assets, receiveClaims !== undefined)
       connection = { receive: inner.receive, close: inner.close }
       sessions.add(connection)
+      if (receiveClaims !== undefined) {
+        const facet = inner.claims
+        if (facet === undefined) return yield* Effect.fail(new HostError("bad-value"))
+        const exposed = yield* Effect.exit(Effect.try({ try: () => { receiveClaims(facet) }, catch: () => new HostError("bad-value") }))
+        if (Exit.isFailure(exposed)) {
+          yield* Effect.tryPromise({ try: inner.close, catch: () => new HostError("connection-cleanup-pending") })
+          return yield* Effect.fail(new HostError("bad-value"))
+        }
+      }
       return connection
     }),
   }

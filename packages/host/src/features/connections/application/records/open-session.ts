@@ -2,6 +2,7 @@ import { Effect, Exit, Option, Scope } from "effect"
 import type { Execution, Page } from "../ports/page.ts"
 import type { Active, Session } from "./connection.ts"
 import type { AssetDelivery } from "../../domain/asset.ts"
+import { assetClaims } from "./asset-claims.ts"
 import { encodedSize, FRAME_LIMIT, parseMessage } from "../../domain/messages.ts"
 import { receiveMessage } from "../use-cases/receive-message.ts"
 
@@ -26,7 +27,7 @@ function emitter(session: Session): (message: object) => boolean {
   }
 }
 
-export function openSession(page: Page, send: (text: string) => void, execution: Execution, assets?: AssetDelivery) {
+export function openSession(page: Page, send: (text: string) => void, execution: Execution, assets?: AssetDelivery, enableClaims = false) {
   const closing = new Map<Scope.Closeable, Promise<void>>()
   let actual: Promise<void> | undefined
   let cleanup: Promise<void> | undefined
@@ -57,7 +58,7 @@ export function openSession(page: Page, send: (text: string) => void, execution:
         session.closed = true
         page.clear()
         for (const entry of session.active.values()) { session.finish(entry) }
-        actual = (async () => { await Promise.all(closing.values()) })()
+        actual = (async () => { await Promise.all([claims?.close(), ...closing.values()]) })()
         void actual.then(execution.released, () => {})
       }
       if (cleanup !== undefined) { return Effect.promise(() => cleanup ?? Promise.resolve()) }
@@ -77,8 +78,10 @@ export function openSession(page: Page, send: (text: string) => void, execution:
       return Effect.promise(() => cleanup ?? Promise.resolve())
     },
   }
+  const claims = enableClaims && assets !== undefined ? assetClaims(session) : undefined
   return {
     receive: (text: string): void => { receiveMessage(session, parseMessage(text)) },
     close: (): Promise<void> => { session.shutdown(); return cleanup ?? actual ?? Promise.resolve() },
+    ...(claims === undefined ? {} : { claims: Object.freeze({ issue: claims.issue, consume: claims.consume, ack: claims.ack, stop: claims.stop }) }),
   }
 }

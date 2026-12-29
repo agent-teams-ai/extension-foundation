@@ -6,6 +6,7 @@ import { refusalOf } from "../../../src/features/connections/composition/refusal
 import { HostError } from "../../../src/features/commands/contracts/host-error.ts"
 import type { AssetDelivery } from "../../../src/features/connections/index.ts"
 
+let claimSequence = 0
 export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: AssetDelivery) => Effect.gen(function* () {
   const context = yield* Effect.context<never>()
   const scope = yield* Effect.scope
@@ -18,11 +19,12 @@ export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: 
     sent.push(message)
     Queue.offerUnsafe(frames, message)
   }, {
+    newClaim: () => `test-claim-${++claimSequence}`,
     fork: (work) => { Effect.runForkWith(context)(Effect.forkIn(work, scope)) },
     run: Effect.runPromiseWith(context), refusal: refusalOf, report: (code) => { reports.push(code) },
     failure: (code, retry) => new HostError(code, undefined, code, retry),
     released: () => {},
-  }, assets)
+  }, assets, assets !== undefined)
   yield* Effect.addFinalizer(() => Effect.promise(connection.close))
   return {
     connection, sent, reports,
@@ -34,5 +36,6 @@ export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: 
 
 export const idlePage = (): Page => ({
   read: () => Effect.succeed([]), observe: () => Effect.void, ask: () => Effect.succeed(null),
-  assetFile: () => Effect.fail(new HostError("unavailable")), clear: () => {},
+  assetFile: () => Effect.fail(new HostError("unavailable")), sourceCurrent: () => true,
+  onSourceRevoked: () => () => {}, clear: () => {},
 })
