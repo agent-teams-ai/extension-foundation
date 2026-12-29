@@ -40,7 +40,7 @@ export async function lateField(component: DrawnComponent, press: (key: string) 
     await press("a"); await press("b")
     if (receipts.length < 2) { report("late-answer", "The field did not publish two edits"); return }
     const value = input.value
-    show("old correction", { kind: "ack", receipt: receipts[0]! })
+    show("old correction", { kind: "ack", receipt: receipts.at(0)! })
     if (input.value !== value) report("late-answer", "An earlier answer erased a newer edit")
     const reset = authority.reset()
     show("reset", { kind: "reset", reset })

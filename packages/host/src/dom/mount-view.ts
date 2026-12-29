@@ -12,7 +12,7 @@ export function mountView(options: MountOptions): Mounted {
   let inputText = canonicalJson(options.input)
   let input = JSON.parse(inputText) as Json
   const fixture = options.page.fixture
-  const digest = /^sha256:([0-9a-f]{64})$/u.exec(options.item.digest)?.[1]
+  const [, digest] = /^sha256:([0-9a-f]{64})$/u.exec(options.item.digest) ?? []
   const prefix = digest === undefined ? undefined : `p${digest}`
   const next = (start: number, failure?: FailureReason): void => {
     if (closed) return

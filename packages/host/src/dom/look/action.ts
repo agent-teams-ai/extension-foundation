@@ -2,8 +2,9 @@ import { CallError } from "@extension-foundation/core/run"
 import type { ActionProps, DrawnComponent, Icon, ThemeSource } from "@extension-foundation/core/ui"
 import { attribute, color, set, space, withTheme } from "./layout.ts"
 
-const icons: Record<Icon, string> = { add: "+", close: "×", delete: "−", edit: "✎", refresh: "↻", search: "⌕",
-  settings: "⚙", check: "✓", warning: "!", info: "i", more: "…", open: "↗", download: "↓", upload: "↑", copy: "⧉" }
+const icons: ReadonlyMap<string, string> = new Map(Object.entries({ add: "+", close: "×", delete: "−", edit: "✎",
+  refresh: "↻", search: "⌕", settings: "⚙", check: "✓", warning: "!", info: "i", more: "…", open: "↗",
+  download: "↓", upload: "↑", copy: "⧉" } satisfies Record<Icon, string>))
 
 /** W1 normalizes prepared actions against the current attachment before show. */
 export function action(theme: ThemeSource): DrawnComponent {
@@ -23,7 +24,7 @@ export function action(theme: ThemeSource): DrawnComponent {
     element.disabled = props.disabled === true || props.busy === true
     element.setAttribute("aria-label", props.label)
     element.setAttribute("aria-busy", props.busy === true ? "true" : "false")
-    icon.textContent = props.icon === undefined ? "" : icons[props.icon] ?? ""
+    icon.textContent = props.icon === undefined ? "" : icons.get(props.icon) ?? ""
     label.textContent = props.label
     label.hidden = props.iconOnly === true
     waiting.textContent = props.busy === true ? " …" : ""

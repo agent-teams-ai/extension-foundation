@@ -1,14 +1,15 @@
 import type { Color, DrawnComponent, StackProps, TextProps, ThemeSource } from "@extension-foundation/core/ui"
 
 const roles = new Set(["surface", "panel", "text", "muted", "accent", "onAccent", "border", "focus", "danger"])
-const spaces = { none: "0", small: "var(--plugin-space-small, 0.25rem)",
-  medium: "var(--plugin-space-medium, 0.75rem)", large: "var(--plugin-space-large, 1.5rem)" } as const
+const spaces: ReadonlyMap<string, string> = new Map(Object.entries({ none: "0", small: "var(--plugin-space-small, 0.25rem)",
+  medium: "var(--plugin-space-medium, 0.75rem)", large: "var(--plugin-space-large, 1.5rem)" }
+  satisfies Record<Exclude<StackProps["gap"], number | undefined>, string>))
 
 export function set(element: HTMLElement, name: string, value: string | undefined): void {
   if (value === undefined) element.style.removeProperty(name); else element.style.setProperty(name, value)
 }
 export function space(value: StackProps["gap"]): string | undefined {
-  return value === undefined ? undefined : typeof value === "number" ? `${value}px` : spaces[value]
+  return value === undefined ? undefined : typeof value === "number" ? `${value}px` : spaces.get(value)
 }
 export function color(value: Color | undefined, dark: boolean): string | undefined {
   if (value === undefined) return undefined
