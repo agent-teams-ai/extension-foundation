@@ -7,6 +7,20 @@ import type { SettingsEdit, SettingsOwner, SettingsReview } from "../../settings
 export interface ViewFrom { readonly reference: string }
 export interface ViewItem extends ItemDescription { readonly from: ViewFrom }
 export interface SettingsPart extends SettingsReview { readonly fields: readonly ManifestSetting[] }
+/** `id` is a positive, never-reused request id in this connection incarnation. */
+export interface AssetRequest {
+  readonly kind: "asset"; readonly id: number; readonly from: ViewFrom
+  readonly view: number; readonly part: "web" | "style"
+}
+/** Offset is the frame's starting byte, not its accepted end. IDs cannot be reused in an incarnation. */
+export interface AssetAck { readonly kind: "asset-ack"; readonly id: number; readonly offset: number }
+/** Data is canonical base64. Offsets and total are decoded byte counts, digest is the manifest file digest. */
+export interface AssetFrame {
+  readonly kind: "asset-frame"; readonly id: number; readonly offset: number
+  readonly total: number; readonly digest: string; readonly data: string
+}
+/** Sent after the last acknowledgement and a final authority check. */
+export interface AssetComplete { readonly kind: "asset-complete"; readonly id: number }
 export type Topic =
   | { readonly part: "plugins" | "questions" | "commands" }
   | { readonly part: "permissions"; readonly plugin: string }
@@ -67,12 +81,14 @@ export type ClientMessage =
   | { readonly kind: "hello"; readonly format: 1 }
   | { readonly kind: "watch"; readonly id: number; readonly topic: Topic }
   | AskMessage
+  | AssetRequest | AssetAck
   | { readonly kind: "stop"; readonly id: number }
 export type ServerMessage =
   | { readonly kind: "ready" }
   | { readonly kind: "refused-format"; readonly format: 1 }
   | { readonly kind: "value"; readonly id: number; readonly value: Json }
   | { readonly kind: "answer"; readonly id: number; readonly value: Json }
+  | AssetFrame | AssetComplete
   | { readonly kind: "refused"; readonly id: number; readonly code: string; readonly retry: "never" | "later" | "after-grant"; readonly detail?: Json }
 export interface TopicValues {
   readonly plugins: readonly PluginView[]
