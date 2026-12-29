@@ -144,6 +144,7 @@
               "src/dom/styles.ts"
             ],
             "entrypoints": [
+              "src/dom/choose-view.ts",
               "src/dom/index.ts",
               "src/dom/styles.ts"
             ],

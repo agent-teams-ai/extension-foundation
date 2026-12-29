@@ -2608,6 +2608,7 @@ boundaries:
       - packages/host/src/dom/mount-view.ts
       - packages/host/src/dom/styles.ts
     entrypoints:
+      - packages/host/src/dom/choose-view.ts
       - packages/host/src/dom/index.ts
       - packages/host/src/dom/styles.ts
     allow:
@@ -2642,6 +2643,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.host.client
+        - package.extension.host.dom
         - package.extension.host.feature.commands
         - package.extension.host.feature.connections
       packages:
