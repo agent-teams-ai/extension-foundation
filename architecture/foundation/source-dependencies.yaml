@@ -240,6 +240,7 @@ boundaries:
         - node:test
         - node:url
       packages:
+        - ws
         - "@hana/desk"
         - playwright
         - esbuild

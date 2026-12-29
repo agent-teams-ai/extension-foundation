@@ -24,5 +24,5 @@ export function trustedDeskArchiveView(installed: Installation) {
   // buildPlugins obtains this parsed manifest and digest from the actual retained
   // Kit archive; the Host still verifies the selected file when it reads it.
   return { archive: plugin.archive, packageDigest: plugin.digest, contribution: contribution.id,
-    view: 0, webPath: web.path, webDigest: web.digest, webSize: web.size } as const;
+    target: contribution.target, view: 0, webPath: web.path, webDigest: web.digest, webSize: web.size } as const;
 }
