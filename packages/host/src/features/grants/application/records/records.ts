@@ -55,6 +55,7 @@ const keepSession = (env: Env, key: string, before: readonly StoredGrant[], afte
     return
   }
   env.changes += 1
+  env.writing.invalidated(key)
   if (after.length === 0) {
     env.session.delete(key)
   } else {

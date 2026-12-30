@@ -15,6 +15,7 @@ export const removeAllGrants = (env: Env, plugin: PluginKey) => {
       if (record === undefined || removed) {
         if (env.session.delete(key)) {
           env.changes += 1
+          env.writing.invalidated(key)
         }
         return
       }

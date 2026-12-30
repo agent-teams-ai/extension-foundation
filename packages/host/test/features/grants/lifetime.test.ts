@@ -226,3 +226,15 @@ test("a lost terminal writer failure remains observable before root retirement r
     assert.deepEqual((yield* grants.of(key)).grants, [])
   }))
 })
+
+test("session-only policy changes invalidate only the owning plugin's authority snapshot", async () => {
+  await withGrants(memoryStorage(), (grants) => Effect.gen(function* () {
+    const own = grants.authority(key)
+    const sibling = grants.authority({ area: key.area, plugin: "test/other" })
+    assert.ok(own)
+    assert.ok(sibling)
+    yield* grants.add(key, [grant("session-change", { lasts: "session", answer: "no" })], "direct")
+    assert.equal(own(), false)
+    assert.equal(sibling(), true)
+  }))
+})
