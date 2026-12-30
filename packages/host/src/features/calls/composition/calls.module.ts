@@ -27,7 +27,7 @@ export const callsModule = implement<CallsPorts>()(callsDeclaration, ({ actions,
     }
     const calls: Calls = Object.freeze({
       capture: (request, source) => captureCall(dependencies, { request, source }),
-      callNested: (request, lifetime) => runNestedCall(dependencies, request, lifetime),
+      callNested: (request, lifetime, authority) => runNestedCall(dependencies, request, lifetime, authority),
       call: (request) => runCall(dependencies, request),
     } satisfies Calls)
     return { instance: calls, capabilities: { "extension-foundation/host/calls": calls } }

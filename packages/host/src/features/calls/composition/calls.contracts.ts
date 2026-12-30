@@ -11,7 +11,7 @@ import type { Calls } from "../contracts/calls.ts"
 /** The slots of `calls`. */
 export { AccessContract, ActionsContract, CapabilitiesContract, HistoryContract }
 
-export const CallsContract = defineContract<Calls>()({ id: "extension-foundation/host/calls", revision: 3 })
+export const CallsContract = defineContract<Calls>()({ id: "extension-foundation/host/calls", revision: 4 })
 
 export interface CallsPorts extends CapabilitiesOf<RootLifetimeContracts>, CapabilitiesOf<
   | typeof CallsContract

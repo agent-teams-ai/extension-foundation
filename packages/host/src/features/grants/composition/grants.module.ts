@@ -35,7 +35,19 @@ function grantsOf(env: Env, lock: Semaphore.Semaphore): Grants {
   return Object.freeze({
     changes: changes.watch,
     revocation: (key) => writer.revocation(grantKey(key)),
-    authority: (key) => writer.authority(grantKey(key)),
+    authority: (key, root) => {
+      const name = grantKey(key)
+      const token = writer.authority(name)
+      if (token === undefined) {return undefined}
+      const use = (id: string) => root === undefined ? Effect.succeed(false) : written(key.area, Effect.gen(function* () {
+        if (!token.current()) {return false}
+        const allowed = yield* useOnce(env, key, id, root)
+        // Wait for the exact physical write before advancing this proof, under the same writer permit.
+        yield* writer.settleKey(name)
+        return allowed && token.advance()
+      }), name)
+      return Object.freeze(Object.assign(token.current, { use }))
+    },
     of: (key) => readGrants(env, key),
     add: (key, grants, origin) => written(key.area, addToGrants(env, key, grants, origin), grantKey(key)),
     use: (key, id, root) => written(key.area, useOnce(env, key, id, root), grantKey(key)),

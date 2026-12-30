@@ -28,16 +28,18 @@ export const collect = (activity: Activity, participants: readonly Participant[]
       return result("timeout")
     }
     const work = Effect.gen(function* () {
-      const authority = activity.access.authority?.(activity.area, participant.plugin)
+      const captured = activity.captured.get(participant.plugin)
+      if (captured?.current() !== true) {return result("unavailable")}
+      const authority = activity.access.authority?.(activity.area, participant.plugin, activity.cause.root, participant.id,
+        captured.installationId, activity.cause.subject)
       if (authority === undefined || !authority()) {return result("denied")}
       authorities.set(participant.id, authority)
-      if (activity.captured.get(participant.plugin)?.current() !== true) {return result("unavailable")}
-      const decision = yield* permitted(activity, participant, input)
+      const decision = yield* permitted(activity, participant, input, authority)
       if (!decision.allowed || !authority()) {return result(activity.current(participant) ? "denied" : "unavailable")}
-      const response = yield* Effect.exit(invoke(activity, participant, { input: structuredClone(input), readOnly: true }))
+      const response = yield* Effect.exit(invoke(activity, participant, { input: structuredClone(input), readOnly: true, authority }))
       if (Exit.hasInterrupts(response)) {return yield* Effect.interrupt}
       if (!activity.current(participant) || !authority() || activity.captured.get(participant.plugin)?.current() !== true) {return result("unavailable")}
-      const stillAllowed = yield* permitted(activity, participant, input)
+      const stillAllowed = yield* permitted(activity, participant, input, authority)
       if (!stillAllowed.allowed) {return result(activity.current(participant) ? "denied" : "unavailable")}
       if (!activity.current(participant) || !authority() || activity.captured.get(participant.plugin)?.current() !== true) {return result("unavailable")}
       if (Exit.isFailure(response)) {return result("failed")}
@@ -58,7 +60,8 @@ export const collect = (activity: Activity, participants: readonly Participant[]
     // A sibling may have delayed completion after this answer arrived. Recheck at publication.
     if (outcome.status === "finding" || outcome.status === "empty") {
       const remaining = Math.max(0, Math.min(perRecipient, activity.cause.deadline - (yield* Clock.currentTimeMillis) - 50))
-      const checked = yield* Effect.timeoutOption(permitted(activity, participant, input), remaining)
+      const authority = authorities.get(participant.id)
+      const checked = yield* Effect.timeoutOption(permitted(activity, participant, input, authority), remaining)
       if (!activity.current(participant) || authorities.get(participant.id)?.() !== true || activity.captured.get(participant.plugin)?.current() !== true) {return undefined}
       if (Option.isNone(checked)) {
         yield* report(activity, "collect-timeout", { contribution: participant.id })

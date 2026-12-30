@@ -27,10 +27,11 @@ export interface Invocation {
   readonly input?: Json
   readonly next?: (input: Json) => Promise<Json>
   readonly readOnly?: boolean
+  readonly authority?: () => boolean
 }
 export interface RootLease { readonly identity: object; readonly retain: () => RootLease; readonly release: () => void }
 export interface InstanceInvocation extends Invocation { readonly lifetime: RootLease }
-export interface CallScope { readonly cause: Cause; readonly lifetime: RootLease; readonly installationId: string }
+export interface CallScope { readonly cause: Cause; readonly lifetime: RootLease; readonly installationId: string; readonly authority?: () => boolean }
 export type CallFailure = EffectCause.YieldableError & {
   readonly _tag: "CallFailed"
   readonly code: string

@@ -238,3 +238,24 @@ test("session-only policy changes invalidate only the owning plugin's authority 
     assert.equal(sibling(), true)
   }))
 })
+
+test("once receipts advance only the owning root's proof and revoke still fences it", async () => {
+  await withGrants(memoryStorage(), (grants) => Effect.gen(function* () {
+    yield* grants.add(key, [grant("once-receipt", { lasts: "once", input: "receipt" })], "claim")
+    yield* grants.retireClaim(key, [])
+    const first = grants.authority(key, "root:first")
+    const other = grants.authority(key, "root:other")
+    assert.ok(first); assert.ok(other)
+    const results = yield* Effect.all([first.use("once-receipt"), other.use("once-receipt")], { concurrency: 2 })
+    assert.equal(results.filter(Boolean).length, 1)
+    const winner = results[0] ? first : other
+    const loser = results[0] ? other : first
+    assert.equal(winner(), true)
+    assert.equal(loser(), false)
+    assert.equal(yield* winner.use("once-receipt"), true, "confirmation for the same root advances its exact proof")
+    assert.equal(winner(), true)
+    yield* grants.revoke(key, ["once-receipt"])
+    yield* grants.retireClaim(key, [])
+    assert.equal(winner(), false)
+  }))
+})

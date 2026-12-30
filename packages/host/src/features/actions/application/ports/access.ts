@@ -44,8 +44,8 @@ export interface AccessFacts {
 }
 export interface Access {
   /** Fail closed for collection when the product cannot observe rights changes. */
-  readonly authority?: (area: string, plugin: string) => (() => boolean) | undefined
-  readonly decide: (request: AccessRequest) => Effect.Effect<Decision>
+  readonly authority?: (area: string, plugin: string, root: string, contribution: string, installationId: string, subject: AccessRequest["cause"]["subject"]) => (() => boolean) | undefined
+  readonly decide: (request: AccessRequest, authority?: () => boolean) => Effect.Effect<Decision>
   readonly refresh: (area: string, facts: AccessFacts) => Effect.Effect<void>
 }
 export interface Capabilities {

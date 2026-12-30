@@ -19,8 +19,8 @@ export const pluginPorts = (
   rename: (id: string) => string,
 ): PluginPorts =>
   Object.freeze({
-    call: (caller, target, input, { cause, lifetime, installationId }) =>
-      calls.callNested({ area, target: rename(target), input, caller, cause, installationId }, lifetime),
+    call: (caller, target, input, { cause, lifetime, installationId, authority }) =>
+      calls.callNested({ area, target: rename(target), input, caller, cause, installationId }, lifetime, authority),
     states,
     settings: settings.read,
     readForeign: (caller, state, itemKey, cause) =>

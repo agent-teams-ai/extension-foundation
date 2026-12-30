@@ -32,6 +32,7 @@ interface Call {
   readonly settings: Port.Settings | undefined
   /** True for the answer to a read-only operation: it writes no state. */
   readonly readOnly: boolean
+  readonly authority?: () => boolean
   /** A copy of the input of the operation this run serves, never what the plugin holds. */
   readonly outer: unknown
   /** False once `run` has finished or the signal has fired: no call or write starts after that. */
@@ -42,7 +43,7 @@ const writeAttempts = 16
 const unavailable = (): CallError => new CallError("unavailable", "never")
 const broken = (retry: "never" | "later" = "never"): CallError => new CallError("failed", retry)
 const requireLive = (call: Call): void => {
-  if (!call.live()) {
+  if (!call.live() || call.authority?.() === false) {
     throw unavailable()
   }
 }
@@ -83,6 +84,7 @@ async function callOut(call: Call, target: string, input: Json): Promise<Json> {
   const deeper = { ...cause, depth: cause.depth + 1 }
   return await fromPort(call, sources.ports.call(call.caller, target, sent, {
     cause: deeper, lifetime: call.lifetime, installationId: call.installationId,
+    ...(call.authority === undefined ? {} : { authority: call.authority }),
   }))
 }
 
@@ -305,7 +307,8 @@ export function createInstance(sources: InstanceSources): Port.PluginInstance {
         const caller = { plugin: key.plugin, version: manifest.version, contribution: entry.id }
         const settings = await loadSettings(sources, uses, { key, subject: cause.subject }, signal)
         const readOnly = answersReadOnly(manifest, entry, invocation.readOnly)
-        return await runIn({ sources, uses, caller, cause, signal, settings, readOnly, lifetime, installationId: key.installationId }, entry, invocation, run)
+        return await runIn({ sources, uses, caller, cause, signal, settings, readOnly, lifetime, installationId: key.installationId,
+          ...(invocation.authority === undefined ? {} : { authority: invocation.authority }) }, entry, invocation, run)
       } finally { lifetime.release() }
     },
   })

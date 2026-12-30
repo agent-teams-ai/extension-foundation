@@ -30,6 +30,7 @@ type PluginGrants = Effect.Success<ReturnType<Grants["of"]>>
 /** What one decision has seen and collected. */
 export interface Run {
   readonly env: Env
+  readonly proof?: { readonly plugin: string; readonly use: (id: string) => Effect.Effect<boolean, unknown> }
   readonly request: AccessRequest
   readonly known: Known
   readonly flows: Flows | undefined
@@ -43,11 +44,12 @@ export interface Run {
   readonly settings: Map<string, Fields>
 }
 
-export const startRun = (env: Env, request: AccessRequest, excluded: ReadonlySet<string>): Effect.Effect<Run, Refused> =>
+export const startRun = (env: Env, request: AccessRequest, excluded: ReadonlySet<string>, proof?: Run["proof"]): Effect.Effect<Run, Refused> =>
   Effect.gen(function* () {
     const capabilities = yield* guarded(() => Effect.sync(() => env.capabilities.list()))
     const run: Run = {
       env,
+      ...(proof === undefined ? {} : { proof }),
       request,
       known: { capabilities, facts: env.facts.get(request.area) },
       flows: env.flows.get(request.area),

@@ -7,11 +7,13 @@ import type { Grant } from "./grant.ts"
 export type { Grant } from "./grant.ts"
 
 export interface PluginGrants { readonly revision: number; readonly grants: readonly Grant[]; readonly trusted: readonly string[] }   // trusted: values of `for`
+/** Opaque, Host-private proof for this plugin and root. */
+export type GrantAuthority = (() => boolean) & { readonly use: (id: string) => Effect.Effect<boolean, StorageFailed> }
 export interface Grants {
   /** Ephemeral stamp for explicit authority retirement in this plugin scope. Granting never rewinds it. */
   readonly revocation: (key: PluginKey) => number
   /** A sticky authority snapshot; absent during retirement. */
-  readonly authority: (key: PluginKey) => (() => boolean) | undefined
+  readonly authority: (key: PluginKey, root?: string) => GrantAuthority | undefined
   readonly changes: (area: string, listener: () => void) => Effect.Effect<void, never, Scope.Scope>
   readonly of: (key: PluginKey) => Effect.Effect<PluginGrants, StorageFailed>
   readonly add: (key: PluginKey, grants: readonly Grant[], origin: "claim" | "direct") => Effect.Effect<void, StorageFailed | InvalidValue>

@@ -45,12 +45,21 @@ export function writerOf(env: Env, lock: Semaphore.Semaphore, changes: ReturnTyp
       if (env.changes !== before) {env.writing.changed(key, true)}
     })))
   })
-  const authority = (key: string): (() => boolean) | undefined => {
+  const authority = (key: string): { readonly current: () => boolean; readonly advance: () => boolean } | undefined => {
     const blocked = () => env.writing.revoking.has(key) || env.writing.pending.has(key) || env.writing.failed.has(key)
     if (blocked()) {return undefined}
-    const stamp = authorityVersions.get(key) ?? 0
+    let stamp = authorityVersions.get(key) ?? 0
     let valid = true
-    return () => (valid = valid && !blocked() && (authorityVersions.get(key) ?? 0) === stamp)
+    const current = () => (valid = valid && !blocked() && (authorityVersions.get(key) ?? 0) === stamp)
+    // Called only by this writer after the exact successful once reservation has settled.
+    const advance = () => {
+      const next = authorityVersions.get(key) ?? 0
+      if (!valid || blocked() || next !== stamp + 1) {valid = false; return false}
+      stamp = next
+      return true
+    }
+    return { current, advance }
   }
-  return { written, retiring, authority, revocation: (key: string) => revoked.get(key) ?? 0 }
+  const settleKey = (key: string) => awaitWrites(env.writing, (candidate) => candidate === key)
+  return { written, retiring, authority, settleKey, revocation: (key: string) => revoked.get(key) ?? 0 }
 }

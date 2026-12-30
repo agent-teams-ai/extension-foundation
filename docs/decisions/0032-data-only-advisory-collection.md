@@ -47,7 +47,11 @@ also invalidate during revocation and unresolved writes. Grant invalidation is
 scoped to the plugin installation: a change can invalidate multiple findings of
 the same plugin but cannot invalidate a distinct plugin's findings. Product
 rights revisions are area-scoped, so a policy change conservatively invalidates
-all findings in that area. The application runs
+all findings in that area. An opaque proof is bound to the captured installation,
+contribution, subject and root; the Grants owner advances it only for its exact
+successful once reservation. It travels only through Host-private invocation and
+nested call ports, never through plugin input or context. Other writes, an
+unknown result or a revoked grant fence the proof. The application runs
 its own built-in reviewer and decides when to display results. It invalidates stale draft and request results and never waits for
 collection to save. No production consumer is admitted by this decision.
 

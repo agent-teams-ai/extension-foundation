@@ -110,7 +110,7 @@ export const neighbours = (script: Script = {}) => {
   }
   const grants: Grants = {
     changes: () => Effect.void,
-    revocation: () => 0, authority: () => () => true,
+    revocation: () => 0, authority: () => Object.assign(() => true, { use: () => Effect.succeed(true) }),
     of: broken.of ?? (() => Effect.succeed({ revision: 1, grants: [...stored], trusted: script.trusted ?? [] })),
     use: broken.use ?? ((_key, id, root) => Effect.sync(() => {
       seen.used.push(id)

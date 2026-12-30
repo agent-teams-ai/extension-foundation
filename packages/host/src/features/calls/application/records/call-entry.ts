@@ -16,7 +16,7 @@ interface Entry<Failure> {
   readonly detach: () => void
   readonly release: Effect.Effect<void>
 }
-interface AdmittedDependencies<Failure> extends CallDependencies<Failure> { readonly entry: Entry<Failure>; readonly lifetime: RootLease; readonly executionDeadline: number }
+interface AdmittedDependencies<Failure> extends CallDependencies<Failure> { readonly entry: Entry<Failure>; readonly lifetime: RootLease; readonly executionDeadline: number; readonly authority?: () => boolean }
 
 function findTarget<Failure>(dependencies: CallDependencies<Failure>, request: Pick<Request, "area" | "target">): Target | undefined {
   const capability = dependencies.capabilities.list().find((entry) => entry.id === request.target)
@@ -80,7 +80,7 @@ function runCapability<Failure>(
 
 // A decision that breaks never allows; one that does not come in time is a timeout.
 function decide<Failure>(dependencies: AdmittedDependencies<Failure>, request: Request) {
-  const decision = Effect.suspend(() => dependencies.access.decide(request)).pipe(
+  const decision = Effect.suspend(() => dependencies.access.decide(request, dependencies.authority)).pipe(
     Effect.catchDefect(() => Effect.succeed({ allowed: false, retry: "never" } as const)),
   )
   return dependencies.deadline.within(decision, request.cause.deadline, () => dependencies.refused(refusals.timeout))
@@ -185,7 +185,7 @@ function runAdmitted<Failure extends CallFailureShape>(
 
 /** A view must retain this exact source and operation through every await. */
 export function captureCall<Failure extends CallFailureShape>(dependencies: CallDependencies<Failure>, binding: {
-  readonly request: Request; readonly source: { readonly current: () => boolean }; readonly lifetime?: RootLease; readonly allowCollect?: true
+  readonly request: Request; readonly source: { readonly current: () => boolean }; readonly lifetime?: RootLease; readonly allowCollect?: true; readonly authority?: () => boolean
 }) {
   return Effect.gen(function* () {
     const { request, source } = binding
@@ -220,9 +220,11 @@ export function captureCall<Failure extends CallFailureShape>(dependencies: Call
     ))
     if (yield* dependencies.deadline.passed(request.cause.deadline)) {return yield* Effect.fail(dependencies.refused(refusals.timeout))}
     if (!source.current()) {return yield* Effect.fail(dependencies.refused(refusals.unavailable))}
-    const current = () => source.current() && (target.kind === "capability" || operation?.current() === true)
+    const current = () => source.current() && (binding.authority?.() ?? true) &&
+      (target.kind === "capability" || operation?.current() === true)
     const entry = { target, current, ...(operation?.finalize === undefined ? {} : { finalize: operation.finalize }), detach: () => { detached = true }, release: operation?.release ?? Effect.void,
       run: (executing: Request, actual: RootLease) => operation?.run(executing, actual) ?? Effect.fail(dependencies.refused(refusals.unavailable)) }
-    return { call: runAdmitted({ ...dependencies, entry, lifetime, executionDeadline }, accepted), current, ...(operation?.finalize === undefined ? {} : { finalize: operation.finalize }) }
+    return { call: runAdmitted({ ...dependencies, entry, lifetime, executionDeadline, ...(binding.authority === undefined ? {} : { authority: binding.authority }) }, accepted), current,
+      ...(operation?.finalize === undefined ? {} : { finalize: operation.finalize, retainPublication: () => lifetime.retain() }) }
   })
 }

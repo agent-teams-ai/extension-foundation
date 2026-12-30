@@ -44,7 +44,7 @@ export function neighbours() {
   const dependencies: Neighbours = {
     commands: { area: () => Effect.succeed(area), close: Effect.succeed({ complete: true, settled: true, debts: [] }), closed: () => false },
     questions: { ask: unexpected, list: unexpected, answer: unexpected, removeAll: unexpected, moveObject: unexpected, changes: (_area, listener) => changes(listener) },
-    grants: { recoverClaims: unexpected, retireClaim: unexpected, retireRoot: unexpected, recoverRoots: unexpected, revocation: () => 0, authority: () => () => true, of: unexpected, add: unexpected, use: unexpected, revoke: unexpected, trust: unexpected, removeAll: unexpected, moveObject: unexpected, changes: (_area, listener) => changes(listener) },
+    grants: { recoverClaims: unexpected, retireClaim: unexpected, retireRoot: unexpected, recoverRoots: unexpected, revocation: () => 0, authority: () => Object.assign(() => true, { use: () => Effect.succeed(true) }), of: unexpected, add: unexpected, use: unexpected, revoke: unexpected, trust: unexpected, removeAll: unexpected, moveObject: unexpected, changes: (_area, listener) => changes(listener) },
     "place-choices": { read: unexpected, save: unexpected, changes: (_area, listener) => changes(listener) },
   }
   return { dependencies, area, calls, subscriptions: () => subscriptions }
