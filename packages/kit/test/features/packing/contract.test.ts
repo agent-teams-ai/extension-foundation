@@ -123,3 +123,15 @@ test("owner provenance does not change the SDK fingerprint but the used shape do
   assert.equal(fingerprint(value), fingerprint({ ...value, opens: { ...value.opens, operations: [moved] } }))
   assert.notEqual(fingerprint(value), fingerprint({ ...value, needs: [{ id: ref.id, contract: `sha256:${"d".repeat(64)}` }] }))
 })
+
+test("a foreign readable state stays a typed state need", () => {
+  const value = manifest("state")
+  const id = "bob/work/refreshed"
+  const reference = { id, kind: "state" as const, package: "@bob/work-contract", version: "1.0.0", entry: "@bob/work-contract",
+    path: ["refreshed"], digest: `sha256:${"d".repeat(64)}`, closure: [] }
+  const operation = { ...value.opens.operations[0]!, uses: [{ id }], contractReferences: { format: 1 as const, entries: [reference] } }
+  const input = { ...value, needs: [{ id, contract: `sha256:${"e".repeat(64)}` }], opens: { ...value.opens, operations: [operation] } }
+  const files = generateContract(input)
+  assert.match(text(files, "index.js"), /uses: \[\$dependency0\["refreshed"\]\]/u)
+  assert.match(text(files, "index.d.ts"), /typeof \$dependency0\["refreshed"\]/u)
+})
