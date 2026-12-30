@@ -266,6 +266,7 @@ test("filesystem check fails closed for absent files and ambiguous JSON", async 
     await assert.rejects(checkFeatureModuleProfile(fixture), /ENOENT/u);
     const paths = [
       PROFILE_PATH,
+      "packages/host/src/features/actions/collection.ts",
       "packages/core/src/features/manifest/canonical-json.ts",
       "packages/core/src/features/ui/typed-edit.ts",
       TITLE_PROFILE_PATH,

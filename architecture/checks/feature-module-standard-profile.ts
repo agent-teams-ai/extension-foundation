@@ -52,6 +52,10 @@ const LOCAL_EXTENSIONS = {
 // Explicitly curated leaves, also exported by their feature facades.
 const PUBLIC_SURFACES = [
   {
+    "featureRoot": "packages/host/src/features/actions",
+    "paths": ["packages/host/src/features/actions/collection.ts"]
+  },
+  {
     "featureRoot": "packages/core/src/features/manifest",
     "paths": [
       "packages/core/src/features/manifest/canonical-json.ts"

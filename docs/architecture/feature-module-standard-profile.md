@@ -1170,3 +1170,11 @@ the exact joined Host and Notes candidate.
 ### Reviewed choice TEST candidate
 
 Commands revision 9 adds the existing installation-custody capability as a required slot. A guarded choice shares the existing owner of each target and contributor installation in deterministic order, checks the observed installation and Choices record, and releases custody before settlement. Effect scopes own these short holds; no additional lifetime owner or registry is introduced. Actions revision 8 exposes its own existing replacement eligibility policy to Commands, so the reviewed path and published plan use the same rule. The existing area review owner issues bounded, expiring references bound to actor and connection; no second registry is added. The application Rights port remains asynchronous: manage is checked before custody and is not atomic with external ACL changes. The checked connection is tested before dispatching the storage write. TEST-only; this does not qualify a UI or production rollout.
+
+### Application collection type entry
+
+The Actions feature exposes the existing application collection declaration through
+`features/actions/collection.ts`, an exact type-only public surface also exported
+by the feature facade. This lets the public Host declaration depend on that data
+contract without traversing the internal Effect-based Actions port. The entry adds
+no module, runtime owner or additional application registration mechanism.
