@@ -43,17 +43,8 @@ function settingsSignals() {
     changed: (area: string): void => { for (const listener of areas.get(area) ?? []) { listener() } },
   }
 }
-export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts, typeof connectionsDeclaration>, context: Context.Context<never>) {
-  const commands = dependencies.commands
-  const questions = dependencies.questions
-  const grants = dependencies.grants
-  const { "place-choices": choices } = dependencies
-  const settings = settingsSignals()
-  const sessions = new Set<Connection>()
-  const run = Effect.runPromiseWith(context)
-  const fork = Effect.runForkWith(context)
+function connectionLifecycle(sessions: Set<Connection>) {
   let closed = false
-  const isClosed = () => closed
   let closing: Promise<void> | undefined
   const close = () => {
     closed = true
@@ -64,6 +55,18 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
     void observed.then(clearClosing, clearClosing)
     return Effect.tryPromise({ try: () => observed, catch: (error) => error instanceof HostError ? error : new HostError("connection-cleanup-failed") })
   }
+  return { close, isClosed: () => closed }
+}
+export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts, typeof connectionsDeclaration>, context: Context.Context<never>) {
+  const commands = dependencies.commands
+  const questions = dependencies.questions
+  const grants = dependencies.grants
+  const { "place-choices": choices } = dependencies
+  const settings = settingsSignals()
+  const sessions = new Set<Connection>()
+  const run = Effect.runPromiseWith(context)
+  const fork = Effect.runForkWith(context)
+  const { close, isClosed } = connectionLifecycle(sessions)
   const port: Connections<AssetDelivery> = {
     close,
     open: (id, subject, send, display) => Effect.gen(function* () {
