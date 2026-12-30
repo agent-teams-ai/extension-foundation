@@ -1,26 +1,30 @@
 import type { InstallPreview, OperationStatus } from "@extension-foundation/host";
 import type { PluginClient } from "@extension-foundation/host/client";
+import { useValue } from "@extension-foundation/core/ui/react";
 import { useEffect, useRef, useState } from "react";
 import { historyReader, type HistoryView } from "./history-reader.ts";
+import { reviewedReplacements, submitReplacement, type ReplacementOffer } from "./replacement-choice.ts";
 
 export function ReviewedInstall({ client, active, visible }: { readonly client: PluginClient; readonly active: boolean; readonly visible: boolean }) {
   const [source, setSource] = useState("");
   const [preview, setPreview] = useState<InstallPreview>();
-  const [operation, setOperation] = useState<{ readonly plugin: string; readonly operation: string; readonly action: "install" | "update" }>();
+  const [operation, setOperation] = useState<{ readonly plugin: string; readonly operation: string; readonly action: "install" | "update"; readonly offers: readonly ReplacementOffer[] }>();
   const [outcome, setOutcome] = useState<OperationStatus>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const epoch = useRef(0);
+  const choiceFlight = useRef(false);
+  const plugins = useValue(client.plugins);
   const unresolved = operation !== undefined && outcome?.status !== "selected" && outcome?.status !== "refused" && outcome?.status !== "removed";
   useEffect(() => () => { epoch.current += 1; }, []);
-  useEffect(() => { if (!active) { epoch.current += 1; setSource(""); setPreview(undefined); setOutcome(undefined); setBusy(false); setMessage(""); } }, [active]);
+  useEffect(() => { if (!active) { epoch.current += 1; choiceFlight.current = false; setSource(""); setPreview(undefined); setOperation(undefined); setOutcome(undefined); setBusy(false); setMessage(""); } }, [active]);
   if (!active) return null;
   return <section hidden={!visible} aria-label="Install plugin"><h2>Install plugin</h2>
     <form onSubmit={event => {
       event.preventDefault(); if (!active || busy || unresolved) return;
       const current = epoch.current; setBusy(true); setPreview(undefined);
       void client.do.preview({ source }).then(value => { if (current === epoch.current) { setPreview(value); setMessage(""); setBusy(false); } }, () => { if (current === epoch.current) { setMessage("Preview was refused. Check the package source and current management permission."); setBusy(false); } });
-    }}><label>Package file source<input value={source} required onChange={event => { epoch.current += 1; setSource(event.currentTarget.value); setPreview(undefined); setBusy(false); }} /></label><button disabled={busy || unresolved}>Preview package</button></form>
+    }}><label>Package file source<input value={source} required disabled={busy} onChange={event => { epoch.current += 1; setSource(event.currentTarget.value); setPreview(undefined); setBusy(false); }} /></label><button disabled={busy || unresolved}>Preview package</button></form>
     {preview === undefined ? null : <article aria-label="Installation preview"><h3>{preview.manifest.id} {preview.manifest.version}</h3><p>Digest: {preview.digest}</p><p>Review expires: {new Date(preview.expiresAt).toISOString()}</p>
       <h4>Requested permissions</h4><ul>{preview.permissions.map((item, index) => <li key={index}>{item.kind}{"target" in item ? ": " + item.target : ""}</li>)}</ul>
       <p>These are requests, not grants or trust. Optional missing capabilities remain unavailable.</p>
@@ -53,13 +57,25 @@ export function ReviewedInstall({ client, active, visible }: { readonly client: 
         if (!active || busy) return;
         const current = epoch.current;
         // Retain the original operation before submission, including a lost first reply.
-        setOperation({ plugin: preview.manifest.id, operation: preview.operation, action: choice === "update" ? "update" : "install" }); setOutcome(undefined); setBusy(true);
+        setOperation({ plugin: preview.manifest.id, operation: preview.operation, action: choice === "update" ? "update" : "install", offers: reviewedReplacements(preview) }); setOutcome(undefined); setBusy(true);
         const submitted = choice === "update" ? client.do.update({ preview: preview.preview }) : client.do.install({ preview: preview.preview, choice });
         void submitted.then(value => { if (current === epoch.current) { setOutcome(value); setMessage(""); setPreview(undefined); setBusy(false); } }, () => { if (current === epoch.current) { setPreview(undefined); setBusy(false); setMessage("Change outcome is uncertain. Check the original operation before starting another change."); } });
       }}>{choice === "update" ? "Update plugin" : choice === "reuse" ? "Reuse kept data" : "Install " + choice}</button>)}
     </article>}
     {operation === undefined ? null : <button disabled={busy} onClick={() => { const current = epoch.current; setBusy(true); void client.do.operation({ plugin: operation.plugin, operation: operation.operation }).then(value => { if (current === epoch.current) { setOutcome(value); setMessage(""); setBusy(false); } }, () => { if (current === epoch.current) { setBusy(false); setMessage("Operation status was refused or is unavailable to this connection."); } }); }}>{operation.action === "update" ? "Check update status" : "Check installation status"}</button>}
     {outcome === undefined ? null : <p role="status">{operation?.action === "update" ? "Update" : "Installation"}: {outcome.status}{outcome.status === "selected" ? "; adoption: " + outcome.adoption + "; cleanup: " + outcome.cleanup : outcome.status === "pending" ? "; accepted, progress pending" : outcome.status === "refused" ? ": " + outcome.code : outcome.status === "unavailable" ? ": " + outcome.reason + "; original outcome remains uncertain" : ""}</p>}
+    {outcome?.status !== "selected" || operation === undefined || operation.offers.length === 0 ? null : <section aria-label="Reviewed replacement choices"><h3>Replacement choices</h3>
+      {operation.offers.map(offer => <div key={offer.target + ":" + offer.contribution}><p>{offer.target}: {offer.contribution}</p>
+        {[true, false].map(selected => <button key={String(selected)} disabled={busy || (selected && !plugins?.some(plugin => plugin.plugin === operation.plugin && plugin.status === "running"))} onClick={() => {
+          if (choiceFlight.current || busy) return;
+          const current = epoch.current; choiceFlight.current = true; setBusy(true); setMessage("");
+          void submitReplacement(client, offer, selected).then(result => { if (current === epoch.current) {
+            setMessage(result.conflicts.some(conflict => conflict.target === offer.target) ? "Choice saved; a conflict remains." : "Choice saved.");
+            choiceFlight.current = false; setBusy(false);
+          } }, () => { if (current === epoch.current) { setMessage("Choice could not be confirmed. Check the current selection before trying again."); choiceFlight.current = false; setBusy(false); } });
+        }}>{selected ? `Use ${offer.contribution} for ${offer.target}` : `Restore default for ${offer.target}`}</button>)}
+      </div>)}
+    </section>}
     {message === "" ? null : <p role="alert">{message}</p>}
   </section>;
 }
