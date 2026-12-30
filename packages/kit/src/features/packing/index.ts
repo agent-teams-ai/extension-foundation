@@ -5,3 +5,6 @@ export { artifactDirectory, hasCode, OutputConflict, outputDirectory, publishFil
 export { contractInput, localContractProblems, maximumContractInput } from "./drift.ts"
 export { readArchive } from "./read-archive.ts"
 export type { ArchiveReading } from "./read-archive.ts"
+export { installedPackage, packageClosure, packageContent, verifyProjectOwner, readJson } from "./owner-files.ts"
+export type { InstalledPackage, PackageData } from "./owner-files.ts"
+export { ContractReferenceError } from "./declarations.ts"

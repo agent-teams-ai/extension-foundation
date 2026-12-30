@@ -57,6 +57,7 @@ Read by responsibility:
 | --- | --- |
 | Author owner-defined contribution contracts | [Core package guide](../packages/core/README.md) |
 | Change persistent plugin data and check a release | [Changing Stored Data](architecture/changing-stored-data.md) |
+| Migrate generated plugin contracts and owner references | [Generated contract migration](architecture/generated-contract-migration.md) |
 | Verify a signed artifact and bind its exports to a Host contract | [Node artifact guide](../packages/node-artifact/README.md) |
 | Select one catalog authority and admit portable snapshot facts | [Catalog guide](../packages/catalog/README.md) |
 | Verify connected or offline catalog metadata with strict expiry | [Node catalog guide](../packages/node-catalog/README.md) |

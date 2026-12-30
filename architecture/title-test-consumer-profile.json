@@ -4,14 +4,14 @@
   "owner": "architecture",
   "standard": {
     "repository": "agent-teams-ai/get-modular",
-    "revision": "f9b4a0e679505540c019cfe4a518c3af19698269",
+    "revision": "1f16208af765a163af63b6076f3e923ed4aae30e",
     "path": "docs/architecture/common-assembly.md",
     "anchor": "consumer-module-standard",
-    "sha256": "2fd49347b46b6b32c57cf3c04021c66116bbfd21311ef7491e38601918920317"
+    "sha256": "71911b822e9de8ec3124bf53151429a84e48b39f999bcf390bbc75e898ae6f2f"
   },
   "evidence": {
-    "path": "docs/research/evidence/cms-review-f9b4a0e.tar.gz",
-    "sha256": "2e2c6d8df1b2245b9bddeab5190ec3f2729a3f6f478ffc05611bf7d453bc1356"
+    "path": "docs/research/evidence/cms-review-1f16208.tar.gz",
+    "sha256": "31d543ab033be386ee47394d3831b8c7ab1a063cbbd10a43a046fc80d2f7c348"
   },
   "profileDocument": "docs/architecture/feature-module-standard-profile.md",
   "profiles": [

@@ -5,7 +5,7 @@ import type { Manifest } from "@extension-foundation/core"
 import { checkPlugin } from "../../../src/features/authoring/index.ts"
 import { describePackages } from "../../../src/features/contracts/index.ts"
 import type { DescribeAnswer, Described } from "../../../src/features/contracts/index.ts"
-import { addContract, addPackage, addSourcePackage, codes, fixtureManifest, notesSource, plugin, run, temporary, writer } from "./support.ts"
+import { addContract, addPackage, addSourcePackage, codes, fixtureManifest, notesSource, plugin, projectsWithOwner, run, temporary, writer } from "./support.ts"
 
 const cli = fileURLToPath(new URL("../../../src/cli.ts", import.meta.url))
 
@@ -78,7 +78,7 @@ test("a project cannot authorize its own package imports", async () => {
 
 test("describe lists what the contracts of a folder open, with examples that compile", async () => {
   const { folder, write } = await plugin()
-  await addContract(folder, await fixtureManifest("projects"))
+  await addContract(folder, await projectsWithOwner(folder, await fixtureManifest("projects")))
   await addContract(folder, await readableHistory())
   const generatedDefault = await run(["--input-type=module", "--eval",
     'import { refreshed } from "@bob/history-contract"; process.stdout.write(JSON.stringify({ initial: refreshed.initial, frozen: Object.isFrozen(refreshed) }))'], folder)

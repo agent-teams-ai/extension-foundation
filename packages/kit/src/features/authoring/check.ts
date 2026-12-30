@@ -14,6 +14,7 @@ import type { Source, StepFinding } from "./probe.ts"
 import { destination } from "./reports.ts"
 import { describeInSandbox, runStepsInSandbox } from "./sandbox.ts"
 import { typecheck } from "./typecheck.ts"
+import { ownerInputs } from "./owner-inputs.ts"
 import { unusedNeeds } from "./unused.ts"
 
 export interface Checked {
@@ -84,7 +85,17 @@ const inspect = async (folder: string, execution: ProjectExecution): Promise<Che
     "there is no displayName, so the plugin is shown by its ID", "add displayName")]
   const warnings = [...types.warnings, ...untitled]
   if (types.problems.length > 0) return refused(types.problems, warnings)
-  const described = await describeInSandbox({ ...execution, folder, project, limitMs })
+  // Check the recorded archive before using it as an owner; retain the later check for changes during the probe.
+  const initialContracts = await localContractProblems(folder)
+  if (initialContracts.length > 0) return refused(initialContracts, warnings)
+  let owners: Awaited<ReturnType<typeof ownerInputs>>
+  try {
+    owners = await ownerInputs(folder)
+  } catch (error) {
+    return refused([problem("owner-input-invalid", "contract.ts", error instanceof Error ? error.message : "the owner input cannot be read",
+      "install the exact public owner contracts and retry")], warnings)
+  }
+  const described = await describeInSandbox({ ...execution, folder, project: { ...project, owners }, limitMs })
   if ("problems" in described) return refused(described.problems, warnings)
   const { manifest, sources } = described.probed
   const output = await buildOutput({ folder, manifest, sources })
@@ -108,6 +119,13 @@ const inspect = async (folder: string, execution: ProjectExecution): Promise<Che
   const unused = unbuilt ? [] : await unusedNeeds({ folder, manifest: complete, sources, contracts: project.contracts })
   const noted = [...warnings, ...judged.warnings, ...unused]
   if (problems.length === 0 && !execution.signal?.aborted) problems.push(...await localContractProblems(folder))
+  try {
+    if (JSON.stringify(owners) !== JSON.stringify(await ownerInputs(folder))) {
+      problems.push(problem("owner-changed", "contract.ts", "a public owner changed during description", "retry after pinning the owner package"))
+    }
+  } catch {
+    problems.push(problem("owner-changed", "contract.ts", "a public owner changed or became unreadable", "retry after pinning the owner package"))
+  }
   const stopped = executionProblem(execution)
   if (stopped) return refused([stopped], noted)
   if (problems.length > 0) return refused(problems, noted)

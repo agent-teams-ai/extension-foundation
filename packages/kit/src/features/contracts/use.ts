@@ -1,14 +1,16 @@
 import { join, resolve } from "node:path"
 import { isPluginId, isVersion, pluginPackageName, readManifest } from "@extension-foundation/core"
 import type { Manifest, Problem } from "@extension-foundation/core"
-import { answerOf, opensSomething, problem, readJson } from "../authoring/index.ts"
-import { artifactDirectory, contractInput, maximumContractInput, OutputConflict, outputDirectory, packContract, publishFile, regularBytes } from "../packing/index.ts"
+import { answerOf, cancelled, opensSomething, problem, readJson } from "../authoring/index.ts"
+import { artifactDirectory, ContractReferenceError, contractInput, maximumContractInput, OutputConflict, outputDirectory, packContract, publishFile, regularBytes } from "../packing/index.ts"
 import { readArchive } from "../packing/index.ts"
 import { declareDependency, installCommand, ManifestConflict } from "./manifest-file.ts"
 import { latestVersion } from "./registry.ts"
 import type { UseAnswer } from "./types.ts"
+import type { ProjectExecution } from "../authoring/index.ts"
+import { verifyOwners } from "./verify-owners.ts"
 
-export interface UseRequest {
+export interface UseRequest extends ProjectExecution {
   readonly folder: string
   /** `<owner>/<name>[@<version>]`, or the path of the archive of a plugin. */
   readonly target: string
@@ -44,12 +46,13 @@ const contractBytes = async (file: string, manifest: Manifest): Promise<Uint8Arr
   try {
     return await packContract(manifest)
   } catch (error) {
+    if (error instanceof ContractReferenceError) return { problems: [problem(error.code, error.operation, error.message, error.fix)] }
     return { problems: [problem("bad-archive", file, error instanceof Error ? error.message : String(error),
       "pack the plugin again with extension-kit pack")] }
   }
 }
 
-const fromArchive = async (file: string): Promise<Choice> => {
+const fromArchive = async (file: string, folder: string, execution: ProjectExecution): Promise<Choice> => {
   const reading = await readArchive(resolve(file))
   if ("problems" in reading) return reading
   const { manifest } = reading
@@ -61,6 +64,8 @@ const fromArchive = async (file: string): Promise<Choice> => {
     return refused("nothing-opened", file, `${manifest.id} opens nothing that another plugin could use`,
       "ask its author to open a place, an operation, an event or a state")
   }
+  const ownerProblems = await verifyOwners(folder, manifest, execution)
+  if (ownerProblems.length > 0) return { problems: ownerProblems }
   const bytes = await contractBytes(file, manifest)
   if ("problems" in bytes) return bytes
   const input = contractInput(manifest)
@@ -112,11 +117,13 @@ const write = async (folder: string, { name, version, contract }: Chosen): Promi
 }
 
 /** Declares the contract package of another plugin as a dev dependency. It installs nothing. */
-export async function useContract({ folder, target }: UseRequest): Promise<UseAnswer> {
+export async function useContract({ folder, target, trustProject, signal }: UseRequest): Promise<UseAnswer> {
   const root = resolve(folder)
   if (await readJson(join(root, "package.json")) === undefined) {
     return answerOf([problem("no-package", "--folder", `there is no package.json in ${root}`, "name the folder of a plugin")])
   }
-  const chosen = /\.(?:tgz|tar\.gz)$/u.test(target) ? await fromArchive(target) : await fromRegistry(root, target)
-  return "problems" in chosen ? answerOf(chosen.problems) : await write(root, chosen)
+  const chosen = /\.(?:tgz|tar\.gz)$/u.test(target) ? await fromArchive(target, root, { trustProject, signal }) : await fromRegistry(root, target)
+  if ("problems" in chosen) return answerOf(chosen.problems)
+  if (signal?.aborted) return answerOf([cancelled()])
+  return await write(root, chosen)
 }

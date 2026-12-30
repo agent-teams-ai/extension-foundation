@@ -5,7 +5,7 @@ import test from "node:test"
 import { readManifest } from "@extension-foundation/core"
 import { generateContract } from "../../../src/features/packing/index.ts"
 import { checkPlugin, describeInSandbox, packPlugin, readProject } from "../../../src/features/authoring/index.ts"
-import { codes, openArchive, plugin, read } from "./support.ts"
+import { codes, openArchive, plugin, projectsWithOwner, read } from "./support.ts"
 
 const passed = { ok: true, complete: true, problems: [], warnings: [] }
 
@@ -69,7 +69,8 @@ const projectsContract = async (folder: string): Promise<void> => {
   assert.ok(reading.ok)
   const target = join(folder, "node_modules", "@acme", "projects-contract")
   await mkdir(target, { recursive: true })
-  for (const [path, bytes] of generateContract(reading.manifest)) await writeFile(join(target, path), bytes)
+  const manifestWithOwner = await projectsWithOwner(folder, reading.manifest)
+  for (const [path, bytes] of generateContract(manifestWithOwner)) await writeFile(join(target, path), bytes)
   const manifest = JSON.parse(await read(folder, "package.json")) as { devDependencies: Record<string, string> }
   manifest.devDependencies["@acme/projects-contract"] = reading.manifest.version
   await writeFile(join(folder, "package.json"), JSON.stringify(manifest))

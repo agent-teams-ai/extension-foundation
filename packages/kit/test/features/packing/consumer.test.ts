@@ -1,14 +1,14 @@
 import assert from "node:assert/strict"
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { isAbsolute, join } from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
 import { readManifest } from "@extension-foundation/core"
-import type { Manifest } from "@extension-foundation/core"
+import type { Manifest, ManifestContractReference } from "@extension-foundation/core"
 import { createProcessExecutor } from "node-or-bun"
 import { createNodeProcessAdapter } from "node-or-bun/node"
-import { generateContract } from "../../../src/features/packing/index.ts"
+import { generateContract, packageClosure, packageContent } from "../../../src/features/packing/index.ts"
 
 const core = fileURLToPath(new URL("../../../../core/", import.meta.url))
 const chain = join(core, "test", "features", "contract", "chain")
@@ -131,25 +131,71 @@ const prepare = async (root: string): Promise<string> => {
   await pnpm(["pack", "--config.ignore-scripts=true", "--pack-destination", tarballs], core)
   const [coreArchive] = await readdir(tarballs)
   assert.ok(coreArchive !== undefined)
-  const contracts = {
-    "@extension-foundation/core": `file:${join(tarballs, coreArchive)}`,
-    "@acme/projects-contract": await packedContract(root, await fixtureManifest("projects")),
-    "@bob/history-contract": await packedContract(root, await readableHistory()),
-  }
+  const coreSpec = `file:${join(tarballs, coreArchive)}`
   const consumer = join(root, "consumer")
   await mkdir(join(consumer, "rules"), { recursive: true })
-  const require = JSON.parse(await readFile(join(core, "package.json"), "utf8")) as { version: string }
-  assert.ok(require.version.length > 0)
-  await writeFile(join(consumer, "package.json"), JSON.stringify({
-    name: "carol-rules", private: true, type: "module",
-    dependencies: { ...contracts, typebox: "1.4.12", typescript: "7.0.2" },
+  const project = { name: "carol-rules", private: true, type: "module", dependencies: {
+    "@extension-foundation/core": coreSpec, typebox: "1.4.12", typescript: "7.0.2",
+  } as Record<string, string> }
+  const save = async (): Promise<void> => writeFile(join(consumer, "package.json"), JSON.stringify(project))
+  await save()
+  await pnpm(["install", "--offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], consumer)
+
+  // Install a real synthetic owner package before deriving references from its public exports.
+  const owner = join(consumer, "owner-source")
+  await mkdir(owner)
+  await writeFile(join(owner, "package.json"), JSON.stringify({ name: "@test/chain-owner", version: "1.0.0", type: "module",
+    exports: { types: "./dist/index.d.ts", import: "./dist/index.js" }, files: ["dist"],
+    peerDependencies: { "@extension-foundation/core": "0.2.0", typebox: "1.4.12" } }))
+  await writeFile(join(owner, "index.ts"), rewritten(await readFile(join(chain, "app.ts"), "utf8")))
+  await run([join(consumer, "node_modules", "typescript", "bin", "tsc"), "--ignoreConfig", "--module", "nodenext",
+    "--moduleResolution", "nodenext", "--target", "es2024", "--declaration", "--outDir", "dist", "index.ts"], owner)
+  const ownerOut = join(owner, "packed")
+  await pnpm(["pack", "--pack-destination", ownerOut], owner)
+  const [ownerArchive] = await readdir(ownerOut)
+  assert.ok(ownerArchive !== undefined)
+  project.dependencies["@test/chain-owner"] = `file:${join(ownerOut, ownerArchive)}`
+  await writeFile(join(consumer, "pnpm-workspace.yaml"), `overrides:\n  "@extension-foundation/core": ${JSON.stringify(coreSpec)}\n  "@test/chain-owner": ${JSON.stringify(project.dependencies["@test/chain-owner"])}\n`)
+  await save()
+  await pnpm(["install", "--offline", "--no-frozen-lockfile", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], consumer)
+  const installedOwner = await realpath(join(consumer, "node_modules/@test/chain-owner"))
+  const digest = await packageContent(installedOwner), closure = await packageClosure(installedOwner, "@test/chain-owner")
+  const found = await run(["--input-type=module", "-e", `
+    import * as owner from "@test/chain-owner";
+    import { isDescribed } from "@extension-foundation/core";
+    const item = (value, path) => isDescribed(value) && "id" in value
+      ? [{ path, id: value.id, kind: value.kind }] : [];
+    const candidates = Object.entries(owner).flatMap(([name, value]) => {
+      if (isDescribed(value)) return item(value, [name]);
+      if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
+      return Object.entries(Object.getOwnPropertyDescriptors(value)).flatMap(([member, descriptor]) =>
+        "value" in descriptor ? item(descriptor.value, [name, member]) : []);
+    });
+    console.log(JSON.stringify(candidates));
+  `], consumer)
+  const candidates = JSON.parse(found) as { readonly path: readonly string[]; readonly id: string; readonly kind: string }[]
+  const projects = await fixtureManifest("projects")
+  const operations = projects.opens.operations.map((operation) => ({ ...operation,
+    contractReferences: { format: 1 as const, entries: operation.uses.map(({ id }): ManifestContractReference => {
+      const matches = candidates.filter((candidate) => candidate.id === id)
+      assert.equal(matches.length, 1, `one public owner export for ${id}`)
+      const selected = matches[0]!
+      const kind = selected.kind
+      if (kind !== "operation" && kind !== "capability" && kind !== "state") throw new Error(`unsupported owner kind ${kind}`)
+      return { id, kind, package: "@test/chain-owner", version: "1.0.0", entry: "@test/chain-owner",
+        path: selected.path, digest, closure }
+    }) },
   }))
-  await pnpm(["install", "--prefer-offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], consumer)
+  project.dependencies["@acme/projects-contract"] = await packedContract(root, { ...projects, opens: { ...projects.opens, operations } })
+  project.dependencies["@bob/history-contract"] = await packedContract(root, await readableHistory())
+  await save()
+  await pnpm(["install", "--offline", "--no-frozen-lockfile", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], consumer)
   return consumer
 }
 
 test("another plugin compiles against generated contracts and describes the same manifest", async () => {
   const root = await mkdtemp(join(tmpdir(), "kit-consumer-"))
+  let passed = false
   try {
     const consumer = await prepare(root)
     for (const file of await readdir(join(chain, "rules"))) {
@@ -180,7 +226,19 @@ test("another plugin compiles against generated contracts and describes the same
     ])
     assert.equal(fromContracts, fromSources)
     assert.match(fromContracts, /"range":">=1\.0\.0"/u)
+    passed = true
   } finally {
+    const retain = process.env["EF_TEST_CONTRACT_ARCHIVES"]
+    if (passed && retain !== undefined) {
+      await mkdir(retain, { recursive: true })
+      for (const [folder, name] of [[join(root, "acme-projects/packed"), "acme-contract.tgz"],
+        [join(root, "bob-history/packed"), "bob-contract.tgz"],
+        [join(root, "consumer/owner-source/packed"), "app-contract.tgz"]] as const) {
+        const [archive] = await readdir(folder)
+        assert.ok(archive !== undefined)
+        await cp(join(folder, archive), join(retain, name), { errorOnExist: true, force: false })
+      }
+    }
     await rm(root, { recursive: true, force: true })
   }
 })

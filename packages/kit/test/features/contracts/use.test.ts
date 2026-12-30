@@ -6,7 +6,7 @@ import test, { after, before } from "node:test"
 import { checkPlugin, createPlugin, packPlugin } from "../../../src/features/authoring/index.ts"
 import { useContract } from "../../../src/features/contracts/index.ts"
 import { packArchive } from "../../../src/features/packing/index.ts"
-import { codes, fixtureManifest, packedCore, packedHost, plugin, run, temporary, writer } from "./support.ts"
+import { codes, execute, fixtureManifest, packedCore, packedHost, plugin, temporary, writer } from "./support.ts"
 
 const PACKAGE = "@acme/projects-contract"
 
@@ -127,10 +127,9 @@ test("a plugin extends the plugin of a local archive after npm install", async (
   assert.equal(used.version, "file:contracts/owner-acme/plugin-sample/v-1.0.0/contract.tgz")
   assert.deepEqual((await useContract({ folder, target: packed.file })).replaced, undefined)
 
-  const npm = process.platform === "win32"
-    ? join(process.execPath, "..", "node_modules", "npm", "bin", "npm-cli.js")
-    : join(process.execPath, "..", "..", "lib", "node_modules", "npm", "bin", "npm-cli.js")
-  await run([npm, "install", "--ignore-scripts", "--no-audit", "--no-fund"], folder)
+  const npmArgs = ["install", "--ignore-scripts", "--no-audit", "--no-fund"]
+  if (process.platform === "win32") await execute("cmd.exe", ["/d", "/s", "/c", "npm", ...npmArgs], folder)
+  else await execute("npm", npmArgs, folder)
 
   const { write } = writer(folder)
   const source = await readFile(join(folder, "plugin.ts"), "utf8")
@@ -162,4 +161,21 @@ test("an archive whose version is a path writes nothing anywhere", async () => {
   assert.deepEqual(answer.problems.map(({ code }) => code), ["bad-shape"], JSON.stringify(answer))
   assert.equal(await manifestText(folder), "{}\n")
   assert.deepEqual((await readdir(root, { recursive: true })).toSorted(), before)
+})
+
+test("use refuses unverified archive owner references before writing files", async () => {
+  const folder = await bare()
+  const before = await manifestText(folder)
+  const base = await fixtureManifest("projects")
+  const reference = { id: "app/files.read", kind: "capability" as const, package: "@a3/app", version: "1.0.1",
+    entry: "@a3/app/public", path: ["api", "restricted"], digest: `sha256:${"a".repeat(64)}`, closure: [] }
+  const operation = { id: `${base.id}/call`, exportName: "call", input: { type: "object" }, output: { type: "object" },
+    allow: ["check" as const], uses: [{ id: reference.id }], contractReferences: { format: 1 as const, entries: [reference] } }
+  const file = join(folder, "unverified.tgz")
+  await writeFile(file, await packArchive({ manifest: { ...base, files: [], contributes: [], needs: [{ id: reference.id, contract: `sha256:${"b".repeat(64)}` }],
+    opens: { ...base.opens, operations: [operation] } }, files: new Map() }))
+  const answer = await useContract({ folder, target: file })
+  assert.deepEqual(codes(answer), ["project-trust-required"], JSON.stringify(answer))
+  assert.equal(await manifestText(folder), before)
+  assert.deepEqual((await readdir(folder)).toSorted(), ["package.json", "unverified.tgz"])
 })

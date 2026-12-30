@@ -763,3 +763,17 @@ its expected boundary diagnostic remain unchanged. The separate FMS canonical
 JSON leaf curation and its private sibling controls remain unchanged as well.
 No adoption status, normative pin, accepted ADR or source fixture baseline is
 replaced. Official Linux controls must confirm the corrected trust boundary.
+
+### Reviewed native testing guidance successor
+
+The exact reviewed standard is Get Modular
+`1f16208af765a163af63b6076f3e923ed4aae30e`, full-document SHA-256
+`71911b822e9de8ec3124bf53151429a84e48b39f999bcf390bbc75e898ae6f2f`.
+The retained packet `docs/research/evidence/cms-review-1f16208.tar.gz`,
+SHA-256 `31d543ab033be386ee47394d3831b8c7ab1a063cbbd10a43a046fc80d2f7c348`,
+contains both complete documents and their exact diff. The Consumer Module
+Standard section is byte-identical to the previous f9b4 review; seven lines in
+native construction describe fresh borrowed inputs in Effect adapter 0.4.1.
+This metadata migration retains the installed 0.4.0 cohort and asserts no
+adapter upgrade, new execution receipt or production admission. Native Effect
+continues to own Host Scope; no additional resource owner is introduced.

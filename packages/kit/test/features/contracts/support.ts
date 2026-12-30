@@ -10,21 +10,23 @@ import { readManifest } from "@extension-foundation/core"
 import type { Manifest } from "@extension-foundation/core"
 import { createPlugin } from "../../../src/features/authoring/index.ts"
 import type { Answer } from "../../../src/features/authoring/index.ts"
-import { generateContract } from "../../../src/features/packing/index.ts"
+import { generateContract, packageClosure, packageContent } from "../../../src/features/packing/index.ts"
 
 const repository = new URL("../../../../../", import.meta.url)
 const executor = createProcessExecutor(createNodeProcessAdapter())
 
-export const run = async (args: readonly string[], cwd: string): Promise<string> => {
+export const execute = async (command: string, args: readonly string[], cwd: string): Promise<string> => {
   const environment = Object.fromEntries(
     Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined))
   const result = await executor.run({
-    command: process.execPath, args: [...args], cwd, environment,
+    command, args: [...args], cwd, environment,
     timeoutMs: 180_000, strictUtf8: true, maxCaptureBytesTotal: 4 * 1024 * 1024,
   })
   assert.equal(result.exitCode, 0, `${args.join(" ")}\n${result.stdout}\n${result.stderr}`)
   return result.stdout
 }
+
+export const run = (args: readonly string[], cwd: string): Promise<string> => execute(process.execPath, args, cwd)
 
 export const pnpm = async (args: readonly string[], cwd: string): Promise<void> => {
   const executable = process.env["npm_execpath"]
@@ -160,4 +162,30 @@ export const fixtureManifest = async (name: "projects" | "history"): Promise<Man
 
 export const addContract = async (folder: string, manifest: Manifest): Promise<void> => {
   await addPackage(folder, `@${manifest.id}-contract`, generateContract(manifest))
+}
+
+/** Install the chain's real synthetic owner and derive the legacy manifest's reference from it. */
+export async function projectsWithOwner(folder: string, manifest: Manifest): Promise<Manifest> {
+  const owner = join(folder, "node_modules/@test/chain-owner")
+  await mkdir(owner, { recursive: true })
+  await writeFile(join(owner, "package.json"), JSON.stringify({ name: "@test/chain-owner", version: "1.0.0", type: "module",
+    exports: { types: "./dist/index.d.ts", import: "./dist/index.js" },
+    dependencies: { "@extension-foundation/core": "0.2.0", typebox: "1.4.12" } }))
+  const source = await readFile(fileURLToPath(new URL("../../../../core/test/features/contract/chain/app.ts", import.meta.url)), "utf8")
+  await writeFile(join(owner, "index.ts"), source.replace("../../../../src/features/contract/index.ts", "@extension-foundation/core"))
+  await run([join(folder, "node_modules/typescript/bin/tsc"), "--ignoreConfig", "--module", "nodenext",
+    "--moduleResolution", "nodenext", "--target", "es2024", "--declaration", "--outDir", "dist", "index.ts"], owner)
+  await unlink(join(owner, "index.ts"))
+  const observed = await run(["--input-type=module", "-e",
+    'import {issues} from "@test/chain-owner"; console.log(JSON.stringify({id:issues.create.id,kind:issues.create.kind}))'], folder)
+  assert.deepEqual(JSON.parse(observed), { id: "acme/issues.create", kind: "capability" })
+  const digest = await packageContent(owner)
+  const closure = await packageClosure(owner, "@test/chain-owner")
+  const operations = manifest.opens.operations.map((operation) => ({ ...operation, contractReferences: { format: 1 as const,
+    entries: operation.uses.map(({ id }) => {
+      assert.equal(id, "acme/issues.create")
+      return { id, kind: "capability" as const, package: "@test/chain-owner", version: "1.0.0", entry: "@test/chain-owner",
+        path: ["issues", "create"], digest, closure }
+    }) } }))
+  return { ...manifest, opens: { ...manifest.opens, operations } }
 }

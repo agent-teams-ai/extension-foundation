@@ -3,8 +3,8 @@ export type { Ready, Unlimited, Cap, Bound, Limit, LimitOf, Refinements, ObjectR
 export { http } from "./http.ts";
 export { defineState, defineReadableState, defineStep } from "./state.ts";
 export type { State, ReadableState } from "./state.ts";
-export { secret, setting, defineSettings } from "./settings.ts";
-export type { Secret, SettingValue, Settings, SecretHeader } from "./settings.ts";
+export { secret, setting, defineSettings, defineSettingsContract } from "./settings.ts";
+export type { Secret, SettingValue, Settings, SettingsContract, SecretHeader } from "./settings.ts";
 export type { MinimalSignal, Signal, PageElement, PageRoot, Ui, Prepared, Ctx } from "./context.ts";
 export { tab, menuAction, page, settingsSection, widget, panel, spot, definePoint, defineItem } from "./places.ts";
 export type { Place, ActionPlace, ActionKind, FitsInput, IncompatibleInput, Item, Kind, Link, At, PointId, PointOptions, SpotKind, Styles, ViewEntry, Views } from "./places.ts";

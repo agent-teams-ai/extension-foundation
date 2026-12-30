@@ -1,7 +1,7 @@
 import type { Described, DescribedContribution, DescribedUse, DescribedView, Plugin } from "../contract/index.ts"
-import { canonicalJson } from "../manifest/index.ts"
+import { canonicalJson, isPublicSettingSchema, isPublicSettingSource } from "../manifest/index.ts"
 import type {
-  Json, Manifest, ManifestContribution, ManifestNeed, ManifestObject, ManifestOpens, ManifestSetting,
+  Json, JsonSchema, Manifest, ManifestContribution, ManifestNeed, ManifestObject, ManifestOpens, ManifestPublicSetting, ManifestSetting,
   ManifestState, ManifestView, NeedUse, Problem,
 } from "../manifest/index.ts"
 import { checkExportNames, definitionKinds, exportNames, isDefinition, isOpened, objectOf, renamed } from "./definitions.ts"
@@ -174,7 +174,7 @@ const innerUses = (scope: Scope): readonly Use[] => listed(scope, "operation").f
   }))
 
 const needsOf = (scope: Scope, uses: readonly Use[]): readonly ManifestNeed[] => {
-  const needed = uses.filter(({ source }) => source.kind !== "settings")
+  const needed = uses.filter(({ source }) => source.kind !== "settings" && source.kind !== "settings-contract")
   return sorted(needed.map(({ use }) => use.id)).flatMap((id) => {
     const same = needed.filter(({ use }) => use.id === id)
     const first = same.at(0)
@@ -263,6 +263,22 @@ const settingsOf = (scope: Scope): readonly ManifestSetting[] => {
   })
 }
 
+const publicSettingsOf = (scope: Scope): Manifest["publicSettings"] => {
+  const registered = scope.input.plugin.settings as { readonly s?: Readonly<Record<string, SettingDescriptor>> } | undefined
+  const fields: ManifestPublicSetting[] = []
+  for (const [name, setting] of Object.entries(registered?.s ?? {}).toSorted(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
+    if (setting.publicType !== true) continue
+    if (setting.kind === "secret") { fields.push({ kind: "secret", name }); continue }
+    const refuse = (): void => scope.report("settings-projection-unsupported", name, "the published setting type is not a safe exact structural type")
+    if (!isPublicSettingSource(setting.schema)) { refuse(); continue }
+    let schema: JsonSchema
+    try { schema = jsonSchemaOf(setting.schema) } catch { refuse(); continue }
+    if (!isPublicSettingSchema(schema)) { refuse(); continue }
+    fields.push({ kind: "value", name, schema })
+  }
+  return fields.length === 0 ? undefined : { format: 1, fields }
+}
+
 const identityOf = ({ identity: { version, title, icon, publisher, builtWith } }: DescribeInput) => ({
   version, title, builtWith,
   ...(icon === undefined ? {} : { icon }),
@@ -271,6 +287,7 @@ const identityOf = ({ identity: { version, title, icon, publisher, builtWith } }
 
 const manifestOf = (scope: Scope): Manifest => {
   const { plugin, installed, environment, files } = scope.input
+  const publicSettings = publicSettingsOf(scope)
   const contributes = byId(plugin.contributes.map((described) => contributionOf(scope, described)))
   const uses = [
     ...plugin.contributes.flatMap(({ name, uses }) => sourced(uses, `${plugin.id}/${name}`)),
@@ -283,6 +300,7 @@ const manifestOf = (scope: Scope): Manifest => {
     requires: requiresOf(plugin.id, installed, linksOf(contributes, uses)),
     state: listed(scope, "state").map((state) => stateOf(scope, state)),
     settings: settingsOf(scope),
+    ...(publicSettings === undefined ? {} : { publicSettings }),
     environment: [...environment],
     files: files.map((file) => ({ ...file })),
   }
