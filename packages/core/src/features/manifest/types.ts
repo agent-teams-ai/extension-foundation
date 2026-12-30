@@ -54,10 +54,21 @@ export interface Opened extends Named { readonly exportName: string }
 export interface ManifestPlace extends Opened { readonly kind: string; readonly input: JsonSchema; readonly at?: readonly ("before" | "after" | "around" | "instead")[] }   // at: only for kind "spot"
 /** `kind`, `input` and `at` copy the place, which may belong to another plugin. */
 export interface ManifestItem extends Opened { readonly place: string; readonly kind: string; readonly input: JsonSchema; readonly at?: ManifestPlace["at"]; readonly allow: readonly ("change" | "replace")[] }
+/** Frozen public owner reference for reconstructing an opened operation's typed uses. */
+export interface ManifestContractReference {
+  readonly id: string
+  readonly kind: "operation" | "capability" | "state"
+  readonly package: string
+  readonly version: string
+  readonly entry: string
+  readonly path: readonly string[]
+  readonly digest: string
+}
 export interface ManifestOperation extends Opened {
   readonly input: JsonSchema; readonly output: JsonSchema
   readonly allow: readonly ("handle" | "check" | "wrap" | "observe" | "replace")[]
   readonly uses: readonly NeedUse[]
+  readonly contractReferences?: { readonly format: 1; readonly entries: readonly ManifestContractReference[] }
   readonly object?: "none" | readonly string[]   // fields of the input in the author's order, at least one
   readonly readOnly?: true; readonly long?: true
   readonly raise?: { readonly effect?: "change" | "send" | "run"; readonly importance?: "important" }

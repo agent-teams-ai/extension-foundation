@@ -1,6 +1,19 @@
 import { canonicalJson, isExportName } from "@extension-foundation/core"
-import type { Json, Manifest, ManifestItem, ManifestOperation, ManifestPlace, ManifestState } from "@extension-foundation/core"
+import type { Json, Manifest, ManifestItem, ManifestOperation, ManifestPlace, ManifestState, ManifestContractReference } from "@extension-foundation/core"
 import { typeOf } from "./schema-type.ts"
+
+/** A structured refusal for an owner reference that cannot be reproduced. */
+export class ContractReferenceError extends Error {
+  readonly code = "contract-reference-unavailable"
+  readonly operation: string
+  readonly dependency: string
+  constructor(operation: string, dependency: string, message: string) {
+    super(message)
+    this.name = "ContractReferenceError"
+    this.operation = operation
+    this.dependency = dependency
+  }
+}
 
 export interface Declaration {
   readonly name: string
@@ -79,17 +92,35 @@ const itemOf = (item: ManifestItem): Declaration => {
   }
 }
 
-const operationOf = (operation: ManifestOperation): Declaration => {
+const operationOf = (operation: ManifestOperation, imports: ReadonlyMap<string, string>): Declaration => {
   const { id, input, output, allow, object: touched, readOnly, long, raise, onWrapError, renamedFrom } = operation
   const fields = Array.isArray(touched) ? strings(touched) : "never"
+  const references = operation.contractReferences?.entries ?? []
+  const uses = operation.uses.map((use) => {
+    const matching = references.filter((ref) => ref.id === use.id)
+    if (matching.length !== 1) throw new ContractReferenceError(id, use.id, `operation "${id}" needs one owner reference for "${use.id}"`)
+    const ref = matching[0]
+    if (ref === undefined) throw new ContractReferenceError(id, use.id, `operation "${id}" cannot resolve "${use.id}"`)
+    const base = referenceExpression(ref, imports)
+    if (use.only !== undefined && ref.kind !== "capability") throw new ContractReferenceError(id, use.id, `operation "${id}" limits a non-capability "${use.id}"`)
+    const binding = use.on === undefined ? base : `${base}.on(${literalOf(use.on)})`
+    const options = object({ only: data(use.only), optional: data(use.optional), why: data(use.why) })
+    const value = use.only === undefined && use.optional === undefined && use.why === undefined ? binding : `${binding}.with(${options})`
+    const typeBase = `typeof ${base}`
+    const boundType = use.on === undefined ? typeBase : `ReturnType<(${typeBase})["on"]>`
+    const type = use.only === undefined ? boundType : `$WithOnly<${boundType}>`
+    return { value, type }
+  })
+  if (references.some((ref) => !operation.uses.some((use) => use.id === ref.id))) throw new ContractReferenceError(id, "", `operation "${id}" has an unused owner reference`)
   return {
     name: nameOf(operation),
     value: `$core.defineOperation(${JSON.stringify(id)}, ${object({
       input: schema(input), output: schema(output), allow: literalOf(allow), object: data(touched),
+      uses: uses.length === 0 ? undefined : `[${uses.map((use) => use.value).join(", ")}]`,
       readOnly: data(readOnly), long: data(long), raise: data(raise), onWrapError: data(onWrapError),
       renamedFrom: data(renamedFrom),
     })})`,
-    type: `$core.Operation<${typeOf(input)}, ${typeOf(output)}, ${strings(allow)}, ${JSON.stringify(id)}, never, ${fields}>`,
+    type: `$core.Operation<${typeOf(input)}, ${typeOf(output)}, ${strings(allow)}, ${JSON.stringify(id)}, ${uses.length === 0 ? "never" : uses.map((use) => use.type).join(" | ")}, ${fields}>`,
   }
 }
 
@@ -115,13 +146,19 @@ const stateOf = (state: ManifestState): Declaration => {
 const sorted = <T extends { readonly id: string }>(entries: readonly T[]): readonly T[] =>
   entries.toSorted((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
 
+const referenceExpression = (ref: ManifestContractReference, imports: ReadonlyMap<string, string>): string => {
+  const name = imports.get(ref.entry)
+  if (name === undefined) throw new Error(`missing owner entry for "${ref.id}"`)
+  return `${name}${ref.path.map((part) => `[${JSON.stringify(part)}]`).join("")}`
+}
+
 /** One export for each opened definition and each state that others may read. */
-export const declarationsOf = (manifest: Manifest): readonly Declaration[] => {
+export const declarationsOf = (manifest: Manifest, imports: ReadonlyMap<string, string>): readonly Declaration[] => {
   const { places, items, operations, events } = manifest.opens
   const exports = [
     ...sorted(places).map(placeOf),
     ...sorted(items).map(itemOf),
-    ...sorted(operations).map(operationOf),
+    ...sorted(operations).map((operation) => operationOf(operation, imports)),
     ...sorted(events).map(eventOf),
     ...sorted(manifest.state.filter((state) => state.allow.includes("read"))).map(stateOf),
   ]

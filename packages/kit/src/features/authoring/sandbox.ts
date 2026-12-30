@@ -47,14 +47,16 @@ const entryOf = async ({ folder, project }: Sandbox, marker: string): Promise<st
   for (const name of ["contract", "state"]) {
     if (await exists(join(folder, `${name}.ts`))) modules.push(name)
   }
-  const { version, title, builtWith, installed } = project
+  const { version, title, builtWith, installed, owners = [] } = project
   const identity = { version, builtWith, title: title ?? "" }
   return [
     `import { report } from ${JSON.stringify(sibling("probe"))}`,
     ...modules.map((name) => `import * as ${name} from "./${name}.ts"`),
+    ...owners.map((owner, index) => `import * as $owner${index} from ${JSON.stringify(owner.entry)}`),
     `import plugin from "./plugin.ts"`,
     `await report({`,
     `  plugin, definitions: [${modules.map((name) => `...Object.entries(${name})`).join(", ")}],`,
+    `  owners: [${owners.map((owner, index) => `({ ...${JSON.stringify(owner)}, exports: $owner${index} })`).join(", ")}],`,
     `  ...${JSON.stringify({ identity, installed, marker })},`,
     `})`,
   ].join("\n")

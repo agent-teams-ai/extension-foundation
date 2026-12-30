@@ -42,10 +42,19 @@ const opened = { ...named, exportName: text }
 const placed = { kind: text, input: jsonSchema, at: optional(Type.Array(way, { minItems: 1, maxItems: 4, uniqueItems: true })) }
 const place = Type.Object({ ...opened, ...placed })
 const item = Type.Object({ ...opened, ...placed, place: text, allow: list(Type.Union([Type.Literal("change"), Type.Literal("replace")])) })
+const contractReference = Type.Object({
+  id: Type.String({ minLength: 1, maxLength: 200 }),
+  kind: Type.Union([Type.Literal("operation"), Type.Literal("capability"), Type.Literal("state")]),
+  package: Type.String({ minLength: 1, maxLength: 214 }), version: Type.String({ minLength: 1, maxLength: 128 }),
+  entry: Type.String({ minLength: 1, maxLength: 256 }),
+  path: Type.Array(Type.String({ minLength: 1, maxLength: 128 }), { minItems: 1, maxItems: 2 }),
+  digest: Type.String({ pattern: "^sha256:[a-f0-9]{64}$" }),
+}, closed)
 const operation = Type.Object({
   ...opened, input: jsonSchema, output: jsonSchema,
   allow: list(Type.Union([Type.Literal("handle"), Type.Literal("check"), Type.Literal("wrap"), Type.Literal("observe"), Type.Literal("replace")])),
   uses: list(needUse),
+  contractReferences: optional(Type.Object({ format: Type.Literal(1), entries: Type.Array(contractReference, { maxItems: 1000 }) }, closed)),
   object: optional(Type.Union([Type.Literal("none"), Type.Array(text, { minItems: 1 })])),
   readOnly: optional(Type.Literal(true)),
   long: optional(Type.Literal(true)),

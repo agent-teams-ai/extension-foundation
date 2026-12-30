@@ -302,8 +302,41 @@ function versions(manifest: Manifest): Problem[] {
     ? [] : [problem("bad-shape", at, "not an exact version", "use <major>.<minor>.<patch>")])
 }
 
+const packagePart = (part: string): boolean => part.length > 0 && part !== "." && part !== ".." &&
+  [...part].every((letter) => "abcdefghijklmnopqrstuvwxyz0123456789-._".includes(letter))
+
+function contractReferences(manifest: Manifest): Problem[] {
+  return manifest.opens.operations.flatMap((operation, index) => {
+    const record = operation.contractReferences
+    if (record === undefined) return [] // Legacy inputs remain readable; the generator supplies a migration diagnostic.
+    const at = `/opens/operations/${index}/contractReferences`
+    const seen = new Set<string>()
+    const problems: Problem[] = []
+    for (const reference of record.entries) {
+      const parts = reference.package.split("/")
+      const scoped = parts.length === 2 && parts[0]?.startsWith("@") === true && packagePart(parts[0].slice(1)) && packagePart(parts[1] ?? "")
+      const unscoped = parts.length === 1 && packagePart(parts[0] ?? "")
+      const suffix = reference.entry === reference.package ? [] : reference.entry.startsWith(`${reference.package}/`)
+        ? reference.entry.slice(reference.package.length + 1).split("/") : [""]
+      if ((!scoped && !unscoped) || suffix.some((part) => !packagePart(part)) || !isVersion(reference.version) ||
+        reference.path.some((part) => part === "__proto__" || part === "prototype" || part === "constructor")) {
+        problems.push(problem("bad-owner-reference", at, `invalid public reference for "${reference.id}"`, "rebuild from the owner source"))
+      }
+      if (seen.has(reference.id) || !operation.uses.some((use) => use.id === reference.id) ||
+        !manifest.needs.some((need) => need.id === reference.id)) {
+        problems.push(problem("bad-owner-reference", at, `conflicting or unused reference for "${reference.id}"`, "rebuild from the owner source"))
+      }
+      seen.add(reference.id)
+    }
+    if (operation.uses.some((use) => !seen.has(use.id))) {
+      problems.push(problem("bad-owner-reference", at, "an operation dependency has no owner reference", "rebuild from the owner source"))
+    }
+    return problems
+  })
+}
+
 function judge(manifest: Manifest): Problem[] {
-  for (const group of [sizeProblems, versions, schemas, initialValues, namespaces, duplicates, files, steps, presentation]) {
+  for (const group of [sizeProblems, versions, schemas, initialValues, namespaces, duplicates, contractReferences, files, steps, presentation]) {
     const problems = group(manifest)
     if (problems.length > 0) {
       return problems

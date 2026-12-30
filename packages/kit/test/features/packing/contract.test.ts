@@ -79,3 +79,47 @@ test("a const or enum of objects and arrays is typed by its values, sorted", () 
   assert.ok(types.includes(`"mode"?: { "a": null; "b": [1, "x"] }`), types)
   assert.ok(types.includes(`"pick"?: ([]) | ({ [key: string]: never })`), types)
 })
+
+const referenced = (): Manifest => {
+  const value = manifest("one")
+  const use = { id: "app/files.read", on: { project: "projectId" }, only: { paths: ["safe"] }, optional: true as const, why: "limited" }
+  const reference = { id: use.id, kind: "capability" as const, package: "@a3/app", version: "1.0.1",
+    entry: "@a3/app/public", path: ["api", "restricted"], digest: `sha256:${"a".repeat(64)}` }
+  const operation = { ...value.opens.operations[0]!, uses: [use], contractReferences: { format: 1 as const, entries: [reference] } }
+  return { ...value, needs: [{ id: use.id, contract: `sha256:${"b".repeat(64)}` }], opens: { ...value.opens, operations: [operation] } }
+}
+
+test("owner references retain binding and limit in code and types without copying a schema", async () => {
+  const value = referenced()
+  const files = generateContract(value)
+  const code = text(files, "index.js"), types = text(files, "index.d.ts")
+  assert.match(code, /import \* as \$dependency0 from "@a3\/app\/public"/u)
+  assert.match(code, /\["api"\]\["restricted"\]\.on\(\{"project":"projectId"\}\)\.with\(\{ only: \{"paths":\["safe"\]\}, optional: true, why: "limited" \}\)/u)
+  assert.match(types, /\$WithOnly<ReturnType<\(typeof \$dependency0\["api"\]\["restricted"\]\)\["on"\]>>/u)
+  const pkg = JSON.parse(text(files, "package.json")) as { dependencies: Record<string, string> }
+  assert.deepEqual(pkg.dependencies, { "@a3/app": "1.0.1" })
+  const { packContract } = await import("../../../src/features/packing/index.ts")
+  assert.deepEqual(await packContract(value), await packContract(value))
+})
+
+test("legacy uses without owner references fail with a repairable operation-specific code", () => {
+  const value = referenced()
+  const operations = value.opens.operations.map(({ contractReferences: _references, ...operation }) => operation)
+  assert.throws(() => generateContract({ ...value, opens: { ...value.opens, operations } }), (error: unknown) => {
+    assert.ok(error instanceof Error && "code" in error && "operation" in error && "dependency" in error)
+    assert.equal(error.code, "contract-reference-unavailable")
+    assert.equal(error.operation, "acme/projects/create-task")
+    assert.equal(error.dependency, "app/files.read")
+    return true
+  })
+})
+
+test("owner provenance does not change the SDK fingerprint but the used shape does", () => {
+  const value = referenced()
+  const fingerprint = (entry: Manifest): string => (JSON.parse(text(generateContract(entry), "contract.json")) as { fingerprint: string }).fingerprint
+  const operation = value.opens.operations[0]!
+  const ref = operation.contractReferences!.entries[0]!
+  const moved = { ...operation, contractReferences: { format: 1 as const, entries: [{ ...ref, version: "1.0.2", digest: `sha256:${"c".repeat(64)}` }] } }
+  assert.equal(fingerprint(value), fingerprint({ ...value, opens: { ...value.opens, operations: [moved] } }))
+  assert.notEqual(fingerprint(value), fingerprint({ ...value, needs: [{ id: ref.id, contract: `sha256:${"d".repeat(64)}` }] }))
+})

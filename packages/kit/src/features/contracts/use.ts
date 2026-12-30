@@ -2,7 +2,7 @@ import { join, resolve } from "node:path"
 import { isPluginId, isVersion, pluginPackageName, readManifest } from "@extension-foundation/core"
 import type { Manifest, Problem } from "@extension-foundation/core"
 import { answerOf, opensSomething, problem, readJson } from "../authoring/index.ts"
-import { artifactDirectory, contractInput, maximumContractInput, OutputConflict, outputDirectory, packContract, publishFile, regularBytes } from "../packing/index.ts"
+import { artifactDirectory, ContractReferenceError, contractInput, maximumContractInput, OutputConflict, outputDirectory, packContract, publishFile, regularBytes } from "../packing/index.ts"
 import { readArchive } from "../packing/index.ts"
 import { declareDependency, installCommand, ManifestConflict } from "./manifest-file.ts"
 import { latestVersion } from "./registry.ts"
@@ -44,6 +44,8 @@ const contractBytes = async (file: string, manifest: Manifest): Promise<Uint8Arr
   try {
     return await packContract(manifest)
   } catch (error) {
+    if (error instanceof ContractReferenceError) return { problems: [problem(error.code, error.operation, error.message,
+      "rebuild the plugin with the required public owner contract installed")] }
     return { problems: [problem("bad-archive", file, error instanceof Error ? error.message : String(error),
       "pack the plugin again with extension-kit pack")] }
   }

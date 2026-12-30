@@ -72,6 +72,13 @@ export function matchesProject(
 ): boolean {
   if (manifest.files.length > 0 || !isPluginId(manifest.id) || manifest.version !== project.version
     || manifest.builtWith !== project.builtWith || (project.title !== undefined && manifest.title !== project.title)) return false
+  for (const operation of manifest.opens.operations) {
+    for (const reference of operation.contractReferences?.entries ?? []) {
+      const matches = (project.owners ?? []).filter((owner) => owner.package === reference.package && owner.version === reference.version &&
+        owner.entry === reference.entry && owner.digest === reference.digest)
+      if (matches.length !== 1) return false
+    }
+  }
   const entries = new Map<string, Source>()
   for (const source of sources) {
     const path = destination(source)

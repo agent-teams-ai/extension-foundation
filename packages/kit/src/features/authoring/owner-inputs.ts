@@ -1,0 +1,47 @@
+import { stat } from "node:fs/promises"
+import { join } from "node:path"
+import { isVersion } from "@extension-foundation/core"
+import { graphOf } from "./graph.ts"
+import { isPackageName } from "./create.ts"
+import { installedPackage, packageContent, readJson } from "../packing/index.ts"
+
+export interface OwnerInput {
+  readonly package: string
+  readonly version: string
+  readonly entry: string
+  readonly digest: string
+}
+
+const packageName = (entry: string): string => {
+  const parts = entry.split("/")
+  return entry.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0] ?? ""
+}
+const hasCore = (data: { readonly dependencies?: unknown; readonly peerDependencies?: unknown }): boolean =>
+  [data.dependencies, data.peerDependencies].some((value) => typeof value === "object" && value !== null && "@extension-foundation/core" in value)
+const exists = async (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
+
+/** Inspect only package entries already statically imported by the author's definition graph. */
+export async function ownerInputs(folder: string): Promise<readonly OwnerInput[]> {
+  const entries = (await Promise.all(["contract.ts", "state.ts"].map(async (name) => await exists(join(folder, name)) ? [name] : []))).flat()
+  if (entries.length === 0) return []
+  const project = await readJson(join(folder, "package.json"))
+  const declared = new Set([project?.dependencies, project?.devDependencies].flatMap((value) =>
+    typeof value === "object" && value !== null ? Object.keys(value) : []))
+  const graph = await graphOf(folder, entries)
+  const imports = [...new Set(Object.values(graph).flatMap(({ imports }) => imports
+    .filter((entry) => entry.external === true && entry.kind === "import-statement")
+    .map(({ path }) => path)))].toSorted()
+  const found: OwnerInput[] = []
+  for (const entry of imports) {
+    const name = packageName(entry)
+    if (!isPackageName(name) || (name === "@extension-foundation/core" && entry !== name)) continue
+    if (!declared.has(name)) throw new Error(`owner import ${entry} is not a declared dependency`)
+    const installed = await installedPackage(folder, name)
+    if (installed === undefined || (name !== "@extension-foundation/core" && !hasCore(installed.data))) continue
+    const version = installed.data.version
+    if (installed.data.name !== name) throw new Error(`owner package ${name} has a different package identity`)
+    if (typeof version !== "string" || !isVersion(version)) throw new Error(`owner package ${name} has no exact version`)
+    found.push({ package: name, version, entry, digest: await packageContent(installed.folder) })
+  }
+  return found
+}
