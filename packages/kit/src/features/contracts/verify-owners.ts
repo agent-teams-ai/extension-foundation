@@ -1,12 +1,8 @@
 import { extname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { Manifest, ManifestContractReference, NeedUse, Problem } from "@extension-foundation/core"
-import { inspectOwnerGraph } from "../authoring/owner-graph.ts"
-import { matchesOwnerRuntime } from "../authoring/owner-runtime-graph.ts"
-import { executionProblem } from "../authoring/execution.ts"
-import type { ProjectExecution } from "../authoring/execution.ts"
-import { runProbe } from "../authoring/sandbox.ts"
-import { problem } from "../authoring/answer.ts"
+import { executionProblem, inspectOwnerGraph, matchesOwnerRuntime, problem, runProbe } from "../authoring/index.ts"
+import type { ProjectExecution } from "../authoring/index.ts"
 import { installedPackage, packageContent, readJson } from "../packing/index.ts"
 
 interface Item { readonly reference: ManifestContractReference; readonly use: NeedUse; readonly contract: string }

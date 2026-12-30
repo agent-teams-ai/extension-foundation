@@ -1,14 +1,13 @@
 import { join, resolve } from "node:path"
 import { isPluginId, isVersion, pluginPackageName, readManifest } from "@extension-foundation/core"
 import type { Manifest, Problem } from "@extension-foundation/core"
-import { answerOf, opensSomething, problem, readJson } from "../authoring/index.ts"
+import { answerOf, cancelled, opensSomething, problem, readJson } from "../authoring/index.ts"
 import { artifactDirectory, ContractReferenceError, contractInput, maximumContractInput, OutputConflict, outputDirectory, packContract, publishFile, regularBytes } from "../packing/index.ts"
 import { readArchive } from "../packing/index.ts"
 import { declareDependency, installCommand, ManifestConflict } from "./manifest-file.ts"
 import { latestVersion } from "./registry.ts"
 import type { UseAnswer } from "./types.ts"
-import { cancelled } from "../authoring/execution.ts"
-import type { ProjectExecution } from "../authoring/execution.ts"
+import type { ProjectExecution } from "../authoring/index.ts"
 import { verifyOwners } from "./verify-owners.ts"
 
 export interface UseRequest extends ProjectExecution {
