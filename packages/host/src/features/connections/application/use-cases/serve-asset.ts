@@ -11,12 +11,12 @@ export function serveAsset(session: Session, entry: Active, request: AssetReques
     yield* Effect.addFinalizer(() => Effect.promise(async () => {
       transfer.abort.abort()
       await flight.catch(() => {})
-      if (transfer.cleanupFailed) throw new Error("asset-cleanup-failed")
+      if (transfer.cleanupFailed) {throw new Error("asset-cleanup-failed")}
     }))
     flight = transferAsset(transfer)
     const exit = yield* Effect.exit(Effect.tryPromise({ try: () => flight, catch: (error) => error }))
-    if (!entry.live || session.closed) return
+    if (!entry.live || session.closed) {return}
     if (exit._tag === "Success") { entry.terminal = true; session.finish(entry) }
-    else session.refuse(entry, session.execution.refusal(Cause.squash(exit.cause)))
+    else {session.refuse(entry, session.execution.refusal(Cause.squash(exit.cause)))}
   }).pipe(Effect.provideService(Scope.Scope, entry.scope))
 }

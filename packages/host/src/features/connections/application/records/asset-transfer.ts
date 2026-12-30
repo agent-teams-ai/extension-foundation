@@ -14,7 +14,7 @@ const unavailable = (session: Session) => session.execution.failure("unavailable
 /** Keep expected source refusals typed at the trusted Promise boundary. */
 export async function checkedAssetFile(session: Session, request: AssetRequest): Promise<PluginFile> {
   const exit = await session.execution.run(Effect.exit(session.page.assetFile(request)))
-  if (Exit.isSuccess(exit)) return exit.value
+  if (Exit.isSuccess(exit)) {return exit.value}
   const refusal = session.execution.refusal(Cause.squash(exit.cause))
   throw session.execution.failure(refusal.code, refusal.retry)
 }
@@ -40,73 +40,73 @@ async function sendFrames(input: {
 }): Promise<void> {
   const { transfer: { session, entry, abort, request }, delivery, state, file, bytes, current } = input
   for (let offset = 0; offset < bytes.length || (offset === 0 && bytes.length === 0); offset += chunkSize) {
-    if (!sameAssetFile(file, await current())) throw unavailable(session)
+    if (!sameAssetFile(file, await current())) {throw unavailable(session)}
     const end = Math.min(offset + chunkSize, bytes.length)
     const data = Buffer.from(bytes.buffer, bytes.byteOffset + offset, end - offset).toString("base64")
     const text = JSON.stringify({ kind: "asset-frame", id: entry.id, offset, total: bytes.length, digest: file.fileDigest, data })
-    if (encodedSize(text) > FRAME_LIMIT) throw session.execution.failure("too-large", "never")
+    if (encodedSize(text) > FRAME_LIMIT) {throw session.execution.failure("too-large", "never")}
     const ack = acknowledge(session, entry.id, offset, abort).then(() => "ack" as const)
-    const retired = new Promise<"retired">((resolve) => { state.wake = () => resolve("retired"); if (state.retired) state.wake() })
+    const retired = new Promise<"retired">((resolve) => { state.wake = () => resolve("retired"); if (state.retired) {state.wake()} })
     const disposition = Promise.race([ack, retired])
     let dispatched = false
     state.pending = Promise.resolve().then(() => {
-      if (abort.signal.aborted || state.retired || !session.page.sourceCurrent(request.from.reference)) throw unavailable(session)
+      if (abort.signal.aborted || state.retired || !session.page.sourceCurrent(request.from.reference)) {throw unavailable(session)}
       const waiting = session.assetAcks.get(entry.id)
-      if (waiting === undefined) throw unavailable(session)
+      if (waiting === undefined) {throw unavailable(session)}
       waiting.armed = true
       dispatched = true
       return delivery.sendFrame(text)
     })
     try { await state.pending } catch (error) {
-      if (dispatched) await disposition
-      else session.assetAcks.delete(entry.id)
+      if (dispatched) {await disposition}
+      else {session.assetAcks.delete(entry.id)}
       throw error
     }
     delete state.pending
     if (await disposition !== "ack") { session.assetAcks.delete(entry.id); throw unavailable(session) }
     delete state.wake
-    if (abort.signal.aborted) throw unavailable(session)
-    if (bytes.length === 0) break
+    if (abort.signal.aborted) {throw unavailable(session)}
+    if (bytes.length === 0) {break}
   }
 }
 
 export async function transferAsset(transfer: Transfer, options: { readonly expected?: PluginFile; readonly normalizeSource?: true } = {}): Promise<void> {
   const { session, entry, request, abort } = transfer
   const delivery = session.assets
-  if (delivery === undefined) throw unavailable(session)
+  if (delivery === undefined) {throw unavailable(session)}
   const current = async (): Promise<PluginFile> => {
-    if (abort.signal.aborted || !entry.live || session.closed || !session.page.sourceCurrent(request.from.reference)) throw unavailable(session)
+    if (abort.signal.aborted || !entry.live || session.closed || !session.page.sourceCurrent(request.from.reference)) {throw unavailable(session)}
     const file = options.normalizeSource === true ? await checkedAssetFile(session, request) : await session.execution.run(session.page.assetFile(request))
-    if (abort.signal.aborted || !entry.live || session.closed || !session.page.sourceCurrent(request.from.reference)) throw unavailable(session)
+    if (abort.signal.aborted || !entry.live || session.closed || !session.page.sourceCurrent(request.from.reference)) {throw unavailable(session)}
     return file
   }
   const file = await current()
-  if (options.expected !== undefined && !sameAssetFile(file, options.expected)) throw unavailable(session)
+  if (options.expected !== undefined && !sameAssetFile(file, options.expected)) {throw unavailable(session)}
   const lease = delivery.acquire(file.size, FRAME_LIMIT)
-  if (lease === undefined) throw session.execution.failure("limited", "later")
+  if (lease === undefined) {throw session.execution.failure("limited", "later")}
   const state: FrameState = { retired: false }
   let unsubscribe: (() => void) | undefined
   let bytes: Uint8Array | undefined
   try {
     try { unsubscribe = delivery.onRetired(() => { state.retired = true; state.wake?.() }) }
     catch (error) { transfer.cleanupFailed = true; throw error }
-    if (state.retired || abort.signal.aborted) throw unavailable(session)
+    if (state.retired || abort.signal.aborted) {throw unavailable(session)}
     bytes = await lease.read(file, abort.signal)
-    if (bytes.length !== file.size || !sameAssetFile(file, await current())) throw unavailable(session)
+    if (bytes.length !== file.size || !sameAssetFile(file, await current())) {throw unavailable(session)}
     await sendFrames({ transfer, delivery, state, file, bytes, current })
-    if (!sameAssetFile(file, await current()) || state.retired || !session.page.sourceCurrent(request.from.reference)) throw unavailable(session)
+    if (!sameAssetFile(file, await current()) || state.retired || !session.page.sourceCurrent(request.from.reference)) {throw unavailable(session)}
     state.pending = delivery.sendFrame(JSON.stringify({ kind: "asset-complete", id: entry.id }))
     await state.pending
     delete state.pending
   } finally {
     abort.abort()
-    if (state.pending !== undefined) await state.pending.catch(() => {})
+    if (state.pending !== undefined) {await state.pending.catch(() => {})}
     session.assetAcks.delete(entry.id)
     delete state.wake
     delete state.pending
     bytes = undefined
     try { unsubscribe?.() } catch { transfer.cleanupFailed = true }
     try { await lease.close() } catch (error) { transfer.cleanupFailed = true; throw error }
-    if (transfer.cleanupFailed) throw new Error("asset-cleanup-failed")
+    if (transfer.cleanupFailed) {throw new Error("asset-cleanup-failed")}
   }
 }

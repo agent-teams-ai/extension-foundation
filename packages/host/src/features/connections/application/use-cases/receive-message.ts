@@ -48,7 +48,7 @@ export function receiveMessage(session: Session, message: Incoming | undefined):
   if (message.kind === "hello") { malformed(session); return }
   if (message.kind === "asset-ack") {
     const waiting = session.assetAcks.get(message.id)
-    if (waiting !== undefined) { if (waiting.armed && waiting.offset === message.offset) waiting.accept(); else waiting.reject() }
+    if (waiting !== undefined) { if (waiting.armed && waiting.offset === message.offset) {waiting.accept();} else {waiting.reject()} }
     return
   }
   if (message.kind !== "stop") { admit(session, message); return }

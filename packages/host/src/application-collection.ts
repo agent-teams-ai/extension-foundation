@@ -8,8 +8,8 @@ import type { ApplicationCollection } from "./features/actions/index.ts"
 type Finding<O> = Out<O> extends readonly CollectionEntry<infer T>[] ? T : never
 const declaration = Symbol("application-collection")
 const freezeTree = (value: unknown): void => {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return
-  for (const child of Object.values(value)) freezeTree(child)
+  if (typeof value !== "object" || value === null || Object.isFrozen(value)) {return}
+  for (const child of Object.values(value)) {freezeTree(child)}
   Object.freeze(value)
 }
 
@@ -23,7 +23,7 @@ export function applicationCollection<O extends DefinedCollection>(definition: O
   readonly order: readonly string[]
 }): ApplicationCollection {
   const shape = collectionShape(definition)
-  if (!options.area || !options.builtIn.id || new Set(options.order).size !== options.order.length) throw new TypeError("invalid application collection")
+  if (!options.area || !options.builtIn.id || new Set(options.order).size !== options.order.length) {throw new TypeError("invalid application collection")}
   const { run } = options.builtIn
   const input = structuredClone(shape.input), finding = structuredClone(shape.finding)
   freezeTree(input)
@@ -32,10 +32,10 @@ export function applicationCollection<O extends DefinedCollection>(definition: O
   const marker = Object.fromEntries([[declaration, true]])
   return Object.freeze({ ...marker, area: options.area, id: shape.id, contract, input, finding, order: Object.freeze([...options.order]),
     builtIn: Object.freeze({ id: options.builtIn.id, run: async (value: Json, signal: AbortSignal) => {
-      if (!Value.Check(Type.Unsafe<In<O>>(input), value)) throw new TypeError("invalid collection input")
+      if (!Value.Check(Type.Unsafe<In<O>>(input), value)) {throw new TypeError("invalid collection input")}
       const result = await run(value, signal)
-      if (result === null) return null
-      if (!Value.Check(Type.Unsafe<Json>(finding), result)) throw new TypeError("invalid collection finding")
+      if (result === null) {return null}
+      if (!Value.Check(Type.Unsafe<Json>(finding), result)) {throw new TypeError("invalid collection finding")}
       return result
     } }),
   })

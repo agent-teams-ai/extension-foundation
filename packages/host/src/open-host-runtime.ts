@@ -52,10 +52,10 @@ const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Omit<A
   const access = { connection: undefined, current: () => !closed() }
   const callTyped = async <O extends DefinedCallable>(operation: O, input: In<O>, by: Parameters<Area["call"]>[2], options?: Parameters<Area["call"]>[3]): Promise<Out<O>> => {
     const shape = operationShape(operation)
-    if (!Value.Check(Type.Unsafe<Json>(shape.input), input)) throw new HostError("bad-value")
+    if (!Value.Check(Type.Unsafe<Json>(shape.input), input)) {throw new HostError("bad-value")}
     const expected = { input: canonicalJson(shape.input), output: canonicalJson(shape.output) }
     const value = await run(commands.call(shape.id, input, by, options?.open, expected), options?.signal)
-    if (!Value.Check(Type.Unsafe<Out<O>>(shape.output), value)) throw new HostError("bad-value")
+    if (!Value.Check(Type.Unsafe<Out<O>>(shape.output), value)) {throw new HostError("bad-value")}
     return value
   }
   const area: Omit<Area, "connect"> = {
@@ -115,9 +115,9 @@ export async function openHostRuntime<Services>(
   const applicationEvents = eventsOf(events)
   const ids = new Set<string>()
   for (const collection of applicationCollections) {
-    if (!isApplicationCollection(collection)) throw new TypeError("applicationCollections requires applicationCollection declarations")
+    if (!isApplicationCollection(collection)) {throw new TypeError("applicationCollections requires applicationCollection declarations")}
     const key = JSON.stringify([collection.area, collection.id])
-    if (ids.has(key) || capabilities.list().some((entry) => entry.id === collection.id)) throw new HostError("application-owner-conflict")
+    if (ids.has(key) || capabilities.list().some((entry) => entry.id === collection.id)) {throw new HostError("application-owner-conflict")}
     ids.add(key)
   }
   const inputs = {

@@ -18,17 +18,17 @@ import { PluginFileUnavailable } from "../../plugin-instance/contracts/files.ts"
 
 /** Copy the trusted TEST cohort before connection acquisition can await. */
 function snapshotClaimScope(input: unknown): ClaimScope {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) throw new TypeError("invalid claim scope")
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {throw new TypeError("invalid claim scope")}
   const fields = Object.getOwnPropertyDescriptors(input)
-  if (Object.getOwnPropertySymbols(input).length !== 0 || Object.keys(fields).sort().join(",") !== "contribution,packageDigest,part,view") throw new TypeError("invalid claim scope")
+  if (Object.getOwnPropertySymbols(input).length !== 0 || Object.keys(fields).sort().join(",") !== "contribution,packageDigest,part,view") {throw new TypeError("invalid claim scope")}
   const read = (field: PropertyDescriptor | undefined): unknown => {
-    if (field === undefined || field.enumerable !== true || !("value" in field)) throw new TypeError("invalid claim scope")
+    if (field === undefined || field.enumerable !== true || !("value" in field)) {throw new TypeError("invalid claim scope")}
     return field.value
   }
   const packageDigest = read(fields.packageDigest), contribution = read(fields.contribution), view = read(fields.view), part = read(fields.part)
   if (typeof packageDigest !== "string" || !/^sha256:[0-9a-f]{64}$/u.test(packageDigest) ||
       typeof contribution !== "string" || contribution.length === 0 || contribution.length > 200 ||
-      typeof view !== "number" || !Number.isSafeInteger(view) || view < 0 || (part !== "web" && part !== "style")) throw new TypeError("invalid claim scope")
+      typeof view !== "number" || !Number.isSafeInteger(view) || view < 0 || (part !== "web" && part !== "style")) {throw new TypeError("invalid claim scope")}
   return Object.freeze({ packageDigest, contribution, view, part })
 }
 
@@ -72,7 +72,7 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
       const receiveClaims = display?.claims
       const requestedScope = display?.claimScope
       if ((receiveClaims === undefined) !== (requestedScope === undefined) ||
-          (receiveClaims !== undefined && (typeof receiveClaims !== "function" || owner === undefined))) return yield* Effect.fail(new HostError("bad-value"))
+          (receiveClaims !== undefined && (typeof receiveClaims !== "function" || owner === undefined))) {return yield* Effect.fail(new HostError("bad-value"))}
       const claimScope = requestedScope === undefined ? undefined : yield* Effect.try({ try: () => snapshotClaimScope(requestedScope), catch: () => new HostError("bad-value") })
       const assets = owner === undefined ? undefined : Object.freeze({
         acquire: owner.acquire.bind(owner), sendFrame: owner.sendFrame.bind(owner), onRetired: owner.onRetired.bind(owner),
@@ -98,7 +98,7 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
       sessions.add(connection)
       if (receiveClaims !== undefined) {
         const facet = inner.claims
-        if (facet === undefined) return yield* Effect.fail(new HostError("bad-value"))
+        if (facet === undefined) {return yield* Effect.fail(new HostError("bad-value"))}
         const exposed = yield* Effect.exit(Effect.try({ try: () => { receiveClaims(facet) }, catch: () => new HostError("bad-value") }))
         if (Exit.isFailure(exposed)) {
           yield* Effect.tryPromise({ try: inner.close, catch: () => new HostError("connection-cleanup-pending") })

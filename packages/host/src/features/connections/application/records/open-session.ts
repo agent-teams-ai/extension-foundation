@@ -44,7 +44,7 @@ export function openSession(page: Page, send: (text: string) => void, execution:
       void release.then(() => {
         closing.delete(entry.scope)
         session.active.delete(entry.id)
-        if (entry.kind === "asset" && entry.terminal !== true && !session.closed) session.emit({ kind: "asset-aborted", id: entry.id })
+        if (entry.kind === "asset" && entry.terminal !== true && !session.closed) {session.emit({ kind: "asset-aborted", id: entry.id })}
       }, releaseFailed)
     },
     refuse: (entry, refusal) => {
