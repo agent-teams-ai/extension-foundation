@@ -1,7 +1,7 @@
-import { stat } from "node:fs/promises"
-import { join } from "node:path"
+import { realpath, stat } from "node:fs/promises"
+import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { isVersion } from "@extension-foundation/core"
-import { graphOf } from "./graph.ts"
+import { graphOf, relativeGraph } from "./graph.ts"
 import { inspectOwnerGraph } from "./owner-graph.ts"
 import { isPackageName } from "./create.ts"
 import { installedPackage, packageContent, readJson, verifyProjectOwner } from "../packing/index.ts"
@@ -30,7 +30,9 @@ export async function ownerInputs(folder: string): Promise<readonly OwnerInput[]
   const project = await readJson(join(folder, "package.json"))
   const declared = new Set([project?.dependencies, project?.devDependencies].flatMap((value) =>
     typeof value === "object" && value !== null ? Object.keys(value) : []))
-  const graph = await graphOf(folder, entries)
+  const graph = { ...await graphOf(folder, entries) }
+  const root = await realpath(folder)
+  const outside = (path: string): boolean => path === ".." || path.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || isAbsolute(path)
   const pending = [...entries]
   const visited = new Set<string>()
   const packages = new Set<string>()
@@ -40,7 +42,16 @@ export async function ownerInputs(folder: string): Promise<readonly OwnerInput[]
     visited.add(file)
     for (const edge of graph[file]?.imports ?? []) {
       if (edge.kind !== "import-statement") continue
-      if (edge.external === true) packages.add(edge.path)
+      if (edge.external === true && (isAbsolute(edge.path) || /^\.{1,2}(?:\/|$)/u.test(edge.path))) {
+        const target = resolve(folder, dirname(file), edge.path)
+        if (outside(relative(resolve(folder), target))) throw new Error(`local import ${edge.path} leaves the plugin folder`)
+        const local = await relativeGraph(folder, target)
+        if (outside(relative(root, await realpath(resolve(folder, local.entry))))) {
+          throw new Error(`local import ${edge.path} leaves the plugin folder`)
+        }
+        Object.assign(graph, local.inputs)
+        pending.push(local.entry)
+      } else if (edge.external === true) packages.add(edge.path)
       else if (graph[edge.path] !== undefined) pending.push(edge.path)
     }
   }

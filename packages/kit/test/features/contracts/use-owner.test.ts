@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises"
+import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import test from "node:test"
 import { canonicalJson } from "@extension-foundation/core"
@@ -33,6 +33,24 @@ test("trusted managed use checks exact owner bytes and the selected descriptor b
   await writeFile(join(root, "plugin.ts"), `import { right } from "@test/owner"; void right; void import("./handler.js");\n`)
   await writeFile(join(root, "handler.js"), `import "@test/not-an-owner";\n`)
   assert.ok((await ownerInputs(root)).some((input) => input.package === "@test/owner"))
+  // A local import used only for types is external in esbuild's metafile; its own owner edges still count.
+  await writeFile(join(root, "plugin.ts"), `import { helper } from "./helper"; void helper; void import("./handler.js");\n`)
+  await writeFile(join(root, "helper.ts"), `import { definition } from "./definitions"; export type D = typeof definition; export const helper = 1;\n`)
+  await writeFile(join(root, "definitions.ts"), `import { right } from "@test/owner"; export const definition = right;\n`)
+  assert.ok((await ownerInputs(root)).some((input) => input.package === "@test/owner"))
+  await writeFile(join(root, "definitions.ts"), `import "@test/undeclared"; export const definition = 1;\n`)
+  await assert.rejects(ownerInputs(root), /owner import @test\/undeclared is not a declared dependency/u)
+  await writeFile(join(root, "helper.ts"), `import { definition } from "../outside"; export type D = typeof definition; export const helper = 1;\n`)
+  await assert.rejects(ownerInputs(root), /leaves the plugin folder/u)
+  const other = await temporary()
+  await writeFile(join(other, "outside.ts"), `export const definition = 1;\n`)
+  await symlink(join(other, "outside.ts"), join(root, "outside.ts"))
+  await writeFile(join(root, "helper.ts"), `import { definition } from "./outside"; export type D = typeof definition; export const helper = 1;\n`)
+  await assert.rejects(ownerInputs(root), /leaves the plugin folder/u)
+  await writeFile(join(root, "helper.ts"), `import { definition } from ${JSON.stringify(join(other, "outside"))}; export type D = typeof definition; export const helper = 1;\n`)
+  await assert.rejects(ownerInputs(root), /leaves the plugin folder/u)
+  await writeFile(join(root, "helper.ts"), `import { definition } from "./definitions"; export type D = typeof definition; export const helper = 1;\n`)
+  await writeFile(join(root, "definitions.ts"), `import { right } from "@test/owner"; export const definition = right;\n`)
   project.dependencies["@test/owner"] = "1.0.1"
   await writeFile(join(root, "package.json"), JSON.stringify(project))
   await assert.rejects(ownerInputs(root), /does not satisfy its declared range/u)

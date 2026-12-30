@@ -8,13 +8,25 @@ import { inlined } from "../views/index.ts"
 import { problem } from "./answer.ts"
 
 /** The files that the entries import, by relative paths only; packages stay outside. Paths are from the folder. */
-export async function graphOf(folder: string, entries: readonly string[]): Promise<Metafile["inputs"]> {
+const buildGraph = async (folder: string, entries: readonly string[]): Promise<Metafile> => {
   const result = await build({
     entryPoints: [...entries], absWorkingDir: folder, outdir: "kit-graph", bundle: true, write: false, metafile: true,
     format: "esm", platform: "node", packages: "external", jsx: "automatic", logLevel: "silent",
     loader: Object.fromEntries(inlined.map((extension) => [extension, "empty" as const])),
   })
-  return result.metafile.inputs
+  return result.metafile
+}
+
+export async function graphOf(folder: string, entries: readonly string[]): Promise<Metafile["inputs"]> {
+  return (await buildGraph(folder, entries)).inputs
+}
+
+/** Resolve an elided relative TypeScript import using the same build options as the definition graph. */
+export async function relativeGraph(folder: string, entry: string): Promise<{ readonly entry: string; readonly inputs: Metafile["inputs"] }> {
+  const graph = await buildGraph(folder, [entry])
+  const entries = Object.values(graph.outputs).flatMap(({ entryPoint }) => entryPoint === undefined ? [] : [entryPoint])
+  if (entries.length !== 1 || entries[0] === undefined) throw new Error(`cannot resolve local import ${entry}`)
+  return { entry: entries[0], inputs: graph.inputs }
 }
 
 const isOutside = (path: string): boolean => path.startsWith("../")
