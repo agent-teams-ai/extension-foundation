@@ -12,7 +12,7 @@ extension-kit check --trust-project [<folder>] [--against <archive.tgz>] [--json
 extension-kit pack --trust-project [<folder>] [--out <folder>] [--json]
 extension-kit describe --trust-project [<package> ...] [--folder <folder>] [--kind ${describedKinds.join("|")}] [--find <text>] [--json]
 extension-kit try --trust-project [<folder>] [--plan <try.json>] [--with <archive.tgz> ...] [--json]
-extension-kit use <owner>/<name>[@<version>] | <archive.tgz> [--folder <folder>] [--json]`
+extension-kit use <owner>/<name>[@<version>] | <archive.tgz> [--folder <folder>] [--trust-project] [--json]`
 
 const options = {
   "trust-project": { type: "boolean" },
@@ -82,7 +82,7 @@ const run = async (): Promise<number> => {
     if (!json) after = `\n${listing(described.described)}`
     answer = described
   } else if (command === "use" && positionals.length === 2) {
-    const declared = await useContract({ folder: values.folder ?? ".", target: folder })
+    const declared = await useContract({ folder: values.folder ?? ".", target: folder, trustProject, signal })
     after = used(declared)
     answer = declared
   } else {

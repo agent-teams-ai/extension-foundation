@@ -176,7 +176,7 @@ test("use refuses unverified archive owner references before writing files", asy
   await writeFile(file, await packArchive({ manifest: { ...base, files: [], contributes: [], needs: [{ id: reference.id, contract: `sha256:${"b".repeat(64)}` }],
     opens: { ...base.opens, operations: [operation] } }, files: new Map() }))
   const answer = await useContract({ folder, target: file })
-  assert.deepEqual(codes(answer), ["contract-owner-unverified"], JSON.stringify(answer))
+  assert.deepEqual(codes(answer), ["project-trust-required"], JSON.stringify(answer))
   assert.equal(await manifestText(folder), before)
   assert.deepEqual((await readdir(folder)).toSorted(), ["package.json", "unverified.tgz"])
 })
