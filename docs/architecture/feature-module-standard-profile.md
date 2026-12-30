@@ -1091,3 +1091,16 @@ Resources and Observation; passive Title Promise roots and their scenarios
 remain unchanged. Title mirrors select the same packet without changing
 their sources, peer context or qualification claim. The optional lifecycle
 kernel is not selected and no second lifetime owner is introduced.
+
+### Typed application calls (candidate)
+
+The Host's existing `commands` revision 5, `calls` revision 4 and `actions`
+revision 6 modules carry an optional
+canonical input/output shape from a typed application call to the same captured
+operation generation. The shape is descriptive compatibility, not authorization.
+The existing Host owns permissions, object policy, generation admission and
+cleanup; native Effect remains the executor, and no new resource owner or dynamic
+lifecycle mechanism is introduced. The raw string/JSON path remains available.
+The scoped candidate evidence includes `packages/host/test/root/typed-app-call.test.ts`, the revision and capture
+rejectors, and the Notes workspace Host call of an installed Hana archive in `fixtures/notes/e2e/typed-app-call.test.ts`.
+These checks do not by themselves qualify production adoption or a release.

@@ -54,7 +54,7 @@ export interface Calls {
     readonly target: string
     readonly input: Json
     readonly cause: Cause
-  }) => Effect.Effect<Json, Failure>
+  }, expected?: { readonly input: string; readonly output: string }) => Effect.Effect<Json, Failure>
 }
 export interface RelationGraph<Relations> {
   readonly build: (active: readonly ActivePlugin[], choices: Choices) => Effect.Effect<Relations>

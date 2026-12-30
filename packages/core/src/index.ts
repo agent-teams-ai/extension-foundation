@@ -31,7 +31,7 @@ export type {
   ManifestView, Named, NeedUse, Opened, Problem,
 } from "./features/manifest/index.ts";
 export { canonicalJson, manifestSchema, schemaWords } from "./features/manifest/index.ts";
-export { describeCapability, describePlugin, withoutTexts } from "./features/describe/index.ts";
+export { describeCapability, describePlugin, withoutTexts, operationShape } from "./features/describe/index.ts";
 export type { BuiltFile, BuiltView, DescribeInput, DescribedCapability, DescribeResult, Installed } from "./features/describe/index.ts";
 export type { Change, ManifestReading } from "./features/manifest/index.ts";
 export { compareSchemas, isExportName, limitCovers, isPluginId, isSegment, isVersion, readManifest } from "./features/manifest/index.ts";

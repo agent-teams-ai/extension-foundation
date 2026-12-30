@@ -1,4 +1,4 @@
-import { attempt } from "@extension-foundation/core"
+import { attempt, canonicalJson, withoutTexts } from "@extension-foundation/core"
 import type { Json, JsonSchema } from "@extension-foundation/core"
 import { Effect, Exit, Fiber } from "effect"
 import { admit, applicationRefusal, checkOutput, LONG_DEADLINE_MS, refusals } from "../../domain/call-order.ts"
@@ -181,7 +181,7 @@ function runAdmitted<Failure extends CallFailureShape>(
 
 /** A view must retain this exact source and operation through every await. */
 export function captureCall<Failure extends CallFailureShape>(dependencies: CallDependencies<Failure>, binding: {
-  readonly request: Request; readonly source: { readonly current: () => boolean }; readonly lifetime?: RootLease
+  readonly request: Request; readonly source: { readonly current: () => boolean }; readonly lifetime?: RootLease; readonly expected?: { readonly input: string; readonly output: string }
 }) {
   return Effect.gen(function* () {
     const { request, source } = binding
@@ -203,6 +203,12 @@ export function captureCall<Failure extends CallFailureShape>(dependencies: Call
       ? dependencies.actions.capture(physical, nested === undefined ? {} : { lifetime: nested }) : undefined),
       (captured) => Effect.suspend(() => detached ? Effect.void : captured?.release ?? Effect.void))
     if (target.kind === "operation" && operation === undefined) {return yield* Effect.fail(dependencies.refused(refusals.unavailable))}
+    const expected = binding.expected
+    if (expected !== undefined && (target.kind !== "operation" || operation === undefined ||
+      operation.shape.input !== expected.input || operation.shape.output !== expected.output ||
+      canonicalJson(withoutTexts(target.input)) !== expected.input || canonicalJson(withoutTexts(target.output)) !== expected.output)) {
+      return yield* Effect.fail(dependencies.refused({ ...refusals.failed, detail: { reason: "operation-shape-mismatch" } }))
+    }
     if (yield* dependencies.deadline.passed(request.cause.deadline)) {return yield* Effect.fail(dependencies.refused(refusals.timeout))}
     // A late acquired lease remains owned; the deadline fences dispatch, not restoration observation.
     const lifetime = nested ?? (yield* Effect.acquireRelease(

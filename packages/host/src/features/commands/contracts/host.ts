@@ -1,7 +1,7 @@
 import type { OperationStatus } from "./operation.ts"
 import type { RollbackData } from "./version-choice.ts"
 export type { RollbackData } from "./version-choice.ts"
-import type { DataPlan, Json, Manifest } from "@extension-foundation/core"
+import type { DefinedOperation, In, Out, DataPlan, Json, Manifest } from "@extension-foundation/core"
 import type { Capabilities } from "../../access/contracts/capabilities.ts"
 import type { Conflict, PlacedItem } from "../../actions/contracts/items.ts"
 import type { DiagnosticEntry } from "../../diagnostics/contracts/entry.ts"
@@ -110,6 +110,7 @@ export interface Area {
   readonly list: () => Promise<readonly PluginView[]>
   readonly items: (place: string) => readonly PlacedItem[]
   readonly call: (operation: string, input: Json, by: Subject, options?: CallOptions) => Promise<Json>
+  readonly callTyped: <O extends DefinedOperation>(operation: O, input: In<O>, by: Subject, options?: CallOptions) => Promise<Out<O>>
   readonly emit: (event: string, data: Json, options: { readonly eventId: string; readonly by: Subject }) => Promise<void>
   readonly relations: () => Promise<Relations>
   readonly diagnostics: () => Promise<readonly DiagnosticEntry[]>

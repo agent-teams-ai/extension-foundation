@@ -5,14 +5,14 @@ import type { CallDependencies, CallFailureShape } from "../ports/call.ts"
 import { captureCall } from "../records/call-entry.ts"
 
 /** Host calls capture at their entry; a page never has access to this unbound path. */
-export function runCall<Failure extends CallFailureShape>(dependencies: CallDependencies<Failure>, request: Request): Effect.Effect<Json, Failure> {
+export function runCall<Failure extends CallFailureShape>(dependencies: CallDependencies<Failure>, request: Request, expected?: { readonly input: string; readonly output: string }): Effect.Effect<Json, Failure> {
   return Effect.scoped(Effect.suspend(() => {
     const prepared = dependencies.actions.prepareWait(request)
-    if (prepared === undefined) {return Effect.flatMap(captureCall(dependencies, { request, source: { current: () => true } }), captured => captured.call)}
+    if (prepared === undefined) {return Effect.flatMap(captureCall(dependencies, { request, source: { current: () => true }, ...(expected === undefined ? {} : { expected }) }), captured => captured.call)}
     return Effect.flatMap(dependencies.deadline.within(prepared.wait, request.cause.deadline,
       () => dependencies.refused({ code: "timeout", retry: "later" })), ready =>
       ready && prepared.current()
-        ? Effect.flatMap(captureCall(dependencies, { request, source: prepared }), captured => captured.call)
+        ? Effect.flatMap(captureCall(dependencies, { request, source: prepared, ...(expected === undefined ? {} : { expected }) }), captured => captured.call)
         : Effect.fail(dependencies.refused({ code: dependencies.now() >= request.cause.deadline ? "timeout" : "unavailable", retry: "later" })))
   }))
 }

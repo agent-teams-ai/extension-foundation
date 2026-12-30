@@ -42,8 +42,8 @@ export function areaCommands(wired: Wired, state: AreaState, gate: Gate, submiss
     ...permissionCommands(wired, state, { gate, changing }),
     list: () => reading(gate, listPlugins(wired.installations, state)),
     items: (place) => wired.neighbours.actions.items(area, place),
-    call: (operation, input, by, open) =>
-      reading(gate, callOperation(wired, area, { target: operation, input, by, ...(open === undefined ? {} : { open }) })),
+    call: (operation, input, by, open, expected) =>
+      reading(gate, callOperation(wired, area, { target: operation, input, by, ...(open === undefined ? {} : { open }), ...(expected === undefined ? {} : { expected }) })),
     emit: (event, data, { eventId, by }) =>
       reading(gate, emitEvent(wired, area, { name: event, id: eventId, data, by })),
     relations: () => reading(gate, wired.neighbours.relations.build(state.active, state.choices)),

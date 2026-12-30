@@ -24,6 +24,8 @@ export interface BoundOp<Id extends string, I, O, Obj extends string = string> {
   readonly on: (bind: Record<Exclude<Obj, "none">, Target> | "every") => BoundOp<Id, I, O, Obj>
 }
 export type Operation<I, O, A extends OpAllow, Id extends string = string, U = never, Obj extends string = never> = { readonly u?: U; readonly op: Id; readonly in?: I; readonly out?: O; handle<C, N extends Need = never>(name: string, o: HandleUses<U, N> & { run: Load<{ readonly run: (input: Readonly<I>, ctx: C) => Promise<O> }> } & FitsHandle<Id, U, N, C>): DescribedContribution } & OpOn<Id, I, O, Obj> & Verbs<I, O, A>
+/** A complete operation definition; a bound use or a bare ID cannot be used as a definition. */
+export type DefinedOperation = { readonly op: string; readonly in?: unknown; readonly out?: unknown; readonly handle: (...args: never[]) => unknown }
 export type In<T> = T extends { readonly in?: infer I } ? Readonly<Exclude<I, undefined>> : never
 export type Out<T> = T extends { readonly out?: infer O } ? Exclude<O, undefined> : never
 export type Next<T> = (input: In<T>) => Promise<Out<T>>

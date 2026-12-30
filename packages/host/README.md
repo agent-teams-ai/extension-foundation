@@ -14,6 +14,12 @@ private and has not been published or admitted into a production application.
 The `./testing` entry exports the memory storage, history and secret adapters and
 the existing adapter conformance checks.
 
+Applications that have a complete operation descriptor may call `area.callTyped(operation, input, by)`.
+The Host checks the descriptor's canonical input and output schemas against the exact captured
+live operation before authorizing it, and validates the result against that schema. This checks
+shape compatibility; the current Host owns permission, object policy and the operation's needs.
+Bound needs are not operation descriptors and cannot use this method. `area.call` remains available to callers using an operation ID and JSON.
+
 ## Disposable headless trials
 
 `@extension-foundation/host/trial` exports `runTrial` for an explicitly trusted local

@@ -12,6 +12,7 @@ export type { Conflict, PlacedItem } from "./items.ts"
 export interface ActivePlugin { readonly installation: Installation; readonly manifest: Manifest }
 export interface OperationInfo { readonly input: JsonSchema; readonly output: JsonSchema; readonly long: boolean; readonly effect: EffectKind }
 export interface CapturedOperation {
+  readonly shape: { readonly input: string; readonly output: string }
   readonly current: () => boolean
   readonly run: (request: AccessRequest, lifetime: RootLease) => Effect.Effect<Json, CallFailed>
   readonly release: Effect.Effect<void>

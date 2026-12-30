@@ -1,3 +1,4 @@
+import { canonicalJson, operationShape } from "@extension-foundation/core"
 import { Cause, Effect, Exit, Layer, Logger, ManagedRuntime } from "effect"
 import { HostRoots, prepareHost } from "./composition/host.root.ts"
 import { areaConnection } from "./composition/area-connection.ts"
@@ -5,6 +6,9 @@ import { hostCloser } from "./composition/close-host.ts"
 import type { ApplicationEvents } from "./features/actions/composition/actions.contracts.ts"
 import type { AreaCommands } from "./features/commands/contracts/commands.ts"
 import { HostError } from "./features/commands/contracts/host-error.ts"
+import type { DefinedOperation, In, Out, Json } from "@extension-foundation/core"
+import { Type } from "typebox"
+import { Value } from "typebox/value"
 import type { Area, Host, HostOptions } from "./features/commands/contracts/host.ts"
 import { hostError } from "./host-errors.ts"
 import type { Schedule } from "./features/running/contracts/schedule.ts"
@@ -44,6 +48,14 @@ const permissionsOf = (run: Run, commands: AreaCommands): PermissionMethods => (
 // The names of the commands are the names of the public methods; only `items` and `call` differ.
 const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Omit<Area, "connect"> => {
   const access = { connection: undefined, current: () => !closed() }
+  const callTyped = async <O extends DefinedOperation>(operation: O, input: In<O>, by: Parameters<Area["call"]>[2], options?: Parameters<Area["call"]>[3]): Promise<Out<O>> => {
+    const shape = operationShape(operation)
+    if (!Value.Check(Type.Unsafe<Json>(shape.input), input)) throw new HostError("bad-value")
+    const expected = { input: canonicalJson(shape.input), output: canonicalJson(shape.output) }
+    const value = await run(commands.call(shape.id, input, by, options?.open, expected), options?.signal)
+    if (!Value.Check(Type.Unsafe<Out<O>>(shape.output), value)) throw new HostError("bad-value")
+    return value
+  }
   const area: Omit<Area, "connect"> = {
     preview: (source, by) => run(commands.preview(source, by, access)),
     install: (preview, by, choice) => run(commands.install(preview, by, choice ?? "fresh", access)),
@@ -65,6 +77,7 @@ const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Omit<A
     },
     call: (operation, input, by, options) =>
       run(commands.call(operation, input, by, options?.open), options?.signal),
+    callTyped,
     emit: (event, data, options) => run(commands.emit(event, data, options)),
     relations: () => run(commands.relations()),
     operation: (plugin, operation, by) => run(commands.operation(plugin, operation, by)),

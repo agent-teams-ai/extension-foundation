@@ -64,7 +64,7 @@ export const neighbours = (script: Script = {}) => {
   }
   const actions: Actions = {
     prepareWait: () => ({ current: () => script.waitCurrent?.() ?? true, wait: Effect.suspend(() => script.wait?.() ?? Effect.succeed(true)) }),
-    capture: (request) => ({ current: () => true, run: (executing) => Effect.suspend(() => actions.run(executing)), release: Effect.void }),
+    capture: (request) => ({ shape: { input: "{}", output: "{}" }, current: () => true, run: (executing) => Effect.suspend(() => actions.run(executing)), release: Effect.void }),
     close: Effect.succeed({ complete: true, settled: true, debts: [] }),
     prepare: () => ({ publish: Effect.die("unused") }),
     resume: () => Effect.void,

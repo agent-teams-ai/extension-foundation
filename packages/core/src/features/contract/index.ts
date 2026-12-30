@@ -9,7 +9,7 @@ export type { MinimalSignal, Signal, PageElement, PageRoot, Ui, Prepared, Ctx } 
 export { tab, menuAction, page, settingsSection, widget, panel, spot, definePoint, defineItem } from "./places.ts";
 export type { Place, ActionPlace, ActionKind, FitsInput, IncompatibleInput, Item, Kind, Link, At, PointId, PointOptions, SpotKind, Styles, ViewEntry, Views } from "./places.ts";
 export { defineOperation } from "./operations.ts";
-export type { Verdict, BoundOp, Operation, In, Out, Next, Done } from "./operations.ts";
+export type { Verdict, BoundOp, DefinedOperation, Operation, In, Out, Next, Done } from "./operations.ts";
 export { defineEvent } from "./events.ts";
 export type { Emitted, Event, Host } from "./events.ts";
 export { commands, schedule, defineLogic, definePlugin } from "./plugin.ts";

@@ -38,7 +38,7 @@ export interface AreaCommands {
   readonly order: (target: string, contributions: readonly string[], by: Subject) => Outcome<Changed>
   readonly list: () => Outcome<readonly PluginView[]>
   readonly items: (place: string) => readonly PlacedItem[]
-  readonly call: (operation: string, input: Json, by: Subject, open?: CallOptions["open"]) => Outcome<Json>
+  readonly call: (operation: string, input: Json, by: Subject, open?: CallOptions["open"], expected?: { readonly input: string; readonly output: string }) => Outcome<Json>
   readonly emit: (event: string, data: Json, options: { readonly eventId: string; readonly by: Subject }) => Outcome<void>
   readonly relations: () => Outcome<Relations>
   readonly diagnostics: () => Outcome<readonly DiagnosticEntry[]>

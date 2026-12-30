@@ -1,4 +1,5 @@
 import type { RootLease } from "../ports/lifetime.ts"
+import { canonicalJson, withoutTexts } from "@extension-foundation/core"
 import type { Json } from "@extension-foundation/core"
 import { Clock, Effect } from "effect"
 import { activityOf, admit, stillAdmitted } from "./context.ts"
@@ -88,6 +89,7 @@ export function captureOperation(operations: Operations, request: AccessRequest,
   const captured = new Map([...new Set(participants.map(({ plugin }) => plugin))].map((plugin) => [plugin, operations.running.capture({ area, plugin }, { deadline: request.cause.deadline, ...options })]))
   const current = () => operation.admission.current
   return {
+    shape: { input: canonicalJson(withoutTexts(operation.declared.input)), output: canonicalJson(withoutTexts(operation.declared.output)) },
     current,
     release: Effect.forEach([...captured.values()], (invocation) => invocation?.release ?? Effect.void, { discard: true }),
     run: (execution: AccessRequest, lifetime: RootLease) => Effect.suspend(() => {

@@ -25,7 +25,7 @@ test("a capture releases on a refusal and cancellation; a replacement is never i
   let ran = 0
   const entered = Deferred.makeUnsafe<void>()
   const base = neighbours({ decide: () => Deferred.succeed(entered, void 0).pipe(Effect.andThen(Effect.never)) })
-  const capturedActions = { ...base.actions, capture: () => ({ current: () => true, run: () => Effect.sync(() => { ran += 1; return 1 }), release: Effect.sync(() => { released += 1 }) }) }
+  const capturedActions = { ...base.actions, capture: () => ({ shape: { input: "{}", output: "{}" }, current: () => true, run: () => Effect.sync(() => { ran += 1; return 1 }), release: Effect.sync(() => { released += 1 }) }) }
   await withCalls({ ...base, actions: capturedActions }, (calls) => Effect.gen(function* () {
     const running = yield* Effect.forkChild(Effect.scoped(Effect.gen(function* () {
       const captured = yield* calls.capture(request(operation), { current: () => true })
@@ -59,7 +59,7 @@ test("physical capture precedes root opening and its dispatch deadline includes 
   }) })
   const actions = { ...base.actions, capture: () => {
     captured = true
-    return { current: () => true, release: Effect.sync(() => { released += 1 }),
+    return { shape: { input: "{}", output: "{}" }, current: () => true, release: Effect.sync(() => { released += 1 }),
       run: () => Effect.sync(() => { ran += 1; return 1 }) }
   } }
   await withCalls({ ...base, actions }, (calls) => Effect.gen(function* () {
@@ -90,7 +90,7 @@ test("a nested call retains its exact proof before capture and never opens by ro
     assert.equal(held, 2)
     assert.equal(options?.lifetime?.identity, identity)
     captures += 1
-    return { current: () => true, release: Effect.void,
+    return { shape: { input: "{}", output: "{}" }, current: () => true, release: Effect.void,
       run: (_request: Parameters<typeof base.actions.run>[0], actual: Lease) => {
         assert.equal(actual.identity, identity)
         return Effect.succeed(1)
@@ -103,5 +103,29 @@ test("a nested call retains its exact proof before capture and never opens by ro
     assert.equal((yield* Effect.flip(calls.callNested(request(operation), parent))).code, "unavailable")
     assert.equal(captures, 1)
     assert.equal(held, 0)
+  }))
+})
+
+test("a typed app call cannot use its captured generation after replacement", async () => {
+  const entered = Deferred.makeUnsafe<void>()
+  const resume = Deferred.makeUnsafe<void>()
+  let current = true
+  let ran = false
+  let released = false
+  const base = neighbours({ rootOpening: () => Effect.gen(function* () {
+    yield* Deferred.succeed(entered, undefined)
+    yield* Deferred.await(resume)
+  }) })
+  const expected = { input: '{"properties":{"text":{"type":"string"}},"required":["text"],"type":"object"}', output: '{"type":"integer"}' }
+  const actions = { ...base.actions, capture: () => ({ shape: expected, current: () => current,
+    run: () => Effect.sync(() => { ran = true; return 1 }), release: Effect.sync(() => { released = true }) }) }
+  await withCalls({ ...base, actions }, (calls) => Effect.gen(function* () {
+    const running = yield* Effect.forkChild(Effect.flip(calls.call(request(operation), expected)))
+    yield* Deferred.await(entered)
+    current = false
+    yield* Deferred.succeed(resume, undefined)
+    assert.equal((yield* Fiber.join(running)).code, "unavailable")
+    assert.equal(ran, false)
+    assert.equal(released, true)
   }))
 })

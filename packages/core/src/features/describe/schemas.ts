@@ -1,3 +1,5 @@
+import { isDescribed } from "../contract/index.ts"
+import type { DefinedOperation } from "../contract/index.ts"
 import { canonicalJson, schemaWords } from "../manifest/index.ts"
 import type { EffectKind, Json, JsonSchema } from "../manifest/index.ts"
 import type { Needed } from "./definitions.ts"
@@ -75,4 +77,13 @@ export const contractOf = (sha256: (text: string) => string, { kind, input, outp
   // A readable state is read like a capability that takes the key and gives the value.
   const shape = kind === "state" ? { input: key ?? {}, output: value, effect: "read" as const } : { input, output }
   return fingerprint(sha256, effect === undefined ? shape : { ...shape, effect })
+}
+
+/** Canonical input/output data shape of a described operation, independent of schema texts. */
+export function operationShape(value: DefinedOperation): { readonly id: string; readonly input: JsonSchema; readonly output: JsonSchema } {
+  if (!isDescribed(value) || value.kind !== "operation" ||
+    !("op" in value) || typeof value.op !== "string" || !("input" in value) || !("output" in value)) {
+    throw new TypeError("expected a described operation")
+  }
+  return { id: value.op, input: withoutTexts(jsonSchemaOf(value.input)), output: withoutTexts(jsonSchemaOf(value.output)) }
 }

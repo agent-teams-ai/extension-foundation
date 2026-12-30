@@ -10,7 +10,7 @@ export interface CapturedCall {
 export interface Calls {
   /** Host-private actual nested capability; no root-string reconstruction. */
   readonly callNested: (request: AccessRequest, lifetime: RootLease) => Effect.Effect<Json, CallFailed>
-  readonly call: (request: AccessRequest) => Effect.Effect<Json, CallFailed>
+  readonly call: (request: AccessRequest, expected?: { readonly input: string; readonly output: string }) => Effect.Effect<Json, CallFailed>
   /** Required view admission: captures source and target before releasing the area permit. */
   readonly capture: (request: AccessRequest, source: { readonly current: () => boolean }) => Effect.Effect<CapturedCall, CallFailed, Scope.Scope>
 }
