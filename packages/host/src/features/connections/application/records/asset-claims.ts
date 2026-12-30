@@ -1,7 +1,7 @@
 import type { PluginFile } from "@extension-foundation/core"
 import type { AssetDelivery } from "../../domain/asset.ts"
 import type { AssetRequest } from "../../domain/messages.ts"
-import { checkedAssetFile, sameAssetFile, transferAsset, type Transfer } from "../use-cases/serve-asset.ts"
+import { checkedAssetFile, sameAssetFile, transferAsset, type Transfer } from "./asset-transfer.ts"
 import type { Session } from "./connection.ts"
 
 type Requested = Omit<AssetRequest, "kind" | "id">
