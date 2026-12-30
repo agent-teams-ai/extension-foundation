@@ -75,6 +75,18 @@ const allowed = (entry: Participant, { operations, items, placed }: Opened): boo
   return operation === undefined || operation.plugin === plugin || open.includes(action)
 }
 
+/** Uses the same placement and allow policy as the published action plan. */
+export function replacementEligible(manifests: readonly Manifest[], target: string, contribution: string,
+  applications: readonly ApplicationCollection[]): boolean {
+  const sorted = manifests.toSorted((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+  const all = sorted.flatMap(m => m.contributes.map((entry): Participant => ({ ...entry, plugin: m.id, version: m.version })))
+  const matching = all.filter(entry => entry.id === contribution && entry.target === target && entry.action === "replace")
+  if (matching.length !== 1) return false
+  const found = opened(sorted, all, applications)
+  if (!found.operations.has(target) && !found.placed.has(target)) return false
+  return allowed(matching[0]!, found)
+}
+
 const byTarget = (entries: readonly Participant[]) => Map.groupBy(entries, (entry) => entry.target)
 
 const actionOf = (entries: readonly Participant[] | undefined, action: ManifestContribution["action"]) =>

@@ -1,3 +1,4 @@
+import { replacementEligible } from "../domain/participants.ts"
 import { collectionOutput } from "@extension-foundation/core"
 import { implement } from "@get-modular/effect"
 import { Clock, Effect, Scope, Semaphore } from "effect"
@@ -38,6 +39,7 @@ export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (depe
     yield* Effect.addFinalizer(() => deliveries.finalize)
     const operations = { ...neighbours, deliveries }
     const actions: Actions = Object.freeze({
+      replacementEligible: (area, active, target, contribution) => replacementEligible(active.map(one => one.manifest), target, contribution, collections.filter(one => one.area === area)),
       prepareWait: request => prepareOperationWait(operations, request),
       prepare: (area, active, choices, idle) => prepareActions({ sets, capabilities, access, preparing, publishing,
         applicationEvents: events.map(({ id }) => id), applicationCollections: collections.filter((entry) => entry.area === area) }, area,

@@ -42,7 +42,7 @@ const ask = Type.Union([
   action("history", { filter: historyFilter, limit: Type.Integer({ minimum: 1, maximum: 1000 }) }),
   action("enable", pluginRevision), action("disable", pluginRevision),
   action("inspectChoice", { target: text, contribution: Type.Optional(text) }),
-  action("chooseReviewed", { expected: Type.Object({ target: text, contribution: Type.Optional(text), selected: Type.Optional(text), revision: Type.Integer({ minimum: 0 }), slots: Type.Array(Type.Object({ plugin: text, condition: text, installationId: text, generationId: text, headRevision: text, digest: text }, closed), { minItems: 1, maxItems: 3 }) }, closed) }),
+  action("chooseReviewed", { preview: text }),
   action("choose", { target: text, contribution: Type.Optional(text) }),
   action("order", { target: text, contributions: strings }),
   action("answer", { question: Type.Object({ id: text, revision: positive }, closed), answer: Type.Union([Type.Literal("once"), Type.Literal("session"), Type.Literal("always"), Type.Literal("no"), Type.Literal("closed")]), wider: Type.Optional(Type.Object({ object: Type.Optional(scope), everyone }, closed)) }),

@@ -23,7 +23,7 @@ test("the actions module composes over its neighbours and closes, also during co
 })
 
 test("action publication and captured runtime contracts refuse the previous revision", async () => {
-  for (const [contract, previous] of [[ActionsContract, 6], [RunningContract, 5]] as const) {
+  for (const [contract, previous] of [[ActionsContract, 7], [RunningContract, 5]] as const) {
     const owner = { authority: "extension-foundation", path: ["host"] }
     const provider = declareModule({ moduleId: "extension-foundation/host/test-source",
       implementationId: "extension-foundation/host/test-source/default", owner,

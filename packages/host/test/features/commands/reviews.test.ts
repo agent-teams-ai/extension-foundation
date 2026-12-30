@@ -63,3 +63,16 @@ test("expiry and disconnect invalidate review only; capacity never evicts anothe
   assert.deepEqual(reviews.issue(change(), 102, 200), { ok: false, code: "review-capacity" })
   assert.equal(reviews.claim(retained.preview, request, 102).ok, true)
 })
+
+
+test("choice references retain a Host-owned snapshot and expire under the existing owner", () => {
+  const reviews = setup()
+  const snapshot = { target: "x/plugin/action", contribution: "x/plugin/replace", revision: 0,
+    slots: [{ plugin: "x/plugin", condition: "c", installationId: "i", generationId: "g", headRevision: "h", digest: "d" }] }
+  const reference = issue(reviews, { ...source, action: "choose", choices: ["choose"], facts: snapshot, choiceSnapshot: snapshot })
+  snapshot.slots[0]!.condition = "changed"
+  const inspected = reviews.inspect(reference.preview, source, 1)
+  assert.ok(inspected.ok)
+  assert.equal(inspected.change.choiceSnapshot?.slots[0]?.condition, "c")
+  assert.deepEqual(reviews.inspect(reference.preview, source, 100), { ok: false, code: "stale-review" })
+})

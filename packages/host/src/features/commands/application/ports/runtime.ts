@@ -38,6 +38,7 @@ export interface PlacedItem {
   readonly fields: { readonly [name: string]: Json }
 }
 export interface Actions {
+  readonly replacementEligible: (area: string, active: readonly ActivePlugin[], target: string, contribution: string) => boolean
   readonly close: Effect.Effect<Report>
   /** Builds one candidate and revokes superseded admissions before publication can await. */
   readonly prepare: (area: string, active: readonly ActivePlugin[], choices: Choices, idle: ReadonlySet<string>) => {

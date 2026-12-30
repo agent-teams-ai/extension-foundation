@@ -1,13 +1,15 @@
 import { canonicalJson } from "@extension-foundation/core"
 import type { Json } from "@extension-foundation/core"
 import { sameRequester } from "../../domain/operation.ts"
+import type { ChoiceSnapshot } from "../../contracts/commands.ts"
 import type { ChangeAction, Requester } from "../../domain/operation.ts"
 
 export interface ReviewScope {
   readonly area: string; readonly plugin: string; readonly by: Requester; readonly connection?: string
 }
 export interface ReviewedChange extends ReviewScope {
-  readonly action: ChangeAction
+  readonly action: ChangeAction | "choose"
+  readonly choiceSnapshot?: ChoiceSnapshot
   /** Complete immutable review facts: lifetime/absence, heads, digests, data and permission impact. */
   readonly facts: Json
   readonly choices: readonly string[]
@@ -54,7 +56,7 @@ export function createReviews(newId: () => string) {
         change: structuredClone(record.change), expiresAt: record.expiresAt }
     },
     /** Only Host-recomputed facts enter here; page-supplied bodies are never compared as authority. */
-    claim: (preview: string, request: { readonly source: ReviewScope; readonly action: ChangeAction;
+    claim: (preview: string, request: { readonly source: ReviewScope; readonly action: ChangeAction | "choose";
       readonly choice: string; readonly facts: Json }, now: number) => {
       const record = read(entries, preview, request.source, now)
       if ("ok" in record) {return record}

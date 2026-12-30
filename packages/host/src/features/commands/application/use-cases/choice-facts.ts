@@ -16,12 +16,11 @@ export function choiceFacts(wired: ChoiceWiring, state: AreaState, target: strin
     if (owners.length !== 1) return yield* refuse(wired, "stale-review")
     const contributors = named.map(id => active.filter(({ manifest }) => manifest.contributes.some(one => one.id === id && one.target === target && one.action === "replace")))
     if (contributors.some(one => one.length !== 1)) return yield* refuse(wired, "stale-review")
-    const owner = owners[0]!
-    const operation = owner.manifest.opens.operations.find(one => one.id === target)
-    const openedItem = owner.manifest.opens.items.find(one => one.id === target)
-    const allowed = operation?.allow.includes("replace") ?? openedItem?.allow.includes("replace") ?? false
-    if (!allowed && contributors.some(one => one[0]!.installation.key.plugin !== owner.installation.key.plugin)) return yield* refuse(wired, "stale-review")
-    const plugins = [...new Set([owners[0]!.installation.key.plugin, ...contributors.map(one => one[0]!.installation.key.plugin)])].sort()
+    if (named.some(id => !wired.neighbours.actions.replacementEligible(state.area, active, target, id))) return yield* refuse(wired, "stale-review")
+    const descriptors = active.filter(one => one.manifest.opens.items.some(item => item.id === target))
+    const plugins = [...new Set([owners[0]!.installation.key.plugin, ...descriptors.map(one => one.installation.key.plugin),
+      ...contributors.map(one => one[0]!.installation.key.plugin)])].sort()
+    if (plugins.length > 4) return yield* refuse(wired, "stale-review")
     const choices = yield* wired.installations.choices(state.area)
     if (choices.picked[target] !== selected) return yield* refuse(wired, "stale-review")
     const slots = yield* Effect.forEach(plugins, plugin => wired.selection.observe({ area: state.area, plugin }))
