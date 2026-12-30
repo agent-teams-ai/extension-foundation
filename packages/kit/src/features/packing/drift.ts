@@ -1,7 +1,7 @@
 import { realpath } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { manifestText, pluginPackageName, readManifest } from "@extension-foundation/core"
-import type { Manifest, Problem } from "@extension-foundation/core"
+import type { Manifest, ManifestContractReference, Problem } from "@extension-foundation/core"
 import { packContract } from "./archive.ts"
 import { artifactDirectory, hasCode, regularBytes, regularPath } from "./file-output.ts"
 import { installedPackage, packageClosure, packageContent } from "./owner-files.ts"
@@ -28,6 +28,7 @@ const entries = (value: unknown): readonly (readonly [string, unknown])[] =>
 /** Verify owner bytes by file reads only. No package or application code runs during drift checks. */
 const ownerProblems = async (folder: string, sdk: string, manifest: Manifest): Promise<readonly Problem[]> => {
   const refs = manifest.opens.operations.flatMap((operation) => operation.contractReferences?.entries ?? [])
+    .filter((reference): reference is ManifestContractReference => !("local" in reference))
   if (refs.length === 0) return []
   const installed = await installedPackage(folder, sdk)
   if (installed === undefined) return [issue("contract-owner-missing", sdk, `install ${sdk} and its declared owner packages`, sdk)]

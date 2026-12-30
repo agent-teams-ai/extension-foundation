@@ -19,6 +19,7 @@ const refused = (message: string): readonly Problem[] => [problem("contract-owne
 export async function verifyOwners(folder: string, manifest: Manifest, execution: ProjectExecution): Promise<readonly Problem[]> {
   const items: Item[] = []
   for (const operation of manifest.opens.operations) for (const reference of operation.contractReferences?.entries ?? []) {
+    if ("local" in reference) continue
     const use = operation.uses.find((item) => item.id === reference.id)
     const need = manifest.needs.find((item) => item.id === reference.id)
     if (use === undefined || need === undefined) return refused("an owner reference has no recorded need")

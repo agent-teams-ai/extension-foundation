@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { stdout } from "node:process"
 import { canonicalJson, describePlugin, isDescribed } from "@extension-foundation/core"
-import type { DescribeInput, Json, JsonSchema, Manifest, ManifestContractReference, Plugin, Problem, Step } from "@extension-foundation/core"
+import type { DescribeInput, Json, JsonSchema, Manifest, ManifestContractEntry, Plugin, Problem, Step } from "@extension-foundation/core"
 import { Compile } from "typebox/compile"
 import { effects } from "./guard.ts"
 import type { OwnerInput } from "./owner-inputs.ts"
@@ -85,7 +85,7 @@ const publicPaths = (owner: OwnerExport): readonly { readonly value: unknown; re
   })
 }
 
-interface DefinedOperation { readonly id: string; readonly of: readonly unknown[] }
+interface DefinedOperation { readonly kind: "operation"; readonly id: string; readonly of: readonly unknown[] }
 const isDefinedOperation = (value: unknown): value is DefinedOperation => isDescribed(value) && value.kind === "operation" &&
   "id" in value && typeof value.id === "string" && "of" in value && Array.isArray(value.of)
 
@@ -96,11 +96,24 @@ const referencesOf = (input: ProbeInput, manifest: Manifest): { readonly manifes
   const operations = manifest.opens.operations.map((operation) => {
     if (operation.uses.length === 0) return operation
     const definition = definitions.get(operation.id)
-    const byId = new Map<string, ManifestContractReference>()
+    const byId = new Map<string, ManifestContractEntry>()
     for (const source of definition?.of ?? []) {
+      if (isDescribed(source) && source.kind === "settings") {
+        problems.push({ code: "settings-projection-unavailable", at: operation.id,
+          message: "the operation uses settings whose safe public type is not available to the contract generator",
+          fix: "remove settings from the opened operation until a safe public settings projection is supported" })
+        continue
+      }
       if (!isDescribed(source) || !("id" in source) || typeof source.id !== "string" ||
         !(source.kind === "operation" || source.kind === "capability" || source.kind === "state")) {
         problems.push({ code: "owner-unresolved", at: operation.id, message: `an operation dependency has no public owner`, fix: "export its public descriptor from an installed contract package" })
+        continue
+      }
+      const local = definitions.get(source.id)
+      if (source.kind === "operation" && local !== undefined) {
+        if (local !== source || local.id === operation.id) {
+          problems.push({ code: "owner-conflict", at: operation.id, message: `local dependency "${source.id}" is ambiguous or recursive`, fix: "use one exported non-recursive operation" })
+        } else byId.set(source.id, { id: source.id, kind: "operation", local: true })
         continue
       }
       const matches = owners.filter((candidate) => candidate.value === source)

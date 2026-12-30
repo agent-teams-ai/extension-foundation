@@ -60,7 +60,9 @@ const operation = Type.Object({
   ...opened, input: jsonSchema, output: jsonSchema,
   allow: list(Type.Union([Type.Literal("handle"), Type.Literal("check"), Type.Literal("wrap"), Type.Literal("observe"), Type.Literal("replace")])),
   uses: list(needUse),
-  contractReferences: optional(Type.Object({ format: Type.Literal(1), entries: Type.Array(contractReference, { maxItems: 1000 }) }, closed)),
+  contractReferences: optional(Type.Object({ format: Type.Literal(1), entries: Type.Array(Type.Union([
+    contractReference, Type.Object({ id: Type.String({ minLength: 1, maxLength: 200 }), kind: Type.Literal("operation"), local: Type.Literal(true) }, closed),
+  ]), { maxItems: 1000 }) }, closed)),
   object: optional(Type.Union([Type.Literal("none"), Type.Array(text, { minItems: 1 })])),
   readOnly: optional(Type.Literal(true)),
   long: optional(Type.Literal(true)),

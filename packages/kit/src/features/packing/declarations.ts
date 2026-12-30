@@ -92,16 +92,19 @@ const itemOf = (item: ManifestItem): Declaration => {
   }
 }
 
-const operationOf = (operation: ManifestOperation, imports: ReadonlyMap<string, string>): Declaration => {
+const operationOf = (operation: ManifestOperation, imports: ReadonlyMap<string, string>, local: ReadonlyMap<string, string>): Declaration => {
   const { id, input, output, allow, object: touched, readOnly, long, raise, onWrapError, renamedFrom } = operation
   const fields = Array.isArray(touched) ? strings(touched) : "never"
   const references = operation.contractReferences?.entries ?? []
   const uses = operation.uses.map((use) => {
     const matching = references.filter((ref) => ref.id === use.id)
+    if (use.id === "host/settings" && matching.length === 0) throw new ContractReferenceError(id, use.id,
+      `operation "${id}" needs a safe public settings projection that is not supported yet`)
     if (matching.length !== 1) throw new ContractReferenceError(id, use.id, `operation "${id}" needs one owner reference for "${use.id}"`)
     const ref = matching[0]
     if (ref === undefined) throw new ContractReferenceError(id, use.id, `operation "${id}" cannot resolve "${use.id}"`)
-    const base = referenceExpression(ref, imports)
+    const base = "local" in ref ? local.get(ref.id) : referenceExpression(ref, imports)
+    if (base === undefined) throw new ContractReferenceError(id, use.id, `operation "${id}" cannot resolve local "${use.id}"`)
     if (use.only !== undefined && ref.kind !== "capability") throw new ContractReferenceError(id, use.id, `operation "${id}" limits a non-capability "${use.id}"`)
     const binding = use.on === undefined ? base : `${base}.on(${literalOf(use.on)})`
     const options = object({ only: data(use.only), optional: data(use.optional), why: data(use.why) })
@@ -152,13 +155,35 @@ const referenceExpression = (ref: ManifestContractReference, imports: ReadonlyMa
   return `${name}${ref.path.map((part) => `[${JSON.stringify(part)}]`).join("")}`
 }
 
+/** Dependencies must be initialized before the operations that use them. */
+const orderedOperations = (operations: readonly ManifestOperation[]): readonly ManifestOperation[] => {
+  const byId = new Map(operations.map((operation) => [operation.id, operation] as const))
+  const active = new Set<string>(), done = new Set<string>(), ordered: ManifestOperation[] = []
+  const visit = (operation: ManifestOperation): void => {
+    if (done.has(operation.id)) return
+    if (active.has(operation.id)) throw new ContractReferenceError(operation.id, operation.id, `local operation cycle at "${operation.id}"`)
+    active.add(operation.id)
+    for (const reference of operation.contractReferences?.entries ?? []) if ("local" in reference) {
+      const dependency = byId.get(reference.id)
+      if (dependency === undefined) throw new ContractReferenceError(operation.id, reference.id, `missing local operation "${reference.id}"`)
+      visit(dependency)
+    }
+    active.delete(operation.id)
+    done.add(operation.id)
+    ordered.push(operation)
+  }
+  for (const operation of sorted(operations)) visit(operation)
+  return ordered
+}
+
 /** One export for each opened definition and each state that others may read. */
 export const declarationsOf = (manifest: Manifest, imports: ReadonlyMap<string, string>): readonly Declaration[] => {
   const { places, items, operations, events } = manifest.opens
+  const local = new Map(operations.map((operation) => [operation.id, nameOf(operation)] as const))
   const exports = [
     ...sorted(places).map(placeOf),
     ...sorted(items).map(itemOf),
-    ...sorted(operations).map((operation) => operationOf(operation, imports)),
+    ...orderedOperations(operations).map((operation) => operationOf(operation, imports, local)),
     ...sorted(events).map(eventOf),
     ...sorted(manifest.state.filter((state) => state.allow.includes("read"))).map(stateOf),
   ]

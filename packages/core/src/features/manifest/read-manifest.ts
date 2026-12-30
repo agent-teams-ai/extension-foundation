@@ -306,20 +306,29 @@ const packagePart = (part: string): boolean => part.length > 0 && part !== "." &
   [...part].every((letter) => "abcdefghijklmnopqrstuvwxyz0123456789-._".includes(letter))
 
 function contractReferences(manifest: Manifest): Problem[] {
-  return manifest.opens.operations.flatMap((operation, index) => {
+  const problems = manifest.opens.operations.flatMap((operation, index) => {
     const record = operation.contractReferences
     if (record === undefined) return [] // Legacy inputs remain readable; the generator supplies a migration diagnostic.
     const at = `/opens/operations/${index}/contractReferences`
     const seen = new Set<string>()
     const problems: Problem[] = []
     for (const reference of record.entries) {
+      if ("local" in reference) {
+        if (reference.id === operation.id || !manifest.opens.operations.some((item) => item.id === reference.id) ||
+          seen.has(reference.id) || !operation.uses.some((use) => use.id === reference.id) ||
+          !manifest.needs.some((need) => need.id === reference.id)) {
+          problems.push(problem("bad-owner-reference", at, `invalid local reference for "${reference.id}"`, "rebuild from the owner source"))
+        }
+        seen.add(reference.id)
+        continue
+      }
       const parts = reference.package.split("/")
       const scoped = parts.length === 2 && parts[0]?.startsWith("@") === true && packagePart(parts[0].slice(1)) && packagePart(parts[1] ?? "")
       const unscoped = parts.length === 1 && packagePart(parts[0] ?? "")
       const suffix = reference.entry === reference.package ? [] : reference.entry.startsWith(`${reference.package}/`)
         ? reference.entry.slice(reference.package.length + 1).split("/") : [""]
       if ((!scoped && !unscoped) || suffix.some((part) => !packagePart(part)) || !isVersion(reference.version) ||
-        reference.path.some((part) => part === "__proto__" || part === "prototype" || part === "constructor")) {
+        manifest.opens.operations.some((item) => item.id === reference.id) || reference.path.some((part) => part === "__proto__" || part === "prototype" || part === "constructor")) {
         problems.push(problem("bad-owner-reference", at, `invalid public reference for "${reference.id}"`, "rebuild from the owner source"))
       }
       const paths = new Set<string>()
@@ -350,6 +359,24 @@ function contractReferences(manifest: Manifest): Problem[] {
     }
     return problems
   })
+  if (problems.length > 0) return problems
+  const byId = new Map(manifest.opens.operations.map((operation) => [operation.id, operation] as const))
+  const active = new Set<string>(), done = new Set<string>()
+  const cycle = (id: string): boolean => {
+    if (done.has(id)) return false
+    if (active.has(id)) return true
+    active.add(id)
+    for (const reference of byId.get(id)?.contractReferences?.entries ?? []) {
+      if ("local" in reference && cycle(reference.id)) return true
+    }
+    active.delete(id)
+    done.add(id)
+    return false
+  }
+  for (const operation of manifest.opens.operations) {
+    if (cycle(operation.id)) return [problem("bad-owner-reference", "/opens/operations", `local operation cycle at "${operation.id}"`, "remove the cycle and rebuild")]
+  }
+  return []
 }
 
 function judge(manifest: Manifest): Problem[] {
