@@ -95,13 +95,13 @@ export async function openI8bTransport(input: I8bTransportInput) {
         return Promise.reject(new Error("i8b-test-output-unavailable"));
       }
       outgoingBytes += bytes;
-      let finish: (error?: Error) => void = () => {};
+      let finish: (error?: Error | null) => void = () => {};
       let finished = false;
       const settled = new Promise<void>((resolve, reject) => {
         finish = error => {
           if (finished) return;
           finished = true; outgoingBytes -= bytes;
-          if (error === undefined) resolve(); else reject(error);
+          if (error == null) resolve(); else reject(error);
         };
       });
       writes.add(settled);
