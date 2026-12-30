@@ -29,7 +29,7 @@ export interface Needed extends Named {
 }
 export interface SettingDescriptor extends Described {
   readonly name: string; readonly title: string; readonly for: "person" | "everyone"
-  readonly sendTo?: readonly (string | { readonly setting: string })[]; readonly schema?: unknown; readonly default?: Json
+  readonly sendTo?: readonly (string | { readonly setting: string })[]; readonly schema?: unknown; readonly default?: Json; readonly publicType?: true
 }
 export const definitionKinds: readonly string[] = ["place", "item", "operation", "event", "state"]
 

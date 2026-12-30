@@ -16,6 +16,7 @@ export interface Manifest {
   readonly requires: readonly { readonly plugin: string; readonly range: string; readonly contributions: readonly string[]; readonly optional: boolean }[]
   readonly state: readonly ManifestState[]
   readonly settings: readonly ManifestSetting[]
+  readonly publicSettings?: { readonly format: 1; readonly fields: readonly ManifestPublicSetting[] }
   readonly environment: readonly string[]
   readonly files: readonly { readonly path: string; readonly digest: string; readonly size: number; readonly purpose: "logic" | "view" | "style" | "asset" }[]
   readonly critical?: readonly string[]
@@ -66,7 +67,9 @@ export interface ManifestContractReference {
   readonly closure: readonly ManifestContractDependency[]
 }
 /** An opened operation of the same plugin; the manifest already records its public export. */
-export interface ManifestLocalContractReference { readonly id: string; readonly kind: "operation"; readonly local: true }
+export type ManifestLocalContractReference =
+  | { readonly id: string; readonly kind: "operation"; readonly local: true }
+  | { readonly id: "host/settings"; readonly kind: "settings"; readonly local: true }
 export type ManifestContractEntry = ManifestContractReference | ManifestLocalContractReference
 /** A resolved dependency edge, or an optional dependency proved absent, in an owner package tree. */
 export interface ManifestContractDependency {
@@ -93,6 +96,9 @@ export interface ManifestState extends Named {
   readonly object?: ManifestObject; readonly allow: readonly "read"[]
   readonly steps?: readonly { readonly name: string; readonly file: string; readonly oneWay?: true }[]   // in the order to run them; oneWay: there is no way back
 }
+export type ManifestPublicSetting =
+  | { readonly kind: "secret"; readonly name: string }
+  | { readonly kind: "value"; readonly name: string; readonly schema: JsonSchema }
 export type ManifestSetting =
   | { readonly kind: "secret"; readonly name: string; readonly title: string; readonly sendTo: readonly (string | { readonly setting: string })[]; readonly for: "person" | "everyone" }
   | { readonly kind: "value"; readonly name: string; readonly title: string; readonly schema: JsonSchema; readonly default: Json; readonly for: "person" | "everyone" }

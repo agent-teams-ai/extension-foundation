@@ -3,7 +3,7 @@ import type { Static, TSchema, TUnsafe } from "typebox";
 import { described, frozenCopy, markListed, toUse, useOf, withOptions } from "./descriptors.ts";
 import type { Link } from "./places.ts";
 import type { ReadableState } from "./state.ts";
-import type { Settings } from "./settings.ts";
+import type { Settings, SettingsContract } from "./settings.ts";
 import type { LimitedOptions, UseOptions } from "./descriptors.ts";
 import type { Json, NeedUse } from "../manifest/index.ts";
 // --- capabilities and needs
@@ -69,7 +69,7 @@ export const notify: Platform<"notify", { to: "me" | "everyone"; title: string; 
 })
 export type PlatformApi<C extends AnyCap> = { readonly [K in Extract<C, { platform: true }> as K["n"]]: K extends Ready<any, any, infer I, infer O> ? (i: I) => Promise<O> : never }
 export type AnyReadable = ReadableState<any, any>
-export type Need = AnyCap | AnyOp | AnyReadable | Settings<any>
+export type Need = AnyCap | AnyOp | AnyReadable | Settings<any> | SettingsContract<any>
 export interface Needs<C extends Need> { readonly c?: C }
 export const defineNeeds: <const C extends readonly Need[]>(...n: C) => Needs<C[number]> = (...needs) => {
   const uses = needs.map(toUse)

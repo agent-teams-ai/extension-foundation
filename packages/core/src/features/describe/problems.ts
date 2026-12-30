@@ -2,7 +2,7 @@ import type { Problem } from "../manifest/index.ts"
 
 export type ProblemCode =
   | "not-exported" | "duplicate-id" | "foreign-name" | "action-not-allowed" | "unknown-loader"
-  | "schema-not-allowed" | "need-without-object" | "open-capability" | "bad-export-name" | "duplicate-export" | "step-not-allowed"
+  | "schema-not-allowed" | "settings-projection-unsupported" | "need-without-object" | "open-capability" | "bad-export-name" | "duplicate-export" | "step-not-allowed"
 
 const fixOf = (code: ProblemCode): string => {
   switch (code) {
@@ -12,6 +12,7 @@ const fixOf = (code: ProblemCode): string => {
     case "action-not-allowed": return "remove the contribution, or ask the owner to add the action to allow"
     case "unknown-loader": return "load a file of the plugin with a plain dynamic import"
     case "schema-not-allowed": return "describe the data with the keywords that a manifest allows"
+    case "settings-projection-unsupported": return "publish only exact safe structural types, without literals or value-bearing annotations"
     case "need-without-object": return "add .on(...) to the need"
     case "open-capability": return "limit the need with .with({ only })"
     case "bad-export-name": return "export it under a plain name: letters, digits and _, not a reserved word"

@@ -62,6 +62,7 @@ const operation = Type.Object({
   uses: list(needUse),
   contractReferences: optional(Type.Object({ format: Type.Literal(1), entries: Type.Array(Type.Union([
     contractReference, Type.Object({ id: Type.String({ minLength: 1, maxLength: 200 }), kind: Type.Literal("operation"), local: Type.Literal(true) }, closed),
+    Type.Object({ id: Type.Literal("host/settings"), kind: Type.Literal("settings"), local: Type.Literal(true) }, closed),
   ]), { maxItems: 1000 }) }, closed)),
   object: optional(Type.Union([Type.Literal("none"), Type.Array(text, { minItems: 1 })])),
   readOnly: optional(Type.Literal(true)),
@@ -96,6 +97,10 @@ export const manifestSchema = Type.Object({
   requires: list(Type.Object({ plugin: text, range: text, contributions: list(text), optional: Type.Boolean() })),
   state: list(state),
   settings: list(setting),
+  publicSettings: optional(Type.Object({ format: Type.Literal(1), fields: list(Type.Union([
+    Type.Object({ kind: Type.Literal("secret"), name: text }, closed),
+    Type.Object({ kind: Type.Literal("value"), name: text, schema: jsonSchema }, closed),
+  ])) }, closed)),
   environment: list(text),
   files: list(Type.Object({
     path: text, digest: text, size: Type.Integer({ minimum: 0 }),

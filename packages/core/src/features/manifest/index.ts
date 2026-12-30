@@ -4,7 +4,7 @@ export { manifestSchema } from "./schema.ts";
 export { schemaWords } from "./schema-words.ts";
 export type {
   EffectKind, Json, JsonSchema, Manifest, ManifestAction, ManifestContribution, ManifestEvent, ManifestItem,
-  ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestContractReference, ManifestLocalContractReference, ManifestContractEntry, ManifestContractDependency, ManifestPlace, ManifestSetting, ManifestState,
+  ManifestPublicSetting, ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestContractReference, ManifestLocalContractReference, ManifestContractEntry, ManifestContractDependency, ManifestPlace, ManifestSetting, ManifestState,
   ManifestView, Named, NeedUse, Opened, Problem,
 } from "./types.ts";
 export { compareSchemas } from "./compare-schemas.ts";
@@ -17,3 +17,5 @@ export { limitCovers } from "./limit-covers.ts";
 
 export { dataPlan, stateMapping } from "./data-plan.ts";
 export type { DataPlan, DataProblem, StatePair, StateMapping } from "./data-plan.ts";
+
+export { isPublicSettingSchema, isPublicSettingSource } from "./public-settings.ts"

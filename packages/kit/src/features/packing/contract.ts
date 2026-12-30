@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { canonicalJson, isVersion, manifestText, pluginPackageName, readManifest, withoutTexts } from "@extension-foundation/core"
 import type { Json, Manifest, ManifestContractReference } from "@extension-foundation/core"
-import { ContractReferenceError, declarationsOf } from "./declarations.ts"
+import { ContractReferenceError, declarationsOf, settingsContractOf } from "./declarations.ts"
 import type { Declaration } from "./declarations.ts"
 
 // The versions of TypeBox whose `Type.Unsafe` the generated code is written for.
@@ -9,7 +9,7 @@ const typeboxRange = "^1.4.0"
 const contractName = (plugin: string): string => `${pluginPackageName(plugin)}-contract`
 
 /** The data another plugin relies on: what is opened and the state it may read, without the texts of schemas. */
-const fingerprintOf = ({ opens, state, needs }: Manifest): string => {
+const fingerprintOf = ({ opens, state, needs, publicSettings }: Manifest): string => {
   const used = new Set(opens.operations.flatMap((operation) => operation.uses.map((use) => use.id)))
   const needed = needs.filter((entry) => used.has(entry.id))
   const data: Json = JSON.parse(JSON.stringify({
@@ -21,6 +21,7 @@ const fingerprintOf = ({ opens, state, needs }: Manifest): string => {
       events: opens.events.map((event) => ({ ...event, data: withoutTexts(event.data) })),
     },
     ...(needed.length === 0 ? {} : { needs: needed }),
+    ...(opens.operations.some((operation) => operation.uses.some((use) => use.id === "host/settings")) && publicSettings !== undefined ? { publicSettings } : {}),
     state: state.filter((entry) => entry.allow.includes("read")).map((entry) => ({
       ...entry,
       // How the owner changes its stored data is no part of what others rely on.
@@ -34,11 +35,12 @@ const fingerprintOf = ({ opens, state, needs }: Manifest): string => {
 
 const code = (lines: readonly string[]): string => `${lines.join("\n")}\n`
 
-const moduleFile = (exports: readonly Declaration[], imports: readonly (readonly [string, string])[]): string => code([
+const moduleFile = (exports: readonly Declaration[], imports: readonly (readonly [string, string])[], settings: string | undefined): string => code([
   "// Generated from the manifest of the plugin. Do not edit.",
   "import * as $core from \"@extension-foundation/core\"",
   "import { Type as $Type } from \"typebox\"",
   ...imports.map(([entry, alias]) => `import * as ${alias} from ${JSON.stringify(entry)}`),
+  ...(settings === undefined ? [] : [`const $settings = ${settings}`]),
   ...exports.map(({ name, value }) => `export const ${name} = ${value}`),
 ])
 
@@ -80,7 +82,7 @@ export function generateContract(manifest: Manifest): ReadonlyMap<string, Uint8A
     digests.set(ref.package, ref.digest)
   }
   for (const operation of manifest.opens.operations) for (const reference of operation.contractReferences?.entries ?? []) {
-    if (!("local" in reference)) continue
+    if (!("local" in reference) || reference.kind !== "operation") continue
     const target = manifest.opens.operations.find((item) => item.id === reference.id)
     const need = manifest.needs.find((item) => item.id === reference.id)
     if (target === undefined || need === undefined) throw new ContractReferenceError(operation.id, reference.id, `missing local operation "${reference.id}"`)
@@ -96,7 +98,7 @@ export function generateContract(manifest: Manifest): ReadonlyMap<string, Uint8A
   if (!checked.ok || checked.ignored.length > 0) throw new ContractReferenceError(manifest.id, "", "the contract input is not a valid manifest")
   const files = {
     "package.json": packageFile(manifest, Object.fromEntries([...versions].filter(([name]) => name !== "@extension-foundation/core").toSorted(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))),
-    "index.js": moduleFile(declarations, imports),
+    "index.js": moduleFile(declarations, imports, settingsContractOf(manifest)?.value),
     "index.d.ts": typesFile(declarations, imports, manifest.opens.operations.some((operation) => operation.uses.some((use) => use.only !== undefined))),
     "contract.json": canonicalJson(
       { format: 1, plugin: manifest.id, version: manifest.version, fingerprint: fingerprintOf(manifest) }),

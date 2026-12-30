@@ -45,8 +45,7 @@ export async function packPlugin(request: ProjectExecution & { readonly folder: 
     if (signal?.aborted && error === signal.reason) {
       return answerOf([cancelled(published)], answer.warnings)
     }
-    if (error instanceof ContractReferenceError) return answerOf([problem(error.code, error.operation, error.message,
-      "rebuild from the owner source with the required public contract installed")], answer.warnings)
+    if (error instanceof ContractReferenceError) return answerOf([problem(error.code, error.operation, error.message, error.fix)], answer.warnings)
     if (!(error instanceof OutputConflict)) throw error
     return answerOf([problem("output-conflict", error.path, error.message,
       "choose a new version or output directory; resolve the existing artifact explicitly")], answer.warnings)

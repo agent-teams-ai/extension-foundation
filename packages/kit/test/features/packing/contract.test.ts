@@ -191,3 +191,38 @@ test("legacy settings needs fail with a safe projection diagnostic", () => {
   const operation = { ...value.opens.operations[0]!, uses: [{ id: "host/settings" }] }
   assert.throws(() => generateContract({ ...value, opens: { ...value.opens, operations: [operation] } }), /safe public settings projection/u)
 })
+
+test("only approved settings types reach the generated SDK and source input", async () => {
+  const value = manifest("settings")
+  const operation = { ...value.opens.operations[0]!, uses: [{ id: "host/settings" }],
+    contractReferences: { format: 1 as const, entries: [{ id: "host/settings" as const, kind: "settings" as const, local: true as const }] } }
+  const settings = [
+    { kind: "secret" as const, name: "key", title: "private-secret-title", sendTo: [{ setting: "url" }], for: "person" as const },
+    { kind: "value" as const, name: "url", title: "private-title", schema: { type: "string" }, default: "private-default-value", for: "person" as const },
+  ]
+  const publicSettings = { format: 1 as const, fields: [{ kind: "secret" as const, name: "key" },
+    { kind: "value" as const, name: "url", schema: { type: "string" } }] }
+  const input = { ...value, settings, publicSettings, opens: { ...value.opens, operations: [operation] } }
+  const files = generateContract(input)
+  const js = text(files, "index.js"), types = text(files, "index.d.ts")
+  assert.match(js, /defineSettingsContract\(\{"key":"secret","url":"value"\}\)/u)
+  assert.match(js, /uses: \[\$settings\]/u)
+  assert.match(types, /"key": \$core.Secret/u)
+  assert.match(types, /"url": \$core.SettingValue<string>/u)
+  const { contractInput } = await import("../../../src/features/packing/index.ts")
+  const published = [js, types, new TextDecoder().decode(contractInput(input))].join("\n")
+  assert.doesNotMatch(published, /private-secret-title|private-title|private-default-value|sendTo/u)
+  const changedDefault = { ...input, settings: [settings[0]!, { ...settings[1]!, default: "another-private-value" }] }
+  for (const [path, bytes] of files) assert.deepEqual(generateContract(changedDefault).get(path), bytes)
+  const changedType = { ...input, settings: [settings[0]!, { ...settings[1]!, schema: { type: "number" }, default: 1 }],
+    publicSettings: { ...publicSettings, fields: [publicSettings.fields[0]!, { kind: "value" as const, name: "url", schema: { type: "number" } }] } }
+  assert.notEqual(text(generateContract(changedType), "contract.json"), text(files, "contract.json"))
+  const unsafe = { ...input, publicSettings: { ...publicSettings, fields: [publicSettings.fields[0]!,
+    { kind: "value" as const, name: "url", schema: { type: "string", enum: ["private-enum-value"] } }] } }
+  assert.throws(() => generateContract(unsafe), /safe exact structural type/u)
+  assert.equal(readManifest(new TextEncoder().encode(manifestText(unsafe))).ok, false)
+  const hiddenUse = { id: "host/http.request", only: { to: [{ setting: "privateField" }] } }
+  const leaksName = { ...input, opens: { ...input.opens, operations: [{ ...operation, uses: [...operation.uses, hiddenUse] }] } }
+  assert.throws(() => generateContract(leaksName), (error: unknown) => error instanceof Error &&
+    error.message.includes("unapproved setting") && !error.message.includes("privateField"))
+})
