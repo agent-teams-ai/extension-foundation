@@ -1102,5 +1102,5 @@ The existing Host owns permissions, object policy, generation admission and
 cleanup; native Effect remains the executor, and no new resource owner or dynamic
 lifecycle mechanism is introduced. The raw string/JSON path remains available.
 The scoped candidate evidence includes `packages/host/test/root/typed-app-call.test.ts`, the revision and capture
-rejectors, and the Notes workspace Host call of an installed Hana archive in `fixtures/notes/e2e/typed-app-call.test.ts`.
+rejectors, and the Notes installed-archive call in `fixtures/notes/e2e/typed-app-call.integration.ts`.
 These checks do not by themselves qualify production adoption or a release.
