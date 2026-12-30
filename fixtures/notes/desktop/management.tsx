@@ -6,21 +6,23 @@ import { historyReader, type HistoryView } from "./history-reader.ts";
 export function ReviewedInstall({ client, active, visible }: { readonly client: PluginClient; readonly active: boolean; readonly visible: boolean }) {
   const [source, setSource] = useState("");
   const [preview, setPreview] = useState<InstallPreview>();
-  const [operation, setOperation] = useState<{ readonly plugin: string; readonly operation: string; readonly action: "install" | "update" }>();
+  const [operation, setOperation] = useState<{ readonly plugin: string; readonly operation: string; readonly action: "install" | "update"; readonly digest: string; readonly offers: readonly { readonly target: string; readonly contribution: string }[] }>();
+  const [choices, setChoices] = useState<readonly { readonly use: Awaited<ReturnType<PluginClient["do"]["inspectChoice"]>>; readonly restore: Awaited<ReturnType<PluginClient["do"]["inspectChoice"]>> }[]>();
   const [outcome, setOutcome] = useState<OperationStatus>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const epoch = useRef(0);
+  const choiceFlight = useRef(false);
   const unresolved = operation !== undefined && outcome?.status !== "selected" && outcome?.status !== "refused" && outcome?.status !== "removed";
   useEffect(() => () => { epoch.current += 1; }, []);
-  useEffect(() => { if (!active) { epoch.current += 1; setSource(""); setPreview(undefined); setOutcome(undefined); setBusy(false); setMessage(""); } }, [active]);
+  useEffect(() => { if (!active) { epoch.current += 1; choiceFlight.current = false; setSource(""); setPreview(undefined); setOperation(undefined); setChoices(undefined); setOutcome(undefined); setBusy(false); setMessage(""); } }, [active]);
   if (!active) return null;
   return <section hidden={!visible} aria-label="Install plugin"><h2>Install plugin</h2>
     <form onSubmit={event => {
       event.preventDefault(); if (!active || busy || unresolved) return;
-      const current = epoch.current; setBusy(true); setPreview(undefined);
+      const current = epoch.current; setBusy(true); setPreview(undefined); setChoices(undefined);
       void client.do.preview({ source }).then(value => { if (current === epoch.current) { setPreview(value); setMessage(""); setBusy(false); } }, () => { if (current === epoch.current) { setMessage("Preview was refused. Check the package source and current management permission."); setBusy(false); } });
-    }}><label>Package file source<input value={source} required onChange={event => { epoch.current += 1; setSource(event.currentTarget.value); setPreview(undefined); setBusy(false); }} /></label><button disabled={busy || unresolved}>Preview package</button></form>
+    }}><label>Package file source<input value={source} required disabled={busy} onChange={event => { epoch.current += 1; setSource(event.currentTarget.value); setPreview(undefined); setChoices(undefined); setBusy(false); }} /></label><button disabled={busy || unresolved}>Preview package</button></form>
     {preview === undefined ? null : <article aria-label="Installation preview"><h3>{preview.manifest.id} {preview.manifest.version}</h3><p>Digest: {preview.digest}</p><p>Review expires: {new Date(preview.expiresAt).toISOString()}</p>
       <h4>Requested permissions</h4><ul>{preview.permissions.map((item, index) => <li key={index}>{item.kind}{"target" in item ? ": " + item.target : ""}</li>)}</ul>
       <p>These are requests, not grants or trust. Optional missing capabilities remain unavailable.</p>
@@ -53,13 +55,43 @@ export function ReviewedInstall({ client, active, visible }: { readonly client: 
         if (!active || busy) return;
         const current = epoch.current;
         // Retain the original operation before submission, including a lost first reply.
-        setOperation({ plugin: preview.manifest.id, operation: preview.operation, action: choice === "update" ? "update" : "install" }); setOutcome(undefined); setBusy(true);
+        setOperation({ plugin: preview.manifest.id, operation: preview.operation, action: choice === "update" ? "update" : "install", digest: preview.digest, offers: preview.manifest.contributes.filter(item => item.action === "replace").map(item => ({ target: item.target, contribution: item.id })) }); setOutcome(undefined); setBusy(true);
         const submitted = choice === "update" ? client.do.update({ preview: preview.preview }) : client.do.install({ preview: preview.preview, choice });
         void submitted.then(value => { if (current === epoch.current) { setOutcome(value); setMessage(""); setPreview(undefined); setBusy(false); } }, () => { if (current === epoch.current) { setPreview(undefined); setBusy(false); setMessage("Change outcome is uncertain. Check the original operation before starting another change."); } });
       }}>{choice === "update" ? "Update plugin" : choice === "reuse" ? "Reuse kept data" : "Install " + choice}</button>)}
     </article>}
     {operation === undefined ? null : <button disabled={busy} onClick={() => { const current = epoch.current; setBusy(true); void client.do.operation({ plugin: operation.plugin, operation: operation.operation }).then(value => { if (current === epoch.current) { setOutcome(value); setMessage(""); setBusy(false); } }, () => { if (current === epoch.current) { setBusy(false); setMessage("Operation status was refused or is unavailable to this connection."); } }); }}>{operation.action === "update" ? "Check update status" : "Check installation status"}</button>}
     {outcome === undefined ? null : <p role="status">{operation?.action === "update" ? "Update" : "Installation"}: {outcome.status}{outcome.status === "selected" ? "; adoption: " + outcome.adoption + "; cleanup: " + outcome.cleanup : outcome.status === "pending" ? "; accepted, progress pending" : outcome.status === "refused" ? ": " + outcome.code : outcome.status === "unavailable" ? ": " + outcome.reason + "; original outcome remains uncertain" : ""}</p>}
+    {outcome?.status !== "selected" || operation === undefined || operation.offers.length === 0 ? null : <section aria-label="Replacement choices"><h3>Replacement choices</h3>
+      <button disabled={busy} onClick={() => {
+        if (choiceFlight.current) return;
+        const current = epoch.current; choiceFlight.current = true; setBusy(true); setChoices(undefined); setMessage("");
+        void Promise.all(operation.offers.map(async offer => {
+          const use = await client.do.inspectChoice({ target: offer.target, contribution: offer.contribution });
+          const restore = await client.do.inspectChoice({ target: offer.target });
+          const sameSources = restore.sources.every(source => use.sources.some(other => other.plugin === source.plugin && other.digest === source.digest));
+          if (use.target !== offer.target || use.contribution !== offer.contribution || restore.target !== offer.target ||
+            use.selected !== restore.selected || !sameSources || !use.sources.some(source => source.plugin === operation.plugin && source.digest === operation.digest)) {
+            throw new Error("replacement review changed");
+          }
+          return { use, restore };
+        })).then(value => { if (current === epoch.current) { setChoices(value); choiceFlight.current = false; setBusy(false); } }, () => {
+          if (current === epoch.current) { setMessage("Replacement review is unavailable. Check the current plugin and try again."); choiceFlight.current = false; setBusy(false); }
+        });
+      }}>Review replacement choices</button>
+      {choices?.map(({ use, restore }) => <article key={use.target + ":" + use.contribution} aria-label="Reviewed replacement">
+        <p>Target: {use.target}. Available: {use.contribution}. Current choice: {use.selected ?? "default"}.</p>
+        <ul>{use.sources.map(source => <li key={source.plugin}>{source.plugin}: {source.digest}</li>)}</ul>
+        {[{ label: "Use " + use.contribution, review: use }, { label: "Restore default", review: restore }].map(({ label, review }) =>
+          <button key={label} disabled={busy} onClick={() => {
+            if (choiceFlight.current) return;
+            const current = epoch.current; choiceFlight.current = true; setBusy(true); setMessage("");
+            void client.do.chooseReviewed({ preview: review.preview }).then(result => { if (current === epoch.current) {
+              setChoices(undefined); setMessage(result.conflicts.some(conflict => conflict.target === review.target) ? "Choice saved; a conflict remains." : "Choice saved."); choiceFlight.current = false; setBusy(false);
+            } }, () => { if (current === epoch.current) { setChoices(undefined); setMessage("Choice was not confirmed. Review the current selection before trying again."); choiceFlight.current = false; setBusy(false); } });
+          }}>{label}</button>)}
+      </article>)}
+    </section>}
     {message === "" ? null : <p role="alert">{message}</p>}
   </section>;
 }

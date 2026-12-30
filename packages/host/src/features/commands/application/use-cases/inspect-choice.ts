@@ -18,5 +18,6 @@ export const inspectChoice = (wired: ChoiceWiring, state: AreaState, target: str
       facts: { ...facts, slots: facts.slots.map(slot => ({ ...slot })) }, choiceSnapshot: facts }, now, now + 300_000)
     if ("ok" in reference) return yield* refuse(wired, reference.code)
     return { target: facts.target, ...(facts.contribution === undefined ? {} : { contribution: facts.contribution }),
-      ...(facts.selected === undefined ? {} : { selected: facts.selected }), preview: reference.preview, expiresAt: reference.expiresAt }
+      ...(facts.selected === undefined ? {} : { selected: facts.selected }), preview: reference.preview, expiresAt: reference.expiresAt,
+      sources: facts.slots.map(slot => ({ plugin: slot.plugin, digest: slot.digest })) }
   })
