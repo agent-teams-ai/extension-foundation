@@ -340,13 +340,14 @@ function localReferenceValid(manifest: Manifest, operation: ManifestOperation, r
 
 function ownerPackageValid(name: string): boolean {
   const parts = name.split("/")
-  const scoped = parts.length === 2 && parts[0]?.startsWith("@") === true && packagePart(parts[0].slice(1)) && packagePart(parts[1] ?? "")
-  return scoped || (parts.length === 1 && packagePart(parts[0] ?? ""))
+  const first = parts.at(0) ?? ""
+  const scoped = parts.length === 2 && first.startsWith("@") && packagePart(first.slice(1)) && packagePart(parts.at(1) ?? "")
+  return scoped || (parts.length === 1 && packagePart(parts.at(0) ?? ""))
 }
 
 function closureEdgeValid(edge: ManifestContractDependency, owner: string, byPath: ReadonlyMap<string, ManifestContractDependency>): boolean {
   const parent = byPath.get(JSON.stringify(edge.path.slice(0, -1)))
-  const rooted = edge.path[0] === owner && edge.path.every(ownerPackageValid) && new Set(edge.path).size === edge.path.length
+  const rooted = edge.path.at(0) === owner && edge.path.every(ownerPackageValid) && new Set(edge.path).size === edge.path.length
   const linked = edge.path.length === 2 || (parent !== undefined && parent.absent !== true)
   const described = edge.absent === true ? edge.version === undefined && edge.digest === undefined
     : edge.version !== undefined && isVersion(edge.version) && edge.digest !== undefined

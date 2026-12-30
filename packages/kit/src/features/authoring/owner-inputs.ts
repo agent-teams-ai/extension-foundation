@@ -1,3 +1,4 @@
+import { platform as nodePlatform } from "node:process"
 import { realpath, stat } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { isVersion } from "@extension-foundation/core"
@@ -17,7 +18,7 @@ export interface OwnerInput {
 
 const packageName = (entry: string): string => {
   const parts = entry.split("/")
-  return entry.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0] ?? ""
+  return entry.startsWith("@") ? parts.slice(0, 2).join("/") : parts.at(0) ?? ""
 }
 const hasCore = (data: { readonly dependencies?: unknown; readonly peerDependencies?: unknown }): boolean =>
   [data.dependencies, data.peerDependencies].some((value) => typeof value === "object" && value !== null && "@extension-foundation/core" in value)
@@ -30,9 +31,9 @@ export async function ownerInputs(folder: string): Promise<readonly OwnerInput[]
   const project = await readJson(join(folder, "package.json"))
   const declared = new Set([project?.dependencies, project?.devDependencies].flatMap((value) =>
     typeof value === "object" && value !== null ? Object.keys(value) : []))
-  const graph = { ...await graphOf(folder, entries) }
+  const graph = new Map(Object.entries(await graphOf(folder, entries)))
   const root = await realpath(folder)
-  const outside = (path: string): boolean => path === ".." || path.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || isAbsolute(path)
+  const outside = (path: string): boolean => path === ".." || path.startsWith(`..${nodePlatform === "win32" ? "\\" : "/"}`) || isAbsolute(path)
   const pending = [...entries]
   const visited = new Set<string>()
   const packages = new Set<string>()
@@ -40,7 +41,7 @@ export async function ownerInputs(folder: string): Promise<readonly OwnerInput[]
     const file = pending.pop()
     if (file === undefined || visited.has(file)) continue
     visited.add(file)
-    for (const edge of graph[file]?.imports ?? []) {
+    for (const edge of graph.get(file)?.imports ?? []) {
       if (edge.kind !== "import-statement") continue
       if (edge.external === true && (isAbsolute(edge.path) || /^\.{1,2}(?:\/|$)/u.test(edge.path))) {
         const target = resolve(folder, dirname(file), edge.path)
@@ -49,10 +50,10 @@ export async function ownerInputs(folder: string): Promise<readonly OwnerInput[]
         if (outside(relative(root, await realpath(resolve(folder, local.entry))))) {
           throw new Error(`local import ${edge.path} leaves the plugin folder`)
         }
-        Object.assign(graph, local.inputs)
+        for (const [key, value] of Object.entries(local.inputs)) graph.set(key, value)
         pending.push(local.entry)
       } else if (edge.external === true) packages.add(edge.path)
-      else if (graph[edge.path] !== undefined) pending.push(edge.path)
+      else if (graph.has(edge.path)) pending.push(edge.path)
     }
   }
   const imports = [...packages].toSorted()

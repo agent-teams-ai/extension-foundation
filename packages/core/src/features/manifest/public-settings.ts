@@ -5,7 +5,7 @@ export function isPublicSettingSchema(value: unknown): value is JsonSchema {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {return false}
   const object = value as Record<string, unknown>
   const keys = Object.keys(object)
-  if (["string", "number", "integer", "boolean", "null"].includes(String(object.type))) {return keys.length === 1 && keys[0] === "type"}
+  if (["string", "number", "integer", "boolean", "null"].includes(String(object.type))) {return keys.length === 1 && keys.at(0) === "type"}
   if (object.type === "array") {return keys.every((key) => key === "type" || key === "items") && isPublicSettingSchema(object.items)}
   if (object.type !== "object" || keys.some((key) => !["type", "properties", "required", "additionalProperties"].includes(key))) {return false}
   if (object.additionalProperties !== undefined && object.additionalProperties !== false) {return false}

@@ -1,3 +1,4 @@
+import { platform as nodePlatform } from "node:process"
 import { readFile, realpath } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -8,11 +9,11 @@ import { installedPackage, packageContent, readJson } from "../packing/index.ts"
 
 const packageName = (entry: string): string => {
   const parts = entry.split("/")
-  return entry.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0] ?? ""
+  return entry.startsWith("@") ? parts.slice(0, 2).join("/") : parts.at(0) ?? ""
 }
 const inside = (folder: string, path: string): boolean => {
   const at = relative(folder, path)
-  return at !== ".." && !at.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) && !isAbsolute(at)
+  return at !== ".." && !at.startsWith(`..${nodePlatform === "win32" ? "\\" : "/"}`) && !isAbsolute(at)
 }
 const packageRoot = async (file: string): Promise<{ folder: string; data: NonNullable<Awaited<ReturnType<typeof readJson>>> }> => {
   for (let at = dirname(file); ; at = dirname(at)) {
@@ -29,6 +30,7 @@ export async function ownerRuntimeGraph(folder: string, entry: string): Promise<
   const built = await build({ stdin: { contents: `import * as owner from ${JSON.stringify(entry)}; console.log(owner)`,
     resolveDir: folder, loader: "js" }, absWorkingDir: folder, bundle: true, write: false, metafile: true,
     platform: "node", format: "esm", preserveSymlinks: true, logLevel: "silent" })
+  const inputs = new Map(Object.entries(built.metafile.inputs))
   const files = Object.keys(built.metafile.inputs).filter((file) => file !== "<stdin>")
   const owners = new Map<string, Awaited<ReturnType<typeof packageRoot>>>()
   // Only Kit's own installed TypeBox bytes receive the pinned-base exception.
@@ -88,7 +90,7 @@ export async function ownerRuntimeGraph(folder: string, entry: string): Promise<
   }
   for (const file of files) {
     const owner = owners.get(file)!
-    for (const edge of built.metafile.inputs[file]!.imports) {
+    for (const edge of inputs.get(file)!.imports) {
       if (edge.kind !== "import-statement" || edge.external === true) throw new Error(`unsupported owner import: ${file}`)
       const target = owners.get(edge.path)
       if (target === undefined) throw new Error(`owner import outside graph: ${file}`)
@@ -109,7 +111,7 @@ export async function ownerRuntimeGraph(folder: string, entry: string): Promise<
       }
     }
   }
-  return Object.fromEntries(files.toSorted().map((file) => [file, built.metafile.inputs[file]!]))
+  return Object.fromEntries(files.toSorted().map((file) => [file, inputs.get(file)!]))
 }
 
 export async function inspectOwnerRuntime(folder: string, entry: string): Promise<readonly string[]> {
@@ -119,7 +121,7 @@ export async function inspectOwnerRuntime(folder: string, entry: string): Promis
 /** Compare the admitted edges to the actual describe bundle before running it. */
 export function matchesOwnerRuntime(expected: Metafile["inputs"], actual: Metafile["inputs"], guard: string): boolean {
   return Object.entries(expected).every(([file, input]) => {
-    const found = actual[file]
+    const found = new Map(Object.entries(actual)).get(file)
     if (found === undefined) return false
     return JSON.stringify(found.imports.filter((edge) => !(edge.external === true && edge.path === guard))) === JSON.stringify(input.imports)
   })

@@ -1,6 +1,8 @@
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
-import { isAbsolute, join } from "node:path"
-import { installedPackage } from "../packing/index.ts"
+import { parseSync } from "oxc-parser"
+import { platform as nodePlatform } from "node:process"
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises"
+import { dirname, isAbsolute, join, relative } from "node:path"
+import { installedPackage, readJson } from "../packing/index.ts"
 import { runNode } from "./process.ts"
 import { typescriptVersion } from "./typecheck.ts"
 
@@ -33,24 +35,20 @@ export async function inspectOwnerTypes(folder: string, entries: readonly string
 
 /** Verify declarations are in admitted package roots and their imports are declared by their owner. */
 export async function verifyOwnerTypeEdges(files: readonly string[], roots: readonly string[], toolingRoots: readonly string[]): Promise<void> {
-  const { readFile } = await import("node:fs/promises")
-  const { dirname, relative } = await import("node:path")
-  const { parseSync } = await import("oxc-parser")
-  const { readJson } = await import("../packing/index.ts")
   const contained = (root: string, path: string): boolean => {
     const part = relative(root, path)
-    return part !== ".." && !part.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) && !isAbsolute(part)
+    return part !== ".." && !part.startsWith(`..${nodePlatform === "win32" ? "\\" : "/"}`) && !isAbsolute(part)
   }
   const packageName = (entry: string): string => {
     const parts = entry.split("/")
-    return entry.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0] ?? ""
+    return entry.startsWith("@") ? parts.slice(0, 2).join("/") : parts.at(0) ?? ""
   }
   const packageRoots = await Promise.all(roots.map((root) => realpath(root)))
   const tools = await Promise.all(toolingRoots.map((root) => realpath(root)))
   for (const file of files) {
     const path = await realpath(file)
     if (tools.some((root) => contained(root, path))) continue
-    const owner = packageRoots.filter((root) => contained(root, path)).toSorted((a, b) => b.length - a.length)[0]
+    const owner = packageRoots.filter((root) => contained(root, path)).toSorted((a, b) => b.length - a.length).at(0)
     if (owner === undefined) throw new Error(`declaration outside admitted owners: ${path}`)
     const data = await readJson(join(owner, "package.json"))
     if (data === undefined) throw new Error(`owner package is unreadable: ${owner}`)

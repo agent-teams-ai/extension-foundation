@@ -1,3 +1,4 @@
+import { platform as nodePlatform, arch as nodeArch } from "node:process"
 import { realpath } from "node:fs/promises"
 import { dirname, isAbsolute, relative } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -12,7 +13,7 @@ import { typescriptVersion } from "./typecheck.ts"
 const rootsOf = async (folder: string, closure: readonly ManifestContractDependency[]): Promise<readonly string[]> => {
   const roots = new Map<string, string>()
   const key = (path: readonly string[]): string => JSON.stringify(path)
-  const first = closure[0]?.path[0]
+  const first = closure.at(0)?.path.at(0)
   if (first === undefined) return [await realpath(folder)]
   roots.set(key([first]), await realpath(folder))
   for (const edge of closure.toSorted((a, b) => a.path.length - b.path.length)) {
@@ -28,7 +29,7 @@ const rootsOf = async (folder: string, closure: readonly ManifestContractDepende
 }
 const inside = (folder: string, file: string): boolean => {
   const path = relative(folder, file)
-  return path !== ".." && !path.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) && !isAbsolute(path)
+  return path !== ".." && !path.startsWith(`..${nodePlatform === "win32" ? "\\" : "/"}`) && !isAbsolute(path)
 }
 
 /** Inspect static graph before trusted describe; callers must re-identify it after describe. */
@@ -42,7 +43,7 @@ export async function inspectOwnerGraph(folder: string, ownerFolder: string, nam
     if (!roots.some((root) => inside(root, actual))) throw new Error(`runtime file outside admitted owners: ${file}`)
   }
   const compiler = await installedPackage(folder, "typescript")
-  const nativeName = `@typescript/typescript-${process.platform}-${process.arch}`
+  const nativeName = `@typescript/typescript-${nodePlatform}-${nodeArch}`
   const native = compiler === undefined ? undefined : await installedPackage(await realpath(compiler.folder), nativeName)
   const reference = await installedPackage(dirname(fileURLToPath(import.meta.url)), "typescript")
   const referenceNative = reference === undefined ? undefined : await installedPackage(await realpath(reference.folder), nativeName)

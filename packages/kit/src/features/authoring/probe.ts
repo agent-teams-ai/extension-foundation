@@ -80,7 +80,8 @@ const publicPaths = (owner: OwnerExport): readonly { readonly value: unknown; re
   return entries.flatMap((entry) => {
     if (isDescribed(entry.value)) return [entry]
     if (typeof entry.value !== "object" || entry.value === null || Array.isArray(entry.value)) return []
-    return Object.entries(Object.getOwnPropertyDescriptors(entry.value)).flatMap(([name, property]) =>
+    const value = entry.value
+    return Object.entries(Object.getOwnPropertyDescriptors(value)).flatMap(([name, property]) =>
       "value" in property && isDescribed(property.value) ? [{ value: property.value, path: [...entry.path, name] }] : [])
   })
 }
@@ -133,7 +134,7 @@ const referencesOf = (input: ProbeInput, manifest: Manifest): { readonly manifes
           message: `dependency "${source.id}" has ${matches.length} public owner exports`, fix: "use one public export from the installed owner contract" })
         continue
       }
-      const match = matches[0]
+      const match = matches.at(0)
       if (match === undefined) continue
       const reference = { id: source.id, kind: source.kind, package: match.owner.package, version: match.owner.version,
         entry: match.owner.entry, path: match.path, digest: match.owner.digest, closure: match.owner.closure }

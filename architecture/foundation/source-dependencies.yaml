@@ -2711,6 +2711,7 @@ boundaries:
         - package.extension.core
       packages:
         - "@extension-foundation/core"
+        - semver
         - tar
       builtins:
         - node:crypto

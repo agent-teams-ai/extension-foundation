@@ -71,12 +71,12 @@ export async function verifyProjectOwner(folder: string, name: string, version: 
   if (project === undefined) throw new Error("project package is unreadable")
   const specs = [project.dependencies, project.devDependencies, project.peerDependencies].flatMap((field) => {
     if (typeof field !== "object" || field === null || Array.isArray(field) || !Object.hasOwn(field, name)) return []
-    const value: unknown = Reflect.get(field, name)
+    const [, value]: readonly [string?, unknown?] = Object.entries(field).find(([key]) => key === name) ?? []
     if (typeof value !== "string") throw new Error(`project owner ${name} has an invalid declaration`)
     return [value]
   })
   if (specs.length === 0 || new Set(specs).size !== 1) throw new Error(`project owner ${name} has a missing or conflicting declaration`)
-  const spec = specs[0]!
+  const spec = specs.at(0)!
   if (validRange(spec) !== null) {
     if ((isVersion(spec) && spec !== version) || !satisfies(version, spec)) throw new Error(`project owner ${name} does not satisfy its declared range`)
     return
@@ -108,8 +108,8 @@ export async function packageClosure(folder: string, name: string): Promise<read
   }
   const optional = (value: unknown, key: string): boolean => {
     if (typeof value !== "object" || value === null || !(key in value)) return false
-    const entry: unknown = Reflect.get(value, key)
-    return typeof entry === "object" && entry !== null && "optional" in entry && Reflect.get(entry, "optional") === true
+    const [, entry]: readonly [string?, unknown?] = Object.entries(value).find(([name]) => name === key) ?? []
+    return typeof entry === "object" && entry !== null && "optional" in entry && entry.optional === true
   }
   const walk = async (current: string, data: PackageData, path: readonly string[]): Promise<void> => {
     const dependencies = readEntries(data.dependencies), optionals = readEntries(data.optionalDependencies), peers = readEntries(data.peerDependencies)

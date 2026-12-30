@@ -104,7 +104,7 @@ const operationOf = (operation: ManifestOperation, imports: ReadonlyMap<string, 
     if (use.id === "host/settings" && matching.length === 0) throw new ContractReferenceError(id, use.id,
       `operation "${id}" needs a safe public settings projection that is not supported yet`)
     if (matching.length !== 1) throw new ContractReferenceError(id, use.id, `operation "${id}" needs one owner reference for "${use.id}"`)
-    const ref = matching[0]
+    const ref = matching.at(0)
     if (ref === undefined) throw new ContractReferenceError(id, use.id, `operation "${id}" cannot resolve "${use.id}"`)
     const base = "local" in ref ? ref.kind === "settings" ? "$settings" : local.get(ref.id) : referenceExpression(ref, imports)
     if (ref.kind === "settings" && (settingsType === undefined || use.on !== undefined || use.only !== undefined || use.optional !== undefined || use.why !== undefined)) {
@@ -180,9 +180,8 @@ export function settingsContractOf(manifest: Manifest): { readonly value: string
     "local" in entry && entry.kind === "settings") === true)
   if (!used) return undefined
   if (fields === undefined || fields.length === 0) throw new ContractReferenceError(manifest.id, "host/settings", "the operation needs an approved public settings projection")
-  const kinds: Record<string, string> = Object.create(null)
+  const kinds = Object.fromEntries(fields.map((field) => [field.name, field.kind]))
   const types = fields.map((field) => {
-    kinds[field.name] = field.kind
     if (field.kind === "secret") return `${JSON.stringify(field.name)}: $core.Secret`
     if (!isPublicSettingSchema(field.schema)) throw new ContractReferenceError(manifest.id, "host/settings", "the public settings type is not a safe exact structural type")
     return `${JSON.stringify(field.name)}: $core.SettingValue<${typeOf(field.schema)}>`

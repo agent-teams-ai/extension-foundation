@@ -15,5 +15,6 @@ export { opensSomething, packPlugin } from "./pack.ts"
 export { dataChanges, againstArchive } from "./data-changes.ts"
 
 export { inspectOwnerGraph } from "./owner-graph.ts"
-export { matchesOwnerRuntime } from "./owner-runtime-graph.ts"
+export { inspectOwnerRuntime, matchesOwnerRuntime, ownerRuntimeGraph } from "./owner-runtime-graph.ts"
+export { inspectOwnerTypes, verifyOwnerTypeEdges } from "./owner-type-graph.ts"
 export { ownerInputs } from "./owner-inputs.ts"

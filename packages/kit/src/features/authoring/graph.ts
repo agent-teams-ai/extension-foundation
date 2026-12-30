@@ -25,8 +25,9 @@ export async function graphOf(folder: string, entries: readonly string[]): Promi
 export async function relativeGraph(folder: string, entry: string): Promise<{ readonly entry: string; readonly inputs: Metafile["inputs"] }> {
   const graph = await buildGraph(folder, [entry])
   const entries = Object.values(graph.outputs).flatMap(({ entryPoint }) => entryPoint === undefined ? [] : [entryPoint])
-  if (entries.length !== 1 || entries[0] === undefined) throw new Error(`cannot resolve local import ${entry}`)
-  return { entry: entries[0], inputs: graph.inputs }
+  const resolved = entries.at(0)
+  if (entries.length !== 1 || resolved === undefined) throw new Error(`cannot resolve local import ${entry}`)
+  return { entry: resolved, inputs: graph.inputs }
 }
 
 const isOutside = (path: string): boolean => path.startsWith("../")
