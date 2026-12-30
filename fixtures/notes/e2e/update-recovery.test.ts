@@ -24,10 +24,10 @@ test("a killed process recovers the committed reviewed update without another sw
   const next = installation.extra.find(item => item.id === plugin && item.manifest.version === "2.0.0");
   assert.ok(old !== undefined && next !== undefined);
   const first = conversation(data);
-  let note: unknown;
+  let note: { id: string };
   try {
     result(await sendReviewed(first, reviewedInstall("file:" + old.archive)));
-    note = result(await first.send(request("note.add", { project: "p1", title: "kept", text: "body" })));
+    note = result<{ id: string }>(await first.send(request("note.add", { project: "p1", title: "kept", text: "body" })));
   } finally { await first.end(); }
   const before = await selection(data);
   assert.equal(before.digest, old.digest);
@@ -49,7 +49,7 @@ test("a killed process recovers the committed reviewed update without another sw
     const status = result<{ operation: string; status: string }>(await reopened.send(request("operation", { plugin, operation: shown.operation })));
     assert.equal(status.operation, shown.operation);
     assert.equal(status.status, "selected");
-    assert.deepEqual(result(await reopened.send(request("note.list"))), [note]);
+    assert.deepEqual(result(await reopened.send(request("note.list"))), [{ ...note, project: "p1", title: "kept", text: "body" }]);
     const views = result<readonly { plugin: string; status: string }[]>(await reopened.send(request("state")));
     assert.equal(views.find(view => view.plugin === plugin)?.status, "running");
   } finally { await reopened.end(); }

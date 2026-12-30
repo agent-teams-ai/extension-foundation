@@ -4,6 +4,8 @@ interface Ports {
   readonly storage: PluginStorage;
   readonly files: PluginFiles;
 }
+const object = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
 
 /**
  * The ports of a process that kills itself before or after the n-th `put` or `save`, so that a test
@@ -19,12 +21,10 @@ export function killing(ports: Ports, spec: string | undefined): Ports {
       compare: async record => {
         const saved = await ports.storage.installationSlots.compare(record);
         const value = record.value;
-        if (saved.saved && value !== null && typeof value === "object" && !Array.isArray(value)
+        if (saved.saved && object(value)
           && value.digest === updateDigest && Array.isArray(value.receipts)
-          && value.receipts.some(receipt => receipt !== null && typeof receipt === "object"
-            && !Array.isArray(receipt) && receipt.status === "committed"
-            && receipt.binding !== null && typeof receipt.binding === "object"
-            && !Array.isArray(receipt.binding) && receipt.binding.action === "update")) {
+          && value.receipts.some((receipt: unknown) => object(receipt) && receipt.status === "committed"
+            && object(receipt.binding) && receipt.binding.action === "update")) {
           process.kill(process.pid, "SIGKILL");
         }
         return saved;
