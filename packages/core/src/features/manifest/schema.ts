@@ -49,6 +49,12 @@ const contractReference = Type.Object({
   entry: Type.String({ minLength: 1, maxLength: 256 }),
   path: Type.Array(Type.String({ minLength: 1, maxLength: 128 }), { minItems: 1, maxItems: 2 }),
   digest: Type.String({ pattern: "^sha256:[a-f0-9]{64}$" }),
+  closure: Type.Array(Type.Object({
+    path: Type.Array(Type.String({ minLength: 1, maxLength: 214 }), { minItems: 2, maxItems: 16 }),
+    version: optional(Type.String({ minLength: 1, maxLength: 128 })),
+    digest: optional(Type.String({ pattern: "^sha256:[a-f0-9]{64}$" })),
+    absent: optional(Type.Literal(true)),
+  }, closed), { maxItems: 256 }),
 }, closed)
 const operation = Type.Object({
   ...opened, input: jsonSchema, output: jsonSchema,

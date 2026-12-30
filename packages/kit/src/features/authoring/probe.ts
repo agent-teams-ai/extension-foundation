@@ -112,7 +112,7 @@ const referencesOf = (input: ProbeInput, manifest: Manifest): { readonly manifes
       const match = matches[0]
       if (match === undefined) continue
       const reference = { id: source.id, kind: source.kind, package: match.owner.package, version: match.owner.version,
-        entry: match.owner.entry, path: match.path, digest: match.owner.digest }
+        entry: match.owner.entry, path: match.path, digest: match.owner.digest, closure: match.owner.closure }
       const previous = byId.get(source.id)
       if (previous !== undefined && JSON.stringify(previous) !== JSON.stringify(reference)) {
         problems.push({ code: "owner-conflict", at: operation.id, message: `dependency "${source.id}" has conflicting owners`, fix: "use one owner contract" })

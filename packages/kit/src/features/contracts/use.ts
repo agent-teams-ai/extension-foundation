@@ -55,6 +55,12 @@ const fromArchive = async (file: string): Promise<Choice> => {
   const reading = await readArchive(resolve(file))
   if ("problems" in reading) return reading
   const { manifest } = reading
+  // A manifest is not an attestation that an owner export denotes the recorded
+  // descriptor. Do not publish an SDK until trusted owner verification exists.
+  if (manifest.opens.operations.some((operation) => (operation.contractReferences?.entries.length ?? 0) > 0)) {
+    return refused("contract-owner-unverified", file, "owner references have not been verified in a trusted project",
+      "verify the installed owner exports through a trusted describe before generating this contract")
+  }
   // The version names the file that is written.
   if (!isVersion(manifest.version)) {
     return refused("bad-archive", file, "its version is not an exact version", "pack the plugin again with extension-kit pack")

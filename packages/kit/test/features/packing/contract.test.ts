@@ -84,7 +84,7 @@ const referenced = (): Manifest => {
   const value = manifest("one")
   const use = { id: "app/files.read", on: { project: "projectId" }, only: { paths: ["safe"] }, optional: true as const, why: "limited" }
   const reference = { id: use.id, kind: "capability" as const, package: "@a3/app", version: "1.0.1",
-    entry: "@a3/app/public", path: ["api", "restricted"], digest: `sha256:${"a".repeat(64)}` }
+    entry: "@a3/app/public", path: ["api", "restricted"], digest: `sha256:${"a".repeat(64)}`, closure: [] }
   const operation = { ...value.opens.operations[0]!, uses: [use], contractReferences: { format: 1 as const, entries: [reference] } }
   return { ...value, needs: [{ id: use.id, contract: `sha256:${"b".repeat(64)}` }], opens: { ...value.opens, operations: [operation] } }
 }

@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises"
 import { join } from "node:path"
 import { isVersion } from "@extension-foundation/core"
 import { graphOf } from "./graph.ts"
+import { inspectOwnerGraph } from "./owner-graph.ts"
 import { isPackageName } from "./create.ts"
 import { installedPackage, packageContent, readJson } from "../packing/index.ts"
 
@@ -10,6 +11,7 @@ export interface OwnerInput {
   readonly version: string
   readonly entry: string
   readonly digest: string
+  readonly closure: readonly import("@extension-foundation/core").ManifestContractDependency[]
 }
 
 const packageName = (entry: string): string => {
@@ -41,7 +43,7 @@ export async function ownerInputs(folder: string): Promise<readonly OwnerInput[]
     const version = installed.data.version
     if (installed.data.name !== name) throw new Error(`owner package ${name} has a different package identity`)
     if (typeof version !== "string" || !isVersion(version)) throw new Error(`owner package ${name} has no exact version`)
-    found.push({ package: name, version, entry, digest: await packageContent(installed.folder) })
+    found.push({ package: name, version, entry, digest: await packageContent(installed.folder), closure: await inspectOwnerGraph(folder, installed.folder, name, entry) })
   }
   return found
 }

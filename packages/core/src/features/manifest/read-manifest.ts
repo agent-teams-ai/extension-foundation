@@ -322,6 +322,23 @@ function contractReferences(manifest: Manifest): Problem[] {
         reference.path.some((part) => part === "__proto__" || part === "prototype" || part === "constructor")) {
         problems.push(problem("bad-owner-reference", at, `invalid public reference for "${reference.id}"`, "rebuild from the owner source"))
       }
+      const paths = new Set<string>()
+      const byPath = new Map(reference.closure.map((edge) => [JSON.stringify(edge.path), edge] as const))
+      let previous = ""
+      for (const edge of reference.closure) {
+        const path = JSON.stringify(edge.path)
+        const valid = edge.path[0] === reference.package && edge.path.every((name) => {
+          const pieces = name.split("/")
+          return (pieces.length === 1 && packagePart(pieces[0] ?? "")) ||
+            (pieces.length === 2 && pieces[0]?.startsWith("@") === true && packagePart(pieces[0].slice(1)) && packagePart(pieces[1] ?? ""))
+        }) && new Set(edge.path).size === edge.path.length && (edge.path.length === 2 ||
+          (byPath.has(JSON.stringify(edge.path.slice(0, -1))) && byPath.get(JSON.stringify(edge.path.slice(0, -1)))?.absent !== true)) &&
+          (edge.absent === true ? edge.version === undefined && edge.digest === undefined
+            : edge.version !== undefined && isVersion(edge.version) && edge.digest !== undefined)
+        if (!valid || paths.has(path) || (previous !== "" && previous >= path)) problems.push(problem("bad-owner-reference", at, `invalid dependency closure for "${reference.id}"`, "rebuild from the owner source"))
+        paths.add(path)
+        previous = path
+      }
       if (seen.has(reference.id) || !operation.uses.some((use) => use.id === reference.id) ||
         !manifest.needs.some((need) => need.id === reference.id)) {
         problems.push(problem("bad-owner-reference", at, `conflicting or unused reference for "${reference.id}"`, "rebuild from the owner source"))

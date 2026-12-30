@@ -4,7 +4,7 @@ import { manifestText, pluginPackageName, readManifest } from "@extension-founda
 import type { Manifest, Problem } from "@extension-foundation/core"
 import { packContract } from "./archive.ts"
 import { artifactDirectory, hasCode, regularBytes, regularPath } from "./file-output.ts"
-import { installedPackage, packageContent } from "./owner-files.ts"
+import { installedPackage, packageClosure, packageContent } from "./owner-files.ts"
 
 export const maximumContractInput = 1024 * 1024
 
@@ -19,6 +19,9 @@ const issue = (code: string, at: string, message: string, name: string): Problem
   fix: `verify the archive for ${name}, then explicitly regenerate with extension-kit use <plugin-archive.tgz>; check never replaces it`,
 })
 
+const closureKey = (entries: readonly { readonly path: readonly string[]; readonly version?: string; readonly digest?: string; readonly absent?: true }[]): string =>
+  JSON.stringify(entries.map(({ path, version, digest, absent }) => [path, version ?? null, digest ?? null, absent === true]))
+
 const entries = (value: unknown): readonly (readonly [string, unknown])[] =>
   typeof value === "object" && value !== null && !Array.isArray(value) ? Object.entries(value) : []
 
@@ -29,13 +32,13 @@ const ownerProblems = async (folder: string, sdk: string, manifest: Manifest): P
   const installed = await installedPackage(folder, sdk)
   if (installed === undefined) return [issue("contract-owner-missing", sdk, `install ${sdk} and its declared owner packages`, sdk)]
   const from = await realpath(installed.folder)
-  const owners = new Map<string, { readonly version: string; readonly digest: string }>()
+  const owners = new Map<string, { readonly version: string; readonly digest: string; readonly closure: string }>()
   for (const ref of refs) {
     const previous = owners.get(ref.package)
-    if (previous !== undefined && (previous.version !== ref.version || previous.digest !== ref.digest)) {
+    if (previous !== undefined && (previous.version !== ref.version || previous.digest !== ref.digest || previous.closure !== closureKey(ref.closure))) {
       return [issue("contract-owner-conflict", sdk, `the recorded owner ${ref.package} has conflicting identities`, sdk)]
     }
-    owners.set(ref.package, { version: ref.version, digest: ref.digest })
+    owners.set(ref.package, { version: ref.version, digest: ref.digest, closure: closureKey(ref.closure) })
   }
   const problems: Problem[] = []
   for (const [name, expected] of owners) {
@@ -45,7 +48,8 @@ const ownerProblems = async (folder: string, sdk: string, manifest: Manifest): P
       continue
     }
     try {
-      if (owner.data.name !== name || owner.data.version !== expected.version || await packageContent(owner.folder) !== expected.digest) {
+      if (owner.data.name !== name || owner.data.version !== expected.version || await packageContent(owner.folder) !== expected.digest ||
+        closureKey(await packageClosure(owner.folder, name)) !== expected.closure) {
         problems.push(issue("contract-owner-drift", name, `the installed owner ${name} differs from its recorded identity`, sdk))
       }
     } catch {

@@ -75,7 +75,7 @@ export function matchesProject(
   for (const operation of manifest.opens.operations) {
     for (const reference of operation.contractReferences?.entries ?? []) {
       const matches = (project.owners ?? []).filter((owner) => owner.package === reference.package && owner.version === reference.version &&
-        owner.entry === reference.entry && owner.digest === reference.digest)
+        owner.entry === reference.entry && owner.digest === reference.digest && JSON.stringify(owner.closure) === JSON.stringify(reference.closure))
       if (matches.length !== 1) return false
     }
   }

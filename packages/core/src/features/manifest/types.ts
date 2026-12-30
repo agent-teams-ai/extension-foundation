@@ -63,6 +63,14 @@ export interface ManifestContractReference {
   readonly entry: string
   readonly path: readonly string[]
   readonly digest: string
+  readonly closure: readonly ManifestContractDependency[]
+}
+/** A resolved dependency edge, or an optional dependency proved absent, in an owner package tree. */
+export interface ManifestContractDependency {
+  readonly path: readonly string[]
+  readonly version?: string
+  readonly digest?: string
+  readonly absent?: true
 }
 export interface ManifestOperation extends Opened {
   readonly input: JsonSchema; readonly output: JsonSchema
