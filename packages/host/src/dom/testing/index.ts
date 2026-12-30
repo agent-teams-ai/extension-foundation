@@ -30,10 +30,10 @@ export async function checkBlocks(create: CreateComponent, press: (key: string) 
       component.show(example.props)
       basic(component, kind, report)
       await keyboard({ component, kind, before, press, calls: example.calls, report })
-      if (kind === "field") await lateField(component, press, report)
+      if (kind === "field") {await lateField(component, press, report)}
       flags(component, kind, report)
       reopen(component, kind, example.props, report)
-      if (!component.element.isConnected) report("reopen", "show after close did not draw the component")
+      if (!component.element.isConnected) {report("reopen", "show after close did not draw the component")}
       await keyboard({ component, kind, before, press, calls: example.calls, report: (_check, problem) => { report("reopen", problem) } })
     } catch { report("execution", "Drawing or exercising the component threw") }
     finally {

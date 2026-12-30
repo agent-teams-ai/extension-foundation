@@ -40,8 +40,8 @@ const isStyles = (value: unknown): value is DescribedView["styles"] => value ===
 
 /** Component definitions are declarations; no loader or component code is evaluated. */
 const componentsOf = (value: unknown): readonly string[] | undefined => {
-  if (value === undefined) return undefined
-  if (!Array.isArray(value)) throw new TypeError("view components expects an array of component definitions")
+  if (value === undefined) {return undefined}
+  if (!Array.isArray(value)) {throw new TypeError("view components expects an array of component definitions")}
   const names = value.map((component: unknown) => {
     if (typeof component !== "object" || component === null || !("kind" in component) || typeof component.kind !== "string") {
       throw new TypeError("view components expects component definitions with a kind")

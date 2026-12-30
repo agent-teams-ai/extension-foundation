@@ -8,18 +8,18 @@ interface RowData { readonly id: string; readonly cells: ReadonlyMap<string, Cel
 /** Accept current-realm plain own enumerable data without reading accessors.
  * Reflective operations on a Proxy may execute traps; this is not an isolation boundary. */
 function ownData(value: unknown, array: boolean): Map<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value) !== array) throw new Error("shape")
+  if (typeof value !== "object" || value === null || Array.isArray(value) !== array) {throw new Error("shape")}
   const prototype: unknown = Object.getPrototypeOf(value)
-  if (prototype !== Object.getPrototypeOf(array ? [] : {}) && (array || prototype !== null)) throw new Error("prototype")
-  if (Object.getOwnPropertySymbols(value).length !== 0) throw new Error("symbols")
+  if (prototype !== Object.getPrototypeOf(array ? [] : {}) && (array || prototype !== null)) {throw new Error("prototype")}
+  if (Object.getOwnPropertySymbols(value).length !== 0) {throw new Error("symbols")}
   const result = new Map<string, unknown>()
   for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
     if (array && key === "length") {
-      if (!("value" in descriptor)) throw new Error("length")
+      if (!("value" in descriptor)) {throw new Error("length")}
       const length: unknown = descriptor.value
       result.set(key, length); continue
     }
-    if (descriptor.enumerable !== true || !("value" in descriptor)) throw new Error("property")
+    if (descriptor.enumerable !== true || !("value" in descriptor)) {throw new Error("property")}
     const entry: unknown = descriptor.value
     result.set(key, entry)
   }
@@ -29,18 +29,18 @@ function ownData(value: unknown, array: boolean): Map<string, unknown> {
 function rowsOf(props: TableProps): readonly RowData[] {
   try {
     const property = Object.getOwnPropertyDescriptor(props, "rows")
-    if (property?.enumerable !== true || !("value" in property)) throw new Error("rows")
+    if (property?.enumerable !== true || !("value" in property)) {throw new Error("rows")}
     const descriptors = ownData(property.value, true)
     const length = descriptors.get("length")
-    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 || descriptors.size !== length + 1) throw new Error("length")
+    if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 || descriptors.size !== length + 1) {throw new Error("length")}
     const rows: RowData[] = []
     for (let index = 0; index < length; index += 1) {
       const row = ownData(descriptors.get(String(index)), false)
       const id = row.get("id")
-      if (row.size !== 2 || typeof id !== "string" || !row.has("cells")) throw new Error("row")
+      if (row.size !== 2 || typeof id !== "string" || !row.has("cells")) {throw new Error("row")}
       const cells = new Map<string, CellData>()
       for (const [key, value] of ownData(row.get("cells"), false)) {
-        if (typeof value !== "string" && !(typeof value === "number" && Number.isFinite(value))) throw new Error("cell")
+        if (typeof value !== "string" && !(typeof value === "number" && Number.isFinite(value))) {throw new Error("cell")}
         cells.set(key, value)
       }
       rows.push({ id, cells })
@@ -63,7 +63,7 @@ function header(state: State, id: string): Header {
   element.scope = "col"; button.type = "button"; element.append(text, button)
   const click = () => {
     const props = state.current
-    if (props?.onSort === undefined) return
+    if (props?.onSort === undefined) {return}
     const direction = props.sort?.column === id && props.sort.direction === "asc" ? "desc" : "asc"
     props.onSort({ column: id, direction })
   }
@@ -78,27 +78,27 @@ function cell(state: State, row: string): Cell {
   return { element, text, button, click }
 }
 function removeCell(value: Cell): void { value.button.removeEventListener("click", value.click); value.element.remove() }
-function removeRow(value: Row): void { for (const item of value.cells.values()) removeCell(item); value.element.remove() }
+function removeRow(value: Row): void { for (const item of value.cells.values()) {removeCell(item);} value.element.remove() }
 
 function paintHeaders(state: State, props: TableProps): void {
   const ids = props.columns.map(column => column.id)
-  for (const [id, item] of state.headers) if (!ids.includes(id)) {
+  for (const [id, item] of state.headers) {if (!ids.includes(id)) {
     item.button.removeEventListener("click", item.click); item.element.remove(); state.headers.delete(id)
-  }
+  }}
   props.columns.forEach((column, index) => {
     let item = state.headers.get(column.id)
     if (item === undefined) { item = header(state, column.id); state.headers.set(column.id, item) }
     item.text.textContent = column.label; item.button.textContent = column.label
     item.text.hidden = props.onSort !== undefined; item.button.hidden = props.onSort === undefined
-    if (props.sort?.column === column.id) item.element.setAttribute("aria-sort", props.sort.direction === "asc" ? "ascending" : "descending")
-    else item.element.removeAttribute("aria-sort")
-    if (column.align === undefined) item.element.removeAttribute("data-align"); else item.element.setAttribute("data-align", column.align)
-    if (state.head.children.item(index) !== item.element) state.head.insertBefore(item.element, state.head.children.item(index))
+    if (props.sort?.column === column.id) {item.element.setAttribute("aria-sort", props.sort.direction === "asc" ? "ascending" : "descending")}
+    else {item.element.removeAttribute("aria-sort")}
+    if (column.align === undefined) {item.element.removeAttribute("data-align");} else {item.element.setAttribute("data-align", column.align)}
+    if (state.head.children.item(index) !== item.element) {state.head.insertBefore(item.element, state.head.children.item(index))}
   })
 }
 function paintRow(state: State, props: TableProps, row: RowData, item: Row): void {
   const ids = props.columns.map(column => column.id)
-  for (const [id, value] of item.cells) if (!ids.includes(id)) { removeCell(value); item.cells.delete(id) }
+  for (const [id, value] of item.cells) {if (!ids.includes(id)) { removeCell(value); item.cells.delete(id) }}
   props.columns.forEach((column, index) => {
     let value = item.cells.get(column.id)
     if (value === undefined) { value = cell(state, row.id); item.cells.set(column.id, value) }
@@ -107,18 +107,18 @@ function paintRow(state: State, props: TableProps, row: RowData, item: Row): voi
     value.text.textContent = label; value.button.textContent = label || row.id
     const clickable = index === 0 && props.onRowPress !== undefined
     value.text.hidden = clickable; value.button.hidden = !clickable
-    if (column.align === undefined) value.element.removeAttribute("data-align"); else value.element.setAttribute("data-align", column.align)
-    if (item.element.children.item(index) !== value.element) item.element.insertBefore(value.element, item.element.children.item(index))
+    if (column.align === undefined) {value.element.removeAttribute("data-align");} else {value.element.setAttribute("data-align", column.align)}
+    if (item.element.children.item(index) !== value.element) {item.element.insertBefore(value.element, item.element.children.item(index))}
   })
 }
 function paintRows(state: State, props: TableProps, rows: readonly RowData[]): void {
   const ids = rows.map(row => row.id)
-  for (const [id, row] of state.rows) if (!ids.includes(id)) { removeRow(row); state.rows.delete(id) }
+  for (const [id, row] of state.rows) {if (!ids.includes(id)) { removeRow(row); state.rows.delete(id) }}
   rows.forEach((row, index) => {
     let item = state.rows.get(row.id)
     if (item === undefined) { item = { element: document.createElement("tr"), cells: new Map() }; state.rows.set(row.id, item) }
     paintRow(state, props, row, item)
-    if (state.body.children.item(index) !== item.element) state.body.insertBefore(item.element, state.body.children.item(index))
+    if (state.body.children.item(index) !== item.element) {state.body.insertBefore(item.element, state.body.children.item(index))}
   })
 }
 
@@ -135,7 +135,7 @@ export function table(theme: ThemeSource): DrawnComponent {
   let listening = false
   const click = () => { state.current?.onMore?.() }
   const draw = withTheme<TableProps>(theme, element, (props, _dark, cause) => {
-    if (cause === "theme") return
+    if (cause === "theme") {return}
     const rows = rowsOf(props)
     state.current = props; caption.textContent = props.label
     empty.textContent = props.empty ?? ""; empty.hidden = rows.length !== 0 || props.empty === undefined
@@ -145,10 +145,10 @@ export function table(theme: ThemeSource): DrawnComponent {
   return { element, content: draw.content,
     show: props => { draw.show(props); if (!listening) { more.addEventListener("click", click); listening = true } },
     close: () => {
-      if (listening) more.removeEventListener("click", click)
+      if (listening) {more.removeEventListener("click", click)}
       listening = false; state.current = undefined
       for (const item of state.headers.values()) { item.button.removeEventListener("click", item.click); item.element.remove() }
-      for (const row of state.rows.values()) removeRow(row)
+      for (const row of state.rows.values()) {removeRow(row)}
       state.headers.clear(); state.rows.clear(); draw.close()
     },
   }

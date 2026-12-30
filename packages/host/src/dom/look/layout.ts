@@ -5,27 +5,27 @@ const spaces: ReadonlyMap<string, string> = new Map(Object.entries({ none: "0", 
   medium: "var(--plugin-space-medium, 0.75rem)", large: "var(--plugin-space-large, 1.5rem)" } satisfies Record<Exclude<StackProps["gap"], number | undefined>, string>))
 
 export function set(element: HTMLElement, name: string, value: string | undefined): void {
-  if (value === undefined) element.style.removeProperty(name); else element.style.setProperty(name, value)
+  if (value === undefined) {element.style.removeProperty(name);} else {element.style.setProperty(name, value)}
 }
 export function space(value: StackProps["gap"]): string | undefined {
   return value === undefined ? undefined : typeof value === "number" ? `${value}px` : spaces.get(value)
 }
 export function color(value: Color | undefined, dark: boolean): string | undefined {
-  if (value === undefined) return undefined
-  if (typeof value !== "string") return dark ? value.dark : value.light
+  if (value === undefined) {return undefined}
+  if (typeof value !== "string") {return dark ? value.dark : value.light}
   return roles.has(value) ? `var(--plugin-${value}, var(--plugin-look-default-${value}))` : value
 }
 export function attribute(element: HTMLElement, name: string, value: string | boolean | undefined): void {
-  if (value === undefined || value === false) element.removeAttribute(name)
-  else element.setAttribute(name, value === true ? "true" : value)
+  if (value === undefined || value === false) {element.removeAttribute(name)}
+  else {element.setAttribute(name, value === true ? "true" : value)}
 }
 
 /** The page owns theme; this component owns only its show-scoped subscription. */
-export function withTheme<P extends object>(theme: ThemeSource, element: HTMLElement, paint: (props: P, dark: boolean, cause: "show" | "theme") => void, content: HTMLElement = element): DrawnComponent {
+export function withTheme<P extends object>(theme: ThemeSource, element: HTMLElement, paint: (props: P, dark: boolean, cause: "show" | "theme") => void, content: HTMLElement = element): DrawnComponent & { readonly show: (props: P) => void } {
   let current: P | undefined
   let stop: (() => void) | undefined
   const refresh = (cause: "show" | "theme") => {
-    if (current === undefined) return
+    if (current === undefined) {return}
     const { dark } = theme.read()
     attribute(element, "data-plugin-look-dark", dark)
     paint(current, dark, cause)
@@ -35,7 +35,7 @@ export function withTheme<P extends object>(theme: ThemeSource, element: HTMLEle
     show: (props: object) => {
       current = props as P
       refresh("show")
-      if (stop === undefined) stop = theme.watch(() => { refresh("theme") })
+      if (stop === undefined) {stop = theme.watch(() => { refresh("theme") })}
     },
     close: () => {
       current = undefined

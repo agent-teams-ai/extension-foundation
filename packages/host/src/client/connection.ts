@@ -12,6 +12,7 @@ const ignoreRejection = (): void => {}
 
 type Reply = Extract<ServerMessage, { readonly id: number }>
 export interface AssetFlight { readonly promise: Promise<Uint8Array>; readonly cancel: () => void }
+const unavailableAsset = (): AssetFlight => ({ promise: Promise.reject(new CallError("unavailable", "never")), cancel: () => {} })
 export interface Flight { readonly promise: Promise<Json>; readonly cancel: () => void }
 export interface ConnectionEvents {
   readonly ready: () => void
@@ -128,7 +129,7 @@ export class ClientConnection {
   readonly ask = (command: string, args: object, call: boolean): Flight => {
     const unavailable = () => call ? new CallError("unavailable", "later") : new HostError("unavailable", undefined, "unavailable", "later")
     if (!this.opened || this.ended) { return { promise: Promise.reject(unavailable()), cancel: () => {} } }
-    if (this.next >= Number.MAX_SAFE_INTEGER) return { promise: Promise.reject(unavailable()), cancel: () => {} }
+    if (this.next >= Number.MAX_SAFE_INTEGER) {return { promise: Promise.reject(unavailable()), cancel: () => {} }}
     const id = ++this.next
     const incarnation = this.incarnation
     let rejectFlight: (error: unknown) => void = ignoreRejection
@@ -164,20 +165,19 @@ export class ClientConnection {
 
   readonly asset = (request: Omit<AssetRequest, "kind" | "id">, budget: AssetBudget,
     crypto: ClientDigest, current: () => boolean): AssetFlight => {
-    const unavailable = (): AssetFlight => ({ promise: Promise.reject(new CallError("unavailable", "never")), cancel: () => {} })
-    if (!this.opened || this.ended || this.next >= Number.MAX_SAFE_INTEGER || !current()) return unavailable()
+    if (!this.opened || this.ended || this.next >= Number.MAX_SAFE_INTEGER || !current()) {return unavailableAsset()}
     const id = this.next + 1, incarnation = this.incarnation
     let transfer: AssetTransfer
     try {
       transfer = new AssetTransfer(budget, crypto, {
         id, current, live: () => this.current(incarnation) && this.pending.has(id),
-        send: this.send, remove: () => { if (this.current(incarnation)) this.pending.delete(id) },
+        send: this.send, remove: () => { if (this.current(incarnation)) {this.pending.delete(id)} },
       })
     } catch (error) { return { promise: Promise.reject(error), cancel: () => {} } }
     this.next = id
     this.pending.set(id, { receive: transfer.receive, lost: transfer.lost })
     transfer.start(request)
-    return { promise: transfer.promise, cancel: () => transfer.cancel() }
+    return { promise: transfer.promise, cancel: () => { transfer.cancel() } }
   }
 
   private readonly sendAsk = (message: object): void => {

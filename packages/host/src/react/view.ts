@@ -55,7 +55,7 @@ function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly a
 function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme" | "createField"> }): ReactNode {
   const host = useHost()
   const element = useRef<HTMLSpanElement>(null)
-  const mounted = useRef<InstalledMount | undefined>(undefined)
+  const mounted = useRef<InstalledMount | null>(null)
   const [failure, setFailure] = useState<FailureReason>()
   const [drawn] = useState(createDrawnComponents)
   const latest = useRef({ components: host.components, special: host.special, create: props.page.create, nativeField: host.nativeField })
@@ -65,11 +65,11 @@ function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme" |
   const create = useCallback<NonNullable<PageSetup["create"]>>((kind, failed) => {
     const value = latest.current
     // Fields use the dedicated W2-backed creation path only.
-    if (kind === "field") return undefined
+    if (kind === "field") {return}
     if (failed !== undefined) {
       const [, standard] = Object.entries(value.components).find(([name]) => name === kind) ?? []
       const component = standard ?? value.special?.(kind)
-      if (component !== undefined) return drawn.make(component as ElementType, failed)
+      if (component !== undefined) {return drawn.make(component as ElementType, failed)}
     }
     return value.create?.(kind, failed)
   }, [drawn])
@@ -80,16 +80,16 @@ function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme" |
   const page = useMemo(() => ({ ...props.page, theme: host.theme, create, createField }), [props.page, host.theme, create, createField])
   const identity = sourceKey(props.item)
   useEffect(() => {
-    if (element.current === null) return
+    if (element.current === null) {return}
     let active = true
     const owned = mountView({ client: host.client, item: props.item, input: props.input, element: element.current, page,
-      failed: reason => { if (active) setFailure(reason) } })
+      failed: reason => { if (active) {setFailure(reason)} } })
     mounted.current = owned
-    return () => { active = false; if (mounted.current === owned) mounted.current = undefined; owned.close() }
+    return () => { active = false; if (mounted.current === owned) {mounted.current = null;} owned.close() }
   }, [host.client, identity, page])
   useEffect(() => { mounted.current?.update(props.input) }, [props.input])
-  useEffect(() => () => drawn.clear(), [drawn])
-  if (failure !== undefined) throw new ViewFailure(failure)
+  useEffect(() => () => { drawn.clear() }, [drawn])
+  if (failure !== undefined) {throw new ViewFailure(failure)}
   return createElement(Fragment, null, createElement("span", { ref: element, style: { display: "contents" } }),
     createElement(DrawnPortals, { store: drawn }))
 }

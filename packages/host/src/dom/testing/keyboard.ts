@@ -3,7 +3,7 @@ import { target, type Report } from "./inspect.ts"
 
 function active(document: Document): Element | null {
   let element = document.activeElement
-  while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement
+  while (element?.shadowRoot?.activeElement) {element = element.shadowRoot.activeElement}
   return element
 }
 
@@ -12,7 +12,7 @@ export async function keyboard(options: {
   readonly press: (key: string) => Promise<void>; readonly calls: () => number; readonly report: Report
 }): Promise<void> {
   const { component, kind, before, press, calls, report } = options
-  if (!["action", "field", "tabs", "table"].includes(kind)) return
+  if (!["action", "field", "tabs", "table"].includes(kind)) {return}
   const control = target(component.element, kind)
   if (control === null) { report("keyboard", "No keyboard control was found"); return }
   before.focus()
@@ -20,7 +20,7 @@ export async function keyboard(options: {
   if (active(before.ownerDocument) !== control) { report("keyboard", "The control is not reachable with Tab"); return }
   const previous = calls()
   await press(kind === "tabs" ? "ArrowRight" : kind === "field" ? "a" : "Enter")
-  if (calls() === previous) report("keyboard", "The keyboard action did not invoke its callback")
+  if (calls() === previous) {report("keyboard", "The keyboard action did not invoke its callback")}
 }
 
 /** The SDK remains the only edit-order authority during the delayed-field probe. */
@@ -41,9 +41,9 @@ export async function lateField(component: DrawnComponent, press: (key: string) 
     if (receipts.length < 2) { report("late-answer", "The field did not publish two edits"); return }
     const value = input.value
     show("old correction", { kind: "ack", receipt: receipts.at(0)! })
-    if (input.value !== value) report("late-answer", "An earlier answer erased a newer edit")
+    if (input.value !== value) {report("late-answer", "An earlier answer erased a newer edit")}
     const reset = authority.reset()
     show("reset", { kind: "reset", reset })
-    if (input.value !== "reset") report("reset", "A fresh explicit reset was not applied")
+    if (input.value !== "reset") {report("reset", "A fresh explicit reset was not applied")}
   } finally { authority.close() }
 }

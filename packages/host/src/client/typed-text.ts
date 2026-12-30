@@ -19,13 +19,13 @@ export function typedText(options: {
   }
   const publish = (force = false) => {
     const value = element.value
-    if (!force && value === published) return
+    if (!force && value === published) {return}
     published = value
     change(value)
   }
   const input = (event: Event) => {
     if (composing) { compositionChanged = true; return }
-    if ("isComposing" in event && event.isComposing === true) return
+    if ("isComposing" in event && event.isComposing === true) {return}
     publish()
   }
   const start = () => {
@@ -34,9 +34,9 @@ export function typedText(options: {
   }
   const end = () => {
     composing = false
-    if (pendingReset !== undefined) apply(pendingReset)
-    else if (compositionChanged || element.value !== compositionStart) publish(true)
-    else if (pendingAck !== undefined) apply(pendingAck)
+    if (pendingReset !== undefined) {apply(pendingReset)}
+    else if (compositionChanged || element.value !== compositionStart) {publish(true)}
+    else if (pendingAck !== undefined) {apply(pendingAck)}
     pendingReset = undefined; pendingAck = undefined
   }
   element.addEventListener("input", input)
@@ -44,14 +44,14 @@ export function typedText(options: {
   element.addEventListener("compositionend", end)
   return {
     render: (value, transition) => {
-      if (closed) throw new Error("typed text is closed")
+      if (closed) {throw new Error("typed text is closed")}
       if (composing) {
-        if (transition === "reset") pendingReset = value
-        else if (transition === "ack") pendingAck = value
-      } else apply(value)
+        if (transition === "reset") {pendingReset = value}
+        else if (transition === "ack") {pendingAck = value}
+      } else {apply(value)}
     },
     close: () => {
-      if (closed) return
+      if (closed) {return}
       closed = true
       pendingReset = undefined; pendingAck = undefined; compositionStart = ""; published = ""
       element.removeEventListener("input", input)
@@ -62,7 +62,7 @@ export function typedText(options: {
 }
 
 function applyText(element: HTMLInputElement | HTMLTextAreaElement, value: string): void {
-  if (element.value === value) return
+  if (element.value === value) {return}
   const start = element.selectionStart, end = element.selectionEnd, direction = element.selectionDirection
   element.value = value
   if (start !== null && end !== null) {

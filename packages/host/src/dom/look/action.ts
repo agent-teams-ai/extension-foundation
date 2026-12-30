@@ -39,12 +39,12 @@ export function action(theme: ThemeSource): DrawnComponent {
     element, content: draw.content,
     show: (value: object) => {
       const props = value as ActionProps
-      if (props.onPress === undefined) throw new CallError("unavailable", "never")
+      if (props.onPress === undefined) {throw new CallError("unavailable", "never")}
       draw.show(props)
       if (!listening) { element.addEventListener("click", click); listening = true }
     },
     close: () => {
-      if (listening) element.removeEventListener("click", click)
+      if (listening) {element.removeEventListener("click", click)}
       listening = false; press = undefined; draw.close()
     },
   }

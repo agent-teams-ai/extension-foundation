@@ -10,7 +10,7 @@ const validBase64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3
 
 /** Same bounded parser allowance used by the frame and verified payload owner. */
 export function assetReservation(size: number): number {
-  if (!Number.isSafeInteger(size) || size < 0 || size > maximum) throw new CallError("bad-message", "never")
+  if (!Number.isSafeInteger(size) || size < 0 || size > maximum) {throw new CallError("bad-message", "never")}
   return frameReserve + size * 2 + 32
 }
 
@@ -23,16 +23,16 @@ export class AssetBudget {
   constructor(limit: number, slots: number) {
     this.limit = limit
     this.slots = slots
-    if (!Number.isSafeInteger(limit) || limit < 0 || !Number.isSafeInteger(slots) || slots < 1) throw new RangeError("invalid asset budget")
+    if (!Number.isSafeInteger(limit) || limit < 0 || !Number.isSafeInteger(slots) || slots < 1) {throw new RangeError("invalid asset budget")}
   }
   reserve(bytes: number): () => void {
-    if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > this.limit - this.held) throw new CallError("too-large", "never")
+    if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > this.limit - this.held) {throw new CallError("too-large", "never")}
     this.held += bytes
     let released = false
     return () => { if (!released) { released = true; this.held -= bytes } }
   }
   acquire(): () => void {
-    if (this.active >= this.slots) throw new CallError("unavailable", "later")
+    if (this.active >= this.slots) {throw new CallError("unavailable", "later")}
     const release = this.reserve(frameReserve)
     this.active++
     let released = false
@@ -58,15 +58,7 @@ export class AssetReceiver {
   }
 
   frame(frame: AssetFrame, discard = false): boolean {
-    if (this.verifying || this.verified || frame.offset !== this.offset || frame.total > maximum
-      || !validDigest.test(frame.digest) || !validBase64.test(frame.data)) throw new CallError("bad-message", "never")
-    if (this.total !== undefined && (frame.total !== this.total || frame.digest !== this.digest)) throw new CallError("bad-message", "never")
-    const padding = frame.data.endsWith("==") ? 2 : frame.data.endsWith("=") ? 1 : 0
-    const length = frame.data.length / 4 * 3 - padding
-    if (!Number.isSafeInteger(length) || length > frame.total - frame.offset
-      || (length === 0 && (frame.total !== 0 || this.total !== undefined))) throw new CallError("bad-message", "never")
-    const decoded = atob(frame.data)
-    if (decoded.length !== length || btoa(decoded) !== frame.data) throw new CallError("bad-message", "never")
+    const { decoded, length } = this.decodeFrame(frame)
     if (this.total === undefined) {
       if (!discard && !this.cancelled) {
         // Count the owned array, the native digest snapshot and its result.
@@ -86,27 +78,42 @@ export class AssetReceiver {
     return this.offset === this.total
   }
 
+  private decodeFrame(frame: AssetFrame): { readonly decoded: string; readonly length: number } {
+    if (this.verifying || this.verified || frame.offset !== this.offset || frame.total > maximum
+      || !validDigest.test(frame.digest) || !validBase64.test(frame.data)) {throw new CallError("bad-message", "never")}
+    if (this.total !== undefined && (frame.total !== this.total || frame.digest !== this.digest)) {throw new CallError("bad-message", "never")}
+    const padding = frame.data.endsWith("==") ? 2 : frame.data.endsWith("=") ? 1 : 0
+    const length = frame.data.length / 4 * 3 - padding
+    if (!Number.isSafeInteger(length) || length > frame.total - frame.offset
+      || (length === 0 && (frame.total !== 0 || this.total !== undefined))) {throw new CallError("bad-message", "never")}
+    const decoded = atob(frame.data)
+    if (decoded.length !== length || btoa(decoded) !== frame.data) {throw new CallError("bad-message", "never")}
+    return { decoded, length }
+  }
+
+  private isCancelled(): boolean { return this.cancelled }
+
   async verify(): Promise<void> {
-    if (this.cancelled || this.verifying || this.verified || this.buffer === undefined || this.offset !== this.total) throw new CallError("bad-message", "never")
+    if (this.cancelled || this.verifying || this.verified || this.buffer === undefined || this.offset !== this.total) {throw new CallError("bad-message", "never")}
     this.verifying = true
     try {
       const bytes = new Uint8Array(await this.crypto.digest("SHA-256", this.buffer))
       const actual = `sha256:${Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("")}`
-      if (this.cancelled || actual !== this.digest) throw new CallError("bad-message", "never")
+      if (this.isCancelled() || actual !== this.digest) {throw new CallError("bad-message", "never")}
       this.verified = true
     } finally {
       this.verifying = false
-      if (this.cancelled || !this.verified) this.dispose()
+      if (this.isCancelled() || !this.verified) {this.dispose()}
     }
   }
   take(): Uint8Array {
-    if (this.cancelled || !this.verified || this.buffer === undefined) throw new CallError("bad-message", "never")
+    if (this.cancelled || !this.verified || this.buffer === undefined) {throw new CallError("bad-message", "never")}
     // The verified buffer moves to the page owner; it must account for subsequent retention.
     const bytes = this.buffer
     this.dispose()
     return bytes
   }
-  cancel(): void { this.cancelled = true; if (!this.verifying) this.dispose() }
+  cancel(): void { this.cancelled = true; if (!this.verifying) {this.dispose()} }
   private dispose(): void { this.buffer = undefined; this.release?.(); this.release = undefined }
 }
 
@@ -150,14 +157,14 @@ export class AssetTransfer {
     }
     // A terminal message may already be in transit when stop is sent.
     if (reply.kind === "asset-complete" && this.cancelled) { this.finish(); return }
-    if (!this.channel.current() && !this.cancelled) this.cancel(new CallError("unavailable", "never"))
+    if (!this.channel.current() && !this.cancelled) {this.cancel(new CallError("unavailable", "never"))}
     if (reply.kind === "asset-frame") { this.receiveFrame(reply); return }
     if (reply.kind === "asset-complete" && !this.cancelled && !this.verifying && this.channel.current()) {
       try { const bytes = this.receiver.take(); this.settled = true; this.finish(); this.resolve(bytes) }
       catch (error) { this.cancel(error) }
       return
     }
-    if (!this.cancelled) this.cancel(new CallError("bad-message", "never"))
+    if (!this.cancelled) {this.cancel(new CallError("bad-message", "never"))}
   }
   private receiveFrame(reply: AssetFrame): void {
     try {
@@ -173,31 +180,33 @@ export class AssetTransfer {
       this.verifying = true
       void this.receiver.verify().then(() => {
         this.verifying = false
-        if (this.terminal) { this.release(); return }
-        if (!this.channel.current() && !this.cancelled) this.cancel(new CallError("unavailable", "never"))
+        if (this.terminal) { this.release(); return null }
+        if (!this.channel.current() && !this.cancelled) {this.cancel(new CallError("unavailable", "never"))}
         this.acknowledge()
-      }, error => {
+        return null
+      }, (error: unknown) => {
         this.verifying = false
-        if (this.terminal) this.release()
-        else this.cancel(error)
+        if (this.terminal) {this.release()}
+        else {this.cancel(error)}
+        return null
       })
     } catch (error) { this.cancel(error) }
   }
   readonly cancel = (error: unknown = new CallError("cancelled", "later")): void => {
-    if (this.cancelled || this.terminal) return
+    if (this.cancelled || this.terminal) {return}
     this.cancelled = true; this.rejectOnce(error); this.receiver.cancel()
     if (this.channel.live()) { this.channel.send({ kind: "stop", id: this.channel.id }); this.acknowledge() }
   }
   readonly lost = (): void => { this.rejectOnce(new CallError("failed", "never", { reason: "connection" })); this.finish() }
   private rejectOnce(error: unknown): void { if (!this.settled) { this.settled = true; this.reject(error) } }
   private acknowledge(): void {
-    if (this.ackOffset === undefined || !this.channel.live()) return
+    if (this.ackOffset === undefined || !this.channel.live()) {return}
     const offset = this.ackOffset; this.ackOffset = undefined
     this.channel.send({ kind: "asset-ack", id: this.channel.id, offset })
   }
   private finish(): void {
-    if (this.terminal) return
+    if (this.terminal) {return}
     this.terminal = true; this.channel.remove(); this.receiver.cancel()
-    if (!this.verifying) this.release()
+    if (!this.verifying) {this.release()}
   }
 }

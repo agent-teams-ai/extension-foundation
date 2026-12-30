@@ -18,15 +18,15 @@ function presentation(kind: Kind, props: object, after: boolean): object {
 }
 function observation(component: DrawnComponent, kind: Kind): string {
   const element = component.element
-  if (kind === "stack" || kind === "row") return getComputedStyle(element).backgroundColor
-  if (kind === "text") return getComputedStyle(element).color
+  if (kind === "stack" || kind === "row") {return getComputedStyle(element).backgroundColor}
+  if (kind === "text") {return getComputedStyle(element).color}
   if (kind === "field") {
     const input = target(element, kind)
     return input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement ? input.value : ""
   }
   const labels = [element, ...element.querySelectorAll<HTMLElement>("[aria-label],[alt]")]
     .map(item => item.getAttribute("aria-label") ?? item.getAttribute("alt") ?? "").join(" ")
-  return `${labels} ${element.textContent ?? ""}`
+  return `${labels} ${element.textContent}`
 }
 /** A connected element alone does not establish that a closed component can show again. */
 export function reopen(component: DrawnComponent, kind: Kind, props: object, report: Report): void {
@@ -36,6 +36,6 @@ export function reopen(component: DrawnComponent, kind: Kind, props: object, rep
   component.show(presentation(kind, props, true))
   const after = observation(component, kind)
   if (kind === "stack" || kind === "row" || kind === "text") {
-    if (after === before) report("not-supported", "Reopening could not be observed through the presentation change")
-  } else if (!after.includes(marker)) report("reopen", "show after close did not apply the new value")
+    if (after === before) {report("not-supported", "Reopening could not be observed through the presentation change")}
+  } else if (!after.includes(marker)) {report("reopen", "show after close did not apply the new value")}
 }

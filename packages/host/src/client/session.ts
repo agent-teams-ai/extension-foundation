@@ -11,13 +11,16 @@ import type { Projections } from "./projection.ts"
 import { Topics } from "./topics.ts"
 import { viewAttachments } from "./views.ts"
 
+const validPart = (part: unknown): boolean => part === "web" || part === "style"
+const isAborted = (signal: AbortSignal): boolean => signal.aborted
+
 /** Passive until the composition module acquires start; there is one page projection. */
 export function createSession(options: ClientOptions & { readonly timer: ClientTimer; readonly projections: Projections }) {
   const status = options.projections.create<"connecting" | "open" | "refused-format" | "closed">("status", "connecting")
   const listings = new Map<string, readonly ViewItem[]>()
   const assetBudget = options.assets === undefined ? undefined : new AssetBudget(options.assets.budgetBytes, options.assets.maxTransfers)
   const assets = new Set<{ readonly current: () => boolean; readonly cancel: () => void }>()
-  const invalidateAssets = (): void => { for (const asset of assets) { if (!asset.current()) asset.cancel() } }
+  const invalidateAssets = (): void => { for (const asset of assets) { if (!asset.current()) {asset.cancel()} } }
   let open: readonly ObjectId[] = [], ended = false
   const matching = (item: ViewItem): ViewItem | undefined => ended ? undefined : [...listings.values()].flat().find(value =>
     value.from.reference === item.from.reference && value.plugin === item.plugin && value.version === item.version
@@ -72,17 +75,17 @@ export function createSession(options: ClientOptions & { readonly timer: ClientT
         return selected !== undefined && active !== undefined && active.web === selected.web && active.style === selected.style
       }
       if (assetBudget === undefined || configured === undefined || !Number.isSafeInteger(view) || view < 0
-        || (part !== "web" && part !== "style") || selected === undefined || (part === "style" && selected.style === undefined) || signal.aborted || !currentFile()) {
+        || !validPart(part) || selected === undefined || (part === "style" && selected.style === undefined) || isAborted(signal) || !currentFile()) {
         return Promise.reject(new CallError("unavailable", "never"))
       }
       const flight = connection.asset({ from: item.from, view, part }, assetBudget, configured.crypto, currentFile)
       const held = { current: currentFile, cancel: flight.cancel }
       assets.add(held)
-      const cancel = (): void => flight.cancel()
+      const cancel = (): void => { flight.cancel() }
       signal.addEventListener("abort", cancel, { once: true })
-      if (signal.aborted) cancel()
-      const done = (): void => { signal.removeEventListener("abort", cancel); assets.delete(held) }
-      void flight.promise.then(done, done)
+      if (isAborted(signal)) {cancel()}
+      const finishFlight = (): void => { signal.removeEventListener("abort", cancel); assets.delete(held) }
+      void flight.promise.then(finishFlight, finishFlight)
       return flight.promise
     }, close,
   } satisfies PluginClient)

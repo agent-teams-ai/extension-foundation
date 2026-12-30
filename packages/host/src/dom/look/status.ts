@@ -18,7 +18,7 @@ export function status(theme: ThemeSource): DrawnComponent {
     element.setAttribute("data-tone", props.tone ?? "neutral")
     progress.setAttribute("aria-label", props.label)
     progress.hidden = props.progress === undefined
-    if (props.progress === undefined) progress.removeAttribute("value")
-    else progress.value = props.progress
+    if (props.progress === undefined) {progress.removeAttribute("value")}
+    else {progress.value = props.progress}
   }, document.createElement("span"))
 }

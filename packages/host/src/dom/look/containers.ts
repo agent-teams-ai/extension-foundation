@@ -28,7 +28,7 @@ export function card(theme: ThemeSource): DrawnComponent {
   }, content)
   return { element, content,
     show: props => { draw.show(props); if (!listening) { button.addEventListener("click", click); listening = true } },
-    close: () => { if (listening) button.removeEventListener("click", click); listening = false; press = undefined; draw.close() },
+    close: () => { if (listening) {button.removeEventListener("click", click);} listening = false; press = undefined; draw.close() },
   }
 }
 
@@ -47,7 +47,7 @@ export function list(theme: ThemeSource): DrawnComponent {
   }, content)
   return { element, content,
     show: props => { draw.show(props); if (!listening) { more.addEventListener("click", click); listening = true } },
-    close: () => { if (listening) more.removeEventListener("click", click); listening = false; next = undefined; draw.close() },
+    close: () => { if (listening) {more.removeEventListener("click", click);} listening = false; next = undefined; draw.close() },
   }
 }
 
@@ -60,7 +60,7 @@ export function form(theme: ThemeSource): DrawnComponent {
   error.setAttribute("role", "alert"); button.type = "submit"
   element.append(content, error, button, waiting)
   let submit: (() => void) | undefined, listening = false
-  const run = (event: Event) => { event.preventDefault(); if (!button.disabled) submit?.() }
+  const run = (event: Event) => { event.preventDefault(); if (!button.disabled) {submit?.()} }
   const draw = withTheme<FormProps>(theme, element, props => {
     submit = props.onSubmit; button.textContent = props.submitLabel; button.disabled = props.busy === true
     waiting.textContent = props.busy === true ? " …" : ""
@@ -69,6 +69,6 @@ export function form(theme: ThemeSource): DrawnComponent {
   }, content)
   return { element, content,
     show: props => { draw.show(props); if (!listening) { element.addEventListener("submit", run); listening = true } },
-    close: () => { if (listening) element.removeEventListener("submit", run); listening = false; submit = undefined; draw.close() },
+    close: () => { if (listening) {element.removeEventListener("submit", run);} listening = false; submit = undefined; draw.close() },
   }
 }

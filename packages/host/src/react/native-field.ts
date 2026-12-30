@@ -29,9 +29,9 @@ export function nativeField(store: ReturnType<typeof createDrawnComponents>, Pre
   let text: ReturnType<typeof typedText> | undefined
   let base: DrawnComponent
   const fail = (): void => { if (active && !invalid) { invalid = true; failed(new Error("native field binding unavailable")) } }
-  const clear = (): void => { text?.close(); text = undefined; if (element !== undefined) element.value = ""; element = undefined }
+  const clear = (): void => { text?.close(); text = undefined; if (element !== undefined) {element.value = "";} element = undefined }
   const bind = (node: HTMLInputElement | HTMLTextAreaElement | null, owner: number): void => {
-    if (!active || owner !== epoch || invalid) return
+    if (!active || owner !== epoch || invalid) {return}
     if (node === null) {
       attached = false
       const ticket = ++detach
@@ -43,17 +43,17 @@ export function nativeField(store: ReturnType<typeof createDrawnComponents>, Pre
       : current?.type === "long-text" && window !== null && node instanceof window.HTMLTextAreaElement
     if (!valid || node.ownerDocument !== base.element.ownerDocument || !base.element.contains(node) || (element !== undefined && element !== node)) { fail(); return }
     attached = true; detach++
-    if (element !== undefined) return
+    if (element !== undefined) {return}
     element = node
     text = typedText({ element: node, change: value => {
       const field = current
-      if (active && field !== undefined && field.readOnly !== true && field.disabled !== true) field.onChange(value)
+      if (active && field !== undefined && field.readOnly !== true && field.disabled !== true) {field.onChange(value)}
     } })
-    if (current !== undefined) text.render(current.value, current.editTransition)
+    if (current !== undefined) {text.render(current.value, current.editTransition)}
   }
   const NativePortal = ({ epoch: owner, children: _children, ...props }: Presentation): ReactNode => {
-    const bindInput = useCallback((node: HTMLInputElement | HTMLTextAreaElement | null) => bind(node, owner), [owner])
-    useLayoutEffect(() => { if (active && owner === epoch && !attached) fail() }, [owner])
+    const bindInput = useCallback((node: HTMLInputElement | HTMLTextAreaElement | null) => { bind(node, owner) }, [owner])
+    useLayoutEffect(() => { if (active && owner === epoch && !attached) {fail()} }, [owner])
     return createElement(Presenter, { ...props, bindInput })
   }
   base = store.make(NativePortal, failed)
@@ -68,7 +68,7 @@ export function nativeField(store: ReturnType<typeof createDrawnComponents>, Pre
         disabled: value.disabled, readOnly: value.readOnly, size: value.size, epoch })
     },
     close: () => {
-      if (!active) return
+      if (!active) {return}
       active = false; epoch++; detach++; attached = false; current = undefined
       clear(); base.close()
     },
