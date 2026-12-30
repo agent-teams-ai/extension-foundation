@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto"
 import { stdout } from "node:process"
 import { canonicalJson, describePlugin, isDescribed } from "@extension-foundation/core"
-import type { DescribeInput, Json, JsonSchema, Manifest, Plugin, Problem, Step } from "@extension-foundation/core"
+import type { DescribeInput, Json, JsonSchema, Manifest, ManifestContractReference, Plugin, Problem, Step } from "@extension-foundation/core"
 import { Compile } from "typebox/compile"
 import { effects } from "./guard.ts"
+import type { OwnerInput } from "./owner-inputs.ts"
 
 /** A file of the plugin that a contribution or a step of a state loads, as the plugin names it. */
 export type Source =
@@ -23,6 +24,7 @@ export type Probed =
 
 export interface ProbeInput extends Pick<DescribeInput, "plugin" | "definitions" | "identity" | "installed"> {
   readonly marker: string
+  readonly owners?: readonly (Omit<OwnerInput, "runtime"> & { readonly exports: Readonly<Record<string, unknown>> })[]
 }
 
 type Loader = () => Promise<unknown>
@@ -70,6 +72,58 @@ const logicPath = (source: Source): string =>
 const viewPath = (source: Source): string | undefined =>
   source.kind === "step" ? undefined : `views/${source.contribution}.${source.view?.index ?? 1}.web.js`
 
+type OwnerExport = Omit<OwnerInput, "runtime"> & { readonly exports: Readonly<Record<string, unknown>> }
+
+/** Only inspect data properties of exports from imports already present in the source graph. */
+const publicPaths = (owner: OwnerExport): readonly { readonly value: unknown; readonly path: readonly string[] }[] => {
+  const entries = Object.entries(owner.exports).map(([name, value]) => ({ value, path: [name] }))
+  return entries.flatMap((entry) => {
+    if (isDescribed(entry.value)) return [entry]
+    if (typeof entry.value !== "object" || entry.value === null || Array.isArray(entry.value)) return []
+    return Object.entries(Object.getOwnPropertyDescriptors(entry.value)).flatMap(([name, property]) =>
+      "value" in property && isDescribed(property.value) ? [{ value: property.value, path: [...entry.path, name] }] : [])
+  })
+}
+
+interface DefinedOperation { readonly id: string; readonly of: readonly unknown[] }
+const isDefinedOperation = (value: unknown): value is DefinedOperation => isDescribed(value) && value.kind === "operation" &&
+  "id" in value && typeof value.id === "string" && "of" in value && Array.isArray(value.of)
+
+const referencesOf = (input: ProbeInput, manifest: Manifest): { readonly manifest: Manifest; readonly problems: readonly Problem[] } => {
+  const owners = (input.owners ?? []).flatMap((owner) => publicPaths(owner).map(({ value, path }) => ({ owner, value, path })))
+  const definitions = new Map(input.definitions.flatMap(([, value]) => isDefinedOperation(value) ? [[value.id, value] as const] : []))
+  const problems: Problem[] = []
+  const operations = manifest.opens.operations.map((operation) => {
+    if (operation.uses.length === 0) return operation
+    const definition = definitions.get(operation.id)
+    const byId = new Map<string, ManifestContractReference>()
+    for (const source of definition?.of ?? []) {
+      if (!isDescribed(source) || !("id" in source) || typeof source.id !== "string" ||
+        !(source.kind === "operation" || source.kind === "capability" || source.kind === "state")) {
+        problems.push({ code: "owner-unresolved", at: operation.id, message: `an operation dependency has no public owner`, fix: "export its public descriptor from an installed contract package" })
+        continue
+      }
+      const matches = owners.filter((candidate) => candidate.value === source)
+      if (matches.length !== 1) {
+        problems.push({ code: matches.length === 0 ? "owner-unresolved" : "owner-ambiguous", at: operation.id,
+          message: `dependency "${source.id}" has ${matches.length} public owner exports`, fix: "use one public export from the installed owner contract" })
+        continue
+      }
+      const match = matches[0]
+      if (match === undefined) continue
+      const reference = { id: source.id, kind: source.kind, package: match.owner.package, version: match.owner.version,
+        entry: match.owner.entry, path: match.path, digest: match.owner.digest, closure: match.owner.closure }
+      const previous = byId.get(source.id)
+      if (previous !== undefined && JSON.stringify(previous) !== JSON.stringify(reference)) {
+        problems.push({ code: "owner-conflict", at: operation.id, message: `dependency "${source.id}" has conflicting owners`, fix: "use one owner contract" })
+      } else byId.set(source.id, reference)
+    }
+    const entries = [...byId.values()].toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    return { ...operation, contractReferences: { format: 1 as const, entries } }
+  })
+  return { manifest: { ...manifest, opens: { ...manifest.opens, operations } }, problems }
+}
+
 const describe = async (input: ProbeInput): Promise<Probed> => {
   const { plugin, definitions, identity, installed } = input
   const sources = await sourcesOf(input)
@@ -87,9 +141,11 @@ const describe = async (input: ProbeInput): Promise<Probed> => {
     },
     environment: [], files: [], sha256: (text) => createHash("sha256").update(text).digest("hex"),
   })
-  return described.ok
-    ? { ok: true, manifest: described.manifest, sources: [...sources.values()], effects }
-    : { ok: false, problems: described.problems, effects }
+  if (!described.ok) return { ok: false, problems: described.problems, effects }
+  const referenced = referencesOf(input, described.manifest)
+  return referenced.problems.length === 0
+    ? { ok: true, manifest: referenced.manifest, sources: [...sources.values()], effects }
+    : { ok: false, problems: referenced.problems, effects }
 }
 
 export async function report(input: ProbeInput): Promise<void> {

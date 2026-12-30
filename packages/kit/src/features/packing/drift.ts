@@ -1,8 +1,10 @@
+import { realpath } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { manifestText, pluginPackageName, readManifest } from "@extension-foundation/core"
 import type { Manifest, Problem } from "@extension-foundation/core"
 import { packContract } from "./archive.ts"
 import { artifactDirectory, hasCode, regularBytes, regularPath } from "./file-output.ts"
+import { installedPackage, packageClosure, packageContent } from "./owner-files.ts"
 
 export const maximumContractInput = 1024 * 1024
 
@@ -17,8 +19,45 @@ const issue = (code: string, at: string, message: string, name: string): Problem
   fix: `verify the archive for ${name}, then explicitly regenerate with extension-kit use <plugin-archive.tgz>; check never replaces it`,
 })
 
+const closureKey = (entries: readonly { readonly path: readonly string[]; readonly version?: string; readonly digest?: string; readonly absent?: true }[]): string =>
+  JSON.stringify(entries.map(({ path, version, digest, absent }) => [path, version ?? null, digest ?? null, absent === true]))
+
 const entries = (value: unknown): readonly (readonly [string, unknown])[] =>
   typeof value === "object" && value !== null && !Array.isArray(value) ? Object.entries(value) : []
+
+/** Verify owner bytes by file reads only. No package or application code runs during drift checks. */
+const ownerProblems = async (folder: string, sdk: string, manifest: Manifest): Promise<readonly Problem[]> => {
+  const refs = manifest.opens.operations.flatMap((operation) => operation.contractReferences?.entries ?? [])
+  if (refs.length === 0) return []
+  const installed = await installedPackage(folder, sdk)
+  if (installed === undefined) return [issue("contract-owner-missing", sdk, `install ${sdk} and its declared owner packages`, sdk)]
+  const from = await realpath(installed.folder)
+  const owners = new Map<string, { readonly version: string; readonly digest: string; readonly closure: string }>()
+  for (const ref of refs) {
+    const previous = owners.get(ref.package)
+    if (previous !== undefined && (previous.version !== ref.version || previous.digest !== ref.digest || previous.closure !== closureKey(ref.closure))) {
+      return [issue("contract-owner-conflict", sdk, `the recorded owner ${ref.package} has conflicting identities`, sdk)]
+    }
+    owners.set(ref.package, { version: ref.version, digest: ref.digest, closure: closureKey(ref.closure) })
+  }
+  const problems: Problem[] = []
+  for (const [name, expected] of owners) {
+    const owner = await installedPackage(from, name)
+    if (owner === undefined) {
+      problems.push(issue("contract-owner-missing", name, `the owner package ${name} is not installed`, sdk))
+      continue
+    }
+    try {
+      if (owner.data.name !== name || owner.data.version !== expected.version || await packageContent(owner.folder) !== expected.digest ||
+        closureKey(await packageClosure(owner.folder, name)) !== expected.closure) {
+        problems.push(issue("contract-owner-drift", name, `the installed owner ${name} differs from its recorded identity`, sdk))
+      }
+    } catch {
+      problems.push(issue("contract-owner-unreadable", name, `the installed owner ${name} cannot be identified`, sdk))
+    }
+  }
+  return problems
+}
 
 const inspect = async (folder: string, name: string, specifier: string): Promise<readonly Problem[]> => {
   const archive = resolve(folder, specifier.slice("file:".length))
@@ -44,7 +83,7 @@ const inspect = async (folder: string, name: string, specifier: string): Promise
       `cannot read the local contract ${manifest.id}@${manifest.version}`, name)]
   }
   try {
-    if (bytes.equals(await packContract(manifest))) return []
+    if (bytes.equals(await packContract(manifest))) return await ownerProblems(folder, name, manifest)
   } catch {
     return [issue("contract-input-unreadable", source, `the recorded input cannot generate ${name}`, name)]
   }

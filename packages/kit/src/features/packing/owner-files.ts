@@ -1,0 +1,111 @@
+import { createHash } from "node:crypto"
+import { readdir, readFile, realpath, stat } from "node:fs/promises"
+import { dirname, join } from "node:path"
+import { canonicalJson, isVersion } from "@extension-foundation/core"
+import type { Json } from "@extension-foundation/core"
+
+export interface PackageData {
+  readonly name?: unknown; readonly version?: unknown; readonly displayName?: unknown; readonly plugin?: unknown
+  readonly dependencies?: unknown; readonly devDependencies?: unknown; readonly peerDependencies?: unknown
+  readonly optionalDependencies?: unknown; readonly peerDependenciesMeta?: unknown
+}
+export interface InstalledPackage { readonly folder: string; readonly data: PackageData }
+const isMissing = (error: unknown): boolean => error instanceof Error && "code" in error && error.code === "ENOENT"
+export const readJson = async (path: string): Promise<PackageData | undefined> => {
+  try {
+    const data: unknown = JSON.parse(await readFile(path, "utf8"))
+    return typeof data === "object" && data !== null ? data : undefined
+  } catch (error) {
+    if (isMissing(error)) return undefined
+    throw error
+  }
+}
+/** The package as resolved from this folder, searching node_modules upward. */
+export async function installedPackage(from: string, name: string): Promise<InstalledPackage | undefined> {
+  for (let at = from; ; at = dirname(at)) {
+    const folder = join(at, "node_modules", name)
+    const data = await readJson(join(folder, "package.json"))
+    if (data !== undefined) return { folder, data }
+    if (dirname(at) === at) return undefined
+  }
+}
+
+/** Canonical content identity of the installed package, never an absolute path or mutable version tag. */
+export async function packageContent(folder: string): Promise<string> {
+  const root = await realpath(folder)
+  const files: { readonly path: string; readonly size: number; readonly sha256: string }[] = []
+  let total = 0
+  const visit = async (relative: string): Promise<void> => {
+    const directory = join(root, relative)
+    for (const entry of (await readdir(directory, { withFileTypes: true })).toSorted((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+      if (entry.name === "node_modules") continue
+      const name = relative === "" ? entry.name : `${relative}/${entry.name}`
+      if (entry.isDirectory()) await visit(name)
+      else {
+        if (!entry.isFile()) throw new Error(`owner package has a non-file entry: ${name}`)
+        const size = (await stat(join(root, name))).size
+        if (files.length >= 4096 || size > 50 * 1024 * 1024 - total) throw new Error("owner package exceeds the identity limit")
+        const bytes = await readFile(join(root, name))
+        total += bytes.byteLength
+        if (bytes.byteLength !== size || total > 50 * 1024 * 1024) throw new Error("owner package changed during identification")
+        files.push({ path: name, size: bytes.byteLength, sha256: createHash("sha256").update(bytes).digest("hex") })
+      }
+    }
+  }
+  await visit("")
+  const data: Json = files.map(({ path, size, sha256 }) => ({ path, size, sha256 }))
+  return `sha256:${createHash("sha256").update(canonicalJson(data)).digest("hex")}`
+}
+
+/** Capture declared transitive dependency resolution without executing any package code. */
+export async function packageClosure(folder: string, name: string): Promise<readonly import("@extension-foundation/core").ManifestContractDependency[]> {
+  const root = await realpath(folder)
+  const edges: import("@extension-foundation/core").ManifestContractDependency[] = []
+  const identities = new Map<string, { readonly version: string; readonly digest: string }>()
+  const contents = new Map<string, string>()
+  const readNames = (value: unknown): readonly string[] => typeof value === "object" && value !== null && !Array.isArray(value)
+    ? Object.keys(value).toSorted() : []
+  const optional = (value: unknown, key: string): boolean => {
+    if (typeof value !== "object" || value === null || !(key in value)) return false
+    const entry: unknown = Reflect.get(value, key)
+    return typeof entry === "object" && entry !== null && "optional" in entry && Reflect.get(entry, "optional") === true
+  }
+  const walk = async (current: string, data: PackageData, path: readonly string[]): Promise<void> => {
+    const required = new Set(readNames(data.dependencies))
+    const optionalNames = new Set(readNames(data.optionalDependencies))
+    const peers = readNames(data.peerDependencies)
+    for (const peer of peers) if (!optional(data.peerDependenciesMeta, peer)) required.add(peer)
+    for (const optionalPeer of peers.filter((peer) => optional(data.peerDependenciesMeta, peer))) optionalNames.add(optionalPeer)
+    for (const name of [...new Set([...required, ...optionalNames])].toSorted()) {
+      const next = [...path, name]
+      if (next.length > 16 || edges.length >= 256) throw new Error(`owner dependency closure exceeds its limit at ${name}`)
+      if (path.includes(name)) throw new Error(`owner dependency cycle at ${name}`)
+      const dependency = await installedPackage(current, name)
+      if (dependency === undefined) {
+        if (required.has(name)) throw new Error(`owner dependency ${name} is not installed`)
+        edges.push({ path: next, absent: true })
+        continue
+      }
+      if (dependency.data.name !== name || typeof dependency.data.version !== "string" || !isVersion(dependency.data.version)) {
+        throw new Error(`owner dependency ${name} has no exact package identity`)
+      }
+      const physical = await realpath(dependency.folder)
+      const digest = contents.get(physical) ?? await packageContent(physical)
+      contents.set(physical, digest)
+      const previous = identities.get(name)
+      if (previous !== undefined && (previous.version !== dependency.data.version || previous.digest !== digest)) {
+        throw new Error(`owner dependency ${name} resolves ambiguously`)
+      }
+      identities.set(name, { version: dependency.data.version, digest })
+      edges.push({ path: next, version: dependency.data.version, digest })
+      await walk(physical, dependency.data, next)
+    }
+  }
+  const data = await readJson(join(root, "package.json"))
+  if (data === undefined || data.name !== name) throw new Error(`owner package ${name} has no exact identity`)
+  await walk(root, data, [name])
+  return edges.toSorted((a, b) => {
+    const left = JSON.stringify(a.path), right = JSON.stringify(b.path)
+    return left < right ? -1 : left > right ? 1 : 0
+  })
+}

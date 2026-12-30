@@ -1,0 +1,72 @@
+import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
+import { mkdtemp, mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import test from "node:test"
+import { canonicalJson } from "@extension-foundation/core"
+import { useContract } from "../../../src/features/contracts/index.ts"
+import { packArchive, packageClosure, packageContent } from "../../../src/features/packing/index.ts"
+
+test("trusted managed use checks exact owner bytes and the selected descriptor before writing", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "owner-use-")))
+  const modules = join(root, "node_modules"), owner = join(modules, "@test/owner")
+  await mkdir(owner, { recursive: true })
+  await symlink(await realpath(resolve("node_modules/typescript")), join(modules, "typescript"), "dir")
+  await symlink(await realpath(resolve("packages/kit/node_modules/typebox")), join(modules, "typebox"), "dir")
+  await mkdir(join(modules, "@extension-foundation"), { recursive: true })
+  await symlink(await realpath(resolve("packages/kit/node_modules/@extension-foundation/core")), join(modules, "@extension-foundation/core"), "dir")
+  await writeFile(join(root, "package.json"), JSON.stringify({ name: "owner-use-test", version: "1.0.0", type: "module",
+    dependencies: { "@test/owner": "1.0.0", "@extension-foundation/core": "0.2.0", typebox: "1.4.12" }, devDependencies: { typescript: "7.0.2" } }))
+  const before = await readFile(join(root, "package.json"), "utf8")
+  await writeFile(join(owner, "package.json"), JSON.stringify({ name: "@test/owner", version: "1.0.0", type: "module", exports: { types: "./index.d.ts", import: "./index.js" },
+    dependencies: { "@extension-foundation/core": "0.2.0", typebox: "1.4.12" } }))
+  const source = `import {defineOperation} from "@extension-foundation/core"; import {Type} from "typebox";\n` +
+    `const input=Type.Object({id:Type.String()}); export const right=defineOperation("app/core/right",{input,output:Type.String(),object:"none"});\n` +
+    `export const wrong=defineOperation("app/core/wrong",{input,output:Type.String(),object:"none"});\n`
+  await writeFile(join(owner, "index.js"), source)
+  await writeFile(join(owner, "index.d.ts"), `export declare const right: unknown; export declare const wrong: unknown;\n`)
+  let digest = await packageContent(owner)
+  const closure = await packageClosure(owner, "@test/owner")
+  const id = "app/core/right"
+  const shape = { input: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, output: { type: "string" } }
+  const contract = `sha256:${createHash("sha256").update(canonicalJson(shape)).digest("hex")}`
+  const archive = async (member: string): Promise<string> => {
+    const ref = { id, kind: "operation" as const, package: "@test/owner", version: "1.0.0", entry: "@test/owner", path: [member], digest, closure }
+    const manifest = { format: 1 as const, id: "alice/sample", version: "1.0.0", title: "Sample", builtWith: "0.2.0", contributes: [],
+      needs: [{ id, contract }], requires: [], settings: [], environment: [], files: [], state: [],
+      opens: { places: [], items: [], events: [], operations: [{ id: "alice/sample/call", exportName: "call", input: { type: "object" },
+        output: { type: "object" }, allow: ["check" as const], uses: [{ id }], contractReferences: { format: 1 as const, entries: [ref] } }] } }
+    const file = join(root, `${member}.tgz`)
+    await writeFile(file, await packArchive({ manifest, files: new Map() }))
+    return file
+  }
+  const right = await archive("right"), wrong = await archive("wrong"), missing = await archive("missing")
+  assert.equal((await useContract({ folder: root, target: right })).problems[0]?.code, "project-trust-required")
+  const undeclared = JSON.parse(before) as { dependencies: Record<string, string> }
+  delete undeclared.dependencies["@test/owner"]
+  await writeFile(join(root, "package.json"), JSON.stringify(undeclared))
+  const undeclaredBefore = await readFile(join(root, "package.json"), "utf8")
+  assert.equal((await useContract({ folder: root, target: right, trustProject: true })).problems[0]?.code, "contract-owner-unverified")
+  assert.equal(await readFile(join(root, "package.json"), "utf8"), undeclaredBefore)
+  await writeFile(join(root, "package.json"), before)
+  for (const target of [wrong, missing]) {
+    assert.equal((await useContract({ folder: root, target, trustProject: true })).problems[0]?.code, "contract-owner-unverified")
+    assert.equal(await readFile(join(root, "package.json"), "utf8"), before)
+    assert.equal((await readdir(root)).includes("contracts"), false)
+  }
+  await writeFile(join(owner, "index.js"), `${source}\n// same version, changed bytes\n`)
+  assert.equal((await useContract({ folder: root, target: right, trustProject: true })).problems[0]?.code, "contract-owner-unverified")
+  assert.equal(await readFile(join(root, "package.json"), "utf8"), before)
+  await writeFile(join(owner, "index.js"), `${source}\nexport const duplicate=defineOperation("app/core/right",{input,output:Type.String(),object:"none"});\n`)
+  digest = await packageContent(owner)
+  const ambiguous = await archive("right")
+  assert.equal((await useContract({ folder: root, target: ambiguous, trustProject: true })).problems[0]?.code, "contract-owner-unverified")
+  assert.equal(await readFile(join(root, "package.json"), "utf8"), before)
+  await writeFile(join(owner, "index.js"), source)
+  digest = await packageContent(owner)
+  await archive("right")
+  const accepted = await useContract({ folder: root, target: right, trustProject: true })
+  assert.equal(accepted.ok, true, JSON.stringify(accepted))
+  assert.ok(accepted.file)
+})

@@ -163,3 +163,20 @@ test("an archive whose version is a path writes nothing anywhere", async () => {
   assert.equal(await manifestText(folder), "{}\n")
   assert.deepEqual((await readdir(root, { recursive: true })).toSorted(), before)
 })
+
+test("use refuses unverified archive owner references before writing files", async () => {
+  const folder = await bare()
+  const before = await manifestText(folder)
+  const base = await fixtureManifest("projects")
+  const reference = { id: "app/files.read", kind: "capability" as const, package: "@a3/app", version: "1.0.1",
+    entry: "@a3/app/public", path: ["api", "restricted"], digest: `sha256:${"a".repeat(64)}`, closure: [] }
+  const operation = { id: `${base.id}/call`, exportName: "call", input: { type: "object" }, output: { type: "object" },
+    allow: ["check" as const], uses: [{ id: reference.id }], contractReferences: { format: 1 as const, entries: [reference] } }
+  const file = join(folder, "unverified.tgz")
+  await writeFile(file, await packArchive({ manifest: { ...base, files: [], contributes: [], needs: [{ id: reference.id, contract: `sha256:${"b".repeat(64)}` }],
+    opens: { ...base.opens, operations: [operation] } }, files: new Map() }))
+  const answer = await useContract({ folder, target: file })
+  assert.deepEqual(codes(answer), ["project-trust-required"], JSON.stringify(answer))
+  assert.equal(await manifestText(folder), before)
+  assert.deepEqual((await readdir(folder)).toSorted(), ["package.json", "unverified.tgz"])
+})
