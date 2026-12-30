@@ -75,14 +75,26 @@ const allowed = (entry: Participant, { operations, items, placed }: Opened): boo
   return operation === undefined || operation.plugin === plugin || open.includes(action)
 }
 
+const eligibleEntries = (manifests: readonly Manifest[], applications: readonly ApplicationCollection[]) => {
+  const sorted = manifests.toSorted((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+  const all = sorted.flatMap(m => m.contributes.map((entry): Participant => ({ ...entry, plugin: m.id, version: m.version })))
+  const compatible = (entry: Participant) => {
+    if (applications.some(app => app.builtIn.id === entry.id)) return false
+    const app = applications.find(value => value.id === entry.target)
+    if (app === undefined) return true
+    const needs = sorted.find(manifest => manifest.id === entry.plugin)?.needs ?? []
+    return matchesCollectionTarget(entry, needs, app)
+  }
+  return { sorted, all, eligible: all.filter(compatible), compatible }
+}
+
 /** Uses the same placement and allow policy as the published action plan. */
 export function replacementEligible(manifests: readonly Manifest[], target: string, contribution: string,
   applications: readonly ApplicationCollection[]): boolean {
-  const sorted = manifests.toSorted((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
-  const all = sorted.flatMap(m => m.contributes.map((entry): Participant => ({ ...entry, plugin: m.id, version: m.version })))
-  const matching = all.filter(entry => entry.id === contribution && entry.target === target && entry.action === "replace")
+  const { sorted, eligible } = eligibleEntries(manifests, applications)
+  const matching = eligible.filter(entry => entry.id === contribution && entry.target === target && entry.action === "replace")
   if (matching.length !== 1) return false
-  const found = opened(sorted, all, applications)
+  const found = opened(sorted, eligible, applications)
   if (!found.operations.has(target) && !found.placed.has(target)) return false
   return allowed(matching[0]!, found)
 }
@@ -157,16 +169,7 @@ export function planActions(manifests: readonly Manifest[], given: PlanChoices, 
     picked: new Map(Object.entries(given.picked)),
     order: new Map(Object.entries(given.order)),
   }
-  const sorted = manifests.toSorted((left, right) => (left.id < right.id ? -1 : 1))
-  const all = sorted.flatMap((m) => m.contributes.map((c): Participant => ({ ...c, plugin: m.id, version: m.version })))
-  const compatible = (entry: Participant) => {
-    if (applications.some((app) => app.builtIn.id === entry.id)) return false
-    const app = applications.find((value) => value.id === entry.target)
-    if (app === undefined) return true
-    const needs = sorted.find((manifest) => manifest.id === entry.plugin)?.needs ?? []
-    return matchesCollectionTarget(entry, needs, app)
-  }
-  const eligible = all.filter(compatible)
+  const { sorted, all, eligible, compatible } = eligibleEntries(manifests, applications)
   const found = opened(sorted, eligible, applications)
   const targeted = byTarget(eligible.filter((entry) => allowed(entry, found)))
   const refused = all
