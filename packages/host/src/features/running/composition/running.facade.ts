@@ -25,9 +25,9 @@ export function runningOf(plugins: Plugins<PluginPorts>): Running {
     prepareWait: (key, deadline) => {
       const record = plugins.records.get(recordId(key))
       const runtime = record?.runtime
-      if (record?.state !== "running" || runtime === undefined) {return undefined}
+      if (record?.state !== "running" || runtime === undefined) {return}
       const observed = runtime.prepareWait(deadline)
-      if (observed === undefined) {return undefined}
+      if (observed === undefined) {return}
       return { wait: observed.wait, current: () => plugins.records.get(recordId(key)) === record && record.state === "running" && record.runtime === runtime && observed.current() }
     },
     captureInactive: expected => captureInactive(plugins, expected),

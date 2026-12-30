@@ -129,7 +129,7 @@ export function openRuntime(options: Options): PluginRuntime {
     capture,
     prepareWait: (deadline: number) => {
       const generationId = selectedId()
-      if (!controllers.has(generationId)) {return undefined}
+      if (!controllers.has(generationId)) {return}
       return { current: () => current(generationId), wait: gate.wait({}, deadline) }
     },
     observe: () => {

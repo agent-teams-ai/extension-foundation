@@ -38,7 +38,7 @@ function grantsOf(env: Env, lock: Semaphore.Semaphore): Grants {
     authority: (key, root) => {
       const name = grantKey(key)
       const token = writer.authority(name)
-      if (token === undefined) {return undefined}
+      if (token === undefined) {return}
       const use = (id: string) => root === undefined ? Effect.succeed(false) : written(key.area, Effect.gen(function* () {
         if (!token.current()) {return false}
         const allowed = yield* useOnce(env, key, id, root)

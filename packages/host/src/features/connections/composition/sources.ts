@@ -47,6 +47,6 @@ export function sourceReferences() {
     project, resolve,
     current: (reference: string): boolean => bindings.has(reference),
     onRevoked: (listener: (reference: string) => void): (() => void) => { revoked.add(listener); return () => { revoked.delete(listener) } },
-    clear: (): void => { for (const reference of [...bindings.keys()]) {forget(reference);} sourceKeys.clear(); observed.clear() },
+    clear: (): void => { for (const reference of Array.from(bindings.keys())) {forget(reference);} sourceKeys.clear(); observed.clear() },
   }
 }

@@ -1,6 +1,5 @@
-import type { ChoiceReview } from "../../commands/contracts/host.ts"
 import type { DraftMatch, Json, ManifestSetting, Prepared } from "@extension-foundation/core"
-import type { ActivityPage, HistoryFilter, InstallPreview, RemovalPreview, RollbackData, RollbackPreview, OperationStatus, Allowed, Changed, ObjectId, Permissions, PluginView, Questionnaire, QuestionAnswer, Wider } from "../../commands/contracts/host.ts"
+import type { ActivityPage, HistoryFilter, InstallPreview, RemovalPreview, RollbackData, RollbackPreview, OperationStatus, Allowed, Changed, ChoiceReview, ObjectId, Permissions, PluginView, Questionnaire, QuestionAnswer, Wider } from "../../commands/contracts/host.ts"
 import type { ItemDescription } from "../../commands/contracts/view-data.ts"
 import type { SettingsEdit, SettingsOwner, SettingsReview } from "../../settings/contracts/review.ts"
 import type { AssetRequest, ViewFrom } from "./claim.ts"

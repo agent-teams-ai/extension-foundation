@@ -46,6 +46,8 @@ function observePage(context: PageContext, signals: PageSignals, input: { readon
     case "plugins": return commandChanges
   }
 }
+const unavailable = () => new HostError("unavailable", undefined, "unavailable", "later")
+
 export function pagePort(context: PageContext, signals: PageSignals, scope?: ClaimScope): Page {
   return {
     read: (topic) => readPage(context, topic),
@@ -54,7 +56,6 @@ export function pagePort(context: PageContext, signals: PageSignals, scope?: Cla
     assetFile: (request) => Effect.flatMap(context.sources.resolve(request.from.reference),
       (item) => context.area.assetFile(item.source, request.view, request.part)),
     claimFile: (request) => Effect.gen(function* () {
-      const unavailable = () => new HostError("unavailable", undefined, "unavailable", "later")
       if (scope === undefined) {return yield* Effect.fail(unavailable())}
       if (request.view !== scope.view || request.part !== scope.part) {return yield* Effect.fail(unavailable())}
       const item = yield* context.sources.resolve(request.from.reference)

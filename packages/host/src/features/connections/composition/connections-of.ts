@@ -16,16 +16,17 @@ import { snapshotDraftFields } from "../domain/draft-policy.ts"
 import { HostError } from "../../commands/contracts/host-error.ts"
 import { PluginFileUnavailable } from "../../plugin-instance/contracts/files.ts"
 
+const readField = (field: PropertyDescriptor | undefined): unknown => {
+  if (field === undefined || field.enumerable !== true || !("value" in field)) {throw new TypeError("invalid claim scope")}
+  return field.value
+}
+
 /** Copy the trusted TEST cohort before connection acquisition can await. */
 function snapshotClaimScope(input: unknown): ClaimScope {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {throw new TypeError("invalid claim scope")}
   const fields = Object.getOwnPropertyDescriptors(input)
-  if (Object.getOwnPropertySymbols(input).length !== 0 || Object.keys(fields).sort().join(",") !== "contribution,packageDigest,part,view") {throw new TypeError("invalid claim scope")}
-  const read = (field: PropertyDescriptor | undefined): unknown => {
-    if (field === undefined || field.enumerable !== true || !("value" in field)) {throw new TypeError("invalid claim scope")}
-    return field.value
-  }
-  const packageDigest = read(fields.packageDigest), contribution = read(fields.contribution), view = read(fields.view), part = read(fields.part)
+  if (Object.getOwnPropertySymbols(input).length !== 0 || Object.keys(fields).toSorted().join(",") !== "contribution,packageDigest,part,view") {throw new TypeError("invalid claim scope")}
+  const packageDigest = readField(fields.packageDigest), contribution = readField(fields.contribution), view = readField(fields.view), part = readField(fields.part)
   if (typeof packageDigest !== "string" || !/^sha256:[0-9a-f]{64}$/u.test(packageDigest) ||
       typeof contribution !== "string" || contribution.length === 0 || contribution.length > 200 ||
       typeof view !== "number" || !Number.isSafeInteger(view) || view < 0 || (part !== "web" && part !== "style")) {throw new TypeError("invalid claim scope")}
