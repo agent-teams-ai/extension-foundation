@@ -1,3 +1,4 @@
+import type { ChoiceSnapshot } from "../../commands/contracts/commands.ts"
 import type { DraftMatch, Json, ManifestSetting, Prepared } from "@extension-foundation/core"
 import type { ActivityPage, HistoryFilter, InstallPreview, RemovalPreview, RollbackData, RollbackPreview, OperationStatus, Allowed, Changed, ObjectId, Permissions, PluginView, Questionnaire, QuestionAnswer, Wider } from "../../commands/contracts/host.ts"
 import type { ItemDescription } from "../../commands/contracts/view-data.ts"
@@ -39,6 +40,8 @@ export interface PageRequests {
   readonly history: { readonly filter: HistoryFilter; readonly limit: number }
   readonly enable: { readonly plugin: string; readonly revision: number }
   readonly disable: { readonly plugin: string; readonly revision: number }
+  readonly inspectChoice: { readonly target: string; readonly contribution?: string }
+  readonly chooseReviewed: { readonly expected: ChoiceSnapshot }
   readonly choose: { readonly target: string; readonly contribution?: string }
   readonly order: { readonly target: string; readonly contributions: readonly string[] }
   readonly answer: { readonly question: { readonly id: string; readonly revision: number }; readonly answer: QuestionAnswer; readonly wider?: Wider }
@@ -62,6 +65,8 @@ export interface PageAnswers {
   readonly history: ActivityPage
   readonly enable: Changed
   readonly disable: Changed
+  readonly inspectChoice: ChoiceSnapshot
+  readonly chooseReviewed: Changed
   readonly choose: Changed
   readonly order: Changed
   readonly answer: void

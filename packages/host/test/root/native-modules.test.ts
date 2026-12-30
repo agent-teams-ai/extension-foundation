@@ -110,7 +110,7 @@ test("every Host module passes native isolation and closes before its borrowed p
       "relation-graph": relationGraph, packages, diagnostics, files, capabilities,
       access, "guarded-states": guardedStates, settings, grants, questions, history, rights, names,
       "permission-summary": permissionSummary, "place-choices": places, "newer-versions": newer,
-      "version-changes": versions, session, archive, "state-sets": stateSets,
+      "version-changes": versions, session, custody, archive, "state-sets": stateSets,
     } })
     const commands = keep(commandsOwner)
     keep(yield* isolate(connectionsModule, { dependencies: { commands, grants, "place-choices": places, questions } }))

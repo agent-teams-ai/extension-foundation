@@ -13,7 +13,7 @@ const provider = declareModule({
   implementationId: "extension-foundation/test/commands-provider/default",
   owner, provides: commandsDeclaration.provides, slots: [],
 })
-const legacy = defineContract<unknown>()({ id: "extension-foundation/host/commands", revision: 1 })
+const legacy = defineContract<unknown>()({ id: "extension-foundation/host/commands", revision: 6 })
 
 const compile = (current: boolean) => {
   const consumer = declareModule({
@@ -38,7 +38,7 @@ const compile = (current: boolean) => {
   })
 }
 
-test("Commands with activity pages accepts its current consumer and refuses revision 1", async () => {
+test("Commands with activity pages accepts its current consumer and refuses revision 6", async () => {
   const current = await compile(true)
   if (!current.ok) assert.fail(JSON.stringify(current.diagnostics))
   const stale = await compile(false)

@@ -12,6 +12,7 @@ export function pageCommands(connection: ClientConnection): PageCommands {
     previewRemoval: args => ask("previewRemoval", args), remove: args => ask("remove", args),
     operation: args => ask("operation", args), history: args => ask("history", args),
     enable: args => ask("enable", args), disable: args => ask("disable", args),
+    inspectChoice: args => ask("inspectChoice", args), chooseReviewed: args => ask("chooseReviewed", args),
     choose: args => ask("choose", args), order: args => ask("order", args),
     answer: args => ask("answer", args), allow: args => ask("allow", args),
     revoke: args => ask("revoke", args), trust: args => ask("trust", args),

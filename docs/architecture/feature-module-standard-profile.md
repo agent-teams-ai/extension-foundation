@@ -1166,3 +1166,8 @@ This paired metadata candidate requires Title owner review of its three
 mechanical standard mirror edits before promotion. Its retained packet and
 source inventory are not a qualification receipt; all actual checks must use
 the exact joined Host and Notes candidate.
+
+
+### Reviewed choice TEST candidate
+
+Commands revision 7 adds the existing installation-custody capability as a required slot. A guarded choice shares the existing owner of each target and contributor installation in deterministic order, checks the observed installation and Choices record, and releases custody before settlement. Effect scopes own these short holds; no additional lifetime owner or registry is introduced. The application Rights port remains asynchronous: manage is checked before custody and is not atomic with external ACL changes. The checked connection is tested before dispatching the storage write. TEST-only; this does not qualify a UI or production rollout.

@@ -1,7 +1,7 @@
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import {
-  VersionChangesContract, NewerVersionsContract, InstallationSessionContract,
+  VersionChangesContract, NewerVersionsContract, InstallationSessionContract, InstallationCustodyContract,
   PlaceChoicesContract,
   AccessContract,
   ActionsContract,
@@ -36,6 +36,7 @@ export const commandsDeclaration = declareModule({
     VersionChangesContract.slot("version-changes", required()),
     NewerVersionsContract.slot("newer-versions", required()),
     InstallationSessionContract.slot("session", required()),
+    InstallationCustodyContract.slot("custody", required()),
     ArchiveContract.slot("archive", required()),
     StateSetsContract.slot("state-sets", required()),
     InstallationsContract.slot("installations", required()),

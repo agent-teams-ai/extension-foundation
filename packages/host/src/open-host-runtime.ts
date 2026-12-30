@@ -68,6 +68,8 @@ const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Omit<A
     disable: (plugin, revision, by) => run(commands.disable(plugin, revision, by)),
     previewRemoval: (plugin, by) => run(commands.previewRemoval(plugin, by, access)),
     remove: (preview, by, choice) => run(commands.remove(preview, by, choice ?? "keep", access)),
+    inspectChoice: (target, contribution, by) => run(commands.inspectChoice(target, contribution, by, access)),
+    chooseReviewed: (expected, by) => run(commands.chooseReviewed(expected, by, access)),
     choose: (target, contribution, by) => run(commands.choose(target, contribution, by)),
     order: (target, contributions, by) => run(commands.order(target, contributions, by)),
     list: () => run(commands.list()),

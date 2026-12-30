@@ -39,6 +39,7 @@ export const hostBindings: readonly Binding[] = [
   row("commands", "version-changes", "version-changes/default"),
   row("commands", "newer-versions", "newer-versions/default"),
   row("commands", "session", "installations/default"),
+  row("commands", "custody", "installations/default"),
   row("commands", "archive", "installations/default"),
   row("commands", "state-sets", "plugin-states/default"),
   row("commands", "access", "access/default"),

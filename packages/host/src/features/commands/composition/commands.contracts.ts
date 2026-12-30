@@ -15,7 +15,7 @@ import { PluginSettingsContract } from "../../settings/composition/settings.cont
 import { ActionsContract } from "../../actions/composition/actions.contracts.ts"
 import { CallsContract } from "../../calls/composition/calls.contracts.ts"
 import { DiagnosticsContract } from "../../diagnostics/composition/diagnostics.contracts.ts"
-import { InstallationSessionContract, ArchiveContract, StateSetsContract, InstallationsContract, PluginStatesContract } from "../../installations/composition/installations.contracts.ts"
+import { InstallationSessionContract, InstallationCustodyContract, ArchiveContract, StateSetsContract, InstallationsContract, PluginStatesContract } from "../../installations/composition/installations.contracts.ts"
 import { PackagesContract } from "../../packages/composition/packages.contracts.ts"
 import { PluginFilesContract } from "../../plugin-instance/composition/plugin-instance.contracts.ts"
 import { RelationGraphContract } from "../../relation-graph/composition/relation-graph.contracts.ts"
@@ -24,7 +24,7 @@ import type { Commands } from "../contracts/commands.ts"
 
 /** The slots of `commands`. */
 export {
-  VersionChangesContract, NewerVersionsContract, InstallationSessionContract,
+  VersionChangesContract, NewerVersionsContract, InstallationSessionContract, InstallationCustodyContract,
   PlaceChoicesContract,
   AccessContract,
   ActionsContract,
@@ -49,12 +49,13 @@ export {
   RunningContract,
 }
 
-export const CommandsContract = defineContract<Commands>()({ id: "extension-foundation/host/commands", revision: 6 })
+export const CommandsContract = defineContract<Commands>()({ id: "extension-foundation/host/commands", revision: 7 })
 
 export interface CommandsPorts extends CapabilitiesOf<
   | typeof VersionChangesContract
   | typeof NewerVersionsContract
   | typeof InstallationSessionContract
+  | typeof InstallationCustodyContract
   | typeof PlaceChoicesContract
   | typeof ArchiveContract
   | typeof StateSetsContract
