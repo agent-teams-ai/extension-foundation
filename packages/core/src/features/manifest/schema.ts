@@ -30,6 +30,7 @@ const need = Type.Object({ id: text, contract: text, optional: optional(Type.Lit
 const named = { id: text, renamedFrom: optional(list(text)) }
 const object = Type.Object({ type: optional(text), id: list(text), revision: optional(text) }, closed)
 const view = Type.Object({
+  components: optional(Type.Array(text, { minItems: 1, uniqueItems: true })),
   web: text, shared: optional(text), style: optional(text), react: optional(text), html: Type.Boolean(),
   styles: Type.Union([Type.Literal("shared"), Type.Literal("own"), Type.Literal("frame")]),
 })

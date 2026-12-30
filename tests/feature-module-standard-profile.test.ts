@@ -267,6 +267,7 @@ test("filesystem check fails closed for absent files and ambiguous JSON", async 
     const paths = [
       PROFILE_PATH,
       "packages/core/src/features/manifest/canonical-json.ts",
+      "packages/core/src/features/ui/typed-edit.ts",
       TITLE_PROFILE_PATH,
       "tsconfig.title-cms.json",
       "pnpm-workspace.yaml",
@@ -670,6 +671,25 @@ test("the published canonical leaf is curated without admitting a private siblin
   });
   await context.test("another package does not inherit the curated path", async () => {
     assert.match((await run("packages/probe", "canonical-json")).join("\n"), /deep-import/u);
+  });
+  await context.test("the UI edit leaf is curated, but its private sibling remains closed", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "ext-fo-ui-leaf-"));
+    try {
+      const base = "packages/core/src/features";
+      for (const [path, source] of Object.entries({
+        [`${base}/ui/index.ts`]: 'export { edit } from "./typed-edit.ts";\n',
+        [`${base}/ui/typed-edit.ts`]: "export const edit = 1;\n",
+        [`${base}/ui/private.ts`]: "export const privateValue = 1;\n",
+        [`${base}/ui-react/index.ts`]: 'export { edit } from "../ui/typed-edit.ts";\n',
+      })) {
+        await mkdir(dirname(join(directory, path)), { recursive: true });
+        await writeFile(join(directory, path), source);
+      }
+      const modules = [{ package: "packages/core", features: ["ui", "ui-react"] }];
+      assert.deepEqual(await checkPlatformModules(directory, modules), []);
+      await writeFile(join(directory, base, "ui-react/index.ts"), 'export { privateValue } from "../ui/private.ts";\n');
+      assert.match((await checkPlatformModules(directory, modules)).join("\n"), /deep-import/u);
+    } finally { await rm(directory, { recursive: true, force: true }); }
   });
 });
 

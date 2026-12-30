@@ -1,6 +1,7 @@
 import type { Submissions } from "./submissions.ts"
 import { callFrom } from "./call-from.ts"
 import { viewItems } from "./view-items.ts"
+import { assetFile } from "./asset-file.ts"
 import { watchState } from "./watch-state.ts"
 import type { ViewCommands } from "../contracts/view.ts"
 import { CallFailed } from "../../plugin-instance/contracts/errors.ts"
@@ -28,6 +29,8 @@ export function areaCommands(wired: Wired, state: AreaState, gate: Gate, submiss
     closeReviews: (connection) => { state.reviews.disconnect(connection) },
     changes: (listener) => state.changes.watch(area, listener),
     viewItems: (place, by) => reading(gate, viewItems(wired, state, place, by)),
+    assetFile: (from, view, part) => reading(gate, assetFile(wired, state, from, view, part))
+      .pipe(Effect.mapError((failure) => failure instanceof CallFailed ? failure : new CallFailed({ code: "failed", retry: "later" }))),
     callFrom: (...[from, target, request, by]: Parameters<ViewCommands["callFrom"]>) => {
       try {
         const input = structuredClone(request.input)

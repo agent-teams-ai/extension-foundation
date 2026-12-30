@@ -1,9 +1,11 @@
+import type { AssetDelivery } from "../domain/asset.ts"
 import { newReference } from "../adapters/reference.ts"
-import { Effect } from "effect"
+import { Effect, Exit } from "effect"
 import type { Context } from "effect"
 import type { FactoryDependencies } from "@get-modular/assembly"
 import type { Connections, Connection } from "../contracts/connections.ts"
 import type { ConnectionsPorts } from "./connections.contracts.ts"
+import type { ClaimScope } from "../contracts/claim.ts"
 import type { connectionsDeclaration } from "./connections.declaration.ts"
 import type { PageSignals } from "./page-port.ts"
 import { pagePort } from "./page-port.ts"
@@ -12,6 +14,23 @@ import { openSession } from "../application/records/open-session.ts"
 import { refusalOf } from "./refusal.ts"
 import { snapshotDraftFields } from "../domain/draft-policy.ts"
 import { HostError } from "../../commands/contracts/host-error.ts"
+import { PluginFileUnavailable } from "../../plugin-instance/contracts/files.ts"
+
+/** Copy the trusted TEST cohort before connection acquisition can await. */
+function snapshotClaimScope(input: unknown): ClaimScope {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) throw new TypeError("invalid claim scope")
+  const fields = Object.getOwnPropertyDescriptors(input)
+  if (Object.getOwnPropertySymbols(input).length !== 0 || Object.keys(fields).sort().join(",") !== "contribution,packageDigest,part,view") throw new TypeError("invalid claim scope")
+  const read = (field: PropertyDescriptor | undefined): unknown => {
+    if (field === undefined || field.enumerable !== true || !("value" in field)) throw new TypeError("invalid claim scope")
+    return field.value
+  }
+  const packageDigest = read(fields.packageDigest), contribution = read(fields.contribution), view = read(fields.view), part = read(fields.part)
+  if (typeof packageDigest !== "string" || !/^sha256:[0-9a-f]{64}$/u.test(packageDigest) ||
+      typeof contribution !== "string" || contribution.length === 0 || contribution.length > 200 ||
+      typeof view !== "number" || !Number.isSafeInteger(view) || view < 0 || (part !== "web" && part !== "style")) throw new TypeError("invalid claim scope")
+  return Object.freeze({ packageDigest, contribution, view, part })
+}
 
 function settingsSignals() {
   const areas = new Map<string, Set<() => void>>()
@@ -44,11 +63,20 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
     void observed.then(clearClosing, clearClosing)
     return Effect.tryPromise({ try: () => observed, catch: (error) => error instanceof HostError ? error : new HostError("connection-cleanup-failed") })
   }
-  const port: Connections = {
+  const port: Connections<AssetDelivery> = {
     close,
     open: (id, subject, send, display) => Effect.gen(function* () {
       if (isClosed()) { return yield* Effect.fail(new HostError("host-closed")) }
       const ordinaryDraftFields = yield* Effect.try({ try: () => snapshotDraftFields(display?.ordinaryDraftFields ?? []), catch: () => new HostError("bad-value") })
+      const owner = display?.assets
+      const receiveClaims = display?.claims
+      const requestedScope = display?.claimScope
+      if ((receiveClaims === undefined) !== (requestedScope === undefined) ||
+          (receiveClaims !== undefined && (typeof receiveClaims !== "function" || owner === undefined))) return yield* Effect.fail(new HostError("bad-value"))
+      const claimScope = requestedScope === undefined ? undefined : yield* Effect.try({ try: () => snapshotClaimScope(requestedScope), catch: () => new HostError("bad-value") })
+      const assets = owner === undefined ? undefined : Object.freeze({
+        acquire: owner.acquire.bind(owner), sendFrame: owner.sendFrame.bind(owner), onRetired: owner.onRetired.bind(owner),
+      })
       const by = Object.freeze({ ...subject })
       const area = yield* commands.area(id)
       if (isClosed()) { return yield* Effect.fail(new HostError("host-closed")) }
@@ -61,12 +89,22 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
       }
       const page = pagePort({ area, by, ordinaryDraftFields, reviewAccess, closeReviews: () => { live = false; area.closeReviews(connectionId) }, sources: sourceReferences(), settingsChanged: () => { settings.changed(id) },
         arrange: (place, value) => by.kind === "person" ? choices.save(id, by, place, value) : Effect.fail(new HostError("denied")),
-      }, signals)
+      }, signals, claimScope)
       let connection: Connection
-      const inner = openSession(page, send, { fork: (work) => { fork(work.pipe(Effect.catchCause(() => Effect.logWarning("connection-cleanup-pending")))) }, run,
-        refusal: refusalOf, failure: (code) => new HostError(code, undefined, code, "later"), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } })
+      const inner = openSession(page, send, { newClaim: newReference, resourceUnavailable: error => error instanceof PluginFileUnavailable,
+        fork: (work) => { fork(work.pipe(Effect.catchCause(() => Effect.logWarning("connection-cleanup-pending")))) }, run,
+        refusal: refusalOf, failure: (code, retry = "later") => new HostError(code, undefined, code, retry), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } }, assets, claimScope !== undefined)
       connection = { receive: inner.receive, close: inner.close }
       sessions.add(connection)
+      if (receiveClaims !== undefined) {
+        const facet = inner.claims
+        if (facet === undefined) return yield* Effect.fail(new HostError("bad-value"))
+        const exposed = yield* Effect.exit(Effect.try({ try: () => { receiveClaims(facet) }, catch: () => new HostError("bad-value") }))
+        if (Exit.isFailure(exposed)) {
+          yield* Effect.tryPromise({ try: inner.close, catch: () => new HostError("connection-cleanup-pending") })
+          return yield* Effect.fail(new HostError("bad-value"))
+        }
+      }
       return connection
     }),
   }

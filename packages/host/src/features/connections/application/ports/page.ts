@@ -1,6 +1,7 @@
 import type { Json } from "@extension-foundation/core"
 import type { Effect, Scope } from "effect"
-import type { Ask, Watched } from "../../domain/messages.ts"
+import type { Ask, AssetRequest, Watched } from "../../domain/messages.ts"
+import type { PluginFile } from "@extension-foundation/core"
 
 export interface Refusal {
   readonly code: string
@@ -17,13 +18,19 @@ export interface Page {
   readonly read: (topic: Watched) => Effect.Effect<Json, unknown>
   readonly observe: (topic: Watched, observer: TopicObserver) => Effect.Effect<void, unknown, Scope.Scope>
   readonly ask: (request: Ask) => Effect.Effect<Json, unknown, Scope.Scope>
+  readonly assetFile: (request: AssetRequest) => Effect.Effect<PluginFile, unknown>
+  readonly claimFile: (request: AssetRequest) => Effect.Effect<PluginFile, unknown>
+  readonly sourceCurrent: (reference: string) => boolean
+  readonly onSourceRevoked: (listener: (reference: string) => void) => () => void
   readonly clear: () => void
 }
 export interface Execution {
+  readonly newClaim: () => string
+  readonly resourceUnavailable: (error: unknown) => boolean
   readonly fork: (work: Effect.Effect<void, unknown>) => void
-  readonly run: (work: Effect.Effect<void, unknown>) => Promise<void>
+  readonly run: <A>(work: Effect.Effect<A, unknown>) => Promise<A>
   readonly refusal: (error: unknown) => Refusal
   readonly report: (code: string) => void
-  readonly failure: (code: string) => unknown
+  readonly failure: (code: string, retry?: "never" | "later" | "after-grant") => unknown
   readonly released: () => void
 }

@@ -132,6 +132,12 @@
       "paths": [
         "packages/core/src/features/manifest/canonical-json.ts"
       ]
+    },
+    {
+      "featureRoot": "packages/core/src/features/ui",
+      "paths": [
+        "packages/core/src/features/ui/typed-edit.ts"
+      ]
     }
   ]
 }

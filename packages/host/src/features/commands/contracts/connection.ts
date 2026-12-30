@@ -12,4 +12,6 @@ export interface Connection {
  * Hints compare a person's installation/object/field and exact current artifact/schema;
  * replacement bytes, data sets or schemas deliberately discard pending drafts.
  */
-export interface ConnectionDisplayPolicy { readonly ordinaryDraftFields?: readonly OrdinaryDraftField[] }
+export interface ConnectionDisplayPolicy {
+  readonly ordinaryDraftFields?: readonly OrdinaryDraftField[]
+}

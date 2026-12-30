@@ -9,12 +9,26 @@ const id = (value: unknown): value is number => typeof value === "number" && Num
 
 /** A hostile or corrupt transport frame never becomes a partial projection. */
 export function decode(text: string): ServerMessage {
-  if (new TextEncoder().encode(text).byteLength > 1_048_576) {throw new Error("too-large")}
+  // UTF-8 never uses fewer bytes than UTF-16 code units; bound allocation before encoding.
+  if (text.length > 1_048_576 || new TextEncoder().encode(text).byteLength > 1_048_576) {throw new Error("too-large")}
   const message: unknown = JSON.parse(text)
   if (!object(message)) {throw new Error("bad-message")}
   switch (message.kind) {
     case "ready": if (keys(message, ["kind"])) {return { kind: "ready" };} break
     case "refused-format": if (keys(message, ["kind", "format"]) && message.format === 1) {return { kind: "refused-format", format: 1 };} break
+    case "asset-frame":
+      if (keys(message, ["kind", "id", "offset", "total", "digest", "data"]) && id(message.id) && message.id > 0
+        && id(message.offset) && id(message.total) && typeof message.digest === "string" && typeof message.data === "string") {
+        return { kind: "asset-frame", id: message.id, offset: message.offset, total: message.total,
+          digest: message.digest, data: message.data }
+      }
+      break
+    case "asset-aborted":
+      if (keys(message, ["kind", "id"]) && id(message.id) && message.id > 0) return { kind: "asset-aborted", id: message.id }
+      break
+    case "asset-complete":
+      if (keys(message, ["kind", "id"]) && id(message.id) && message.id > 0) return { kind: "asset-complete", id: message.id }
+      break
     case "answer": case "value":
       if (keys(message, ["kind", "id", "value"]) && id(message.id)) {
         canonicalJson(message.value as Json)

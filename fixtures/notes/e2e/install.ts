@@ -90,17 +90,58 @@ async function isolated(app: string): Promise<void> {
   }
 }
 
-export async function installNotes(options: { readonly desktop?: boolean; readonly migration?: boolean; readonly copyFixture?: boolean } = {}): Promise<Installation> {
+export async function installNotes(options: { readonly desktop?: boolean; readonly migration?: boolean; readonly copyFixture?: boolean; readonly i8b?: boolean; readonly electronI8b?: boolean } = {}): Promise<Installation> {
+  if (options.i8b === true && options.desktop !== true) throw new Error("i8b-test-desktop-required");
+  if (options.electronI8b === true && (options.desktop !== true || options.i8b !== true)) throw new Error("i8b-electron-fixture-required");
   const work = await mkdtemp(join(tmpdir(), "ef-notes-install-"));
   const dispose = () => rm(work, { recursive: true, force: true });
   try {
     const archives = await pack(work);
-    const { plugins, extra, desktop } = await buildPlugins(join(work, "plugins"), archives, options.desktop, options.migration, options.copyFixture);
+    const { plugins, extra, desktop } = await buildPlugins(join(work, "plugins"), archives, options.desktop, options.migration, options.copyFixture, options.i8b);
     const builtIns = options.desktop ? [...plugins, ...desktop] : [];
     const app = join(work, "app");
     await mkdir(app);
     await copyApplication(app, archives, builtIns);
-    if (options.desktop) await materializeBuiltIns(app, builtIns);
+    if (options.i8b) {
+      const source = join(repository, "fixtures/notes/e2e");
+      const target = join(app, "e2e");
+      await mkdir(target);
+      for (const file of ["asset-owner.ts", "build-plugins.ts", "built-ins.ts", "desktop-i8b-notes.ts",
+        "desktop-i8b-process.ts", "desktop-i8b-server.ts", "desktop-i8b-transport.ts", "desktop-w1-browser-page.ts", "desktop-w1-verified-loader.ts",
+        "desktop-w1-fixture.ts", "install.ts"]) {
+        await cp(join(source, file), join(target, file));
+      }
+    }
+    if (options.desktop) await materializeBuiltIns(app, builtIns, options.electronI8b === true);
+    if (options.electronI8b) {
+      const matches = desktop.filter(plugin => plugin.id === "hana/desk");
+      const desk = matches.at(0);
+      if (matches.length !== 1 || desk === undefined) throw new Error("i8b-electron-desk-required");
+      const items = desk.manifest.contributes.filter(item => item.id === "hana/desk/page");
+      const item = items.at(0);
+      if (items.length !== 1 || item?.views?.length !== 1 || item.views.at(0)?.web === undefined ||
+          desk.manifest.files.filter(file => file.path === item.views?.at(0)?.web && file.purpose === "view").length !== 1) {
+        throw new Error("i8b-electron-web-required");
+      }
+      const frame = 1_048_576;
+      const config = { maxTransfers: 4, budgetBytes: 192 * frame, chargeBytes: 48 * frame, parserBytes: 32 * frame,
+        fixture: { plugin: desk.id, contribution: item.id, digest: desk.digest, view: 0 },
+        clientBytes: 32 * frame, clientTransfers: 1, pageBytes: 64 * frame, pageCharge: 32 * frame };
+      const configPath = join(app, "desktop/claim-config.ts");
+      const configSource = await readFile(configPath, "utf8");
+      const configDefault = "export const claimLimits: ClaimConfiguration | undefined = undefined;";
+      if (configSource.split(configDefault).length !== 2) throw new Error("i8b-electron-config-required");
+      await writeFile(configPath, configSource.replace(configDefault, `export const claimLimits: ClaimConfiguration | undefined = ${JSON.stringify(config)};`));
+      const policyPath = join(app, "src/claim-policy.ts");
+      const policySource = await readFile(policyPath, "utf8");
+      const policyDefault = 'export function claimPolicy(_files: Pick<PluginFiles, "read">): NotesClaimPolicy | undefined { return undefined; }';
+      if (policySource.split(policyDefault).length !== 2) throw new Error("i8b-electron-policy-required");
+      const policy = `export function claimPolicy(files: Pick<PluginFiles, "read">): NotesClaimPolicy | undefined {\n` +
+        `  const owner = testAssetOwner({ files, maxBytes: ${40 * frame}, maxReads: 2, writerFrameBytes: ${2 * frame}, controlledOverlap: true });\n` +
+        '  const neverRetired = (): (() => void) => () => {};\n' +
+        `  return { assets: { forAttachment: (connection) => owner.forAttachment(neverRetired, connection) }, claims: { scope: ${JSON.stringify({ packageDigest: desk.digest, contribution: item.id, view: 0, part: "web" })}, forAttachment: () => ({ onRetired: neverRetired }) } };\n}`;
+      await writeFile(policyPath, 'import { testAssetOwner } from "../e2e/asset-owner.ts";\n' + policySource.replace(policyDefault, policy));
+    }
     await pnpm(installFlags, app);
     await isolated(app);
     if (options.migration) {

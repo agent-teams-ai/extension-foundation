@@ -110,7 +110,7 @@ test("Host and Kit agree on one archive corpus and refusal leaves the consumer u
     storage: createMemoryStorage(), rights: oneOwner("package-corpus"),
     history: createMemoryHistory(), secrets: createMemorySecrets(),
     files: { put: async () => assert.fail("preview must not write plugin files"),
-      load: async () => assert.fail("preview must not load plugin code"), remove: async () => assert.fail("preview must not remove files") },
+      read: async () => assert.fail("preview must not read plugin resources"), load: async () => assert.fail("preview must not load plugin code"), remove: async () => assert.fail("preview must not remove files") },
     capabilities: { list: () => [], run: async () => assert.fail("preview must not invoke capabilities") } })
   try {
     const area = await host.area("package-corpus")

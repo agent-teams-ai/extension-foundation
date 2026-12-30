@@ -1,6 +1,6 @@
 import { createContext, createElement, useContext, type ElementType, type FC, type ReactNode } from "react"
 // Types only: the descriptions carry TypeBox schemas, which would otherwise be bundled into every view.
-import type { ComponentDescription, Kind, Props } from "../ui/index.ts"
+import type { ComponentDescription, FieldProps, Kind, Props } from "../ui/index.ts"
 
 export type Resolve = (kind: string) => ElementType | undefined
 const Components = createContext<Resolve | undefined>(undefined)
@@ -34,7 +34,7 @@ export const Stack = standard<Container<Props["stack"]>>("stack")
 export const Row = standard<Container<Props["row"]>>("row")
 export const Text = standard<Container<Props["text"]>>("text")
 export const Action = standard<Props["action"]>("action")
-export const Field = standard<Props["field"]>("field")
+export const Field = standard<FieldProps>("field")
 export const List = standard<Container<Props["list"]>>("list")
 export const Section = standard<Container<Props["section"]>>("section")
 export const Card = standard<Container<Props["card"]>>("card")

@@ -1,6 +1,8 @@
 export type { RecordKind, StoredRecord, PluginStorage, ConditionalRecord, InstallationSlots } from "./features/installations/contracts/storage.ts"
 export type { Subject } from "./features/installations/contracts/subject.ts"
-export type { PluginFiles } from "./features/plugin-instance/contracts/files.ts"
+export type { PluginFiles, PluginFile } from "./features/plugin-instance/contracts/files.ts"
+export { PluginFileUnavailable } from "./features/plugin-instance/contracts/files.ts"
+export { snapshotPackage, validateResourceTuple, verifiedResource, pluginResourceLimit } from "./features/plugin-instance/adapters/verified-files.ts"
 export type { CapabilityInfo, Capabilities } from "./features/access/contracts/capabilities.ts"
 export type { PackageSource } from "./features/packages/contracts/source.ts"
 export { openHost } from "./open-host.ts"
@@ -15,7 +17,6 @@ export type {
   ActivityCursor,
   ActivityPage,
   Allowed,
-  Area,
   Because,
   CallOptions,
   ChangeAction,
@@ -24,7 +25,6 @@ export type {
   Connection,
   Grant,
   HistoryFilter,
-  Host,
   HostOptions,
   InstallPreview,
   UpdatePreview,
@@ -46,5 +46,7 @@ export type { DiagnosticEntry } from "./features/diagnostics/contracts/entry.ts"
 export type { Answer, GraphLink, GraphNode, LinkKind, NodeKind, Relations } from "./features/relation-graph/contracts/relations.ts"
 export type { CleanupReport } from "./features/running/contracts/report.ts"
 
-export type { ConnectionDisplayPolicy } from "./features/commands/contracts/connection.ts"
+export type { Area, Host, ConnectionDisplayPolicy } from "./public-host.ts"
+export type { AssetDelivery, AssetLease } from "./features/connections/index.ts"
+export type { ClaimFacet, ClaimScope } from "./features/connections/contracts/claim.ts"
 export type { OrdinaryDraftField } from "./features/commands/contracts/view-data.ts"

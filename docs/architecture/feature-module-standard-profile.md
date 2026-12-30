@@ -770,12 +770,18 @@ including subpaths. Messages and client contracts require complete type-only
 export facts, rejecting runtime exports and unsupported re-exports. React borrows
 the client and owns no graph. Earlier client graph evidence is historical.
 
+The W3 fixture adapter also borrows the page's mount policy and style owner. Its
+portal entries live with the mounted view and use the application's React root;
+no second lifecycle owner is introduced. The React field transition, actual
+installed integration and browser qualification remain pending.
+
 The cleanup successor retains failed transport custody, reports safe failure
-and retries through the same GM scope only on explicit close. The separate
-owner-approved bundle policy `5e2818e7` uses a 14 KiB target and 16 KiB maximum
-for the complete public export surface. This profile changes no budget or
-assertion and does not relabel the earlier 12 KiB failure. Actual bundle,
-lifecycle, browser and installed results remain with their owners.
+and retries through the same GM scope only on explicit close. At that checkpoint,
+owner-approved bundle policy `5e2818e7` used a 14 KiB target and 16 KiB maximum
+for the complete public export surface. On 2026-12-29 the owner removed the size
+threshold; the test still reports gzip bytes and enforces its dependency and
+completeness assertions. This does not relabel the earlier 12 KiB failure. Actual
+bundle, lifecycle, browser and installed results remain with their owners.
 
 ### Latest unchanged standard source review
 
@@ -1104,3 +1110,34 @@ lifecycle mechanism is introduced. The raw string/JSON path remains available.
 The scoped candidate evidence includes `packages/host/test/root/typed-app-call.test.ts`, the revision and capture
 rejectors, and the Notes installed-archive call in `fixtures/notes/e2e/typed-app-call.integration.ts`.
 These checks do not by themselves qualify production adoption or a release.
+
+### Connection claim evidence
+
+Connections revision 4 returns `{ claim, size, fileDigest }` from the trusted
+opt-in claim facet of the existing connection capability. Its pure contract
+leaf is classified as type-only;
+`asset-claims.ts` remains an internal connection helper. Neither is a new
+composition node or cleanup owner. Trusted Notes composition supplies the
+existing asset owner; renderer messages cannot mint claims.
+
+The Host profile requires both `asset-claims.test.ts` and
+`claim-compatibility.test.ts`. The latter checks the actual revision 4
+descriptor positively and refuses same-ID revision 2 and 3 providers with
+`binding.compatibility-mismatch` before construction. The unchanged Host
+package test command selects both through `test/**/*.test.ts`; the profile
+rejects replacing that discovery with a no-op. Both normal repository check
+routes retain package checks. Runtime, typing and installed Notes results
+remain claims of their exact joined qualification receipt.
+
+The receipt source checkpoint is
+`c4e6a84458200f0cda98897c065a20d352a24422`. The compatibility file also
+contains the token-only return type-negative. Receipt validation and bounded
+admission controls remain in `asset-claims.test.ts`,
+`packages/host/test/features/client/claim-frame-receiver.test.ts` and
+`fixtures/notes/e2e/claim-broker.test.ts` for the same joined run.
+The reviewed CMS pin and retained packet above remain unchanged.
+
+This paired metadata candidate requires Title owner review of its three
+mechanical standard mirror edits before promotion. Its retained packet and
+source inventory are not a qualification receipt; all actual checks must use
+the exact joined Host and Notes candidate.

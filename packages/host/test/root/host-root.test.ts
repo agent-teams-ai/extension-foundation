@@ -1,3 +1,4 @@
+import type { AssetDelivery } from "../../src/features/connections/index.ts"
 import { schedule } from "../../src/features/running/index.ts"
 import { nodeTransport, systemResolve } from "../../src/features/network/adapters/node-request.ts"
 import type { Connections } from "../../src/features/connections/contracts/connections.ts"
@@ -110,7 +111,7 @@ const inputs = () => ({
   schedule: { "extension-foundation/host/schedule-source": Object.freeze({ schedule }) },
   networkSend: { "extension-foundation/host/network-send": Object.freeze({ send: nodeTransport({ resolve: systemResolve }) }) },
   storage: { "extension-foundation/host/storage": createMemoryStorage() },
-  files: { "extension-foundation/host/files": { put: async () => {}, load: async () => ({}), remove: async () => {} } },
+  files: { "extension-foundation/host/files": { put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => ({}), remove: async () => {} } },
   capabilities: { "extension-foundation/host/application-capabilities": { list: () => [], run: async () => null } },
   events: { "extension-foundation/host/application-events": [] },
   sources: { "extension-foundation/host/package-sources": [] },
@@ -195,8 +196,8 @@ const answering = (construction: Effect.Effect<never>): Effect.Effect<{
 }> => construction
 
 const answeringConnection = (construction: Effect.Effect<never>): Effect.Effect<{
-  readonly instance: Connections
-  readonly capabilities: { readonly "extension-foundation/host/connections": Connections }
+  readonly instance: Connections<AssetDelivery>
+  readonly capabilities: { readonly "extension-foundation/host/connections": Connections<AssetDelivery> }
 }> => construction
 
 const chosenModules = (index: number, construction: Effect.Effect<never>) =>

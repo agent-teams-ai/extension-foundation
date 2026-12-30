@@ -55,6 +55,8 @@ catalog:
   oxc-parser: 0.146.0
   node-or-bun: 0.3.0
   playwright: 1.65.1
+  ws: 8.23.4
+  "@types/ws": 8.18.2
   typescript: 7.0.2
   tuf-js: 6.0.3
   yaml: 2.9.0

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { MikroORM } from "@mikro-orm/sqlite";
-import { HistoryRow, Note, PluginRecord, Secret } from "./entities.ts";
+import { HistoryRow, Note, PluginRecord, ResourceFile, ResourcePackage, Secret } from "./entities.ts";
 
 interface Profile { readonly guard: MikroORM; readonly owner: string; readonly pending: Set<Promise<unknown>>; claimed: boolean; closing: boolean; closed?: Promise<void> }
 const profiles = new WeakMap<MikroORM, Profile>();
@@ -40,7 +40,7 @@ export async function openDatabase(directory: string): Promise<MikroORM> {
     client.pragma("busy_timeout = 0");
     client.exec("BEGIN EXCLUSIVE");
     const orm = await MikroORM.init({
-      entities: [Note, PluginRecord, HistoryRow, Secret], dbName: join(canonical, "notes.db"), logger,
+      entities: [Note, PluginRecord, HistoryRow, Secret, ResourcePackage, ResourceFile], dbName: join(canonical, "notes.db"), logger,
     });
     try {
       await orm.schema.update();

@@ -30,11 +30,15 @@ export const shadowHost = `
       const input = kind === "field" ? document.createElement("input") : undefined
       let onChange
       input?.addEventListener("input", () => onChange(input.value))
-      drawn.push({ kind, element, content })
+      const entry = { kind, element, content, presentation: undefined }
+      drawn.push(entry)
       return {
         element, content,
         show(props) {
           if (input) {
+            entry.presentation = { value: props.value, transition: props.editTransition ?? null,
+              marked: Object.hasOwn(props, "editTransition"),
+              leaked: ["intent", "onReady", "mode"].some(key => Object.hasOwn(props, key)) }
             onChange = props.onChange
             if (input.getRootNode() !== content) content.append(input)
             input.value = props.value

@@ -4,24 +4,34 @@ import { openSession } from "../../../src/features/connections/application/recor
 import type { ServerMessage } from "../../../src/features/connections/contracts/messages.ts"
 import { refusalOf } from "../../../src/features/connections/composition/refusal.ts"
 import { HostError } from "../../../src/features/commands/contracts/host-error.ts"
+import type { AssetDelivery } from "../../../src/features/connections/index.ts"
 
-export const harness = (page: Page, beforeSend: () => void = () => {}) => Effect.gen(function* () {
+let claimSequence = 0
+export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: AssetDelivery,
+  resourceUnavailable: (error: unknown) => boolean = () => false) => Effect.gen(function* () {
   const context = yield* Effect.context<never>()
   const scope = yield* Effect.scope
   const frames = yield* Queue.unbounded<ServerMessage>()
   const sent: ServerMessage[] = []
   const reports: string[] = []
-  const connection = openSession(page, (text) => {
+  const scoped: Page = { ...page, claimFile: (request) => {
+    if (request.view !== 0 || request.part !== "web") return Effect.fail(new HostError("unavailable"))
+    return Effect.flatMap(page.assetFile(request), file => file.packageDigest === `sha256:${"1".repeat(64)}`
+      ? Effect.succeed(file) : Effect.fail(new HostError("unavailable")))
+  } }
+  const connection = openSession(scoped, (text) => {
     beforeSend()
     const message = JSON.parse(text) as ServerMessage
     sent.push(message)
     Queue.offerUnsafe(frames, message)
   }, {
+    newClaim: () => `test-claim-${++claimSequence}`,
+    resourceUnavailable,
     fork: (work) => { Effect.runForkWith(context)(Effect.forkIn(work, scope)) },
     run: Effect.runPromiseWith(context), refusal: refusalOf, report: (code) => { reports.push(code) },
-    failure: (code) => new HostError(code),
+    failure: (code, retry) => new HostError(code, undefined, code, retry),
     released: () => {},
-  })
+  }, assets, assets !== undefined)
   yield* Effect.addFinalizer(() => Effect.promise(connection.close))
   return {
     connection, sent, reports,
@@ -32,5 +42,7 @@ export const harness = (page: Page, beforeSend: () => void = () => {}) => Effect
 })
 
 export const idlePage = (): Page => ({
-  read: () => Effect.succeed([]), observe: () => Effect.void, ask: () => Effect.succeed(null), clear: () => {},
+  read: () => Effect.succeed([]), observe: () => Effect.void, ask: () => Effect.succeed(null),
+  assetFile: () => Effect.fail(new HostError("unavailable")), claimFile: () => Effect.fail(new HostError("unavailable")), sourceCurrent: () => true,
+  onSourceRevoked: () => () => {}, clear: () => {},
 })

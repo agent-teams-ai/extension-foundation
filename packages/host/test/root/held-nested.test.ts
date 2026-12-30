@@ -1,3 +1,4 @@
+import type { AssetDelivery } from "../../src/features/connections/index.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Json } from "@extension-foundation/core"
@@ -25,7 +26,7 @@ const inner = "acme/a/inner"
 const key = { area: "notes", plugin }
 const schema = { type: "object", properties: { step: { type: "string" } }, required: ["step"], additionalProperties: false } as const
 type Ctx = { readonly call: (operation: { readonly op: string }, input: Json) => Promise<Json> }
-type Roots = { readonly commands: Commands; readonly running: Running; readonly connections: Connections; readonly calls: Calls }
+type Roots = { readonly commands: Commands; readonly running: Running; readonly connections: Connections<AssetDelivery>; readonly calls: Calls }
 class HeldRoots extends Context.Service<HeldRoots, Roots>()("test/held-nested/Roots") {}
 
 function fixture(long?: "outer" | "inner") {

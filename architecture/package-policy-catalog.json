@@ -77,9 +77,25 @@
       "platformLayout": {
         "surfaces": [
           {
+            "id": "dom-look",
+            "role": "outer-adapter",
+            "files": ["src/dom/look/layout.ts", "src/dom/look/layout-css.ts", "src/dom/look/status.ts", "src/dom/look/action.ts", "src/dom/look/containers.ts", "src/dom/look/tabs.ts", "src/dom/look/field.ts", "src/dom/look/table.ts", "src/dom/look/image.ts", "src/dom/look/index.ts"],
+            "entrypoints": ["src/dom/look/layout.ts", "src/dom/look/layout-css.ts", "src/dom/look/status.ts", "src/dom/look/action.ts", "src/dom/look/containers.ts", "src/dom/look/tabs.ts", "src/dom/look/field.ts", "src/dom/look/table.ts", "src/dom/look/image.ts", "src/dom/look/index.ts"],
+            "tests": [{ "id": "dom-look.test", "root": "test/features/dom-look" }]
+          },
+          {
+            "id": "dom-testing",
+            "role": "outer-adapter",
+            "files": ["src/dom/testing/index.ts", "src/dom/testing/fixtures.ts", "src/dom/testing/flags.ts", "src/dom/testing/inspect.ts", "src/dom/testing/keyboard.ts", "src/dom/testing/reopen.ts"],
+            "entrypoints": ["src/dom/testing/index.ts"],
+            "tests": [{ "id": "dom-testing.test", "root": "test/features/dom-testing" }]
+          },
+          {
             "id": "client",
             "role": "fixed-feature",
             "files": [
+              "src/client/assets.ts",
+              "src/client/claim-frame-receiver.ts",
               "src/client/commands.ts",
               "src/client/composition/client.factory.ts",
               "src/client/composition/projections.ts",
@@ -92,6 +108,8 @@
               "src/client/projection.ts",
               "src/client/session.ts",
               "src/client/topics.ts",
+              "src/client/theme.ts",
+              "src/client/typed-text.ts",
               "src/client/views.ts"
             ],
             "entrypoints": [
@@ -99,6 +117,7 @@
               "src/client/connection.ts",
               "src/client/index.ts",
               "src/client/options.ts",
+              "src/client/typed-text.ts",
               "src/client/composition/client.factory.ts"
             ],
             "tests": [
@@ -109,15 +128,42 @@
             ]
           },
           {
+            "id": "dom.contracts",
+            "role": "contract-only",
+            "files": ["src/dom/contracts.ts"],
+            "entrypoints": ["src/dom/contracts.ts"],
+            "tests": []
+          },
+          {
+            "id": "dom",
+            "role": "outer-adapter",
+            "files": [
+              "src/dom/attempt.ts",
+              "src/dom/choose-view.ts",
+              "src/dom/components.ts",
+              "src/dom/index.ts",
+              "src/dom/mount-view.ts",
+              "src/dom/styles.ts"
+            ],
+            "entrypoints": [
+              "src/dom/choose-view.ts",
+              "src/dom/index.ts",
+              "src/dom/styles.ts"
+            ],
+            "tests": [{ "id": "dom.test", "root": "test/features/dom" }]
+          },
+          {
             "id": "react",
             "role": "react-adapter",
             "files": [
               "src/react/context.ts",
               "src/react/contracts.ts",
+              "src/react/drawn-components.ts",
               "src/react/failure.ts",
               "src/react/host.ts",
               "src/react/index.ts",
               "src/react/loader.ts",
+              "src/react/native-field.ts",
               "src/react/place.ts",
               "src/react/view.ts"
             ],
@@ -155,7 +201,8 @@
               "src/trial/answers.ts",
               "src/trial/journal.ts",
               "src/trial/report.ts",
-              "src/trial/schedule.ts"
+              "src/trial/schedule.ts",
+              "src/trial/files.ts"
             ],
             "tests": []
           },

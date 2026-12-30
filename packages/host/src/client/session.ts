@@ -2,6 +2,7 @@ import { CallError, canonicalJson } from "@extension-foundation/core/run"
 import type { Json } from "@extension-foundation/core"
 import type { ObjectId, Permissions, PluginView, Questionnaire } from "../features/commands/contracts/host.ts"
 import type { Topic } from "../features/connections/contracts/messages.ts"
+import { AssetBudget } from "./assets.ts"
 import { pageCommands } from "./commands.ts"
 import { ClientConnection } from "./connection.ts"
 import type { PluginClient, SettingsPart, ViewItem } from "./contracts.ts"
@@ -14,6 +15,9 @@ import { viewAttachments } from "./views.ts"
 export function createSession(options: ClientOptions & { readonly timer: ClientTimer; readonly projections: Projections }) {
   const status = options.projections.create<"connecting" | "open" | "refused-format" | "closed">("status", "connecting")
   const listings = new Map<string, readonly ViewItem[]>()
+  const assetBudget = options.assets === undefined ? undefined : new AssetBudget(options.assets.budgetBytes, options.assets.maxTransfers)
+  const assets = new Set<{ readonly current: () => boolean; readonly cancel: () => void }>()
+  const invalidateAssets = (): void => { for (const asset of assets) { if (!asset.current()) asset.cancel() } }
   let open: readonly ObjectId[] = [], ended = false
   const matching = (item: ViewItem): ViewItem | undefined => ended ? undefined : [...listings.values()].flat().find(value =>
     value.from.reference === item.from.reference && value.plugin === item.plugin && value.version === item.version
@@ -33,13 +37,14 @@ export function createSession(options: ClientOptions & { readonly timer: ClientT
     else if (viewItems(value)) {listings.set(name, value)}
     else {listings.delete(name)}
     attachments.invalidate(new Set([...listings.values()].flatMap(items => items.map(item => item.from.reference))))
+    invalidateAssets()
   }
   const topics = new Topics({ connection, timer: options.timer, projections: options.projections, changed })
   const attachments = viewAttachments({ connection, topics, current, open: () => open })
   const commands = pageCommands(connection)
   const close = (): void => {
     if (ended) {return}
-    ended = true; attachments.invalidate(); topics.close(); connection.close()
+    ended = true; invalidateAssets(); attachments.invalidate(); topics.close(); connection.close()
   }
   const client: PluginClient = Object.freeze({
     status: status.live,
@@ -57,7 +62,29 @@ export function createSession(options: ClientOptions & { readonly timer: ClientT
     },
     runPrepared: prepared => commands.runPrepared({ prepared, open }),
     setOpen: objects => { open = JSON.parse(JSON.stringify(objects)) as readonly ObjectId[] },
-    view: attachments.view, close,
+    view: attachments.view,
+    viewFile: (item, view, part, signal) => {
+      const configured = options.assets
+      const selected = item.views.at(view)
+      const currentFile = (): boolean => {
+        const match = matching(item)
+        const active = match?.views.at(view)
+        return selected !== undefined && active !== undefined && active.web === selected.web && active.style === selected.style
+      }
+      if (assetBudget === undefined || configured === undefined || !Number.isSafeInteger(view) || view < 0
+        || (part !== "web" && part !== "style") || selected === undefined || (part === "style" && selected.style === undefined) || signal.aborted || !currentFile()) {
+        return Promise.reject(new CallError("unavailable", "never"))
+      }
+      const flight = connection.asset({ from: item.from, view, part }, assetBudget, configured.crypto, currentFile)
+      const held = { current: currentFile, cancel: flight.cancel }
+      assets.add(held)
+      const cancel = (): void => flight.cancel()
+      signal.addEventListener("abort", cancel, { once: true })
+      if (signal.aborted) cancel()
+      const done = (): void => { signal.removeEventListener("abort", cancel); assets.delete(held) }
+      void flight.promise.then(done, done)
+      return flight.promise
+    }, close,
   } satisfies PluginClient)
   return { client, start: () => { if (!ended) {connection.start()} }, close, release: connection.release }
 }

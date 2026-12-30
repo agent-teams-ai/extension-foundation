@@ -1,3 +1,4 @@
+import type { AssetDelivery } from "../../../src/features/connections/index.ts"
 import { declareModule } from "@get-modular/assembly"
 import { effectFor, implement } from "@get-modular/effect"
 import type { FactoryDependencies } from "@get-modular/assembly"
@@ -38,6 +39,7 @@ export function neighbours() {
     saveSettingsReviewed: () => Effect.void,
     changes,
     viewItems: () => Effect.succeed([described]),
+    assetFile: unexpected,
     callFrom: (_source, _target, request, by) => Effect.sync(() => { calls.push(by.id); return request.input }),
     watchState: (_source, _wanted, by, observer) => Effect.andThen(changes(() => {}), Effect.sync(() => observer.value(by.id))),
   }
@@ -55,7 +57,7 @@ const neighbourDeclaration = declareModule({
   owner: { authority: "extension-foundation", path: ["host"] },
   provides: [CommandsContract.provide(), GrantsContract.provide(), PlaceChoicesContract.provide(), QuestionsContract.provide()], slots: [],
 })
-export class Roots extends Context.Service<Roots, { readonly feature: Connections }>()("connections-test/Roots") {}
+export class Roots extends Context.Service<Roots, { readonly feature: Connections<AssetDelivery> }>()("connections-test/Roots") {}
 export const prepareFeature = (dependencies: Effect.Effect<Neighbours, Error>) => {
   const fake = implement<ConnectionsPorts>()(neighbourDeclaration, () => Effect.map(dependencies, (value) => ({
     instance: value, capabilities: {

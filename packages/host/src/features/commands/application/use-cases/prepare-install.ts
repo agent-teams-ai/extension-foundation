@@ -26,7 +26,7 @@ export function prepareInstall<P, R, E, Permission extends Item>(deps: Submittin
     progress.reason = "revision-changed"
     if (opened.digest !== facts.digest) {return yield* refuse(deps, "revision-changed")}
     progress.reason = "artifact-write-failed"
-    yield* Effect.tryPromise({ try: () => deps.files.put(facts.digest, opened.files), catch: deps.failures.storage })
+    yield* Effect.tryPromise({ try: () => deps.files.put(opened), catch: deps.failures.storage })
     progress.reason = "cancelled"
     yield* input.hostOpen
     progress.reason = "staging-failed"

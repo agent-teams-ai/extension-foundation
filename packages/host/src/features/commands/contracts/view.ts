@@ -6,6 +6,7 @@ import type { CallFailed } from "../../plugin-instance/contracts/errors.ts"
 import type { SettingsReview } from "../../settings/contracts/review.ts"
 import type { CommandFailure } from "./commands.ts"
 import type { OrdinaryDraftField, ItemDescription } from "./view-data.ts"
+import type { PluginFile } from "../../plugin-instance/contracts/files.ts"
 export type { OrdinaryDraftField, ItemDescription } from "./view-data.ts"
 
 /** Host-internal source, resolved only from a connection-local reference. Never a page argument. */
@@ -24,6 +25,7 @@ export interface SettingsPart extends SettingsReview { readonly fields: readonly
 export interface ViewCommands {
   readonly changes: (listener: () => void) => Effect.Effect<void, never, Scope.Scope>
   readonly viewItems: (place: string, by: Subject) => Effect.Effect<readonly AuthorizedItem[], CommandFailure>
+  readonly assetFile: (from: ResolvedSource, view: number, part: "web" | "style") => Effect.Effect<PluginFile, CallFailed>
   readonly callFrom: (from: ResolvedSource, target: string, request: { readonly input: Json; readonly open: readonly ObjectId[] }, by: Subject) => Effect.Effect<Json, CallFailed>
   readonly watchState: (from: ResolvedSource, wanted: { readonly state: string; readonly itemKey?: Json; readonly ordinaryDraftFields?: readonly OrdinaryDraftField[] }, by: Subject, observer: { readonly value: (value: Json, drafts?: readonly DraftMatch[]) => void; readonly refused: (failure: CallFailed) => void }) => Effect.Effect<void, CallFailed, Scope.Scope>
 }

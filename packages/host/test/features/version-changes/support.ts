@@ -60,7 +60,7 @@ export function world() {
       })))
     }),
   }
-  const files: PluginFiles = { put: async () => {}, remove: async () => {}, load: async (digest, path) => {
+  const files: PluginFiles = { put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, remove: async () => {}, load: async (digest, path) => {
     seen.loads.push(`${digest}/${path}`)
     const value = modules.get(`${digest}/${path}`)
     if (value === undefined) throw new Error("no module")

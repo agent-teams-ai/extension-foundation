@@ -5,6 +5,7 @@ import type { Place } from "./places.ts";
 import type { Secret, SettingValue, Settings } from "./settings.ts";
 import type { ReadonlyViewState } from "./view-state.ts";
 import type { State, ReadableState, KeyArg } from "./state.ts";
+import type { ThemeSource } from "./theme.ts";
 // --- context
 export interface MinimalSignal {
   readonly aborted: boolean
@@ -15,7 +16,7 @@ export type Signal = typeof globalThis extends { AbortSignal: { prototype: infer
 export type FromPage<Name extends string> = typeof globalThis extends Record<Name, { prototype: infer T }> ? T : unknown
 export type PageElement = FromPage<"HTMLElement">
 export type PageRoot = FromPage<"ShadowRoot"> | FromPage<"Document">
-export interface Ui { readonly root: PageRoot; readonly styles: PageElement; readonly overlay: PageElement; place<I>(element: PageElement, place: Place<I, any>, input: I): () => void }
+export interface Ui { readonly theme: ThemeSource; readonly root: PageRoot; readonly styles: PageElement; readonly overlay: PageElement; place<I>(element: PageElement, place: Place<I, any>, input: I): () => void }
 export type Bare<T> = T extends AnyOp ? { readonly op: T["op"]; readonly in?: T["in"]; readonly out?: T["out"] } : never
 export interface Prepared { readonly prepared: string }
 export type Calls<C> = { prepare<O extends Bare<C>>(operation: O, input: In<O>): Prepared; readonly can: { readonly [K in Extract<C, AnyOp> as K["op"]]: true } & { readonly [K in Reads<C>]: true }; call<O extends Bare<C>>(operation: O, input: In<O>): Promise<Out<O>> }

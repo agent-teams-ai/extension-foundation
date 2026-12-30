@@ -68,6 +68,25 @@ const scenario = async <A, E>(body: (area: AreaCommands & ViewCommands, count: (
 }
 const installed = (area: AreaCommands, id = plugin, choice: "fresh" | "reuse" = "fresh") => Effect.flatMap(area.preview(`mem:${id}`, ann, { connection: undefined, current: () => true }), (preview) => area.install(preview.preview, ann, choice, { connection: undefined, current: () => true }))
 
+test("asset tuple comes from the current contribution and fails after disable", async () => {
+  await scenario((area) => Effect.gen(function* () {
+    yield* installed(area, "with/settings")
+    const item = (yield* area.viewItems(settingsPlace, ann))[0]
+    assert.ok(item)
+    const result = yield* area.assetFile(item.source, 0, "web")
+    const view = encode("export function mount() {}\n")
+    assert.equal(result.path, "views/panel.js")
+    assert.equal(result.fileDigest, `sha256:${sha256(view)}`)
+    assert.equal(result.size, view.length)
+    assert.equal((yield* Effect.flip(area.assetFile(item.source, 0, "style"))).code, "unavailable")
+    assert.equal((yield* Effect.flip(area.assetFile(item.source, 1, "web"))).code, "unavailable")
+    const current = (yield* area.list()).find((entry) => entry.plugin === "with/settings")
+    assert.ok(current)
+    yield* area.disable("with/settings", current.revision, ann)
+    assert.equal((yield* Effect.flip(area.assetFile(item.source, 0, "web"))).code, "unavailable")
+  }))
+})
+
 test("a fresh view source passes its checked lifetime through Calls after a same-digest reinstall", async () => {
   await scenario((area, count, _reads, origins) => Effect.gen(function* () {
     yield* installed(area)

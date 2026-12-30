@@ -143,7 +143,7 @@ function writeArtifacts<P, R, E>(attempt: Attempt<P, R, E>, selected: SelectionP
         return yield* Effect.fail(ports.failures.revision(selected.key.plugin))
       }
       phase.reason = "artifact-write-failed"
-      yield* Effect.tryPromise({ try: () => ports.files.put(opened.digest, opened.files), catch: ports.failures.storage })
+      yield* Effect.tryPromise({ try: () => ports.files.put(opened), catch: ports.failures.storage })
       yield* check
     }
   })

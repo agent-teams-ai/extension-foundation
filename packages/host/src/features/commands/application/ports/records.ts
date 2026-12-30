@@ -1,4 +1,4 @@
-import type { Json, Manifest } from "@extension-foundation/core"
+import type { Json, Manifest, PackageContents } from "@extension-foundation/core"
 import type { Effect } from "effect"
 import type { Failure, MissingFailure, StorageFailure } from "./failures.ts"
 
@@ -56,13 +56,9 @@ export interface PluginData {
   ) => Effect.Effect<void, Failure>
 }
 export interface Files {
-  readonly put: (digest: string, files: ReadonlyMap<string, Uint8Array>) => Promise<void>
+  readonly put: (contents: PackageContents) => Promise<void>
 }
-export interface Opened {
-  readonly digest: string
-  readonly manifest: Manifest
-  readonly files: ReadonlyMap<string, Uint8Array>
-}
+export type Opened = PackageContents
 export interface Packages {
   readonly open: (source: string, signal: AbortSignal) => Effect.Effect<Opened, Failure>
 }

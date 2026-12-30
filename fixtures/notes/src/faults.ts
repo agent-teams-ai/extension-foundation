@@ -1,3 +1,4 @@
+import { PluginFileUnavailable } from "@extension-foundation/host";
 import type { PluginFiles, PluginHistory } from "@extension-foundation/host";
 
 /**
@@ -7,7 +8,7 @@ import type { PluginFiles, PluginHistory } from "@extension-foundation/host";
 export function faulty(ports: { readonly history: PluginHistory; readonly files: PluginFiles }, spec: string | undefined) {
   const { history, files } = ports;
   const refused = spec === "history-before" ? "started" : spec === "history-after" ? "finished" : undefined;
-  if (refused === undefined && spec !== "load") return ports;
+  if (refused === undefined && spec !== "load" && spec !== "read") return ports;
   return {
     history: {
       ...history,
@@ -18,6 +19,10 @@ export function faulty(ports: { readonly history: PluginHistory; readonly files:
     },
     files: {
       ...files,
+      read: async (...args: Parameters<PluginFiles["read"]>) => {
+        if (spec === "read") throw new PluginFileUnavailable();
+        return files.read(...args);
+      },
       load: async (digest: string, path: string) => {
         if (spec === "load") throw new Error("the file cannot be read");
         return files.load(digest, path);

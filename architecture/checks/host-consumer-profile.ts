@@ -104,17 +104,22 @@ const BOUNDARIES = [
     "sourceRoot": "packages/host/src/features/connections",
     "sources": [
       "packages/host/src/features/connections/contracts/messages.ts",
+      "packages/host/src/features/connections/contracts/claim.ts",
+      "packages/host/src/features/connections/application/records/asset-claims.ts",
       "packages/host/src/features/connections/composition/connections.contracts.ts",
       "packages/host/src/features/connections/composition/connections.declaration.ts",
       "packages/host/src/features/connections/composition/connections.module.ts",
       "packages/host/src/features/connections/composition/connections.group.ts"
     ],
     "typesOnly": [
-      "packages/host/src/features/connections/contracts/messages.ts"
+      "packages/host/src/features/connections/contracts/messages.ts",
+      "packages/host/src/features/connections/contracts/claim.ts"
     ],
     "tests": [
       "packages/host/test/features/connections/messages.types.ts",
       "packages/host/test/features/connections/connections.module.test.ts",
+      "packages/host/test/features/connections/asset-claims.test.ts",
+      "packages/host/test/features/connections/claim-compatibility.test.ts",
       "packages/host/test/bindings/connections.ts",
       "packages/host/test/root/connections-root.test.ts"
     ],
@@ -149,17 +154,56 @@ const BOUNDARIES = [
     ]
   },
   {
-    "id": "react",
+    "id": "dom",
     "classification": "adapter",
     "execution": "borrowed-client",
+    "sourceRoot": "packages/host/src/dom",
+    "sources": [
+      "packages/host/src/dom/attempt.ts",
+      "packages/host/src/dom/choose-view.ts",
+      "packages/host/src/dom/contracts.ts",
+      "packages/host/src/dom/components.ts",
+      "packages/host/src/dom/index.ts",
+      "packages/host/src/dom/mount-view.ts",
+      "packages/host/src/dom/styles.ts"
+    ],
+    "typesOnly": [],
+    "tests": ["packages/host/test/features/dom/styles.test.ts"],
+    "pending": "trusted installed fixture, lifecycle and three-browser qualification; no production or hostile-code isolation claim",
+    "forbiddenPackages": ["@get-modular/assembly", "@get-modular/core", "@get-modular/effect", "effect"]
+  },
+  {
+    "id": "dom-testing",
+    "classification": "adapter",
+    "execution": "fixture-only",
+    "sourceRoot": "packages/host/src/dom/testing",
+    "sources": [
+      "packages/host/src/dom/testing/index.ts",
+      "packages/host/src/dom/testing/fixtures.ts",
+      "packages/host/src/dom/testing/flags.ts",
+      "packages/host/src/dom/testing/inspect.ts",
+      "packages/host/src/dom/testing/keyboard.ts",
+      "packages/host/src/dom/testing/reopen.ts"
+    ],
+    "typesOnly": [],
+    "tests": ["packages/host/test/features/dom-testing/check-blocks.test.ts"],
+    "pending": "trusted fixture and three-browser qualification; no production or accessibility-tree audit claim",
+    "forbiddenPackages": ["@get-modular/assembly", "@get-modular/core", "@get-modular/effect", "effect"]
+  },
+  {
+    "id": "react",
+    "classification": "adapter",
+    "execution": "borrowed-client-and-page",
     "sourceRoot": "packages/host/src/react",
     "sources": [
       "packages/host/src/react/context.ts",
       "packages/host/src/react/contracts.ts",
+      "packages/host/src/react/drawn-components.ts",
       "packages/host/src/react/failure.ts",
       "packages/host/src/react/host.ts",
       "packages/host/src/react/index.ts",
       "packages/host/src/react/loader.ts",
+      "packages/host/src/react/native-field.ts",
       "packages/host/src/react/place.ts",
       "packages/host/src/react/view.ts"
     ],
@@ -168,7 +212,7 @@ const BOUNDARIES = [
       "packages/host/test/features/react/failures.test.ts",
       "packages/host/test/features/react/lifetime.test.ts"
     ],
-    "pending": "actual React lifecycle and browser qualification",
+    "pending": "fixture native field and portal qualification, installed React lifecycle and browser qualification",
     "forbiddenPackages": []
   },
   {
@@ -275,6 +319,7 @@ export interface HostProfileInput {
   readonly titleProfile: unknown;
   readonly workspace: unknown;
   readonly manifest: unknown;
+  readonly hostManifest: unknown;
   readonly evidenceSha256: string;
 }
 
@@ -294,6 +339,14 @@ export function validateHostConsumerProfile(input: HostProfileInput): void {
   const profile = object(input.profile, "profile");
   const catalog = object(object(input.workspace, "workspace").catalog, "catalog");
   const scripts = object(object(input.manifest, "manifest").scripts, "scripts");
+  const hostExports = object(object(input.hostManifest, "host manifest").exports, "host exports");
+  const hostScripts = object(object(input.hostManifest, "host manifest").scripts, "host scripts");
+  requireCondition(hostScripts.test === 'node --test --test-concurrency=1 "test/**/*.test.ts"',
+    "Host claim tests must stay in normal test selection");
+  requireCondition(isDeepStrictEqual(hostExports["./dom/testing"], {
+    types: "./dist/dom/testing/index.d.ts",
+    import: "./dist/dom/testing/index.js",
+  }), "fixture DOM testing export differs");
   const cohort = Object.fromEntries(Object.entries(catalog).filter(([name]) => name.startsWith("@get-modular/")));
   requireCondition(isDeepStrictEqual(profile.standard, object(input.titleProfile, "title profile").standard),
     "standard differs from the Title TEST pin");
@@ -414,6 +467,7 @@ export async function readHostProfileInput(root: string): Promise<HostProfileInp
     titleProfile: parseStrictJson(await read(TITLE_PROFILE_PATH)),
     workspace: parseYaml(await read("pnpm-workspace.yaml")),
     manifest: parseStrictJson(await read("package.json")),
+    hostManifest: parseStrictJson(await read("packages/host/package.json")),
     evidenceSha256: createHash("sha256").update(await readFile(join(root, EVIDENCE.path))).digest("hex"),
   };
 }

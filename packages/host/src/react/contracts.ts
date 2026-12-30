@@ -1,7 +1,9 @@
 import type { ComponentType, ReactNode } from "react"
 import type { Plugin } from "@extension-foundation/core"
-import type { Kind, Props } from "@extension-foundation/core/ui"
+import type { Kind, Props, ThemeSource } from "@extension-foundation/core/ui"
 import type { ClientTimer } from "../client/options.ts"
+import type { NativeFieldProps } from "./native-field.ts"
+import type { PageSetup } from "../dom/index.ts"
 import type { PluginClient, ViewItem } from "../client/contracts.ts"
 
 /** Built-in view modules export a callable default component. Object wrappers such
@@ -25,6 +27,7 @@ export interface ShownItem {
 }
 export interface PluginHostProps {
   readonly client: PluginClient
+  readonly theme: ThemeSource
   readonly components: Components
   /** Resolve an arbitrary named kind only after the standard table misses.
    * Private 0.2 migration: replace the special table with an application-owned
@@ -33,6 +36,10 @@ export interface PluginHostProps {
    */
   readonly special?: (name: string) => ComponentType<never> | undefined
   readonly builtIn?: readonly BuiltIn[]
+  /** Page-owned setup; installed views remain unavailable until explicitly supplied. */
+  readonly page?: Omit<PageSetup, "theme" | "createField">
+  /** Trusted uncontrolled native text presentation; W2 owns value, events and selection. */
+  readonly nativeField?: ComponentType<NativeFieldProps>
   readonly failure: ComponentType<FailureProps>
   readonly timer?: ClientTimer
   readonly children?: ReactNode

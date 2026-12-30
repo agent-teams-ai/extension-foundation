@@ -1,3 +1,4 @@
+import { JSDOM } from "jsdom"
 import assert from "node:assert/strict"
 import test from "node:test"
 import { CallError } from "@extension-foundation/core/run"
@@ -7,6 +8,12 @@ import type { ClientError, ViewItem } from "../../../src/client/index.ts"
 import { HostError } from "../../../src/features/commands/contracts/host-error.ts"
 import { FakeTimer, lastAsk, MemoryTransport, watchOf } from "./transport.ts"
 
+const testDocument = new JSDOM("<!doctype html><html><head></head><body></body></html>").window.document
+const ui = {
+  root: testDocument, styles: testDocument.head, overlay: testDocument.body,
+  place: (): never => { throw new Error("unused") },
+  theme: { read: () => ({ dark: false, direction: "ltr" as const, language: "en", reducedMotion: false }), watch: () => () => {} },
+}
 const item: ViewItem = {
   id: "acme/plugin/tab", contribution: "acme/plugin/tab", plugin: "acme/plugin", version: "1.0.0", digest: "sha256:aa", pluginTitle: "A",
   fields: { title: "A", run: "acme/plugin/save" }, uses: ["acme/plugin/save", "acme/plugin/count"], views: [], from: { reference: "source-a" },
@@ -79,7 +86,7 @@ test("a view owns its two watches and one call; closing it immediately stops exa
   const peer = await opened, place = client.place("acme/plugin/tabs")
   place.watch(() => {})
   peer.deliver({ kind: "value", id: watchOf(peer, "place").id, value: wire([item]) })
-  const shown = place.read()![0]!, view = client.view(shown, {}, {})
+  const shown = place.read()![0]!, view = client.view(shown, {}, ui)
   const a = view.ctx.state({ id: "acme/plugin/count", initial: 7 }), b = view.ctx.state({ id: "acme/plugin/count", initial: 7 }, "b")
   assert.equal(a.read(), 7)
   a.watch(() => {}); b.watch(() => {})
@@ -101,12 +108,12 @@ test("a source removed or reinstalled with identical bytes cannot authorize an o
   place.watch(() => {})
   const id = watchOf(peer, "place").id
   peer.deliver({ kind: "value", id, value: wire([item]) })
-  const previous = place.read()![0]!, view = client.view(previous, {}, {})
+  const previous = place.read()![0]!, view = client.view(previous, {}, ui)
   peer.deliver({ kind: "value", id, value: wire([{ ...item, from: { reference: "source-new" } }]) })
   assert.equal(view.ctx.signal.aborted, true)
   await assert.rejects(client.run(previous, {}), error => error instanceof CallError && error.code === "unavailable")
   assert.equal(peer.messages.filter(message => message.kind === "ask").length, 0)
-  const fresh = client.view(place.read()![0]!, {}, {}); fresh.close()
+  const fresh = client.view(place.read()![0]!, {}, ui); fresh.close()
 })
 
 test("two mounts reading one source own distinct watch scopes", async t => {
@@ -115,7 +122,7 @@ test("two mounts reading one source own distinct watch scopes", async t => {
   const peer = await opened, place = client.place("acme/plugin/tabs")
   place.watch(() => {})
   peer.deliver({ kind: "value", id: watchOf(peer, "place").id, value: wire([item]) })
-  const first = client.view(place.read()![0]!, {}, {}), second = client.view(place.read()![0]!, {}, {})
+  const first = client.view(place.read()![0]!, {}, ui), second = client.view(place.read()![0]!, {}, ui)
   const a = first.ctx.state({ id: "acme/plugin/count", initial: 0 }), b = second.ctx.state({ id: "acme/plugin/count", initial: 0 })
   a.watch(() => {}); b.watch(() => {})
   const watches = peer.messages.filter(message => message.kind === "watch" && message.topic.part === "state")
@@ -136,7 +143,7 @@ test("an unchanged source remains callable when a sibling item changes", async t
   place.watch(() => {})
   const id = watchOf(peer, "place").id
   peer.deliver({ kind: "value", id, value: wire([item]) })
-  const view = client.view(place.read()![0]!, {}, {})
+  const view = client.view(place.read()![0]!, {}, ui)
   peer.deliver({ kind: "value", id, value: wire([item, { ...item, id: "other", from: { reference: "other" } }]) })
   assert.equal(view.ctx.signal.aborted, false)
   const call = view.ctx.call({ op: "acme/plugin/save" }, {})
@@ -151,7 +158,7 @@ test("a view disconnected during a mutation reports uncertainty, never a retryab
   const peer = await opened, place = client.place("acme/plugin/tabs")
   place.watch(() => {})
   peer.deliver({ kind: "value", id: watchOf(peer, "place").id, value: wire([item]) })
-  const view = client.view(place.read()![0]!, {}, {})
+  const view = client.view(place.read()![0]!, {}, ui)
   const uncertain = assert.rejects(view.ctx.call({ op: "acme/plugin/save" }, {}), error =>
     error instanceof CallError && error.code === "failed" && error.retry === "never")
   peer.disconnect()
@@ -196,7 +203,7 @@ test("view snapshots pair fresh authorized values with hints and discard the old
   const peer = await opened, place = client.place("acme/plugin/tabs")
   place.watch(() => {})
   peer.deliver({ kind: "value", id: watchOf(peer, "place").id, value: wire([item]) })
-  const view = client.view(place.read()![0]!, {}, {})
+  const view = client.view(place.read()![0]!, {}, ui)
   const state = view.ctx.state({ id: "acme/plugin/count", initial: { text: "initial" } })
   assert.equal(state.snapshot().drafts, undefined)
   state.watch(() => {})
@@ -219,7 +226,7 @@ test("a state refusal before its first value still notifies a draft consumer to 
   const peer = await opened, place = client.place("acme/plugin/tabs")
   place.watch(() => {})
   peer.deliver({ kind: "value", id: watchOf(peer, "place").id, value: wire([item]) })
-  const state = client.view(place.read()![0]!, {}, {}).ctx.state({ id: "acme/plugin/count", initial: "initial" })
+  const state = client.view(place.read()![0]!, {}, ui).ctx.state({ id: "acme/plugin/count", initial: "initial" })
   assert.equal(state.snapshot().drafts, undefined)
   const invalidated = new Promise<void>(resolve => { state.watch(resolve) })
   peer.deliver({ kind: "refused", id: watchOf(peer, "state").id, code: "denied", retry: "never" })

@@ -74,3 +74,19 @@ test("local size refusal preserves the connection; ordinary cancellation settles
     assert.equal(memory.peers[0]!.closes(), 0)
   } finally { connection.close() }
 })
+
+test("incoming text beyond the serialized byte limit closes the connection", async () => {
+  for (const text of [`"${"a".repeat(1_048_576)}"`, `"${"é".repeat(524_288)}"`]) {
+    const memory = new MemoryTransport(), timer = new FakeTimer()
+    let status = "connecting"
+    const connection = new ClientConnection({ transport: memory, timer, events: {
+      ready: () => {}, lost: () => {}, status: value => { status = value },
+    } })
+    connection.start()
+    try {
+      memory.peers[0]!.raw(text)
+      assert.equal(status, "closed")
+      assert.equal(memory.peers[0]!.closes(), 1)
+    } finally { connection.close() }
+  }
+})

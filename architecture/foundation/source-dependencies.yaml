@@ -127,6 +127,7 @@ boundaries:
       boundaries:
         - repository.fixture-hana-desk
         - repository.fixture-notes
+        - repository.fixture-notes.installed-view
       builtins: []
       packages:
         - "@hana/desk"
@@ -136,22 +137,43 @@ boundaries:
         - react
         - react-dom
       runtimeReferences: []
+  - id: repository.fixture-notes.installed-view
+    dependencyMode: development
+    roots:
+      - fixtures/notes/desktop/installed-page.ts
+    entrypoints:
+      - fixtures/notes/desktop/installed-page.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/host"
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-notes.desktop
     dependencyMode: development
     roots:
       - fixtures/notes/desktop/main.ts
       - fixtures/notes/desktop/child-frame.ts
+      - fixtures/notes/desktop/app-origin.ts
+      - fixtures/notes/desktop/claim-broker.ts
+      - fixtures/notes/desktop/claim-config.ts
+      - fixtures/notes/desktop/launch-input.ts
     entrypoints:
       - fixtures/notes/desktop/main.ts
       - fixtures/notes/desktop/child-frame.ts
+      - fixtures/notes/desktop/app-origin.ts
+      - fixtures/notes/desktop/launch-input.ts
     allow:
       boundaries: []
       builtins:
         - node:child_process
+        - node:crypto
         - node:path
         - node:readline
         - node:url
       packages:
+        - "@extension-foundation/host"
         - electron
         - typebox
       runtimeReferences: []
@@ -174,8 +196,11 @@ boundaries:
       - fixtures/notes/src
     entrypoints:
       - fixtures/notes/src/main.ts
+      - fixtures/notes/src/application.ts
       - fixtures/notes/src/app.ts
       - fixtures/notes/src/connections.ts
+      - fixtures/notes/src/faults.ts
+      - fixtures/notes/src/connection-output.ts
       - fixtures/notes/src/close-application.ts
       - fixtures/notes/src/page-data.ts
       - fixtures/notes/src/profile.ts
@@ -205,13 +230,91 @@ boundaries:
         - typebox
       runtimeReferences:
         - dynamic
+  # The installed I8b page and its browser transport are a narrowly scoped test adapter.
+  - id: repository.fixture-notes.e2e.browser-page
+    dependencyMode: development
+    roots:
+      - fixtures/notes/e2e/desktop-w1-browser-page.ts
+      - fixtures/notes/e2e/desktop-i8b-transport.ts
+    entrypoints:
+      - fixtures/notes/e2e/desktop-w1-browser-page.ts
+    allow:
+      boundaries:
+        - repository.fixture-notes.e2e.verified-loader
+      builtins: []
+      packages:
+        - "@notes/app-contract"
+        - "@extension-foundation/core"
+        - "@extension-foundation/host"
+      runtimeReferences: []
+  # Only this TEST file imports bytes verified against the exact installed Kit archive.
+  - id: repository.fixture-notes.e2e.verified-loader
+    dependencyMode: development
+    roots:
+      - fixtures/notes/e2e/desktop-w1-verified-loader.ts
+    entrypoints:
+      - fixtures/notes/e2e/desktop-w1-verified-loader.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages:
+        - "@extension-foundation/host"
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-notes.e2e
     dependencyMode: development
     roots:
-      - fixtures/notes/e2e
+      - fixtures/notes/e2e/application-transport.test.ts
+      - fixtures/notes/e2e/asset-owner.test.ts
+      - fixtures/notes/e2e/asset-owner.ts
+      - fixtures/notes/e2e/build-plugins.test.ts
+      - fixtures/notes/e2e/build-plugins.ts
+      - fixtures/notes/e2e/built-ins.test.ts
+      - fixtures/notes/e2e/built-ins.ts
+      - fixtures/notes/e2e/bundle-policy.test.ts
+      - fixtures/notes/e2e/child-frame.test.ts
+      - fixtures/notes/e2e/claim-broker.test.ts
+      - fixtures/notes/e2e/close-application.test.ts
+      - fixtures/notes/e2e/connection-lines.test.ts
+      - fixtures/notes/e2e/desktop-desk.ts
+      - fixtures/notes/e2e/desktop-document.test.ts
+      - fixtures/notes/e2e/desktop-document.ts
+      - fixtures/notes/e2e/desktop-origin.test.ts
+      - fixtures/notes/e2e/desktop-harness.ts
+      - fixtures/notes/e2e/desktop-i8b-notes.ts
+      - fixtures/notes/e2e/desktop-i8b-process.ts
+      - fixtures/notes/e2e/desktop-i8b-server.ts
+      - fixtures/notes/e2e/desktop-launch-input.test.ts
+      - fixtures/notes/e2e/desktop-w1-browser.test.ts
+      - fixtures/notes/e2e/desktop-w1-fixture.ts
+      - fixtures/notes/e2e/desktop.journey.ts
+      - fixtures/notes/e2e/desktop.removal.journey.ts
+      - fixtures/notes/e2e/desktop.rollback.journey.ts
+      - fixtures/notes/e2e/desktop.update.journey.ts
+      - fixtures/notes/e2e/draft-memory.test.ts
+      - fixtures/notes/e2e/draft-save.test.ts
+      - fixtures/notes/e2e/grants.ts
+      - fixtures/notes/e2e/history-pages.test.ts
+      - fixtures/notes/e2e/history-reader.test.ts
+      - fixtures/notes/e2e/install.ts
+      - fixtures/notes/e2e/network.ts
+      - fixtures/notes/e2e/node-scope.types.ts
+      - fixtures/notes/e2e/package-reader-fixtures.ts
+      - fixtures/notes/e2e/package-readers.test.ts
+      - fixtures/notes/e2e/permissions.test.ts
+      - fixtures/notes/e2e/process.ts
+      - fixtures/notes/e2e/profile.test.ts
+      - fixtures/notes/e2e/reuse.test.ts
+      - fixtures/notes/e2e/reviewed.ts
+      - fixtures/notes/e2e/scenarios.test.ts
+      - fixtures/notes/e2e/secrets.test.ts
+      - fixtures/notes/e2e/shortcuts.test.ts
+      - fixtures/notes/e2e/storage-owner.test.ts
+      - fixtures/notes/e2e/storage.test.ts
     entrypoints: []
     allow:
       boundaries:
+        - repository.fixture-notes.e2e.browser-page
         - repository.fixture-notes
         - repository.fixture-notes.renderer
         - repository.fixture-notes.desktop-build
@@ -226,6 +329,7 @@ boundaries:
         - node:http
         - node:https
         - node:readline
+        - node:stream
         - node:fs
         - node:fs/promises
         - node:os
@@ -233,6 +337,8 @@ boundaries:
         - node:test
         - node:url
       packages:
+        - ws
+        - typebox
         - "@hana/desk"
         - playwright
         - esbuild
@@ -1182,6 +1288,7 @@ boundaries:
       packages:
         - typebox
         - esbuild
+        - jsdom
       builtins:
         - node:assert/strict
         - node:test
@@ -1193,6 +1300,7 @@ boundaries:
       - packages/core/src/features/ui
     entrypoints:
       - packages/core/src/features/ui/index.ts
+      - packages/core/src/features/ui/typed-edit.ts
     allow:
       boundaries:
         - package.extension.core.feature.contract
@@ -1260,6 +1368,7 @@ boundaries:
     dependencyMode: runtime
     roots:
       - packages/host/src/index.ts
+      - packages/host/src/public-host.ts
       - packages/host/src/testing.ts
       - packages/host/src/open-host.ts
       - packages/host/src/open-host-runtime.ts
@@ -1284,6 +1393,7 @@ boundaries:
         - package.extension.host.feature.relation-graph
         - package.extension.host.feature.packages
         - package.extension.host.feature.commands
+        - package.extension.host.feature.connections
         - package.extension.host.composition
         - package.extension.core
         - package.extension.host.feature.history
@@ -1352,6 +1462,7 @@ boundaries:
       - packages/host/src/features/plugin-instance/index.ts
       - packages/host/src/features/plugin-instance/contracts/errors.ts
       - packages/host/src/features/plugin-instance/contracts/files.ts
+      - packages/host/src/features/plugin-instance/adapters/verified-files.ts
       - packages/host/src/features/plugin-instance/contracts/instance-factory.ts
       - packages/host/src/features/plugin-instance/composition/plugin-instance.contracts.ts
       - packages/host/src/features/plugin-instance/composition/plugin-instance.declaration.ts
@@ -1369,7 +1480,8 @@ boundaries:
         - effect
         - "@get-modular/core"
         - "@get-modular/effect"
-      builtins: []
+      builtins:
+        - node:crypto
       runtimeReferences: []
   - id: package.extension.host.feature.running
     dependencyMode: runtime
@@ -2419,6 +2531,7 @@ boundaries:
     entrypoints:
       - packages/host/src/features/connections/index.ts
       - packages/host/src/features/connections/contracts/messages.ts
+      - packages/host/src/features/connections/contracts/claim.ts
       - packages/host/src/features/connections/contracts/connections.ts
       - packages/host/src/features/connections/application/ports/page.ts
       - packages/host/src/features/connections/application/records/open-session.ts
@@ -2447,6 +2560,7 @@ boundaries:
         - effect
         - typebox
       builtins:
+        - node:buffer
         - node:crypto
       runtimeReferences: []
   - id: package.extension.host.feature.connections.test
@@ -2468,9 +2582,92 @@ boundaries:
         - node:assert/strict
         - node:test
       runtimeReferences: []
+  - id: package.extension.host.dom-look
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/dom/look/layout.ts
+      - packages/host/src/dom/look/layout-css.ts
+      - packages/host/src/dom/look/status.ts
+      - packages/host/src/dom/look/action.ts
+      - packages/host/src/dom/look/containers.ts
+      - packages/host/src/dom/look/tabs.ts
+      - packages/host/src/dom/look/field.ts
+      - packages/host/src/dom/look/table.ts
+      - packages/host/src/dom/look/image.ts
+      - packages/host/src/dom/look/index.ts
+    entrypoints:
+      - packages/host/src/dom/look/layout.ts
+      - packages/host/src/dom/look/layout-css.ts
+      - packages/host/src/dom/look/status.ts
+      - packages/host/src/dom/look/action.ts
+      - packages/host/src/dom/look/containers.ts
+      - packages/host/src/dom/look/tabs.ts
+      - packages/host/src/dom/look/field.ts
+      - packages/host/src/dom/look/table.ts
+      - packages/host/src/dom/look/image.ts
+      - packages/host/src/dom/look/index.ts
+    allow:
+      boundaries:
+        - package.extension.core
+        - package.extension.host.dom.contracts
+        - package.extension.host.client
+      packages:
+        - "@extension-foundation/core"
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.dom-testing
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/dom/testing/index.ts
+      - packages/host/src/dom/testing/fixtures.ts
+      - packages/host/src/dom/testing/flags.ts
+      - packages/host/src/dom/testing/inspect.ts
+      - packages/host/src/dom/testing/keyboard.ts
+      - packages/host/src/dom/testing/reopen.ts
+    entrypoints:
+      - packages/host/src/dom/testing/index.ts
+    allow:
+      boundaries:
+        - package.extension.core
+        - package.extension.host.dom.contracts
+      packages:
+        - "@extension-foundation/core"
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.dom-look.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/dom-look
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.host.dom-look
+      packages:
+        - "@extension-foundation/core"
+        - "jsdom"
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
+  - id: package.extension.host.dom-testing.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/dom-testing
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.host.dom-testing
+      packages:
+        - "jsdom"
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.client
     dependencyMode: runtime
     roots:
+      - packages/host/src/client/assets.ts
+      - packages/host/src/client/claim-frame-receiver.ts
       - packages/host/src/client/commands.ts
       - packages/host/src/client/composition/client.factory.ts
       - packages/host/src/client/composition/projections.ts
@@ -2483,12 +2680,15 @@ boundaries:
       - packages/host/src/client/projection.ts
       - packages/host/src/client/session.ts
       - packages/host/src/client/topics.ts
+      - packages/host/src/client/theme.ts
+      - packages/host/src/client/typed-text.ts
       - packages/host/src/client/views.ts
     entrypoints:
       - packages/host/src/client/contracts.ts
       - packages/host/src/client/connection.ts
       - packages/host/src/client/index.ts
       - packages/host/src/client/options.ts
+      - packages/host/src/client/typed-text.ts
       - packages/host/src/client/composition/client.factory.ts
     allow:
       boundaries:
@@ -2502,6 +2702,56 @@ boundaries:
         - "@get-modular/observation"
       builtins: []
       runtimeReferences: []
+  - id: package.extension.host.dom.contracts
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/dom/contracts.ts
+    entrypoints:
+      - packages/host/src/dom/contracts.ts
+    allow:
+      boundaries:
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.dom
+    dependencyMode: runtime
+    roots:
+      - packages/host/src/dom/attempt.ts
+      - packages/host/src/dom/choose-view.ts
+      - packages/host/src/dom/components.ts
+      - packages/host/src/dom/index.ts
+      - packages/host/src/dom/mount-view.ts
+      - packages/host/src/dom/styles.ts
+    entrypoints:
+      - packages/host/src/dom/choose-view.ts
+      - packages/host/src/dom/index.ts
+      - packages/host/src/dom/styles.ts
+    allow:
+      boundaries:
+        - package.extension.host.client
+        - package.extension.host.dom.contracts
+        - package.extension.host.dom-look
+        - package.extension.core
+      packages:
+        - "@extension-foundation/core"
+      builtins: []
+      runtimeReferences: []
+  - id: package.extension.host.dom.test
+    dependencyMode: development
+    roots:
+      - packages/host/test/features/dom
+    entrypoints: []
+    allow:
+      boundaries:
+        - package.extension.host.dom
+      packages:
+        - jsdom
+      builtins:
+        - node:assert/strict
+        - node:test
+      runtimeReferences: []
   - id: package.extension.host.client.test
     dependencyMode: development
     roots:
@@ -2510,6 +2760,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.host.client
+        - package.extension.host.dom
         - package.extension.host.feature.commands
         - package.extension.host.feature.connections
       packages:
@@ -2517,6 +2768,7 @@ boundaries:
         - "@get-modular/assembly"
         - "@get-modular/conformance"
         - "esbuild"
+        - "jsdom"
       builtins:
         - node:assert/strict
         - node:test
@@ -3337,6 +3589,7 @@ boundaries:
       - packages/host/src/trial/journal.ts
       - packages/host/src/trial/report.ts
       - packages/host/src/trial/schedule.ts
+      - packages/host/src/trial/files.ts
     allow:
       boundaries:
         - package.extension.host.trial.byte-loader
@@ -3514,10 +3767,12 @@ boundaries:
     roots:
       - packages/host/src/react/context.ts
       - packages/host/src/react/contracts.ts
+      - packages/host/src/react/drawn-components.ts
       - packages/host/src/react/failure.ts
       - packages/host/src/react/host.ts
       - packages/host/src/react/index.ts
       - packages/host/src/react/loader.ts
+      - packages/host/src/react/native-field.ts
       - packages/host/src/react/place.ts
       - packages/host/src/react/view.ts
     entrypoints:
@@ -3525,10 +3780,12 @@ boundaries:
     allow:
       boundaries:
         - package.extension.host.client
+        - package.extension.host.dom
         - package.extension.core
       packages:
         - "@extension-foundation/core"
         - react
+        - react-dom
       builtins: []
       runtimeReferences: []
   - id: package.extension.host.react.test
@@ -3539,6 +3796,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.host.react
+        - package.extension.host.dom
         - package.extension.host.client
         - package.extension.core
       packages:

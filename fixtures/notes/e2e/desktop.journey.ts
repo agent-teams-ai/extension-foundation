@@ -197,6 +197,10 @@ test("same-account pairing restores an unsaved draft; refusal and another accoun
     const stranger = await openDesktop(installed.app, data, "other");
     try {
       const page = stranger.window;
+      const strangerPanel = page.getByRole("region", { name: "Desk panel", exact: true })
+        .getByRole("article", { name: "Desk panel", exact: true });
+      await strangerPanel.getByText("Desk ready", { exact: true }).waitFor();
+      await strangerPanel.getByText("Draft editing unavailable", { exact: true }).waitFor();
       assert.equal(await page.getByLabel("Desk draft", { exact: true }).count(), 0);
       assert.equal(await page.getByText("private unsaved owner edit", { exact: true }).count(), 0);
       await page.getByRole("tab", { name: "History", exact: true }).click();
@@ -204,6 +208,9 @@ test("same-account pairing restores an unsaved draft; refusal and another accoun
       await history.getByRole("button", { name: "Refresh history", exact: true }).click();
       await history.getByRole("alert").filter({ hasText: "History is unavailable to this connection." }).waitFor();
       await stranger.reconnect();
+      await page.getByRole("tab", { name: "Notes", exact: true }).click();
+      await strangerPanel.getByText("Desk ready", { exact: true }).waitFor();
+      await strangerPanel.getByText("Draft editing unavailable", { exact: true }).waitFor();
       assert.equal(await page.getByLabel("Desk draft", { exact: true }).count(), 0);
     } finally { await stranger.close(); }
     const cli = conversation(data, {}, installed.app);
@@ -213,5 +220,101 @@ test("same-account pairing restores an unsaved draft; refusal and another accoun
   } finally {
     if (complete && desktopsClosed()) await rm(data, { recursive: true });
     else process.stderr.write(`Retained Notes pairing evidence: ${data}\n`);
+  }
+});
+
+test("installed Desk view acts, is revoked, and reopens through the ordinary Electron path", async () => {
+  const installed = await installNotes({ desktop: true, i8b: true, electronI8b: true });
+  const data = await mkdtemp(join(tmpdir(), "ef-notes-electron-i8b-"));
+  let complete = false;
+  try {
+    const desk = installed.desktop?.plugins.find(plugin => plugin.id === "hana/desk");
+    assert.ok(desk !== undefined);
+    const desktop = await openDesktop(installed.app, data, "local", true);
+    try {
+      const page = desktop.window;
+      const second = await desktop.newWindow();
+      await second.getByRole("tab", { name: "Plugins", exact: true }).click();
+      await installDesk(page, desk.archive, desk.digest, false);
+      await Promise.all([page, second].map(window => window.getByRole("tab", { name: "Notes", exact: true }).click()));
+      const contribution = page.getByRole("region", { name: "Desk contribution", exact: true });
+      const create = contribution.getByRole("button", { name: "Create Desk note", exact: true });
+      await Promise.all([create.waitFor(), second.getByRole("region", { name: "Desk contribution", exact: true }).waitFor()]);
+      const old = await create.elementHandle();
+      assert.ok(old !== null);
+      const notes = page.getByRole("region", { name: "Note list", exact: true });
+      await create.focus();
+      await create.click();
+      const decision = page.getByRole("dialog", { name: "Important permission decision", exact: true });
+      await decision.getByRole("heading", { name: "app/issues.create", exact: true }).waitFor();
+      assert.equal(await decision.evaluate(element => element.matches(":modal") && element.contains(document.activeElement)), true);
+      assert.equal(await notes.getByRole("button").count(), 0);
+      await allowCreate(page);
+      await page.waitForFunction(element => element.matches(":focus"), old);
+      assert.equal(await notes.getByRole("button").count(), 0, "answering the question must not replay the refused action");
+      await create.click();
+      await notes.getByRole("button", { name: "Desk note", exact: true }).waitFor();
+      assert.equal(await notes.getByRole("button").count(), 1);
+      await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+      const plugin = page.getByRole("listitem", { name: "hana/desk", exact: true });
+      await plugin.getByRole("button", { name: "Disable", exact: true }).click();
+      await plugin.getByRole("button", { name: "Enable", exact: true }).waitFor();
+      await page.getByRole("tab", { name: "Notes", exact: true }).click();
+      await contribution.waitFor({ state: "detached" });
+      await old.evaluate(node => { node.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+      assert.equal(await notes.getByRole("button").count(), 1);
+      await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+      await plugin.getByRole("button", { name: "Enable", exact: true }).click();
+      await plugin.getByRole("button", { name: "Disable", exact: true }).waitFor();
+      await page.getByRole("tab", { name: "Notes", exact: true }).click();
+      await contribution.getByRole("button", { name: "Create Desk note", exact: true }).waitFor();
+      // Request a different, still-ungranted effect and close the actual page while
+      // its real Host question is open. Observe pagehide, not a synthetic event.
+      await page.getByRole("button", { name: "Command palette", exact: true }).click();
+      await page.getByRole("dialog", { name: "Command palette", exact: true })
+        .getByRole("button", { name: "Notify from Desk", exact: true }).click();
+      const notify = page.getByRole("dialog", { name: "Notify from Desk", exact: true });
+      await notify.getByLabel("projectId", { exact: true }).fill("p1");
+      await notify.getByRole("button", { name: "Run Notify from Desk", exact: true }).click();
+      await page.getByRole("dialog", { name: "Important permission decision", exact: true })
+        .getByRole("heading", { name: "host/notify", exact: true }).waitFor();
+      await page.evaluate(() => { window.addEventListener("pagehide", () => console.info("i8c-real-pagehide"), { once: true }); });
+      const pagehide = page.waitForEvent("console", { predicate: message => message.text() === "i8c-real-pagehide", timeout: 30_000 });
+      await Promise.all([pagehide, desktop.close()]);
+      assert.equal(page.isClosed(), true);
+      assert.equal(desktopsClosed(), true);
+    } finally { await desktop.close(); }
+    const page = desk.manifest.contributes.find(item => item.id === "hana/desk/page");
+    const file = desk.manifest.files.find(item => item.path === page?.views?.at(0)?.web && item.purpose === "view");
+    assert.ok(file !== undefined);
+    const receipts = desktop.i8bReceipts();
+    const reads = receipts.filter(item => item.kind === "notes-i8b-read").map(item => item.value);
+    assert.ok(reads.length > 0, "the installed source must complete an actual Host read");
+    for (const value of reads) {
+      assert.ok(value !== null && typeof value === "object" && "packageDigest" in value && "fileDigest" in value && "size" in value && "bytes" in value && "connection" in value && "controlledRead" in value && "controlledReleased" in value && "active" in value && "held" in value && "acquiredActive" in value && "acquiredHeld" in value);
+      assert.equal(value.packageDigest, desk.digest); assert.equal(value.fileDigest, file.digest);
+      assert.equal(value.size, file.size); assert.equal(value.bytes, file.size);
+      assert.ok(typeof value.connection === "number" && Number.isSafeInteger(value.connection));
+      assert.ok(typeof value.acquiredActive === "number" && value.acquiredActive > 0 && typeof value.acquiredHeld === "number" && value.acquiredHeld > 0);
+    }
+    assert.ok(new Set(reads.map(value => (value as { connection: number }).connection)).size >= 2, "independent connections read the same authorized file");
+    const controlled = reads.filter(value => value !== null && typeof value === "object" && "controlledRead" in value && value.controlledRead === true && "controlledReleased" in value && value.controlledReleased === true);
+    assert.equal(new Set(controlled.map(value => (value as { connection: number }).connection)).size, 2, "two verified reads from independent connections reached the controlled overlap");
+    assert.ok(reads.some(value => value !== null && typeof value === "object" && "active" in value && "held" in value && value.active === 0 && value.held === 0), "an actual lease settled");
+    const frames = receipts.filter(item => item.kind === "notes-i8b-frame").map(item => item.value);
+    for (const value of frames) {
+      assert.ok(value !== null && typeof value === "object" && "fixture" in value);
+      assert.deepEqual(value.fixture, { plugin: desk.id, contribution: "hana/desk/page", digest: desk.digest, view: 0 });
+    }
+    const completed = new Set(frames.filter(value => value !== null && typeof value === "object" && "kind" in value && value.kind === "asset-complete" && "retained" in value && typeof value.retained === "number" && value.retained > 0 && "connection" in value && typeof value.connection === "number").map(value => (value as { connection: number }).connection));
+    for (const value of controlled) assert.ok(completed.has((value as { connection: number }).connection), "each controlled source reached a retained response");
+    assert.ok(frames.some(value => value !== null && typeof value === "object" && "kind" in value && value.kind === "asset-frame" && "encodedTextBytes" in value && typeof value.encodedTextBytes === "number" && value.encodedTextBytes > 0 && "held" in value && typeof value.held === "number" && value.held > 0));
+    assert.ok(frames.some(value => value !== null && typeof value === "object" && "kind" in value && value.kind === "asset-complete" && "retained" in value && typeof value.retained === "number" && value.retained > 0));
+    process.stdout.write(`Notes I8b custody receipts: ${JSON.stringify(receipts)}\n` +
+      "The first two verified reads used controlled overlap; this is not normal timing. Excluded: SQLite and Chromium native allocations, IPC/OS buffers, GC and realm retirement. Reservations are not measured memory.\n");
+    complete = true;
+  } finally {
+    if (complete && desktopsClosed()) { await installed.dispose(); await rm(data, { recursive: true }); }
+    else process.stderr.write(`Retained Notes I8b evidence: ${data}\n`);
   }
 });

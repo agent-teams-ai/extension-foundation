@@ -11,10 +11,12 @@ export function sourceReferences() {
   const bindings = new Map<string, Binding>()
   const sourceKeys = new Map<string, string>()
   const observed = new Map<string, Set<string>>()
+  const revoked = new Set<(reference: string) => void>()
   const forget = (reference: string): void => {
     const prior = bindings.get(reference)
     if (prior !== undefined) {sourceKeys.delete(keyOf(prior.item.source))}
     bindings.delete(reference)
+    if (prior !== undefined) for (const listener of revoked) listener(reference)
   }
   const project = (place: string, items: readonly AuthorizedItem[]) => {
     if (!observed.has(place) && observed.size >= 1000) {throw new HostError("limited", undefined, "limited", "later")}
@@ -43,6 +45,8 @@ export function sourceReferences() {
   })
   return {
     project, resolve,
-    clear: (): void => { bindings.clear(); sourceKeys.clear(); observed.clear() },
+    current: (reference: string): boolean => bindings.has(reference),
+    onRevoked: (listener: (reference: string) => void): (() => void) => { revoked.add(listener); return () => { revoked.delete(listener) } },
+    clear: (): void => { for (const reference of [...bindings.keys()]) forget(reference); sourceKeys.clear(); observed.clear() },
   }
 }

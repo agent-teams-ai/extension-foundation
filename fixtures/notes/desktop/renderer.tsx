@@ -1,7 +1,8 @@
-import { createPluginClient, formOf, inputOf, type PluginClient, type Transport, type ViewItem } from "@extension-foundation/host/client";
+import { browserTheme, createPluginClient, formOf, inputOf, type PluginClient, type Transport, type ViewItem } from "@extension-foundation/host/client";
 import { PluginHost } from "@extension-foundation/host/react";
 import { useValue } from "@extension-foundation/core/ui/react";
 import type { Json } from "@extension-foundation/core";
+import type { ThemeSource } from "@extension-foundation/core/ui";
 import { objectTypes } from "@notes/app-contract";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,8 +19,9 @@ import { matchesShortcut } from "./shortcuts.ts";
 import { History, ReviewedInstall } from "./management.tsx";
 import { ReviewedRemoval } from "./removal.tsx";
 import { ReviewedRollback } from "./rollback.tsx";
+import { installedPage, modulePolicy, type ModuleBridge, type ModulePolicy } from "./installed-page.ts";
 
-declare global { interface Window { readonly notes: Transport } }
+declare global { interface Window { readonly notes: Transport; readonly notesModules: ModuleBridge } }
 type Tab = "Notes" | "Plugins" | "Needs your decision" | "Settings" | "History";
 type Notes = Extract<PageData, { readonly kind: "notes" | "notes-limited" }>;
 type Notification = Extract<PageData, { readonly kind: "notification" }>;
@@ -101,22 +103,36 @@ function Shell({ client, notes, notifications, report }: { readonly client: Plug
     {status === "open" && important !== undefined ? <ImportantQuestion key={important.id + ":" + important.revision} client={client} question={important} report={report} /> : null}
   </>;
 }
-function Application() {
+function Application({ policy, page }: { readonly policy: ModulePolicy | undefined; readonly page: ReturnType<typeof installedPage> | undefined }) {
   const [notes, setNotes] = useState<Notes>();
   const [notifications, setNotifications] = useState<readonly Notification[]>([]);
   const [error, setError] = useState<string>();
-  const [client] = useState(() => createPluginClient({ transport: applicationTransport(window.notes, value => {
+  const [client] = useState(() => createPluginClient({ ...(policy === undefined ? {} : { assets: {
+    budgetBytes: policy.clientBytes, maxTransfers: policy.clientTransfers, crypto: crypto.subtle,
+  } }), transport: applicationTransport(window.notes, value => {
     if (value === undefined) { setNotes(undefined); setNotifications([]); }
     else if (value.kind === "notes" || value.kind === "notes-limited") setNotes(value);
     else if (value.kind === "unavailable") setError("Reconnect refused: cleanup is not settled. No replacement service was started.");
     else setNotifications(previous => [...previous.slice(-19), value]);
   }) }));
   const components = useMemo(() => standardComponents(client, setError), [client]);
+  const [theme, setTheme] = useState<ThemeSource>();
+  useEffect(() => {
+    const owned = browserTheme(document, window);
+    setTheme(owned.source);
+    const close = () => owned.close();
+    window.addEventListener("pagehide", close, { once: true });
+    return () => { window.removeEventListener("pagehide", close); owned.close(); };
+  }, []);
   useEffect(() => { const close = () => client.close(); window.addEventListener("pagehide", close, { once: true }); return () => { window.removeEventListener("pagehide", close); client.close(); }; }, [client]);
-  return <PluginHost client={client} components={components} builtIn={builtIn} failure={({ pluginTitle, repeat }) => <div role="alert">{pluginTitle} could not be displayed. <button onClick={repeat}>Repeat</button></div>}>
+  if (theme === undefined) return null;
+  return <PluginHost theme={theme} client={client} components={components} builtIn={builtIn} {...(page === undefined ? {} : { page })} failure={({ pluginTitle, repeat }) => <div role="alert">{pluginTitle} could not be displayed. <button onClick={repeat}>Repeat</button></div>}>
     {error === undefined ? null : <p role="alert">{error}</p>}<Shell client={client} notes={notes} notifications={notifications} report={setError} />
   </PluginHost>;
 }
 const container = document.getElementById("root");
 if (container === null) throw new Error("notes-root-required");
-createRoot(container).render(<Application />);
+const policy = modulePolicy(await window.notesModules.policy());
+// This owner belongs to the document realm, not a remountable React component.
+const page = policy === undefined ? undefined : installedPage(policy, window.notesModules, () => { console.error("notes-installed-view-failed"); });
+createRoot(container).render(<Application policy={policy} page={page} />);

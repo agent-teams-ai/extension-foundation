@@ -132,11 +132,11 @@ test("close retains an accepted preparation, fences publication, and refuses new
   let puts = 0, loads = 0, stages = 0, commits = 0, exclusions = 0
   const files: Data["files"] = {
     ...given.files,
-    put: async (digest, content) => {
+    put: async (contents) => {
       puts += 1
       reached.resolve()
       await released.promise
-      await given.files.put(digest, content)
+      await given.files.put(contents)
     },
     load: async (...args) => {loads += 1; return given.files.load(...args)},
   }

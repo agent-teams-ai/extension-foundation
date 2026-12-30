@@ -141,7 +141,7 @@ const manifestOf = (given: Given): Manifest => {
 }
 
 const filesOf = (given: Given): PluginFiles => ({
-  put: async () => {},
+  put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) },
   remove: async () => {},
   load: given.load ?? (async () => ({ run: given.run })),
 })

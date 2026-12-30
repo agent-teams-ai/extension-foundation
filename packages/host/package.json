@@ -51,10 +51,14 @@
     "CHANGELOG.md"
   ],
   "peerDependencies": {
-    "react": "catalog:"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "react-dom": {
       "optional": true
     }
   },
@@ -66,6 +70,14 @@
     "./client": {
       "types": "./dist/client/index.d.ts",
       "import": "./dist/client/index.js"
+    },
+    "./dom": {
+      "types": "./dist/dom/index.d.ts",
+      "import": "./dist/dom/index.js"
+    },
+    "./dom/testing": {
+      "types": "./dist/dom/testing/index.d.ts",
+      "import": "./dist/dom/testing/index.js"
     },
     "./react": {
       "types": "./dist/react/index.d.ts",

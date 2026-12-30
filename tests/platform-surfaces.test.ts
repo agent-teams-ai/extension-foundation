@@ -41,6 +41,7 @@ test("closed platform registry rejects invented roles, directory grants, duplica
   assert.ok(row);
   const invalid = [
     { ...layout, extra: true }, { ...layout, surfaces: [{ ...row, id: "client.test" }] }, { ...layout, surfaces: [{ ...row, role: "anything" }] },
+    { ...layout, surfaces: [{ id: row.id, role: row.role, files: row.files, entrypoints: row.entrypoints }] },
     { ...layout, surfaces: [{ ...row, files: ["src/client"] }] },
     { ...layout, surfaces: [{ ...row, files: ["src/features/connections/contracts/messages.ts"] }] },
     { ...layout, surfaces: [row, { ...row, id: "other" }] },

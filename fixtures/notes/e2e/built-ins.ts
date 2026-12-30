@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { BuiltPlugin } from "./build-plugins.ts";
 
 /** Materialize only the trusted application's captured author sources, never a downloaded view. */
-export async function materializeBuiltIns(app: string, plugins: readonly BuiltPlugin[]): Promise<void> {
+export async function materializeBuiltIns(app: string, plugins: readonly BuiltPlugin[], omitDeskView = false): Promise<void> {
   const imports: string[] = ['import type { BuiltIn } from "@extension-foundation/host/react";'];
   const records: string[] = [];
   for (const [index, plugin] of plugins.entries()) {
@@ -19,8 +19,10 @@ export async function materializeBuiltIns(app: string, plugins: readonly BuiltPl
       if (expected === undefined || createHash("sha256").update(bytes).digest("hex") !== expected.digest) throw new Error("built-in-source-changed");
       await writeFile(join(destination, file), bytes);
     }
-    imports.push(`import plugin${index} from ${JSON.stringify("../built-ins/" + name + "/plugin.ts")};`);
-    records.push(`{ plugin: plugin${index}, version: ${JSON.stringify(plugin.manifest.version)}, digest: ${JSON.stringify(plugin.digest)} }`);
+    if (!omitDeskView || plugin.id !== "hana/desk") {
+      imports.push(`import plugin${index} from ${JSON.stringify("../built-ins/" + name + "/plugin.ts")};`);
+      records.push(`{ plugin: plugin${index}, version: ${JSON.stringify(plugin.manifest.version)}, digest: ${JSON.stringify(plugin.digest)} }`);
+    }
   }
   if (plugins.some(plugin => plugin.id === "hana/desk")) imports.push('export { pages, widgets, panels, menus, sections } from "../built-ins/hana-desk/contract.ts";');
   await writeFile(join(app, "desktop", "built-ins.ts"), imports.join("\n") + "\nexport const builtIn: readonly BuiltIn[] = [" + records.join(",\n") + "];\n");

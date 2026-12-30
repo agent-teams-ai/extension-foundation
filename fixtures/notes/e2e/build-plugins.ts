@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { dataPlan, packageDigest, readManifest } from "@extension-foundation/core";
+import type { Manifest } from "@extension-foundation/core";
 import { createHash } from "node:crypto";
 
 export const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -21,12 +22,6 @@ export interface BuiltPlugin {
   readonly source: string;
   readonly sourceFiles: readonly { readonly path: string; readonly digest: string }[];
   readonly contract?: string;
-}
-
-export interface Manifest {
-  readonly version: string;
-  readonly contributes: readonly { readonly id: string }[];
-  readonly requires: readonly { readonly plugin: string }[];
 }
 
 async function execute(command: string, args: readonly string[], cwd: string): Promise<string> {
@@ -111,12 +106,20 @@ interface Answer {
 
 /** A copy of the sources of one plugin, installed with nothing but archives and the registry. */
 async function prepare(folder: string, { id, title, view, version: own = "1.0.0", addedOrdinaryState, versionedStatus, sourceFolder }: Fixture,
-  archives: Readonly<Record<string, string>>): Promise<void> {
+  archives: Readonly<Record<string, string>>, i8b = false): Promise<void> {
   // A workspace author package may already be installed. Copy only its sources;
   // every dependency below must come from the real archive/registry installation.
   await cp(join(repository, "fixtures/plugins", sourceFolder ?? id.replace("/", "-")), folder, {
     recursive: true, filter: source => basename(source) !== "node_modules",
   });
+  if (i8b && id === "hana/desk") {
+    await cp(join(repository, "fixtures/notes/e2e/desktop-w1-author-view.txt"), join(folder, "i8b-view.tsx"));
+    const plugin = join(folder, "plugin.ts");
+    const source = await readFile(plugin, "utf8");
+    const original = 'view: () => import("./view")';
+    if (source.split(original).length !== 2) throw new Error("i8b-desk-view-required");
+    await writeFile(plugin, source.replace(original, 'view: () => import("./i8b-view")'));
+  }
   if (addedOrdinaryState) {
     if (id !== "dave/sender" || own !== "3.0.0") throw new Error("unexpected-rollback-fixture");
     const contract = join(folder, "contract.ts");
@@ -159,7 +162,7 @@ async function pack(folder: string, out: string): Promise<Answer> {
 
 /** Builds the chain inside `work`, outside the repository; no plugin sees the sources of another. */
 export async function buildPlugins(work: string,
-  archives: Readonly<Record<string, string>>, desktop = false, migration = false, copyFixture = false): Promise<{ plugins: readonly BuiltPlugin[]; extra: readonly BuiltPlugin[]; desktop: readonly BuiltPlugin[] }> {
+  archives: Readonly<Record<string, string>>, desktop = false, migration = false, copyFixture = false, i8b = false): Promise<{ plugins: readonly BuiltPlugin[]; extra: readonly BuiltPlugin[]; desktop: readonly BuiltPlugin[] }> {
   const needed = ["@extension-foundation/core", "@extension-foundation/kit", "@notes/app-contract"];
   const installed: Record<string, string> = Object.fromEntries(needed.map((name) => [name, archives[name] ?? ""]));
   const built: BuiltPlugin[] = [];
@@ -175,7 +178,7 @@ export async function buildPlugins(work: string,
     const variant = fixture.sourceFolder === "dave-sender-long" && fixture.version === "3.0.0" ? "-long" : "";
     const folder = join(work, fixture.id.replace("/", "-") + "-" + (fixture.version ?? "1.0.0") + variant);
     await mkdir(folder, { recursive: true });
-    await prepare(folder, fixture, installed);
+    await prepare(folder, fixture, installed, i8b);
     const sourceFiles = await Promise.all((await readdir(folder)).filter(file => /\.(?:ts|tsx)$/u.test(file)).sort().map(async path => ({
       path, digest: createHash("sha256").update(await readFile(join(folder, path))).digest("hex"),
     })));

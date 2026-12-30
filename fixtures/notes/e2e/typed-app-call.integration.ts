@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,13 +24,21 @@ test("Notes calls installed Desk through the typed app path", async () => {
   const { read }: typeof import("@hana/desk/contract") = await import(sdk);
   const directory = await mkdtemp(join(tmpdir(), "ef-typed-notes-"));
   const orm = await openDatabase(directory);
-  const host = await openHost({ storage: pluginStorage(orm), files: pluginFiles(directory),
+  const files = pluginFiles(directory, orm);
+  const host = await openHost({ storage: pluginStorage(orm), files,
     capabilities: applicationCapabilities(notesIn(orm)), rights: applicationRights(local.id),
     history: pluginHistory(orm), secrets: secretStore(orm, directory) });
   try {
     const area = await host.area("notes");
     const preview = await area.preview(`file:${archive}`, local);
     assert.equal((await area.install(preview.preview, local)).status, "selected");
+    const file = preview.manifest.files.find(entry => entry.purpose === "view");
+    assert.ok(file, "installed archive includes a view");
+    const identity = { packageDigest: preview.digest, path: file.path, fileDigest: file.digest, size: file.size };
+    const bytes = await files.read(identity, new AbortController().signal);
+    assert.equal(bytes.byteLength, file.size);
+    assert.equal(`sha256:${createHash("sha256").update(bytes).digest("hex")}`, file.digest);
+    await assert.rejects(files.read({ ...identity, fileDigest: `sha256:${"0".repeat(64)}` }, new AbortController().signal));
     const generatedAnswer: string = await area.callTyped(read, {}, local);
     assert.equal(generatedAnswer, "Desk ready");
     assert.equal(await readDesk(area, read), "Desk ready");

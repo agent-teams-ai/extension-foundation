@@ -1,4 +1,4 @@
-import { defineEntity, p } from "@mikro-orm/core";
+import { Uint8ArrayType, defineEntity, p } from "@mikro-orm/core";
 
 const NoteSchema = defineEntity({
   name: "Note",
@@ -55,3 +55,21 @@ const PluginRecordSchema = defineEntity({
 });
 export class PluginRecord extends PluginRecordSchema.class {}
 PluginRecordSchema.setClass(PluginRecord);
+
+/** Verified resources published as one digest-owned set. */
+const ResourcePackageSchema = defineEntity({
+  name: "ResourcePackage", tableName: "resource_package",
+  properties: { digest: p.string().primary() },
+});
+export class ResourcePackage extends ResourcePackageSchema.class {}
+ResourcePackageSchema.setClass(ResourcePackage);
+
+const ResourceFileSchema = defineEntity({
+  name: "ResourceFile", tableName: "resource_file",
+  properties: {
+    digest: p.string().primary(), path: p.string().primary(),
+    fileDigest: p.string(), size: p.integer(), bytes: p.type(Uint8ArrayType),
+  },
+});
+export class ResourceFile extends ResourceFileSchema.class {}
+ResourceFileSchema.setClass(ResourceFile);
