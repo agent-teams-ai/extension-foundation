@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { mkdtemp, mkdir, realpath, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { pathToFileURL } from "node:url"
+import { execFileSync } from "node:child_process"
 import { canonicalJson, manifestText, readManifest, withoutTexts } from "@extension-foundation/core"
 import test from "node:test"
 import type { Manifest } from "@extension-foundation/core"
@@ -166,9 +166,9 @@ test("local operation dependencies stay local and initialize before their consum
   await symlink(await realpath(resolve("packages/kit/node_modules/typebox")), join(root, "node_modules/typebox"), "dir")
   await writeFile(join(root, "package.json"), JSON.stringify({ type: "module" }))
   await writeFile(join(root, "index.js"), code)
-  const loaded = await import(pathToFileURL(join(root, "index.js")).href)
-  assert.deepEqual(loaded.outer.uses, [{ id: inner.id }])
-  assert.equal(loaded.outer.of[0], loaded.inner)
+  const observed = execFileSync(process.execPath, ["--input-type=module", "-e",
+    'import * as sdk from "./index.js"; console.log(JSON.stringify({ uses: sdk.outer.uses, same: sdk.outer.of[0] === sdk.inner }))'], { cwd: root, encoding: "utf8" })
+  assert.deepEqual(JSON.parse(observed), { uses: [{ id: inner.id }], same: true })
 })
 
 test("cycles in local operation references fail before generation", () => {
