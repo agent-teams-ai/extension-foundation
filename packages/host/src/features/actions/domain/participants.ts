@@ -147,7 +147,6 @@ export function planActions(manifests: readonly Manifest[], given: PlanChoices, 
   }
   const sorted = manifests.toSorted((left, right) => (left.id < right.id ? -1 : 1))
   const all = sorted.flatMap((m) => m.contributes.map((c): Participant => ({ ...c, plugin: m.id, version: m.version })))
-  const found = opened(sorted, all, applications)
   const compatible = (entry: Participant) => {
     if (applications.some((app) => app.builtIn.id === entry.id)) return false
     const app = applications.find((value) => value.id === entry.target)
@@ -155,7 +154,9 @@ export function planActions(manifests: readonly Manifest[], given: PlanChoices, 
     const needs = sorted.find((manifest) => manifest.id === entry.plugin)?.needs ?? []
     return matchesCollectionTarget(entry, needs, app)
   }
-  const targeted = byTarget(all.filter((entry) => compatible(entry) && allowed(entry, found)))
+  const eligible = all.filter(compatible)
+  const found = opened(sorted, eligible, applications)
+  const targeted = byTarget(eligible.filter((entry) => allowed(entry, found)))
   const refused = all
     .filter((entry) => !compatible(entry) || !allowed(entry, found))
     .map((entry): Conflict => ({ target: entry.target, contributions: [entry.id] }))

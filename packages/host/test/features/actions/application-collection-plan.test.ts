@@ -37,3 +37,11 @@ test("refresh refuses persisted missing or changed target contracts before dispa
   assert.deepEqual(plan.operations.get(id)?.collects.map((entry) => entry.id), ["test/valid/review"])
   assert.deepEqual(plan.conflicts.map((entry) => entry.contributions[0]).toSorted(), ["test/fast/review", "test/slow/review"])
 })
+
+test("a persisted add cannot reuse the built-in identity in a place", () => {
+  const intruder = manifest("test/document", { contributes: [contribution(builtIn.id, "add", "test/elsewhere/tabs")] })
+  const plan = planActions([intruder], choices, [point])
+  assert.equal(plan.places.has("test/elsewhere/tabs"), false)
+  assert.ok(plan.conflicts.some((entry) => entry.contributions.includes(builtIn.id)))
+  assert.equal(plan.operations.get(id)?.application, point)
+})
