@@ -1128,6 +1128,14 @@ RootLease own invocation and settlement. The rejection and area probes are in
 `packages/host/test/root/typed-call-revisions.test.ts`. Installed two-author
 and final CMS/FMS qualification remain pending.
 
+The hand-written Host and feature wiring oracles include both collection slots;
+the revision probes reject an incompatible provider and a missing required input.
+The native single-run Scope test checks exclusive storage writer handoff across
+two fresh handles. This is not the multi-attempt `@get-modular/effect` 0.4.0
+smoke: that helper reuses one input handle, whereas the storage contract fences
+each handle permanently after its Scope releases it. An input-factory-capable
+smoke and the final CMS run remain pending; writer fencing is not relaxed.
+
 ### Connection claim evidence
 
 Connections revision 4 returns `{ claim, size, fileDigest }` from the trusted

@@ -16,7 +16,7 @@ import { smoke } from "@get-modular/effect/testing"
 import { Cause, Effect, Exit, Layer, Scope } from "effect"
 import { instanceFactoryModule } from "../../src/composition/instance-factory.module.ts"
 import {
-  capabilitiesInputDeclaration, eventsInputDeclaration, filesInputDeclaration, historyInputDeclaration,
+  capabilitiesInputDeclaration, collectionsInputDeclaration, eventsInputDeclaration, filesInputDeclaration, historyInputDeclaration,
   networkAllowInputDeclaration, rightsInputDeclaration, secretsInputDeclaration, sourcesInputDeclaration,
   storageInputDeclaration, networkSendInputDeclaration, scheduleInputDeclaration,
 } from "../../src/composition/host-inputs.declaration.ts"
@@ -92,7 +92,7 @@ import type { RunningPorts } from "../../src/features/running/composition/runnin
 import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
 import type { Commands } from "../../src/features/commands/contracts/commands.ts"
 import { oneOwner } from "../../src/index.ts"
-import { createMemoryHistory, createMemorySecrets, createMemoryStorage } from "../../src/testing.ts"
+import { createMemoryHistory, createMemorySecrets, createMemoryStorage, createMemoryStorageBacking } from "../../src/testing.ts"
 import { hostBindings } from "../bindings/index.ts"
 import { checkBindings } from "../bindings/wiring.ts"
 
@@ -102,7 +102,7 @@ const declarations = [
   diagnosticsDeclaration, grantsDeclaration, guardedStatesDeclaration, historyDeclaration, installationsDeclaration,
   instanceFactoryDeclaration, namesDeclaration, networkDeclaration, packagesDeclaration, permissionSummaryDeclaration,
   pluginStatesDeclaration, questionsDeclaration, relationGraphDeclaration, runningDeclaration, settingsDeclaration, rootLifetimeDeclaration,
-  capabilitiesInputDeclaration, eventsInputDeclaration, filesInputDeclaration, historyInputDeclaration,
+  capabilitiesInputDeclaration, collectionsInputDeclaration, eventsInputDeclaration, filesInputDeclaration, historyInputDeclaration,
   networkAllowInputDeclaration, rightsInputDeclaration, secretsInputDeclaration, sourcesInputDeclaration,
   storageInputDeclaration, networkSendInputDeclaration, scheduleInputDeclaration,
 ]
@@ -140,10 +140,32 @@ test("the Host modules are wired as the bindings say", async () => {
   })
 })
 
+test("native Host Scope releases its storage writer before a fresh handle acquires it", async () => {
+  const result = await composed()
+  const backing = createMemoryStorageBacking()
+  const first = createMemoryStorage(backing), second = createMemoryStorage(backing)
+  const make = (storage: typeof first) => result.prepared.layer(HostRoots, { inputs: {
+    ...inputs(), storage: { "extension-foundation/host/storage": storage },
+  } })
+  const scope = Effect.runSync(Scope.make())
+  const nextScope = Effect.runSync(Scope.make())
+  try {
+    await Effect.runPromise(Scope.provide(Layer.build(make(first)), scope))
+    await assert.rejects(second.installationSlots.claim(), /already open/)
+    await Effect.runPromise(Scope.close(scope, Exit.void))
+    await assert.rejects(first.installationSlots.claim(), /fenced/)
+    await Effect.runPromise(Scope.provide(Layer.build(make(second)), nextScope))
+    assert.equal((await second.installationSlots.session()).exclusive, true)
+  } finally {
+    await Effect.runPromise(Scope.close(scope, Exit.void))
+    await Effect.runPromise(Scope.close(nextScope, Exit.void))
+  }
+})
+
 test("native smoke builds the actual Host root under failure, defect and interruption", async (context) => {
   const steps = await Effect.runPromise(smoke({ compose: prepareHost, inputs: inputs() }))
   const inputIds = new Set<string>([
-    storageInputDeclaration, filesInputDeclaration, capabilitiesInputDeclaration,
+    storageInputDeclaration, filesInputDeclaration, capabilitiesInputDeclaration, collectionsInputDeclaration,
     eventsInputDeclaration, sourcesInputDeclaration, networkAllowInputDeclaration,
     rightsInputDeclaration, historyInputDeclaration, secretsInputDeclaration,
     networkSendInputDeclaration, scheduleInputDeclaration,

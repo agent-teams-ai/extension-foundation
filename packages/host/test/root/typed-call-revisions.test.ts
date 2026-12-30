@@ -7,6 +7,7 @@ import { callsDeclaration } from "../../src/features/calls/composition/calls.dec
 import { commandsDeclaration } from "../../src/features/commands/composition/commands.declaration.ts"
 import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
 import { namesDeclaration } from "../../src/features/names/composition/names.declaration.ts"
+import { collectionsInputDeclaration } from "../../src/composition/host-inputs.declaration.ts"
 import { prepareHost } from "../../src/composition/host.root.ts"
 
 const cases = [
@@ -15,10 +16,11 @@ const cases = [
   { name: "running", current: 6, previous: 5, declaration: runningDeclaration },
   { name: "commands", current: 6, previous: 5, declaration: commandsDeclaration },
   { name: "names", current: 3, previous: 2, declaration: namesDeclaration },
+  { name: "application-collections", current: 1, previous: 2, declaration: collectionsInputDeclaration },
 ] as const
 const owner = { authority: "extension-foundation", path: ["host", "test"] }
 
-test("typed call contracts bind their new revisions and refuse each previous revision", async () => {
+test("typed call contracts bind their revisions and refuse incompatible revisions", async () => {
   for (const { name, current, previous, declaration } of cases) {
     const id = `extension-foundation/host/${name}`
     const currentContract = defineContract<unknown>()({ id, revision: current })
@@ -49,5 +51,18 @@ test("the actual Host plan binds typed call edges at the intended exact revision
     assert.ok(entry, `${consumer}/${slot}`)
     const contract = slot === "collections" ? "application-collections" : slot
     assert.deepEqual(entry.compatibility, { family: "exact", familyVersion: 1, token: `extension-foundation/host/${contract}/r${revision}` })
+  }
+})
+
+test("application collection input cannot be omitted from either native consumer", async () => {
+  for (const declaration of [actionsDeclaration, namesDeclaration]) {
+    const slot = declaration.slots.find((item) => item.slotId === "collections")
+    assert.ok(slot)
+    const consumer = declareModule({ moduleId: `test/${declaration.moduleId.split("/").at(-1)}-consumer`,
+      implementationId: `test/${declaration.moduleId.split("/").at(-1)}-consumer/default`, owner, provides: [], slots: [slot] })
+    const result = await compileComposition({ declarations: [consumer], profile: { kind: "get-modular.composition-profile", schemaVersion: 1,
+      profileId: "test/collections-missing", roots: [consumer.moduleId],
+      selections: [{ moduleId: consumer.moduleId, implementationId: consumer.implementationId }], bindings: [] } })
+    assert.equal(result.ok, false)
   }
 })
