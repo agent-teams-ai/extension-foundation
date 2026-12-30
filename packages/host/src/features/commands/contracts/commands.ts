@@ -20,7 +20,6 @@ export type CommandFailure =
 
 type Outcome<A> = Effect.Effect<A, CommandFailure>
 
-export interface ChoiceSnapshot { readonly target: string; readonly contribution?: string; readonly selected?: string; readonly revision: number; readonly slots: readonly { readonly plugin: string; readonly condition: string; readonly installationId: string; readonly generationId: string; readonly headRevision: string; readonly digest: string }[] }
 
 export interface ChoiceReview { readonly target: string; readonly contribution?: string; readonly selected?: string; readonly preview: string; readonly expiresAt: number; readonly sources: readonly { readonly plugin: string; readonly digest: string }[]; readonly choices: readonly ("use" | "restore")[] }
 

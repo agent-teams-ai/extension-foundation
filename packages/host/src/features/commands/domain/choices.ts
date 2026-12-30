@@ -4,6 +4,10 @@ export interface Choices {
   readonly order: { readonly [target: string]: readonly string[] }
 }
 
+/** Read only own entries: targets may also be JavaScript prototype names. */
+export const chosen = (choices: Choices, target: string): string | undefined =>
+  Object.entries(choices.picked).find(([name]) => name === target)?.at(1)
+
 const without = <Value>(record: { readonly [key: string]: Value }, key: string) =>
   Object.entries(record).filter(([name]) => name !== key)
 

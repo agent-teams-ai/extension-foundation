@@ -1,13 +1,13 @@
 import { Clock, Effect } from "effect"
 import { canonicalJson } from "@extension-foundation/core"
 import { refuse, requireManage, note } from "../records/guard.ts"
-import { picking } from "../../domain/choices.ts"
+import { chosen, picking } from "../../domain/choices.ts"
 import { settle } from "./settle.ts"
 import type { Settling } from "./settle.ts"
 import type { AreaState } from "../records/area-state.ts"
 import type { Subject } from "../ports/records.ts"
 import type { ChoiceWiring } from "../ports/reviewed-choice.ts"
-import type { ReviewAccess } from "../../contracts/review-access.ts"
+import type { ReviewAccess } from "../records/review-access.ts"
 import { choiceFacts } from "./choice-facts.ts"
 
 export function chooseReviewed<P, R, E>(wired: ChoiceWiring & Settling<P, R, E>, state: AreaState, preview: string, choice: "use" | "restore", by: Subject, access: ReviewAccess) {
@@ -27,7 +27,7 @@ export function chooseReviewed<P, R, E>(wired: ChoiceWiring & Settling<P, R, E>,
       const actual = yield* choiceFacts(wired, state, expected.target, expected.contribution)
       if (canonicalJson(actual) !== canonicalJson({ ...expected, slots: expected.slots.map(slot => ({ ...slot })) })) return yield* refuse(wired, "stale-review")
       const choices = yield* wired.installations.choices(state.area)
-      if (choices.revision !== expected.revision || choices.picked[expected.target] !== expected.selected) return yield* refuse(wired, "stale-review")
+      if (choices.revision !== expected.revision || chosen(choices, expected.target) !== expected.selected) return yield* refuse(wired, "stale-review")
       const now = yield* Clock.currentTimeMillis
       if (!access.current()) return yield* refuse(wired, "stale-review")
       const claimed = state.reviews.claim(preview, { source: { ...source, plugin: review.change.plugin }, action: "choose", choice,

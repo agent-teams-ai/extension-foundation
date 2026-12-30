@@ -1,7 +1,7 @@
 import { canonicalJson } from "@extension-foundation/core"
 import type { Json } from "@extension-foundation/core"
 import { sameRequester } from "../../domain/operation.ts"
-import type { ChoiceSnapshot } from "../../contracts/commands.ts"
+import type { ChoiceSnapshot } from "../../domain/choice-snapshot.ts"
 import type { ChangeAction, Requester } from "../../domain/operation.ts"
 
 export interface ReviewScope {

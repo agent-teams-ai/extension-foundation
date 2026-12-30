@@ -96,7 +96,7 @@ export function replacementEligible(manifests: readonly Manifest[], target: stri
   if (matching.length !== 1) return false
   const found = opened(sorted, eligible, applications)
   if (!found.operations.has(target) && !found.placed.has(target)) return false
-  return allowed(matching[0]!, found)
+  return allowed(matching.at(0)!, found)
 }
 
 const byTarget = (entries: readonly Participant[]) => Map.groupBy(entries, (entry) => entry.target)
