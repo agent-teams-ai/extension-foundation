@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Effect, Queue } from "effect"
+import { Effect, Exit, Queue } from "effect"
 import type { AssetDelivery } from "../../../src/features/connections/index.ts"
 import { HostError } from "../../../src/features/commands/contracts/host-error.ts"
 import type { AuthorizedItem } from "../../../src/features/commands/contracts/view.ts"
@@ -60,6 +60,30 @@ test("a verified file read refusal remains an expected typed denial", async () =
       error instanceof HostError && error.code === "unavailable" && error.retry === "later"))
     assert.equal(closed, 1)
   })))
+})
+
+test("claim failures redact adapter and cleanup details", async () => {
+  for (const failed of ["read", "cleanup"] as const) {
+    const secret = new Error(`private-${failed}-detail`)
+    const result = await Effect.runPromise(Effect.exit(Effect.scoped(Effect.gen(function* () {
+      const delivery: AssetDelivery = {
+        acquire: () => ({
+          read: async () => { throw secret },
+          close: async () => { if (failed === "cleanup") { throw secret } },
+        }),
+        sendFrame: async () => { throw new Error("stop-before-ack") }, onRetired: () => () => {},
+      }
+      const session = yield* harness({ ...idlePage(), assetFile: () => Effect.succeed(file) }, () => {}, delivery)
+      const facet = session.connection.claims
+      assert.ok(facet)
+      const { claim } = yield* Effect.promise(() => facet.issue(request))
+      yield* Effect.promise(() => assert.rejects(facet.consume(claim, delivery), (error: unknown) =>
+        error instanceof Error && error.message === `asset-${failed}-failed` && error.cause === undefined &&
+        !String(error.stack).includes(secret.message)))
+    }))))
+    // An actual cleanup failure remains debt at scope close.
+    assert.equal(Exit.isFailure(result), failed === "cleanup")
+  }
 })
 
 test("a claim cannot consume after its issued file size changes", async () => {

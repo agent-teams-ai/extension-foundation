@@ -18,7 +18,12 @@ function claimDelivery(owner: AssetDelivery, writer: ClaimWriter, session: Sessi
     const acquired = lease
     return { read: async (file, signal) => {
       try { return await acquired.read(file, signal) }
-      catch (error) { if (session.execution.resourceUnavailable(error)) {throw error;} throw new Error("asset-read-failed") }
+      catch (error) {
+        if (session.execution.resourceUnavailable(error)) {throw error}
+        // Deliberately redact adapter details at the claim boundary.
+        // oxlint-disable-next-line eslint/preserve-caught-error
+        throw new Error("asset-read-failed")
+      }
     }, close: () => acquired.close() }
   }, sendFrame: async (text) => {
     try { await writer.sendFrame(text) } catch { throw new Error("asset-writer-failed") }
@@ -88,7 +93,11 @@ export function assetClaims(session: Session) {
       if (closed || session.closed || !entry.live || !sameAssetFile(file, claim.file)) {throw fail()}
       try { await transferAsset(transfer, { expected: claim.file, normalizeSource: true }) }
       catch (error) {
-        if (transfer.cleanupFailed) {throw new Error("asset-cleanup-failed")}
+        if (transfer.cleanupFailed) {
+          // Deliberately redact cleanup details at the claim boundary.
+          // oxlint-disable-next-line eslint/preserve-caught-error
+          throw new Error("asset-cleanup-failed")
+        }
         if (session.execution.resourceUnavailable(error)) {throw session.execution.failure("unavailable", "later")}
         throw error
       }

@@ -10,4 +10,24 @@ governedRoots:
   - packages/node-catalog/src
   - architecture
 nonWaivableRulePrefixes: []
-waivers: []
+waivers:
+  - id: HOST-CLAIM-READ-REDACTION
+    path: packages/host/src/features/connections/application/records/asset-claims.ts
+    line: 24
+    directive: oxlint-disable-next-line
+    rules: [eslint/preserve-caught-error]
+    owner: packages/host
+    reason: The trusted claim boundary exposes a fixed failure and must not disclose adapter error details.
+    createdOn: '2026-12-30'
+    expiresOn: '2027-03-30'
+    decisionRef: docs/architecture/plugin-delivery-plan.md
+  - id: HOST-CLAIM-CLEANUP-REDACTION
+    path: packages/host/src/features/connections/application/records/asset-claims.ts
+    line: 98
+    directive: oxlint-disable-next-line
+    rules: [eslint/preserve-caught-error]
+    owner: packages/host
+    reason: The trusted claim boundary exposes a fixed failure and must not disclose cleanup error details.
+    createdOn: '2026-12-30'
+    expiresOn: '2027-03-30'
+    decisionRef: docs/architecture/plugin-delivery-plan.md
