@@ -86,3 +86,24 @@ test("owner and built-in identity admission is scoped to the area", async () => 
     assert.deepEqual(await b.callTyped(point, { title: "x" }, ann), [{ source: "test/document/builtin", status: "finding", value: { text: "B" } }])
   } finally { await host.close() }
 })
+
+test("an installed author follows the selected area's point across refresh", async () => {
+  const { archiveOf } = await import("./host-support.ts")
+  const different = defineCollect("test/document/review", { input: Type.Object({ title: Type.String() }), output: Type.Object({ code: Type.Number() }) })
+  const aPoint = applicationCollection(point, { area: "a", builtIn: { id: "test/document/builtin", run: async () => ({ text: "A" }) }, order: [] })
+  const bPoint = applicationCollection(different, { area: "b", builtIn: { id: "test/document/builtin", run: async () => ({ code: 1 }) }, order: [] })
+  const given = data()
+  given.archives.set("test/reviewer", archiveOf("test/reviewer", { needs: [{ id: point.op, contract: aPoint.contract }],
+    contributes: [{ id: "test/reviewer/author", action: "collect", target: point.op, fields: {}, uses: [], file: "logic/write.js" }] }))
+  const host = await open({ ...given, applicationCollections: [aPoint, bPoint] })
+  try {
+    const a = await host.area("a"), b = await host.area("b"), absent = await host.area("absent")
+    const preview = await a.preview("mem:test/reviewer", ann)
+    assert.ok(!preview.problems.some(({ code }) => code === "incompatible-target"))
+    await a.install(preview.preview, ann)
+    assert.ok((await a.list()).some((entry) => entry.plugin === "test/reviewer"))
+    assert.ok((await b.preview("mem:test/reviewer", ann)).problems.some(({ code }) => code === "incompatible-target"))
+    assert.ok((await absent.preview("mem:test/reviewer", ann)).problems.some(({ code }) => code === "incompatible-target"))
+    assert.deepEqual(await b.callTyped(different, { title: "x" }, ann), [{ source: "test/document/builtin", status: "finding", value: { code: 1 } }])
+  } finally { await host.close() }
+})
