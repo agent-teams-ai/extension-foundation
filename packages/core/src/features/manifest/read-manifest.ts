@@ -5,7 +5,7 @@ import { isPluginId, isSegment, isStepName, isVersion } from "./ids.ts"
 import { manifestSchema } from "./schema.ts"
 import { isPublicSettingSchema } from "./public-settings.ts"
 import { canonicalJson } from "./canonical-json.ts"
-import type { Manifest, ManifestContribution, Problem } from "./types.ts"
+import type { Manifest, ManifestContribution, ManifestContractDependency, ManifestContractReference, ManifestLocalContractReference, ManifestOperation, Problem } from "./types.ts"
 
 // A web standard of every runtime, declared here: this package compiles without page or Node types.
 declare const TextDecoder: new (label: "utf-8", options: { fatal: true }) => { decode(bytes: Uint8Array): string }
@@ -305,11 +305,11 @@ function versions(manifest: Manifest): Problem[] {
 }
 
 const packagePart = (part: string): boolean => part.length > 0 && part !== "." && part !== ".." &&
-  [...part].every((letter) => "abcdefghijklmnopqrstuvwxyz0123456789-._".includes(letter))
+  /^[a-z0-9._-]+$/u.test(part)
 
 function publicSettings(manifest: Manifest): Problem[] {
   const projection = manifest.publicSettings
-  if (projection === undefined) return []
+  if (projection === undefined) {return []}
   const names = new Set<string>()
   let previous = ""
   for (const field of projection.fields) {
@@ -326,79 +326,99 @@ function publicSettings(manifest: Manifest): Problem[] {
   return projection.fields.length === 0 ? [problem("bad-public-settings", "/publicSettings", "the public settings projection is empty", "publish a field type or remove the projection")] : []
 }
 
-function contractReferences(manifest: Manifest): Problem[] {
-  const problems = manifest.opens.operations.flatMap((operation, index) => {
-    const record = operation.contractReferences
-    if (record === undefined) return [] // Legacy inputs remain readable; the generator supplies a migration diagnostic.
-    const at = `/opens/operations/${index}/contractReferences`
-    const seen = new Set<string>()
-    const problems: Problem[] = []
-    for (const reference of record.entries) {
-      if ("local" in reference) {
-        const use = operation.uses.find((item) => item.id === reference.id)
-        const valid = reference.kind === "settings"
-          ? reference.id === "host/settings" && (manifest.publicSettings?.fields.length ?? 0) > 0 && use !== undefined &&
-            use.on === undefined && use.only === undefined && use.optional === undefined && use.why === undefined
-          : reference.id !== operation.id && manifest.opens.operations.some((item) => item.id === reference.id) &&
-            use !== undefined && manifest.needs.some((need) => need.id === reference.id)
-        if (!valid || seen.has(reference.id)) problems.push(problem("bad-owner-reference", at,
-          `invalid local reference for "${reference.id}"`, "rebuild from the owner source"))
-        seen.add(reference.id)
-        continue
+const settingsId = (id: string): boolean => id === "host/settings"
+
+function localReferenceValid(manifest: Manifest, operation: ManifestOperation, reference: ManifestLocalContractReference): boolean {
+  const use = operation.uses.find((item) => item.id === reference.id)
+  if (reference.kind === "settings") {
+    return settingsId(reference.id) && (manifest.publicSettings?.fields.length ?? 0) > 0 && use !== undefined &&
+      use.on === undefined && use.only === undefined && use.optional === undefined && use.why === undefined
+  }
+  return reference.id !== operation.id && manifest.opens.operations.some((item) => item.id === reference.id) &&
+    use !== undefined && manifest.needs.some((need) => need.id === reference.id)
+}
+
+function ownerPackageValid(name: string): boolean {
+  const parts = name.split("/")
+  const scoped = parts.length === 2 && parts[0]?.startsWith("@") === true && packagePart(parts[0].slice(1)) && packagePart(parts[1] ?? "")
+  return scoped || (parts.length === 1 && packagePart(parts[0] ?? ""))
+}
+
+function closureEdgeValid(edge: ManifestContractDependency, owner: string, byPath: ReadonlyMap<string, ManifestContractDependency>): boolean {
+  const parent = byPath.get(JSON.stringify(edge.path.slice(0, -1)))
+  const rooted = edge.path[0] === owner && edge.path.every(ownerPackageValid) && new Set(edge.path).size === edge.path.length
+  const linked = edge.path.length === 2 || (parent !== undefined && parent.absent !== true)
+  const described = edge.absent === true ? edge.version === undefined && edge.digest === undefined
+    : edge.version !== undefined && isVersion(edge.version) && edge.digest !== undefined
+  return rooted && linked && described
+}
+
+function externalReferenceProblems(manifest: Manifest, reference: ManifestContractReference, at: string): Problem[] {
+  const problems: Problem[] = []
+  const suffix = reference.entry === reference.package ? [] : reference.entry.startsWith(`${reference.package}/`)
+    ? reference.entry.slice(reference.package.length + 1).split("/") : [""]
+  if (!ownerPackageValid(reference.package) || suffix.some((part) => !packagePart(part)) || !isVersion(reference.version) ||
+    manifest.opens.operations.some((item) => item.id === reference.id) || reference.path.some((part) => part === "__proto__" || part === "prototype" || part === "constructor")) {
+    problems.push(problem("bad-owner-reference", at, `invalid public reference for "${reference.id}"`, "rebuild from the owner source"))
+  }
+  const paths = new Set<string>()
+  const byPath = new Map(reference.closure.map((edge) => [JSON.stringify(edge.path), edge] as const))
+  let previous = ""
+  for (const edge of reference.closure) {
+    const path = JSON.stringify(edge.path)
+    if (!closureEdgeValid(edge, reference.package, byPath) || paths.has(path) || (previous !== "" && previous >= path)) {
+      problems.push(problem("bad-owner-reference", at, `invalid dependency closure for "${reference.id}"`, "rebuild from the owner source"))
+    }
+    paths.add(path)
+    previous = path
+  }
+  return problems
+}
+
+function operationReferenceProblems(manifest: Manifest, operation: ManifestOperation, index: number): Problem[] {
+  const record = operation.contractReferences
+  if (record === undefined) {return []} // Legacy inputs remain readable; the generator supplies a migration diagnostic.
+  const at = `/opens/operations/${index}/contractReferences`
+  const seen = new Set<string>()
+  const problems: Problem[] = []
+  for (const reference of record.entries) {
+    if ("local" in reference) {
+      if (!localReferenceValid(manifest, operation, reference) || seen.has(reference.id)) {
+        problems.push(problem("bad-owner-reference", at, `invalid local reference for "${reference.id}"`, "rebuild from the owner source"))
       }
-      const parts = reference.package.split("/")
-      const scoped = parts.length === 2 && parts[0]?.startsWith("@") === true && packagePart(parts[0].slice(1)) && packagePart(parts[1] ?? "")
-      const unscoped = parts.length === 1 && packagePart(parts[0] ?? "")
-      const suffix = reference.entry === reference.package ? [] : reference.entry.startsWith(`${reference.package}/`)
-        ? reference.entry.slice(reference.package.length + 1).split("/") : [""]
-      if ((!scoped && !unscoped) || suffix.some((part) => !packagePart(part)) || !isVersion(reference.version) ||
-        manifest.opens.operations.some((item) => item.id === reference.id) || reference.path.some((part) => part === "__proto__" || part === "prototype" || part === "constructor")) {
-        problems.push(problem("bad-owner-reference", at, `invalid public reference for "${reference.id}"`, "rebuild from the owner source"))
-      }
-      const paths = new Set<string>()
-      const byPath = new Map(reference.closure.map((edge) => [JSON.stringify(edge.path), edge] as const))
-      let previous = ""
-      for (const edge of reference.closure) {
-        const path = JSON.stringify(edge.path)
-        const valid = edge.path[0] === reference.package && edge.path.every((name) => {
-          const pieces = name.split("/")
-          return (pieces.length === 1 && packagePart(pieces[0] ?? "")) ||
-            (pieces.length === 2 && pieces[0]?.startsWith("@") === true && packagePart(pieces[0].slice(1)) && packagePart(pieces[1] ?? ""))
-        }) && new Set(edge.path).size === edge.path.length && (edge.path.length === 2 ||
-          (byPath.has(JSON.stringify(edge.path.slice(0, -1))) && byPath.get(JSON.stringify(edge.path.slice(0, -1)))?.absent !== true)) &&
-          (edge.absent === true ? edge.version === undefined && edge.digest === undefined
-            : edge.version !== undefined && isVersion(edge.version) && edge.digest !== undefined)
-        if (!valid || paths.has(path) || (previous !== "" && previous >= path)) problems.push(problem("bad-owner-reference", at, `invalid dependency closure for "${reference.id}"`, "rebuild from the owner source"))
-        paths.add(path)
-        previous = path
-      }
+    } else {
+      problems.push(...externalReferenceProblems(manifest, reference, at))
       if (seen.has(reference.id) || !operation.uses.some((use) => use.id === reference.id) ||
         !manifest.needs.some((need) => need.id === reference.id)) {
         problems.push(problem("bad-owner-reference", at, `conflicting or unused reference for "${reference.id}"`, "rebuild from the owner source"))
       }
-      seen.add(reference.id)
     }
-    if (operation.uses.some((use) => !seen.has(use.id))) {
-      problems.push(problem("bad-owner-reference", at, "an operation dependency has no owner reference", "rebuild from the owner source"))
-    }
-    return problems
-  })
-  if (problems.length > 0) return problems
+    seen.add(reference.id)
+  }
+  if (operation.uses.some((use) => !seen.has(use.id))) {
+    problems.push(problem("bad-owner-reference", at, "an operation dependency has no owner reference", "rebuild from the owner source"))
+  }
+  return problems
+}
+
+function contractReferences(manifest: Manifest): Problem[] {
+  const referenceProblems = manifest.opens.operations.flatMap((operation, index) => operationReferenceProblems(manifest, operation, index))
+  if (referenceProblems.length > 0) {return referenceProblems}
   const byId = new Map(manifest.opens.operations.map((operation) => [operation.id, operation] as const))
   const active = new Set<string>(), done = new Set<string>()
   const cycle = (id: string): boolean => {
-    if (done.has(id)) return false
-    if (active.has(id)) return true
+    if (done.has(id)) {return false}
+    if (active.has(id)) {return true}
     active.add(id)
     for (const reference of byId.get(id)?.contractReferences?.entries ?? []) {
-      if ("local" in reference && reference.kind === "operation" && cycle(reference.id)) return true
+      if ("local" in reference && reference.kind === "operation" && cycle(reference.id)) {return true}
     }
     active.delete(id)
     done.add(id)
     return false
   }
   for (const operation of manifest.opens.operations) {
-    if (cycle(operation.id)) return [problem("bad-owner-reference", "/opens/operations", `local operation cycle at "${operation.id}"`, "remove the cycle and rebuild")]
+    if (cycle(operation.id)) {return [problem("bad-owner-reference", "/opens/operations", `local operation cycle at "${operation.id}"`, "remove the cycle and rebuild")]}
   }
   return []
 }

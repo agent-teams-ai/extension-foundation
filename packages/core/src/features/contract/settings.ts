@@ -16,6 +16,6 @@ export type SecretHeader = { readonly secret: Secret; readonly prefix?: string }
 /** A value-free public description used only in generated operation contracts. */
 export interface SettingsContract<S> { readonly settingsContract: true; readonly s?: S }
 export function defineSettingsContract(fields: Readonly<Record<string, "value" | "secret">>): SettingsContract<unknown> {
-  if (Object.values(fields).some((kind) => kind !== "value" && kind !== "secret")) throw new TypeError("invalid public settings field")
+  if ((Object.values(fields) as readonly unknown[]).some((kind) => kind !== "value" && kind !== "secret")) {throw new TypeError("invalid public settings field")}
   return described({ kind: "settings-contract", settingsContract: true, fields: frozenCopy(fields) })
 }
