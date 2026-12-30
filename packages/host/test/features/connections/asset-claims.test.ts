@@ -62,6 +62,30 @@ test("a verified file read refusal remains an expected typed denial", async () =
   })))
 })
 
+test("claim snapshots validated request fields once before lookup", async () => {
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    const reads = { from: 0, reference: 0, view: 0, part: 0 }
+    let observed = ""
+    const from = { get reference() { return ++reads.reference === 1 ? "source" : "other" } }
+    const input = {
+      get from() { reads.from++; return from },
+      get view() { return reads.view++ === 0 ? 0 : 1 },
+      get part(): "web" | "style" { return reads.part++ === 0 ? "web" : "style" },
+    }
+    const delivery: AssetDelivery = { acquire: () => undefined, sendFrame: async () => {}, onRetired: () => () => {} }
+    const page = { ...idlePage(), assetFile: (value: { from: { reference: string } }) => {
+      observed = value.from.reference
+      return Effect.succeed(file)
+    } }
+    const session = yield* harness(page, () => {}, delivery)
+    const facet = session.connection.claims
+    assert.ok(facet)
+    yield* Effect.promise(() => facet.issue(input))
+    assert.deepEqual(reads, { from: 1, reference: 1, view: 1, part: 1 })
+    assert.equal(observed, "source")
+  })))
+})
+
 test("claim failures redact adapter and cleanup details", async () => {
   for (const failed of ["read", "cleanup"] as const) {
     const secret = new Error(`private-${failed}-detail`)

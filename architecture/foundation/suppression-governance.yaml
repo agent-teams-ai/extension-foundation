@@ -13,7 +13,7 @@ nonWaivableRulePrefixes: []
 waivers:
   - id: HOST-CLAIM-READ-REDACTION
     path: packages/host/src/features/connections/application/records/asset-claims.ts
-    line: 35
+    line: 36
     directive: oxlint-disable-next-line
     rules: [eslint/preserve-caught-error]
     owner: packages/host
@@ -23,7 +23,7 @@ waivers:
     decisionRef: docs/architecture/plugin-delivery-plan.md
   - id: HOST-CLAIM-CLEANUP-REDACTION
     path: packages/host/src/features/connections/application/records/asset-claims.ts
-    line: 108
+    line: 109
     directive: oxlint-disable-next-line
     rules: [eslint/preserve-caught-error]
     owner: packages/host

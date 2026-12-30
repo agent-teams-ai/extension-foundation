@@ -9,15 +9,16 @@ type ClaimWriter = Pick<AssetDelivery, "sendFrame" | "onRetired">
 interface Claim { readonly request: AssetRequest; readonly file: PluginFile }
 interface Flight { readonly entry: { live: boolean }; readonly transfer: Transfer; readonly done: Promise<void>; readonly session: Session }
 
-function isRequested(value: unknown): value is Requested {
-  if (typeof value !== "object" || value === null) { return false }
+function snapshotRequest(value: unknown): AssetRequest | undefined {
+  if (typeof value !== "object" || value === null) { return }
   const candidate = value as Record<string, unknown>
   const from = candidate.from
-  if (typeof from !== "object" || from === null) { return false }
+  if (typeof from !== "object" || from === null) { return }
   const reference = (from as Record<string, unknown>).reference
-  return typeof reference === "string" && reference.length > 0 && reference.length <= 200 &&
-    typeof candidate.view === "number" && Number.isSafeInteger(candidate.view) && candidate.view >= 0 &&
-    (candidate.part === "web" || candidate.part === "style")
+  const view = candidate.view, part = candidate.part
+  if (typeof reference !== "string" || reference.length === 0 || reference.length > 200 ||
+    typeof view !== "number" || !Number.isSafeInteger(view) || view < 0 || (part !== "web" && part !== "style")) { return }
+  return { kind: "asset", id: 1, from: { reference }, view, part }
 }
 
 /** Translate owner failures at the connection boundary without exposing source details. */
@@ -50,8 +51,8 @@ function claimIssuer(input: {
   return (requestInput: Requested): Promise<{ readonly claim: string; readonly size: number; readonly fileDigest: string }> => {
     if (isClosed() || session.closed || session.assets === undefined) {return Promise.reject(fail())}
     if (claims.size + active.size + pending.size >= 32) {return Promise.reject(session.execution.failure("limited", "later"))}
-    if (!isRequested(requestInput)) {return Promise.reject(fail())}
-    const request: AssetRequest = { kind: "asset", id: 1, from: { reference: requestInput.from.reference }, view: requestInput.view, part: requestInput.part }
+    const request = snapshotRequest(requestInput)
+    if (request === undefined) {return Promise.reject(fail())}
     const work = (async () => {
       const file = await checkedAssetFile(scoped, request)
       if (isClosed() || session.closed || !session.page.sourceCurrent(request.from.reference)) {throw fail()}
