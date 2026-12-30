@@ -9,6 +9,58 @@ type ClaimWriter = Pick<AssetDelivery, "sendFrame" | "onRetired">
 interface Claim { readonly request: AssetRequest; readonly file: PluginFile }
 interface Flight { readonly entry: { live: boolean }; readonly transfer: Transfer; readonly done: Promise<void>; readonly session: Session }
 
+/** Translate owner failures at the connection boundary without exposing source details. */
+function claimDelivery(owner: AssetDelivery, writer: ClaimWriter, session: Session): AssetDelivery {
+  return { acquire: (size, maxFrame) => {
+    let lease: ReturnType<AssetDelivery["acquire"]>
+    try { lease = owner.acquire(size, maxFrame) } catch { throw new Error("asset-owner-failed") }
+    if (lease === undefined) {return}
+    const acquired = lease
+    return { read: async (file, signal) => {
+      try { return await acquired.read(file, signal) }
+      catch (error) { if (session.execution.resourceUnavailable(error)) {throw error;} throw new Error("asset-read-failed") }
+    }, close: () => acquired.close() }
+  }, sendFrame: async (text) => {
+    try { await writer.sendFrame(text) } catch { throw new Error("asset-writer-failed") }
+  }, onRetired: writer.onRetired.bind(writer) }
+}
+
+function claimIssuer(input: {
+  readonly session: Session; readonly scoped: Session; readonly claims: Map<string, Claim>; readonly active: Map<string, Flight>
+  readonly pending: Set<Promise<unknown>>; readonly isClosed: () => boolean
+}) {
+  const { session, scoped, claims, active, pending, isClosed } = input
+  const fail = () => session.execution.failure("unavailable", "never")
+  return (requestInput: Requested): Promise<{ readonly claim: string; readonly size: number; readonly fileDigest: string }> => {
+    if (isClosed() || session.closed || session.assets === undefined) {return Promise.reject(fail())}
+    if (claims.size + active.size + pending.size >= 32) {return Promise.reject(session.execution.failure("limited", "later"))}
+    if (typeof requestInput !== "object" || requestInput === null || typeof requestInput.from !== "object" || requestInput.from === null ||
+        typeof requestInput.from.reference !== "string" || requestInput.from.reference.length === 0 || requestInput.from.reference.length > 200 ||
+        !Number.isSafeInteger(requestInput.view) || requestInput.view < 0 || (requestInput.part !== "web" && requestInput.part !== "style")) {return Promise.reject(fail())}
+    const request: AssetRequest = { kind: "asset", id: 1, from: { reference: requestInput.from.reference }, view: requestInput.view, part: requestInput.part }
+    const work = (async () => {
+      const file = await checkedAssetFile(scoped, request)
+      if (isClosed() || session.closed || !session.page.sourceCurrent(request.from.reference)) {throw fail()}
+      const claim = session.execution.newClaim()
+      if (claims.has(claim) || active.has(claim)) {throw fail()}
+      const snapshot = { ...file }
+      claims.set(claim, { request, file: snapshot })
+      return Object.freeze({ claim, size: snapshot.size, fileDigest: snapshot.fileDigest })
+    })()
+    pending.add(work)
+    void work.then(() => { pending.delete(work); return null }, () => { pending.delete(work); return null })
+    return work
+  }
+}
+
+function claimStopper(claims: Map<string, Claim>, active: Map<string, Flight>) {
+  return (token: string): void => {
+    claims.delete(token)
+    const flight = active.get(token)
+    if (flight !== undefined) { flight.entry.live = false; flight.transfer.abort.abort() }
+  }
+}
+
 /** Connection-owned, private substreams; their ACK namespace is separate from renderer IDs. */
 export function assetClaims(session: Session) {
   const scoped: Session = { ...session, page: { ...session.page, assetFile: (request) => session.page.claimFile(request) } }
@@ -18,28 +70,7 @@ export function assetClaims(session: Session) {
   let closed = false
   let cleanupFailed = false
   const fail = () => session.execution.failure("unavailable", "never")
-  const track = <T>(work: Promise<T>): Promise<T> => {
-    pending.add(work)
-    void work.then(() => { pending.delete(work) }, () => { pending.delete(work) })
-    return work
-  }
-  const issue = (input: Requested): Promise<{ readonly claim: string; readonly size: number; readonly fileDigest: string }> => {
-    if (closed || session.closed || session.assets === undefined) {return Promise.reject(fail())}
-    if (claims.size + active.size + pending.size >= 32) {return Promise.reject(session.execution.failure("limited", "later"))}
-    if (typeof input !== "object" || input === null || typeof input.from !== "object" || input.from === null ||
-        typeof input.from.reference !== "string" || input.from.reference.length === 0 || input.from.reference.length > 200 ||
-        !Number.isSafeInteger(input.view) || input.view < 0 || (input.part !== "web" && input.part !== "style")) {return Promise.reject(fail())}
-    const request: AssetRequest = { kind: "asset", id: 1, from: { reference: input.from.reference }, view: input.view, part: input.part }
-    return track((async () => {
-      const file = await checkedAssetFile(scoped, request)
-      if (closed || session.closed || !session.page.sourceCurrent(request.from.reference)) {throw fail()}
-      const claim = session.execution.newClaim()
-      if (claims.has(claim) || active.has(claim)) {throw fail()}
-      const snapshot = { ...file }
-      claims.set(claim, { request, file: snapshot })
-      return Object.freeze({ claim, size: snapshot.size, fileDigest: snapshot.fileDigest })
-    })())
-  }
+  const issue = claimIssuer({ session, scoped, claims, active, pending, isClosed: () => closed })
   const consume = (token: string, writer: ClaimWriter): Promise<void> => {
     const owner = session.assets
     if (closed || session.closed || owner === undefined) {return Promise.reject(fail())}
@@ -47,18 +78,7 @@ export function assetClaims(session: Session) {
     if (claim === undefined) {return Promise.reject(fail())}
     claims.delete(token)
     let delivery: AssetDelivery
-    try { delivery = { acquire: (size, maxFrame) => {
-      let lease: ReturnType<AssetDelivery["acquire"]>
-      try { lease = owner.acquire(size, maxFrame) } catch { throw new Error("asset-owner-failed") }
-      if (lease === undefined) {return undefined}
-      const acquired = lease
-      return { read: async (file, signal) => {
-        try { return await acquired.read(file, signal) }
-        catch (error) { if (session.execution.resourceUnavailable(error)) {throw error;} throw new Error("asset-read-failed") }
-      }, close: () => acquired.close() }
-    }, sendFrame: async (text) => {
-      try { await writer.sendFrame(text) } catch { throw new Error("asset-writer-failed") }
-    }, onRetired: writer.onRetired.bind(writer) } }
+    try { delivery = claimDelivery(owner, writer, session) }
     catch { return Promise.reject(fail()) }
     const entry = { id: 1, live: true }
     const child: Session = { ...scoped, assets: delivery, active: new Map(), assetAcks: new Map() }
@@ -75,18 +95,14 @@ export function assetClaims(session: Session) {
     })()
     const flight: Flight = { entry, transfer, done, session: child }
     active.set(token, flight)
-    void done.then(() => { active.delete(token) }, () => { cleanupFailed ||= transfer.cleanupFailed; active.delete(token) })
+    void done.then(() => { active.delete(token); return null }, () => { cleanupFailed ||= transfer.cleanupFailed; active.delete(token); return null })
     return done
   }
   const ack = (token: string, offset: number): void => {
     const waiting = active.get(token)?.session.assetAcks.get(1)
     if (waiting !== undefined) { if (waiting.armed && waiting.offset === offset) {waiting.accept();} else {waiting.reject()} }
   }
-  const stop = (token: string): void => {
-    claims.delete(token)
-    const flight = active.get(token)
-    if (flight !== undefined) { flight.entry.live = false; flight.transfer.abort.abort() }
-  }
+  const stop = claimStopper(claims, active)
   const revoke = (reference: string): void => {
     for (const [token, claim] of claims) {if (claim.request.from.reference === reference) { claims.delete(token) }}
     for (const [token, flight] of active) {if (flight.transfer.request.from.reference === reference) { stop(token) }}
