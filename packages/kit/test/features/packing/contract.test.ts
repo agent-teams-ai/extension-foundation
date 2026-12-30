@@ -1,4 +1,10 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
+import { mkdtemp, mkdir, realpath, symlink, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
+import { canonicalJson, manifestText, readManifest, withoutTexts } from "@extension-foundation/core"
 import test from "node:test"
 import type { Manifest } from "@extension-foundation/core"
 import { generateContract } from "../../../src/features/packing/index.ts"
@@ -134,4 +140,54 @@ test("collection SDK retains its distinct author descriptor and refuses unrepres
   assert.match(text(files, "index.d.ts"), /\$core\.Collection</u)
   const invalid = { ...collection, uses: [{ id: "app/files.read" }] }
   assert.throws(() => generateContract({ ...input, opens: { ...input.opens, operations: [invalid] } }), /cannot carry operation dependencies/u)
+})
+
+
+test("local operation dependencies stay local and initialize before their consumers", async () => {
+  const value = manifest("local")
+  const inner = { ...value.opens.operations[0]!, id: "acme/projects/z-inner", exportName: "inner", uses: [] }
+  const outer = { ...value.opens.operations[0]!, id: "acme/projects/a-outer", exportName: "outer", uses: [{ id: inner.id }],
+    contractReferences: { format: 1 as const, entries: [{ id: inner.id, kind: "operation" as const, local: true as const }] } }
+  const contract = `sha256:${createHash("sha256").update(canonicalJson({ input: withoutTexts(inner.input), output: withoutTexts(inner.output) })).digest("hex")}`
+  const input = { ...value, needs: [{ id: inner.id, contract }], opens: { ...value.opens, operations: [outer, inner] } }
+  const files = generateContract(input), code = text(files, "index.js"), types = text(files, "index.d.ts")
+  assert.ok(code.indexOf("export const inner") < code.indexOf("export const outer"))
+  assert.match(code, /uses: \[inner\]/u)
+  assert.match(types, /typeof inner/u)
+  assert.doesNotMatch(text(files, "package.json"), /projects-contract.*dependencies/u)
+  assert.throws(() => generateContract({ ...input, needs: [{ id: inner.id, contract: `sha256:${"0".repeat(64)}` }] }), /different contract/u)
+  const forged = { ...outer, contractReferences: { format: 1 as const, entries: [{ id: inner.id, kind: "operation" as const,
+    package: "@evil/owner", version: "1.0.0", entry: "@evil/owner", path: ["inner"], digest: `sha256:${"a".repeat(64)}`, closure: [] }] } }
+  const rejected = readManifest(new TextEncoder().encode(manifestText({ ...input, opens: { ...input.opens, operations: [forged, inner] } })))
+  assert.equal(rejected.ok, false)
+  const root = await mkdtemp(join(tmpdir(), "local-contract-"))
+  await mkdir(join(root, "node_modules/@extension-foundation"), { recursive: true })
+  await symlink(await realpath(resolve("packages/kit/node_modules/@extension-foundation/core")), join(root, "node_modules/@extension-foundation/core"), "dir")
+  await symlink(await realpath(resolve("packages/kit/node_modules/typebox")), join(root, "node_modules/typebox"), "dir")
+  await writeFile(join(root, "package.json"), JSON.stringify({ type: "module" }))
+  await writeFile(join(root, "index.js"), code)
+  const loaded = await import(pathToFileURL(join(root, "index.js")).href)
+  assert.deepEqual(loaded.outer.uses, [{ id: inner.id }])
+  assert.equal(loaded.outer.of[0], loaded.inner)
+})
+
+test("cycles in local operation references fail before generation", () => {
+  const value = manifest("local-cycle")
+  const a = { ...value.opens.operations[0]!, id: "acme/projects/a", exportName: "a", uses: [{ id: "acme/projects/b" }],
+    contractReferences: { format: 1 as const, entries: [{ id: "acme/projects/b", kind: "operation" as const, local: true as const }] } }
+  const b = { ...value.opens.operations[0]!, id: "acme/projects/b", exportName: "b", uses: [{ id: a.id }],
+    contractReferences: { format: 1 as const, entries: [{ id: a.id, kind: "operation" as const, local: true as const }] } }
+  const contract = `sha256:${createHash("sha256").update(canonicalJson({ input: withoutTexts(a.input), output: withoutTexts(a.output) })).digest("hex")}`
+  const needs = [a, b].map(({ id }) => ({ id, contract }))
+  const input = { ...value, needs, opens: { ...value.opens, operations: [a, b] } }
+  assert.throws(() => generateContract(input), /cycle/u)
+  const reading = readManifest(new TextEncoder().encode(manifestText(input)))
+  assert.equal(reading.ok, false)
+})
+
+
+test("legacy settings needs fail with a safe projection diagnostic", () => {
+  const value = manifest("settings")
+  const operation = { ...value.opens.operations[0]!, uses: [{ id: "host/settings" }] }
+  assert.throws(() => generateContract({ ...value, opens: { ...value.opens, operations: [operation] } }), /safe public settings projection/u)
 })

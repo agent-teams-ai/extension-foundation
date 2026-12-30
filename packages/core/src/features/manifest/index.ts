@@ -4,7 +4,7 @@ export { manifestSchema } from "./schema.ts";
 export { schemaWords } from "./schema-words.ts";
 export type {
   EffectKind, Json, JsonSchema, Manifest, ManifestAction, ManifestContribution, ManifestEvent, ManifestItem,
-  ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestContractReference, ManifestContractDependency, ManifestPlace, ManifestSetting, ManifestState,
+  ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestContractReference, ManifestLocalContractReference, ManifestContractEntry, ManifestContractDependency, ManifestPlace, ManifestSetting, ManifestState,
   ManifestView, Named, NeedUse, Opened, Problem,
 } from "./types.ts";
 export { compareSchemas } from "./compare-schemas.ts";

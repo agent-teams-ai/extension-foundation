@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { canonicalJson, isVersion, manifestText, pluginPackageName, readManifest, withoutTexts } from "@extension-foundation/core"
-import type { Json, Manifest } from "@extension-foundation/core"
+import type { Json, Manifest, ManifestContractReference } from "@extension-foundation/core"
 import { ContractReferenceError, declarationsOf } from "./declarations.ts"
 import type { Declaration } from "./declarations.ts"
 
@@ -66,6 +66,7 @@ const packageFile = (manifest: Manifest, dependencies: Readonly<Record<string, s
  */
 export function generateContract(manifest: Manifest): ReadonlyMap<string, Uint8Array> {
   const refs = manifest.opens.operations.flatMap((operation) => operation.contractReferences?.entries ?? [])
+    .filter((reference): reference is ManifestContractReference => !("local" in reference))
   const versions = new Map<string, string>()
   const digests = new Map<string, string>()
   for (const ref of refs) {
@@ -77,6 +78,15 @@ export function generateContract(manifest: Manifest): ReadonlyMap<string, Uint8A
     }
     versions.set(ref.package, ref.version)
     digests.set(ref.package, ref.digest)
+  }
+  for (const operation of manifest.opens.operations) for (const reference of operation.contractReferences?.entries ?? []) {
+    if (!("local" in reference)) continue
+    const target = manifest.opens.operations.find((item) => item.id === reference.id)
+    const need = manifest.needs.find((item) => item.id === reference.id)
+    if (target === undefined || need === undefined) throw new ContractReferenceError(operation.id, reference.id, `missing local operation "${reference.id}"`)
+    const shape: Json = { input: withoutTexts(target.input), output: withoutTexts(target.output) }
+    const contract = `sha256:${createHash("sha256").update(canonicalJson(shape)).digest("hex")}`
+    if (need.contract !== contract) throw new ContractReferenceError(operation.id, reference.id, `local operation "${reference.id}" has a different contract`)
   }
   const entries = [...new Set(refs.map((ref) => ref.entry))].toSorted()
   const imports = entries.filter((entry) => entry !== "@extension-foundation/core").map((entry, index) => [entry, `$dependency${index}`] as const)

@@ -66,6 +66,9 @@ export interface ManifestContractReference {
   readonly digest: string
   readonly closure: readonly ManifestContractDependency[]
 }
+/** An opened operation of the same plugin; the manifest already records its public export. */
+export interface ManifestLocalContractReference { readonly id: string; readonly kind: "operation"; readonly local: true }
+export type ManifestContractEntry = ManifestContractReference | ManifestLocalContractReference
 /** A resolved dependency edge, or an optional dependency proved absent, in an owner package tree. */
 export interface ManifestContractDependency {
   readonly path: readonly string[]
@@ -77,7 +80,7 @@ export interface ManifestOperation extends Opened {
   readonly input: JsonSchema; readonly output: JsonSchema
   readonly allow: readonly ("handle" | "collect" | "check" | "wrap" | "observe" | "replace")[]
   readonly uses: readonly NeedUse[]
-  readonly contractReferences?: { readonly format: 1; readonly entries: readonly ManifestContractReference[] }
+  readonly contractReferences?: { readonly format: 1; readonly entries: readonly ManifestContractEntry[] }
   readonly object?: "none" | readonly string[]   // fields of the input in the author's order, at least one
   readonly readOnly?: true; readonly long?: true
   readonly raise?: { readonly effect?: "change" | "send" | "run"; readonly importance?: "important" }
