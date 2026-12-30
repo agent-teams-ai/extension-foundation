@@ -22,6 +22,14 @@ export function runningOf(plugins: Plugins<PluginPorts>): Running {
     { installationId: captured.installationId, executionId: captured.executionId, current: () => record.state === "running" && captured.current(), release: captured.release }))
   }
   return Object.freeze({
+    prepareWait: (key, deadline) => {
+      const record = plugins.records.get(recordId(key))
+      const runtime = record?.runtime
+      if (record?.state !== "running" || runtime === undefined) {return undefined}
+      const observed = runtime.prepareWait(deadline)
+      if (observed === undefined) {return undefined}
+      return { wait: observed.wait, current: () => plugins.records.get(recordId(key)) === record && record.state === "running" && record.runtime === runtime && observed.current() }
+    },
     captureInactive: expected => captureInactive(plugins, expected),
     captureRetirement: expected => captureRetirement(plugins, expected),
     start: (value, manifest, ports) => startPlugin(plugins, value, manifest, ports),

@@ -48,3 +48,23 @@ test("revocation while history.start waits prevents the captured listener from e
   assert.equal(newEffects, 1)
   assert.deepEqual(state.store.records("events"), [])
 })
+
+test("pre-capture wait is invalidated when its original action plan is replaced", async () => {
+  const target = "acme/app/save"
+  const original = manifest("acme/app", {
+    operations: [{ id: target, exportName: "save", input: {}, output: {}, allow: [], uses: [] }],
+    contributes: [contribution("acme/app/h", "handle", target)],
+  })
+  const state = world()
+  await withActions(state, actions => Effect.gen(function* () {
+    yield* actions.refresh("team", active(original), choices, new Set())
+    const waiting = actions.prepareWait({ area: "team", target, input: {}, cause: cause() })
+    assert.ok(waiting)
+    assert.equal(yield* waiting.wait, true)
+    assert.equal(waiting.current(), true)
+    const next = actions.prepare("team", active({ ...original, version: "2.0.0" }), choices, new Set())
+    assert.equal(waiting.current(), false, "new plan revokes the original before publication")
+    yield* next.publish
+    assert.equal(waiting.current(), false)
+  }))
+})

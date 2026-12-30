@@ -17,6 +17,8 @@ export interface CapturedOperation {
   readonly release: Effect.Effect<void>
 }
 export interface Actions {
+  /** Prepare a bounded pre-capture wait for the current plan, without acquiring call authority. */
+  readonly prepareWait: (request: AccessRequest) => { readonly current: () => boolean; readonly wait: Effect.Effect<boolean> } | undefined
   /** Capture the exact plan and physical participants before asynchronous authorization. */
   readonly capture: (request: AccessRequest, options?: { readonly lifetime?: RootLease }) => CapturedOperation | undefined
   readonly close: Effect.Effect<CleanupReport>

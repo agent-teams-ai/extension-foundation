@@ -15,6 +15,9 @@ test("native publication retains A's actual call, then serves B without restarti
   await scenario(seen, ({ running, installations, archive, lifetimes }) => Effect.gen(function* () {
     const initial = yield* installations.create(installation(), manifest())
     yield* running.start(initial, manifest(), ports)
+    const waitingOwner = running.prepareWait(key(), (yield* Clock.currentTimeMillis) + 10_000)
+    assert.ok(waitingOwner)
+    assert.equal(waitingOwner.current(), true)
     const originalRoot = yield* lifetimes.open(key().area, cause.root)
     const first = yield* Effect.forkChild(running.invoke(key(), "slow", {}, { cause, lifetime: originalRoot, admitted: () => true }).pipe(
       Effect.ensuring(Effect.sync(originalRoot.release))))
@@ -44,6 +47,7 @@ test("native publication retains A's actual call, then serves B without restarti
     const result = yield* running.update(change)
     assert.equal(result.publication, "committed")
     assert.equal(result.adoption, "matched")
+    assert.equal(waitingOwner.current(), false, "a wait tied to A cannot silently capture B")
     assert.equal(seen.acquired, 2)
     assert.equal(seen.released, 0)
     assert.notEqual(running.observe(key())?.executionId, before)
@@ -120,4 +124,49 @@ test("copying hold refuses a source capture but an unbound call waits without re
     yield* Fiber.join(holding)
     assert.equal(yield* Fiber.join(call), "after-hold")
   }).pipe(Effect.ensuring(Effect.sync(held.release))))
+})
+
+test("a wait started under the copying hold cannot adopt a replacement generation", async () => {
+  const seen = world()
+  await scenario(seen, ({ running, installations, archive }) => Effect.gen(function* () {
+    const initial = yield* installations.create(installation(), manifest())
+    yield* running.start(initial, manifest(), ports)
+    let currentAfter: (() => boolean) | undefined
+    let pending: Fiber.Fiber<boolean> | undefined
+    yield* Effect.scoped(Effect.gen(function* () {
+      yield* running.hold(key(), 1000)
+      const observed = running.prepareWait(key(), (yield* Clock.currentTimeMillis) + 10_000)
+      assert.ok(observed)
+      currentAfter = observed.current
+      pending = yield* Effect.forkChild(observed.wait, { startImmediately: true })
+      const slot = yield* installations.observe(key())
+      const { revision: _revision, pending: _pending, receipts: _receipts, generationSequence: _sequence, ...selection } = {
+        ...initial, version: "2.0.0", digest: "sha256:second", generation: initial.generation + 1,
+        generationId: nextGenerationId(slot)!, headRevision: "head:second", basis: "basis:second",
+      }
+      const reserved = yield* installations.reserveAdmitted(slot, {
+        binding: { operation: "operation:held", by: initial.runsAs, action: "update", choice: "same" },
+        installationId: initial.installationId, basis: slot.basis, selection,
+        request: { domainId: slot.domainId, attemptId: "attempt:held", basis: slot.basis,
+          expectedHead: { generationId: initial.generationId, revision: initial.headRevision },
+          candidate: { generationId: selection.generationId, closureId: selection.digest,
+            contract: { id: "extension-foundation/plugin", revision: "1" }, profile: "cooperative-operation-v1" } },
+      }, admissionFor(initial, "operation:held"))
+      assert.ok(reserved.pending?.selection)
+      yield* archive.saveManifest(initial.key.area, selection.digest, { ...manifest(), version: "2.0.0" })
+      const next = { ...reserved.pending.selection, revision: initial.revision, generationSequence: reserved.generationSequence }
+      const updated = yield* running.update({ current: initial, next, manifest: { ...manifest(), version: "2.0.0" }, ports,
+        reservation: reserved, deadline: (yield* Clock.currentTimeMillis) + 1000,
+        admit: admissionFor(initial, "operation:held"), adopt: (selected: typeof next) => Effect.succeed(selected) })
+      assert.equal(updated.publication, "committed")
+      assert.equal(updated.adoption, "matched")
+    }))
+    assert.ok(pending && currentAfter)
+    assert.equal(yield* Fiber.join(pending), true)
+    assert.equal(currentAfter(), false, "the retained wait cannot acquire B as if it were A")
+    const fresh = running.capture(key(), { deadline: (yield* Clock.currentTimeMillis) + 1000 })
+    assert.ok(fresh)
+    yield* fresh.release
+    yield* running.stop(key())
+  }))
 })

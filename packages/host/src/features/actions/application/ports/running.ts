@@ -33,6 +33,7 @@ export interface CapturedInvocation {
 }
 
 export interface Running {
+  readonly prepareWait: (key: PluginKey, deadline: number) => { readonly current: () => boolean; readonly wait: Effect.Effect<boolean> } | undefined
   /** Captures one physical runtime before asynchronous authorization. Never redirects to a successor. */
   readonly capture: (key: PluginKey, options: { readonly deadline: number; readonly lifetime?: RootLease }) => CapturedInvocation | undefined
   readonly status: (key: PluginKey) => "stopped" | "starting" | "running" | "stopping" | "failed"

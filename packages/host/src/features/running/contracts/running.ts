@@ -29,6 +29,8 @@ export interface CapturedRetirement {
 export interface CapturedInactive { readonly current: () => boolean }
 
 export interface Running extends Switching {
+  /** Observe the exact registration, then await only its temporary copying hold without capturing it. */
+  readonly prepareWait: (key: PluginKey, deadline: number) => { readonly current: () => boolean; readonly wait: Effect.Effect<boolean> } | undefined
   readonly captureInactive: (expected: Installation) => CapturedInactive | undefined
   readonly captureRetirement: (expected: Installation) => CapturedRetirement | undefined
   /** Descriptive actual registration identity. This acquires no lease and grants no call authority. */

@@ -87,6 +87,7 @@ export interface InstanceOwner {
 }
 
 export interface PluginRuntime {
+  readonly prepareWait: (deadline: number) => { readonly current: () => boolean; readonly wait: Effect.Effect<boolean> } | undefined
   readonly capture: (deadline: number, lifetime?: RootLease) => CapturedCall | undefined
   readonly observe: () => { readonly executionId: string; readonly current: () => boolean } | undefined
   readonly matches: (value: Installation) => boolean

@@ -99,6 +99,7 @@ const fakeRunning = (state: World): Running => {
     return Object.assign(invoke, { installationId: "test-installation", executionId: "test-execution", current: () => true, release: Effect.void })
   }
   return {
+    prepareWait: () => ({ current: () => true, wait: Effect.succeed(true) }),
     captureRetirement: () => { throw new Error("unexpected retirement capture") },
     captureInactive: () => { throw new Error("unexpected inactive capture") },
     hold: () => Effect.die("unexpected hold"),

@@ -7,6 +7,7 @@ export function invocationGate() {
   const roots = new Map<object, Set<BoundInvocation<Args, unknown>>>()
   const drained = new Set<() => void>()
   const reopened = new Set<() => void>()
+  const maxWaiting = 1000
   let held: object | undefined
   let stopped = false
   const available = (): boolean => !stopped && held === undefined
@@ -41,6 +42,7 @@ export function invocationGate() {
       if (held === undefined || roots.has(root)) { return true }
       const left = deadline - (yield* Clock.currentTimeMillis)
       if (left <= 0) { return false }
+      if (reopened.size >= maxWaiting) { return false }
       const ready = Promise.withResolvers<void>()
       const resolve = () => { ready.resolve() }
       reopened.add(resolve)

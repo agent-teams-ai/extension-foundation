@@ -28,6 +28,8 @@ const input: JsonSchema = { type: "object", properties: { text: { type: "string"
 const output: JsonSchema = { type: "integer" }
 
 export interface Script {
+  readonly wait?: () => Effect.Effect<boolean>
+  readonly waitCurrent?: () => boolean
   readonly rootOpening?: () => Effect.Effect<void>
   readonly long?: boolean
   readonly output?: JsonSchema
@@ -61,6 +63,7 @@ export const neighbours = (script: Script = {}) => {
     activities: () => Effect.succeed({ activities: [], partial: false }),
   }
   const actions: Actions = {
+    prepareWait: () => ({ current: () => script.waitCurrent?.() ?? true, wait: Effect.suspend(() => script.wait?.() ?? Effect.succeed(true)) }),
     capture: (request) => ({ current: () => true, run: (executing) => Effect.suspend(() => actions.run(executing)), release: Effect.void }),
     close: Effect.succeed({ complete: true, settled: true, debts: [] }),
     prepare: () => ({ publish: Effect.die("unused") }),

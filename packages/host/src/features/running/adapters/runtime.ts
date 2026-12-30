@@ -127,6 +127,11 @@ export function openRuntime(options: Options): PluginRuntime {
   const lifetime = runtimeLifetime(runtime, gate, controllers, { context, custody, holds: switches.holds })
   return {
     capture,
+    prepareWait: (deadline: number) => {
+      const generationId = selectedId()
+      if (!controllers.has(generationId)) {return undefined}
+      return { current: () => current(generationId), wait: gate.wait({}, deadline) }
+    },
     observe: () => {
       const generationId = selectedId()
       const executionId = registrations.get(generationId)

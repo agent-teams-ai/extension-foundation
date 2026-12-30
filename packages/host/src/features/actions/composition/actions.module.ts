@@ -8,7 +8,7 @@ import { WORKERS } from "../application/records/events.ts"
 import type { Delivery } from "../application/records/events.ts"
 import { prepareActions } from "../application/use-cases/prepare-actions.ts"
 import type { Sets } from "../application/use-cases/refresh-actions.ts"
-import { captureOperation } from "../application/operation/captured-operation.ts"
+import { captureOperation, prepareOperationWait } from "../application/operation/captured-operation.ts"
 import { runOperation } from "../application/use-cases/run-operation.ts"
 import type { Actions } from "../contracts/actions.ts"
 import { CallFailed } from "../../plugin-instance/contracts/errors.ts"
@@ -37,6 +37,7 @@ export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (depe
     yield* Effect.addFinalizer(() => deliveries.finalize)
     const operations = { ...neighbours, deliveries }
     const actions: Actions = Object.freeze({
+      prepareWait: request => prepareOperationWait(operations, request),
       prepare: (area, active, choices, idle) => prepareActions({ sets, capabilities, access, preparing, publishing,
         applicationEvents: events.map(({ id }) => id) }, area,
       { manifests: active.map((p) => p.manifest),

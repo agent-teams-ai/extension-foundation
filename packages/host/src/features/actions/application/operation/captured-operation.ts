@@ -35,6 +35,21 @@ interface Run {
   readonly settle: () => void
 }
 
+/** Observe the exact plan and physical owners before waiting; this grants no invocation lease. */
+export function prepareOperationWait(operations: Operations, request: AccessRequest) {
+  const operation = operations.sets.get(request.area)?.operations.get(request.target)
+  if (operation === undefined || !operation.admission.current || (operation.handler ?? operation.replacement) === undefined) {return undefined}
+  const participants = [operation.replacement, operation.handler, ...operation.checks, ...operation.wraps].filter((participant) => participant !== undefined)
+  const owners = [...new Set(participants.map(({ plugin }) => plugin))].map(plugin =>
+    operations.running.prepareWait({ area: request.area, plugin }, request.cause.deadline))
+  if (owners.some(owner => owner === undefined)) {return undefined}
+  const present = owners.filter(owner => owner !== undefined)
+  return {
+    current: () => operation.admission.current && present.every(owner => owner.current()),
+    wait: Effect.map(Effect.forEach(present, owner => owner.wait, { concurrency: "unbounded" }), results => results.every(Boolean)),
+  }
+}
+
 const perform = (activity: Activity, { operation, request, settle }: Run) =>
   Effect.gen(function* () {
     const { answerers, checks, wraps } = yield* prepare(activity, operation, request.input)
