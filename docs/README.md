@@ -11,6 +11,8 @@ code_anchors:
 
 # Documentation
 
+**Local authoring execution:** [Plugin authoring plan](plans/plugin-authoring.md) sequences the synthetic local plugin, independent extension, Host and UI work.
+
 **Start by task:** [Current plugin work and evidence](architecture/plugin-delivery-plan.md#current-plugin-work-and-evidence)
 owns the EF completion ledger and remaining contracts. Its
 [accepted-plan coverage](architecture/plugin-delivery-plan.md#accepted-plan-coverage)
