@@ -168,7 +168,7 @@ export const prepareGuarded = (seen: World) => {
   const listeners = new Set<() => void>()
   const unused = () => Effect.die("unexpected grant mutation in a guarded-state unit fixture")
   const grants: Grants = {
-    revocation: () => 0,
+    revocation: () => 0, authority: () => Object.assign(() => true, { use: () => Effect.succeed(true) }),
     changes: (_area, listener) => Effect.acquireRelease(Effect.sync(() => { listeners.add(listener) }), () => Effect.sync(() => { listeners.delete(listener) })),
     of: unused, add: unused, use: unused, revoke: unused, trust: unused, removeAll: unused, moveObject: unused,
     recoverClaims: unused, retireClaim: unused, retireRoot: unused, recoverRoots: unused,

@@ -1100,10 +1100,10 @@ kernel is not selected and no second lifetime owner is introduced.
 
 ### Typed application calls (candidate)
 
-The Host's existing `commands` revision 5, `calls` revision 4 and `actions`
-revision 6 modules carry an optional
+The Host's existing `commands` revision 5, `calls` revision 5 and `actions`
+revision 7 modules carry an optional
 canonical input/output shape from a typed application call to the same captured
-operation generation. The shape is descriptive compatibility, not authorization.
+operation generation. The shape is descriptive compatibility, not authorization. Actions revision 7 and Calls revision 5 reject the prior equal-numbered but structurally different typed-call and collection contracts; Running retains the reviewed collection revision 6.
 The existing Host owns permissions, object policy, generation admission and
 cleanup; native Effect remains the executor, and no new resource owner or dynamic
 lifecycle mechanism is introduced. The raw string/JSON path remains available.

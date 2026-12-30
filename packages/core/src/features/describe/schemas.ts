@@ -1,6 +1,6 @@
 import { isDescribed } from "../contract/index.ts"
-import type { DefinedOperation } from "../contract/index.ts"
-import { canonicalJson, schemaWords } from "../manifest/index.ts"
+import type { DefinedCallable } from "../contract/index.ts"
+import { canonicalJson, collectionOutput, schemaWords } from "../manifest/index.ts"
 import type { EffectKind, Json, JsonSchema } from "../manifest/index.ts"
 import type { Needed } from "./definitions.ts"
 
@@ -80,10 +80,12 @@ export const contractOf = (sha256: (text: string) => string, { kind, input, outp
 }
 
 /** Canonical input/output data shape of a described operation, independent of schema texts. */
-export function operationShape(value: DefinedOperation): { readonly id: string; readonly input: JsonSchema; readonly output: JsonSchema } {
+export function operationShape(value: DefinedCallable): { readonly id: string; readonly input: JsonSchema; readonly output: JsonSchema } {
   if (!isDescribed(value) || value.kind !== "operation" ||
     !("op" in value) || typeof value.op !== "string" || !("input" in value) || !("output" in value)) {
     throw new TypeError("expected a described operation")
   }
-  return { id: value.op, input: withoutTexts(jsonSchemaOf(value.input)), output: withoutTexts(jsonSchemaOf(value.output)) }
+  const finding = jsonSchemaOf(value.output)
+  const collect = "allow" in value && Array.isArray(value.allow) && value.allow.length === 1 && value.allow[0] === "collect"
+  return { id: value.op, input: withoutTexts(jsonSchemaOf(value.input)), output: withoutTexts(collect ? collectionOutput(finding) : finding) }
 }

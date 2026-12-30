@@ -13,7 +13,7 @@ const record = <T extends TSchema>(value: T) => Type.Record(Type.String(), value
 const fields = record(json)
 const raised = Type.Union([Type.Literal("change"), Type.Literal("send"), Type.Literal("run")])
 const action = Type.Union([
-  Type.Literal("add"), Type.Literal("change"), Type.Literal("check"), Type.Literal("wrap"),
+  Type.Literal("add"), Type.Literal("change"), Type.Literal("collect"), Type.Literal("check"), Type.Literal("wrap"),
   Type.Literal("replace"), Type.Literal("observe"), Type.Literal("handle"),
 ])
 const audience = Type.Union([Type.Literal("person"), Type.Literal("everyone")])
@@ -45,7 +45,7 @@ const place = Type.Object({ ...opened, ...placed })
 const item = Type.Object({ ...opened, ...placed, place: text, allow: list(Type.Union([Type.Literal("change"), Type.Literal("replace")])) })
 const operation = Type.Object({
   ...opened, input: jsonSchema, output: jsonSchema,
-  allow: list(Type.Union([Type.Literal("handle"), Type.Literal("check"), Type.Literal("wrap"), Type.Literal("observe"), Type.Literal("replace")])),
+  allow: Type.Union([list(Type.Union([Type.Literal("handle"), Type.Literal("check"), Type.Literal("wrap"), Type.Literal("observe"), Type.Literal("replace")])), Type.Tuple([Type.Literal("collect")])]),
   uses: list(needUse),
   object: optional(Type.Union([Type.Literal("none"), Type.Array(text, { minItems: 1 })])),
   readOnly: optional(Type.Literal(true)),

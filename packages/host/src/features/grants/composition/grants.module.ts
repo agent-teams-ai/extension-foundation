@@ -35,6 +35,19 @@ function grantsOf(env: Env, lock: Semaphore.Semaphore): Grants {
   return Object.freeze({
     changes: changes.watch,
     revocation: (key) => writer.revocation(grantKey(key)),
+    authority: (key, root) => {
+      const name = grantKey(key)
+      const token = writer.authority(name)
+      if (token === undefined) {return undefined}
+      const use = (id: string) => root === undefined ? Effect.succeed(false) : written(key.area, Effect.gen(function* () {
+        if (!token.current()) {return false}
+        const allowed = yield* useOnce(env, key, id, root)
+        // Wait for the exact physical write before advancing this proof, under the same writer permit.
+        yield* writer.settleKey(name)
+        return allowed && token.advance()
+      }), name)
+      return Object.freeze(Object.assign(token.current, { use }))
+    },
     of: (key) => readGrants(env, key),
     add: (key, grants, origin) => written(key.area, addToGrants(env, key, grants, origin), grantKey(key)),
     use: (key, id, root) => written(key.area, useOnce(env, key, id, root), grantKey(key)),
@@ -60,7 +73,7 @@ export const grantsModule = implement<GrantsPorts>()(grantsDeclaration, ({ stora
   Effect.gen(function* () {
     const lock = yield* Semaphore.make(1)
     const grants = grantsOf({ storage, failures, writes: 0, session: new Map(), changes: 0, roots: new Map(),
-      writing: { pending: new Map(), failed: new Map(), revoking: new Set(), changed: () => { throw new Error("writer not initialized") } },
+      writing: { pending: new Map(), failed: new Map(), revoking: new Set(), invalidated: () => { throw new Error("writer not initialized") }, changed: () => { throw new Error("writer not initialized") } },
     }, lock)
     return { instance: grants, capabilities: { "extension-foundation/host/grants": grants } }
   }),

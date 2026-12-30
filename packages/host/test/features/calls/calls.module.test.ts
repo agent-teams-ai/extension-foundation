@@ -22,7 +22,7 @@ test("a failing provider leaves nothing built", async () => {
 })
 
 test("the captured call contract refuses the previous revision", async () => {
-  for (const [contract, previous] of [[CallsContract, 2]] as const) {
+  for (const [contract, previous] of [[CallsContract, 4]] as const) {
     const owner = { authority: "extension-foundation", path: ["host"] }
     const provider = declareModule({ moduleId: "extension-foundation/host/test-source",
       implementationId: "extension-foundation/host/test-source/default", owner,

@@ -51,22 +51,23 @@ export const report = (
 export const decide = (
   activity: Activity,
   request: Omit<AccessRequest, "area" | "cause">,
+  authority?: () => boolean,
 ): Effect.Effect<Decision> =>
-  Effect.suspend(() => activity.access.decide({ area: activity.area, cause: activity.cause, ...request })).pipe(
+  Effect.suspend(() => activity.access.decide({ area: activity.area, cause: activity.cause, ...request }, authority)).pipe(
     Effect.catchCause((failure) =>
       Failure.hasInterruptsOnly(failure)
         ? Effect.interrupt
         : Effect.succeed<Decision>({ allowed: false, retry: "never", reason: "port" })),
   )
 
-export const permitted = (activity: Activity, participant: Participant, input: Json): Effect.Effect<Decision> =>
+export const permitted = (activity: Activity, participant: Participant, input: Json, authority?: () => boolean): Effect.Effect<Decision> =>
   Effect.suspend(() => {
     const stale: Decision = { allowed: false, retry: "never", reason: "plan" }
     if (!activity.current(participant)) {return Effect.succeed(stale)}
     const { plugin, version, id: contribution, target } = participant
     const captured = activity.captured.get(plugin)
     if (captured === undefined) {return Effect.succeed(stale)}
-    return decide(activity, { target, input, installationId: captured.installationId, takesPart: true, caller: { plugin, version, contribution } }).pipe(
+    return decide(activity, { target, input, installationId: captured.installationId, takesPart: true, caller: { plugin, version, contribution } }, authority).pipe(
       Effect.map((decision) => activity.current(participant) ? decision : stale),
     )
   })
@@ -98,14 +99,14 @@ export const invoke = (
   invocation: Invocation,
 ): Effect.Effect<unknown, CallFailure> =>
   Effect.suspend(() => {
-    if (!activity.current(participant)) {
+    if (!activity.current(participant) || invocation.authority?.() === false) {
       return Effect.fail(activity.failures.call("unavailable", "later"))
     }
     const captured = activity.captured.get(participant.plugin)
     if (captured === undefined) {return Effect.fail(activity.failures.call("unavailable", "later"))}
     activity.busy.add(participant.id)
     return Effect.onExit(captured(participant.id, invocation, {
-      cause: activity.cause, lifetime: activity.lifetime, admitted: () => activity.current(participant),
+      cause: activity.cause, lifetime: activity.lifetime, admitted: () => activity.current(participant) && (invocation.authority?.() ?? true),
     }), (exit) =>
       Effect.sync(() => {
         if (!Exit.hasInterrupts(exit)) {

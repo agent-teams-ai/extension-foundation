@@ -14,7 +14,7 @@ import { RootLifetimeContract } from "../../root-lifetime/composition/root-lifet
 /** The slots of `running`. */
 export { DiagnosticsContract, HistoryContract, InstanceFactoryContract, RightsContract, InstallationsContract, RootLifetimeContract, StateSetsContract }
 
-export const RunningContract = defineContract<Running>()({ id: "extension-foundation/host/running", revision: 5 })
+export const RunningContract = defineContract<Running>()({ id: "extension-foundation/host/running", revision: 6 })
 
 type Fits<Expected, Actual extends Expected> = Actual
 /** Both directions fail compilation if the published shape and the inner scheduling port drift. */

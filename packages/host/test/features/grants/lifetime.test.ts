@@ -167,17 +167,30 @@ test("a late revoke notifies and invalidates sources even after its observer was
     yield* grants.add(key, [grant("x")], "claim")
     let notifications = 0
     yield* grants.changes(key.area, () => { notifications += 1 })
+    yield* grants.retireClaim(key, []) // Wait for the preceding writer to settle.
     const before = grants.revocation(key)
+    const authority = grants.authority(key)
+    const other = grants.authority({ area: key.area, plugin: "test/other" })
+    assert.ok(authority)
+    assert.ok(other)
+    assert.equal(authority(), true)
     delayed = true
     const revoke = yield* Effect.forkChild(grants.revoke(key, ["x"]))
     yield* Deferred.await(entered)
+    assert.equal(authority(), false)
+    assert.equal(other(), true)
+    assert.equal(grants.authority(key), undefined)
     yield* Fiber.interrupt(revoke)
+    assert.equal(grants.authority(key), undefined)
     assert.equal(notifications, 0)
     yield* Deferred.succeed(release, undefined)
     // Retirement's existing write barrier is the exact settlement observer, without a timing sleep.
     yield* grants.retireClaim(key, [])
     assert.equal(notifications, 1)
     assert.ok(grants.revocation(key) > before)
+    assert.equal(authority(), false)
+    assert.equal(other(), true)
+    assert.ok(grants.authority(key)?.())
     assert.deepEqual((yield* grants.of(key)).grants, [])
   })))
 })
@@ -197,6 +210,9 @@ test("a lost terminal writer failure remains observable before root retirement r
   } }
   await withGrants(uncertain, (grants) => Effect.gen(function* () {
     yield* grants.add(key, [grant("x", { lasts: "once", input: "input" })], "claim")
+    yield* grants.retireClaim(key, [])
+    const authority = grants.authority(key)
+    assert.ok(authority)
     lost = true
     const use = yield* Effect.forkChild(grants.use(key, "x", "root"))
     yield* Deferred.await(entered)
@@ -204,8 +220,42 @@ test("a lost terminal writer failure remains observable before root retirement r
     const retirement = yield* Effect.forkChild(Effect.flip(grants.retireRoot(key.area, "root")))
     yield* Deferred.succeed(release, undefined)
     assert.equal((yield* Fiber.join(retirement))._tag, "StorageFailed")
+    assert.equal(authority(), false)
     assert.equal((yield* grants.of(key)).grants.length, 1)
     yield* grants.retireRoot(key.area, "root")
     assert.deepEqual((yield* grants.of(key)).grants, [])
+  }))
+})
+
+test("session-only policy changes invalidate only the owning plugin's authority snapshot", async () => {
+  await withGrants(memoryStorage(), (grants) => Effect.gen(function* () {
+    const own = grants.authority(key)
+    const sibling = grants.authority({ area: key.area, plugin: "test/other" })
+    assert.ok(own)
+    assert.ok(sibling)
+    yield* grants.add(key, [grant("session-change", { lasts: "session", answer: "no" })], "direct")
+    assert.equal(own(), false)
+    assert.equal(sibling(), true)
+  }))
+})
+
+test("once receipts advance only the owning root's proof and revoke still fences it", async () => {
+  await withGrants(memoryStorage(), (grants) => Effect.gen(function* () {
+    yield* grants.add(key, [grant("once-receipt", { lasts: "once", input: "receipt" })], "claim")
+    yield* grants.retireClaim(key, [])
+    const first = grants.authority(key, "root:first")
+    const other = grants.authority(key, "root:other")
+    assert.ok(first); assert.ok(other)
+    const results = yield* Effect.all([first.use("once-receipt"), other.use("once-receipt")], { concurrency: 2 })
+    assert.equal(results.filter(Boolean).length, 1)
+    const winner = results[0] ? first : other
+    const loser = results[0] ? other : first
+    assert.equal(winner(), true)
+    assert.equal(loser(), false)
+    assert.equal(yield* winner.use("once-receipt"), true, "confirmation for the same root advances its exact proof")
+    assert.equal(winner(), true)
+    yield* grants.revoke(key, ["once-receipt"])
+    yield* grants.retireClaim(key, [])
+    assert.equal(winner(), false)
   }))
 })

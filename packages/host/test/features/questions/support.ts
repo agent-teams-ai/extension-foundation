@@ -155,7 +155,7 @@ const memoryGrants = (spend: () => void): Grants => {
   const of = ({ area, plugin }: PluginKey) => held.get(`${area} ${plugin}`) ?? []
   return {
     changes: () => Effect.void,
-    revocation: () => 0,
+    revocation: () => 0, authority: () => Object.assign(() => true, { use: () => Effect.succeed(true) }),
     of: (at) => Effect.sync(() => ({ revision: of(at).length, grants: of(at), trusted: [] })),
     add: (at, added) =>
       Effect.try({ try: spend, catch: (cause) => new StorageFailed({ cause }) }).pipe(

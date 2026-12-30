@@ -310,7 +310,11 @@ const INTEGRATION_EVIDENCE = [
   "packages/host/test/features/running/live-update.test.ts",
   "packages/host/test/features/running/update-close.test.ts",
   "packages/host/test/features/running/retirement.test.ts",
-  "packages/host/test/features/running/native-lifetime.test.ts"
+  "packages/host/test/features/running/native-lifetime.test.ts",
+  "packages/host/test/features/actions/collect.test.ts",
+  "packages/host/test/features/access/access.module.test.ts",
+  "packages/host/test/features/grants/lifetime.test.ts",
+  "packages/host/test/root/collect-authorization.test.ts"
 ];
 const COMMAND = "node architecture/checks/host-consumer-profile.ts && node --test tests/host-consumer-profile.test.ts";
 

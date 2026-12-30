@@ -129,3 +129,37 @@ test("a typed app call cannot use its captured generation after replacement", as
     assert.equal(released, true)
   }))
 })
+
+test("view calls explicitly reject collection until their publication boundary is supported", async () => {
+  const base = neighbours({ effect: "read" })
+  const actions = { ...base.actions, capture: () => ({ shape: { input: "{}", output: "{}" }, current: () => true, finalize: (value: import("@extension-foundation/core").Json) => value,
+    run: () => Effect.succeed(1), release: Effect.void }) }
+  await withCalls({ ...base, actions }, (calls) => Effect.scoped(Effect.gen(function* () {
+    const error = yield* Effect.flip(calls.capture(request(operation), { current: () => true }))
+    assert.equal(error.code, "unsupported")
+    assert.deepEqual(error.detail, { reason: "collect-route" })
+    assert.equal(yield* calls.call(request(operation)), 1)
+  })))
+})
+
+test("an ordinary accepted call keeps its answer after its captured generation retires", async () => {
+  const base = neighbours({ effect: "read" })
+  let current = true
+  const actions = { ...base.actions, prepareWait: () => undefined, capture: () => ({ shape: { input: "{}", output: "{}" }, current: () => current,
+    run: () => Effect.sync(() => { current = false; return 1 }), release: Effect.void }) }
+  await withCalls({ ...base, actions }, (calls) => Effect.gen(function* () {
+    assert.equal(yield* calls.call(request(operation)), 1)
+  }))
+})
+
+test("collection publication holds its existing root lease through the post-scope sweep", async () => {
+  let retired = false
+  const base = neighbours({ effect: "read", onRootRetired: () => { retired = true } })
+  const actions = { ...base.actions, prepareWait: () => undefined, capture: () => ({ shape: { input: "{}", output: "{}" }, current: () => true,
+    finalize: (value: import("@extension-foundation/core").Json) => retired ? 0 : value,
+    run: () => Effect.succeed(1), release: Effect.void }) }
+  await withCalls({ ...base, actions }, (calls) => Effect.gen(function* () {
+    assert.equal(yield* calls.call(request(operation)), 1)
+    assert.equal(retired, true, "the retained publication lease was released")
+  }))
+})

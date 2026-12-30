@@ -15,6 +15,7 @@ export function answersReadOnly(
   { action, target }: ManifestContribution,
   declared: boolean | undefined,
 ): boolean {
+  if (action === "collect") {return true}
   if (action !== "handle" && action !== "replace") {
     return false
   }

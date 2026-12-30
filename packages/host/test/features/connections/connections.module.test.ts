@@ -36,7 +36,9 @@ test("claim facet requires explicit owner opt-in and closes with its connection"
     assert.ok(captured.facet)
     assert.deepEqual(Object.keys(connection).sort(), ["close", "receive"])
     yield* Effect.promise(connection.close)
-    const closedFacet = captured.facet
+    const getClosedFacet = (): ClaimFacet | undefined => captured.facet
+    const closedFacet = getClosedFacet()
+    assert.ok(closedFacet)
     yield* Effect.promise(() => assert.rejects(closedFacet.issue({ from: { reference: "missing" }, view: 0, part: "web" })))
     const failed: { facet?: ClaimFacet } = {}
     const refused = yield* Effect.exit(feature.open("work", by, writer.send, { assets, claimScope, claims: value => {

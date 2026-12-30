@@ -15,7 +15,7 @@ export { QuestionsContract } from "../../questions/composition/questions.contrac
 export { RightsContract } from "../../rights/composition/rights.contracts.ts"
 export { PluginSettingsContract } from "../../settings/composition/settings.contracts.ts"
 
-export const AccessContract = defineContract<Access>()({ id: "extension-foundation/host/access", revision: 3 })
+export const AccessContract = defineContract<Access>()({ id: "extension-foundation/host/access", revision: 5 })
 export const CapabilitiesContract = defineContract<Capabilities>()({ id: "extension-foundation/host/capabilities", revision: 2 })
 
 export interface AccessPorts extends CapabilitiesOf<typeof AccessContract> {}

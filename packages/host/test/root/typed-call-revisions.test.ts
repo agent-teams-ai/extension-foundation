@@ -5,11 +5,13 @@ import { compileComposition, required } from "@get-modular/core"
 import { actionsDeclaration } from "../../src/features/actions/composition/actions.declaration.ts"
 import { callsDeclaration } from "../../src/features/calls/composition/calls.declaration.ts"
 import { commandsDeclaration } from "../../src/features/commands/composition/commands.declaration.ts"
+import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
 import { prepareHost } from "../../src/composition/host.root.ts"
 
 const cases = [
-  { name: "actions", current: 6, previous: 5, declaration: actionsDeclaration },
-  { name: "calls", current: 4, previous: 3, declaration: callsDeclaration },
+  { name: "actions", current: 7, previous: 6, declaration: actionsDeclaration },
+  { name: "calls", current: 5, previous: 4, declaration: callsDeclaration },
+  { name: "running", current: 6, previous: 5, declaration: runningDeclaration },
   { name: "commands", current: 5, previous: 4, declaration: commandsDeclaration },
 ] as const
 const owner = { authority: "extension-foundation", path: ["host", "test"] }
@@ -40,7 +42,7 @@ test("the actual Host plan binds typed call edges at the intended exact revision
   const result = await prepareHost()
   if (result.status !== "prepared") assert.fail(JSON.stringify(result))
   const bindings = result.composition.plan.bindings
-  for (const [consumer, slot, revision] of [["calls", "actions", 6], ["commands", "actions", 6], ["commands", "calls", 4]] as const) {
+  for (const [consumer, slot, revision] of [["calls", "actions", 7], ["commands", "actions", 7], ["commands", "calls", 5], ["actions", "running", 6]] as const) {
     const entry = bindings.find((binding) => binding.consumerImplementationId === `extension-foundation/host/${consumer}/default` && binding.slotId === slot)
     assert.ok(entry, `${consumer}/${slot}`)
     assert.deepEqual(entry.compatibility, { family: "exact", familyVersion: 1, token: `extension-foundation/host/${slot}/r${revision}` })

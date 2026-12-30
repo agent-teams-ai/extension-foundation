@@ -9,8 +9,9 @@ import type { ManifestAction, NeedUse } from "../manifest/index.ts";
 import type { FitsRun, Uses } from "./places.ts";
 // --- operations
 export type Verdict = true | { readonly refuse: string }
-export type OpAllow = "handle" | "check" | "wrap" | "observe" | "replace"
+export type OpAllow = "handle" | "check" | "wrap" | "observe" | "replace" | "collect"
 export type Verbs<I, O, A extends OpAllow> =
+  & ("collect" extends A ? { collect<C, N extends Need = never>(id: string, o: Uses<N> & { run: Load<{ readonly run: (input: Readonly<I>, ctx: C) => Promise<O | null> }> } & FitsRun<N, C>): DescribedContribution } : {})
   & ("check" extends A ? { check<C, N extends Need = never>(id: string, o: Uses<N> & { run: Load<{ readonly run: (input: Readonly<I>, ctx: C) => Promise<Verdict> }> } & FitsRun<N, C>): DescribedContribution } : {})
   & ("wrap" extends A ? { wrap<C, N extends Need = never>(id: string, o: Uses<N> & { run: Load<{ readonly run: (input: Readonly<I>, next: (input: I) => Promise<O>, ctx: C) => Promise<O> }> } & FitsRun<N, C>): DescribedContribution } : {})
   & ("observe" extends A ? { observe<C, N extends Need = never>(id: string, o: Uses<N> & { run: Load<{ readonly run: (done: { readonly input: Readonly<I>; readonly output: Readonly<O> }, ctx: C) => Promise<void> }> } & FitsRun<N, C>): DescribedContribution } : {})
@@ -26,6 +27,8 @@ export interface BoundOp<Id extends string, I, O, Obj extends string = string> {
 export type Operation<I, O, A extends OpAllow, Id extends string = string, U = never, Obj extends string = never> = { readonly u?: U; readonly op: Id; readonly in?: I; readonly out?: O; handle<C, N extends Need = never>(name: string, o: HandleUses<U, N> & { run: Load<{ readonly run: (input: Readonly<I>, ctx: C) => Promise<O> }> } & FitsHandle<Id, U, N, C>): DescribedContribution } & OpOn<Id, I, O, Obj> & Verbs<I, O, A>
 /** A complete operation definition; a bound use or a bare ID cannot be used as a definition. */
 export type DefinedOperation = { readonly op: string; readonly in?: unknown; readonly out?: unknown; readonly handle: (...args: never[]) => unknown }
+export type DefinedCollection = { readonly op: string; readonly in?: unknown; readonly out?: unknown; readonly collect: (...args: never[]) => unknown }
+export type DefinedCallable = DefinedOperation | DefinedCollection
 export type In<T> = T extends { readonly in?: infer I } ? Readonly<Exclude<I, undefined>> : never
 export type Out<T> = T extends { readonly out?: infer O } ? Exclude<O, undefined> : never
 export type Next<T> = (input: In<T>) => Promise<Out<T>>
@@ -43,7 +46,7 @@ const objectFields = (object: string | readonly string[]): "none" | readonly str
   }
   return Object.freeze(fields)
 }
-export const defineOperation: <const Id extends `${string}/${string}/${string}`, I extends TSchema, O extends TSchema, const A extends OpAllow = never, const U extends Need = never, const Obj extends Field<Static<I>> | "none" = never>(id: Id, o: { input: I; output: O; allow?: readonly A[]; uses?: readonly (U extends unknown ? U & ObjectRule<U> : never)[]; object?: Obj | readonly [Obj, ...Obj[]]; readOnly?: true; long?: true; raise?: { effect?: "change" | "send" | "run"; importance?: "important" }; onWrapError?: "stop"; renamedFrom?: readonly `${string}/${string}/${string}`[] } & RequestRule<A, Obj>) => Operation<Static<I>, Static<O>, A, Id, U, Obj> = (id, options) => {
+export const defineOperation: <const Id extends `${string}/${string}/${string}`, I extends TSchema, O extends TSchema, const A extends Exclude<OpAllow, "collect"> = never, const U extends Need = never, const Obj extends Field<Static<I>> | "none" = never>(id: Id, o: { input: I; output: O; allow?: readonly A[]; uses?: readonly (U extends unknown ? U & ObjectRule<U> : never)[]; object?: Obj | readonly [Obj, ...Obj[]]; readOnly?: true; long?: true; raise?: { effect?: "change" | "send" | "run"; importance?: "important" }; onWrapError?: "stop"; renamedFrom?: readonly `${string}/${string}/${string}`[] } & RequestRule<A, Obj>) => Operation<Static<I>, Static<O>, A, Id, U, Obj> = (id, options) => {
   const { input, output, allow, uses, object, readOnly, long, raise, onWrapError, renamedFrom } = options
   const needs = (uses ?? []).map(toUse)
   const verb = (action: ManifestAction) => (name: string, { uses: declared, run }: Options) =>
@@ -59,7 +62,35 @@ export const defineOperation: <const Id extends `${string}/${string}/${string}`,
     ...(onWrapError === undefined ? {} : { onWrapError }),
     ...(renamedFrom === undefined ? {} : { renamedFrom: frozenCopy(renamedFrom) }),
     on: (bind: NonNullable<NeedUse["on"]>) => useOf(source, { id, on: bind }),
-    handle: verb("handle"), check: verb("check"), wrap: verb("wrap"), observe: verb("observe"), replace: verb("replace"),
+    handle: verb("handle"), collect: verb("collect"), check: verb("check"), wrap: verb("wrap"), observe: verb("observe"), replace: verb("replace"),
   }
   return described(source)
+}
+
+/** A data-only, independently evaluated advisory result from a selected contribution. */
+export type CollectionEntry<O> =
+  | { readonly source: string; readonly status: "finding"; readonly value: O }
+  | { readonly source: string; readonly status: "empty" | "denied" | "failed" | "invalid" | "timeout" | "unavailable" }
+
+/** The owner controls the schemas and order; the Host supplies the source identity. */
+export type Collection<I, O, Id extends string = string> = {
+  readonly op: Id
+  readonly in?: I
+  readonly out?: readonly CollectionEntry<O>[]
+  collect<C, N extends Need = never>(id: string, options: Uses<N> & {
+    run: Load<{ readonly run: (input: Readonly<I>, ctx: C) => Promise<O | null> }>
+  } & FitsRun<N, C>): DescribedContribution
+}
+
+export function defineCollect<const Id extends `${string}/${string}/${string}`, I extends TSchema, O extends TSchema>(
+  id: Id, options: { readonly input: I; readonly output: O; readonly renamedFrom?: readonly `${string}/${string}/${string}`[] },
+): Collection<Static<I>, Static<O>, Id> {
+  const source = {
+    kind: "operation" as const, id, op: id, input: options.input, output: options.output,
+    allow: Object.freeze(["collect"]), uses: Object.freeze([]), of: Object.freeze([]), readOnly: true,
+    ...(options.renamedFrom === undefined ? {} : { renamedFrom: frozenCopy(options.renamedFrom) }),
+    collect: (name: string, { uses, run }: Options) =>
+      contribution({ action: "collect", target: id, name, uses: usesOf(uses), refs: [source], load: run }),
+  }
+  return described<Collection<Static<I>, Static<O>, Id>>(source)
 }

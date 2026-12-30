@@ -14,6 +14,7 @@ export interface OperationInfo { readonly input: JsonSchema; readonly output: Js
 export interface CapturedOperation {
   readonly shape: { readonly input: string; readonly output: string }
   readonly current: () => boolean
+  readonly finalize?: (value: Json) => Json
   readonly run: (request: AccessRequest, lifetime: RootLease) => Effect.Effect<Json, CallFailed>
   readonly release: Effect.Effect<void>
 }

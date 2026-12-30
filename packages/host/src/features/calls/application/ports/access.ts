@@ -26,7 +26,7 @@ export type Decision =
   | Allowed
   | { readonly allowed: false; readonly retry: "after-grant" | "never" }
 export interface AccessPort {
-  readonly decide: (request: Request) => Effect.Effect<Decision>
+  readonly decide: (request: Request, authority?: () => boolean) => Effect.Effect<Decision>
   readonly visible: (
     request: Request,
     rows: readonly { readonly type: string; readonly id: readonly string[] }[],

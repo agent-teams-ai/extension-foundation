@@ -16,7 +16,12 @@ export function prepareActions(
   const { conflicts, facts, set } = refreshActions(state, area, installed)
   const previous = state.sets.get(area)
   for (const [id, operation] of previous?.operations ?? []) {
-    if (set.operations.get(id) !== operation) {operation.admission.current = false}
+    const next = set.operations.get(id)
+    if (next !== operation) {operation.admission.current = false}
+    if (operation.collectOwner !== undefined && next?.collectOwner !== operation.collectOwner) {operation.collectOwner.current = false}
+    for (const [entry, admission] of operation.collectAdmissions ?? []) {
+      if (next?.collectAdmissions?.get(entry) !== admission) {admission.current = false}
+    }
   }
   for (const listener of previous?.listeners.keys() ?? []) {
     if (!set.listeners.has(listener)) {previous?.listeners.delete(listener)}

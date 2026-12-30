@@ -10,7 +10,7 @@ summary: Canonical index of proposed, accepted, and superseded Extension Foundat
 
 ## Proposed decisions
 
-None.
+- [ADR-0032: Data-only advisory collection](0032-data-only-advisory-collection.md)
 
 ## Accepted decisions
 

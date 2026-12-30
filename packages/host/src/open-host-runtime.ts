@@ -6,7 +6,7 @@ import { hostCloser } from "./composition/close-host.ts"
 import type { ApplicationEvents } from "./features/actions/composition/actions.contracts.ts"
 import type { AreaCommands } from "./features/commands/contracts/commands.ts"
 import { HostError } from "./features/commands/contracts/host-error.ts"
-import type { DefinedOperation, In, Out, Json } from "@extension-foundation/core"
+import type { DefinedCallable, In, Out, Json } from "@extension-foundation/core"
 import { Type } from "typebox"
 import { Value } from "typebox/value"
 import type { HostOptions } from "./features/commands/contracts/host.ts"
@@ -49,7 +49,7 @@ const permissionsOf = (run: Run, commands: AreaCommands): PermissionMethods => (
 // The names of the commands are the names of the public methods; only `items` and `call` differ.
 const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Omit<Area, "connect"> => {
   const access = { connection: undefined, current: () => !closed() }
-  const callTyped = async <O extends DefinedOperation>(operation: O, input: In<O>, by: Parameters<Area["call"]>[2], options?: Parameters<Area["call"]>[3]): Promise<Out<O>> => {
+  const callTyped = async <O extends DefinedCallable>(operation: O, input: In<O>, by: Parameters<Area["call"]>[2], options?: Parameters<Area["call"]>[3]): Promise<Out<O>> => {
     const shape = operationShape(operation)
     if (!Value.Check(Type.Unsafe<Json>(shape.input), input)) throw new HostError("bad-value")
     const expected = { input: canonicalJson(shape.input), output: canonicalJson(shape.output) }

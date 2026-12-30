@@ -31,6 +31,7 @@ export interface Script {
   readonly wait?: () => Effect.Effect<boolean>
   readonly waitCurrent?: () => boolean
   readonly rootOpening?: () => Effect.Effect<void>
+  readonly onRootRetired?: () => void
   readonly long?: boolean
   readonly output?: JsonSchema
   readonly decide?: (request: AccessRequest) => Effect.Effect<"allowed" | "denied" | "after-grant">
@@ -101,7 +102,7 @@ export const neighbours = (script: Script = {}) => {
       return script.answer?.(value, origin.signal) ?? Promise.resolve(1)
     },
   }
-  return { actions, access, capabilities, history, seen, rootOpening: script.rootOpening }
+  return { actions, access, capabilities, history, seen, rootOpening: script.rootOpening, onRootRetired: script.onRootRetired }
 }
 
 const owner = { authority: "extension-foundation", path: ["host"] }
@@ -143,7 +144,17 @@ export const prepareFeature = (fakes: ReturnType<typeof neighbours>, access: Eff
     owner, provides: [RootLifetimeContract.provide()], slots: [],
   }), () => Effect.map(createMemoryLifetime(), (value) => {
     const port = { ...value, open: (area: string, root: string) => Effect.andThen(
-      Effect.suspend(() => fakes.rootOpening?.() ?? Effect.void), value.open(area, root)) }
+      Effect.suspend(() => fakes.rootOpening?.() ?? Effect.void), value.open(area, root)).pipe(Effect.map((lease) => {
+        if (fakes.onRootRetired === undefined) {return lease}
+        let count = 1
+        const wrap = (inner: typeof lease): typeof lease => {
+          let released = false
+          return { identity: inner.identity, retain: () => {count += 1; return wrap(inner.retain())}, release: () => {
+            if (!released) {released = true; inner.release(); count -= 1; if (count === 0) {fakes.onRootRetired?.()}}
+          } }
+        }
+        return wrap(lease)
+      })) }
     return { instance: port, capabilities: { "extension-foundation/host/root-lifetime": port } }
   }))
   const root = implement<CallsPorts>()(rootDeclaration, (dependencies) =>
