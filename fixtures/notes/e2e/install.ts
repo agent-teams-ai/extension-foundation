@@ -1,4 +1,6 @@
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { buildPlugins, installFlags, pnpm, repository, run, workspaceFile, type BuiltPlugin } from "./build-plugins.ts";
@@ -101,6 +103,20 @@ export async function installNotes(options: { readonly desktop?: boolean; readon
     if (options.desktop) await materializeBuiltIns(app, builtIns);
     await pnpm(installFlags, app);
     await isolated(app);
+    if (options.migration) {
+      const specifier = archives["@extension-foundation/host"];
+      if (specifier === undefined || !specifier.startsWith("file:")) throw new Error("host archive missing");
+      const archive = await readFile(specifier.slice(5));
+      const relative = "dist/features/calls/application/use-cases/run-call.js";
+      const built = await readFile(join(repository, "packages/host", relative));
+      const packed = execFileSync("tar", ["-xzOf", specifier.slice(5), "package/" + relative]);
+      const installed = await readFile(join(app, "node_modules/@extension-foundation/host", relative));
+      const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+      if (!built.includes("prepareWait") || hash(built) !== hash(packed) || hash(built) !== hash(installed)) {
+        throw new Error("installed Host differs from the built queue-aware archive");
+      }
+      process.stderr.write(JSON.stringify({ phase: "host-archive", archiveSha256: hash(archive), runCallSha256: hash(built) }) + "\n");
+    }
     await run([join(app, "node_modules/typescript/bin/tsc"), "--project", "tsconfig.json", "--pretty", "false"], app);
     if (options.desktop) await run([join(app, "desktop/build.ts")], app);
     return { app, plugins, extra, dispose, ...(options.desktop ? { desktop: { entry: join(app, "desktop/out/main.js"), node: process.execPath, plugins: desktop } } : {}) };

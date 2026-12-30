@@ -129,6 +129,18 @@ test("a killed rollback recovers its original committed operation and migrated d
   assert.equal(recovered.generation, committed.generation);
   assert.equal(recovered.data, committed.data);
   assert.equal(recovered.receipts.filter(receipt => receipt.binding.operation === shown.operation).length, 1);
+  const again = conversation(data);
+  try {
+    const second = result<{ preview: string; operation: string; choices: readonly string[] }>(await again.send(request("previewRollback", { plugin })));
+    assert.ok(second.choices.includes("before-update"));
+    const restored = result<{ operation: string; status: string }>(await again.send(request("rollback", { preview: second.preview, data: "before-update" })));
+    assert.equal(restored.operation, second.operation);
+    assert.equal(restored.status, "selected");
+    assert.deepEqual(result(await again.send(request("call", { operation: plugin + "/read", input: {} }))), { value: 7, format: "count" });
+  } finally { await again.end(); }
+  const restored = await selected(data);
+  assert.equal(restored.generation, recovered.generation + 1);
+  assert.equal(restored.data, original.previous.data);
 }));
 
 test("a rollback killed before publication keeps the complete newer selection", () => withData(async data => {
