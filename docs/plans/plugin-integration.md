@@ -1,0 +1,359 @@
+---
+id: architecture.plugin-integration-plan
+type: architecture
+status: proposed
+owner: architecture
+summary: Staged synthetic integration checks for plugin contracts, installed Hosts, live operations, and independent UI surfaces.
+---
+
+# Plugin integration checks
+
+## Current execution
+
+The current EF priority is the [local authoring plan](plugin-authoring.md): an
+application-supplied plugin, an independently authored extension, visible
+behavior and safe restoration. This document preserves the separate staged
+integration checks. Static installation, joint end-to-end execution, native
+live replacement, data migration, browser matrices and a second Host are
+independent claims; finish and report each only when its inputs exist. The
+[shared integration matrix](https://github.com/agent-teams-ai/.github/blob/main/docs/plans/modular-integration.md)
+coordinates cross-repository outcomes. These checks supplement the existing
+[EF delivery plan](../architecture/plugin-delivery-plan.md) and
+[PR #166](https://github.com/agent-teams-ai/extension-foundation/pull/166); they
+do not accept the PR's proposals or create another platform implementation.
+
+Use purpose-built synthetic TEST fixtures, never copies of real applications.
+Record exact source revisions, archive hashes, command, environment and observed
+results. If the same unchanged code and archives already have an adequate
+receipt, reuse it and test only the missing assertion. Package availability from
+a registry is a separate claim from installation of exact local archives. A
+failure blocks its specific boundary; continue unrelated checks. The historical
+observations below were made against EF `78926ef95b1d43010e35e56cde8866566c834af1`
+and Get Modular `f9b4a0e679505540c019cfe4a518c3af19698269`; verify all paths,
+contracts, pins and behavior against the selected current revisions before use.
+
+## P1. Establish the shared inputs
+
+### P1.1 — Map the example to the selected delivery
+
+After the baseline and consumer-standard review, reconcile the current delivery
+ledger, the actual PR #166 head and diff, and existing handoffs. Record the
+accepted source SHAs and artifact hashes, the responsible owner of each shared
+change, and whether each requirement is proven on those bytes, prepared but
+unproven, or missing a contract. Inspect the Host consumer profile and CMS pin,
+Host and plugin-instance roots, running adapter, area commands, package exports,
+versions and privacy. Compare pinned CMS bytes and current upstream, retaining
+the reviewed delta, affected profiles, evidence and rejecting checks.
+
+Check authority, compatibility, preparation and switch separately. An LMU
+dependency does not prove live replacement: the historical `fixedPorts` profile
+returned `updates-not-supported`. If handoff and source differ, return the file,
+two revisions and observation to the owner; stop only that shared change. Deliver
+one verified baseline to P1.2 and P2.1.
+
+### P1.2 — Fix the fixture contract and owners
+
+After P1.1 inspect the selected Notes, Notes contract, Acme Projects, Bob History
+and Carol Rules fixtures. Start with the existing `create-task` input
+`{ projectId: "p1", title: "abcd" }`: Projects calls `issues.create`; Notes
+owns the SQLite write. Projects supplies Overview; History supplies a tab and
+`entry-panels`; Carol already adds Risk, changes a label and extends task
+creation. Reuse rather than reimplement the chain.
+
+The historical `entry-panels` is a panel, not a menu. A third-author menu needs
+its own admitted contract. A Notes task, plugin refresh state, Host activity and
+application-owned canonical history are distinct facts: a timestamp or
+diagnostic list is not `readHistory`. Record one shared set of inputs and expected
+outputs. Assign contract shape to its owner and EF Core; local capability
+binding to the Host adapter; permissions and retirement to I6/S7; live switch to
+D4/I7; data and lineage to D2/D3/I7; installed views to S9/W1–W3/I8b; menus and
+windows to Y1/Y2/I8c; independent application qualification to E1–E7. An absent
+contract limits the corresponding result to its actual compile-only or
+fixture-only boundary. No permissive provider, duplicate enum or cast may hide
+it.
+
+## P2. Contracts and narrow bindings
+
+### P2.1 — Exact operation and point-contract pair
+
+After P1.1, inspect the selected Core matcher and its public exports. Its
+historical `schemaVersion: 2` carrier is an inert isolated matcher input;
+`contributionsForBinding` filters already admitted rows. Neither loads code,
+grants authority nor owns an instance lifetime. It is not a second author path.
+Keep existing tests and add only missing cases:
+
+| Matcher input | Required observation |
+| --- | --- |
+| Exact point r1, `add`, payload contract r2 | One immutable selected row |
+| `observe` with an `add`-only contract | `unsupported-operation-contract`, zero payload validators |
+| Operation absent from point | `unsupported-point-operation`, zero validators |
+| Unknown required point or unsupported required revision | `unknown-required-point` or `unsupported-required-revision`, zero executable imports |
+| Unknown optional contract | Omitted as `unknown-contract`, empty selection |
+| Duplicate contribution identity | `duplicate-contribution-identity`, zero validators |
+| Owner validator throws or returns a Promise | `invalid-owner-validator`, no accepted prefix |
+
+Retain and mutate the original input after matching; verify a frozen result
+against a separately written expected snapshot. Add negative type probes for the
+wrong pair through existing contribution types; widened unknowns still require
+runtime validation. The cross-operation input must reach the pair check and fail
+there, not in unrelated setup. Return a reproducible failure to Core rather
+than writing a consumer matcher.
+
+### P2.2 — Bind admitted behavior to an explicit port
+
+After P1.2 and P2.1, trace the actual selected installed manifest through schema
+checks, admission and the explicitly bound local application capability. On the
+historical baseline, `describeCapability` describes `projects.read` and
+`issues.create`, `applicationCapabilities.run` maps IDs to product functions,
+and the Host's capability module forwards admitted calls. The installed
+`ManifestContribution` action/target route is distinct from the inert P2.1
+carrier; do not assume an automatic bridge.
+
+If the supported installed adapter uses that carrier, test correspondence of
+point, operation, contract and contribution identities internally. Authors do
+not enter revision numbers. Otherwise a test-only binding may accept admitted
+metadata and one already selected narrow port; it must not accept a registry,
+`get(id)`, executable payload or lifecycle control. This proves only the TEST
+matcher; independently trace the supported manifest path for the installed
+claim. Do not add a public bridge just to connect the exercises.
+
+Use a declared GM descriptor and exact slot, with `FactoryDependencies` where
+applicable. Reject unknown descriptors, incompatible revisions, missing
+required slots and duplicate providers before any factory or protected effect.
+Equal text in an external and GM ID does not select a binding. Verify a real
+Notes write through the chosen port. On the installed route explicitly order
+History before Overview and compare the returned items. Keep GM static `many`
+separate from EF's dynamic active selection: prepare does not mutate the former;
+refresh replaces a whole active set and admitted work keeps its prior snapshot.
+No second resolver or registration from a factory. Deliver inputs and evidence
+to P3.1 and P4.1; live replacement is not a dependency.
+
+## P3. Installed behavior, live operation and data
+
+### P3.1 — Independent installation without live replacement
+
+After P2.2, use existing installed Notes process, package and SQLite scenarios.
+Start a clean scenario directory with Projects only and its exact
+`app/issues.create` grant. `p1` and `abcd` create exactly one row with title
+`abcd` and project `p1`. Add the same History archive and then Carol with only
+declared needs. Reuse the existing scenario assertions:
+
+| Action | Expected result |
+| --- | --- |
+| Default task with Carol rule | `[Team] abcd`, exactly one SQLite row |
+| Tabs and nested point | Overview, Log and Risk at their owned points |
+| Explicitly choose Carol replacement | `local-1`; SQLite row count unchanged |
+| Disable History at current revision | Projects running; History disabled; dependent Carol waiting with that reason |
+| Call Projects again | A new valid project record |
+
+Use a valid positive call and a denied call through the same real capability;
+the latter has the expected permission outcome and zero additional writes. Read
+current installation revision before mutations. After remove-with-keep and
+reinstall, reject old questions, revisions and sources. Restart the real child
+process on the same data, verify flags, data and selected replacement, then
+close Host and database and observe natural process exit. Kit trial with mocked
+responses is author feedback, not this proof. No source alias, manually inserted
+expected row, mocked Area or always-allow rights. This installed static result
+can pass when live update is unsupported.
+
+### P3.2 — Join the qualified native live transition
+
+After P3.1 and the GM/LMU native Effect and selected-operation prerequisites,
+accept the real D4/I7 Host API, compatibility decision, single operation handle,
+authorized public status, write policy and exact selected archive identities.
+If the chosen profile still returns `updates-not-supported`, retain the static
+result and leave this row pending. A Promise-only path, disabled mode or refused
+profile is not the native transition. Do not add Effect to an ordinary static
+consumer merely to qualify this row.
+
+Create two compatible installed Projects versions whose handlers visibly write
+`A abcd` and `B abcd` for the same input, using distinct call identities. In a
+profile allowing A to finish after B publishes, admit A and hold it at a
+controlled barrier before its actual write; confirm the table is empty. Submit B
+once through the sole update command, observe its actual commit and execute B.
+Before releasing A, the table has only B; after release, one A and one B exist
+and A used its retained dependencies. If policy refuses A's late write, assert
+that refusal and exactly one B write, and prove retained work on an allowed read.
+For a copying profile apply its required drain and busy behavior instead of
+forcing concurrent publication.
+
+Build C with a genuinely incompatible required use. It is refused by the
+compatibility check before import or effect; B remains useful. Lose the response
+after the real publication, reconcile the original handle and authorized status
+without another submit or business call. The initial response remains unknown
+even after the later status confirms commit. A stale view callback makes no new
+protected effect; already admitted work follows the selected custody policy.
+Hold cleanup A after the external wait ends: its owner and borrowed dependencies
+stay alive until actual settlement. Then observe one physical release and the
+native complete or debt report; retry only a settled debt through its owner.
+Retain actual generation and attempt IDs, archive digests, SQLite effects and
+native witnesses. A timeout or `Promise.race` is not settled cleanup.
+
+### P3.3 — History data, reverse and lost reply
+
+After P3.2 and a storage adapter with qualified conditional writes, use the
+existing D2/D3/I7 and D6 mechanisms. Preserve installation identity and manually
+specified before/after values. A named append-only step changes A
+`{ title: "Keep", assignee: "ann" }` to B
+`{ title: "Keep", assignees: ["ann"] }`; `up` and `down` preserve unknown
+fields and the data owner declares reverse policy for multiple assignees.
+
+Before update create `untouched`, `changed`, `deleted`; after B modify `changed`,
+create `new` and delete `deleted`. On an explicitly reviewed rollback preserving
+eligible edits, `untouched` uses its retained bytes without `down`; `changed` and
+`new` use the declared reverse or a specific refusal; `deleted` remains absent.
+A write of equal bytes is still a write and loses old lineage. Inspect actual
+lineage rather than guessing from equality. A one-way `down` first refuses keeping
+incompatible changes; only a separate explicit snapshot choice may restore the
+old snapshot. Dropping and later reintroducing a named state starts its new
+initial state rather than reviving an old hidden branch.
+
+Inject a lost conditional-write reply after publication. Reconcile the original
+operation and retain sets until the outcome is known; never rerun a conversion
+on uncertainty. Compare Kit's static `check --against` warnings with this data
+journey, but do not count them as executed migration or rollback. Deliver record
+values, `down` counts and original outcome; if conditional storage is absent,
+keep the live data claim pending.
+
+### P3.4 — Optional Projects rename connector
+
+After P2.2 and the qualified GM example and borrowed-store contracts, take the
+actual public `renameProject`, `readHistory` and discriminated `kind` result.
+The application connector maps the external contract to its explicit narrow
+port; matching ID text does not bind it. The store creator remains its sole
+lifetime owner and closes it after all borrowers. Installed extensions do not
+import GM implementation modules.
+
+With an authenticated session separate from command input, rename `p1` from
+revision 1 to ` Second `: expect `applied`, trimmed `Second`, revision 2 and one
+new history record. Repeating at revision 2 returns `unchanged` without another
+record; revision 1 returns `revision-conflict` even for the current name.
+Invalid name and forbidden calls change neither data nor history. For a selected
+file profile verify persisted data from a fresh process. Disable the History
+view, perform an allowed rename, verify it through the trusted application read,
+and re-enable. If the view cannot read canonical history, mark that delivery
+separately pending: refresh time or Host activity is not proof. This optional
+connector does not gate the installed create-task journey.
+
+## P4. UI and portability
+
+### P4.1 — Installed History in browser renderers
+
+After P3.1, accept the actual I8b/S9/W1–W3 source, installed archive hashes,
+loader and browser runner. A wire contract or built-in label alone does not
+prove an installed view. Use the same Projects, History and Carol archives in
+React, Vue and plain pages, and invoke a useful action through the real Host and
+application read adapter. If History requires a changed archive, record its new
+digest and repeat affected installed checks.
+
+Type `a`, delay its acknowledgement, type `ab`, then deliver the old reply:
+draft, cursor and focus remain at `ab`; current acknowledgement does not reset
+it, while an explicit reset has a new identity. Change theme and disable a
+neighbor during input: preserve the field and close the removed scope once.
+Apply the declared incompatible-draft policy on subject or installation change.
+Delay an initial mount past fallback, then release it: fallback stays useful and
+the late mount closes once without modifying DOM. Reject skipped asset offsets,
+duplicate chunks and stale source before module or stylesheet use; only complete
+bytes with the expected digest may load.
+
+For the full claim run all nine page/engine combinations across actual Chromium,
+Firefox and WebKit. Record action, ordinary application read, late response,
+close count, focus, selection and response codes for each. A clean run with
+source bytes withheld must lose that view before import; inspect caches and
+loader if it does not. A browser launch failure is not an isolation result.
+Screenshots compare before/with/after on the same machine. Missing engines and
+contracts remain pending; one supported surface can still prove the current
+local milestone.
+
+### P4.2 — Nested menus and native Electron window
+
+After P4.1 and accepted Y1/Y2/I8c point, menu, window and input-authority
+contracts, use installed archives and the actual desktop runner. Wrapping a
+live field and removing the wrapper returns the same element with text and focus.
+An `instead` view that fails before or after draw restores the default; two
+conflicting replacements keep default until a user chooses. A real click opens
+nested menus and a window; a protected question remains above them with its text
+and focus. A timer or unrelated action is denied with the selected contract's
+`no-user-action` result. Escape closes only the eligible top layer and restores
+focus to a live owner or trusted management surface.
+
+Hold a child mount while disabling its parent or closing its window. Descendants
+close before parent, a late result closes without opening a new window, and one
+disposer failure is retained as debt without suppressing other cleanup. An
+ancestry cycle fails safely while independent branches using the same point work.
+Repeat consequential cases in the real Electron renderer and qualified IPC
+adapter, including a stale callback after close; a page reload alone proves
+nothing about old callbacks. Close the application and retain native process,
+window, source, pending-work and debt witnesses. Validate sender, method and
+payload at IPC; no generic raw Node dispatch to the renderer. Keep native and
+browser traces separate.
+
+### P4.3 — Same archive in a second independent Host
+
+After P4.1, use independent Notes and Workspace Hosts with distinct process
+lifetimes, storage, rights and UI, both consuming the same accepted public
+application contract. Three pages of one Host or a different scale fixture do
+not qualify as a second Host. Hash the exact History archive before each install;
+install the same bytes without rebuilding. The second application supplies its
+own adapter or accepted connector, never imports History internals or copies the
+first runtime to simulate independence.
+
+Execute the same useful input in each: only that Host's storage changes and
+contribution order is correct. Deny the second Host and observe zero writes while
+the first still succeeds. Disable History and terminate the first process; the
+second remains usable with its own authority, state and lifetime. Repeat packed
+imports in a clean disposable second project. Attach P3.2 and P3.3 only when
+claiming live and data support there. A successful static result is TEST
+portability evidence, not production adoption or stable SPI admission.
+
+### P4.4 — A third author uses the public menu contract
+
+After P2.2 and P4.1, obtain the accepted History menu point, input, permission
+and action contract from Y2 and its owner. If absent, independently exercise the
+existing panel and a `createTask.check`, report panel-only evidence and leave the
+menu row pending. Do not rename Risk or invent another menu API.
+
+Give a clean author only the actual plugin and contract archives, Kit commands
+and a task to add an entry action. The author uses the supported describe, use,
+check and pack flow; a changed local contract must produce the supported
+`contract-outdated` refusal and check must not silently regenerate it. The
+contribution takes an immutable entry ID and calls an allowed command port;
+application-owned code retains the write. In the real Host, a click produces one
+allowed effect, a denial produces zero writes, and a business refusal produces no
+success notification. Disable the third plugin and retain useful base views;
+disable History and observe the dependent waiting state. Re-enable and reject an
+old click handler. Explicitly order multiple menu contributions and choose a
+conflicting replacement through the supported Host; do not derive expected order
+from install order or the implementation under test.
+
+Record first useful display, manual synchronization, changed files and the first
+unclear diagnostic. A private-helper dependency means assisted success until the
+public instructions are corrected and that exercise repeated. When P4.3 exists,
+install the same third-author bytes in the independent Host; verify hashes and
+that Projects source was unchanged.
+
+## Deferred card ownership and order
+
+These identifiers route follow-up work to its mechanism owner; they are not a
+claim of implementation, release or current staffing. Refresh actual source,
+accepted contracts and evidence at handoff. Existing supported behavior should
+be reused rather than rebuilt.
+
+| Order and cards | Owner and handoff |
+| --- | --- |
+| S0, A1–A4, B1–B5, F1, I1 | EF Core, Kit and Host: shared types, manifest and SDK, package and instance lifecycle, calls and contribution planning; synthetic Notes establishes the base. A3/B4 and the local authoring plan carry the current narrow gaps. |
+| S6 → P2a–P2d, P3a–P3b, P4a–P4c → I6 | EF Host access, questions, naming, object lifecycle, activity, events, settings, secrets and network owners; integrate with real rights and effect observations. I6 does not by itself prove hostile-code containment. |
+| S7 → D1–D4 and D6 → I7 | EF data and Host owners provide schemas, retained sets, impact, migration and application authority; LMU owns the qualified cooperative switch. I7 integrates reviewed operation, recovery and keep/delete semantics. D6 is static author feedback. P3.2–P3.3 qualify the exercised joint path. |
+| D5 | EF update-discovery owner may later announce a newer version. A hint grants no installation or rollback consent. No discovery or background delivery assignment is implied now. |
+| S8, S8-INSTANCE → V1–V4 → I8a | EF Host connection, view lifetime and presentation owners deliver explicit contracts, clients and a desktop fixture. The application owns UI policy and its management surface. P4.2 is separate native evidence. |
+| S9 → W1–W3 → I8b | EF installed-view and presentation owners deliver admitted bytes, DOM and framework adapters. P4.1 tests real mounted views and engines. |
+| Y1, Y2, STEP-8c / I8c | EF UI owners provide spots, nested places, windows and user-action authority after the view seams. P4.2 and P4.4 consume the accepted contracts; a panel does not establish a menu. |
+| STEP-10 / K2c and Kit author tools | EF Kit owner provides supported author feedback and installed package flow. The local authoring exercise uses only what the selected version actually supports; optional tooling is not a new required ceremony. |
+| E1–E7, STEP-11 | Independent fixture and qualification owners validate separately wired Hosts, platform matrices and release prerequisites. P4.3 supplies bounded TEST evidence; publication and marketplace work remain deferred. |
+| R0, R1, X1–X3 | Respective package and tooling owners maintain package decisions, checked artifacts and Effect testing. Version-specific publication instructions are historical inputs, not current release authorization; refresh their exact identities and qualified status before future work. |
+
+For any dynamic Host lifetime, consider the Get Modular lifecycle-kernel candidate
+and native `@get-modular/effect` adapter against the actual resource, interruption
+and typed-failure needs. Keep a single resource owner; use neither a second
+lifecycle manager nor a duplicate update coordinator. Product authorization,
+storage, physical cleanup and recovery remain with the application Host.
