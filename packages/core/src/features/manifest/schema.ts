@@ -56,7 +56,18 @@ const contractDependency: ManifestContractDependencySchema = Type.Object({
   digest: optional(Type.String({ pattern: "^sha256:[a-f0-9]{64}$" })),
   absent: optional(Type.Literal(true)),
 }, closed)
-const contractReference = Type.Object({
+/** TypeBox shape of one external owner reference in the manifest. */
+export type ManifestContractReferenceSchema = Type.TObject<{
+  id: Type.TString
+  kind: Type.TUnion<[Type.TLiteral<"operation">, Type.TLiteral<"capability">, Type.TLiteral<"state">]>
+  package: Type.TString
+  version: Type.TString
+  entry: Type.TString
+  path: Type.TArray<Type.TString>
+  digest: Type.TString
+  closure: Type.TArray<ManifestContractDependencySchema>
+}>
+const contractReference: ManifestContractReferenceSchema = Type.Object({
   id: Type.String({ minLength: 1, maxLength: 200 }),
   kind: Type.Union([Type.Literal("operation"), Type.Literal("capability"), Type.Literal("state")]),
   package: Type.String({ minLength: 1, maxLength: 214 }), version: Type.String({ minLength: 1, maxLength: 128 }),

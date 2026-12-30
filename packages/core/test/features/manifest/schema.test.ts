@@ -5,10 +5,12 @@ import test from "node:test"
 import type { Static } from "typebox"
 import { Value } from "typebox/value"
 import { manifestSchema, schemaWords } from "../../../src/features/manifest/index.ts"
-import type { Manifest } from "../../../src/features/manifest/index.ts"
+import type { Manifest, ManifestContractReference, ManifestContractReferenceSchema } from "../../../src/features/manifest/index.ts"
 
 // The schema describes exactly the declared type.
 export const fromSchema = (value: Static<typeof manifestSchema>): Manifest => value
+export const ownerReferenceSchema: ManifestContractReferenceSchema = manifestSchema.properties.opens.properties.operations.items.properties.contractReferences.properties.entries.items.anyOf[0]
+export const ownerReferenceFromSchema = (value: Static<typeof ownerReferenceSchema>): ManifestContractReference => value
 
 const names = ["projects", "history", "rules"]
 const read = (name: string): Record<string, unknown> => {
