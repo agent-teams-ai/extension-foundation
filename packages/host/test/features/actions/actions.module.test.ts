@@ -12,7 +12,7 @@ test("the actions module composes over its neighbours and closes, also during co
   if (result.status !== "prepared") {
     return
   }
-  const layer = result.prepared.layer(Feature, { inputs: { events: eventsValue([]) } })
+  const layer = result.prepared.layer(Feature, { inputs: { events: eventsValue([]), collections: { "extension-foundation/host/application-collections": [] } } })
   assert.equal((await Effect.runPromise(Effect.exit(Effect.provide(Feature, layer))))._tag, "Success")
   await Effect.runPromise(
     Effect.gen(function* () {

@@ -275,6 +275,10 @@ const manifestOf = (scope: Scope): Manifest => {
   const contributes = byId(plugin.contributes.map((described) => contributionOf(scope, described)))
   const uses = [
     ...plugin.contributes.flatMap(({ name, uses }) => sourced(uses, `${plugin.id}/${name}`)),
+    ...plugin.contributes.flatMap(({ action, target, refs, name }): readonly Use[] => {
+      const source = refs.at(0)
+      return action === "collect" && source !== undefined ? [{ use: { id: target }, source, contribution: `${plugin.id}/${name}` }] : []
+    }),
     ...innerUses(scope),
   ]
   return {

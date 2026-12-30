@@ -23,7 +23,7 @@ const failures = Object.freeze({
 
 export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (dependencies) =>
   Effect.gen(function* () {
-    const { running, access, capabilities, diagnostics, events, storage, history, "root-lifetime": rootLifetime } = dependencies
+    const { running, access, capabilities, diagnostics, events, collections, storage, history, "root-lifetime": rootLifetime } = dependencies
     const clock = yield* Clock.Clock
     const { scope, stop } = yield* deliveryScope
     const sets: Sets = new Map()
@@ -40,7 +40,7 @@ export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (depe
     const actions: Actions = Object.freeze({
       prepareWait: request => prepareOperationWait(operations, request),
       prepare: (area, active, choices, idle) => prepareActions({ sets, capabilities, access, preparing, publishing,
-        applicationEvents: events.map(({ id }) => id) }, area,
+        applicationEvents: events.map(({ id }) => id), applicationCollections: collections.filter((entry) => entry.area === area) }, area,
       { manifests: active.map((p) => p.manifest),
         installations: active.map(({ installation }) => ({ plugin: installation.key.plugin, installationId: installation.installationId })),
         choices, idle }),

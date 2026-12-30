@@ -10,6 +10,7 @@ import { encode, packageBytes, sha256 } from "../features/packages/support.ts"
 
 /** The production adapters remain native Effect ports, including under TestClock. */
 export const nativeInputs = Object.freeze({
+  collections: { "extension-foundation/host/application-collections": [] },
   schedule: { "extension-foundation/host/schedule-source": Object.freeze({ schedule }) },
   networkSend: { "extension-foundation/host/network-send": Object.freeze({ send: nodeTransport({ resolve: systemResolve }) }) },
 })
@@ -97,6 +98,7 @@ export interface Data {
   readonly secrets: SecretStore
   /** The capabilities of the application; none by default. */
   readonly capabilities?: Capabilities
+  readonly applicationCollections?: readonly import("../../src/features/actions/contracts/application-collections.ts").ApplicationCollection[]
   /** What the source `mem:<plugin>` answers. */
   readonly archives: Map<string, Uint8Array>
 }
@@ -125,6 +127,7 @@ export const open = (given: Data): Promise<Host> => {
   return openHost({
     storage: given.storage, files: given.files, capabilities: given.capabilities ?? capabilities, sources: [source], rights: given.rights ?? oneOwner(ann.id),
     history: given.history, secrets: given.secrets,
+    ...(given.applicationCollections === undefined ? {} : { applicationCollections: given.applicationCollections }),
   })
 }
 

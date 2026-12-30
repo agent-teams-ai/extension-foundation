@@ -13,6 +13,7 @@ import {
   AccessContract,
   ActionsContract,
   ApplicationEventsContract,
+  ApplicationCollectionsContract,
   CapabilitiesContract,
   DiagnosticsContract,
   HistoryContract,
@@ -151,6 +152,10 @@ const eventsInput = input<ActionsPorts>()(
     slots: [],
   }),
 )
+const collectionsInput = input<ActionsPorts>()(declareModule({
+  moduleId: "extension-foundation/host/test-collections", implementationId: "extension-foundation/host/test-collections/input",
+  owner, provides: [ApplicationCollectionsContract.provide()], slots: [],
+}))
 
 /** Direct test callers use the same prepare/publication/resume order as area commands. */
 export type TestActions = Actions & { readonly refresh: (...args: Parameters<Actions["prepare"]>) =>
@@ -263,7 +268,7 @@ export const prepareActions = (state: World) => {
   return effectFor<ActionsPorts>().prepare({
     profileId: "extension-foundation/host/actions/test",
     modules: [running, access, diagnostics, storage, history, lifetime, actionsGroup, root],
-    inputs: { events: eventsInput },
+    inputs: { events: eventsInput, collections: collectionsInput },
     roots: { app: root },
   })
 }
@@ -280,7 +285,7 @@ export const withActions = async <A, E>(
   if (result.status !== "prepared") {
     throw new Error(JSON.stringify(result))
   }
-  const layer = result.prepared.layer(Feature, { inputs: { events: eventsValue(state.events) } })
+  const layer = result.prepared.layer(Feature, { inputs: { events: eventsValue(state.events), collections: { "extension-foundation/host/application-collections": [] } } })
   return Effect.runPromise(
     Effect.flatMap(Feature, ({ app }) => program({ ...app.actions,
       refresh: (area, installed, choices, idle) => Effect.suspend(() => app.actions.prepare(area, installed, choices, idle).publish)

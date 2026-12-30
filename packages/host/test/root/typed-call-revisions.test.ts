@@ -12,7 +12,7 @@ const cases = [
   { name: "actions", current: 7, previous: 6, declaration: actionsDeclaration },
   { name: "calls", current: 5, previous: 4, declaration: callsDeclaration },
   { name: "running", current: 6, previous: 5, declaration: runningDeclaration },
-  { name: "commands", current: 5, previous: 4, declaration: commandsDeclaration },
+  { name: "commands", current: 6, previous: 5, declaration: commandsDeclaration },
 ] as const
 const owner = { authority: "extension-foundation", path: ["host", "test"] }
 

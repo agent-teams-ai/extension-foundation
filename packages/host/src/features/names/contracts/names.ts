@@ -1,7 +1,7 @@
 import type { Manifest } from "@extension-foundation/core"
 
 export interface NeedProblem {
-  readonly code: "need-without-object" | "open-capability" | "bad-limit" | "bad-on" | "read-only" | "name-taken"
+  readonly code: "need-without-object" | "open-capability" | "bad-limit" | "bad-on" | "read-only" | "name-taken" | "incompatible-target"
   readonly at: string
   readonly need: string
 }

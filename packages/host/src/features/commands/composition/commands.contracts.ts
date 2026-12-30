@@ -49,7 +49,7 @@ export {
   RunningContract,
 }
 
-export const CommandsContract = defineContract<Commands>()({ id: "extension-foundation/host/commands", revision: 5 })
+export const CommandsContract = defineContract<Commands>()({ id: "extension-foundation/host/commands", revision: 6 })
 
 export interface CommandsPorts extends CapabilitiesOf<
   | typeof VersionChangesContract

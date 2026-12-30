@@ -84,7 +84,7 @@ const listenersOf = (plan: ActionPlan, manifests: readonly Manifest[], previous:
 
 /** Computes all facts before changing admission. Publication belongs to the composition boundary. */
 export function refreshActions(
-  state: { readonly sets: Sets; readonly capabilities: Capabilities; readonly applicationEvents: readonly string[] },
+  state: { readonly sets: Sets; readonly capabilities: Capabilities; readonly applicationEvents: readonly string[]; readonly applicationCollections: readonly import("../../contracts/application-collections.ts").ApplicationCollection[] },
   area: string,
   installed: {
     readonly installations: readonly InstallationBinding[]
@@ -102,7 +102,7 @@ export function refreshActions(
       throw Object.assign(new Error("missing action installation binding"), { code: "actions.installation-unavailable" })
     }
   }
-  const plan = planActions(manifests, choices)
+  const plan = planActions(manifests, choices, state.applicationCollections)
   const events = new Map([...plan.events].map(([id, event]) => [id, matcher(event.data)]))
   const previous = state.sets.get(area)
   const operations = ready(plan, state.capabilities, manifests, installations, previous)

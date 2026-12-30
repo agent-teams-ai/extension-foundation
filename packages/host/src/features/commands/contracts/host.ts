@@ -1,3 +1,4 @@
+import type { ApplicationCollection } from "../../actions/contracts/application-collections.ts"
 import type { OperationStatus } from "./operation.ts"
 import type { RollbackData } from "./version-choice.ts"
 export type { RollbackData } from "./version-choice.ts"
@@ -43,6 +44,7 @@ export interface HostOptions {
   readonly sources?: readonly PackageSource[]
   /** Events of the application: values made by `defineEvent`. */
   readonly events?: readonly object[]
+  readonly applicationCollections?: readonly ApplicationCollection[]
   /** Who may do what: the rules of the application. `oneOwner` is the ready one. */
   readonly rights: Rights
   readonly history: PluginHistory

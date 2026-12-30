@@ -5,7 +5,7 @@ import type { Choices, PluginKey, Subject } from "./records.ts"
 import type { ActivePlugin } from "./runtime.ts"
 
 export interface Problem {
-  readonly code: "need-without-object" | "open-capability" | "bad-limit" | "bad-on" | "read-only" | "name-taken"
+  readonly code: "need-without-object" | "open-capability" | "bad-limit" | "bad-on" | "read-only" | "name-taken" | "incompatible-target"
   readonly at: string
   readonly need: string
 }

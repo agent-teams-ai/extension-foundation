@@ -12,6 +12,7 @@ import { Value } from "typebox/value"
 import type { HostOptions } from "./features/commands/contracts/host.ts"
 import type { Area, Host } from "./public-host.ts"
 import { hostError } from "./host-errors.ts"
+import { isApplicationCollection } from "./application-collection.ts"
 import type { Schedule } from "./features/running/contracts/schedule.ts"
 import type { Send } from "./features/network/application/ports/request.ts"
 
@@ -108,8 +109,14 @@ export async function openHostRuntime<Services>(
   if (prepared.status !== "prepared") {
     throw new Error("the Host composition is invalid")
   }
-  const { storage, files, capabilities, sources = [], events = [], rights, history, secrets, network } = options
+  const { storage, files, capabilities, sources = [], events = [], applicationCollections = [], rights, history, secrets, network } = options
   const applicationEvents = eventsOf(events)
+  const ids = new Set<string>()
+  for (const collection of applicationCollections) {
+    if (!isApplicationCollection(collection)) throw new TypeError("applicationCollections requires applicationCollection declarations")
+    if (ids.has(collection.id) || capabilities.list().some((entry) => entry.id === collection.id)) throw new HostError("application-owner-conflict")
+    ids.add(collection.id)
+  }
   const inputs = {
     storage: { "extension-foundation/host/storage": storage },
     files: { "extension-foundation/host/files": files },
@@ -121,6 +128,7 @@ export async function openHostRuntime<Services>(
     history: { "extension-foundation/host/plugin-history": history },
     secrets: { "extension-foundation/host/secret-store": secrets },
     events: { "extension-foundation/host/application-events": applicationEvents },
+    collections: { "extension-foundation/host/application-collections": Object.freeze([...applicationCollections]) },
     sources: { "extension-foundation/host/package-sources": sources },
   }
   // The standard output belongs to the application: the warnings of the Host go to the error output.

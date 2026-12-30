@@ -109,6 +109,7 @@ const declarations = [
 
 const inputs = () => ({
   schedule: { "extension-foundation/host/schedule-source": Object.freeze({ schedule }) },
+  collections: { "extension-foundation/host/application-collections": [] },
   networkSend: { "extension-foundation/host/network-send": Object.freeze({ send: nodeTransport({ resolve: systemResolve }) }) },
   storage: { "extension-foundation/host/storage": createMemoryStorage() },
   files: { "extension-foundation/host/files": { put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) }, load: async () => ({}), remove: async () => {} } },

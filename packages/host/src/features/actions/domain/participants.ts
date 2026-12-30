@@ -1,4 +1,5 @@
 import type { Manifest, ManifestContribution, ManifestItem, ManifestOperation } from "@extension-foundation/core"
+import type { ApplicationCollection } from "../contracts/application-collections.ts"
 import { applyChanges, pickHandler, pickReplacement } from "./conflicts.ts"
 import type { Conflict, Picked } from "./conflicts.ts"
 import { inOrder } from "./order.ts"
@@ -14,7 +15,9 @@ export interface Participant extends ManifestContribution {
 }
 
 export interface PlannedOperation {
-  readonly declared: ManifestOperation
+  readonly declared: Omit<ManifestOperation, "exportName">
+  readonly application?: ApplicationCollection
+  readonly reviewOrder?: readonly string[]
   readonly handler?: Participant
   readonly replacement?: Participant
   readonly collects: readonly Participant[]
@@ -38,13 +41,17 @@ export interface ActionPlan {
 }
 
 interface Opened {
-  readonly operations: ReadonlyMap<string, ManifestOperation & { readonly plugin: string }>
+  readonly operations: ReadonlyMap<string, { readonly declared: Omit<ManifestOperation, "exportName">; readonly plugin?: string; readonly application?: ApplicationCollection }>
   readonly items: ReadonlyMap<string, ManifestItem & { readonly plugin: string }>
   readonly placed: ReadonlyMap<string, Participant>
 }
 
-const opened = (manifests: readonly Manifest[], contributions: readonly Participant[]): Opened => ({
-  operations: new Map(manifests.flatMap((m) => m.opens.operations.map((o) => [o.id, { ...o, plugin: m.id }]))),
+const opened = (manifests: readonly Manifest[], contributions: readonly Participant[], applications: readonly ApplicationCollection[]): Opened => ({
+  operations: new Map<string, { readonly declared: Omit<ManifestOperation, "exportName">; readonly plugin?: string; readonly application?: ApplicationCollection }>([
+    ...manifests.flatMap((m) => m.opens.operations.map((declared) => [declared.id, { declared, plugin: m.id }] as const)),
+    ...applications.map((application) => [application.id, { declared: { id: application.id, input: application.input, output: application.finding,
+      allow: ["collect"] as const, uses: [], readOnly: true as const }, application }] as const),
+  ]),
   items: new Map(manifests.flatMap((m) => m.opens.items.map((i) => [i.id, { ...i, plugin: m.id }]))),
   placed: new Map(contributions.filter(({ action }) => action === "add").map((c) => [c.id, c])),
 })
@@ -63,7 +70,7 @@ const allowed = (entry: Participant, { operations, items, placed }: Opened): boo
     }
   }
   const operation = operations.get(target)
-  const open: readonly string[] = operation?.allow ?? []
+  const open: readonly string[] = operation?.declared.allow ?? []
   return operation === undefined || operation.plugin === plugin || open.includes(action)
 }
 
@@ -79,15 +86,20 @@ interface Chosen {
 }
 
 const planOperation = (
-  declared: ManifestOperation & { readonly plugin: string },
+  owner: { readonly declared: Omit<ManifestOperation, "exportName">; readonly plugin?: string; readonly application?: ApplicationCollection },
   entries: readonly Participant[] | undefined,
   choices: Chosen,
 ) => {
-  const order = choices.order.get(declared.id)
-  const handler = pickHandler(actionOf(entries, "handle"), choices.picked, { id: declared.id, owner: declared.plugin })
+  const { declared, application } = owner
+  const order = application?.order ?? choices.order.get(declared.id)
+  const handler = owner.plugin === undefined ? { chosen: undefined, conflict: undefined } :
+    pickHandler(actionOf(entries, "handle"), choices.picked, { id: declared.id, owner: owner.plugin })
   const replacement = pickReplacement(actionOf(entries, "replace"), choices.picked, declared.id)
   const planned: PlannedOperation = {
     declared,
+    ...(application === undefined ? {} : { application, reviewOrder: inOrder([
+      { id: application.builtIn.id }, ...actionOf(entries, "collect"),
+    ], order).map(({ id }) => id) }),
     ...(handler.chosen === undefined ? {} : { handler: handler.chosen }),
     ...(replacement.chosen === undefined ? {} : { replacement: replacement.chosen }),
     collects: inOrder(actionOf(entries, "collect"), order),
@@ -120,19 +132,27 @@ const planPlaces = (found: Opened, targeted: ReadonlyMap<string, readonly Partic
 const conflictKey = ({ target, field }: Conflict): string => `${target}#${field ?? ""}`
 
 /** Everything the active plugins add up to. The order of installation has no effect. */
-export function planActions(manifests: readonly Manifest[], given: PlanChoices): ActionPlan {
+export function planActions(manifests: readonly Manifest[], given: PlanChoices, applications: readonly ApplicationCollection[] = []): ActionPlan {
+  const owners = new Set<string>()
+  for (const application of applications) {
+    if (owners.has(application.id) || manifests.some((manifest) => manifest.opens.operations.some((operation) => operation.id === application.id) ||
+      manifest.contributes.some((entry) => entry.id === application.builtIn.id))) {
+      throw Object.assign(new Error("application collection owner conflict"), { code: "actions.application-owner-conflict" })
+    }
+    owners.add(application.id)
+  }
   const choices: Chosen = {
     picked: new Map(Object.entries(given.picked)),
     order: new Map(Object.entries(given.order)),
   }
   const sorted = manifests.toSorted((left, right) => (left.id < right.id ? -1 : 1))
   const all = sorted.flatMap((m) => m.contributes.map((c): Participant => ({ ...c, plugin: m.id, version: m.version })))
-  const found = opened(sorted, all)
+  const found = opened(sorted, all, applications)
   const targeted = byTarget(all.filter((entry) => allowed(entry, found)))
   const refused = all
     .filter((entry) => !allowed(entry, found))
     .map((entry): Conflict => ({ target: entry.target, contributions: [entry.id] }))
-  const operations = [...found.operations.values()].map((o) => planOperation(o, targeted.get(o.id), choices))
+  const operations = [...found.operations.values()].map((o) => planOperation(o, targeted.get(o.declared.id), choices))
   const places = planPlaces(found, targeted, choices)
   const observers = [...targeted].map(([target, entries]) => {
     return [target, inOrder(actionOf(entries, "observe"), choices.order.get(target))] as const

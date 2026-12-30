@@ -89,14 +89,14 @@ test("every Host module passes native isolation and closes before its borrowed p
     const guardedStates = keep(yield* isolate(guardedStatesModule, {
       dependencies: { "plugin-states": pluginStates, access, rights, grants },
     }))
-    const names = keep(yield* isolate(namesModule, { dependencies: { capabilities } }))
+    const names = keep(yield* isolate(namesModule, { dependencies: { capabilities, collections: [] } }))
     const permissionSummary = keep(yield* isolate(permissionSummaryModule, { dependencies: { capabilities } }))
     const factory = keep(yield* isolate(instanceFactoryModule, { dependencies: { files } }))
     const running = keep(yield* isolate(runningModule, {
       dependencies: { "instance-factory": factory, rights, history, diagnostics, schedule: ticks, installations, "root-lifetime": rootLifetime, "state-sets": stateSets },
     }))
     const actions = keep(yield* isolate(actionsModule, {
-      dependencies: { running, access, capabilities, diagnostics, events: [], storage, history, "root-lifetime": rootLifetime },
+      dependencies: { running, access, capabilities, diagnostics, events: [], collections: [], storage, history, "root-lifetime": rootLifetime },
     }))
     const calls = keep(yield* isolate(callsModule, {
       dependencies: { access, actions, capabilities, history, "root-lifetime": rootLifetime },

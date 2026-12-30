@@ -1,3 +1,4 @@
+import type { ApplicationCollection } from "../../actions/contracts/application-collections.ts"
 import { describeCapability, notify } from "@extension-foundation/core"
 import type {
   DescribedCapability, Json, JsonSchema, Manifest, ManifestContribution, ManifestOperation, ManifestSetting, NeedUse,
@@ -6,7 +7,7 @@ import { Compile } from "typebox/compile"
 import { onePerPlugin, renamesOf } from "./current-names.ts"
 
 export interface Problem {
-  readonly code: "need-without-object" | "open-capability" | "bad-limit" | "bad-on" | "read-only" | "name-taken"
+  readonly code: "need-without-object" | "open-capability" | "bad-limit" | "bad-on" | "read-only" | "name-taken" | "incompatible-target"
   readonly at: string
   readonly need: string
 }
@@ -204,7 +205,7 @@ const writes = (manifest: Manifest, known: Known): readonly Problem[] => {
 
 /** For a manifest and the other active ones, all with current names. */
 export function needProblems(
-  capabilities: readonly DescribedCapability[], manifest: Manifest, active: readonly Manifest[],
+  capabilities: readonly DescribedCapability[], manifest: Manifest, active: readonly Manifest[], applications: readonly ApplicationCollection[] = [],
 ): readonly Problem[] {
   const manifests = onePerPlugin([...active, manifest])
   const known: Known = {
@@ -213,7 +214,16 @@ export function needProblems(
     settings: new Map(manifest.settings.map((setting) => [setting.name, setting])),
   }
   const claimed = renamesOf(capabilities, manifests).taken.filter((claim) => claim.plugin === manifest.id)
+  const opened = [...manifest.opens.operations, ...manifest.opens.places, ...manifest.opens.items, ...manifest.opens.events, ...manifest.state]
   const problems: readonly Problem[] = [
+    ...opened.filter((entry) => applications.some((app) => app.id === entry.id)).map((entry) => ({ code: "name-taken" as const, at: entry.id, need: entry.id })),
+    ...manifest.contributes.flatMap((entry): readonly Problem[] => {
+      const app = applications.find((value) => value.id === entry.target)
+      if (app === undefined) return []
+      const declared = manifest.needs.filter((need) => need.id === entry.target)
+      return entry.action === "collect" && declared.length === 1 && declared[0]?.optional !== true && declared[0]?.contract === app.contract
+        ? [] : [{ code: "incompatible-target", at: entry.id, need: entry.target }]
+    }),
     ...claimed.map(({ id, old }) => ({ code: "name-taken" as const, at: id, need: old })),
     ...written(manifest, known.targets).flatMap((need) =>
       codesOf(need, known).map((code) => ({ code, at: need.at, need: need.use.id }))),

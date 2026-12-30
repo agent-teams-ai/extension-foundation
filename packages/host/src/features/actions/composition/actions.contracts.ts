@@ -1,6 +1,7 @@
 import { RootLifetimeContract } from "../../root-lifetime/composition/root-lifetime.contracts.ts"
 import type { RootLifetimeContracts } from "../../root-lifetime/composition/root-lifetime.contracts.ts"
 export { RootLifetimeContract }
+import type { ApplicationCollections } from "../contracts/application-collections.ts"
 import type { JsonSchema } from "@extension-foundation/core"
 import { defineContract } from "@get-modular/assembly"
 import type { CapabilitiesOf } from "@get-modular/assembly"
@@ -27,9 +28,12 @@ export const ApplicationEventsContract = defineContract<ApplicationEvents>()({
   revision: 1,
 })
 
+export const ApplicationCollectionsContract = defineContract<ApplicationCollections>()({ id: "extension-foundation/host/application-collections", revision: 1 })
+
 export interface ActionsPorts extends CapabilitiesOf<RootLifetimeContracts>, CapabilitiesOf<
   | typeof ActionsContract
   | typeof ApplicationEventsContract
+  | typeof ApplicationCollectionsContract
   | typeof RunningContract
   | typeof AccessContract
   | typeof CapabilitiesContract

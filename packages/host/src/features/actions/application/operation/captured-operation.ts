@@ -111,6 +111,7 @@ export function captureOperation(operations: Operations, request: AccessRequest,
     current,
     ...(operation.collectOwner === undefined ? {} : { finalize: (value: Json): Json => !Array.isArray(value) ? value : value.filter((row) => {
       if (typeof row !== "object" || row === null || Array.isArray(row) || !("source" in row) || typeof row.source !== "string") {return false}
+      if (row.source === operation.application?.builtIn.id) return current()
       return operation.collectAdmissions?.get(row.source)?.current === true && sourceCurrent(row.source) && (authorities.get(row.source)?.() ?? true)
     }) }),
     release: Effect.forEach([...captured.values()], (invocation) => invocation?.release ?? Effect.void, { discard: true }),
@@ -123,8 +124,8 @@ export function captureOperation(operations: Operations, request: AccessRequest,
         for (const [plugin, invocation] of captured) {activity.captured.set(plugin, invocation)}
         if (operation.declared.allow.includes("collect")) {
           if (!operation.input(execution.input)) {return Effect.fail(operations.failures.call("failed", "never", { reason: "invalid-input" }))}
-          return Effect.flatMap(collect(activity, operation.collects, execution.input, operation.output, operation.collectEffects ?? new Map(), authorities), (outcomes) =>
-            current() ? Effect.succeed(outcomes.filter((entry) => entry !== undefined && operation.collectAdmissions?.get(entry.source)?.current === true) as Json)
+          return Effect.flatMap(collect(activity, operation.collects, execution.input, operation.output, operation.collectEffects ?? new Map(), authorities, operation.application, current, operation.reviewOrder), (outcomes) =>
+            current() ? Effect.succeed(outcomes.filter((entry) => entry.source === operation.application?.builtIn.id || operation.collectAdmissions?.get(entry.source)?.current === true) as Json)
               : Effect.fail(operations.failures.call("unavailable", "later")))
         }
         const work = withDeadline(activity, (settle) => perform(activity, { operation, request: execution, settle }))

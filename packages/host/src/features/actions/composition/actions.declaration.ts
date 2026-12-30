@@ -6,7 +6,7 @@ import { DiagnosticsContract } from "../../diagnostics/composition/diagnostics.c
 import { HistoryContract } from "../../history/composition/history.contracts.ts"
 import { PluginStorageContract } from "../../installations/composition/installations.contracts.ts"
 import { RunningContract } from "../../running/composition/running.contracts.ts"
-import { ActionsContract, ApplicationEventsContract } from "./actions.contracts.ts"
+import { ActionsContract, ApplicationCollectionsContract, ApplicationEventsContract } from "./actions.contracts.ts"
 
 export const actionsDeclaration = declareModule({
   moduleId: "extension-foundation/host/actions",
@@ -19,6 +19,7 @@ export const actionsDeclaration = declareModule({
     CapabilitiesContract.slot("capabilities", required()),
     DiagnosticsContract.slot("diagnostics", required()),
     ApplicationEventsContract.slot("events", required()),
+    ApplicationCollectionsContract.slot("collections", required()),
     PluginStorageContract.slot("storage", required()),
     HistoryContract.slot("history", required()),
   ],

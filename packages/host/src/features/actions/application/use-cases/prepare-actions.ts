@@ -8,7 +8,7 @@ const superseded = () => Effect.die(new Error("action-plan-superseded"))
 /** Revokes changed admissions before any asynchronous publication work can fail. */
 export function prepareActions(
   state: { readonly sets: Sets; readonly capabilities: Capabilities; readonly access: Access;
-    readonly applicationEvents: readonly string[]; readonly preparing: Map<string, object>;
+    readonly applicationEvents: readonly string[]; readonly applicationCollections: readonly import("../../contracts/application-collections.ts").ApplicationCollection[]; readonly preparing: Map<string, object>;
     readonly publishing: Map<string, Semaphore.Semaphore> },
   area: string,
   installed: Parameters<typeof refreshActions>[2],

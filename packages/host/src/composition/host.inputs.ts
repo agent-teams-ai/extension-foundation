@@ -24,6 +24,7 @@ import type { RunningPorts } from "../features/running/composition/running.contr
 import type { InstanceFactoryPorts } from "./instance-factory.module.ts"
 import {
   capabilitiesInputDeclaration,
+  collectionsInputDeclaration,
   eventsInputDeclaration,
   filesInputDeclaration,
   historyInputDeclaration,
@@ -48,6 +49,7 @@ export const hostInputs = {
   files: input<HostPorts>()(filesInputDeclaration),
   capabilities: input<HostPorts>()(capabilitiesInputDeclaration),
   events: input<HostPorts>()(eventsInputDeclaration),
+  collections: input<HostPorts>()(collectionsInputDeclaration),
   sources: input<HostPorts>()(sourcesInputDeclaration),
   networkAllow: input<HostPorts>()(networkAllowInputDeclaration),
   networkSend: input<HostPorts>()(networkSendInputDeclaration),
