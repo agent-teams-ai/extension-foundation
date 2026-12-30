@@ -93,6 +93,14 @@ const referencesOf = (input: ProbeInput, manifest: Manifest): { readonly manifes
   const owners = (input.owners ?? []).flatMap((owner) => publicPaths(owner).map(({ value, path }) => ({ owner, value, path })))
   const definitions = new Map(input.definitions.flatMap(([, value]) => isDefinedOperation(value) ? [[value.id, value] as const] : []))
   const problems: Problem[] = []
+  for (const contribution of input.plugin.contributes) {
+    const target = contribution.refs.find((ref) => "id" in ref && ref.id === contribution.target)
+    if (target === undefined || contribution.target.startsWith("host/") || contribution.target.startsWith(`${input.plugin.id}/`)) continue
+    const matches = owners.filter((candidate) => candidate.value === target)
+    if (matches.length !== 1) problems.push({ code: matches.length === 0 ? "owner-unresolved" : "owner-ambiguous", at: contribution.name,
+      message: `contribution target "${contribution.target}" has ${matches.length} public owner exports`,
+      fix: "import one public target descriptor from its declared installed contract package" })
+  }
   const operations = manifest.opens.operations.map((operation) => {
     if (operation.uses.length === 0) return operation
     const definition = definitions.get(operation.id)
