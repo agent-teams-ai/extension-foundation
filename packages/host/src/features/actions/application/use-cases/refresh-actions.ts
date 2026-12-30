@@ -7,6 +7,8 @@ import { matcher } from "../operation/values.ts"
 import type { Matches } from "../operation/values.ts"
 import type { Capabilities } from "../ports/access.ts"
 
+export interface CollectAdmission { readonly policy: string; current: boolean }
+
 export interface ReadyOperation extends PlannedOperation {
   readonly effect: EffectKind
   readonly strict: boolean
@@ -14,6 +16,8 @@ export interface ReadyOperation extends PlannedOperation {
   readonly output: Matches
   readonly policy: string
   readonly admission: { current: boolean }
+  readonly collectOwner?: CollectAdmission
+  readonly collectAdmissions?: ReadonlyMap<string, CollectAdmission>
 }
 
 export interface ReadySet {
@@ -29,7 +33,7 @@ export interface ReadySet {
 export type Sets = Map<string, ReadySet>
 
 type InstallationBinding = { readonly plugin: string; readonly installationId: string }
-const ready = (plan: ActionPlan, capabilities: Capabilities, manifests: readonly Manifest[], installations: readonly InstallationBinding[]): Map<string, ReadyOperation> => {
+const ready = (plan: ActionPlan, capabilities: Capabilities, manifests: readonly Manifest[], installations: readonly InstallationBinding[], previous: ReadySet | undefined): Map<string, ReadyOperation> => {
   const effects = new Map(capabilities.list().map((c) => [c.id, c.effect]))
   const sources = { operations: plan.operations, capability: (id: string) => effects.get(id) }
   return new Map(
@@ -37,12 +41,25 @@ const ready = (plan: ActionPlan, capabilities: Capabilities, manifests: readonly
       const effect = effectOf(id, sources)
       const { declared } = operation
       const strict = effect === "send" || effect === "run" || declared.onWrapError === "stop"
-      const plugins = new Set([operation.handler, operation.replacement, ...operation.checks, ...operation.wraps]
+      const plugins = new Set([operation.handler, operation.replacement, ...operation.checks, ...operation.wraps, ...operation.collects]
         .filter((entry) => entry !== undefined).map((entry) => entry.plugin))
       const relevant = manifests.filter((manifest) => plugins.has(manifest.id) || manifest.opens.operations.some((entry) => entry.id === id))
       const policy = JSON.stringify({ operation, effect, manifests: relevant,
         installations: installations.filter((entry) => relevant.some((manifest) => manifest.id === entry.plugin)) })
+      const prior = previous?.operations.get(id)
+      const owner = manifests.find((manifest) => manifest.opens.operations.some((entry) => entry.id === id))
+      const ownerPolicy = JSON.stringify({ declared, installation: installations.find((entry) => entry.plugin === owner?.id) })
+      const ownerAdmission = prior?.collectOwner?.current === true && prior.collectOwner.policy === ownerPolicy
+        ? prior.collectOwner : { policy: ownerPolicy, current: true }
+      const collectAdmissions = new Map(operation.collects.map((entry) => {
+        const entryPolicy = JSON.stringify({ entry, manifest: manifests.find((manifest) => manifest.id === entry.plugin),
+          installation: installations.find((installation) => installation.plugin === entry.plugin) })
+        const priorAdmission = prior?.collectAdmissions?.get(entry.id)
+        return [entry.id, priorAdmission?.current === true && priorAdmission.policy === entryPolicy
+          ? priorAdmission : { policy: entryPolicy, current: true }] as const
+      }))
       return [id, { ...operation, effect, strict, policy, admission: { current: true },
+        ...(declared.allow.includes("collect") ? { collectOwner: ownerAdmission, collectAdmissions } : {}),
         input: matcher(declared.input), output: matcher(declared.output) }]
     }),
   )
@@ -85,7 +102,8 @@ export function refreshActions(
   }
   const plan = planActions(manifests, choices)
   const events = new Map([...plan.events].map(([id, event]) => [id, matcher(event.data)]))
-  const operations = ready(plan, state.capabilities, manifests, installations)
+  const previous = state.sets.get(area)
+  const operations = ready(plan, state.capabilities, manifests, installations, previous)
   const known = new Map(state.capabilities.list().map((capability) => [capability.id, capability]))
   const facts = accessFacts({
     installations,
@@ -95,7 +113,6 @@ export function refreshActions(
     effects: (id) => known.get(id)?.effect,
     importance: (id) => (known.get(id)?.importance === "ordinary" ? "ordinary" : "important"),
   })
-  const previous = state.sets.get(area)
   for (const [id, operation] of operations) {
     const retained = previous?.operations.get(id)
     if (retained?.admission.current === true && retained.policy === operation.policy) {

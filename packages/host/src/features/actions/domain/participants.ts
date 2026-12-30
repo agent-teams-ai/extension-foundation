@@ -17,6 +17,7 @@ export interface PlannedOperation {
   readonly declared: ManifestOperation
   readonly handler?: Participant
   readonly replacement?: Participant
+  readonly collects: readonly Participant[]
   readonly checks: readonly Participant[]
   readonly wraps: readonly Participant[]
 }
@@ -89,6 +90,7 @@ const planOperation = (
     declared,
     ...(handler.chosen === undefined ? {} : { handler: handler.chosen }),
     ...(replacement.chosen === undefined ? {} : { replacement: replacement.chosen }),
+    collects: inOrder(actionOf(entries, "collect"), order),
     checks: inOrder(actionOf(entries, "check"), order),
     wraps: inOrder(actionOf(entries, "wrap"), order),
   }

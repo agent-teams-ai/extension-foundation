@@ -3,6 +3,7 @@ import type { Json } from "@extension-foundation/core"
 import { Clock, Effect } from "effect"
 import { activityOf, admit, stillAdmitted } from "./context.ts"
 import type { Activity, Neighbours } from "./context.ts"
+import { collect } from "./collect.ts"
 import { terminalStep } from "./terminal.ts"
 import { wrapped } from "./wrappers.ts"
 import type { AccessRequest } from "../ports/access.ts"
@@ -38,8 +39,9 @@ interface Run {
 /** Observe the exact plan and physical owners before waiting; this grants no invocation lease. */
 export function prepareOperationWait(operations: Operations, request: AccessRequest) {
   const operation = operations.sets.get(request.area)?.operations.get(request.target)
-  if (operation === undefined || !operation.admission.current || (operation.handler ?? operation.replacement) === undefined) {return undefined}
-  const participants = [operation.replacement, operation.handler, ...operation.checks, ...operation.wraps].filter((participant) => participant !== undefined)
+  if (operation === undefined || !operation.admission.current || (operation.handler ?? operation.replacement) === undefined && !operation.declared.allow.includes("collect")) {return undefined}
+  if (operation.collectOwner !== undefined) {return undefined}
+  const participants = [operation.replacement, operation.handler, ...operation.checks, ...operation.wraps, ...operation.collects].filter((participant) => participant !== undefined)
   const owners = [...new Set(participants.map(({ plugin }) => plugin))].map(plugin =>
     operations.running.prepareWait({ area: request.area, plugin }, request.cause.deadline))
   if (owners.some(owner => owner === undefined)) {return undefined}
@@ -83,18 +85,26 @@ const withDeadline = <A>(activity: Activity, body: (settle: () => void) => Effec
 export function captureOperation(operations: Operations, request: AccessRequest, options: { readonly lifetime?: RootLease } = {}) {
   const { area, target } = request
   const operation = operations.sets.get(area)?.operations.get(target)
-  if (operation === undefined || !operation.admission.current || (operation.handler ?? operation.replacement) === undefined) {return}
-  const participants = [operation.replacement, operation.handler, ...operation.checks, ...operation.wraps].filter((participant) => participant !== undefined)
+  if (operation === undefined || !operation.admission.current || (operation.handler ?? operation.replacement) === undefined && !operation.declared.allow.includes("collect")) {return}
+  const participants = [operation.replacement, operation.handler, ...operation.checks, ...operation.wraps, ...operation.collects].filter((participant) => participant !== undefined)
   const captured = new Map([...new Set(participants.map(({ plugin }) => plugin))].map((plugin) => [plugin, operations.running.capture({ area, plugin }, { deadline: request.cause.deadline, ...options })]))
-  const current = () => operation.admission.current
+  const current = () => operation.collectOwner?.current ?? operation.admission.current
   return {
     current,
     release: Effect.forEach([...captured.values()], (invocation) => invocation?.release ?? Effect.void, { discard: true }),
     run: (execution: AccessRequest, lifetime: RootLease) => Effect.suspend(() => {
       if (!current() || execution.area !== area || execution.target !== target || execution.cause.deadline > request.cause.deadline) {return Effect.fail(operations.failures.call("unavailable", "later"))}
       return Effect.acquireUseRelease(Effect.sync(() => lifetime.retain()), (retained) => {
-        const activity = activityOf(operations, area, { cause: execution.cause, current, lifetime: retained })
+        const participantCurrent = (participant: import("../../domain/participants.ts").Participant) => current() &&
+          (operation.collectAdmissions?.get(participant.id)?.current ?? true)
+        const activity = activityOf(operations, area, { cause: execution.cause, current: participantCurrent, lifetime: retained })
         for (const [plugin, invocation] of captured) {activity.captured.set(plugin, invocation)}
+        if (operation.declared.allow.includes("collect")) {
+          if (!operation.input(execution.input)) {return Effect.fail(operations.failures.call("failed", "never", { reason: "invalid-input" }))}
+          return Effect.flatMap(collect(activity, operation.collects, execution.input, operation.output), (outcomes) =>
+            current() ? Effect.succeed(outcomes.filter((entry) => operation.collectAdmissions?.get(entry.source)?.current === true) as Json)
+              : Effect.fail(operations.failures.call("unavailable", "later")))
+        }
         const work = withDeadline(activity, (settle) => perform(activity, { operation, request: execution, settle }))
         const observed = Effect.tap(work, ({ result, finalInput }) => operations.deliveries.observed({ area, target, payload: { input: finalInput, output: result }, cause: execution.cause }))
         return Effect.map(observed, ({ result }) => result)

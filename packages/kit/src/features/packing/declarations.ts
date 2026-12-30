@@ -82,6 +82,10 @@ const itemOf = (item: ManifestItem): Declaration => {
 const operationOf = (operation: ManifestOperation): Declaration => {
   const { id, input, output, allow, object: touched, readOnly, long, raise, onWrapError, renamedFrom } = operation
   const fields = Array.isArray(touched) ? strings(touched) : "never"
+  if (allow.length === 1 && allow[0] === "collect") {
+    return { name: nameOf(operation), value: `$core.defineCollect(${JSON.stringify(id)}, ${object({ input: schema(input), output: schema(output), renamedFrom: data(renamedFrom) })})`,
+      type: `$core.Collection<${typeOf(input)}, ${typeOf(output)}, ${JSON.stringify(id)}>` }
+  }
   return {
     name: nameOf(operation),
     value: `$core.defineOperation(${JSON.stringify(id)}, ${object({

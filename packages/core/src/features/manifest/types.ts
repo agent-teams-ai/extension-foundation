@@ -1,7 +1,7 @@
 export type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json }
 export type JsonSchema = { readonly [key: string]: Json }
 export type EffectKind = "read" | "change" | "send" | "run"
-export type ManifestAction = "add" | "change" | "check" | "wrap" | "replace" | "observe" | "handle"
+export type ManifestAction = "add" | "change" | "collect" | "check" | "wrap" | "replace" | "observe" | "handle"
 export interface Manifest {
   readonly format: 1
   readonly id: string                       // "acme/projects"
@@ -56,7 +56,7 @@ export interface ManifestPlace extends Opened { readonly kind: string; readonly 
 export interface ManifestItem extends Opened { readonly place: string; readonly kind: string; readonly input: JsonSchema; readonly at?: ManifestPlace["at"]; readonly allow: readonly ("change" | "replace")[] }
 export interface ManifestOperation extends Opened {
   readonly input: JsonSchema; readonly output: JsonSchema
-  readonly allow: readonly ("handle" | "check" | "wrap" | "observe" | "replace")[]
+  readonly allow: readonly ("handle" | "collect" | "check" | "wrap" | "observe" | "replace")[]
   readonly uses: readonly NeedUse[]
   readonly object?: "none" | readonly string[]   // fields of the input in the author's order, at least one
   readonly readOnly?: true; readonly long?: true

@@ -21,10 +21,11 @@ export interface ImportanceSources {
   readonly capability: (id: string) => Importance
 }
 
-const usedBy = ({ declared, handler, replacement }: PlannedOperation): readonly NeedUse[] => [
+const usedBy = ({ declared, handler, replacement, collects }: PlannedOperation): readonly NeedUse[] => [
   ...declared.uses,
   ...(handler?.uses ?? []),
   ...(replacement?.uses ?? []),
+  ...collects.flatMap((entry) => entry.uses),
 ]
 
 /** The largest effect the operation can have: its own needs and those of who answers it. */

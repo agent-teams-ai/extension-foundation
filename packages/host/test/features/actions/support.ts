@@ -48,6 +48,7 @@ export interface World {
   readonly diagnostics: Entry[]
   readonly stopped: Set<string>
   readonly failed: Set<string>
+  readonly uncapturable: Set<string>
   readonly store: Store
   readonly history: string[]
   historyDown: boolean
@@ -64,6 +65,7 @@ export const world = (): World => ({
   diagnostics: [],
   stopped: new Set(),
   failed: new Set(),
+  uncapturable: new Set(),
   store: createStore(),
   history: [],
   historyDown: false,
@@ -87,6 +89,7 @@ const decisionOf = (answer: ReturnType<World["decide"]>): Decision => {
 const fakeRunning = (state: World): Running => {
   const capture: Running["capture"] = (_key) => {
     state.beforeCapture?.()
+    if (state.uncapturable.has(_key.plugin)) return undefined
     const handlers = new Map(state.handlers)
     const invoke = (...[contributionId, invocation, { cause, admitted }]: Parameters<NonNullable<ReturnType<Running["capture"]>>>) => Effect.suspend(() => {
       if (!admitted()) return Effect.fail(new CallFailed({ code: "unavailable", retry: "later" }))

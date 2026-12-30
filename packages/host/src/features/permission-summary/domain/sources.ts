@@ -56,7 +56,7 @@ export interface Joined {
 // The settings of a plugin are declared as a use but are no capability.
 export const SETTINGS = "host/settings"
 export const isCapability = (id: string): boolean => id.split("/").length === 2
-const TAKING_PART: ReadonlySet<ManifestAction> = new Set(["check", "wrap", "observe", "handle", "replace"])
+const TAKING_PART: ReadonlySet<ManifestAction> = new Set(["check", "wrap", "observe", "handle", "replace", "collect"])
 const sending = (effect: EffectKind | undefined): boolean => effect === "send" || effect === "run"
 
 interface World extends Sources {
