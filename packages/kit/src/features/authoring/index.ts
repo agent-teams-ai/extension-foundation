@@ -16,3 +16,4 @@ export { dataChanges, againstArchive } from "./data-changes.ts"
 
 export { inspectOwnerGraph } from "./owner-graph.ts"
 export { matchesOwnerRuntime } from "./owner-runtime-graph.ts"
+export { ownerInputs } from "./owner-inputs.ts"
