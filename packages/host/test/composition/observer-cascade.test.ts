@@ -13,12 +13,14 @@ import { effectFor, implement } from "@get-modular/effect"
 import { Context, Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { openAccess, rightsModule } from "./doubles.ts"
+import { collectionsInputDeclaration } from "../../src/composition/host-inputs.declaration.ts"
 import { instancesGroup } from "../../src/composition/instances.group.ts"
 import type { InstanceFactoryPorts } from "../../src/composition/instance-factory.module.ts"
 import type { HistoryPorts } from "../../src/features/history/composition/history.contracts.ts"
 import {
   AccessContract,
   ActionsContract,
+  ApplicationCollectionsContract,
   ApplicationEventsContract,
   CapabilitiesContract,
   DiagnosticsContract,
@@ -172,6 +174,7 @@ const prepare = (diagnostics: string[], files: PluginFiles) => {
       ...fakes(diagnostics, files), root,
     ],
     inputs: {
+      collections: input<Ports>()(collectionsInputDeclaration),
       events: input<Ports>()(
         declareModule({
           moduleId: "extension-foundation/host/test-events",
@@ -255,7 +258,7 @@ async function cascade(long: boolean, starts: number) {
   )
   return Effect.runPromise(
     program.pipe(Effect.provide(Layer.provideMerge(
-      result.prepared.layer(Roots, { inputs: { events: { [ApplicationEventsContract.id]: [] } } }),
+      result.prepared.layer(Roots, { inputs: { events: { [ApplicationEventsContract.id]: [] }, collections: { [ApplicationCollectionsContract.id]: [] } } }),
       TestClock.layer(),
     )), Effect.scoped),
   )
