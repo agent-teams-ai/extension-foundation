@@ -21,3 +21,5 @@ export { dataPlan, stateMapping } from "./data-plan.ts";
 export type { StatePair, StateMapping } from "./data-plan.ts";
 export { olderValue } from "./older-value.ts";
 export type { OlderValue } from "./older-value.ts";
+
+export { collectionOutput } from "./collection-output.ts";

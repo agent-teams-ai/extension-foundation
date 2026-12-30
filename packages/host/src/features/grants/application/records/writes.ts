@@ -6,6 +6,7 @@ export interface Writes {
   readonly pending: Map<string, Set<Promise<void>>>
   readonly failed: Map<string, StorageFailure>
   changed: (key: string, revoked: boolean) => void
+  invalidated: (key: string) => void
   readonly revoking: Set<string>
 }
 
@@ -42,10 +43,11 @@ export function retainWrite<A>(input: {
   }
   const failed = (cause: unknown): void => {
     writes.failed.set(key, input.failed(cause))
+    writes.invalidated(key)
     // An explicit revocation with a lost reply may already have committed. Stale authority fails closed.
     if (revoked) {writes.changed(key, true)}
   }
-  const recordFailure = (cause: unknown): void => { writes.failed.set(key, input.failed(cause)) }
+  const recordFailure = (cause: unknown): void => { writes.failed.set(key, input.failed(cause)); writes.invalidated(key) }
   const owned = promise.then(completed, failed).catch(recordFailure).finally(() => {
     pending.delete(owned)
     if (pending.size === 0) {writes.pending.delete(key)}

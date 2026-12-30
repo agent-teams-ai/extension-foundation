@@ -10,6 +10,8 @@ export interface PluginGrants { readonly revision: number; readonly grants: read
 export interface Grants {
   /** Ephemeral stamp for explicit authority retirement in this plugin scope. Granting never rewinds it. */
   readonly revocation: (key: PluginKey) => number
+  /** A sticky authority snapshot; absent during retirement. */
+  readonly authority: (key: PluginKey) => (() => boolean) | undefined
   readonly changes: (area: string, listener: () => void) => Effect.Effect<void, never, Scope.Scope>
   readonly of: (key: PluginKey) => Effect.Effect<PluginGrants, StorageFailed>
   readonly add: (key: PluginKey, grants: readonly Grant[], origin: "claim" | "direct") => Effect.Effect<void, StorageFailed | InvalidValue>

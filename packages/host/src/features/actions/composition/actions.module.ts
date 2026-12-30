@@ -1,3 +1,4 @@
+import { collectionOutput } from "@extension-foundation/core"
 import { implement } from "@get-modular/effect"
 import { Clock, Effect, Scope, Semaphore } from "effect"
 import { makeLanes, newActivity } from "../adapters/delivery-queue.ts"
@@ -51,10 +52,7 @@ export const actionsModule = implement<ActionsPorts>()(actionsDeclaration, (depe
         const found = sets.get(area)?.operations.get(operation)
         return found?.admission.current === true ? structuredClone({
           input: found.declared.input,
-          output: found.declared.allow.includes("collect") ? { type: "array", items: { anyOf: [
-            { type: "object", properties: { source: { type: "string" }, status: { const: "finding" }, value: found.declared.output }, required: ["source", "status", "value"], additionalProperties: false },
-            { type: "object", properties: { source: { type: "string" }, status: { enum: ["empty", "denied", "failed", "invalid", "timeout", "unavailable"] } }, required: ["source", "status"], additionalProperties: false },
-          ] } } : found.declared.output,
+          output: found.declared.allow.includes("collect") ? collectionOutput(found.declared.output) : found.declared.output,
           long: found.declared.long === true,
           effect: found.effect,
         }) : undefined

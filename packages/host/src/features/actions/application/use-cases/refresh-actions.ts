@@ -1,7 +1,7 @@
 import type { EffectKind, Manifest } from "@extension-foundation/core"
 import { planActions } from "../../domain/participants.ts"
 import type { ActionPlan, Participant, PlanChoices, PlannedOperation } from "../../domain/participants.ts"
-import { effectOf } from "../../domain/effect-rank.ts"
+import { effectOf, effectOfUses } from "../../domain/effect-rank.ts"
 import { accessFacts } from "../../domain/facts.ts"
 import { matcher } from "../operation/values.ts"
 import type { Matches } from "../operation/values.ts"
@@ -18,6 +18,7 @@ export interface ReadyOperation extends PlannedOperation {
   readonly admission: { current: boolean }
   readonly collectOwner?: CollectAdmission
   readonly collectAdmissions?: ReadonlyMap<string, CollectAdmission>
+  readonly collectEffects?: ReadonlyMap<string, EffectKind>
 }
 
 export interface ReadySet {
@@ -35,7 +36,7 @@ export type Sets = Map<string, ReadySet>
 type InstallationBinding = { readonly plugin: string; readonly installationId: string }
 const ready = (plan: ActionPlan, capabilities: Capabilities, manifests: readonly Manifest[], installations: readonly InstallationBinding[], previous: ReadySet | undefined): Map<string, ReadyOperation> => {
   const effects = new Map(capabilities.list().map((c) => [c.id, c.effect]))
-  const sources = { operations: plan.operations, capability: (id: string) => effects.get(id) }
+  const sources = { operations: plan.operations, observers: plan.observers, capability: (id: string) => effects.get(id) }
   return new Map(
     [...plan.operations].map(([id, operation]) => {
       const effect = effectOf(id, sources)
@@ -51,15 +52,16 @@ const ready = (plan: ActionPlan, capabilities: Capabilities, manifests: readonly
       const ownerPolicy = JSON.stringify({ declared, installation: installations.find((entry) => entry.plugin === owner?.id) })
       const ownerAdmission = prior?.collectOwner?.current === true && prior.collectOwner.policy === ownerPolicy
         ? prior.collectOwner : { policy: ownerPolicy, current: true }
+      const collectEffects = new Map(operation.collects.map((entry) => [entry.id, effectOfUses(entry.uses, sources)] as const))
       const collectAdmissions = new Map(operation.collects.map((entry) => {
-        const entryPolicy = JSON.stringify({ entry, manifest: manifests.find((manifest) => manifest.id === entry.plugin),
+        const entryPolicy = JSON.stringify({ entry, effect: collectEffects.get(entry.id), manifest: manifests.find((manifest) => manifest.id === entry.plugin),
           installation: installations.find((installation) => installation.plugin === entry.plugin) })
         const priorAdmission = prior?.collectAdmissions?.get(entry.id)
         return [entry.id, priorAdmission?.current === true && priorAdmission.policy === entryPolicy
           ? priorAdmission : { policy: entryPolicy, current: true }] as const
       }))
       return [id, { ...operation, effect, strict, policy, admission: { current: true },
-        ...(declared.allow.includes("collect") ? { collectOwner: ownerAdmission, collectAdmissions } : {}),
+        ...(declared.allow.includes("collect") ? { collectOwner: ownerAdmission, collectAdmissions, collectEffects } : {}),
         input: matcher(declared.input), output: matcher(declared.output) }]
     }),
   )

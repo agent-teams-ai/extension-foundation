@@ -13,6 +13,7 @@ export interface ActivePlugin { readonly installation: Installation; readonly ma
 export interface OperationInfo { readonly input: JsonSchema; readonly output: JsonSchema; readonly long: boolean; readonly effect: EffectKind }
 export interface CapturedOperation {
   readonly current: () => boolean
+  readonly finalize?: (value: Json) => Json
   readonly run: (request: AccessRequest, lifetime: RootLease) => Effect.Effect<Json, CallFailed>
   readonly release: Effect.Effect<void>
 }

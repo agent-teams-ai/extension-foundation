@@ -43,6 +43,8 @@ export interface AccessFacts {
   readonly contributions: readonly ContributionFacts[]
 }
 export interface Access {
+  /** Fail closed for collection when the product cannot observe rights changes. */
+  readonly authority?: (area: string, plugin: string) => (() => boolean) | undefined
   readonly decide: (request: AccessRequest) => Effect.Effect<Decision>
   readonly refresh: (area: string, facts: AccessFacts) => Effect.Effect<void>
 }

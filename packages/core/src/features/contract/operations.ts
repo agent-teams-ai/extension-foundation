@@ -81,6 +81,12 @@ export type Collection<I, O, Id extends string = string> = {
 export function defineCollect<const Id extends `${string}/${string}/${string}`, I extends TSchema, O extends TSchema>(
   id: Id, options: { readonly input: I; readonly output: O; readonly renamedFrom?: readonly `${string}/${string}/${string}`[] },
 ): Collection<Static<I>, Static<O>, Id> {
-  const build = defineOperation as unknown as (id: Id, options: object) => Collection<Static<I>, Static<O>, Id>
-  return build(id, { ...options, allow: ["collect"], readOnly: true })
+  const source = {
+    kind: "operation" as const, id, op: id, input: options.input, output: options.output,
+    allow: Object.freeze(["collect"]), uses: Object.freeze([]), of: Object.freeze([]), readOnly: true,
+    ...(options.renamedFrom === undefined ? {} : { renamedFrom: frozenCopy(options.renamedFrom) }),
+    collect: (name: string, { uses, run }: Options) =>
+      contribution({ action: "collect", target: id, name, uses: usesOf(uses), refs: [source], load: run }),
+  }
+  return described<Collection<Static<I>, Static<O>, Id>>(source)
 }

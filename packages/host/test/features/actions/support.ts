@@ -41,6 +41,10 @@ export interface Entry {
 
 export interface World {
   beforeCapture?: () => void
+  onRelease?: (plugin: string) => void
+  authorityRevision: number
+  readonly authorityByPlugin: Map<string, number>
+  decideAsync?: (request: AccessRequest) => Effect.Effect<Decision>
   storageClosed?: () => void
   afterHistoryStart?: () => Effect.Effect<void>
   readonly handlers: Map<string, Handler>
@@ -49,6 +53,7 @@ export interface World {
   readonly stopped: Set<string>
   readonly failed: Set<string>
   readonly uncapturable: Set<string>
+  readonly captureThrows: Set<string>
   readonly store: Store
   readonly history: string[]
   historyDown: boolean
@@ -60,12 +65,15 @@ export interface World {
 }
 
 export const world = (): World => ({
+  authorityRevision: 0,
+  authorityByPlugin: new Map(),
   handlers: new Map(),
   journal: [],
   diagnostics: [],
   stopped: new Set(),
   failed: new Set(),
   uncapturable: new Set(),
+  captureThrows: new Set(),
   store: createStore(),
   history: [],
   historyDown: false,
@@ -89,6 +97,7 @@ const decisionOf = (answer: ReturnType<World["decide"]>): Decision => {
 const fakeRunning = (state: World): Running => {
   const capture: Running["capture"] = (_key) => {
     state.beforeCapture?.()
+    if (state.captureThrows.has(_key.plugin)) throw new Error("capture failed")
     if (state.uncapturable.has(_key.plugin)) return undefined
     const handlers = new Map(state.handlers)
     const invoke = (...[contributionId, invocation, { cause, admitted }]: Parameters<NonNullable<ReturnType<Running["capture"]>>>) => Effect.suspend(() => {
@@ -99,7 +108,7 @@ const fakeRunning = (state: World): Running => {
         ? Effect.fail(new CallFailed({ code: "unavailable", retry: "later" }))
         : handler(invocation, cause)
     })
-    return Object.assign(invoke, { installationId: "test-installation", executionId: "test-execution", current: () => true, release: Effect.void })
+    return Object.assign(invoke, { installationId: "test-installation", executionId: "test-execution", current: () => true, release: Effect.sync(() => state.onRelease?.(_key.plugin)) })
   }
   return {
     prepareWait: () => ({ current: () => true, wait: Effect.succeed(true) }),
@@ -109,7 +118,7 @@ const fakeRunning = (state: World): Running => {
     update: () => Effect.die("unexpected update"),
     switchStatus: () => { throw new Error("unexpected switch status") },
     reconcile: () => Effect.die("unexpected reconciliation"),
-    observe: () => ({ executionId: "test-execution", current: () => true }),
+    observe: (key) => ({ executionId: "test-execution", current: () => !state.stopped.has(key.plugin) }),
     start: () => Effect.void,
     stop: () => Effect.succeed({ complete: true, settled: true, debts: [] }),
     status: (key) => state.failed.has(key.plugin) ? "failed" : state.stopped.has(key.plugin) ? "stopped" : "running",
@@ -173,7 +182,12 @@ export const prepareActions = (state: World) => {
     }),
     () => {
       const value = {
-        decide: (request: AccessRequest) => Effect.sync(() => decisionOf(state.decide(request))),
+        authority: (_area: string, plugin: string) => {
+          const revision = state.authorityRevision
+          const own = state.authorityByPlugin.get(plugin) ?? 0
+          return () => state.authorityRevision === revision && (state.authorityByPlugin.get(plugin) ?? 0) === own
+        },
+        decide: (request: AccessRequest) => state.decideAsync?.(request) ?? Effect.sync(() => decisionOf(state.decide(request))),
         visible: (_request: AccessRequest, rows: readonly unknown[]) => Effect.succeed(rows.map(() => true)),
         refresh: (area: string, facts: AccessFacts) => Effect.andThen(state.refreshAccess(),
           Effect.sync(() => void state.refreshed.push({ area, facts }))),

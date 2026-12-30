@@ -105,3 +105,15 @@ test("a nested call retains its exact proof before capture and never opens by ro
     assert.equal(held, 0)
   }))
 })
+
+test("view calls explicitly reject collection until their publication boundary is supported", async () => {
+  const base = neighbours({ effect: "read" })
+  const actions = { ...base.actions, capture: () => ({ current: () => true, finalize: (value: import("@extension-foundation/core").Json) => value,
+    run: () => Effect.succeed(1), release: Effect.void }) }
+  await withCalls({ ...base, actions }, (calls) => Effect.scoped(Effect.gen(function* () {
+    const error = yield* Effect.flip(calls.capture(request(operation), { current: () => true }))
+    assert.equal(error.code, "unsupported")
+    assert.deepEqual(error.detail, { reason: "collect-route" })
+    assert.equal(yield* calls.call(request(operation)), 1)
+  })))
+})

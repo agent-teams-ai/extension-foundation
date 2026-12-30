@@ -18,7 +18,7 @@ test("native Effect constructs the real owner, retires after settlement and clos
   const unused = () => Effect.die("unused neighbor")
   const grants: Grants = {
     of: unused, add: unused, use: unused, revoke: unused, trust: unused, removeAll: unused,
-    moveObject: unused, retireClaim: unused, recoverClaims: unused, changes: unused, revocation: () => 0,
+    moveObject: unused, retireClaim: unused, recoverClaims: unused, changes: unused, revocation: () => 0, authority: () => () => true,
     retireRoot: () => Effect.asVoid(Deferred.succeed(retired, undefined)), recoverRoots: () => Effect.void,
   }
   const grantProvider = implement<RootLifetimePorts>()(declareModule({

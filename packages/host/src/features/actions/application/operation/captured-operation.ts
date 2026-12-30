@@ -87,10 +87,30 @@ export function captureOperation(operations: Operations, request: AccessRequest,
   const operation = operations.sets.get(area)?.operations.get(target)
   if (operation === undefined || !operation.admission.current || (operation.handler ?? operation.replacement) === undefined && !operation.declared.allow.includes("collect")) {return}
   const participants = [operation.replacement, operation.handler, ...operation.checks, ...operation.wraps, ...operation.collects].filter((participant) => participant !== undefined)
-  const captured = new Map([...new Set(participants.map(({ plugin }) => plugin))].map((plugin) => [plugin, operations.running.capture({ area, plugin }, { deadline: request.cause.deadline, ...options })]))
+  const captured = new Map([...new Set(participants.map(({ plugin }) => plugin))].map((plugin) => {
+    const capture = () => operations.running.capture({ area, plugin }, { deadline: request.cause.deadline, ...options })
+    if (operation.collectOwner === undefined) {return [plugin, capture()] as const}
+    try {return [plugin, capture()] as const} catch {return [plugin, undefined] as const}
+  }))
+  const plugins = new Map(participants.map((participant) => [participant.id, participant.plugin]))
+  const sourceCurrent = (id: string): boolean => {
+    const plugin = plugins.get(id)
+    if (plugin === undefined) {return false}
+    const invocation = captured.get(plugin)
+    if (invocation === undefined) {return true} // An unavailable participant has no generation to retain.
+    try {
+      const observed = operations.running.observe({ area, plugin })
+      return observed?.executionId === invocation.executionId && observed.current()
+    } catch {return false}
+  }
   const current = () => operation.collectOwner?.current ?? operation.admission.current
+  const authorities = new Map<string, () => boolean>()
   return {
     current,
+    ...(operation.collectOwner === undefined ? {} : { finalize: (value: Json): Json => !Array.isArray(value) ? value : value.filter((row) => {
+      if (typeof row !== "object" || row === null || Array.isArray(row) || !("source" in row) || typeof row.source !== "string") {return false}
+      return operation.collectAdmissions?.get(row.source)?.current === true && sourceCurrent(row.source) && (authorities.get(row.source)?.() ?? true)
+    }) }),
     release: Effect.forEach([...captured.values()], (invocation) => invocation?.release ?? Effect.void, { discard: true }),
     run: (execution: AccessRequest, lifetime: RootLease) => Effect.suspend(() => {
       if (!current() || execution.area !== area || execution.target !== target || execution.cause.deadline > request.cause.deadline) {return Effect.fail(operations.failures.call("unavailable", "later"))}
@@ -101,8 +121,8 @@ export function captureOperation(operations: Operations, request: AccessRequest,
         for (const [plugin, invocation] of captured) {activity.captured.set(plugin, invocation)}
         if (operation.declared.allow.includes("collect")) {
           if (!operation.input(execution.input)) {return Effect.fail(operations.failures.call("failed", "never", { reason: "invalid-input" }))}
-          return Effect.flatMap(collect(activity, operation.collects, execution.input, operation.output), (outcomes) =>
-            current() ? Effect.succeed(outcomes.filter((entry) => operation.collectAdmissions?.get(entry.source)?.current === true) as Json)
+          return Effect.flatMap(collect(activity, operation.collects, execution.input, operation.output, operation.collectEffects ?? new Map(), authorities), (outcomes) =>
+            current() ? Effect.succeed(outcomes.filter((entry) => entry !== undefined && operation.collectAdmissions?.get(entry.source)?.current === true) as Json)
               : Effect.fail(operations.failures.call("unavailable", "later")))
         }
         const work = withDeadline(activity, (settle) => perform(activity, { operation, request: execution, settle }))

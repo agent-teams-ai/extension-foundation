@@ -10,6 +10,9 @@ export function runOperation(operations: Operations, request: AccessRequest): Ef
   return Effect.scoped(Effect.gen(function* () {
     const captured = yield* Effect.acquireRelease(Effect.sync(() => captureOperation(operations, request)), (entry) => entry?.release ?? Effect.void)
     if (captured === undefined) {return yield* Effect.fail(operations.failures.call("unavailable", "later"))}
-    return yield* operations.deliveries.keeping(request.area, request.cause, (lifetime) => captured.run(request, lifetime))
-  }))
+    const value = yield* operations.deliveries.keeping(request.area, request.cause, (lifetime) => captured.run(request, lifetime))
+    return { value, current: captured.current, finalize: captured.finalize }
+  })).pipe(Effect.flatMap(({ value, current, finalize }) => current()
+    ? Effect.succeed(finalize?.(value) ?? value)
+    : Effect.fail(operations.failures.call("unavailable", "later"))))
 }

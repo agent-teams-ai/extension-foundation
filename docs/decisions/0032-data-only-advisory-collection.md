@@ -38,8 +38,17 @@ Revoking an owner fences the whole collection; revoking a contributor removes
 only that contributor's stale result. A slow or failed contributor cannot
 remove a valid sibling. The Host uses its existing Get Modular Effect adapter
 for scoped invocation and interruption; no second owner or registry is added.
-The application runs its own built-in reviewer and decides when to display
-results. It invalidates stale draft and request results and never waits for
+The root Host call is the only supported collection entry in this candidate;
+nested and view calls fail closed until their publication boundaries receive
+and test the same authority sweep. An application must supply the optional
+monotonic `Rights.revision` for collection; policy and revision change as one
+owner transaction. Without it, collection recipients are denied. Grant guards
+also invalidate during revocation and unresolved writes. Grant invalidation is
+scoped to the plugin installation: a change can invalidate multiple findings of
+the same plugin but cannot invalidate a distinct plugin's findings. Product
+rights revisions are area-scoped, so a policy change conservatively invalidates
+all findings in that area. The application runs
+its own built-in reviewer and decides when to display results. It invalidates stale draft and request results and never waits for
 collection to save. No production consumer is admitted by this decision.
 
 ## Consequences

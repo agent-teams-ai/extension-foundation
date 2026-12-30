@@ -11,6 +11,7 @@ import { recordCall } from "../use-cases/record-call.ts"
 interface Entry<Failure> {
   readonly target: Target
   readonly current: () => boolean
+  readonly finalize?: (value: Json) => Json
   readonly run: (request: Request, lifetime: RootLease) => Effect.Effect<Json, Failure>
   readonly detach: () => void
   readonly release: Effect.Effect<void>
@@ -175,13 +176,15 @@ function runAdmitted<Failure extends CallFailureShape>(
     if (yield* dependencies.deadline.passed(accepted.cause.deadline)) {
       return yield* refuse(refusals.timeout)
     }
-    return yield* execute(dependencies, accepted, target, decision)
+    const result = yield* execute(dependencies, accepted, target, decision)
+    if (!dependencies.entry.current()) {return yield* refuse(refusals.unavailable)}
+    return dependencies.entry.finalize?.(result) ?? result
   })
 }
 
 /** A view must retain this exact source and operation through every await. */
 export function captureCall<Failure extends CallFailureShape>(dependencies: CallDependencies<Failure>, binding: {
-  readonly request: Request; readonly source: { readonly current: () => boolean }; readonly lifetime?: RootLease
+  readonly request: Request; readonly source: { readonly current: () => boolean }; readonly lifetime?: RootLease; readonly allowCollect?: true
 }) {
   return Effect.gen(function* () {
     const { request, source } = binding
@@ -203,6 +206,9 @@ export function captureCall<Failure extends CallFailureShape>(dependencies: Call
       ? dependencies.actions.capture(physical, nested === undefined ? {} : { lifetime: nested }) : undefined),
       (captured) => Effect.suspend(() => detached ? Effect.void : captured?.release ?? Effect.void))
     if (target.kind === "operation" && operation === undefined) {return yield* Effect.fail(dependencies.refused(refusals.unavailable))}
+    // Collection needs a post-scope publication sweep. View and nested routes
+    // remain closed until their own response boundary can perform it.
+    if (operation?.finalize !== undefined && binding.allowCollect !== true) {return yield* Effect.fail(dependencies.refused({ code: "unsupported", retry: "never", detail: { reason: "collect-route" } }))}
     if (yield* dependencies.deadline.passed(request.cause.deadline)) {return yield* Effect.fail(dependencies.refused(refusals.timeout))}
     // A late acquired lease remains owned; the deadline fences dispatch, not restoration observation.
     const lifetime = nested ?? (yield* Effect.acquireRelease(
@@ -214,8 +220,8 @@ export function captureCall<Failure extends CallFailureShape>(dependencies: Call
     if (yield* dependencies.deadline.passed(request.cause.deadline)) {return yield* Effect.fail(dependencies.refused(refusals.timeout))}
     if (!source.current()) {return yield* Effect.fail(dependencies.refused(refusals.unavailable))}
     const current = () => source.current() && (target.kind === "capability" || operation?.current() === true)
-    const entry = { target, current, detach: () => { detached = true }, release: operation?.release ?? Effect.void,
+    const entry = { target, current, ...(operation?.finalize === undefined ? {} : { finalize: operation.finalize }), detach: () => { detached = true }, release: operation?.release ?? Effect.void,
       run: (executing: Request, actual: RootLease) => operation?.run(executing, actual) ?? Effect.fail(dependencies.refused(refusals.unavailable)) }
-    return { call: runAdmitted({ ...dependencies, entry, lifetime, executionDeadline }, accepted) }
+    return { call: runAdmitted({ ...dependencies, entry, lifetime, executionDeadline }, accepted), current, ...(operation?.finalize === undefined ? {} : { finalize: operation.finalize }) }
   })
 }
