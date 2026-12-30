@@ -60,7 +60,8 @@ const ownerProblems = async (folder: string, sdk: string, manifest: Manifest): P
       continue
     }
     try {
-      if (await packageContent(direct.folder) !== expected.digest || owner.data.name !== name || owner.data.version !== expected.version || await packageContent(owner.folder) !== expected.digest ||
+      if (await packageContent(direct.folder) !== expected.digest || closureKey(await packageClosure(direct.folder, name)) !== expected.closure ||
+        owner.data.name !== name || owner.data.version !== expected.version || await packageContent(owner.folder) !== expected.digest ||
         closureKey(await packageClosure(owner.folder, name)) !== expected.closure) {
         problems.push(issue("contract-owner-drift", name, `the installed owner ${name} differs from its recorded identity`, sdk))
       }
