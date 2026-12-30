@@ -23,3 +23,4 @@ export { olderValue } from "./older-value.ts";
 export type { OlderValue } from "./older-value.ts";
 
 export { collectionOutput } from "./collection-output.ts";
+export { matchesCollectionTarget } from "./collection-target.ts";

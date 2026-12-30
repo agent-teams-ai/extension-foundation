@@ -98,7 +98,7 @@ export interface Data {
   readonly secrets: SecretStore
   /** The capabilities of the application; none by default. */
   readonly capabilities?: Capabilities
-  readonly applicationCollections?: readonly import("../../src/features/actions/contracts/application-collections.ts").ApplicationCollection[]
+  readonly applicationCollections?: readonly import("../../src/features/actions/domain/application-collections.ts").ApplicationCollection[]
   /** What the source `mem:<plugin>` answers. */
   readonly archives: Map<string, Uint8Array>
 }

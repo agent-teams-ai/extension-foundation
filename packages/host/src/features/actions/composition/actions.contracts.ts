@@ -1,7 +1,7 @@
 import { RootLifetimeContract } from "../../root-lifetime/composition/root-lifetime.contracts.ts"
 import type { RootLifetimeContracts } from "../../root-lifetime/composition/root-lifetime.contracts.ts"
 export { RootLifetimeContract }
-import type { ApplicationCollections } from "../contracts/application-collections.ts"
+import type { ApplicationCollections } from "../domain/application-collections.ts"
 import type { JsonSchema } from "@extension-foundation/core"
 import { defineContract } from "@get-modular/assembly"
 import type { CapabilitiesOf } from "@get-modular/assembly"

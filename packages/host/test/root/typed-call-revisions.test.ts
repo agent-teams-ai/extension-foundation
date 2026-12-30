@@ -6,6 +6,7 @@ import { actionsDeclaration } from "../../src/features/actions/composition/actio
 import { callsDeclaration } from "../../src/features/calls/composition/calls.declaration.ts"
 import { commandsDeclaration } from "../../src/features/commands/composition/commands.declaration.ts"
 import { runningDeclaration } from "../../src/features/running/composition/running.declaration.ts"
+import { namesDeclaration } from "../../src/features/names/composition/names.declaration.ts"
 import { prepareHost } from "../../src/composition/host.root.ts"
 
 const cases = [
@@ -13,6 +14,7 @@ const cases = [
   { name: "calls", current: 5, previous: 4, declaration: callsDeclaration },
   { name: "running", current: 6, previous: 5, declaration: runningDeclaration },
   { name: "commands", current: 6, previous: 5, declaration: commandsDeclaration },
+  { name: "names", current: 3, previous: 2, declaration: namesDeclaration },
 ] as const
 const owner = { authority: "extension-foundation", path: ["host", "test"] }
 
@@ -42,9 +44,10 @@ test("the actual Host plan binds typed call edges at the intended exact revision
   const result = await prepareHost()
   if (result.status !== "prepared") assert.fail(JSON.stringify(result))
   const bindings = result.composition.plan.bindings
-  for (const [consumer, slot, revision] of [["calls", "actions", 7], ["commands", "actions", 7], ["commands", "calls", 5], ["actions", "running", 6]] as const) {
+  for (const [consumer, slot, revision] of [["calls", "actions", 7], ["commands", "actions", 7], ["commands", "calls", 5], ["actions", "running", 6], ["commands", "names", 3], ["names", "collections", 1], ["actions", "collections", 1]] as const) {
     const entry = bindings.find((binding) => binding.consumerImplementationId === `extension-foundation/host/${consumer}/default` && binding.slotId === slot)
     assert.ok(entry, `${consumer}/${slot}`)
-    assert.deepEqual(entry.compatibility, { family: "exact", familyVersion: 1, token: `extension-foundation/host/${slot}/r${revision}` })
+    const contract = slot === "collections" ? "application-collections" : slot
+    assert.deepEqual(entry.compatibility, { family: "exact", familyVersion: 1, token: `extension-foundation/host/${contract}/r${revision}` })
   }
 })

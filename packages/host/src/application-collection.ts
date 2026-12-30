@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import type { CollectionEntry, DefinedCollection, In, Json, Out } from "@extension-foundation/core"
 import { Type } from "typebox"
 import { Value } from "typebox/value"
-import type { ApplicationCollection } from "./features/actions/contracts/application-collections.ts"
+import type { ApplicationCollection } from "./features/actions/domain/application-collections.ts"
 
 type Finding<O> = Out<O> extends readonly CollectionEntry<infer T>[] ? T : never
 const declaration = Symbol("application-collection")

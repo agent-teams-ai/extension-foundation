@@ -14,7 +14,7 @@ export interface Names {
     readonly manifests: readonly Manifest[]
     readonly rename: (id: string) => string
   }
-  readonly check: (manifest: Manifest, active: readonly Manifest[]) => readonly Problem[]
+  readonly check: (area: string, manifest: Manifest, active: readonly Manifest[]) => readonly Problem[]
 }
 
 /** What this layer reads of a permission item. */

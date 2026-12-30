@@ -114,8 +114,9 @@ export async function openHostRuntime<Services>(
   const ids = new Set<string>()
   for (const collection of applicationCollections) {
     if (!isApplicationCollection(collection)) throw new TypeError("applicationCollections requires applicationCollection declarations")
-    if (ids.has(collection.id) || capabilities.list().some((entry) => entry.id === collection.id)) throw new HostError("application-owner-conflict")
-    ids.add(collection.id)
+    const key = JSON.stringify([collection.area, collection.id])
+    if (ids.has(key) || capabilities.list().some((entry) => entry.id === collection.id)) throw new HostError("application-owner-conflict")
+    ids.add(key)
   }
   const inputs = {
     storage: { "extension-foundation/host/storage": storage },

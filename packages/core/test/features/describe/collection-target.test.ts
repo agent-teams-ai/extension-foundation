@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { defineCollect, definePlugin, collectionContract } from "../../../src/index.ts"
+import { defineCollect, definePlugin } from "../../../src/features/contract/index.ts"
+import { collectionContract } from "../../../src/features/describe/index.ts"
 import { Type } from "typebox"
 import { inputFor, manifestOf, sha256 } from "./support.ts"
 

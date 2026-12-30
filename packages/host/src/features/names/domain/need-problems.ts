@@ -1,5 +1,5 @@
-import type { ApplicationCollection } from "../../actions/contracts/application-collections.ts"
-import { describeCapability, notify } from "@extension-foundation/core"
+type ApplicationCollection = { readonly id: string; readonly contract: string; readonly builtIn: { readonly id: string } }
+import { describeCapability, matchesCollectionTarget, notify } from "@extension-foundation/core"
 import type {
   DescribedCapability, Json, JsonSchema, Manifest, ManifestContribution, ManifestOperation, ManifestSetting, NeedUse,
 } from "@extension-foundation/core"
@@ -217,11 +217,14 @@ export function needProblems(
   const opened = [...manifest.opens.operations, ...manifest.opens.places, ...manifest.opens.items, ...manifest.opens.events, ...manifest.state]
   const problems: readonly Problem[] = [
     ...opened.filter((entry) => applications.some((app) => app.id === entry.id)).map((entry) => ({ code: "name-taken" as const, at: entry.id, need: entry.id })),
+    ...manifest.contributes.filter((entry) => applications.some((app) => app.builtIn.id === entry.id)).map((entry) => ({ code: "name-taken" as const, at: entry.id, need: entry.id })),
     ...manifest.contributes.flatMap((entry): readonly Problem[] => {
       const app = applications.find((value) => value.id === entry.target)
-      if (app === undefined) return []
-      const declared = manifest.needs.filter((need) => need.id === entry.target)
-      return entry.action === "collect" && declared.length === 1 && declared[0]?.optional !== true && declared[0]?.contract === app.contract
+      if (app === undefined) {
+        const exists = manifests.some((owner) => owner.opens.operations.some((operation) => operation.id === entry.target))
+        return entry.action !== "collect" || exists ? [] : [{ code: "incompatible-target", at: entry.id, need: entry.target }]
+      }
+      return matchesCollectionTarget(entry, manifest.needs, app)
         ? [] : [{ code: "incompatible-target", at: entry.id, need: entry.target }]
     }),
     ...claimed.map(({ id, old }) => ({ code: "name-taken" as const, at: id, need: old })),

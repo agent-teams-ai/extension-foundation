@@ -63,3 +63,26 @@ test("cancelled editor request cannot publish its late finding and a reopened dr
   } finally { release(); await host.close() }
   assert.equal(settled, true)
 })
+
+test("owner and built-in identity admission is scoped to the area", async () => {
+  const { archiveOf } = await import("./host-support.ts")
+  const owner = (area: string, text: string) => applicationCollection(point, { area, builtIn: {
+    id: "test/document/builtin", run: async () => ({ text }),
+  }, order: [] })
+  const given = data()
+  given.archives.set("test/document", archiveOf("test/document", { contributes: [{ id: "test/document/builtin", action: "collect",
+    target: point.op, fields: {}, uses: [], file: "logic/write.js" }] }))
+  const host = await open({ ...given, applicationCollections: [owner("a", "A"), owner("b", "B")] })
+  try {
+    const a = await host.area("a"), b = await host.area("b"), absent = await host.area("absent")
+    for (const area of [a, b]) {
+      const preview = await area.preview("mem:test/document", ann)
+      assert.ok(preview.problems.some(({ code, at }) => code === "name-taken" && at === "test/document/builtin"))
+    }
+    const missing = await absent.preview("mem:test/document", ann)
+    assert.ok(missing.problems.some(({ code }) => code === "incompatible-target"))
+    assert.ok(!missing.problems.some(({ code }) => code === "name-taken"))
+    assert.deepEqual(await a.callTyped(point, { title: "x" }, ann), [{ source: "test/document/builtin", status: "finding", value: { text: "A" } }])
+    assert.deepEqual(await b.callTyped(point, { title: "x" }, ann), [{ source: "test/document/builtin", status: "finding", value: { text: "B" } }])
+  } finally { await host.close() }
+})

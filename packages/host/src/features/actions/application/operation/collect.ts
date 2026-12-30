@@ -1,6 +1,6 @@
 import type { EffectKind, Json } from "@extension-foundation/core"
 import { Clock, Effect, Exit, Option } from "effect"
-import type { ApplicationCollection } from "../../contracts/application-collections.ts"
+import type { ApplicationCollection } from "../../domain/application-collections.ts"
 import type { Participant } from "../../domain/participants.ts"
 import type { Activity } from "./context.ts"
 import { invoke, permitted, report } from "./context.ts"

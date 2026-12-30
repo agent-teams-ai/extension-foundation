@@ -84,7 +84,7 @@ const listenersOf = (plan: ActionPlan, manifests: readonly Manifest[], previous:
 
 /** Computes all facts before changing admission. Publication belongs to the composition boundary. */
 export function refreshActions(
-  state: { readonly sets: Sets; readonly capabilities: Capabilities; readonly applicationEvents: readonly string[]; readonly applicationCollections: readonly import("../../contracts/application-collections.ts").ApplicationCollection[] },
+  state: { readonly sets: Sets; readonly capabilities: Capabilities; readonly applicationEvents: readonly string[]; readonly applicationCollections: readonly import("../../domain/application-collections.ts").ApplicationCollection[] },
   area: string,
   installed: {
     readonly installations: readonly InstallationBinding[]

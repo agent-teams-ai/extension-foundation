@@ -132,7 +132,7 @@ const recheck = <Ports, Relations, Entry>(
     const { names, diagnostics } = settling.neighbours
     const manifests = state.active.map((plugin) => plugin.manifest)
     const found = new Map(manifests.map((manifest) =>
-      [manifest.id, names.check(manifest, manifests.filter((other) => other !== manifest))]))
+      [manifest.id, names.check(state.area, manifest, manifests.filter((other) => other !== manifest))]))
     for (const [plugin, problems] of found) {
       if (JSON.stringify(problems) !== JSON.stringify(state.problems.get(plugin) ?? [])) {
         const detail = { plugin, problems: problems.map(({ code, at, need }) => ({ code, at, need })) }

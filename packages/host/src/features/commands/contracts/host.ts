@@ -1,4 +1,4 @@
-import type { ApplicationCollection } from "../../actions/contracts/application-collections.ts"
+import type { ApplicationCollection } from "../../actions/index.ts"
 import type { OperationStatus } from "./operation.ts"
 import type { RollbackData } from "./version-choice.ts"
 export type { RollbackData } from "./version-choice.ts"

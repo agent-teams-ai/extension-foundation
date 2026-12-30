@@ -13,7 +13,7 @@ export const namesModule = implement<NamesPorts>()(namesDeclaration, ({ capabili
         const { rename } = renamesOf(capabilities.list(), onePerPlugin(manifests))
         return { manifests: manifests.map((manifest) => withCurrentNames(manifest, rename)), rename }
       },
-      check: (manifest, active) => needProblems(capabilities.list(), manifest, active, collections),
+      check: (area, manifest, active) => needProblems(capabilities.list(), manifest, active, collections.filter((entry) => entry.area === area)),
     } satisfies Names)
     return { instance: names, capabilities: { "extension-foundation/host/names": names } }
   }),
