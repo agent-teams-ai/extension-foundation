@@ -78,7 +78,8 @@ export interface Fixture {
   readonly view: boolean;
   /** Desktop rollback fixture: an authored ordinary state addition makes a real copy plan. */
   readonly addedOrdinaryState?: true;
-  readonly folder?: string;
+  readonly versionedStatus?: true;
+  readonly sourceFolder?: string;
 }
 
 // The order of their dependencies: a later plugin sees the contract packages of the earlier ones.
@@ -109,7 +110,7 @@ interface Answer {
 }
 
 /** A copy of the sources of one plugin, installed with nothing but archives and the registry. */
-async function prepare(folder: string, { id, title, view, version: own = "1.0.0", addedOrdinaryState, folder: sourceFolder }: Fixture,
+async function prepare(folder: string, { id, title, view, version: own = "1.0.0", addedOrdinaryState, versionedStatus, sourceFolder }: Fixture,
   archives: Readonly<Record<string, string>>): Promise<void> {
   // A workspace author package may already be installed. Copy only its sources;
   // every dependency below must come from the real archive/registry installation.
@@ -122,8 +123,12 @@ async function prepare(folder: string, { id, title, view, version: own = "1.0.0"
     await writeFile(contract, (await readFile(contract, "utf8")) + '\nexport const rollbackState = defineState("dave/sender/rollback-state", { value: Type.String(), initial: "" })\n');
     const source = await readFile(join(folder, "plugin.ts"), "utf8");
     if (!source.includes("export default definePlugin({")) throw new Error("rollback-fixture-entry-required");
-    await writeFile(join(folder, "plugin.ts"), 'import { defineLogic as rollbackLogic } from "@extension-foundation/core";\nimport { rollbackState } from "./contract";\n' + source.replace("export default definePlugin({", "export default definePlugin({\n  logic: rollbackLogic({ rollbackState }),"));
+    const logic = sourceFolder === "dave-sender-long"
+      ? source.replace("logic: defineLogic({ sent })", "logic: defineLogic({ sent, rollbackState })")
+      : 'import { defineLogic as rollbackLogic } from "@extension-foundation/core";\n' + source.replace("export default definePlugin({", "export default definePlugin({\n  logic: rollbackLogic({ rollbackState }),");
+    await writeFile(join(folder, "plugin.ts"), 'import { rollbackState } from "./contract";\n' + logic);
   }
+  if (versionedStatus) await writeFile(join(folder, "status.ts"), "export async function run() { return { ok: false } }\n");
   // A view needs a written lower bound of React, which "catalog:" does not give.
   const catalog = await readFile(join(repository, "pnpm-workspace.yaml"), "utf8");
   const version = (name: string): string => new RegExp(`^  "?${name}"?: (.+)$`, "mu").exec(catalog)?.[1] ?? "catalog:";
@@ -154,17 +159,19 @@ async function pack(folder: string, out: string): Promise<Answer> {
 
 /** Builds the chain inside `work`, outside the repository; no plugin sees the sources of another. */
 export async function buildPlugins(work: string,
-  archives: Readonly<Record<string, string>>, desktop = false, migration = false): Promise<{ plugins: readonly BuiltPlugin[]; extra: readonly BuiltPlugin[]; desktop: readonly BuiltPlugin[] }> {
+  archives: Readonly<Record<string, string>>, desktop = false, migration = false, copyFixture = false): Promise<{ plugins: readonly BuiltPlugin[]; extra: readonly BuiltPlugin[]; desktop: readonly BuiltPlugin[] }> {
   const needed = ["@extension-foundation/core", "@extension-foundation/kit", "@notes/app-contract"];
   const installed: Record<string, string> = Object.fromEntries(needed.map((name) => [name, archives[name] ?? ""]));
   const built: BuiltPlugin[] = [];
   const migrationFixtures: readonly Fixture[] = migration ? [
-    { id: "ivy/counter", title: "Counter", view: false, folder: "ivy-counter-v1" },
-    { id: "ivy/counter", title: "Counter", view: false, version: "2.0.0", folder: "ivy-counter-v2" },
+    { id: "ivy/counter", title: "Counter", view: false, sourceFolder: "ivy-counter-v1" },
+    { id: "ivy/counter", title: "Counter", view: false, version: "2.0.0", sourceFolder: "ivy-counter-v2" },
   ] : [];
+  const copyFixtures: readonly Fixture[] = copyFixture ? [{ id: "dave/sender", title: "Sender copy", version: "3.0.0", view: false, addedOrdinaryState: true, versionedStatus: true, sourceFolder: "dave-sender-long" }] : [];
   const desktopFixtures: readonly Fixture[] = desktop ? [{ id: "hana/desk", title: "Desk", view: true },
     { id: "dave/sender", title: "Sender with ordinary state", version: "3.0.0", view: false, addedOrdinaryState: true }] : [];
-  for (const fixture of [...fixtures, ...extraFixtures, ...migrationFixtures, ...desktopFixtures]) {
+  const extras = extraFixtures.map(fixture => copyFixture && fixture.id === "dave/sender" ? { ...fixture, sourceFolder: "dave-sender-long" } : fixture);
+  for (const fixture of [...fixtures, ...extras, ...migrationFixtures, ...copyFixtures, ...desktopFixtures]) {
     const folder = join(work, fixture.id.replace("/", "-") + "-" + (fixture.version ?? "1.0.0"));
     await mkdir(folder, { recursive: true });
     await prepare(folder, fixture, installed);
@@ -189,5 +196,6 @@ export async function buildPlugins(work: string,
       ...(contract === undefined ? {} : { contract }) });
     if (contract !== undefined) installed["@" + fixture.id + "-contract"] ??= "file:" + contract;
   }
-  return { plugins: built.slice(0, fixtures.length), extra: built.slice(fixtures.length, fixtures.length + extraFixtures.length + migrationFixtures.length), desktop: built.slice(fixtures.length + extraFixtures.length + migrationFixtures.length) };
+  const extraCount = extraFixtures.length + migrationFixtures.length + copyFixtures.length;
+  return { plugins: built.slice(0, fixtures.length), extra: built.slice(fixtures.length, fixtures.length + extraCount), desktop: built.slice(fixtures.length + extraCount) };
 }
