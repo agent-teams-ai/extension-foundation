@@ -2,7 +2,7 @@ import type { Static, TSchema } from "typebox";
 import type { AnyCap, AnyOp, AnyReadable, Needs, Api } from "./capabilities.ts";
 import type { In, Out } from "./operations.ts";
 import type { Place } from "./places.ts";
-import type { Secret, SettingValue, Settings } from "./settings.ts";
+import type { Secret, SettingValue, Settings, SettingsContract } from "./settings.ts";
 import type { ReadonlyViewState } from "./view-state.ts";
 import type { State, ReadableState, KeyArg } from "./state.ts";
 import type { ThemeSource } from "./theme.ts";
@@ -29,6 +29,7 @@ export type NeedUnion<T> = (T extends { needs: Needs<infer C> } ? C : never) | (
 export type InputOf<T> = T extends { place: Place<infer I, any> } ? { readonly input: Readonly<I> } : T extends { input: infer S extends TSchema } ? { readonly input: Readonly<Static<S>> } : {}
 export type SettingOf<T> = T extends Secret ? Secret : T extends SettingValue<infer V> ? V : never
 export type SettingsOf<T> = T extends { settings: Settings<infer S> } ? { readonly settings: { readonly [K in keyof S]: SettingOf<S[K]> } } : {}
-export type NeededSettings<C> = [Extract<C, Settings<any>>] extends [never] ? {}
-  : Extract<C, Settings<any>> extends Settings<infer S> ? { readonly settings: { readonly [K in keyof S]: SettingOf<S[K]> } } : {}
+type SettingsNeed<C> = Extract<C, Settings<any> | SettingsContract<any>>
+type ProjectedSettings<C> = C extends Settings<infer S> | SettingsContract<infer S> ? { readonly settings: { readonly [K in keyof S]: SettingOf<S[K]> } } : never
+export type NeededSettings<C> = [SettingsNeed<C>] extends [never] ? {} : ProjectedSettings<SettingsNeed<C>>
 export type Ctx<T extends { needs?: Needs<any>; place?: Place<any, any>; operation?: AnyOp; input?: TSchema; settings?: Settings<unknown> }> = SettingsOf<T> & NeededSettings<NeedUnion<T>> & OpNeeds<T> & NeedsOf<T> & InputOf<T> & (T extends { place: any } | { input: any } ? { readonly ui: Ui; state<K, V>(s: State<K, V>, ...key: KeyArg<K>): ReadonlyViewState<V> } & ReadInView<NeedUnion<T>> : { state<K, V>(s: State<K, V>, ...key: KeyArg<K>): { read(): Promise<V>; set(value: V): Promise<void>; update(next: (current: V) => V): Promise<V> } } & ReadInRun<NeedUnion<T>>) & { readonly signal: Signal }

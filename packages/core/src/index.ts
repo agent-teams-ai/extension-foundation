@@ -27,7 +27,7 @@ export * from "./features/contract/index.ts";
 export { CallError, attempt } from "./features/errors/index.ts";
 export type {
   EffectKind, Json, JsonSchema, Manifest, ManifestAction, ManifestContribution, ManifestEvent, ManifestItem,
-  ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestContractReference, ManifestLocalContractReference, ManifestContractEntry, ManifestContractDependency, ManifestPlace, ManifestSetting, ManifestState,
+  ManifestPublicSetting, ManifestNeed, ManifestObject, ManifestOpens, ManifestOperation, ManifestContractReference, ManifestLocalContractReference, ManifestContractEntry, ManifestContractDependency, ManifestPlace, ManifestSetting, ManifestState,
   ManifestView, Named, NeedUse, Opened, Problem,
 } from "./features/manifest/index.ts";
 export { canonicalJson, collectionOutput, manifestSchema, matchesCollectionTarget, schemaWords } from "./features/manifest/index.ts";
@@ -41,3 +41,5 @@ export type { DataPlan, DataProblem } from "./features/manifest/index.ts";
 
 export { dataPlan, stateMapping, olderValue } from "./features/manifest/index.ts";
 export type { StatePair, StateMapping, OlderValue } from "./features/manifest/index.ts";
+
+export { isPublicSettingSchema } from "./features/manifest/index.ts";

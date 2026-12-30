@@ -99,9 +99,12 @@ const referencesOf = (input: ProbeInput, manifest: Manifest): { readonly manifes
     const byId = new Map<string, ManifestContractEntry>()
     for (const source of definition?.of ?? []) {
       if (isDescribed(source) && source.kind === "settings") {
-        problems.push({ code: "settings-projection-unavailable", at: operation.id,
-          message: "the operation uses settings whose safe public type is not available to the contract generator",
-          fix: "remove settings from the opened operation until a safe public settings projection is supported" })
+        const registered: unknown = input.plugin.settings
+        if (source !== registered || (manifest.publicSettings?.fields.length ?? 0) === 0) {
+          problems.push({ code: "settings-projection-unavailable", at: operation.id,
+            message: "the operation uses settings without an approved safe public type projection",
+            fix: "mark the required safe field types publicType, or remove settings from the opened operation" })
+        } else byId.set("host/settings", { id: "host/settings", kind: "settings", local: true })
         continue
       }
       if (!isDescribed(source) || !("id" in source) || typeof source.id !== "string" ||

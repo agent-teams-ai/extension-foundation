@@ -3,7 +3,7 @@ import type { Logic } from "./plugin.ts";
 import type { Settings } from "./settings.ts";
 
 export type Load<T> = () => Promise<T>
-export interface Described { readonly kind: "capability" | "use" | "needs" | "object" | "place" | "item" | "operation" | "event" | "state" | "settings" | "setting" | "secret" | "logic" | "contribution" | "plugin" | "step" }
+export interface Described { readonly kind: "capability" | "use" | "needs" | "object" | "place" | "item" | "operation" | "event" | "state" | "settings" | "settings-contract" | "setting" | "secret" | "logic" | "contribution" | "plugin" | "step" }
 export interface DescribedView { readonly load: () => Promise<unknown>; readonly styles: "shared" | "own" | "frame"; readonly components?: readonly string[] }
 export interface DescribedContribution extends Described {
   readonly kind: "contribution"; readonly action: ManifestAction; readonly target: string; readonly name: string
@@ -98,7 +98,7 @@ export function toUse(source: unknown): DescribedUse {
     return source
   }
   // The settings of a plugin have no ID of their own: every plugin needs them under one name.
-  return useOf(source, { id: source.kind === "settings" ? "host/settings" : idOf(source) })
+  return useOf(source, { id: (source.kind === "settings" || source.kind === "settings-contract") ? "host/settings" : idOf(source) })
 }
 
 const isNeeds = (value: unknown): value is DescribedNeeds => isDescribed(value) && value.kind === "needs"

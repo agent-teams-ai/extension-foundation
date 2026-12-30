@@ -46,8 +46,7 @@ const contractBytes = async (file: string, manifest: Manifest): Promise<Uint8Arr
   try {
     return await packContract(manifest)
   } catch (error) {
-    if (error instanceof ContractReferenceError) return { problems: [problem(error.code, error.operation, error.message,
-      "rebuild the plugin with the required public owner contract installed")] }
+    if (error instanceof ContractReferenceError) return { problems: [problem(error.code, error.operation, error.message, error.fix)] }
     return { problems: [problem("bad-archive", file, error instanceof Error ? error.message : String(error),
       "pack the plugin again with extension-kit pack")] }
   }

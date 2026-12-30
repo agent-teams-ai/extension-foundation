@@ -1,4 +1,4 @@
-import { canonicalJson, isExportName } from "@extension-foundation/core"
+import { canonicalJson, isExportName, isPublicSettingSchema } from "@extension-foundation/core"
 import type { Json, Manifest, ManifestItem, ManifestOperation, ManifestPlace, ManifestState, ManifestContractReference } from "@extension-foundation/core"
 import { typeOf } from "./schema-type.ts"
 
@@ -7,11 +7,14 @@ export class ContractReferenceError extends Error {
   readonly code = "contract-reference-unavailable"
   readonly operation: string
   readonly dependency: string
-  constructor(operation: string, dependency: string, message: string) {
+  readonly fix: string
+  constructor(operation: string, dependency: string, message: string,
+    fix = "rebuild from the owner source with the required public contract installed") {
     super(message)
     this.name = "ContractReferenceError"
     this.operation = operation
     this.dependency = dependency
+    this.fix = fix
   }
 }
 
@@ -92,7 +95,7 @@ const itemOf = (item: ManifestItem): Declaration => {
   }
 }
 
-const operationOf = (operation: ManifestOperation, imports: ReadonlyMap<string, string>, local: ReadonlyMap<string, string>): Declaration => {
+const operationOf = (operation: ManifestOperation, imports: ReadonlyMap<string, string>, local: ReadonlyMap<string, string>, settingsType: string | undefined): Declaration => {
   const { id, input, output, allow, object: touched, readOnly, long, raise, onWrapError, renamedFrom } = operation
   const fields = Array.isArray(touched) ? strings(touched) : "never"
   if (allow.length === 1 && allow[0] === "collect") {
@@ -110,13 +113,16 @@ const operationOf = (operation: ManifestOperation, imports: ReadonlyMap<string, 
     if (matching.length !== 1) throw new ContractReferenceError(id, use.id, `operation "${id}" needs one owner reference for "${use.id}"`)
     const ref = matching[0]
     if (ref === undefined) throw new ContractReferenceError(id, use.id, `operation "${id}" cannot resolve "${use.id}"`)
-    const base = "local" in ref ? local.get(ref.id) : referenceExpression(ref, imports)
+    const base = "local" in ref ? ref.kind === "settings" ? "$settings" : local.get(ref.id) : referenceExpression(ref, imports)
+    if (ref.kind === "settings" && (settingsType === undefined || use.on !== undefined || use.only !== undefined || use.optional !== undefined || use.why !== undefined)) {
+      throw new ContractReferenceError(id, use.id, `operation "${id}" has unsupported public settings options`)
+    }
     if (base === undefined) throw new ContractReferenceError(id, use.id, `operation "${id}" cannot resolve local "${use.id}"`)
     if (use.only !== undefined && ref.kind !== "capability") throw new ContractReferenceError(id, use.id, `operation "${id}" limits a non-capability "${use.id}"`)
     const binding = use.on === undefined ? base : `${base}.on(${literalOf(use.on)})`
     const options = object({ only: data(use.only), optional: data(use.optional), why: data(use.why) })
     const value = use.only === undefined && use.optional === undefined && use.why === undefined ? binding : `${binding}.with(${options})`
-    const typeBase = `typeof ${base}`
+    const typeBase = ref.kind === "settings" ? settingsType! : `typeof ${base}`
     const boundType = use.on === undefined ? typeBase : `ReturnType<(${typeBase})["on"]>`
     const type = use.only === undefined ? boundType : `$WithOnly<${boundType}>`
     return { value, type }
@@ -162,6 +168,35 @@ const referenceExpression = (ref: ManifestContractReference, imports: ReadonlyMa
   return `${name}${ref.path.map((part) => `[${JSON.stringify(part)}]`).join("")}`
 }
 
+/** A value-free runtime descriptor and exact types of the owner's explicitly public settings fields. */
+export function settingsContractOf(manifest: Manifest): { readonly value: string; readonly type: string } | undefined {
+  const fields = manifest.publicSettings?.fields
+  const approved = new Set(fields?.map((field) => field.name) ?? [])
+  const hasPrivateSetting = (value: unknown): boolean => {
+    if (Array.isArray(value)) return value.some(hasPrivateSetting)
+    if (typeof value !== "object" || value === null) return false
+    if ("setting" in value && typeof value.setting === "string" && !approved.has(value.setting)) return true
+    return Object.values(value).some(hasPrivateSetting)
+  }
+  for (const operation of manifest.opens.operations) for (const use of operation.uses) {
+    if (hasPrivateSetting(use.on) || hasPrivateSetting(use.only)) throw new ContractReferenceError(operation.id, use.id,
+      `operation "${operation.id}" references an unapproved setting in a public dependency`,
+      "review the field type and mark it publicType, or remove the public dependency on it")
+  }
+  const used = manifest.opens.operations.some((operation) => operation.contractReferences?.entries.some((entry) =>
+    "local" in entry && entry.kind === "settings") === true)
+  if (!used) return undefined
+  if (fields === undefined || fields.length === 0) throw new ContractReferenceError(manifest.id, "host/settings", "the operation needs an approved public settings projection")
+  const kinds: Record<string, string> = Object.create(null)
+  const types = fields.map((field) => {
+    kinds[field.name] = field.kind
+    if (field.kind === "secret") return `${JSON.stringify(field.name)}: $core.Secret`
+    if (!isPublicSettingSchema(field.schema)) throw new ContractReferenceError(manifest.id, "host/settings", "the public settings type is not a safe exact structural type")
+    return `${JSON.stringify(field.name)}: $core.SettingValue<${typeOf(field.schema)}>`
+  })
+  return { value: `$core.defineSettingsContract(${literalOf(kinds)})`, type: `$core.SettingsContract<{ ${types.join("; ")} }>` }
+}
+
 /** Dependencies must be initialized before the operations that use them. */
 const orderedOperations = (operations: readonly ManifestOperation[]): readonly ManifestOperation[] => {
   const byId = new Map(operations.map((operation) => [operation.id, operation] as const))
@@ -170,7 +205,7 @@ const orderedOperations = (operations: readonly ManifestOperation[]): readonly M
     if (done.has(operation.id)) return
     if (active.has(operation.id)) throw new ContractReferenceError(operation.id, operation.id, `local operation cycle at "${operation.id}"`)
     active.add(operation.id)
-    for (const reference of operation.contractReferences?.entries ?? []) if ("local" in reference) {
+    for (const reference of operation.contractReferences?.entries ?? []) if ("local" in reference && reference.kind === "operation") {
       const dependency = byId.get(reference.id)
       if (dependency === undefined) throw new ContractReferenceError(operation.id, reference.id, `missing local operation "${reference.id}"`)
       visit(dependency)
@@ -187,10 +222,11 @@ const orderedOperations = (operations: readonly ManifestOperation[]): readonly M
 export const declarationsOf = (manifest: Manifest, imports: ReadonlyMap<string, string>): readonly Declaration[] => {
   const { places, items, operations, events } = manifest.opens
   const local = new Map(operations.map((operation) => [operation.id, nameOf(operation)] as const))
+  const settingsType = settingsContractOf(manifest)?.type
   const exports = [
     ...sorted(places).map(placeOf),
     ...sorted(items).map(itemOf),
-    ...orderedOperations(operations).map((operation) => operationOf(operation, imports, local)),
+    ...orderedOperations(operations).map((operation) => operationOf(operation, imports, local, settingsType)),
     ...sorted(events).map(eventOf),
     ...sorted(manifest.state.filter((state) => state.allow.includes("read"))).map(stateOf),
   ]

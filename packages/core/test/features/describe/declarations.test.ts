@@ -137,3 +137,34 @@ test("export names are identifiers, and each stands for one definition", () => {
   // A state that nobody else may read is not written into a contract package.
   assert.deepEqual(found(["default", defineState("a/b/own", { value: Type.String(), initial: "" })]), [])
 })
+
+test("public settings project only approved exact types without private values", () => {
+  const projected = defineSettings({
+    url: setting(Type.String(), { title: "private-title", default: "private-default", publicType: true }),
+    key: secret({ title: "private-secret-title", sendTo: [{ setting: "url" }], publicType: true }),
+    privateField: setting(Type.String(), { title: "private-field-title", default: "private-field-value" }),
+  })
+  const manifest = manifestOf(inputFor(definePlugin({ id: "a/b", settings: projected, contributes: [] }), []))
+  assert.deepEqual(manifest.publicSettings, { format: 1, fields: [
+    { kind: "secret", name: "key" }, { kind: "value", name: "url", schema: { type: "string" } },
+  ] })
+  const projection = JSON.stringify(manifest.publicSettings)
+  assert.doesNotMatch(projection, /private-title|private-default|private-secret-title|privateField|private-field-value|sendTo/u)
+})
+
+test("public settings reject value-bearing schemas instead of widening them", () => {
+  const projected = defineSettings({ mode: setting(Type.Literal("private-literal"), { title: "Mode", default: "private-literal", publicType: true }) })
+  const problems = problemsOf(inputFor(definePlugin({ id: "a/b", settings: projected, contributes: [] }), []))
+  assert.equal(problems[0]?.code, "settings-projection-unsupported")
+  assert.doesNotMatch(JSON.stringify(problems), /private-literal/u)
+})
+
+test("public settings reject TypeBox-only modifiers and custom static types", () => {
+  const optional = defineSettings({ item: setting(Type.Optional(Type.String()), { title: "Item", default: "x", publicType: true }) })
+  const custom = defineSettings({ item: setting(Type.Unsafe<number>({ type: "string" }), { title: "Item", default: 1, publicType: true }) })
+  const readonly = defineSettings({ item: setting(Type.Object({ value: Type.Readonly(Type.String()) }), { title: "Item", default: { value: "x" }, publicType: true }) })
+  for (const settings of [optional, custom, readonly]) {
+    const problems = problemsOf(inputFor(definePlugin({ id: "a/b", settings, contributes: [] }), []))
+    assert.equal(problems[0]?.code, "settings-projection-unsupported")
+  }
+})

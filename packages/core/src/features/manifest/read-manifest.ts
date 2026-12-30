@@ -3,6 +3,8 @@ import { isRecord, manifestLimits, notCanonical, pointer, problem, schemaProblem
 import { isExportName } from "./export-name.ts"
 import { isPluginId, isSegment, isStepName, isVersion } from "./ids.ts"
 import { manifestSchema } from "./schema.ts"
+import { isPublicSettingSchema } from "./public-settings.ts"
+import { canonicalJson } from "./canonical-json.ts"
 import type { Manifest, ManifestContribution, Problem } from "./types.ts"
 
 // A web standard of every runtime, declared here: this package compiles without page or Node types.
@@ -328,6 +330,25 @@ function versions(manifest: Manifest): Problem[] {
 const packagePart = (part: string): boolean => part.length > 0 && part !== "." && part !== ".." &&
   [...part].every((letter) => "abcdefghijklmnopqrstuvwxyz0123456789-._".includes(letter))
 
+function publicSettings(manifest: Manifest): Problem[] {
+  const projection = manifest.publicSettings
+  if (projection === undefined) return []
+  const names = new Set<string>()
+  let previous = ""
+  for (const field of projection.fields) {
+    const original = manifest.settings.find((setting) => setting.name === field.name)
+    const matches = manifest.settings.length === 0 || (original !== undefined && original.kind === field.kind &&
+      (field.kind === "secret" || (original.kind === "value" && canonicalJson(original.schema) === canonicalJson(field.schema))))
+    if (!field.name || ["__proto__", "prototype", "constructor"].includes(field.name) || names.has(field.name) ||
+      (previous !== "" && previous >= field.name) || (field.kind === "value" && !isPublicSettingSchema(field.schema)) || !matches) {
+      return [problem("bad-public-settings", "/publicSettings", "the public settings projection is invalid or inconsistent", "publish only approved exact safe structural types and rebuild")]
+    }
+    names.add(field.name)
+    previous = field.name
+  }
+  return projection.fields.length === 0 ? [problem("bad-public-settings", "/publicSettings", "the public settings projection is empty", "publish a field type or remove the projection")] : []
+}
+
 function contractReferences(manifest: Manifest): Problem[] {
   const problems = manifest.opens.operations.flatMap((operation, index) => {
     const record = operation.contractReferences
@@ -337,11 +358,14 @@ function contractReferences(manifest: Manifest): Problem[] {
     const problems: Problem[] = []
     for (const reference of record.entries) {
       if ("local" in reference) {
-        if (reference.id === operation.id || !manifest.opens.operations.some((item) => item.id === reference.id) ||
-          seen.has(reference.id) || !operation.uses.some((use) => use.id === reference.id) ||
-          !manifest.needs.some((need) => need.id === reference.id)) {
-          problems.push(problem("bad-owner-reference", at, `invalid local reference for "${reference.id}"`, "rebuild from the owner source"))
-        }
+        const use = operation.uses.find((item) => item.id === reference.id)
+        const valid = reference.kind === "settings"
+          ? reference.id === "host/settings" && (manifest.publicSettings?.fields.length ?? 0) > 0 && use !== undefined &&
+            use.on === undefined && use.only === undefined && use.optional === undefined && use.why === undefined
+          : reference.id !== operation.id && manifest.opens.operations.some((item) => item.id === reference.id) &&
+            use !== undefined && manifest.needs.some((need) => need.id === reference.id)
+        if (!valid || seen.has(reference.id)) problems.push(problem("bad-owner-reference", at,
+          `invalid local reference for "${reference.id}"`, "rebuild from the owner source"))
         seen.add(reference.id)
         continue
       }
@@ -390,7 +414,7 @@ function contractReferences(manifest: Manifest): Problem[] {
     if (active.has(id)) return true
     active.add(id)
     for (const reference of byId.get(id)?.contractReferences?.entries ?? []) {
-      if ("local" in reference && cycle(reference.id)) return true
+      if ("local" in reference && reference.kind === "operation" && cycle(reference.id)) return true
     }
     active.delete(id)
     done.add(id)
@@ -403,7 +427,7 @@ function contractReferences(manifest: Manifest): Problem[] {
 }
 
 function judge(manifest: Manifest): Problem[] {
-  for (const group of [sizeProblems, versions, schemas, initialValues, namespaces, duplicates, contractReferences, files, steps, presentation, viewComponents]) {
+  for (const group of [sizeProblems, versions, schemas, initialValues, namespaces, duplicates, publicSettings, contractReferences, files, steps, presentation, viewComponents]) {
     const problems = group(manifest)
     if (problems.length > 0) {
       return problems
