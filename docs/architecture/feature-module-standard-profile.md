@@ -1167,21 +1167,6 @@ mechanical standard mirror edits before promotion. Its retained packet and
 source inventory are not a qualification receipt; all actual checks must use
 the exact joined Host and Notes candidate.
 
-### Reviewed native testing guidance successor
-
-The exact reviewed standard is Get Modular
-`1f16208af765a163af63b6076f3e923ed4aae30e`, full-document SHA-256
-`71911b822e9de8ec3124bf53151429a84e48b39f999bcf390bbc75e898ae6f2f`.
-The retained packet `docs/research/evidence/cms-review-1f16208.tar.gz`,
-SHA-256 `31d543ab033be386ee47394d3831b8c7ab1a063cbbd10a43a046fc80d2f7c348`,
-contains both complete documents and their exact diff. The Consumer Module
-Standard section is byte-identical to the previous f9b4 review; seven lines in
-native construction describe fresh borrowed inputs in Effect adapter 0.4.1.
-This metadata migration retains the installed 0.4.0 cohort and asserts no
-adapter upgrade, new execution receipt or production admission. Native Effect
-continues to own Host Scope; no additional resource owner is introduced.
-
-
 ### Reviewed choice TEST candidate
 
 Commands revision 9 adds the existing installation-custody capability as a required slot. A guarded choice shares the existing owner of each target and contributor installation in deterministic order, checks the observed installation and Choices record, and releases custody before settlement. Effect scopes own these short holds; no additional lifetime owner or registry is introduced. Actions revision 8 exposes its own existing replacement eligibility policy to Commands, so the reviewed path and published plan use the same rule. The existing area review owner issues bounded, expiring references bound to actor and connection; no second registry is added. The application Rights port remains asynchronous: manage is checked before custody and is not atomic with external ACL changes. The checked connection is tested before dispatching the storage write. TEST-only; this does not qualify a UI or production rollout.
