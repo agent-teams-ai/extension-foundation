@@ -1,23 +1,25 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { mkdtemp, mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import test from "node:test"
 import { canonicalJson } from "@extension-foundation/core"
 import { useContract } from "../../../src/features/contracts/index.ts"
 import { packArchive, packageClosure, packageContent } from "../../../src/features/packing/index.ts"
+import { packedCore, pnpm, temporary } from "./support.ts"
 
 test("trusted managed use checks exact owner bytes and the selected descriptor before writing", async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "owner-use-")))
-  const modules = join(root, "node_modules"), owner = join(modules, "@test/owner")
+  const root = await temporary()
+  const core = await packedCore()
+  const project = { name: "owner-use-test", version: "1.0.0", type: "module", private: true,
+    dependencies: { "@extension-foundation/core": core, typebox: "1.4.12" } as Record<string, string>,
+    devDependencies: { typescript: "7.0.2" } }
+  await writeFile(join(root, "package.json"), JSON.stringify(project))
+  await pnpm(["install", "--offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], root)
+  const owner = join(root, "node_modules/@test/owner")
   await mkdir(owner, { recursive: true })
-  await symlink(await realpath(resolve("node_modules/typescript")), join(modules, "typescript"), "dir")
-  await symlink(await realpath(resolve("packages/kit/node_modules/typebox")), join(modules, "typebox"), "dir")
-  await mkdir(join(modules, "@extension-foundation"), { recursive: true })
-  await symlink(await realpath(resolve("packages/kit/node_modules/@extension-foundation/core")), join(modules, "@extension-foundation/core"), "dir")
-  await writeFile(join(root, "package.json"), JSON.stringify({ name: "owner-use-test", version: "1.0.0", type: "module",
-    dependencies: { "@test/owner": "1.0.0", "@extension-foundation/core": "0.2.0", typebox: "1.4.12" }, devDependencies: { typescript: "7.0.2" } }))
+  project.dependencies["@test/owner"] = "1.0.0"
+  await writeFile(join(root, "package.json"), JSON.stringify(project))
   const before = await readFile(join(root, "package.json"), "utf8")
   await writeFile(join(owner, "package.json"), JSON.stringify({ name: "@test/owner", version: "1.0.0", type: "module", exports: { types: "./index.d.ts", import: "./index.js" },
     dependencies: { "@extension-foundation/core": "0.2.0", typebox: "1.4.12" } }))
