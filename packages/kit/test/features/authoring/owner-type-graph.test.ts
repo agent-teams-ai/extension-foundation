@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
-import { inspectOwnerTypes, verifyOwnerTypeEdges } from "../../../src/features/authoring/owner-type-graph.ts"
+import { inspectOwnerTypes, verifyOwnerTypeEdges } from "../../../src/features/authoring/index.ts"
 
 test("TS7 declaration graph resolves exported types and rejects missing transitive imports", async () => {
   const folder = await mkdtemp(join(tmpdir(), "owner-types-"))

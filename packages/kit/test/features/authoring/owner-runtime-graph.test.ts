@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
-import { inspectOwnerRuntime, matchesOwnerRuntime, ownerRuntimeGraph } from "../../../src/features/authoring/owner-runtime-graph.ts"
+import { inspectOwnerRuntime, matchesOwnerRuntime, ownerRuntimeGraph } from "../../../src/features/authoring/index.ts"
 
 const project = async (declared: boolean, source = `export { value } from "@test/dep"`) => {
   const folder = await mkdtemp(join(tmpdir(), "owner-graph-"))
