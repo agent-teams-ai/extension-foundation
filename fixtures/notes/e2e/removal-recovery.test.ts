@@ -16,6 +16,15 @@ async function slot(data: string) {
       receipts: readonly { status: string; binding: { operation: string; action: string; choice: string } }[] };
   } finally { await closeDatabase(orm); }
 }
+async function archiveIdentity(data: string) {
+  const orm = await openDatabase(data);
+  try {
+    const row = await pluginStorage(orm).read("archive", "notes/ivy%2Fcounter/");
+    assert.ok(row !== undefined);
+    const value = row.value as { installationId: string; digest: string; data: string };
+    return { plugin, mode: "reuse", installationId: value.installationId, revision: row.revision, digest: value.digest, data: value.data };
+  } finally { await closeDatabase(orm); }
+}
 
 test("a committed keep removal survives restart and explicitly reuses populated data", () => withData(async data => {
   const source = installation.extra.find(item => item.id === plugin && item.manifest.version === "1.0.0");
@@ -74,8 +83,13 @@ test("a committed reviewed reuse survives restart without a second publication",
     assert.equal(result<{ status: string }>(await sendReviewed(removal, reviewedRemoval(plugin, "keep"))).status, "removed");
   } finally { await removal.end(); }
   assert.equal((await slot(data)).vacant, true);
+  const archive = await archiveIdentity(data);
+  assert.equal(archive.installationId, original.installationId);
+  assert.equal(archive.data, original.data);
+  assert.equal(archive.digest, source.digest);
 
-  const interrupted = conversation(data, { NOTES_KILL: "after:reuse:" + plugin });
+  const target = Buffer.from(JSON.stringify(archive)).toString("base64url");
+  const interrupted = conversation(data, { NOTES_KILL: "after:reuse:" + target });
   const shown = result<{ preview: string; operation: string; choices: readonly string[] }>(await interrupted.send(request("preview", { source: "file:" + source.archive })));
   assert.ok(shown.choices.includes("reuse"));
   await assert.rejects(interrupted.send(request("install", { preview: shown.preview, choice: "reuse" })), /process ended/u);
@@ -85,7 +99,10 @@ test("a committed reviewed reuse survives restart without a second publication",
   assert.equal(committed.digest, source.digest);
   assert.notEqual(committed.installationId, original.installationId);
   assert.notEqual(committed.data, original.data);
-  assert.equal(committed.receipts.filter(receipt => receipt.binding.operation === shown.operation && receipt.binding.action === "install" && receipt.binding.choice === "reuse" && receipt.status === "committed").length, 1);
+  const receipts = committed.receipts.filter(receipt => receipt.binding.operation === shown.operation && receipt.binding.action === "install" && receipt.status === "committed");
+  assert.equal(receipts.length, 1);
+  const { plugin: _plugin, ...choice } = archive;
+  assert.deepEqual(JSON.parse(receipts[0]!.binding.choice), choice);
 
   const reopened = conversation(data);
   try {
