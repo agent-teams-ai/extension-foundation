@@ -25,15 +25,26 @@ const exists = async (path: string): Promise<boolean> => stat(path).then(() => t
 
 /** Inspect only package entries already statically imported by the author's definition graph. */
 export async function ownerInputs(folder: string): Promise<readonly OwnerInput[]> {
-  const entries = (await Promise.all(["contract.ts", "state.ts"].map(async (name) => await exists(join(folder, name)) ? [name] : []))).flat()
+  const entries = (await Promise.all(["plugin.ts", "contract.ts", "state.ts"].map(async (name) => await exists(join(folder, name)) ? [name] : []))).flat()
   if (entries.length === 0) return []
   const project = await readJson(join(folder, "package.json"))
   const declared = new Set([project?.dependencies, project?.devDependencies].flatMap((value) =>
     typeof value === "object" && value !== null ? Object.keys(value) : []))
   const graph = await graphOf(folder, entries)
-  const imports = [...new Set(Object.values(graph).flatMap(({ imports }) => imports
-    .filter((entry) => entry.external === true && entry.kind === "import-statement")
-    .map(({ path }) => path)))].toSorted()
+  const pending = [...entries]
+  const visited = new Set<string>()
+  const packages = new Set<string>()
+  while (pending.length > 0) {
+    const file = pending.pop()
+    if (file === undefined || visited.has(file)) continue
+    visited.add(file)
+    for (const edge of graph[file]?.imports ?? []) {
+      if (edge.kind !== "import-statement") continue
+      if (edge.external === true) packages.add(edge.path)
+      else if (graph[edge.path] !== undefined) pending.push(edge.path)
+    }
+  }
+  const imports = [...packages].toSorted()
   const found: OwnerInput[] = []
   for (const entry of imports) {
     const name = packageName(entry)

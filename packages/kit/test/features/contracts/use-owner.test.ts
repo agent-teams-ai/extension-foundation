@@ -7,6 +7,7 @@ import { canonicalJson } from "@extension-foundation/core"
 import { useContract } from "../../../src/features/contracts/index.ts"
 import { packArchive, packageClosure, packageContent } from "../../../src/features/packing/index.ts"
 import { packedCore, pnpm, temporary } from "./support.ts"
+import { ownerInputs } from "../../../src/features/authoring/owner-inputs.ts"
 
 test("trusted managed use checks exact owner bytes and the selected descriptor before writing", async () => {
   const root = await temporary()
@@ -28,6 +29,15 @@ test("trusted managed use checks exact owner bytes and the selected descriptor b
     `export const wrong=defineOperation("app/core/wrong",{input,output:Type.String(),object:"none"});\n`
   await writeFile(join(owner, "index.js"), source)
   await writeFile(join(owner, "index.d.ts"), `export declare const right: unknown; export declare const wrong: unknown;\n`)
+  // The only public owner import is in plugin.ts. A lazy implementation is not an owner graph.
+  await writeFile(join(root, "plugin.ts"), `import { right } from "@test/owner"; void right; void import("./handler.js");\n`)
+  await writeFile(join(root, "handler.js"), `import "@test/not-an-owner";\n`)
+  assert.ok((await ownerInputs(root)).some((input) => input.package === "@test/owner"))
+  project.dependencies["@test/owner"] = "1.0.1"
+  await writeFile(join(root, "package.json"), JSON.stringify(project))
+  await assert.rejects(ownerInputs(root), /does not satisfy its declared range/u)
+  project.dependencies["@test/owner"] = "1.0.0"
+  await writeFile(join(root, "package.json"), before)
   let digest = await packageContent(owner)
   const closure = await packageClosure(owner, "@test/owner")
   const id = "app/core/right"
