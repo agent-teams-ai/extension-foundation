@@ -743,7 +743,7 @@ test("synthetic package export resolution preserves artifact bytes", async (t) =
       "--eval",
       verification,
       packageName,
-      pathToFileURL(artifactPath).href,
+      pathToFileURL(canonicalArtifact).href,
       digest,
     ],
     {
