@@ -35,7 +35,10 @@ extension-kit pack --trust-project --out dist
 
 For existing library calls add `trustProject: true` to the options of `checkPlugin` and
 `packPlugin` only for a project you have chosen to trust. Pass an optional `signal`
-to cancel a running check. `create` and reading an archive with `use` do not need this flag.
+to cancel a running check. `create` and `use` of an archive without external owner references do not need this flag.
+When an archive records external owner references, `use` verifies the installed owner exports and their dependency graph
+before writing a contract. Review those packages, declare and install the exact owners, and pass
+`--trust-project` for that invocation. The project and its dependencies may execute during this check.
 
 This profile is cooperative. Do not use it to inspect unknown code. Kit runs the
 compiler and probes with a minimal environment and bounds direct-child output and
@@ -58,7 +61,7 @@ For an existing `file:contracts/*.tgz` dependency, run `extension-kit use` again
 with the reviewed **plugin** archive. For example, in the consuming project run
 
 ```sh
-extension-kit use ../producer/dist/owner-acme/plugin-sample/v-1.0.0/plugin.tgz
+extension-kit use ../producer/dist/owner-acme/plugin-sample/v-1.0.0/plugin.tgz --trust-project
 ```
 
 The dependency now points to
@@ -69,6 +72,56 @@ Install the updated dependencies and review them before running
 `extension-kit check --trust-project`. Both `check` and `pack` report missing
 inputs and changed bytes without rewriting the dependency or either file.
 Resolve conflicting files explicitly before repeating `use`.
+
+## Extending an installed contract
+
+Import the installed contract package and use the exported definitions. For example, when an Acme contract
+exports `overviewTab` and `createTask`, a plugin can change the tab's title and check a task without importing
+Acme's implementation:
+
+```ts
+// plugin.ts
+import { definePlugin } from "@extension-foundation/core"
+import { overviewTab, createTask } from "@acme/projects-contract"
+
+export default definePlugin({
+  id: "example/review",
+  contributes: [
+    overviewTab.change("rename", { title: "Projects" }),
+    createTask.check("title", { run: () => import("./check-title") }),
+  ],
+})
+```
+
+```ts
+// check-title.ts
+import type { In } from "@extension-foundation/core"
+import type { createTask } from "@acme/projects-contract"
+
+export async function run(input: In<typeof createTask>) {
+  return input.title.trim() ? true : { refuse: "A title is required" }
+}
+```
+
+Run `extension-kit check --trust-project` and `extension-kit pack --trust-project --out dist` in the reviewed
+author project. Install the dependencies named by its package manager before checking. The generated SDK keeps
+used public descriptors and their declared bindings; an old archive without those references must be rebuilt
+from its owner source. Owner packages use static ESM imports and literal computed property lookups; unsupported
+loaders or unresolved dependency graphs fail the check.
+
+## Publishing a settings type
+
+Settings fields are private to the generated SDK by default. To make a field's type available to an operation's
+consumer, set `publicType: true` on that field in the same `defineSettings` declaration. This publishes the field
+name and its supported exact structural type, or a `Secret` marker for a secret. The SDK and its recorded
+`source.json` do not contain the field's default, title, `sendTo` policy or secret value. The plugin's internal
+manifest still contains the original settings needed by its Host. Authorize those settings through the existing
+Host policy.
+
+The supported public type subset is plain string, number, integer, boolean and null, plus arrays and objects
+built from those types. TypeBox optional, readonly, custom, literal or union types, and schemas with annotations
+or value-bearing constraints, are rejected for this projection rather than widened. A setting referenced by a
+public dependency binding must itself have an approved public type.
 
 ## Trying a packaged plugin without an application
 
