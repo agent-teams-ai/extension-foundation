@@ -87,6 +87,17 @@ export async function transferAsset(transfer: Transfer, options: { readonly expe
   const state: FrameState = { retired: false }
   let unsubscribe: (() => void) | undefined
   let bytes: Uint8Array | undefined
+  const finish = async (): Promise<void> => {
+    abort.abort()
+    if (state.pending !== undefined) {await state.pending.catch(() => {})}
+    session.assetAcks.delete(entry.id)
+    delete state.wake
+    delete state.pending
+    bytes = undefined
+    try { unsubscribe?.() } catch { transfer.cleanupFailed = true }
+    try { await lease.close() } catch (error) { transfer.cleanupFailed = true; throw error }
+    if (transfer.cleanupFailed) {throw new Error("asset-cleanup-failed")}
+  }
   try {
     try { unsubscribe = delivery.onRetired(() => { state.retired = true; state.wake?.() }) }
     catch (error) { transfer.cleanupFailed = true; throw error }
@@ -99,14 +110,6 @@ export async function transferAsset(transfer: Transfer, options: { readonly expe
     await state.pending
     delete state.pending
   } finally {
-    abort.abort()
-    if (state.pending !== undefined) {await state.pending.catch(() => {})}
-    session.assetAcks.delete(entry.id)
-    delete state.wake
-    delete state.pending
-    bytes = undefined
-    try { unsubscribe?.() } catch { transfer.cleanupFailed = true }
-    try { await lease.close() } catch (error) { transfer.cleanupFailed = true; throw error }
-    if (transfer.cleanupFailed) {throw new Error("asset-cleanup-failed")}
+    await finish()
   }
 }
