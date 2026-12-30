@@ -41,6 +41,12 @@ test("static managed drift detects changed or missing transitive bytes", async (
   await writeFile(join(nested, "package.json"), JSON.stringify({ name: "@test/nested", version: "1.0.0" }))
   await writeFile(join(nested, "index.js"), "export const nested = 1")
   await writeFile(join(sdk, "package.json"), JSON.stringify({ name: "@acme/projects-contract", version: "1.0.0" }))
+  const sdkOwner = join(sdk, "node_modules/@test/app"), sdkNested = join(sdkOwner, "node_modules/@test/nested")
+  await mkdir(sdkNested, { recursive: true })
+  await writeFile(join(sdkOwner, "package.json"), JSON.stringify({ name: "@test/app", version: "1.0.0", dependencies: { "@test/nested": "1.0.0" } }))
+  await writeFile(join(sdkOwner, "index.js"), "export const owner = 1")
+  await writeFile(join(sdkNested, "package.json"), JSON.stringify({ name: "@test/nested", version: "1.0.0" }))
+  await writeFile(join(sdkNested, "index.js"), "export const nested = 1")
   await writeFile(join(root, "package.json"), JSON.stringify({ dependencies: { "@acme/projects-contract": "file:contracts/owner-acme/plugin-projects/v-1.0.0/contract.tgz", "@test/app": "1.0.0" } }))
   const id = "app/files.read"
   const reference = { id, kind: "capability" as const, package: "@test/app", version: "1.0.0", entry: "@test/app", path: ["read"],
@@ -57,6 +63,9 @@ test("static managed drift detects changed or missing transitive bytes", async (
   assert.deepEqual((await localContractProblems(root)).map((problem) => problem.code), ["contract-owner-drift"])
   await writeFile(projectFile, original)
   await writeFile(join(nested, "index.js"), "export const nested = 2")
+  assert.deepEqual((await localContractProblems(root)).map((problem) => problem.code), ["contract-owner-drift"])
+  await writeFile(join(nested, "index.js"), "export const nested = 1")
+  await writeFile(join(sdkNested, "index.js"), "export const nested = 2")
   assert.deepEqual((await localContractProblems(root)).map((problem) => problem.code), ["contract-owner-drift"])
   await rm(nested, { recursive: true })
   assert.deepEqual((await localContractProblems(root)).map((problem) => problem.code), ["contract-owner-unreadable"])
