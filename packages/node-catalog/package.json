@@ -1,6 +1,6 @@
 {
   "name": "@extension-foundation/node-catalog",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Strict TUF-verified extension catalog reads for Node with connected and offline metadata expiry.",
   "license": "Apache-2.0",
   "repository": {
