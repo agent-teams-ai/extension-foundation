@@ -188,6 +188,7 @@ const prepare = async (root: string): Promise<string> => {
 
 test("another plugin compiles against generated contracts and describes the same manifest", async () => {
   const root = await mkdtemp(join(tmpdir(), "kit-consumer-"))
+  let passed = false
   try {
     const consumer = await prepare(root)
     for (const file of await readdir(join(chain, "rules"))) {
@@ -218,7 +219,19 @@ test("another plugin compiles against generated contracts and describes the same
     ])
     assert.equal(fromContracts, fromSources)
     assert.match(fromContracts, /"range":">=1\.0\.0"/u)
+    passed = true
   } finally {
+    const retain = process.env["EF_TEST_CONTRACT_ARCHIVES"]
+    if (passed && retain !== undefined) {
+      await mkdir(retain, { recursive: true })
+      for (const [folder, name] of [[join(root, "acme-projects/packed"), "acme-contract.tgz"],
+        [join(root, "bob-history/packed"), "bob-contract.tgz"],
+        [join(root, "consumer/owner-source/packed"), "app-contract.tgz"]] as const) {
+        const [archive] = await readdir(folder)
+        assert.ok(archive !== undefined)
+        await cp(join(folder, archive), join(retain, name), { errorOnExist: true, force: false })
+      }
+    }
     await rm(root, { recursive: true, force: true })
   }
 })
