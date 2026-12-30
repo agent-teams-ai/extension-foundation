@@ -328,3 +328,49 @@ test("native dependency scopes retain the profile session until an abandoned inv
     assert.equal(world.calls(), 0, "the aborted SDK context cannot start a late child effect")
   })).pipe(Effect.ensuring(Effect.sync(world.proceed)), Effect.provide(TestClock.layer())))
 })
+
+test("an ordinary operation called during a copying hold is currently denied", { timeout: 20_000 }, async () => {
+  const world = fixture()
+  const prepared = await effectFor<HostPorts>().prepare({
+    profileId: "extension-foundation/host/test/held-ordinary-repro", modules: hostModules,
+    roots: { commands: commandsModule, running: runningModule, connections: connectionsModule, calls: callsModule }, inputs: hostInputs,
+  })
+  if (prepared.status !== "prepared") assert.fail(JSON.stringify(prepared))
+  const phases: string[] = []
+  const exit = await Effect.runPromise(Effect.exit(Effect.flatMap(HeldRoots, ({ commands, running }) => Effect.gen(function* () {
+    const access = { connection: undefined, current: () => !commands.closed() }
+    const area = yield* commands.area(key.area)
+    const reviewed = yield* area.preview(`mem:${plugin}`, ann, access)
+    yield* area.install(reviewed.preview, ann, "fresh", access)
+    assert.equal(yield* area.call(inner, { step: "inner" }, ann), "nested")
+    phases.push("baseline passed")
+    const release = yield* Deferred.make<void>()
+    const drained = yield* Deferred.make<void>()
+    const work = Effect.gen(function* () {
+      const original = yield* Effect.forkChild(area.call(outer, { step: "outer" }, ann))
+      yield* Effect.promise(() => world.entered)
+      const holding = yield* Effect.forkChild(Effect.scoped(Effect.gen(function* () {
+        yield* running.hold(key, 10_000)
+        yield* Deferred.succeed(drained, undefined)
+        yield* Deferred.await(release)
+      })), { startImmediately: true })
+      yield* assertHeld(running, (yield* Clock.currentTimeMillis) + 60_000)
+      phases.push("hold active")
+      const fresh = yield* Effect.exit(area.call(inner, { step: "inner" }, ann))
+      assert.ok(Exit.isFailure(fresh), "current behavior should be exposed before hold release")
+      const error = Cause.squash(fresh.cause)
+      assert.ok(typeof error === "object" && error !== null && "code" in error && error.code === "denied")
+      phases.push("fresh call denied under hold")
+      world.proceed()
+      assert.equal(yield* Fiber.join(original), "nested")
+      yield* Deferred.await(drained)
+      yield* Deferred.succeed(release, undefined)
+      yield* Fiber.join(holding)
+      assert.equal(yield* area.call(inner, { step: "inner" }, ann), "nested")
+      phases.push("call after release passed")
+    })
+    yield* work.pipe(Effect.ensuring(Effect.sync(world.proceed)), Effect.ensuring(Effect.asVoid(Deferred.succeed(release, undefined))))
+    assert.equal((yield* commands.close).settled, true)
+  })).pipe(Effect.provide(prepared.prepared.layer(HeldRoots, { inputs: inputsOf(world.given) })))))
+  assert.ok(Exit.isSuccess(exit), JSON.stringify({ phases, cause: Exit.isFailure(exit) ? Cause.pretty(exit.cause) : undefined }))
+})
