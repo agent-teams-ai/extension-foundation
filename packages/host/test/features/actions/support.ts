@@ -187,7 +187,7 @@ export const prepareActions = (state: World) => {
     }),
     () => {
       const value = {
-        authority: (_area: string, plugin: string) => {
+        authority: ({ plugin }: { readonly plugin: string }) => {
           const revision = state.authorityRevision
           const own = state.authorityByPlugin.get(plugin) ?? 0
           return () => state.authorityRevision === revision && (state.authorityByPlugin.get(plugin) ?? 0) === own

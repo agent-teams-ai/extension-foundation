@@ -40,12 +40,12 @@ interface Run {
 /** Observe the exact plan and physical owners before waiting; this grants no invocation lease. */
 export function prepareOperationWait(operations: Operations, request: AccessRequest) {
   const operation = operations.sets.get(request.area)?.operations.get(request.target)
-  if (operation === undefined || !operation.admission.current || (operation.handler ?? operation.replacement) === undefined && !operation.declared.allow.includes("collect")) {return undefined}
-  if (operation.collectOwner !== undefined) {return undefined}
+  if (operation === undefined || !operation.admission.current || (operation.handler ?? operation.replacement) === undefined && !operation.declared.allow.includes("collect")) {return}
+  if (operation.collectOwner !== undefined) {return}
   const participants = [operation.replacement, operation.handler, ...operation.checks, ...operation.wraps, ...operation.collects].filter((participant) => participant !== undefined)
   const owners = [...new Set(participants.map(({ plugin }) => plugin))].map(plugin =>
     operations.running.prepareWait({ area: request.area, plugin }, request.cause.deadline))
-  if (owners.some(owner => owner === undefined)) {return undefined}
+  if (owners.some(owner => owner === undefined)) {return}
   const present = owners.filter(owner => owner !== undefined)
   return {
     current: () => operation.admission.current && present.every(owner => owner.current()),
@@ -111,7 +111,7 @@ export function captureOperation(operations: Operations, request: AccessRequest,
     current,
     ...(operation.collectOwner === undefined ? {} : { finalize: (value: Json): Json => !Array.isArray(value) ? value : value.filter((row) => {
       if (typeof row !== "object" || row === null || Array.isArray(row) || !("source" in row) || typeof row.source !== "string") {return false}
-      if (row.source === operation.application?.builtIn.id) return current()
+      if (row.source === operation.application?.builtIn.id) {return current()}
       return operation.collectAdmissions?.get(row.source)?.current === true && sourceCurrent(row.source) && (authorities.get(row.source)?.() ?? true)
     }) }),
     release: Effect.forEach([...captured.values()], (invocation) => invocation?.release ?? Effect.void, { discard: true }),
@@ -124,7 +124,7 @@ export function captureOperation(operations: Operations, request: AccessRequest,
         for (const [plugin, invocation] of captured) {activity.captured.set(plugin, invocation)}
         if (operation.declared.allow.includes("collect")) {
           if (!operation.input(execution.input)) {return Effect.fail(operations.failures.call("failed", "never", { reason: "invalid-input" }))}
-          return Effect.flatMap(collect(activity, operation.collects, execution.input, operation.output, operation.collectEffects ?? new Map(), authorities, operation.application, current, operation.reviewOrder), (outcomes) =>
+          return Effect.flatMap(collect(activity, { participants: operation.collects, input: execution.input, matches: operation.output, effects: operation.collectEffects ?? new Map(), authorities, application: operation.application, current, order: operation.reviewOrder ?? [] }), (outcomes) =>
             current() ? Effect.succeed(outcomes.filter((entry) => entry.source === operation.application?.builtIn.id || operation.collectAdmissions?.get(entry.source)?.current === true) as Json)
               : Effect.fail(operations.failures.call("unavailable", "later")))
         }

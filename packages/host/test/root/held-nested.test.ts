@@ -103,7 +103,7 @@ function probe({ commands, running }: Roots, world: ReturnType<typeof fixture>, 
     const held = yield* Deferred.make<void>()
     const work = Effect.gen(function* () {
       mark("calling")
-      const calling = yield* Effect.forkChild(area.call(outer, { step: "outer" }, ann))
+      const calling = yield* Effect.forkChild(area.call(outer, { step: "outer" }, { by: ann }))
       yield* Effect.promise(() => world.entered)
       const holding = yield* Effect.forkChild(Effect.scoped(Effect.gen(function* () {
         yield* running.hold(key, 10_000)
@@ -285,10 +285,10 @@ test("native dependency scopes retain the profile session until an abandoned inv
     shutdown = { commands, running }
     const access = { connection: undefined, current: () => !commands.closed() }
     const area = yield* commands.area(key.area)
-    lateHostCall = area.call(inner, { step: "inner" }, ann)
+    lateHostCall = area.call(inner, { step: "inner" }, { by: ann })
     const reviewed = yield* area.preview(`mem:${plugin}`, ann, access)
     yield* area.install(reviewed.preview, ann, "fresh", access)
-    const caller = yield* Effect.forkChild(area.call(outer, { step: "outer" }, ann))
+    const caller = yield* Effect.forkChild(area.call(outer, { step: "outer" }, { by: ann }))
     yield* Effect.promise(() => world.entered)
     // A normal parent return does not establish that the SDK request was aborted.
     yield* Fiber.interrupt(caller)
@@ -343,12 +343,12 @@ test("an ordinary operation waits for a copying hold and resumes on the original
     const area = yield* commands.area(key.area)
     const reviewed = yield* area.preview(`mem:${plugin}`, ann, access)
     yield* area.install(reviewed.preview, ann, "fresh", access)
-    assert.equal(yield* area.call(inner, { step: "inner" }, ann), "nested")
+    assert.equal(yield* area.call(inner, { step: "inner" }, { by: ann }), "nested")
     phases.push("baseline passed")
     const release = yield* Deferred.make<void>()
     const drained = yield* Deferred.make<void>()
     const work = Effect.gen(function* () {
-      const original = yield* Effect.forkChild(area.call(outer, { step: "outer" }, ann))
+      const original = yield* Effect.forkChild(area.call(outer, { step: "outer" }, { by: ann }))
       yield* Effect.promise(() => world.entered)
       const holding = yield* Effect.forkChild(Effect.scoped(Effect.gen(function* () {
         yield* running.hold(key, 10_000)
@@ -357,7 +357,7 @@ test("an ordinary operation waits for a copying hold and resumes on the original
       })), { startImmediately: true })
       yield* assertHeld(running, (yield* Clock.currentTimeMillis) + 60_000)
       phases.push("hold active")
-      const fresh = yield* Effect.forkChild(area.call(inner, { step: "inner" }, ann), { startImmediately: true })
+      const fresh = yield* Effect.forkChild(area.call(inner, { step: "inner" }, { by: ann }), { startImmediately: true })
       world.proceed()
       assert.equal(yield* Fiber.join(original), "nested")
       yield* Deferred.await(drained)
@@ -365,7 +365,7 @@ test("an ordinary operation waits for a copying hold and resumes on the original
       yield* Deferred.succeed(release, undefined)
       yield* Fiber.join(holding)
       assert.equal(yield* Fiber.join(fresh), "nested")
-      assert.equal(yield* area.call(inner, { step: "inner" }, ann), "nested")
+      assert.equal(yield* area.call(inner, { step: "inner" }, { by: ann }), "nested")
       assert.equal(world.calls(), 4)
       phases.push("queued and subsequent calls passed")
     })
@@ -387,7 +387,7 @@ test("stopping a held runtime wakes a waiting ordinary call without dispatch", {
     const area = yield* commands.area(key.area)
     const reviewed = yield* area.preview(`mem:${plugin}`, ann, access)
     yield* area.install(reviewed.preview, ann, "fresh", access)
-    assert.equal(yield* area.call(inner, { step: "inner" }, ann), "nested")
+    assert.equal(yield* area.call(inner, { step: "inner" }, { by: ann }), "nested")
     const release = yield* Deferred.make<void>()
     const acquired = yield* Deferred.make<void>()
     const work = Effect.gen(function* () {
@@ -398,7 +398,7 @@ test("stopping a held runtime wakes a waiting ordinary call without dispatch", {
       })), { startImmediately: true })
       yield* Deferred.await(acquired)
       yield* assertHeld(running, (yield* Clock.currentTimeMillis) + 10_000)
-      const waiting = yield* Effect.forkChild(Effect.exit(area.call(inner, { step: "inner" }, ann)), { startImmediately: true })
+      const waiting = yield* Effect.forkChild(Effect.exit(area.call(inner, { step: "inner" }, { by: ann })), { startImmediately: true })
       assert.equal((yield* running.stop(key)).settled, true)
       const result = yield* Fiber.join(waiting)
       assert.ok(Exit.isFailure(result), "stopping must reject the waiting call")

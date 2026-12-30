@@ -34,7 +34,8 @@ export interface ReadySet {
 export type Sets = Map<string, ReadySet>
 
 type InstallationBinding = { readonly plugin: string; readonly installationId: string }
-const ready = (plan: ActionPlan, capabilities: Capabilities, manifests: readonly Manifest[], installations: readonly InstallationBinding[], previous: ReadySet | undefined): Map<string, ReadyOperation> => {
+const ready = (plan: ActionPlan, capabilities: Capabilities, input: { readonly manifests: readonly Manifest[]; readonly installations: readonly InstallationBinding[]; readonly previous: ReadySet | undefined }): Map<string, ReadyOperation> => {
+  const { manifests, installations, previous } = input
   const effects = new Map(capabilities.list().map((c) => [c.id, c.effect]))
   const sources = { operations: plan.operations, observers: plan.observers, capability: (id: string) => effects.get(id) }
   return new Map(
@@ -105,7 +106,7 @@ export function refreshActions(
   const plan = planActions(manifests, choices, state.applicationCollections)
   const events = new Map([...plan.events].map(([id, event]) => [id, matcher(event.data)]))
   const previous = state.sets.get(area)
-  const operations = ready(plan, state.capabilities, manifests, installations, previous)
+  const operations = ready(plan, state.capabilities, { manifests, installations, previous })
   const known = new Map(state.capabilities.list().map((capability) => [capability.id, capability]))
   const facts = accessFacts({
     installations,

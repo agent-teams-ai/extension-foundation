@@ -5,9 +5,10 @@ import type { ResolvedSource } from "../contracts/view.ts"
 import type { Wired } from "./wiring.ts"
 
 /** Resolve only the selected contribution's declared web or style asset. */
-export const assetFile = (wired: Wired, state: AreaState, source: ResolvedSource, view: number, part: "web" | "style") => Effect.gen(function* () {
+export const assetFile = (wired: Wired, state: AreaState, input: { readonly source: ResolvedSource; readonly view: number; readonly part: "web" | "style" }) => Effect.gen(function* () {
+  const { source, view, part } = input
   const unavailable = () => wired.viewSources.fail("unavailable", "later")
-  if (!Number.isSafeInteger(view) || view < 0) return yield* Effect.fail(unavailable())
+  if (!Number.isSafeInteger(view) || view < 0) {return yield* Effect.fail(unavailable())}
   const found = yield* resolveSource(wired.viewSources, state, source)
   const active = state.active.find((entry) => entry.installation.key.plugin === source.plugin)
   if (active === undefined || active.installation.installationId !== source.installationId ||

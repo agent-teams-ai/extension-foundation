@@ -13,20 +13,20 @@ export const accessModule = implement<AccessDecisionPorts>()(accessDeclaration, 
     const env: Env = { ...dependencies, sha256, facts: new Map(), flows: new Map() }
     const proofs = new WeakMap<() => boolean, { readonly area: string; readonly plugin: string; readonly root: string; readonly contribution: string; readonly installationId: string; readonly subject: string; readonly use: (id: string) => ReturnType<typeof dependencies.grants.use> }>()
     const access: Access = Object.freeze({
-      authority: (area, plugin, root, contribution, installationId, subject) => {
+      authority: ({ area, plugin, root, contribution, installationId, subject }) => {
         try {
           const revision = dependencies.rights.revision
-          if (revision === undefined) {return undefined}
+          if (revision === undefined) {return}
           const start = revision(area)
           const grants = dependencies.grants.authority({ area, plugin }, root)
-          if (!Number.isSafeInteger(start) || start < 0 || grants === undefined) {return undefined}
+          if (!Number.isSafeInteger(start) || start < 0 || grants === undefined) {return}
           let valid = true
           const current = () => {
             try {return (valid = valid && grants() && revision(area) === start)} catch {valid = false; return false}
           }
           proofs.set(current, { area, plugin, root, contribution, installationId, subject: JSON.stringify([subject.kind, subject.id, subject.for ?? null]), use: grants.use })
           return current
-        } catch {return undefined}
+        } catch {return}
       },
       decide: (request, authority) => {
         if (authority === undefined) {return decide(env, request)}

@@ -33,9 +33,13 @@ export interface AccessFacts {
   readonly targets: readonly TargetFacts[]; readonly contributions: readonly ContributionFacts[]
 }
 export interface Flow { readonly target: string; readonly reads: readonly string[]; readonly sends: readonly string[] }
+export interface AuthorityRequest {
+  readonly area: string; readonly plugin: string; readonly root: string; readonly contribution: string
+  readonly installationId: string; readonly subject: AccessRequest["cause"]["subject"]
+}
 export interface Access {
   /** Fail closed for collection when the product cannot observe rights changes. */
-  readonly authority?: (area: string, plugin: string, root: string, contribution: string, installationId: string, subject: AccessRequest["cause"]["subject"]) => (() => boolean) | undefined
+  readonly authority?: (request: AuthorityRequest) => (() => boolean) | undefined
   readonly decide: (request: AccessRequest, authority?: () => boolean) => Effect.Effect<Decision>
   readonly visible: (request: AccessRequest, rows: readonly ObjectId[]) => Effect.Effect<readonly boolean[]>
   readonly refresh: (area: string, facts: AccessFacts) => Effect.Effect<void>

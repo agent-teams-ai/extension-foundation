@@ -28,7 +28,7 @@ const cases = [
   { contract: RootLifetimeContract, declaration: rootLifetimeDeclaration, previous: 3 },
   { contract: InstanceFactoryContract, declaration: instanceFactoryDeclaration, previous: 2 },
   { contract: PluginPortsContract, declaration: portsInputDeclaration, previous: 2 },
-  { contract: AccessContract, declaration: accessDeclaration, previous: 2 },
+  { contract: AccessContract, declaration: accessDeclaration, previous: 5 },
   { contract: CapabilitiesContract, declaration: capabilitiesDeclaration, previous: 1 },
   { contract: ApplicationCapabilitiesContract, declaration: capabilitiesInputDeclaration, previous: 1 },
   { contract: NetworkContract, declaration: networkDeclaration, previous: 1 },

@@ -79,9 +79,9 @@ const eligibleEntries = (manifests: readonly Manifest[], applications: readonly 
   const sorted = manifests.toSorted((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
   const all = sorted.flatMap(m => m.contributes.map((entry): Participant => ({ ...entry, plugin: m.id, version: m.version })))
   const compatible = (entry: Participant) => {
-    if (applications.some(app => app.builtIn.id === entry.id)) return false
+    if (applications.some(app => app.builtIn.id === entry.id)) {return false}
     const app = applications.find(value => value.id === entry.target)
-    if (app === undefined) return true
+    if (app === undefined) {return true}
     const needs = sorted.find(manifest => manifest.id === entry.plugin)?.needs ?? []
     return matchesCollectionTarget(entry, needs, app)
   }
@@ -93,9 +93,9 @@ export function replacementEligible(manifests: readonly Manifest[], target: stri
   applications: readonly ApplicationCollection[]): boolean {
   const { sorted, eligible } = eligibleEntries(manifests, applications)
   const matching = eligible.filter(entry => entry.id === contribution && entry.target === target && entry.action === "replace")
-  if (matching.length !== 1) return false
+  if (matching.length !== 1) {return false}
   const found = opened(sorted, eligible, applications)
-  if (!found.operations.has(target) && !found.placed.has(target)) return false
+  if (!found.operations.has(target) && !found.placed.has(target)) {return false}
   return allowed(matching.at(0)!, found)
 }
 

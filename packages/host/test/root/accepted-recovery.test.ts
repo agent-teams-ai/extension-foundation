@@ -99,8 +99,8 @@ for (const scenario of cases) test(`the original finished ${scenario.boundary} r
     assert.equal(views.length, selected ? 1 : 0)
     if (selected) {
       assert.equal(views[0]!.status, "running")
-      assert.equal(yield* area.call(write, { text: "recovered canonical data" }, ann), "recovered canonical data")
-      assert.equal(yield* area.call(write, {}, ann), "recovered canonical data")
+      assert.equal(yield* area.call(write, { text: "recovered canonical data" }, { by: ann }), "recovered canonical data")
+      assert.equal(yield* area.call(write, {}, { by: ann }), "recovered canonical data")
       assert.equal(loads, 1)
       assert.equal(puts, 1)
       assert.equal(stages, 1)

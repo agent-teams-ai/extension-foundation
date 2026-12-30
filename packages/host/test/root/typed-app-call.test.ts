@@ -3,7 +3,7 @@ import test from "node:test"
 import { defineOperation, operationShape, type Json } from "@extension-foundation/core"
 import { Type } from "typebox"
 import { ann, archiveOf, code, data, install, open, write } from "./host-support.ts"
-import { fixture, installed, opened } from "./permission-support.ts"
+import { bound, fixture, info, installed, opened, p1 } from "./permission-support.ts"
 
 const input = Type.Object({ text: Type.Optional(Type.String()) })
 const output = Type.String()
@@ -72,4 +72,24 @@ test("typed app calls retain the operation handler's permission denial", async (
   } finally {
     await host.close()
   }
+})
+
+test("the first open-object snapshot reaches the actual read authorization", async () => {
+  const given = fixture(bound, { capability: { ...info, effect: "read" } })
+  const { host, area } = await opened(given)
+  try {
+    await installed(area)
+    const operation = defineOperation("acme/a/write", { input: Type.Object({
+      projectId: Type.Optional(Type.String()), text: Type.Optional(Type.String()),
+    }), output: Type.Unsafe<Json>({}) })
+    for (const kind of ["dynamic", "typed"] as const) {
+      let reads = 0
+      const options = { get open() { reads += 1; return reads === 1 ? [p1] : [] } }
+      const value = kind === "dynamic" ? await area.call(write, { projectId: "p1", text: kind }, ann, options)
+        : await area.callTyped(operation, { projectId: "p1", text: kind }, ann, options)
+      assert.deepEqual(value, {})
+      assert.equal(reads, 1)
+    }
+    assert.equal(given.sent.length, 2)
+  } finally { await host.close() }
 })

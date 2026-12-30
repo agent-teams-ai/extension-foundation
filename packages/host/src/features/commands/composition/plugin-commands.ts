@@ -37,8 +37,8 @@ export function pluginCommands(wired: Wired, state: AreaState, { gate, changing 
     disable: (plugin, revision, by) => changing(setEnabled(wired, state, { plugin, revision, enabled: false, by })),
     previewRemoval: (plugin, by, access) => reading(gate, reviewRemoval(wired, state, { plugin, by: { ...by }, access: admission(access) })),
     remove: (preview, by, choice, access) => reading(gate, removal({ preview, by: { ...by }, choice, access: admission(access) })),
-    inspectChoice: (target, contribution, by, access) => reading(gate, inspectChoice(wired, state, target, contribution, by, admission(access))),
-    chooseReviewed: (preview, choice, by, access) => changing(chooseReviewed(wired, state, preview, choice, by, admission(access))),
+    inspectChoice: (target, contribution, by, access) => reading(gate, inspectChoice(wired, state, { target, contribution, by, access: admission(access) })),
+    chooseReviewed: (preview, choice, by, access) => changing(chooseReviewed(wired, state, { preview, choice, by, access: admission(access) })),
     choose: (target, contribution, by) => {
       const what = contribution === undefined ? "choose none" : `choose ${contribution}`
       return changing(choose(wired, state, { by, target, what, change: picking(target, contribution) }))

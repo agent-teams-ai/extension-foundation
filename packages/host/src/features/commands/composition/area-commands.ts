@@ -29,7 +29,7 @@ export function areaCommands(wired: Wired, state: AreaState, gate: Gate, submiss
     closeReviews: (connection) => { state.reviews.disconnect(connection) },
     changes: (listener) => state.changes.watch(area, listener),
     viewItems: (place, by) => reading(gate, viewItems(wired, state, place, by)),
-    assetFile: (from, view, part) => reading(gate, assetFile(wired, state, from, view, part))
+    assetFile: (from, view, part) => reading(gate, assetFile(wired, state, { source: from, view, part }))
       .pipe(Effect.mapError((failure) => failure instanceof CallFailed ? failure : new CallFailed({ code: "failed", retry: "later" }))),
     callFrom: (...[from, target, request, by]: Parameters<ViewCommands["callFrom"]>) => {
       try {
@@ -45,7 +45,7 @@ export function areaCommands(wired: Wired, state: AreaState, gate: Gate, submiss
     ...permissionCommands(wired, state, { gate, changing }),
     list: () => reading(gate, listPlugins(wired.installations, state)),
     items: (place) => wired.neighbours.actions.items(area, place),
-    call: (operation, input, by, open, expected) =>
+    call: (operation, input, { by, open, expected }) =>
       reading(gate, callOperation(wired, area, { target: operation, input, by, ...(open === undefined ? {} : { open }), ...(expected === undefined ? {} : { expected }) })),
     emit: (event, data, { eventId, by }) =>
       reading(gate, emitEvent(wired, area, { name: event, id: eventId, data, by })),

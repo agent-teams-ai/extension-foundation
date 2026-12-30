@@ -22,18 +22,18 @@ test("a failing provider leaves nothing built", async () => {
 test("collection authority follows the product rights owner revision and fails closed without it", async () => {
   const { withAccess } = await import("./support.ts")
   const fakes = neighbours()
-  await withAccess(fakes, (access) => Effect.sync(() => assert.equal(access.authority?.("area", "a/plugin", "root", "a/plugin/reviewer", "install", { kind: "person", id: "alice" }), undefined)))
+  await withAccess(fakes, (access) => Effect.sync(() => assert.equal(access.authority?.({ area: "area", plugin: "a/plugin", root: "root", contribution: "a/plugin/reviewer", installationId: "install", subject: { kind: "person", id: "alice" } }), undefined)))
   let revision = 0
   const owner = { ...fakes, rights: { ...fakes.rights, revision: () => revision } }
   await withAccess(owner, (access) => Effect.sync(() => {
-    const guard = access.authority?.("area", "a/plugin", "root", "a/plugin/reviewer", "install", { kind: "person", id: "alice" })
+    const guard = access.authority?.({ area: "area", plugin: "a/plugin", root: "root", contribution: "a/plugin/reviewer", installationId: "install", subject: { kind: "person", id: "alice" } })
     assert.ok(guard)
     assert.equal(guard(), true)
     // The synthetic owner changes policy and its revision in one synchronous transaction.
     revision += 1
     assert.equal(guard(), false)
     assert.equal(guard(), false)
-    assert.ok(access.authority?.("area", "a/plugin", "root", "a/plugin/reviewer", "install", { kind: "person", id: "alice" })?.())
+    assert.ok(access.authority?.({ area: "area", plugin: "a/plugin", root: "root", contribution: "a/plugin/reviewer", installationId: "install", subject: { kind: "person", id: "alice" } })?.())
   }))
 })
 
@@ -42,7 +42,7 @@ test("collection proof rejects forged or mismatched root, contribution, installa
   const fakes = neighbours()
   const owner = { ...fakes, rights: { ...fakes.rights, revision: () => 0 } }
   await withAccess(owner, (access) => Effect.gen(function* () {
-    const proof = access.authority?.("team", "acme/notes", "a1", contribution, "test-installation:acme/notes", person)
+    const proof = access.authority?.({ area: "team", plugin: "acme/notes", root: "a1", contribution, installationId: "test-installation:acme/notes", subject: person })
     assert.ok(proof)
     const denied = (value: Decision) => {
       assert.equal(value.allowed, false)

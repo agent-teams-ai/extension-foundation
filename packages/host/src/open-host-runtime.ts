@@ -54,7 +54,8 @@ const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Omit<A
     const shape = operationShape(operation)
     if (!Value.Check(Type.Unsafe<Json>(shape.input), input)) {throw new HostError("bad-value")}
     const expected = { input: canonicalJson(shape.input), output: canonicalJson(shape.output) }
-    const value = await run(commands.call(shape.id, input, by, options?.open, expected), options?.signal)
+    const open = options?.open
+    const value = await run(commands.call(shape.id, input, { by, ...(open === undefined ? {} : { open }), expected }), options?.signal)
     if (!Value.Check(Type.Unsafe<Out<O>>(shape.output), value)) {throw new HostError("bad-value")}
     return value
   }
@@ -79,8 +80,10 @@ const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Omit<A
       }
       return commands.items(place)
     },
-    call: (operation, input, by, options) =>
-      run(commands.call(operation, input, by, options?.open), options?.signal),
+    call: (operation, input, by, options) => {
+      const open = options?.open
+      return run(commands.call(operation, input, { by, ...(open === undefined ? {} : { open }) }), options?.signal)
+    },
     callTyped,
     emit: (event, data, options) => run(commands.emit(event, data, options)),
     relations: () => run(commands.relations()),
