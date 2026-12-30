@@ -105,6 +105,10 @@ test("Host adoption rejects shared pin drift, evidence drift and premature compl
       object(object(candidate.profile).standard).revision = "main";
       object(object(candidate.titleProfile).standard).revision = "main";
     }, /reviewed pin/u],
+    ["prior reviewed pin in both profiles", candidate => {
+      object(object(candidate.profile).standard).revision = "f9b4a0e679505540c019cfe4a518c3af19698269";
+      object(object(candidate.titleProfile).standard).revision = "f9b4a0e679505540c019cfe4a518c3af19698269";
+    }, /reviewed pin/u],
     ["retained evidence bytes", candidate => { candidate.evidenceSha256 = "a".repeat(64); }, /evidence bytes/u],
     ["evidence location", candidate => { object(object(candidate.profile).evidence).path = "elsewhere.tar.gz"; }, /reviewed adoption/u],
     ["premature adoption", candidate => { object(candidate.profile).status = "adopted"; }, /reviewed adoption/u],
