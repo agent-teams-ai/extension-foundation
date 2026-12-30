@@ -93,7 +93,7 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
       let connection: Connection
       const inner = openSession(page, send, { newClaim: newReference, resourceUnavailable: error => error instanceof PluginFileUnavailable,
         fork: (work) => { fork(work.pipe(Effect.catchCause(() => Effect.logWarning("connection-cleanup-pending")))) }, run,
-        refusal: refusalOf, failure: (code, retry = "later") => new HostError(code, undefined, code, retry), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } }, assets, claimScope !== undefined)
+        refusal: refusalOf, failure: (code, retry = "later") => new HostError(code, undefined, code, retry), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } }, { ...(assets === undefined ? {} : { assets }), claimsEnabled: claimScope !== undefined })
       connection = { receive: inner.receive, close: inner.close }
       sessions.add(connection)
       if (receiveClaims !== undefined) {

@@ -27,7 +27,9 @@ function emitter(session: Session): (message: object) => boolean {
   }
 }
 
-export function openSession(page: Page, send: (text: string) => void, execution: Execution, assets?: AssetDelivery, claimsEnabled = false) {
+export function openSession(page: Page, send: (text: string) => void, execution: Execution,
+  delivery: { readonly assets?: AssetDelivery; readonly claimsEnabled?: boolean } = {}) {
+  const { assets, claimsEnabled = false } = delivery
   const closing = new Map<Scope.Closeable, Promise<void>>()
   let actual: Promise<void> | undefined
   let cleanup: Promise<void> | undefined
@@ -45,6 +47,7 @@ export function openSession(page: Page, send: (text: string) => void, execution:
         closing.delete(entry.scope)
         session.active.delete(entry.id)
         if (entry.kind === "asset" && entry.terminal !== true && !session.closed) {session.emit({ kind: "asset-aborted", id: entry.id })}
+        return null
       }, releaseFailed)
     },
     refuse: (entry, refusal) => {

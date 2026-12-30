@@ -31,7 +31,7 @@ export const harness = (page: Page, beforeSend: () => void = () => {}, assets?: 
     run: Effect.runPromiseWith(context), refusal: refusalOf, report: (code) => { reports.push(code) },
     failure: (code, retry) => new HostError(code, undefined, code, retry),
     released: () => {},
-  }, assets, assets !== undefined)
+  }, { ...(assets === undefined ? {} : { assets }), claimsEnabled: assets !== undefined })
   yield* Effect.addFinalizer(() => Effect.promise(connection.close))
   return {
     connection, sent, reports,
