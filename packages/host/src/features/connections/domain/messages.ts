@@ -42,7 +42,7 @@ const ask = Type.Union([
   action("history", { filter: historyFilter, limit: Type.Integer({ minimum: 1, maximum: 1000 }) }),
   action("enable", pluginRevision), action("disable", pluginRevision),
   action("inspectChoice", { target: text, contribution: Type.Optional(text) }),
-  action("chooseReviewed", { preview: text }),
+  action("chooseReviewed", { preview: text, choice: Type.Union([Type.Literal("use"), Type.Literal("restore")]) }),
   action("choose", { target: text, contribution: Type.Optional(text) }),
   action("order", { target: text, contributions: strings }),
   action("answer", { question: Type.Object({ id: text, revision: positive }, closed), answer: Type.Union([Type.Literal("once"), Type.Literal("session"), Type.Literal("always"), Type.Literal("no"), Type.Literal("closed")]), wider: Type.Optional(Type.Object({ object: Type.Optional(scope), everyone }, closed)) }),

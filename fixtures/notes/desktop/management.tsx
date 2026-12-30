@@ -7,7 +7,7 @@ export function ReviewedInstall({ client, active, visible }: { readonly client: 
   const [source, setSource] = useState("");
   const [preview, setPreview] = useState<InstallPreview>();
   const [operation, setOperation] = useState<{ readonly plugin: string; readonly operation: string; readonly action: "install" | "update"; readonly digest: string; readonly offers: readonly { readonly target: string; readonly contribution: string }[] }>();
-  const [choices, setChoices] = useState<readonly { readonly use: Awaited<ReturnType<PluginClient["do"]["inspectChoice"]>>; readonly restore: Awaited<ReturnType<PluginClient["do"]["inspectChoice"]>> }[]>();
+  const [choices, setChoices] = useState<readonly Awaited<ReturnType<PluginClient["do"]["inspectChoice"]>>[]>();
   const [outcome, setOutcome] = useState<OperationStatus>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -67,26 +67,25 @@ export function ReviewedInstall({ client, active, visible }: { readonly client: 
         if (choiceFlight.current) return;
         const current = epoch.current; choiceFlight.current = true; setBusy(true); setChoices(undefined); setMessage("");
         void Promise.all(operation.offers.map(async offer => {
-          const use = await client.do.inspectChoice({ target: offer.target, contribution: offer.contribution });
-          const restore = await client.do.inspectChoice({ target: offer.target });
-          const sameSources = restore.sources.every(source => use.sources.some(other => other.plugin === source.plugin && other.digest === source.digest));
-          if (use.target !== offer.target || use.contribution !== offer.contribution || restore.target !== offer.target ||
-            use.selected !== restore.selected || !sameSources || !use.sources.some(source => source.plugin === operation.plugin && source.digest === operation.digest)) {
+          const review = await client.do.inspectChoice({ target: offer.target, contribution: offer.contribution });
+          if (review.target !== offer.target || review.contribution !== offer.contribution ||
+            !review.choices.includes("use") || !review.choices.includes("restore") ||
+            !review.sources.some(source => source.plugin === operation.plugin && source.digest === operation.digest)) {
             throw new Error("replacement review changed");
           }
-          return { use, restore };
+          return review;
         })).then(value => { if (current === epoch.current) { setChoices(value); choiceFlight.current = false; setBusy(false); } }, () => {
           if (current === epoch.current) { setMessage("Replacement review is unavailable. Check the current plugin and try again."); choiceFlight.current = false; setBusy(false); }
         });
       }}>Review replacement choices</button>
-      {choices?.map(({ use, restore }) => <article key={use.target + ":" + use.contribution} aria-label="Reviewed replacement">
-        <p>Target: {use.target}. Available: {use.contribution}. Current choice: {use.selected ?? "default"}.</p>
-        <ul>{use.sources.map(source => <li key={source.plugin}>{source.plugin}: {source.digest}</li>)}</ul>
-        {[{ label: "Use " + use.contribution, review: use }, { label: "Restore default", review: restore }].map(({ label, review }) =>
+      {choices?.map(review => <article key={review.target + ":" + review.contribution} aria-label="Reviewed replacement">
+        <p>Target: {review.target}. Available: {review.contribution}. Current choice: {review.selected ?? "default"}.</p>
+        <ul>{review.sources.map(source => <li key={source.plugin}>{source.plugin}: {source.digest}</li>)}</ul>
+        {[{ label: "Use " + review.contribution, choice: "use" as const }, { label: "Restore default", choice: "restore" as const }].map(({ label, choice }) =>
           <button key={label} disabled={busy} onClick={() => {
             if (choiceFlight.current) return;
             const current = epoch.current; choiceFlight.current = true; setBusy(true); setMessage("");
-            void client.do.chooseReviewed({ preview: review.preview }).then(result => { if (current === epoch.current) {
+            void client.do.chooseReviewed({ preview: review.preview, choice }).then(result => { if (current === epoch.current) {
               setChoices(undefined); setMessage(result.conflicts.some(conflict => conflict.target === review.target) ? "Choice saved; a conflict remains." : "Choice saved."); choiceFlight.current = false; setBusy(false);
             } }, () => { if (current === epoch.current) { setChoices(undefined); setMessage("Choice was not confirmed. Review the current selection before trying again."); choiceFlight.current = false; setBusy(false); } });
           }}>{label}</button>)}

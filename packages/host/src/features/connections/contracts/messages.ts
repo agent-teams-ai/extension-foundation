@@ -41,7 +41,7 @@ export interface PageRequests {
   readonly enable: { readonly plugin: string; readonly revision: number }
   readonly disable: { readonly plugin: string; readonly revision: number }
   readonly inspectChoice: { readonly target: string; readonly contribution?: string }
-  readonly chooseReviewed: { readonly preview: string }
+  readonly chooseReviewed: { readonly preview: string; readonly choice: "use" | "restore" }
   readonly choose: { readonly target: string; readonly contribution?: string }
   readonly order: { readonly target: string; readonly contributions: readonly string[] }
   readonly answer: { readonly question: { readonly id: string; readonly revision: number }; readonly answer: QuestionAnswer; readonly wider?: Wider }

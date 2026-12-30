@@ -10,7 +10,7 @@ import type { ChoiceWiring } from "../ports/reviewed-choice.ts"
 import type { ReviewAccess } from "../../contracts/review-access.ts"
 import { choiceFacts } from "./choice-facts.ts"
 
-export function chooseReviewed<P, R, E>(wired: ChoiceWiring & Settling<P, R, E>, state: AreaState, preview: string, by: Subject, access: ReviewAccess) {
+export function chooseReviewed<P, R, E>(wired: ChoiceWiring & Settling<P, R, E>, state: AreaState, preview: string, choice: "use" | "restore", by: Subject, access: ReviewAccess) {
   return Effect.gen(function* () {
     if (!access.current()) return yield* refuse(wired, "stale-review")
     yield* requireManage(wired, state.area, by)
@@ -18,9 +18,9 @@ export function chooseReviewed<P, R, E>(wired: ChoiceWiring & Settling<P, R, E>,
     const review = state.reviews.inspect(preview, source, yield* Clock.currentTimeMillis)
     if (!review.ok) return yield* refuse(wired, review.code)
     const expected = review.change.choiceSnapshot
-    if (review.change.action !== "choose" || expected === undefined) return yield* refuse(wired, "review-mismatch")
+    if (review.change.action !== "choose" || expected === undefined || !review.change.choices.includes(choice) || (choice === "use" && expected.contribution === undefined)) return yield* refuse(wired, "review-mismatch")
     yield* note(wired, { area: state.area, plugin: expected.target.split("/").slice(0, 2).join("/"), by,
-      what: expected.contribution === undefined ? "choose none" : `choose ${expected.contribution}`, target: expected.target, objects: [] })
+      what: choice === "restore" ? "choose none" : `choose ${expected.contribution}`, target: expected.target, objects: [] })
     const plugins = [...new Set(expected.slots.map(slot => slot.plugin))].sort()
     if (plugins.length === 0 || plugins.length !== expected.slots.length || plugins.length > 4) return yield* refuse(wired, "stale-review")
     let work = Effect.gen(function* () {
@@ -30,11 +30,11 @@ export function chooseReviewed<P, R, E>(wired: ChoiceWiring & Settling<P, R, E>,
       if (choices.revision !== expected.revision || choices.picked[expected.target] !== expected.selected) return yield* refuse(wired, "stale-review")
       const now = yield* Clock.currentTimeMillis
       if (!access.current()) return yield* refuse(wired, "stale-review")
-      const claimed = state.reviews.claim(preview, { source: { ...source, plugin: review.change.plugin }, action: "choose", choice: "choose",
+      const claimed = state.reviews.claim(preview, { source: { ...source, plugin: review.change.plugin }, action: "choose", choice,
         facts: { ...actual, slots: actual.slots.map(slot => ({ ...slot })) } }, now)
       if (!claimed.ok) return yield* refuse(wired, claimed.code)
       if (claimed.replayed) return yield* refuse(wired, "stale-review")
-      yield* wired.installations.saveChoices(state.area, picking(expected.target, expected.contribution)(choices))
+      yield* wired.installations.saveChoices(state.area, picking(expected.target, choice === "use" ? expected.contribution : undefined)(choices))
     })
     for (const plugin of plugins.toReversed()) work = wired.custody.share({ area: state.area, plugin }, work)
     yield* work
