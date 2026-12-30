@@ -25,6 +25,16 @@ async function archiveIdentity(data: string) {
     return { plugin, mode: "reuse", installationId: value.installationId, revision: row.revision, digest: value.digest, data: value.data };
   } finally { await closeDatabase(orm); }
 }
+async function oldData(data: string, set: string) {
+  const orm = await openDatabase(data);
+  try {
+    const storage = pluginStorage(orm);
+    const key = (...parts: readonly string[]) => parts.map(part => encodeURIComponent(part) + "/").join("");
+    const prefix = key("notes", plugin, set, "ivy/counter/value");
+    return { rows: await storage.list("state", { from: prefix, to: prefix.slice(0, -1) + "0" }),
+      archive: await storage.read("archive", key("notes", plugin)) };
+  } finally { await closeDatabase(orm); }
+}
 
 test("a committed keep removal survives restart and explicitly reuses populated data", () => withData(async data => {
   const source = installation.extra.find(item => item.id === plugin && item.manifest.version === "1.0.0");
@@ -116,4 +126,51 @@ test("a committed reviewed reuse survives restart without a second publication",
   assert.equal(recovered.data, committed.data);
   assert.equal(recovered.generation, committed.generation);
   assert.equal(recovered.receipts.filter(receipt => receipt.binding.operation === shown.operation).length, 1);
+}));
+
+test("a committed delete removal recovers and a fresh install cannot read deleted data", () => withData(async data => {
+  const source = installation.extra.find(item => item.id === plugin && item.manifest.version === "1.0.0");
+  assert.ok(source !== undefined);
+  const first = conversation(data);
+  try {
+    assert.equal(result<{ status: string }>(await sendReviewed(first, reviewedInstall("file:" + source.archive))).status, "selected");
+    assert.deepEqual(result(await first.send(request("call", { operation: plugin + "/write", input: { value: 7 } }))), { value: 7 });
+  } finally { await first.end(); }
+  const original = await slot(data);
+  assert.equal(typeof original.installationId, "string");
+  assert.equal(typeof original.data, "string");
+  assert.equal((await oldData(data, original.data!)).rows.length, 1, "the old data is physically populated");
+
+  const interrupted = conversation(data, { NOTES_KILL: "after:remove:" + plugin });
+  const shown = result<{ preview: string; operation: string; choices: readonly string[] }>(await interrupted.send(request("previewRemoval", { plugin })));
+  assert.ok(shown.choices.includes("delete"));
+  await assert.rejects(interrupted.send(request("remove", { preview: shown.preview, choice: "delete" })), /process ended/u);
+  const exit = await interrupted.exited;
+  assert.ok(exit.signal === "SIGKILL" || (process.platform === "win32" && exit.code === 1), JSON.stringify(exit));
+  const removed = await slot(data);
+  assert.equal(removed.vacant, true);
+  const receipts = removed.receipts.filter(receipt => receipt.binding.operation === shown.operation && receipt.binding.action === "remove" && receipt.status === "committed");
+  assert.equal(receipts.length, 1);
+  const choice = JSON.parse(receipts[0]!.binding.choice) as { mode: string; removedAt: number; expiresAt: number };
+  assert.equal(choice.mode, "delete");
+  assert.equal(choice.expiresAt, choice.removedAt);
+  const retained = await oldData(data, original.data!);
+  assert.ok(retained.archive !== undefined, "the durable archive remains until deletion completes");
+
+  const reopened = conversation(data);
+  try {
+    const recovered = result<{ operation: string; status: string }>(await reopened.send(request("operation", { plugin, operation: shown.operation })));
+    assert.equal(recovered.operation, shown.operation);
+    assert.equal(recovered.status, "removed");
+    const preview = result<{ preview: string; choices: readonly string[] }>(await reopened.send(request("preview", { source: "file:" + source.archive })));
+    assert.deepEqual(preview.choices, ["fresh"]);
+    assert.equal(result<{ status: string }>(await reopened.send(request("install", { preview: preview.preview, choice: "fresh" }))).status, "selected");
+    assert.deepEqual(result(await reopened.send(request("call", { operation: plugin + "/read", input: {} }))), { value: 0, format: "count" });
+  } finally { await reopened.end(); }
+  const installed = await slot(data);
+  assert.notEqual(installed.installationId, original.installationId);
+  assert.notEqual(installed.data, original.data);
+  const deleted = await oldData(data, original.data!);
+  assert.equal(deleted.rows.length, 0);
+  assert.equal(deleted.archive, undefined);
 }));
