@@ -1580,6 +1580,7 @@ boundaries:
       - packages/host/src/features/actions/composition/actions.module.ts
       - packages/host/src/features/actions/composition/actions.declaration.ts
       - packages/host/src/features/actions/index.ts
+      - packages/host/src/features/actions/collection.ts
       - packages/host/src/features/actions/contracts/actions.ts
       - packages/host/src/features/actions/contracts/items.ts
       - packages/host/src/features/actions/composition/actions.contracts.ts

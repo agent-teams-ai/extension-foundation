@@ -21,14 +21,22 @@ const reachable = (file: URL, seen = new Set<string>()): Set<string> => {
 test("the public root reaches only the application types, none of which needs Effect", () => {
   const files = [...reachable(new URL("../../dist/index.d.ts", import.meta.url))].map((href) => href.split("/dist/")[1])
   assert.deepEqual(files.sort(), [
+    "application-collection.d.ts",
     "features/access/contracts/capabilities.d.ts",
+    "features/actions/collection.d.ts",
     "features/actions/contracts/items.d.ts",
+    "features/actions/domain/application-collections.d.ts",
     "features/commands/contracts/connection.d.ts",
     "features/commands/contracts/host-error.d.ts",
     "features/commands/contracts/host.d.ts",
     "features/commands/contracts/operation.d.ts",
     "features/commands/contracts/version-choice.d.ts",
     "features/commands/contracts/view-data.d.ts",
+    "features/connections/contracts/claim.d.ts",
+    "features/connections/contracts/display.d.ts",
+    "features/connections/contracts/messages.d.ts",
+    "features/connections/domain/asset.d.ts",
+    "features/connections/index.d.ts",
     "features/diagnostics/contracts/entry.d.ts",
     "features/grants/contracts/grant.d.ts",
     "features/history/contracts/lines.d.ts",
@@ -38,6 +46,7 @@ test("the public root reaches only the application types, none of which needs Ef
     "features/names/contracts/names.d.ts",
     "features/packages/contracts/source.d.ts",
     "features/permission-summary/contracts/items.d.ts",
+    "features/plugin-instance/adapters/verified-files.d.ts",
     "features/plugin-instance/contracts/files.d.ts",
     "features/questions/contracts/question.d.ts",
     "features/relation-graph/contracts/relations.d.ts",
@@ -48,6 +57,7 @@ test("the public root reaches only the application types, none of which needs Ef
     "features/settings/contracts/secrets.d.ts",
     "index.d.ts",
     "open-host.d.ts",
+    "public-host.d.ts",
   ])
 })
 
