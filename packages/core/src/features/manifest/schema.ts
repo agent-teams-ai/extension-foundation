@@ -42,6 +42,19 @@ const opened = { ...named, exportName: text }
 const placed = { kind: text, input: jsonSchema, at: optional(Type.Array(way, { minItems: 1, maxItems: 4, uniqueItems: true })) }
 const place = Type.Object({ ...opened, ...placed })
 const item = Type.Object({ ...opened, ...placed, place: text, allow: list(Type.Union([Type.Literal("change"), Type.Literal("replace")])) })
+/** TypeBox shape of one captured dependency edge in a public owner contract. */
+export type ManifestContractDependencySchema = Type.TObject<{
+  path: Type.TArray<Type.TString>
+  version: Type.TOptional<Type.TString>
+  digest: Type.TOptional<Type.TString>
+  absent: Type.TOptional<Type.TLiteral<true>>
+}>
+const contractDependency: ManifestContractDependencySchema = Type.Object({
+  path: Type.Array(Type.String({ minLength: 1, maxLength: 214 }), { minItems: 2, maxItems: 16 }),
+  version: optional(Type.String({ minLength: 1, maxLength: 128 })),
+  digest: optional(Type.String({ pattern: "^sha256:[a-f0-9]{64}$" })),
+  absent: optional(Type.Literal(true)),
+}, closed)
 const contractReference = Type.Object({
   id: Type.String({ minLength: 1, maxLength: 200 }),
   kind: Type.Union([Type.Literal("operation"), Type.Literal("capability"), Type.Literal("state")]),
@@ -49,12 +62,7 @@ const contractReference = Type.Object({
   entry: Type.String({ minLength: 1, maxLength: 256 }),
   path: Type.Array(Type.String({ minLength: 1, maxLength: 128 }), { minItems: 1, maxItems: 2 }),
   digest: Type.String({ pattern: "^sha256:[a-f0-9]{64}$" }),
-  closure: Type.Array(Type.Object({
-    path: Type.Array(Type.String({ minLength: 1, maxLength: 214 }), { minItems: 2, maxItems: 16 }),
-    version: optional(Type.String({ minLength: 1, maxLength: 128 })),
-    digest: optional(Type.String({ pattern: "^sha256:[a-f0-9]{64}$" })),
-    absent: optional(Type.Literal(true)),
-  }, closed), { maxItems: 256 }),
+  closure: Type.Array<ManifestContractDependencySchema>(contractDependency, { maxItems: 256 }),
 }, closed)
 const operation = Type.Object({
   ...opened, input: jsonSchema, output: jsonSchema,
