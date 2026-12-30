@@ -172,13 +172,14 @@ export async function buildPlugins(work: string,
     { id: "dave/sender", title: "Sender with ordinary state", version: "3.0.0", view: false, addedOrdinaryState: true }] : [];
   const extras = extraFixtures.map(fixture => copyFixture && fixture.id === "dave/sender" ? { ...fixture, sourceFolder: "dave-sender-long" } : fixture);
   for (const fixture of [...fixtures, ...extras, ...migrationFixtures, ...copyFixtures, ...desktopFixtures]) {
-    const folder = join(work, fixture.id.replace("/", "-") + "-" + (fixture.version ?? "1.0.0"));
+    const variant = fixture.sourceFolder === "dave-sender-long" && fixture.version === "3.0.0" ? "-long" : "";
+    const folder = join(work, fixture.id.replace("/", "-") + "-" + (fixture.version ?? "1.0.0") + variant);
     await mkdir(folder, { recursive: true });
     await prepare(folder, fixture, installed);
     const sourceFiles = await Promise.all((await readdir(folder)).filter(file => /\.(?:ts|tsx)$/u.test(file)).sort().map(async path => ({
       path, digest: createHash("sha256").update(await readFile(join(folder, path))).digest("hex"),
     })));
-    const { file, contract, digest } = await pack(folder, join(work, "packed", fixture.version ?? "1.0.0"));
+    const { file, contract, digest } = await pack(folder, join(work, "packed", (fixture.version ?? "1.0.0") + variant));
     if (file === undefined) throw new Error("no archive of " + fixture.id);
     // A relative name: some `tar` programs read `C:` in a path as a host.
     const manifest = await execute("tar", ["-xzOf", basename(file), "package/plugin.json"], dirname(file));
