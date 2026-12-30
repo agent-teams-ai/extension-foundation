@@ -13,18 +13,18 @@ const object = (value: unknown): value is Record<string, unknown> =>
  */
 export function killing(ports: Ports, spec: string | undefined): Ports {
   if (spec === undefined) return ports;
-  // Target the actual committed update, not an ordinal shared with unrelated saves.
-  const updateDigest = /^after:update:(sha256:[a-f0-9]{64})$/u.exec(spec)?.[1];
-  if (updateDigest !== undefined) {
+  // Target the actual committed version change, not an ordinal shared with unrelated saves.
+  const [, action, targetDigest] = /^after:(update|rollback):(sha256:[a-f0-9]{64})$/u.exec(spec) ?? [];
+  if (action !== undefined && targetDigest !== undefined) {
     return { ...ports, storage: { ...ports.storage, installationSlots: {
       ...ports.storage.installationSlots,
       compare: async record => {
         const saved = await ports.storage.installationSlots.compare(record);
         const value = record.value;
         if (saved.saved && object(value)
-          && value.digest === updateDigest && Array.isArray(value.receipts)
+          && value.digest === targetDigest && Array.isArray(value.receipts)
           && value.receipts.some((receipt: unknown) => object(receipt) && receipt.status === "committed"
-            && object(receipt.binding) && receipt.binding.action === "update")) {
+            && object(receipt.binding) && receipt.binding.action === action)) {
           process.kill(process.pid, "SIGKILL");
         }
         return saved;

@@ -2,9 +2,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { conversation, installation, installOnce, request, result, withData } from "./process.ts";
 import { reviewedInstall, sendReviewed } from "./reviewed.ts";
+import { closeDatabase, openDatabase } from "../src/db/orm.ts";
+import { pluginStorage } from "../src/db/plugin-storage.ts";
 
 installOnce({ migration: true });
 const plugin = "ivy/counter";
+
+async function selected(data: string) {
+  const orm = await openDatabase(data);
+  try {
+    const row = await pluginStorage(orm).read("installation", "notes/ivy%2Fcounter/");
+    assert.ok(row !== undefined);
+    return row.value as { digest: string; generation: number; data: string; installationId: string;
+      previous?: { data: string }; receipts: readonly { status: string; binding: { operation: string; action: string } }[] };
+  } finally { await closeDatabase(orm); }
+}
 
 test("installed plugin migrates a populated value up and rolls a changed value down", () => withData(async data => {
   const before = installation.extra.find(item => item.id === plugin && item.manifest.version === "1.0.0");
@@ -70,4 +82,50 @@ test("updating a disabled installed plugin preserves its flag and migrated value
     assert.equal(enabled.status, "running");
     assert.deepEqual(result(await call("read")), { value: 7, format: "amount" });
   } finally { await app.end(); }
+}));
+
+test("a killed rollback recovers its original committed operation and migrated data", () => withData(async data => {
+  const before = installation.extra.find(item => item.id === plugin && item.manifest.version === "1.0.0");
+  const after = installation.extra.find(item => item.id === plugin && item.manifest.version === "2.0.0");
+  assert.ok(before !== undefined && after !== undefined);
+  const first = conversation(data);
+  try {
+    assert.equal(result<{ status: string }>(await sendReviewed(first, reviewedInstall("file:" + before.archive))).status, "selected");
+    const call = (operation: string, input: object = {}) => first.send(request("call", { operation: plugin + "/" + operation, input }));
+    assert.deepEqual(result(await call("write", { value: 7 })), { value: 7 });
+    const shown = result<{ preview: string }>(await first.send(request("preview", { source: "file:" + after.archive })));
+    assert.equal(result<{ status: string }>(await first.send(request("update", { preview: shown.preview }))).status, "selected");
+    assert.deepEqual(result(await call("read")), { value: 7, format: "amount" });
+    assert.deepEqual(result(await call("write", { value: 11 })), { value: 11 });
+  } finally { await first.end(); }
+  const original = await selected(data);
+  assert.equal(original.digest, after.digest);
+  assert.ok(original.previous !== undefined);
+
+  const interrupted = conversation(data, { NOTES_KILL: "after:rollback:" + before.digest });
+  const shown = result<{ preview: string; operation: string; choices: readonly string[] }>(await interrupted.send(request("previewRollback", { plugin })));
+  assert.ok(shown.choices.includes("keep"));
+  await assert.rejects(interrupted.send(request("rollback", { preview: shown.preview, data: "keep" })), /process ended/u);
+  const exit = await interrupted.exited;
+  assert.ok(exit.signal === "SIGKILL" || (process.platform === "win32" && exit.code === 1), JSON.stringify(exit));
+  const committed = await selected(data);
+  assert.equal(committed.digest, before.digest);
+  assert.equal(committed.generation, original.generation + 1);
+  assert.equal(committed.installationId, original.installationId);
+  assert.notEqual(committed.data, original.data);
+  assert.equal(committed.previous?.data, original.previous.data);
+  assert.equal(committed.receipts.filter(receipt => receipt.binding.operation === shown.operation && receipt.binding.action === "rollback" && receipt.status === "committed").length, 1);
+
+  const reopened = conversation(data);
+  try {
+    const status = result<{ operation: string; status: string }>(await reopened.send(request("operation", { plugin, operation: shown.operation })));
+    assert.equal(status.operation, shown.operation);
+    assert.equal(status.status, "selected");
+    assert.deepEqual(result(await reopened.send(request("call", { operation: plugin + "/read", input: {} }))), { value: 11, format: "count" });
+  } finally { await reopened.end(); }
+  const recovered = await selected(data);
+  assert.equal(recovered.digest, committed.digest);
+  assert.equal(recovered.generation, committed.generation);
+  assert.equal(recovered.data, committed.data);
+  assert.equal(recovered.receipts.filter(receipt => receipt.binding.operation === shown.operation).length, 1);
 }));
