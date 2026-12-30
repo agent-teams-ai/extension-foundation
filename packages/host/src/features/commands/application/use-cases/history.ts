@@ -14,6 +14,7 @@ export function readHistory<Held extends Grant, Open extends Question, Entry, Li
       readonly plugin?: string
       readonly object?: { readonly type: string; readonly id: readonly string[] }
       readonly before?: number
+      readonly cursor?: { readonly scope: string; readonly at: number; readonly id: string }
     }
     readonly limit: number
     readonly by: Subject
@@ -24,6 +25,8 @@ export function readHistory<Held extends Grant, Open extends Question, Entry, Li
     if (!Number.isInteger(limit) || limit < 1 || limit > MOST) {
       return yield* refuse(deciding, "bad-value")
     }
-    return yield* deciding.permissions.history.activities({ ...filter, area }, limit)
+    const page = yield* deciding.permissions.history.activities({ ...filter, area }, limit)
+    yield* requireManage(deciding, area, by)
+    return page
   })
 }

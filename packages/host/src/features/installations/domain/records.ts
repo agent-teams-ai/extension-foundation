@@ -3,28 +3,11 @@ import type { Json, Manifest } from "@extension-foundation/core"
 import { Type } from "typebox"
 import type { Static } from "typebox"
 import { Value } from "typebox/value"
+import { custodyRecord, selectionProposalRecord, validCustody } from "./selection-record.ts"
 
 const closed = { additionalProperties: false }
 const text = Type.String()
-const subject = Type.Object(
-  {
-    kind: Type.Union([Type.Literal("person"), Type.Literal("agent"), Type.Literal("service")]),
-    id: text,
-    for: Type.Optional(text),
-  },
-  closed,
-)
-const installation = Type.Object(
-  {
-    key: Type.Object({ area: text, plugin: text }, closed),
-    version: text,
-    digest: text,
-    source: text,
-    enabled: Type.Boolean(),
-    runsAs: subject,
-  },
-  closed,
-)
+const installation = Type.Object({ ...selectionProposalRecord.properties, ...custodyRecord }, closed)
 const choices = Type.Object(
   {
     // Closed, else a key with a line break would not match the default key pattern and would pass unchecked.
@@ -33,7 +16,7 @@ const choices = Type.Object(
   },
   closed,
 )
-const state = Type.Object({ value: Type.Unsafe<Json>({}), activity: text }, closed)
+const state = Type.Object({ value: Type.Unsafe<Json>({}), activity: text, madeFrom: Type.Optional(Type.String({ minLength: 1 })), movedFrom: Type.Optional(Type.Object({ key: text, revision: Type.Integer({ minimum: 1 }) }, closed)) }, closed)
 
 export type InstallationRecord = Static<typeof installation>
 export type ChoicesRecord = Static<typeof choices>
@@ -41,7 +24,7 @@ export type StateRecordValue = Static<typeof state>
 
 // Each parser answers `undefined` for a corrupt record. The caller reports it and leaves it as it is.
 export const parseInstallation = (value: Json): InstallationRecord | undefined =>
-  Value.Check(installation, value) ? value : undefined
+  Value.Check(installation, value) && validCustody(value) ? value : undefined
 export const parseChoices = (value: Json): ChoicesRecord | undefined =>
   Value.Check(choices, value) ? value : undefined
 export const parseState = (value: Json): StateRecordValue | undefined => (Value.Check(state, value) ? value : undefined)

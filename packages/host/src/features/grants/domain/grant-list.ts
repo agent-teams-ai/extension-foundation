@@ -21,7 +21,7 @@ export interface StoredGrant {
   readonly by: StoredSubject
   readonly at: number
 }
-/** `added`: the latest ids ever added. A used or revoked grant stays known, so a replay does not give it again. */
+/** `added`: retained claim identities. A replay must not restore revoked or previous-session authority. */
 export interface GrantList {
   readonly grants: readonly StoredGrant[]
   readonly trusted: readonly string[]
@@ -72,10 +72,8 @@ export const grantRecord = (held: GrantList): Json | undefined => {
   return Value.Check(anyJson, value) && parseGrantList(value) !== undefined ? value : undefined
 }
 
-/** At most this many stored grants of one plugin. */
+/** Per-plugin bound on grants and retained claim identities. Retirement needs owner evidence. */
 export const STORED_LIMIT = 2000
-/** How many added ids are remembered; an unfinished answer is repeated long before this many others. */
-const ADDED_KEPT = 2000
 
 export const sameObject = (left: GrantObject | "every", right: GrantObject | "every"): boolean =>
   left === "every" || right === "every"
@@ -83,19 +81,18 @@ export const sameObject = (left: GrantObject | "every", right: GrantObject | "ev
     : left.type === right.type && left.id.length === right.id.length && left.id.every((part, at) => part === right.id.at(at))
 
 const replaces = (next: StoredGrant, old: StoredGrant): boolean =>
+  !(old.lasts === "once" && old.root !== undefined) &&
   next.input === undefined && old.input === undefined && next.contribution === old.contribution &&
   next.target === old.target && next.takesPart === old.takesPart && next.for === old.for && next.lasts === old.lasts && sameObject(next.object, old.object)
 
-/** A once grant that a root activity has used. */
-const used = (value: StoredGrant): boolean => value.lasts === "once" && value.root !== undefined
-
 /**
- * Both lists after `add`. An id added before changes nothing; an equal answer is replaced. A used once
- * grant may belong to a root that still runs, so it goes only when the stored limit needs the room.
+ * Both lists after `add`. An id added before changes nothing; an equal answer is replaced.
+ * Root and claim retirement are not established here. Capacity never evicts their identities.
  */
 export function addGrants(
   held: { readonly stored: readonly StoredGrant[]; readonly session: readonly StoredGrant[]; readonly added: readonly string[] },
   next: readonly StoredGrant[],
+  retainClaim: boolean,
 ): { readonly stored: readonly StoredGrant[]; readonly session: readonly StoredGrant[]; readonly added: readonly string[] } {
   const known = new Set([...held.added, ...[...held.stored, ...held.session].map(({ id }) => id)])
   const added = [...held.added]
@@ -105,7 +102,7 @@ export function addGrants(
       continue
     }
     known.add(one.id)
-    added.push(one.id)
+    if (retainClaim) {added.push(one.id)}
     const keep = (values: readonly StoredGrant[]) => values.filter((old) => !replaces(one, old))
     if (one.lasts === "session") {
       session = [...keep(session), one]
@@ -113,29 +110,25 @@ export function addGrants(
       stored = [...keep(stored), one]
     }
   }
-  if (stored.length > STORED_LIMIT) {
-    stored = stored.filter((value) => !used(value))
-  }
-  return { stored, session, added: added.slice(-ADDED_KEPT) }
+  return { stored, session, added }
 }
 
 /**
- * Uses a once grant for a root activity. Used once grants of another root go, the asked one too:
- * `allowed` is true for the first root and for the same root again.
+ * A once grant belongs to its first root. Unrelated calls cannot retire another root's work.
+ * The caller persists the claim with an expected revision before returning admission.
  */
 export function useGrant(
   stored: readonly StoredGrant[],
   id: string,
   root: string,
 ): { readonly stored: readonly StoredGrant[]; readonly allowed: boolean } {
-  const kept = stored.filter((value) => !used(value) || value.root === root)
-  const found = kept.find((value) => value.id === id)
-  if (found === undefined || found.lasts !== "once") {
-    return { stored: kept, allowed: false }
+  const found = stored.find((value) => value.id === id)
+  if (found === undefined || found.lasts !== "once" || (found.root !== undefined && found.root !== root)) {
+    return { stored, allowed: false }
   }
   return found.root === root
-    ? { stored: kept, allowed: true }
-    : { stored: kept.map((value) => (value === found ? { ...found, root } : value)), allowed: true }
+    ? { stored, allowed: true }
+    : { stored: stored.map((value) => (value === found ? { ...found, root } : value)), allowed: true }
 }
 
 /** `to` replaces the object `from`; `undefined` removes the grant. */

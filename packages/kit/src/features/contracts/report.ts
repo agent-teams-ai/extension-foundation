@@ -18,7 +18,7 @@ const found = Type.Union([
   Type.Object({ ...placed, kind: Type.Literal("item"), allow: Type.Array(Type.Enum(["change", "replace"])) }, closed),
   Type.Object({ ...exported, kind: Type.Literal("operation"), input: schema, output: schema,
     object: Type.Optional(Type.Union([Type.Literal("none"), Type.Array(name, { minItems: 1 })])),
-    allow: Type.Array(Type.Enum(["handle", "check", "wrap", "observe", "replace"])) }, closed),
+    allow: Type.Array(Type.Enum(["handle", "collect", "check", "wrap", "observe", "replace"])) }, closed),
   Type.Object({ ...exported, kind: Type.Literal("event"), input: schema,
     object: Type.Optional(Type.Object({ type: Type.Optional(name), id: Type.Array(name), revision: Type.Optional(name) }, closed)) }, closed),
   Type.Object({ ...exported, kind: Type.Literal("state"), input: Type.Optional(schema), output: schema }, closed),

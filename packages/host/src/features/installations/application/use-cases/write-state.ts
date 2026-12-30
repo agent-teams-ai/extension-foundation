@@ -11,6 +11,7 @@ import type { States, StateTarget } from "../records/state-lookup.ts"
 interface Change {
   readonly value: Json
   readonly activity: string
+  readonly authorize?: () => Effect.Effect<void, StorageFailure | ValueFailure>
   readonly expected?: number
 }
 type Failure = StorageFailure | ValueFailure | RevisionFailure
@@ -21,12 +22,12 @@ const ATTEMPTS = 16
 // Runs under the permit of the key, and looks the state up again there: the plugin may have been removed, or removed
 // and installed anew, while the write waited. A new installation accepts it, so whoever stops a plugin (I1) must also
 // revoke the state port it was given.
-const commit = (states: States, target: StateTarget, change: Change) =>
+const commit = (states: States, target: StateTarget, change: Change, admission: symbol) =>
   Effect.gen(function* () {
     const { key, ref } = target
     const { activity, expected } = change
     const current = yield* findState(states, ref)
-    if (current.key !== key) {
+    if (current.key !== key || current.installation.installationId !== target.installation.installationId) {
       return yield* states.records.failures.value(ref.state, ["state changed"])
     }
     const { declared } = current
@@ -39,6 +40,8 @@ const commit = (states: States, target: StateTarget, change: Change) =>
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const held = yield* currentValue(states, current)
       const revision = expected ?? held.revision
+      if (change.authorize !== undefined) {yield* change.authorize()}
+      if (states.custody.admission(ref.key) !== admission) {return yield* states.records.failures.value(ref.state, ["state changed"])}
       if (declared.keep === "session") {
         if (revision !== held.revision) {
           break
@@ -63,15 +66,16 @@ const commit = (states: States, target: StateTarget, change: Change) =>
 export function writeState(states: States, ref: StateRef, change: Change): Effect.Effect<StateValue, Failure> {
   return Effect.gen(function* () {
     const target = yield* findState(states, ref)
-    return yield* Effect.scoped(
-      Effect.flatMap(RcMap.get(states.memory.cells, target.key), (cell) =>
+    return yield* states.custody.share(ref.key, Effect.suspend(() => {
+      const admission = states.custody.admission(ref.key)
+      return Effect.scoped(Effect.flatMap(RcMap.get(states.memory.cells, target.key), (cell) =>
         changeCell(cell, (publish) =>
-          Effect.map(commit(states, target, change), ({ next, initial }) => {
+          Effect.map(commit(states, target, change, admission), ({ next, initial }) => {
             publish(next, initial)
             return next
           }),
         ),
-      ),
-    )
+      ))
+    }))
   })
 }

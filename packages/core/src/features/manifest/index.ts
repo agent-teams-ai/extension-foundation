@@ -16,7 +16,13 @@ export { manifestLimits } from "./limits.ts";
 export type { ManifestReading } from "./read-manifest.ts";
 export { limitCovers } from "./limit-covers.ts";
 
-export { dataPlan, stateMapping } from "./data-plan.ts";
-export type { DataPlan, DataProblem, StatePair, StateMapping } from "./data-plan.ts";
+export type { DataPlan, DataProblem } from "./data-plan.ts";
 
-export { isPublicSettingSchema, isPublicSettingSource } from "./public-settings.ts"
+export { dataPlan, stateMapping } from "./data-plan.ts";
+export type { StatePair, StateMapping } from "./data-plan.ts";
+export { olderValue } from "./older-value.ts";
+export type { OlderValue } from "./older-value.ts";
+
+export { collectionOutput } from "./collection-output.ts";
+export { matchesCollectionTarget } from "./collection-target.ts";
+export { isPublicSettingSchema, isPublicSettingSource } from "./public-settings.ts";

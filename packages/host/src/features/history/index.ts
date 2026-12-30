@@ -1,3 +1,3 @@
 export type {
-  Activity, History, HistoryLine, HistoryObject, PluginHistory, Started,
+  Activity, ActivityCursor, ActivityFilter, ActivityPage, History, HistoryLine, HistoryObject, PluginHistory, Started,
 } from "./contracts/history.ts"

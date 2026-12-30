@@ -4,6 +4,7 @@ import { Type } from "typebox"
 import { Value } from "typebox/value"
 import { PackageRefused } from "../contracts/errors.ts"
 import type { PackageSource } from "../contracts/source.ts"
+import { npmVersions } from "./npm-versions.ts"
 import { httpGet } from "./http-get.ts"
 import { unpackTar } from "./unpack-tar.ts"
 
@@ -86,6 +87,13 @@ export const createNpmSource = ({ registry = defaultRegistry }: { readonly regis
   const { origin } = new URL(base)
   return Object.freeze({
     name: "npm",
+    versionKey: (reference: string) => parsed(reference).name,
+    versions: async (reference: string, signal: AbortSignal) => {
+      const { name } = parsed(reference)
+      return npmVersions(await httpGet(new URL(`${base}/${name}`), {
+        origin, signal, accept: "application/json", maximum: 10 * 1024 * 1024,
+      }), name)
+    },
     read: async (reference: string, signal: AbortSignal) => {
       const { name, version } = parsed(reference)
       const found = await httpGet(new URL(`${base}/${name}/${version}`), { origin, signal, accept: "application/json" })

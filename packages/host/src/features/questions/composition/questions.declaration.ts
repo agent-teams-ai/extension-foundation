@@ -2,6 +2,7 @@ import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import {
   GrantsContract,
+  InstallationSessionContract,
   HistoryContract,
   PluginStorageContract,
   QuestionsContract,
@@ -13,7 +14,7 @@ export const questionsDeclaration = declareModule({
   implementationId: "extension-foundation/host/questions/default",
   owner: { authority: "extension-foundation", path: ["host"] },
   provides: [QuestionsContract.provide()],
-  slots: [
+  slots: [InstallationSessionContract.slot("session", required()),
     PluginStorageContract.slot("storage", required()),
     GrantsContract.slot("grants", required()),
     RightsContract.slot("rights", required()),

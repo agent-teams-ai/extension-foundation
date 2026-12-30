@@ -44,6 +44,6 @@ test("the chain has no problem", async () => {
   const names = await namesOf(capabilities)
   const manifests = names.current(["projects", "history", "rules"].map(chain)).manifests
   for (const one of manifests) {
-    assert.deepEqual(found(names.check(one, manifests.filter((other) => other !== one))), [], one.id)
+    assert.deepEqual(found(names.check("test", one, manifests.filter((other) => other !== one))), [], one.id)
   }
 })

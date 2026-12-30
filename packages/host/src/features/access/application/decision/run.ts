@@ -30,6 +30,7 @@ type PluginGrants = Effect.Success<ReturnType<Grants["of"]>>
 /** What one decision has seen and collected. */
 export interface Run {
   readonly env: Env
+  readonly proof?: { readonly plugin: string; readonly use: (id: string) => Effect.Effect<boolean, unknown> }
   readonly request: AccessRequest
   readonly known: Known
   readonly flows: Flows | undefined
@@ -43,19 +44,26 @@ export interface Run {
   readonly settings: Map<string, Fields>
 }
 
-export const startRun = (env: Env, request: AccessRequest, excluded: ReadonlySet<string>): Effect.Effect<Run, Refused> =>
-  Effect.map(guarded(() => Effect.sync(() => env.capabilities.list())), (capabilities) => ({
-    env,
-    request,
-    known: { capabilities, facts: env.facts.get(request.area) },
-    flows: env.flows.get(request.area),
-    excluded,
-    missing: [],
-    once: new Map(),
-    seen: new Set(),
-    grants: new Map(),
-    settings: new Map(),
-  }))
+export const startRun = (env: Env, request: AccessRequest, excluded: ReadonlySet<string>, proof?: Run["proof"]): Effect.Effect<Run, Refused> =>
+  Effect.gen(function* () {
+    const capabilities = yield* guarded(() => Effect.sync(() => env.capabilities.list()))
+    const run: Run = {
+      env,
+      ...(proof === undefined ? {} : { proof }),
+      request,
+      known: { capabilities, facts: env.facts.get(request.area) },
+      flows: env.flows.get(request.area),
+      excluded,
+      missing: [],
+      once: new Map(),
+      seen: new Set(),
+      grants: new Map(),
+      settings: new Map(),
+    }
+    // Actual Calls/plugin/view entries carry their captured identity. Validate even a static limit before effects.
+    if (request.caller !== undefined && request.installationId !== undefined) {yield* settingsOf(run, request.caller.plugin)}
+    return run
+  })
 
 export function grantsOf(run: Run, key: PluginKey): Effect.Effect<PluginGrants, Refused> {
   const known = run.grants.get(key.plugin)
@@ -72,17 +80,22 @@ export function grantsOf(run: Run, key: PluginKey): Effect.Effect<PluginGrants, 
 }
 
 export function settingsOf(run: Run, plugin: string): Effect.Effect<Fields, Refused> {
-  const known = run.settings.get(plugin)
+  const { area, cause, caller } = run.request
+  // An actual caller never borrows the current facts' identity, including when its own id is missing.
+  const installationId = caller?.plugin === plugin ? run.request.installationId
+    : run.known.facts?.installations.find((entry) => entry.plugin === plugin)?.installationId
+  if (typeof installationId !== "string" || installationId.length === 0) {return refused("installation")}
+  const key = JSON.stringify([plugin, installationId])
+  const known = run.settings.get(key)
   if (known !== undefined) {
     return Effect.succeed(known)
   }
-  const { area, cause } = run.request
-  const read = guarded<Json>(() => run.env.settings.read({ area, plugin }, cause.subject), "storage")
+  const read = guarded<Json>(() => run.env.settings.read({ area, plugin, installationId }, cause.subject), "storage")
   return Effect.flatMap(read, (values) => {
     if (!isFields(values)) {
       return refused("port")
     }
-    run.settings.set(plugin, values)
+    run.settings.set(key, values)
     return Effect.succeed(values)
   })
 }

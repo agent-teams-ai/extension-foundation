@@ -1,8 +1,9 @@
 import type { Json, JsonSchema, Prepared } from "@extension-foundation/core"
+import type { Ui } from "@extension-foundation/core/ui"
 import type { ViewContext } from "@extension-foundation/core/run"
 import type { ObjectId, Permissions, PluginView, Questionnaire } from "../features/commands/contracts/host.ts"
 import type { PageCommands, SettingsPart, ViewItem } from "../features/connections/contracts/messages.ts"
-import type { SettingsOwner } from "../features/settings/contracts/settings.ts"
+import type { SettingsOwner } from "../features/settings/contracts/review.ts"
 
 /** Unknown until the current connection has delivered an authorized snapshot. */
 export interface Live<T> {
@@ -29,7 +30,8 @@ export interface PluginClient {
   readonly run: (item: ViewItem, input: Json) => Promise<Json>
   readonly runPrepared: (prepared: Prepared) => Promise<Json>
   readonly setOpen: (objects: readonly ObjectId[]) => void
-  readonly view: (item: ViewItem, input: Json, ui: object) => ViewAttachment
+  readonly view: (item: ViewItem, input: Json, ui: Ui) => ViewAttachment
+  readonly viewFile: (item: ViewItem, view: number, part: "web" | "style", signal: AbortSignal) => Promise<Uint8Array>
   readonly close: () => void
 }
 export interface FormField {

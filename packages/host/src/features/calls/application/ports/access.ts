@@ -4,6 +4,7 @@ import type { Effect } from "effect"
 export interface Subject { readonly kind: "person" | "agent" | "service"; readonly id: string; readonly for?: string }
 export interface Caller { readonly plugin: string; readonly version: string; readonly contribution: string }
 export interface Request {
+  readonly installationId?: string
   readonly area: string
   readonly target: string
   readonly input: Json
@@ -25,7 +26,7 @@ export type Decision =
   | Allowed
   | { readonly allowed: false; readonly retry: "after-grant" | "never" }
 export interface AccessPort {
-  readonly decide: (request: Request) => Effect.Effect<Decision>
+  readonly decide: (request: Request, authority?: () => boolean) => Effect.Effect<Decision>
   readonly visible: (
     request: Request,
     rows: readonly { readonly type: string; readonly id: readonly string[] }[],

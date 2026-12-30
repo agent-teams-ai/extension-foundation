@@ -3,7 +3,7 @@ import { Effect, Exit } from "effect"
 import type { Participant } from "../../domain/participants.ts"
 import type { AccessRequest, Retry } from "../ports/access.ts"
 import type { CallFailure } from "../ports/failures.ts"
-import { admit, decide, invoke, report, stillAdmitted } from "./context.ts"
+import { admit, decide, invoke, permitted, report, stillAdmitted } from "./context.ts"
 import type { Activity } from "./context.ts"
 import { sameJson } from "./values.ts"
 import type { Matches } from "./values.ts"
@@ -50,6 +50,8 @@ const refusalText = (answer: unknown): string | undefined =>
 
 const check = (activity: Activity, participant: Participant, input: Json) =>
   Effect.gen(function* () {
+    const decision = yield* permitted(activity, participant, input)
+    if (!decision.allowed) {return { contribution: participant.id, text: "check denied" }}
     const exit = yield* Effect.exit(invoke(activity, participant, { input: structuredClone(input) }))
     if (Exit.hasInterrupts(exit)) {
       return yield* Effect.interrupt
@@ -81,6 +83,8 @@ export const terminalStep = (terminal: Terminal) => (input: Json): Effect.Effect
     }
     terminal.final(input)
     const { readOnly } = terminal
+    const decision = yield* permitted(activity, answerer, input)
+    if (!decision.allowed) {return yield* deny(activity, decision.retry)}
     const result = yield* invoke(activity, answerer, { input: structuredClone(input), readOnly })
     // Checked before any wrapper or observer sees it. The effect may have happened: no second run.
     if (!terminal.output(result)) {

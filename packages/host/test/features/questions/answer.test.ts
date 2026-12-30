@@ -205,3 +205,19 @@ test("a truncated question neither offers nor accepts one-time consent", async (
     }),
   )
 })
+
+test("a persisted claim notifies even when the later audit fails; a failed claim does not", async () => {
+  const neighbours = world()
+  await withQuestions(neighbours, ({ questions }) => Effect.scoped(Effect.gen(function* () {
+    yield* questions.ask(asked())
+    const shown = yield* open(questions)
+    let changes = 0
+    yield* questions.changes("team", () => { changes += 1 })
+    neighbours.failAfter(0)
+    assert.equal((yield* Effect.flip(questions.answer("team", { id: shown.id, revision: shown.revision, answer: "always", by: alice })))._tag, "StorageFailed")
+    assert.equal(changes, 0)
+    neighbours.failAfter(1)
+    assert.equal((yield* Effect.flip(questions.answer("team", { id: shown.id, revision: shown.revision, answer: "always", by: alice })))._tag, "StorageFailed")
+    assert.equal(changes, 1, "the stored claim remains observable after the failed audit")
+  })))
+})

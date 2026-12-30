@@ -144,6 +144,18 @@ test("a foreign readable state stays a typed state need", () => {
   assert.match(text(files, "index.d.ts"), /typeof \$dependency0\["refreshed"\]/u)
 })
 
+test("collection SDK retains its distinct author descriptor and refuses unrepresentable dependencies", () => {
+  const value = manifest("one")
+  const original = value.opens.operations[0]!
+  const collection = { ...original, allow: ["collect" as const], readOnly: true as const }
+  const input = { ...value, opens: { ...value.opens, operations: [collection] } }
+  const files = generateContract(input)
+  assert.match(text(files, "index.js"), /defineCollect/u)
+  assert.match(text(files, "index.d.ts"), /\$core\.Collection</u)
+  const invalid = { ...collection, uses: [{ id: "app/files.read" }] }
+  assert.throws(() => generateContract({ ...input, opens: { ...input.opens, operations: [invalid] } }), /cannot carry operation dependencies/u)
+})
+
 
 test("local operation dependencies stay local and initialize before their consumers", async () => {
   const value = manifest("local")

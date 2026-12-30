@@ -5,6 +5,7 @@ import { createNpmSource } from "../adapters/npm-source.ts"
 import { sha256 } from "../adapters/sha256.ts"
 import { unpackTar } from "../adapters/unpack-tar.ts"
 import { sourceRegistry } from "../application/use-cases/source-registry.ts"
+import { sourceVersions } from "../application/use-cases/source-versions.ts"
 import { openPackage } from "../application/use-cases/open-package.ts"
 import type { Packages } from "../contracts/packages.ts"
 import { failures } from "./failures.ts"
@@ -20,6 +21,7 @@ export const packagesModule = implement<PackagesPorts>()(packagesDeclaration, ({
       failures,
     }
     const packages: Packages = Object.freeze({
+      versions: sourceVersions(opening.sources, failures),
       open: (source, signal) => openPackage(opening, source, signal),
     } satisfies Packages)
     return { instance: packages, capabilities: { "extension-foundation/host/packages": packages } }

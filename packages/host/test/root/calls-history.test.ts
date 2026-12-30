@@ -1,3 +1,5 @@
+import { createMemoryLifetime } from "../../src/features/root-lifetime/testing/memory-lifetime.ts"
+import { createRootLifetimeTestModule } from "../../src/features/root-lifetime/testing/feature.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Json } from "@extension-foundation/core"
@@ -48,6 +50,7 @@ const withCalls = async <A, E>(fakes: Fakes, program: (calls: Calls) => Effect.E
   const result = await effectFor<Ports>().prepare({
     profileId: "extension-foundation/host/calls-history/test",
     modules: [
+      createRootLifetimeTestModule(createMemoryLifetime()),
       implement<Ports>()(actionsDeclaration, () => given(ActionsContract.id, fakes.actions)),
       implement<Ports>()(accessDeclaration, () => given(AccessContract.id, fakes.access)),
       implement<Ports>()(capabilitiesDeclaration, () => given(CapabilitiesContract.id, fakes.capabilities)),

@@ -1,0 +1,8 @@
+// Copied into the isolated I8b author project before the real Kit pack.
+import { Image } from "@extension-foundation/core/ui/react";
+import Desk from "./view";
+
+export default function FixtureDesk(props: Parameters<typeof Desk>[0]) {
+  return <><Desk {...props} /><Image source="fixture://badge" label="Approved fixture badge" />
+    <Image source="fixture://unknown" label="Unapproved fixture image" /></>;
+}

@@ -10,7 +10,7 @@ export { NetworkContract } from "../../network/composition/network.contracts.ts"
 
 export const ApplicationCapabilitiesContract = defineContract<ApplicationCapabilities>()({
   id: "extension-foundation/host/application-capabilities",
-  revision: 1,
+  revision: 2,
 })
 
 export interface CapabilitiesPorts extends CapabilitiesOf<

@@ -1,3 +1,4 @@
+import { installationOf } from "../../../src/features/installations/testing/installation.ts"
 import type { Manifest, ManifestContribution } from "@extension-foundation/core"
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
@@ -49,7 +50,7 @@ export const noChoices: Choices = { revision: 0, picked: {}, order: {} }
 
 export const active = (manifest: Manifest): ActivePlugin => ({
   manifest,
-  installation: {
+  installation: installationOf({
     key: { area: "team", plugin: manifest.id },
     revision: 1,
     version: manifest.version,
@@ -57,7 +58,7 @@ export const active = (manifest: Manifest): ActivePlugin => ({
     source: "file:x",
     enabled: true,
     runsAs: { kind: "person", id: "alice" },
-  },
+  }),
 })
 
 export const build = (plugins: readonly Manifest[], choices: Choices = noChoices): Promise<Relations> =>

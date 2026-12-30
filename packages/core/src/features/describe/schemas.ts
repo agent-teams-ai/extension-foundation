@@ -1,4 +1,6 @@
-import { canonicalJson, schemaWords } from "../manifest/index.ts"
+import { isDescribed } from "../contract/index.ts"
+import type { DefinedCallable, DefinedCollection } from "../contract/index.ts"
+import { canonicalJson, collectionOutput, schemaWords } from "../manifest/index.ts"
 import type { EffectKind, Json, JsonSchema } from "../manifest/index.ts"
 import type { Needed } from "./definitions.ts"
 
@@ -75,4 +77,31 @@ export const contractOf = (sha256: (text: string) => string, { kind, input, outp
   // A readable state is read like a capability that takes the key and gives the value.
   const shape = kind === "state" ? { input: key ?? {}, output: value, effect: "read" as const } : { input, output }
   return fingerprint(sha256, effect === undefined ? shape : { ...shape, effect })
+}
+
+/** Canonical input/output data shape of a described operation, independent of schema texts. */
+export function operationShape(value: DefinedCallable): { readonly id: string; readonly input: JsonSchema; readonly output: JsonSchema } {
+  if (!isDescribed(value) || value.kind !== "operation" ||
+    !("op" in value) || typeof value.op !== "string" || !("input" in value) || !("output" in value)) {
+    throw new TypeError("expected a described operation")
+  }
+  const finding = jsonSchemaOf(value.output)
+  const collect = "allow" in value && Array.isArray(value.allow) && value.allow.length === 1 && value.allow[0] === "collect"
+  return { id: value.op, input: withoutTexts(jsonSchemaOf(value.input)), output: withoutTexts(collect ? collectionOutput(finding) : finding) }
+}
+
+/** A collection's own input and one finding; the aggregate is derived separately. */
+export function collectionShape(value: DefinedCollection): { readonly id: string; readonly input: JsonSchema; readonly finding: JsonSchema } {
+  if (!isDescribed(value) || value.kind !== "operation" || !("op" in value) || typeof value.op !== "string" ||
+      !("input" in value) || !("output" in value) || !("allow" in value) || !Array.isArray(value.allow) ||
+      value.allow.length !== 1 || value.allow[0] !== "collect") throw new TypeError("expected a described collection")
+  const input = jsonSchemaOf(value.input), finding = jsonSchemaOf(value.output)
+  if (forbiddenWords(input).length > 0 || forbiddenWords(finding).length > 0) throw new TypeError("unsupported collection schema")
+  return { id: value.op, input, finding }
+}
+
+/** The same shape fingerprint used when a plugin refers to this collection. */
+export function collectionContract(value: DefinedCollection, sha256: (text: string) => string): string {
+  const { input, finding } = collectionShape(value)
+  return fingerprint(sha256, { input, output: finding })
 }

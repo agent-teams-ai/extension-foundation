@@ -1,0 +1,37 @@
+import { Effect } from "effect"
+import type { Subject } from "../../installations/contracts/subject.ts"
+import type { AreaState } from "../application/records/area-state.ts"
+import type { AuthorizedItem, ResolvedSource } from "../contracts/view.ts"
+import { resolveSource } from "../application/records/view-source.ts"
+import type { Wired } from "./wiring.ts"
+
+export const viewItems = (wired: Wired, state: AreaState, place: string, by: Subject) => Effect.gen(function* () {
+  const items = wired.neighbours.actions.items(state.area, place)
+  const layout = yield* wired.choices.read(state.area, by, place)
+  const result: AuthorizedItem[] = []
+  for (const item of items) {
+    const active = state.active.find((entry) => entry.installation.key.plugin === item.plugin)
+    const runtime = wired.neighbours.running.observe({ area: state.area, plugin: item.plugin })
+    if (active === undefined || runtime === undefined) {continue}
+    const { installation, manifest } = active
+    const source: ResolvedSource = { area: state.area, plugin: item.plugin, contribution: item.contribution,
+      revocation: wired.permissions.grants.revocation(installation.key), installationId: installation.installationId, generationId: installation.generationId, executionId: runtime.executionId }
+    const found = yield* resolveSource(wired.viewSources, state, source)
+    const { contribution } = found
+    const settings = contribution.uses.some(({ id }) => id === "host/settings")
+      ? yield* wired.permissions.settings.read(installation.key, by) : undefined
+    yield* resolveSource(wired.viewSources, state, source)
+    const available = new Set([...wired.capabilities.list().map(({ id }) => id), ...state.active.flatMap(({ manifest: current }) => [
+      ...current.opens.operations.map(({ id }) => id), ...current.opens.events.map(({ id }) => id), ...current.state.filter(({ allow }) => allow.includes("read")).map(({ id }) => id),
+    ])])
+    const run = contribution.fields.run
+    const form = typeof run === "string" ? wired.neighbours.actions.describe(state.area, run)?.input ?? wired.capabilities.list().find(({ id }) => id === run)?.input : undefined
+    result.push({ ...item, source, version: manifest.version, digest: installation.digest, pluginTitle: manifest.title,
+      uses: contribution.uses.filter((use) => use.optional !== true || available.has(use.id)).map(({ id }) => id),
+      views: contribution.views ?? [], ...(settings === undefined ? {} : { settings }), ...(contribution.input === undefined ? {} : { input: contribution.input }),
+      ...(layout.hidden.includes(item.id) ? { hidden: true as const } : {}), ...(form === undefined ? {} : { form }) })
+  }
+  const position = new Map(layout.order.map((id, index) => [id, index]))
+  return result.map((item, index) => ({ item, index })).toSorted((left, right) =>
+    (position.get(left.item.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(right.item.id) ?? Number.MAX_SAFE_INTEGER) || left.index - right.index).map(({ item }) => item)
+})

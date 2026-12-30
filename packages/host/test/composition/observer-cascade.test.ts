@@ -1,3 +1,8 @@
+import { installationsGroup } from "../../src/features/installations/composition/installations.group.ts"
+import { grantsGroup } from "../../src/features/grants/composition/grants.group.ts"
+import { rootLifetimeGroup } from "../../src/features/root-lifetime/composition/root-lifetime.group.ts"
+import type { RootLifetimePorts } from "../../src/features/root-lifetime/composition/root-lifetime.contracts.ts"
+import type { Installations } from "../../src/features/installations/contracts/installations.ts"
 import { scheduleModule } from "./schedule.ts"
 import assert from "node:assert/strict"
 import test from "node:test"
@@ -41,11 +46,11 @@ import {
 import { createMemoryHistory } from "../../src/features/history/testing/memory-history.ts"
 import { createMemoryStorage } from "../../src/testing.ts"
 import { contribution, manifest, operation } from "../features/actions/manifests.ts"
-import { active, cause } from "../features/actions/support.ts"
+import { cause } from "../features/actions/support.ts"
 import { installation, key, ports } from "../features/running/support.ts"
 import type { Ctx } from "../features/plugin-instance/support.ts"
 
-type Ports = ActionsPorts & CallsPorts & RunningPorts & InstanceFactoryPorts & HistoryPorts
+type Ports = ActionsPorts & CallsPorts & RunningPorts & InstanceFactoryPorts & HistoryPorts & RootLifetimePorts
 
 const op = "acme/app/save"
 const title = { title: "a" }
@@ -131,30 +136,14 @@ const fakes = (diagnostics: string[], files: PluginFiles) => {
       return Effect.succeed({ instance: value, capabilities: { [PluginHistoryContract.id]: value } })
     },
   )
-  const installed = implement<Ports>()(
-    declareModule({
-      moduleId: "extension-foundation/host/installations",
-      implementationId: "extension-foundation/host/installations/memory",
-      owner,
-      provides: [InstallationsContract.provide()],
-      slots: [],
-    }),
-    () => {
-      const unused = () => Effect.die("unused")
-      const value = {
-        list: () => Effect.succeed({ items: [], broken: [] }),
-        get: unused, manifest: unused, create: unused, save: unused, remove: unused, choices: unused, saveChoices: unused,
-      }
-      return Effect.succeed({ instance: value, capabilities: { [InstallationsContract.id]: value } })
-    },
-  )
-  return [access, records, stored, events, lines, installed] as const
+  return [access, records, stored, events, lines] as const
 }
 
 interface Host {
   readonly actions: Actions
   readonly calls: Calls
   readonly running: Running
+  readonly installations: Installations
 }
 
 class Roots extends Context.Service<Roots, { readonly app: Host }>()("test/cascade/Roots") {}
@@ -170,6 +159,7 @@ const prepare = (diagnostics: string[], files: PluginFiles) => {
         ActionsContract.slot("actions", required()),
         CallsContract.slot("calls", required()),
         RunningContract.slot("running", required()),
+        InstallationsContract.slot("installations", required()),
       ],
     }),
     (dependencies) => Effect.succeed({ instance: dependencies, capabilities: {} }),
@@ -178,6 +168,7 @@ const prepare = (diagnostics: string[], files: PluginFiles) => {
     profileId: "test/observer-cascade",
     modules: [
       actionsGroup, callsGroup, runningModule, scheduleModule, historyGroup, rightsModule, instancesGroup,
+      installationsGroup, grantsGroup, rootLifetimeGroup,
       ...fakes(diagnostics, files), root,
     ],
     inputs: {
@@ -212,7 +203,7 @@ async function cascade(long: boolean, starts: number) {
   let observed = 0
   const diagnostics: string[] = []
   const files: PluginFiles = {
-    put: async () => {},
+    put: async () => {}, read: async () => { throw Object.assign(new Error("resource unavailable"), { code: "resource-unavailable" }) },
     remove: async () => {},
     load: async (_digest, path) => ({
       run:
@@ -234,12 +225,19 @@ async function cascade(long: boolean, starts: number) {
     Effect.gen(function* () {
       const given: PluginPorts = {
         ...ports,
-        call: (caller, target, value, why) =>
-          host.calls.call({ area: "team", target, input: value, caller, cause: why }),
+        call: (caller, target, value, { cause, lifetime, installationId }) =>
+          host.calls.callNested({ area: "team", target, input: value, caller, cause, installationId }, lifetime),
       }
-      yield* host.running.start(installation("acme/app", "team"), app(long), given)
-      yield* host.running.start(installation("x/o", "team"), observer, given)
-      yield* host.actions.refresh("team", active(app(long), observer), { revision: 1, picked: {}, order: {} }, new Set())
+      const declared = app(long)
+      const appInstallation = yield* host.installations.create(installation("acme/app", "team"), declared)
+      const observerInstallation = yield* host.installations.create(installation("x/o", "team"), observer)
+      yield* host.running.start(appInstallation, declared, given)
+      yield* host.running.start(observerInstallation, observer, given)
+      yield* host.actions.prepare("team", [
+        { installation: appInstallation, manifest: declared },
+        { installation: observerInstallation, manifest: observer },
+      ], { revision: 1, picked: {}, order: {} }, new Set()).publish
+      yield* host.actions.resume("team")
       const save = (root: string) =>
         host.calls.call({ area: "team", target: op, input: title, cause: cause({ activity: root, root }) })
       yield* save("first")

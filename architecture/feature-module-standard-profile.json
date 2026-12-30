@@ -89,14 +89,18 @@
         "names",
         "guarded-states",
         "grants",
+        "root-lifetime",
         "questions",
         "history",
         "settings",
         "permission-summary",
+        "newer-versions",
+        "version-changes",
         "network",
         "capabilities",
         "packages",
         "commands",
+        "place-choices",
         "connections"
       ]
     },
@@ -127,6 +131,12 @@
       "featureRoot": "packages/core/src/features/manifest",
       "paths": [
         "packages/core/src/features/manifest/canonical-json.ts"
+      ]
+    },
+    {
+      "featureRoot": "packages/core/src/features/ui",
+      "paths": [
+        "packages/core/src/features/ui/typed-edit.ts"
       ]
     }
   ]

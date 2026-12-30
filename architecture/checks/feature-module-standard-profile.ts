@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { checkFeatureModuleOnDisk, formatNodeReport } from "@agent-teams/feature-module-standard/node";
@@ -49,12 +49,18 @@ const LOCAL_EXTENSIONS = {
   composition: "static-library-module-entrypoint",
   applicationComposition: "not-applicable",
 };
-// Existing published pure JSON leaf, also exported by the manifest facade.
+// Explicitly curated leaves, also exported by their feature facades.
 const PUBLIC_SURFACES = [
   {
     "featureRoot": "packages/core/src/features/manifest",
     "paths": [
       "packages/core/src/features/manifest/canonical-json.ts"
+    ]
+  },
+  {
+    "featureRoot": "packages/core/src/features/ui",
+    "paths": [
+      "packages/core/src/features/ui/typed-edit.ts"
     ]
   }
 ];
@@ -189,7 +195,10 @@ interface PlatformModule {
   readonly features: readonly string[];
 }
 
-const ROLE_DIRECTORIES = ["contracts", "domain", "application", "adapters", "composition"] as const;
+// One actual composed TEST fixture. Assertions, values and clocks remain in test/root.
+const TEST_COMPOSITIONS = ["packages/host/test/composition/version-application/graph.ts"];
+
+const ROLE_DIRECTORIES = ["contracts", "domain", "application", "adapters", "composition", "testing"] as const;
 
 const entries = async (path: string) => readdir(path, { withFileTypes: true }).catch((error: unknown) => {
   if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
@@ -213,6 +222,9 @@ async function featureLayout(root: string, directory: string, feature: string) {
     mappedFiles: layered.length === 0 ? [] : index,
     public: [...index, ...await sourceFiles(root, `${directory}/contracts`),
       ...PUBLIC_SURFACES.filter(surface => surface.featureRoot === directory).flatMap(surface => surface.paths)],
+    testing: await sourceFiles(root, `${directory}/testing`),
+    compositionSurface: (await sourceFiles(root, `${directory}/composition`))
+      .filter(path => /\.(?:group|module|declaration)\.ts$/u.test(path)),
     compositionContract: (await sourceFiles(root, `${directory}/composition`)).filter(path => path === contract),
   };
 }
@@ -222,15 +234,21 @@ async function checkPlatformModule(root: string, module: PlatformModule): Promis
   const layouts = await Promise.all(features.map(({ name, directory }) => featureLayout(root, directory, name)));
   const testsRoot = `${module.package}/test/features`;
   const tested = (await entries(join(root, testsRoot))).map(entry => entry.name);
+  const testComposition = TEST_COMPOSITIONS.filter(path => path.startsWith(`${module.package}/`));
+  await Promise.all(testComposition.map(path => readFile(join(root, path), "utf8")));
+  const compositionRoot = `${module.package}/src/composition`;
+  const sourceComposition = await sourceFiles(root, compositionRoot);
+  const composition = [...sourceComposition, ...testComposition];
   const report = await checkFeatureModuleOnDisk({
     consumerRoot: root,
-    sourceRoots: features.map(feature => feature.directory),
+    sourceRoots: [...features.map(feature => feature.directory),
+      ...(sourceComposition.length === 0 ? [] : [compositionRoot]), ...testComposition.map(path => posix.dirname(path))],
     testRoots: features.filter(feature => tested.includes(feature.name)).map(feature => `${testsRoot}/${feature.name}`),
     testFeaturesRoot: testsRoot,
     structure: { featureRoots: features.map(feature => feature.directory), roleRoots: layouts.flatMap(layout => layout.roleRoots) },
     mappedFiles: layouts.flatMap(layout => layout.mappedFiles),
-    surfaces: { public: layouts.flatMap(layout => layout.public), compositionContract: layouts.flatMap(layout => layout.compositionContract) },
-    moduleComposition: await sourceFiles(root, `${module.package}/src/composition`),
+    surfaces: { public: layouts.flatMap(layout => layout.public), testing: layouts.flatMap(layout => layout.testing), compositionSurface: layouts.flatMap(layout => layout.compositionSurface), compositionContract: layouts.flatMap(layout => layout.compositionContract) },
+    moduleComposition: composition,
   });
   return report.ok ? [] : formatNodeReport(report).split("\n").filter(line => line !== "");
 }

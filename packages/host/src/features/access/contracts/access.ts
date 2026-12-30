@@ -9,6 +9,8 @@ export type { Caller } from "../../installations/contracts/subject.ts"
 export interface AccessRequest {
   readonly area: string; readonly target: string; readonly input: Json; readonly cause: Cause
   readonly caller?: Caller            // absent: the application itself
+  /** Captured by the actual plugin factory, never resolved again from its key. */
+  readonly installationId?: string
   readonly takesPart?: true           // caller.contribution takes part in `target` and does not call it
 }
 /**
@@ -26,10 +28,15 @@ export interface TargetFacts {
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]   // of the active handler or replacement
 }
 export interface ContributionFacts { readonly caller: Caller; readonly action: ManifestAction; readonly target: string; readonly uses: readonly NeedUse[] }
-export interface AccessFacts { readonly targets: readonly TargetFacts[]; readonly contributions: readonly ContributionFacts[] }
+export interface AccessFacts {
+  readonly installations: readonly { readonly plugin: string; readonly installationId: string }[]
+  readonly targets: readonly TargetFacts[]; readonly contributions: readonly ContributionFacts[]
+}
 export interface Flow { readonly target: string; readonly reads: readonly string[]; readonly sends: readonly string[] }
 export interface Access {
-  readonly decide: (request: AccessRequest) => Effect.Effect<Decision>
+  /** Fail closed for collection when the product cannot observe rights changes. */
+  readonly authority?: (area: string, plugin: string, root: string, contribution: string, installationId: string, subject: AccessRequest["cause"]["subject"]) => (() => boolean) | undefined
+  readonly decide: (request: AccessRequest, authority?: () => boolean) => Effect.Effect<Decision>
   readonly visible: (request: AccessRequest, rows: readonly ObjectId[]) => Effect.Effect<readonly boolean[]>
   readonly refresh: (area: string, facts: AccessFacts) => Effect.Effect<void>
   readonly setFlows: (area: string, flows: ReadonlyMap<string, readonly Flow[]>) => Effect.Effect<void>   // by plugin ID

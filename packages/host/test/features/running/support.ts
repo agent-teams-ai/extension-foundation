@@ -1,10 +1,14 @@
+import type { Archive } from "../../../src/features/installations/contracts/archive.ts"
+import { createInstallationTestFeature, type InstallationTestPorts } from "../../../src/features/installations/testing/feature.ts"
+import { rootFixture } from "./root-fixture.ts"
+import { installationOf } from "../../../src/features/installations/testing/installation.ts"
 import type { Manifest, ManifestContribution } from "@extension-foundation/core"
 import { effectFor, implement } from "@get-modular/effect"
 import { Context, Effect, Exit, Layer, Scope } from "effect"
 import { TestClock } from "effect/testing"
 import type { Installation, PluginKey } from "../../../src/features/installations/index.ts"
 import { StartFailed } from "../../../src/features/plugin-instance/index.ts"
-import type { Cause, InstanceFactory, Invocation, PluginPorts } from "../../../src/features/plugin-instance/index.ts"
+import type { Cause, InstanceFactory, InstanceInvocation, PluginPorts } from "../../../src/features/plugin-instance/index.ts"
 import {
   DiagnosticsContract,
   HistoryContract,
@@ -23,10 +27,16 @@ import { StorageFailed } from "../../../src/features/installations/contracts/err
 import type { Subject } from "../../../src/features/installations/contracts/subject.ts"
 import type { Rights } from "../../../src/features/rights/contracts/rights.ts"
 import type { Diagnostics } from "../../../src/features/diagnostics/contracts/diagnostics.ts"
+import { createMemoryStorage } from "../../../src/features/installations/testing/memory-storage.ts"
+import type { Installations } from "../../../src/features/installations/contracts/installations.ts"
+import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
+import type { RootLease, RootLifetime } from "../../../src/features/root-lifetime/contracts/lifetime.ts"
+import { createRootLifetimeTestModule } from "../../../src/features/root-lifetime/testing/feature.ts"
 
-export class Roots extends Context.Service<Roots, { readonly running: Running }>()("test/running/Roots") {}
+export class Roots extends Context.Service<Roots, { readonly running: Running; readonly installations: Installations; readonly archive: Archive; readonly lifetimes: RootLifetime }>()("test/running/Roots") {}
+export const lifetime: RootLease = { identity: Object.freeze({}), retain: () => lifetime, release: () => {} }
 
-export const installation = (plugin = "acme/projects", area = "w1"): Installation => ({
+export const installation = (plugin = "acme/projects", area = "w1"): Installation => installationOf({
   key: { area, plugin },
   revision: 1,
   version: "1.0.0",
@@ -63,11 +73,13 @@ export const every = (value: string, id = "acme/projects/tick"): ManifestContrib
 
 export const key = (plugin = "acme/projects", area = "w1"): PluginKey => ({ area, plugin })
 
-export const cause: Cause = { activity: "a1", root: "a1", depth: 0, deadline: 0, subject: { kind: "person", id: "ann" } }
+export const cause: Cause = { activity: "a1", root: "a1", depth: 0, deadline: Number.MAX_SAFE_INTEGER, subject: { kind: "person", id: "ann" } }
 
 export const ports: PluginPorts = {
   call: () => Effect.die(new Error("unexpected call")),
   states: {
+    invalidate: () => Effect.void,
+    resolve: () => Effect.die(new Error("unexpected resolve")),
     read: () => Effect.die(new Error("unexpected read")),
     write: () => Effect.die(new Error("unexpected write")),
     watch: () => Effect.die(new Error("unexpected watch")),
@@ -81,13 +93,15 @@ export const ports: PluginPorts = {
 
 export type Behaviour = (
   contribution: string,
-  invocation: Invocation,
+  invocation: InstanceInvocation,
   cause: Cause,
   signal: AbortSignal,
   ports: PluginPorts,
+  version: string,
 ) => Promise<unknown>
 
 export interface World {
+  readonly storage: PluginStorage
   acquired: number
   released: number
   /** Runs inside the build of an instance, after its resource is acquired. */
@@ -105,6 +119,7 @@ export interface World {
 }
 
 export const world = (change: Partial<World> = {}): World => ({
+  storage: createMemoryStorage(),
   acquired: 0,
   released: 0,
   building: () => Effect.void,
@@ -133,7 +148,7 @@ export const factoryOf = (seen: World): InstanceFactory => ({
       yield* seen.building(value.key.plugin)
       return {
         invoke: (contribution, invocation, why, signal) =>
-          seen.behaviour(contribution, invocation, why, signal, given),
+          seen.behaviour(contribution, invocation, why, signal, given, value.version),
       }
     }),
 })
@@ -197,7 +212,7 @@ export const neighbourPorts = (seen: World) => {
         return { done: [] }
       }),
     decided: () => Effect.void,
-    activities: () => Effect.succeed([]),
+    activities: () => Effect.succeed({ activities: [], partial: false }),
   }
   const diagnostics: Diagnostics = {
     record: (_area, entry) =>
@@ -228,19 +243,24 @@ export const neighboursOf = (seen: World) => {
 }
 
 export const prepareRunning = (seen: World) => {
+  const installations = createInstallationTestFeature(seen.storage)
+  const rootLifetime = createRootLifetimeTestModule(Effect.sync(rootFixture))
   const factory = implement<RunningPorts>()(factoryDeclaration, () => {
     const built = factoryOf(seen)
     return Effect.succeed({ instance: built, capabilities: { [InstanceFactoryContract.id]: built } })
   })
-  return effectFor<RunningPorts>().prepare({
+  return effectFor<RunningPorts & InstallationTestPorts>().prepare({
     profileId: "test/running",
-    modules: [runningModule, factory, ...neighboursOf(seen)],
-    roots: { running: runningModule },
+    modules: [runningModule, factory, ...installations.modules, rootLifetime, ...neighboursOf(seen)],
+    roots: { running: runningModule, installations: installations.root, archive: installations.archive, lifetimes: rootLifetime },
   })
 }
 
 export interface Host {
   readonly running: Running
+  readonly installations: Installations
+  readonly archive: Archive
+  readonly lifetimes: RootLifetime
   /** Closes the Scope of the `running` module. */
   readonly close: Effect.Effect<void>
 }
@@ -257,6 +277,9 @@ export async function scenario<A, E>(seen: World, body: (host: Host) => Effect.E
     const built = yield* Layer.build(layer(Roots)).pipe(Effect.provideService(Scope.Scope, scope))
     const host: Host = {
       running: Context.get(built, Roots).running,
+      installations: Context.get(built, Roots).installations,
+      archive: Context.get(built, Roots).archive,
+      lifetimes: Context.get(built, Roots).lifetimes,
       close: Scope.close(scope, Exit.void),
     }
     return yield* body(host).pipe(Effect.ensuring(host.close))

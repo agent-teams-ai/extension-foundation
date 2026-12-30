@@ -1,16 +1,19 @@
+import { objectStateDeclaration } from "../records/object-state-declaration.ts"
 import { Effect, RcMap, Result } from "effect"
+import { jsonCopy } from "../../domain/json.ts"
+import { canonicalJson } from "@extension-foundation/core"
 import type { ManifestState } from "@extension-foundation/core"
 import { keyParts, prefixRange, recordKey, stateRecordKey } from "../../domain/record-key.ts"
 import { parseState } from "../../domain/records.ts"
 import { ownsObject, renamedAddress } from "../../domain/state-address.ts"
 import type { StorageFailure } from "../ports/failures.ts"
-import type { ObjectId, StateValue } from "../ports/installation.ts"
-import { listRecords, readRecord, saveRecord } from "../records/access.ts"
+import type { ObjectId } from "../ports/installation.ts"
+import { listRecords, readRecord, removeRecord, saveRecord } from "../records/access.ts"
 import { changeCell } from "../records/cells.ts"
 import type { Cell, Publish } from "../records/cells.ts"
-import { declaredState, initialValue } from "../records/state-lookup.ts"
+import { initialValue } from "../records/state-lookup.ts"
 import type { States } from "../records/state-lookup.ts"
-import { removeOne, removeStored } from "../records/remove-state.ts"
+import { removeOne } from "../records/remove-state.ts"
 
 interface Move {
   readonly from: string
@@ -22,44 +25,41 @@ interface Side {
   readonly publish: Publish
 }
 
-const copySession = (states: States, move: Move, target: Side): void => {
-  const value = states.memory.session.get(move.from)
-  if (value !== undefined && !states.memory.session.has(move.to)) {
-    states.memory.session.set(move.to, value)
-    target.publish(value, move.declared.initial)
-  }
-}
+const collision = (states: States, key: string) => states.records.failures.storage({ code: "object-collision", key })
 
-// A record that the new key already has stays, so a repeated report finishes what a killed process left.
-const copyStored = (states: States, move: Move, target: Side) =>
-  Effect.gen(function* () {
-    const stored = yield* readRecord(states.records, "state", move.from)
-    if (stored === undefined) {
-      return
-    }
-    const parsed = parseState(stored.value)
-    if (parsed === undefined) {
-      return yield* states.records.failures.storage(new Error(`corrupt state record ${move.from}`))
-    }
-    const written = yield* saveRecord(states.records, {
-      kind: "state",
-      key: move.to,
-      value: stored.value,
-      expected: "absent",
-    })
-    if (written.saved) {
-      const value: StateValue = Object.freeze({ revision: written.revision, ...parsed })
-      target.publish(value, move.declared.initial)
-    }
-  })
+const copySession = (states: States, move: Move, target: Side) => Effect.gen(function* () {
+  const value = states.memory.session.get(move.from)
+  if (value === undefined) {return}
+  if (states.memory.session.has(move.to)) {return yield* collision(states, move.to)}
+  states.memory.session.set(move.to, value)
+  target.publish(value, move.declared.initial)
+})
+
+// A retry may finish only its own proven copy, never another object's coincidentally equal value.
+const copyStored = (states: States, move: Move, target: Side) => Effect.gen(function* () {
+  const stored = yield* readRecord(states.records, "state", move.from)
+  if (stored === undefined) {return}
+  const parsed = parseState(stored.value)
+  if (parsed === undefined) {return yield* states.records.failures.storage(new Error(`corrupt state record ${move.from}`))}
+  const copied = { ...parsed, movedFrom: { key: move.from, revision: stored.revision } }
+  const written = yield* saveRecord(states.records, { kind: "state", key: move.to, value: jsonCopy(copied), expected: "absent" })
+  if (!written.saved) {
+    const found = yield* readRecord(states.records, "state", move.to)
+    if (found === undefined || canonicalJson(found.value) !== canonicalJson(copied)) {return yield* collision(states, move.to)}
+  } else {
+    target.publish(Object.freeze({ revision: written.revision, value: parsed.value, activity: parsed.activity }), move.declared.initial)
+  }
+  if (!(yield* removeRecord(states.records, "state", stored))) {
+    return yield* states.records.failures.storage({ code: "object-source-changed", key: move.from })
+  }
+})
 
 const transfer = (states: States, move: Move, source: Side, target: Side) =>
   Effect.gen(function* () {
     if (move.declared.keep === "session") {
-      copySession(states, move, target)
+      yield* copySession(states, move, target)
     } else {
       yield* copyStored(states, move, target)
-      yield* removeStored(states, move.from)
     }
     states.memory.session.delete(move.from)
     if (source.cell.current !== undefined) {
@@ -98,14 +98,13 @@ interface Report {
 const apply = (states: States, report: Report, key: string) =>
   Effect.gen(function* () {
     const { area, from, to } = report
-    const [, plugin = "", state = "", owner = "", item = ""] = keyParts(key)
+    const [, plugin = "", set = "", state = "", owner = "", item = ""] = keyParts(key)
     if (!owner.startsWith(".") || !ownsObject(owner.slice(1), from)) {
       return
     }
     // Only a record of an object state names an object. One that the manifest no longer describes so goes too:
     // kept, it would be inherited by the next object of this ID once the state is an object state again.
-    const found = yield* declaredState(states, { area, plugin }, state)
-    const declared = found?.for === "object" && found.object?.type === from.type ? found : undefined
+    const declared = yield* objectStateDeclaration(states, { area, plugin, set, state, from })
     const address =
       to === undefined || declared?.object === undefined
         ? undefined
@@ -113,7 +112,7 @@ const apply = (states: States, report: Report, key: string) =>
     if (declared === undefined || address === undefined) {
       return yield* removeOne(states, key)
     }
-    const next = stateRecordKey({ area, plugin }, state, address)
+    const next = stateRecordKey({ area, plugin }, set, state, address)
     if (next !== key) {
       yield* moveOne(states, { from: key, to: next, declared })
     }
@@ -131,7 +130,18 @@ export function moveObjectStates(
     const keys = new Set([...stored.map((record) => record.key), ...inMemory])
     // One record that cannot be moved, as of a plugin with a broken manifest, does not stop the rest. The report
     // still fails, so that the application repeats it.
-    const moved = yield* Effect.forEach(keys, (key) => Effect.result(apply(states, { area, ...change }, key)))
+    const owners = yield* listRecords(states.records, "installation", prefixRange(prefix))
+    const archives = yield* listRecords(states.records, "archive", prefixRange(prefix))
+    const plugins = new Set([...keys, ...owners.map(one => one.key), ...archives.map(one => one.key)].map(key => keyParts(key).at(1)).filter(plugin => plugin !== undefined))
+    const moved = yield* Effect.forEach(plugins, plugin => Effect.result(states.custody.change({ area, plugin },
+      Effect.gen(function* () {
+        const ownerPrefix = recordKey(area, plugin)
+        const fresh = yield* listRecords(states.records, "state", prefixRange(ownerPrefix))
+        const sessions = [...states.memory.session.keys()].filter(key => key.startsWith(ownerPrefix))
+        const currentKeys = new Set([...fresh.map(one => one.key), ...sessions])
+        yield* Effect.forEach(currentKeys, key => apply(states, { area, ...change }, key), { discard: true })
+      }),
+    )))
     const failed = moved.find(Result.isFailure)
     if (failed !== undefined) {
       return yield* Effect.fail(failed.failure)

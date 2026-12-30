@@ -103,7 +103,7 @@ test("S8 connections remains an exact FMS platform feature", async context => {
     assert.ok(entry);
     return entry;
   };
-  await context.test("omitting the declared contracts feature is rejected", () => {
+  await context.test("omitting the declared feature is rejected", () => {
     const value = structuredClone(input);
     const entry = host(value);
     const features = arrayAt(entry, "features");
@@ -219,6 +219,9 @@ test("Title TEST profile rejects stale pins, scope, evidence and no-op paths", a
   const mutations: readonly (readonly [string, (value: typeof title) => void])[] = [
     ["moving pin", value => { objectAt(value, "profile", "standard").revision = "main"; }],
     ["old pin", value => { objectAt(value, "profile", "standard").revision = "a89136533ee2fbb3072dcb116efcf25f920ebe2e"; }],
+    ["prior reviewed source", value => { objectAt(value, "profile", "standard").revision = "2adf2ea794cbdccede514798385fccce65a9fb45"; }],
+    ["prior retained packet", value => { value.evidenceSha256 = "e08a8e7c067e953f4ae7b79d5cf96b35fbea4cf237f1864bee14e6efa7a27a58"; }],
+    ["old pin", value => { objectAt(value, "profile", "standard").revision = "2d0181928915e3f35de9a453d5548219a64a1ae6"; }],
     ["compiler configuration path", value => { objectAt(value, "profile", "enforcementConfiguration").path = "tsconfig.json"; }],
     ["compiler configuration bytes", value => { value.enforcementConfigurationSha256 = "a".repeat(64); }],
     ["scope", value => { objectAt(value, "profile", "scope").composition = "fixtures"; }],
@@ -264,6 +267,7 @@ test("filesystem check fails closed for absent files and ambiguous JSON", async 
     const paths = [
       PROFILE_PATH,
       "packages/core/src/features/manifest/canonical-json.ts",
+      "packages/core/src/features/ui/typed-edit.ts",
       TITLE_PROFILE_PATH,
       "tsconfig.title-cms.json",
       "pnpm-workspace.yaml",
@@ -668,4 +672,109 @@ test("the published canonical leaf is curated without admitting a private siblin
   await context.test("another package does not inherit the curated path", async () => {
     assert.match((await run("packages/probe", "canonical-json")).join("\n"), /deep-import/u);
   });
+  await context.test("the UI edit leaf is curated, but its private sibling remains closed", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "ext-fo-ui-leaf-"));
+    try {
+      const base = "packages/core/src/features";
+      for (const [path, source] of Object.entries({
+        [`${base}/ui/index.ts`]: 'export { edit } from "./typed-edit.ts";\n',
+        [`${base}/ui/typed-edit.ts`]: "export const edit = 1;\n",
+        [`${base}/ui/private.ts`]: "export const privateValue = 1;\n",
+        [`${base}/ui-react/index.ts`]: 'export { edit } from "../ui/typed-edit.ts";\n',
+      })) {
+        await mkdir(dirname(join(directory, path)), { recursive: true });
+        await writeFile(join(directory, path), source);
+      }
+      const modules = [{ package: "packages/core", features: ["ui", "ui-react"] }];
+      assert.deepEqual(await checkPlatformModules(directory, modules), []);
+      await writeFile(join(directory, base, "ui-react/index.ts"), 'export { privateValue } from "../ui/private.ts";\n');
+      assert.match((await checkPlatformModules(directory, modules)).join("\n"), /deep-import/u);
+    } finally { await rm(directory, { recursive: true, force: true }); }
+  });
+});
+
+test("owner testing surfaces stay available only to feature tests", async context => {
+  const fake = { [`${probeBase}/b/testing/fake.ts`]: "export const fake = 1;\n" };
+  const testPath = "packages/probe/test/features/a/neighbour.test.ts";
+  await context.test("a visible owner's testing fixture is accepted", async () => {
+    assert.deepEqual(await probe(tree({ ...fake,
+      [testPath]: 'import { fake } from "../../../src/features/b/testing/fake.ts"; export const value = fake;\n',
+    })), []);
+  });
+  await context.test("production cannot import that same testing fixture", async () => {
+    const errors = await probe(tree({ ...fake,
+      [`${probeBase}/a/composition/a.module.ts`]: 'import { fake } from "../../b/testing/fake.ts"; export const value = fake;\n',
+    }));
+    assert.match(errors.join("\n"), /deep-import.*b\/testing\/fake\.ts/u);
+  });
+  await context.test("a test does not inherit access to a private sibling", async () => {
+    const errors = await probe(tree({ ...fake,
+      [`${probeBase}/b/adapters/private-fake.ts`]: "export const fake = 1;\n",
+      [testPath]: 'import { fake } from "../../../src/features/b/adapters/private-fake.ts"; export const value = fake;\n',
+    }));
+    assert.match(errors.join("\n"), /deep-import.*b\/adapters\/private-fake\.ts/u);
+  });
+});
+
+test("composition observation admits entries and rejects private helpers", async context => {
+  const parts = {
+    [`${probeBase}/b/composition/b.group.ts`]: "export const value = 1;\n",
+    [`${probeBase}/b/composition/b.module.ts`]: "export const value = 1;\n",
+    [`${probeBase}/b/composition/b.declaration.ts`]: "export const value = 1;\n",
+    [`${probeBase}/b/composition/private-helper.ts`]: "export const value = 1;\n",
+  };
+  for (const kind of ["group", "module", "declaration"]) await context.test(kind, async () => {
+    assert.deepEqual(await probe(tree({ ...parts,
+      "packages/probe/src/composition/main.ts": `import { value } from "../features/b/composition/b.${kind}.ts"; export const root = value;\n`,
+    })), []);
+  });
+  await context.test("a private helper fails from the same observed root", async () => {
+    const errors = await probe(tree({ ...parts,
+      "packages/probe/src/composition/main.ts": 'import { value } from "../features/b/composition/private-helper.ts"; export const root = value;\n',
+    }));
+    assert.match(errors.join("\n"), /deep-import.*src\/composition\/main\.ts.*private-helper\.ts/u);
+  });
+  await context.test("application code cannot consume an assembly entry", async () => {
+    const errors = await probe(tree({ ...parts,
+      [`${probeBase}/a/application/read.ts`]: 'import { value } from "../../b/composition/b.module.ts"; export const read = () => value;\n',
+    }));
+    assert.match(errors.join("\n"), /deep-import/u);
+  });
+});
+
+test("only the named Host test composition receives composition ingress", async context => {
+  const directory = await mkdtemp(join(tmpdir(), "ext-fo-host-composition-"));
+  const composition = "packages/host/test/composition/version-application/graph.ts";
+  const write = async (path: string, source: string) => {
+    await mkdir(dirname(join(directory, path)), { recursive: true });
+    await writeFile(join(directory, path), source);
+  };
+  try {
+    for (const name of ["a", "b"]) {
+      await write(`packages/host/src/features/${name}/index.ts`, 'export type { Port } from "./contracts/port.ts";\n');
+      await write(`packages/host/src/features/${name}/contracts/port.ts`, 'export interface Port { readonly id: string }\n');
+    }
+    await write("packages/host/src/features/b/composition/b.group.ts", "export const value = 1;\n");
+    await write("packages/host/src/features/b/composition/private-helper.ts", "export const value = 1;\n");
+    const run = () => checkPlatformModules(directory, [{ package: "packages/host", features: ["a", "b"] }]);
+    await context.test("the actual named wiring file is observed", async () => {
+      await write(composition, 'import { value } from "../../../src/features/b/composition/b.group.ts"; export const root = value;\n');
+      assert.deepEqual(await run(), []);
+    });
+    await context.test("its private helper import is still rejected", async () => {
+      await write(composition, 'import { value } from "../../../src/features/b/composition/private-helper.ts"; export const root = value;\n');
+      assert.match((await run()).join("\n"), /deep-import.*version-application.*graph\.ts.*private-helper\.ts/u);
+    });
+    await context.test("a sibling is observed without inheriting composition access", async () => {
+      await write(composition, 'import { value } from "../../../src/features/b/composition/b.group.ts"; export const root = value;\n');
+      const sibling = "packages/host/test/composition/version-application/sibling.ts";
+      await write(sibling, 'import { value } from "../../../src/features/b/composition/b.group.ts"; export const root = value;\n');
+      assert.match((await run()).join("\n"), /deep-import.*sibling\.ts/u);
+      await rm(join(directory, sibling));
+    });
+    await context.test("a missing declared wiring file cannot silently vanish", async () => {
+      await rm(join(directory, composition));
+      await assert.rejects(run, /ENOENT.*version-application.*graph\.ts/u);
+    });
+  } finally { await rm(directory, { recursive: true, force: true }); }
 });

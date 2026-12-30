@@ -1,0 +1,28 @@
+{
+  "name": "@hana/desk",
+  "version": "1.0.0",
+  "displayName": "Desk",
+  "private": true,
+  "type": "module",
+  "description": "Trusted TEST author source for the Notes built-in Desk plugin.",
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "exports": {
+    "./contract": "./contract.ts",
+    "./draft-memory": "./draft-memory.ts",
+    "./draft-save": "./draft-save.ts"
+  },
+  "files": [
+    "contract.ts",
+    "draft-memory.ts",
+    "draft-save.ts"
+  ],
+  "dependencies": {
+    "@extension-foundation/core": "workspace:*",
+    "@notes/app-contract": "workspace:*",
+    "typebox": "catalog:"
+  }
+}

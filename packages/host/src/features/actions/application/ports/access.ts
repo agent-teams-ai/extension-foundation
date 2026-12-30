@@ -8,6 +8,7 @@ export interface Caller {
   readonly contribution: string
 }
 export interface AccessRequest {
+  readonly installationId?: string
   readonly area: string
   readonly target: string
   readonly input: Json
@@ -37,11 +38,14 @@ export interface ContributionFacts {
   readonly uses: readonly NeedUse[]
 }
 export interface AccessFacts {
+  readonly installations: readonly { readonly plugin: string; readonly installationId: string }[]
   readonly targets: readonly TargetFacts[]
   readonly contributions: readonly ContributionFacts[]
 }
 export interface Access {
-  readonly decide: (request: AccessRequest) => Effect.Effect<Decision>
+  /** Fail closed for collection when the product cannot observe rights changes. */
+  readonly authority?: (area: string, plugin: string, root: string, contribution: string, installationId: string, subject: AccessRequest["cause"]["subject"]) => (() => boolean) | undefined
+  readonly decide: (request: AccessRequest, authority?: () => boolean) => Effect.Effect<Decision>
   readonly refresh: (area: string, facts: AccessFacts) => Effect.Effect<void>
 }
 export interface Capabilities {

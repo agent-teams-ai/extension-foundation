@@ -10,6 +10,10 @@ const closed = { additionalProperties: false }
 const record = Type.Object(
   {
     values: Type.Record(Type.String(), Type.Unsafe<Json>({}), closed),
+    reuse: Type.Optional(Type.Object({ operation: Type.String(), source: Type.String(), archiveRevision: Type.Number(), sourceRevision: Type.Number() }, closed)),
+    pending: Type.Optional(Type.Object({ id: Type.String(), refs: Type.Array(Type.String()) }, closed)),
+    retired: Type.Optional(Type.Array(Type.Object({ ref: Type.String(), settled: Type.Boolean() }, closed))),
+    closed: Type.Optional(Type.Boolean()),
     secrets: Type.Record(Type.String(), Type.Object({ ref: Type.String(), sendTo: Type.Array(Type.String()) }, closed), closed),
   },
   closed,

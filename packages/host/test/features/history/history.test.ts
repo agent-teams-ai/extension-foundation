@@ -66,7 +66,7 @@ test("a finish that cannot be stored is unknown until a retry stores it", async 
   given.seen.fault = (line) => (line.kind === "finished" && failures-- > 0 ? "fails" : "none")
   const results = await withHistory(given, (history) =>
     Effect.gen(function* () {
-      const read = Effect.map(history.activities(filter, 10), (list) => list.map((activity) => activity.result))
+      const read = Effect.map(history.activities(filter, 10), (list) => list.activities.map((activity) => activity.result))
       yield* history.start(started("a1"))
       const running = yield* read
       yield* history.finish("a1", done)
@@ -120,7 +120,7 @@ test("an activity without an end, seen by a new module, is unknown", async () =>
   const kept = createMemoryHistory()
   await withHistory(world(kept), (history) => history.start(started("a1")))
   const list = await withHistory(world(kept), (history) => history.activities(filter, 10))
-  assert.deepEqual(list.map((activity) => activity.result), ["unknown"])
+  assert.deepEqual(list.activities.map((activity) => activity.result), ["unknown"])
 })
 
 test("a finished capability is a step of its activity and of the open outer one", async () => {

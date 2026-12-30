@@ -1,3 +1,7 @@
+import { RootLifetimeContract } from "../../root-lifetime/composition/root-lifetime.contracts.ts"
+import type { RootLifetimeContracts } from "../../root-lifetime/composition/root-lifetime.contracts.ts"
+export { RootLifetimeContract }
+import type { ApplicationCollections } from "../domain/application-collections.ts"
 import type { JsonSchema } from "@extension-foundation/core"
 import { defineContract } from "@get-modular/assembly"
 import type { CapabilitiesOf } from "@get-modular/assembly"
@@ -15,7 +19,7 @@ export { HistoryContract } from "../../history/composition/history.contracts.ts"
 export { PluginStorageContract } from "../../installations/composition/installations.contracts.ts"
 export { RunningContract } from "../../running/composition/running.contracts.ts"
 
-export const ActionsContract = defineContract<Actions>()({ id: "extension-foundation/host/actions", revision: 1 })
+export const ActionsContract = defineContract<Actions>()({ id: "extension-foundation/host/actions", revision: 7 })
 
 /** The events of the application, given to the module as its input. */
 export type ApplicationEvents = readonly { readonly id: string; readonly data: JsonSchema }[]
@@ -24,9 +28,12 @@ export const ApplicationEventsContract = defineContract<ApplicationEvents>()({
   revision: 1,
 })
 
-export interface ActionsPorts extends CapabilitiesOf<
+export const ApplicationCollectionsContract = defineContract<ApplicationCollections>()({ id: "extension-foundation/host/application-collections", revision: 1 })
+
+export interface ActionsPorts extends CapabilitiesOf<RootLifetimeContracts>, CapabilitiesOf<
   | typeof ActionsContract
   | typeof ApplicationEventsContract
+  | typeof ApplicationCollectionsContract
   | typeof RunningContract
   | typeof AccessContract
   | typeof CapabilitiesContract
