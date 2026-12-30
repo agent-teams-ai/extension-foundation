@@ -3,9 +3,9 @@ import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "
 import { tmpdir } from "node:os"
 import { isAbsolute, join } from "node:path"
 import test from "node:test"
-import { fileURLToPath, pathToFileURL } from "node:url"
-import { isDescribed, readManifest } from "@extension-foundation/core"
-import type { Manifest } from "@extension-foundation/core"
+import { fileURLToPath } from "node:url"
+import { readManifest } from "@extension-foundation/core"
+import type { Manifest, ManifestContractReference } from "@extension-foundation/core"
 import { createProcessExecutor } from "node-or-bun"
 import { createNodeProcessAdapter } from "node-or-bun/node"
 import { generateContract, packageClosure, packageContent } from "../../../src/features/packing/index.ts"
@@ -160,22 +160,29 @@ const prepare = async (root: string): Promise<string> => {
   await pnpm(["install", "--offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], consumer)
   const installedOwner = await realpath(join(consumer, "node_modules/@test/chain-owner"))
   const digest = await packageContent(installedOwner), closure = await packageClosure(installedOwner, "@test/chain-owner")
-  const exports: Record<string, unknown> = await import(pathToFileURL(join(installedOwner, "dist/index.js")).href)
-  const candidates = Object.entries(exports).flatMap(([name, value]) => {
-    if (isDescribed(value) && "id" in value) return [{ path: [name], value }]
-    if (typeof value !== "object" || value === null || Array.isArray(value)) return []
-    return Object.entries(Object.getOwnPropertyDescriptors(value)).flatMap(([member, descriptor]) =>
-      "value" in descriptor && isDescribed(descriptor.value) && "id" in descriptor.value
-        ? [{ path: [name, member], value: descriptor.value }] : [])
-  })
+  const found = await run(["--input-type=module", "-e", `
+    import * as owner from "@test/chain-owner";
+    import { isDescribed } from "@extension-foundation/core";
+    const item = (value, path) => isDescribed(value) && "id" in value
+      ? [{ path, id: value.id, kind: value.kind }] : [];
+    const candidates = Object.entries(owner).flatMap(([name, value]) => {
+      if (isDescribed(value)) return item(value, [name]);
+      if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
+      return Object.entries(Object.getOwnPropertyDescriptors(value)).flatMap(([member, descriptor]) =>
+        "value" in descriptor ? item(descriptor.value, [name, member]) : []);
+    });
+    console.log(JSON.stringify(candidates));
+  `], consumer)
+  const candidates = JSON.parse(found) as { readonly path: readonly string[]; readonly id: string; readonly kind: string }[]
   const projects = await fixtureManifest("projects")
   const operations = projects.opens.operations.map((operation) => ({ ...operation,
-    contractReferences: { format: 1 as const, entries: operation.uses.map(({ id }) => {
-      const matches = candidates.filter(({ value }) => value.id === id)
+    contractReferences: { format: 1 as const, entries: operation.uses.map(({ id }): ManifestContractReference => {
+      const matches = candidates.filter((candidate) => candidate.id === id)
       assert.equal(matches.length, 1, `one public owner export for ${id}`)
       const selected = matches[0]!
-      assert.ok(selected.value.kind === "operation" || selected.value.kind === "capability" || selected.value.kind === "state")
-      return { id, kind: selected.value.kind, package: "@test/chain-owner", version: "1.0.0", entry: "@test/chain-owner",
+      const kind = selected.kind
+      if (kind !== "operation" && kind !== "capability" && kind !== "state") throw new Error(`unsupported owner kind ${kind}`)
+      return { id, kind, package: "@test/chain-owner", version: "1.0.0", entry: "@test/chain-owner",
         path: selected.path, digest, closure }
     }) },
   }))
