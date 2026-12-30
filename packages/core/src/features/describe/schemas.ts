@@ -86,7 +86,7 @@ export function operationShape(value: DefinedCallable): { readonly id: string; r
     throw new TypeError("expected a described operation")
   }
   const finding = jsonSchemaOf(value.output)
-  const collect = "allow" in value && Array.isArray(value.allow) && value.allow.length === 1 && value.allow[0] === "collect"
+  const collect = "allow" in value && Array.isArray(value.allow) && value.allow.length === 1 && value.allow.at(0) === "collect"
   return { id: value.op, input: withoutTexts(jsonSchemaOf(value.input)), output: withoutTexts(collect ? collectionOutput(finding) : finding) }
 }
 
@@ -94,7 +94,7 @@ export function operationShape(value: DefinedCallable): { readonly id: string; r
 export function collectionShape(value: DefinedCollection): { readonly id: string; readonly input: JsonSchema; readonly finding: JsonSchema } {
   if (!isDescribed(value) || value.kind !== "operation" || !("op" in value) || typeof value.op !== "string" ||
       !("input" in value) || !("output" in value) || !("allow" in value) || !Array.isArray(value.allow) ||
-      value.allow.length !== 1 || value.allow[0] !== "collect") throw new TypeError("expected a described collection")
+      value.allow.length !== 1 || value.allow.at(0) !== "collect") throw new TypeError("expected a described collection")
   const input = jsonSchemaOf(value.input), finding = jsonSchemaOf(value.output)
   if (forbiddenWords(input).length > 0 || forbiddenWords(finding).length > 0) throw new TypeError("unsupported collection schema")
   return { id: value.op, input, finding }

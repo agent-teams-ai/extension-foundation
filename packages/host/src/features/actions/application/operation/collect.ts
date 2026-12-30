@@ -55,7 +55,7 @@ export const collect = (activity: Activity, participants: readonly Participant[]
     }
     return outcome
   }), { concurrency: application === undefined ? 8 : 7 }).pipe(Effect.flatMap((outcomes) => Effect.forEach(outcomes, (outcome, index) => Effect.gen(function* () {
-    const participant = participants[index]
+    const participant = participants.at(index)
     if (participant === undefined || !activity.current(participant) || (authorities.get(participant.id)?.() === false)) {return undefined}
     if (activity.captured.get(participant.plugin)?.current() !== true) {return outcome.status === "unavailable" ? outcome : undefined}
     // A sibling may have delayed completion after this answer arrived. Recheck at publication.

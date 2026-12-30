@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createClaimFrameReceiver } from "../../../src/client/claim-frame-receiver.ts"
+import { createClaimFrameReceiver } from "../../../src/client/index.ts"
 
 const digest = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 const frame = JSON.stringify({ kind: "asset-frame", id: 1, offset: 0, total: 3, digest, data: "YWJj" })

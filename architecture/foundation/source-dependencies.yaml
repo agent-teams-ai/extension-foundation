@@ -160,6 +160,7 @@ boundaries:
       - fixtures/notes/desktop/claim-config.ts
       - fixtures/notes/desktop/launch-input.ts
     entrypoints:
+      - fixtures/notes/desktop/claim-broker.ts
       - fixtures/notes/desktop/main.ts
       - fixtures/notes/desktop/child-frame.ts
       - fixtures/notes/desktop/app-origin.ts
@@ -196,6 +197,8 @@ boundaries:
       - fixtures/notes/src
     entrypoints:
       - fixtures/notes/src/main.ts
+      - fixtures/notes/src/commands.ts
+      - fixtures/notes/src/desk-call.ts
       - fixtures/notes/src/application.ts
       - fixtures/notes/src/app.ts
       - fixtures/notes/src/connections.ts
@@ -223,6 +226,7 @@ boundaries:
         - node:url
       packages:
         - "@notes/app-contract"
+        - "@hana/desk"
         - "@extension-foundation/core"
         - "@extension-foundation/host"
         - "@mikro-orm/core"
@@ -264,6 +268,11 @@ boundaries:
   - id: repository.fixture-notes.e2e
     dependencyMode: development
     roots:
+      - fixtures/notes/e2e/typed-app-call-staged.test.ts
+      - fixtures/notes/e2e/combined-fixtures.test.ts
+      - fixtures/notes/e2e/migration.test.ts
+      - fixtures/notes/e2e/removal-recovery.test.ts
+      - fixtures/notes/e2e/update-recovery.test.ts
       - fixtures/notes/e2e/application-transport.test.ts
       - fixtures/notes/e2e/asset-owner.test.ts
       - fixtures/notes/e2e/asset-owner.ts
@@ -1368,6 +1377,7 @@ boundaries:
     dependencyMode: runtime
     roots:
       - packages/host/src/index.ts
+      - packages/host/src/application-collection.ts
       - packages/host/src/public-host.ts
       - packages/host/src/testing.ts
       - packages/host/src/open-host.ts
@@ -1400,7 +1410,9 @@ boundaries:
       packages:
         - effect
         - "@extension-foundation/core"
-      builtins: []
+        - typebox
+      builtins:
+        - node:crypto
       runtimeReferences: []
     packageExports:
       - .
@@ -2141,6 +2153,7 @@ boundaries:
     allow:
       boundaries:
         - package.extension.host.feature.access
+        - package.extension.host.feature.actions
         - package.extension.core
       packages:
         - "@get-modular/assembly"
@@ -2969,6 +2982,7 @@ boundaries:
         - package.extension.host.feature.permission-summary.test
       packages:
         - "@extension-foundation/core"
+        - typebox
         - "@get-modular/assembly"
         - "@get-modular/conformance"
         - "@get-modular/core"

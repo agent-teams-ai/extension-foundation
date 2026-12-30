@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { planActions } from "../../../src/features/actions/domain/participants.ts"
-import type { ApplicationCollection } from "../../../src/features/actions/domain/application-collections.ts"
+import type { ApplicationCollection } from "../../../src/features/actions/index.ts"
 import { contribution, manifest, operation } from "./manifests.ts"
 
 const id = "test/document/review"

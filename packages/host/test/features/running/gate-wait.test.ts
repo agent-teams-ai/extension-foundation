@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect, Fiber } from "effect"
-import { invocationGate } from "../../../src/features/running/adapters/gate.ts"
+import { invocationGate } from "../../../src/features/running/index.ts"
 
 test("copying hold bounds waiters and frees capacity on interruption", { timeout: 20_000 }, async () => {
   await Effect.runPromise(Effect.scoped(Effect.gen(function* () {

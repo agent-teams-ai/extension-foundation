@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { defineCollect } from "@extension-foundation/core"
 import { Type } from "typebox"
-import { applicationCollection } from "../../src/application-collection.ts"
+import { applicationCollection } from "../../src/index.ts"
 import { ann, data, open } from "./host-support.ts"
 
 const point = defineCollect("test/document/review", { input: Type.Object({ title: Type.String() }), output: Type.Object({ text: Type.String() }) })

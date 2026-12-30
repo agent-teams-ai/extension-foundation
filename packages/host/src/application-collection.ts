@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import type { CollectionEntry, DefinedCollection, In, Json, Out } from "@extension-foundation/core"
 import { Type } from "typebox"
 import { Value } from "typebox/value"
-import type { ApplicationCollection } from "./features/actions/domain/application-collections.ts"
+import type { ApplicationCollection } from "./features/actions/index.ts"
 
 type Finding<O> = Out<O> extends readonly CollectionEntry<infer T>[] ? T : never
 const declaration = Symbol("application-collection")
@@ -29,7 +29,8 @@ export function applicationCollection<O extends DefinedCollection>(definition: O
   freezeTree(input)
   freezeTree(finding)
   const contract = collectionContract(definition, (text) => createHash("sha256").update(text).digest("hex"))
-  return Object.freeze({ [declaration]: true, area: options.area, id: shape.id, contract, input, finding, order: Object.freeze([...options.order]),
+  const marker = Object.fromEntries([[declaration, true]])
+  return Object.freeze({ ...marker, area: options.area, id: shape.id, contract, input, finding, order: Object.freeze([...options.order]),
     builtIn: Object.freeze({ id: options.builtIn.id, run: async (value: Json, signal: AbortSignal) => {
       if (!Value.Check(Type.Unsafe<In<O>>(input), value)) throw new TypeError("invalid collection input")
       const result = await run(value, signal)

@@ -98,7 +98,7 @@ const itemOf = (item: ManifestItem): Declaration => {
 const operationOf = (operation: ManifestOperation, imports: ReadonlyMap<string, string>, local: ReadonlyMap<string, string>, settingsType: string | undefined): Declaration => {
   const { id, input, output, allow, object: touched, readOnly, long, raise, onWrapError, renamedFrom } = operation
   const fields = Array.isArray(touched) ? strings(touched) : "never"
-  if (allow.length === 1 && allow[0] === "collect") {
+  if (allow.length === 1 && allow.at(0) === "collect") {
     if (operation.uses.length !== 0 || (operation.contractReferences?.entries.length ?? 0) !== 0) {
       throw new ContractReferenceError(id, "", `collection "${id}" cannot carry operation dependencies`)
     }
