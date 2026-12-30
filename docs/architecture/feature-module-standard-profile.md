@@ -1111,6 +1111,23 @@ The scoped candidate evidence includes `packages/host/test/root/typed-app-call.t
 rejectors, and the Notes installed-archive call in `fixtures/notes/e2e/typed-app-call.integration.ts`.
 These checks do not by themselves qualify production adoption or a release.
 
+### Application-owned collection (TEST candidate)
+
+The Host composition supplies an immutable application-collections input to
+the existing Actions and Names modules through required native Effect slots.
+Names revision 3 binds checks to an explicit area; Actions revision 7 consumes
+the same area selection and refuses incompatible persisted contribution rows
+when rebuilding its plan. A Core manifest predicate compares the author target
+fingerprint for both admission and plan construction. The application owns its
+point and built-in callback for the Host lifetime; the editor owns each request.
+This adds no registry, feature module, or second resource owner. The dynamic
+lifecycle-kernel candidate is not selected: existing Host capture and retained
+RootLease own invocation and settlement. The rejection and area probes are in
+`packages/host/test/root/application-collection.test.ts`,
+`packages/host/test/features/actions/application-collection-plan.test.ts` and
+`packages/host/test/root/typed-call-revisions.test.ts`. Installed two-author
+and final CMS/FMS qualification remain pending.
+
 ### Connection claim evidence
 
 Connections revision 4 returns `{ claim, size, fileDigest }` from the trusted

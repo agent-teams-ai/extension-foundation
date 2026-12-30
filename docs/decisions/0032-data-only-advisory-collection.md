@@ -52,8 +52,16 @@ contribution, subject and root; the Grants owner advances it only for its exact
 successful once reservation. It travels only through Host-private invocation and
 nested call ports, never through plugin input or context. Other writes, an
 unknown result or a revoked grant fence the proof. The application runs
-its own built-in reviewer and decides when to display results. It invalidates stale draft and request results and never waits for
-collection to save. No production consumer is admitted by this decision.
+its own built-in reviewer; the Host collects its data-only answer in the same
+owner-declared order as admitted plugin answers, without a plugin installation
+for the built-in. The application registers the immutable point for the Host
+lifetime through the native composition input. Editor scopes cancel their own
+requests and suppress stale draft results; they never wait for collection to
+save. The author archive carries the target descriptor fingerprint in its
+existing `needs` metadata. Admission and plan refresh compare it against the
+same area-bound application declaration before delivering input. Archives that
+lack that exact evidence require repacking; a new reader refuses an unmatched
+target. No production consumer is admitted by this decision.
 
 ## Consequences
 
