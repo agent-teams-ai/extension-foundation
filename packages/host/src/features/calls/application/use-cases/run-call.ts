@@ -16,7 +16,7 @@ export function runCall<Failure extends CallFailureShape>(dependencies: CallDepe
       ready && prepared.current()
         ? Effect.flatMap(captureCall(dependencies, { request, source: prepared, allowCollect: true }), run)
         : Effect.fail(dependencies.refused({ code: dependencies.now() >= request.cause.deadline ? "timeout" : "unavailable", retry: "later" })))
-  })).pipe(Effect.flatMap(({ value, current, finalize }) => current()
-    ? Effect.succeed(finalize?.(value) ?? value)
+  })).pipe(Effect.flatMap(({ value, current, finalize }) => finalize === undefined ? Effect.succeed(value) : current()
+    ? Effect.succeed(finalize(value))
     : Effect.fail(dependencies.refused({ code: "unavailable", retry: "later" }))))
 }

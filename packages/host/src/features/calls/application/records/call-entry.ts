@@ -177,8 +177,9 @@ function runAdmitted<Failure extends CallFailureShape>(
       return yield* refuse(refusals.timeout)
     }
     const result = yield* execute(dependencies, accepted, target, decision)
+    if (dependencies.entry.finalize === undefined) {return result}
     if (!dependencies.entry.current()) {return yield* refuse(refusals.unavailable)}
-    return dependencies.entry.finalize?.(result) ?? result
+    return dependencies.entry.finalize(result)
   })
 }
 

@@ -117,3 +117,13 @@ test("view calls explicitly reject collection until their publication boundary i
     assert.equal(yield* calls.call(request(operation)), 1)
   })))
 })
+
+test("an ordinary accepted call keeps its answer after its captured generation retires", async () => {
+  const base = neighbours({ effect: "read" })
+  let current = true
+  const actions = { ...base.actions, prepareWait: () => undefined, capture: () => ({ current: () => current,
+    run: () => Effect.sync(() => { current = false; return 1 }), release: Effect.void }) }
+  await withCalls({ ...base, actions }, (calls) => Effect.gen(function* () {
+    assert.equal(yield* calls.call(request(operation)), 1)
+  }))
+})

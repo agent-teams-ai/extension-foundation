@@ -12,7 +12,7 @@ export function runOperation(operations: Operations, request: AccessRequest): Ef
     if (captured === undefined) {return yield* Effect.fail(operations.failures.call("unavailable", "later"))}
     const value = yield* operations.deliveries.keeping(request.area, request.cause, (lifetime) => captured.run(request, lifetime))
     return { value, current: captured.current, finalize: captured.finalize }
-  })).pipe(Effect.flatMap(({ value, current, finalize }) => current()
-    ? Effect.succeed(finalize?.(value) ?? value)
+  })).pipe(Effect.flatMap(({ value, current, finalize }) => finalize === undefined ? Effect.succeed(value) : current()
+    ? Effect.succeed(finalize(value))
     : Effect.fail(operations.failures.call("unavailable", "later"))))
 }
