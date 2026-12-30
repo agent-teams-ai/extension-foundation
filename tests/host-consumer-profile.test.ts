@@ -105,6 +105,10 @@ test("Host adoption rejects shared pin drift, evidence drift and premature compl
       object(object(candidate.profile).standard).revision = "main";
       object(object(candidate.titleProfile).standard).revision = "main";
     }, /reviewed pin/u],
+    ["prior claim-boundary review pin in both profiles", candidate => {
+      object(object(candidate.profile).standard).revision = "f9b4a0e679505540c019cfe4a518c3af19698269";
+      object(object(candidate.titleProfile).standard).revision = "f9b4a0e679505540c019cfe4a518c3af19698269";
+    }, /reviewed pin/u],
     ["prior reviewed revision in both profiles", candidate => {
       object(object(candidate.profile).standard).revision = "2adf2ea794cbdccede514798385fccce65a9fb45";
       object(object(candidate.titleProfile).standard).revision = "2adf2ea794cbdccede514798385fccce65a9fb45";

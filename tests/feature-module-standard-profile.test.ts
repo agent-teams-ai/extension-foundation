@@ -214,7 +214,7 @@ test("production scope cannot lose coverage or invert either pure policy", async
 test("Title TEST profile rejects stale pins, scope, evidence and no-op paths", async context => {
   const title = { profile: JSON.parse(await read(TITLE_PROFILE_PATH)), manifest: structuredClone(input.manifest),
     enforcementConfigurationSha256: "0eb8ccf4d142bf172b935d251fb7e3328fa61773ba0dd624a3b581db34818b99",
-    sourcePolicy: structuredClone(input.sourcePolicy), workspace: parseYaml(await read("pnpm-workspace.yaml")), evidenceSha256: "2e2c6d8df1b2245b9bddeab5190ec3f2729a3f6f478ffc05611bf7d453bc1356" };
+    sourcePolicy: structuredClone(input.sourcePolicy), workspace: parseYaml(await read("pnpm-workspace.yaml")), evidenceSha256: "31d543ab033be386ee47394d3831b8c7ab1a063cbbd10a43a046fc80d2f7c348" };
   validateTitleTestProfile(title);
   const mutations: readonly (readonly [string, (value: typeof title) => void])[] = [
     ["moving pin", value => { objectAt(value, "profile", "standard").revision = "main"; }],
@@ -290,7 +290,7 @@ test("filesystem check fails closed for absent files and ambiguous JSON", async 
       await mkdir(dirname(join(fixture, path)), { recursive: true });
       await writeFile(join(fixture, path), await read(path));
     }
-    const evidencePath = "docs/research/evidence/cms-review-f9b4a0e.tar.gz";
+    const evidencePath = "docs/research/evidence/cms-review-1f16208.tar.gz";
     await mkdir(dirname(join(fixture, evidencePath)), { recursive: true });
     await writeFile(join(fixture, evidencePath), await readFile(join(root, evidencePath)));
     await checkFeatureModuleProfile(fixture);

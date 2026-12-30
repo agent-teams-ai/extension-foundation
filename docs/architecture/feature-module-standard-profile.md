@@ -1071,3 +1071,23 @@ installed public declarations without Effect, Title peer contexts and the
 closed LMU archive packet. Notes and sandboxed renderer execution retain their
 separate obligations. This source union claims no new execution receipt or
 production admission.
+
+### Reviewed native testing guidance successor
+
+The exact reviewed standard is now Get Modular
+`1f16208af765a163af63b6076f3e923ed4aae30e`, full-document SHA-256
+`71911b822e9de8ec3124bf53151429a84e48b39f999bcf390bbc75e898ae6f2f`. The previous f9b4 packet
+remains historical evidence. The successor packet
+`docs/research/evidence/cms-review-1f16208.tar.gz`, SHA-256
+`31d543ab033be386ee47394d3831b8c7ab1a063cbbd10a43a046fc80d2f7c348`, retains both complete
+documents and their exact diff. The Consumer Module Standard section is
+byte-identical; seven lines in native construction document fresh borrowed
+input recipes available from Effect adapter 0.4.1. This metadata migration
+keeps the installed 0.4.0 cohort and existing static-input semantics. It
+asserts no adapter upgrade, new execution receipt or production admission.
+
+Native Host keeps Effect Scope and connection custody. The browser keeps
+Resources and Observation; passive Title Promise roots and their scenarios
+remain unchanged. Title mirrors select the same packet without changing
+their sources, peer context or qualification claim. The optional lifecycle
+kernel is not selected and no second lifetime owner is introduced.
