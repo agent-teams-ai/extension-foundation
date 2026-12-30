@@ -88,12 +88,12 @@ async function isolated(app: string): Promise<void> {
   }
 }
 
-export async function installNotes(options: { readonly desktop?: boolean } = {}): Promise<Installation> {
+export async function installNotes(options: { readonly desktop?: boolean; readonly migration?: boolean } = {}): Promise<Installation> {
   const work = await mkdtemp(join(tmpdir(), "ef-notes-install-"));
   const dispose = () => rm(work, { recursive: true, force: true });
   try {
     const archives = await pack(work);
-    const { plugins, extra, desktop } = await buildPlugins(join(work, "plugins"), archives, options.desktop);
+    const { plugins, extra, desktop } = await buildPlugins(join(work, "plugins"), archives, options.desktop, options.migration);
     const builtIns = options.desktop ? [...plugins, ...desktop] : [];
     const app = join(work, "app");
     await mkdir(app);

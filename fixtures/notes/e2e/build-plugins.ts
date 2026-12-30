@@ -78,6 +78,7 @@ export interface Fixture {
   readonly view: boolean;
   /** Desktop rollback fixture: an authored ordinary state addition makes a real copy plan. */
   readonly addedOrdinaryState?: true;
+  readonly folder?: string;
 }
 
 // The order of their dependencies: a later plugin sees the contract packages of the earlier ones.
@@ -108,11 +109,11 @@ interface Answer {
 }
 
 /** A copy of the sources of one plugin, installed with nothing but archives and the registry. */
-async function prepare(folder: string, { id, title, view, version: own = "1.0.0", addedOrdinaryState }: Fixture,
+async function prepare(folder: string, { id, title, view, version: own = "1.0.0", addedOrdinaryState, folder: sourceFolder }: Fixture,
   archives: Readonly<Record<string, string>>): Promise<void> {
   // A workspace author package may already be installed. Copy only its sources;
   // every dependency below must come from the real archive/registry installation.
-  await cp(join(repository, "fixtures/plugins", id.replace("/", "-")), folder, {
+  await cp(join(repository, "fixtures/plugins", sourceFolder ?? id.replace("/", "-")), folder, {
     recursive: true, filter: source => basename(source) !== "node_modules",
   });
   if (addedOrdinaryState) {
@@ -153,13 +154,17 @@ async function pack(folder: string, out: string): Promise<Answer> {
 
 /** Builds the chain inside `work`, outside the repository; no plugin sees the sources of another. */
 export async function buildPlugins(work: string,
-  archives: Readonly<Record<string, string>>, desktop = false): Promise<{ plugins: readonly BuiltPlugin[]; extra: readonly BuiltPlugin[]; desktop: readonly BuiltPlugin[] }> {
+  archives: Readonly<Record<string, string>>, desktop = false, migration = false): Promise<{ plugins: readonly BuiltPlugin[]; extra: readonly BuiltPlugin[]; desktop: readonly BuiltPlugin[] }> {
   const needed = ["@extension-foundation/core", "@extension-foundation/kit", "@notes/app-contract"];
   const installed: Record<string, string> = Object.fromEntries(needed.map((name) => [name, archives[name] ?? ""]));
   const built: BuiltPlugin[] = [];
+  const migrationFixtures: readonly Fixture[] = migration ? [
+    { id: "ivy/counter", title: "Counter", view: false, folder: "ivy-counter-v1" },
+    { id: "ivy/counter", title: "Counter", view: false, version: "2.0.0", folder: "ivy-counter-v2" },
+  ] : [];
   const desktopFixtures: readonly Fixture[] = desktop ? [{ id: "hana/desk", title: "Desk", view: true },
     { id: "dave/sender", title: "Sender with ordinary state", version: "3.0.0", view: false, addedOrdinaryState: true }] : [];
-  for (const fixture of [...fixtures, ...extraFixtures, ...desktopFixtures]) {
+  for (const fixture of [...fixtures, ...extraFixtures, ...migrationFixtures, ...desktopFixtures]) {
     const folder = join(work, fixture.id.replace("/", "-") + "-" + (fixture.version ?? "1.0.0"));
     await mkdir(folder, { recursive: true });
     await prepare(folder, fixture, installed);
@@ -184,5 +189,5 @@ export async function buildPlugins(work: string,
       ...(contract === undefined ? {} : { contract }) });
     if (contract !== undefined) installed["@" + fixture.id + "-contract"] ??= "file:" + contract;
   }
-  return { plugins: built.slice(0, fixtures.length), extra: built.slice(fixtures.length, fixtures.length + extraFixtures.length), desktop: built.slice(fixtures.length + extraFixtures.length) };
+  return { plugins: built.slice(0, fixtures.length), extra: built.slice(fixtures.length, fixtures.length + extraFixtures.length + migrationFixtures.length), desktop: built.slice(fixtures.length + extraFixtures.length + migrationFixtures.length) };
 }
