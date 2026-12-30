@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto"
 import { readdir, readFile, realpath, stat } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { satisfies, validRange } from "semver"
 import { canonicalJson, isVersion } from "@extension-foundation/core"
 import type { Json } from "@extension-foundation/core"
+import { ownerArchiveFiles } from "./read-archive.ts"
 
 export interface PackageData {
   readonly name?: unknown; readonly version?: unknown; readonly displayName?: unknown; readonly plugin?: unknown
@@ -31,6 +32,13 @@ export async function installedPackage(from: string, name: string): Promise<Inst
   }
 }
 
+interface IdentifiedFile { readonly path: string; readonly size: number; readonly sha256: string }
+const contentIdentity = (files: readonly IdentifiedFile[]): string => {
+  const data: Json = files.toSorted((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+    .map(({ path, size, sha256 }) => ({ path, size, sha256 }))
+  return `sha256:${createHash("sha256").update(canonicalJson(data)).digest("hex")}`
+}
+
 /** Canonical content identity of the installed package, never an absolute path or mutable version tag. */
 export async function packageContent(folder: string): Promise<string> {
   const root = await realpath(folder)
@@ -54,8 +62,34 @@ export async function packageContent(folder: string): Promise<string> {
     }
   }
   await visit("")
-  const data: Json = files.map(({ path, size, sha256 }) => ({ path, size, sha256 }))
-  return `sha256:${createHash("sha256").update(canonicalJson(data)).digest("hex")}`
+  return contentIdentity(files)
+}
+
+/** Match a direct project declaration to the installed owner without executing project code. */
+export async function verifyProjectOwner(folder: string, name: string, version: string, digest: string): Promise<void> {
+  const project = await readJson(join(folder, "package.json"))
+  if (project === undefined) throw new Error("project package is unreadable")
+  const specs = [project.dependencies, project.devDependencies, project.peerDependencies].flatMap((field) => {
+    if (typeof field !== "object" || field === null || Array.isArray(field) || !Object.hasOwn(field, name)) return []
+    const value: unknown = Reflect.get(field, name)
+    if (typeof value !== "string") throw new Error(`project owner ${name} has an invalid declaration`)
+    return [value]
+  })
+  if (specs.length === 0 || new Set(specs).size !== 1) throw new Error(`project owner ${name} has a missing or conflicting declaration`)
+  const spec = specs[0]!
+  if (validRange(spec) !== null) {
+    if ((isVersion(spec) && spec !== version) || !satisfies(version, spec)) throw new Error(`project owner ${name} does not satisfy its declared range`)
+    return
+  }
+  if (!spec.startsWith("file:") || !(spec.endsWith(".tgz") || spec.endsWith(".tar.gz"))) {
+    throw new Error(`project owner ${name} has an unsupported declaration`)
+  }
+  const path = spec.slice("file:".length)
+  if (!path || path.includes("\0")) throw new Error(`project owner ${name} has an invalid archive path`)
+  const files = await ownerArchiveFiles(resolve(folder, path))
+  const identity = contentIdentity([...files].map(([path, bytes]) => ({ path, size: bytes.byteLength,
+    sha256: createHash("sha256").update(bytes).digest("hex") })))
+  if (identity !== digest) throw new Error(`project owner ${name} archive differs from installed bytes`)
 }
 
 /** Capture declared transitive dependency resolution without executing any package code. */

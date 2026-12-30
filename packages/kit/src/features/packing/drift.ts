@@ -4,7 +4,7 @@ import { manifestText, pluginPackageName, readManifest } from "@extension-founda
 import type { Manifest, ManifestContractReference, Problem } from "@extension-foundation/core"
 import { packContract } from "./archive.ts"
 import { artifactDirectory, hasCode, regularBytes, regularPath } from "./file-output.ts"
-import { installedPackage, packageClosure, packageContent } from "./owner-files.ts"
+import { installedPackage, packageClosure, packageContent, verifyProjectOwner } from "./owner-files.ts"
 
 export const maximumContractInput = 1024 * 1024
 
@@ -43,13 +43,24 @@ const ownerProblems = async (folder: string, sdk: string, manifest: Manifest): P
   }
   const problems: Problem[] = []
   for (const [name, expected] of owners) {
+    try {
+      await verifyProjectOwner(folder, name, expected.version, expected.digest)
+    } catch {
+      problems.push(issue("contract-owner-drift", name, `the project declaration for ${name} differs from its recorded identity`, sdk))
+      continue
+    }
+    const direct = await installedPackage(folder, name)
+    if (direct === undefined || direct.data.name !== name || direct.data.version !== expected.version) {
+      problems.push(issue("contract-owner-missing", name, `the declared owner package ${name} is not installed at its recorded version`, sdk))
+      continue
+    }
     const owner = await installedPackage(from, name)
     if (owner === undefined) {
       problems.push(issue("contract-owner-missing", name, `the owner package ${name} is not installed`, sdk))
       continue
     }
     try {
-      if (owner.data.name !== name || owner.data.version !== expected.version || await packageContent(owner.folder) !== expected.digest ||
+      if (await packageContent(direct.folder) !== expected.digest || owner.data.name !== name || owner.data.version !== expected.version || await packageContent(owner.folder) !== expected.digest ||
         closureKey(await packageClosure(owner.folder, name)) !== expected.closure) {
         problems.push(issue("contract-owner-drift", name, `the installed owner ${name} differs from its recorded identity`, sdk))
       }

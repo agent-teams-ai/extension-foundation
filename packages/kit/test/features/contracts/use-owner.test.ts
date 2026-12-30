@@ -52,6 +52,16 @@ test("trusted managed use checks exact owner bytes and the selected descriptor b
   assert.equal((await useContract({ folder: root, target: right, trustProject: true })).problems[0]?.code, "contract-owner-unverified")
   assert.equal(await readFile(join(root, "package.json"), "utf8"), undeclaredBefore)
   await writeFile(join(root, "package.json"), before)
+  for (const specifier of ["1.0.1", `file:${wrong}`]) {
+    const mismatched = JSON.parse(before) as { dependencies: Record<string, string> }
+    mismatched.dependencies["@test/owner"] = specifier
+    await writeFile(join(root, "package.json"), JSON.stringify(mismatched))
+    const unchanged = await readFile(join(root, "package.json"), "utf8")
+    assert.equal((await useContract({ folder: root, target: right, trustProject: true })).problems[0]?.code, "contract-owner-unverified")
+    assert.equal(await readFile(join(root, "package.json"), "utf8"), unchanged)
+    assert.equal((await readdir(root)).includes("contracts"), false)
+  }
+  await writeFile(join(root, "package.json"), before)
   for (const target of [wrong, missing]) {
     assert.equal((await useContract({ folder: root, target, trustProject: true })).problems[0]?.code, "contract-owner-unverified")
     assert.equal(await readFile(join(root, "package.json"), "utf8"), before)
