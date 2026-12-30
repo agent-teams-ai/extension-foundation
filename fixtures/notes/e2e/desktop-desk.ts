@@ -32,9 +32,31 @@ export async function installDesk(page: Page, archive: string, digest: string, r
   await preview.getByRole("heading", { name: "hana/desk 1.0.0", exact: true }).waitFor();
   await preview.getByText("Digest: " + digest, { exact: true }).waitFor();
   await preview.getByRole("button", { name: "Install fresh", exact: true }).click();
-  await install.getByRole("status").filter({ hasText: "Installation: selected" }).waitFor();
-  await install.getByRole("button", { name: "Check installation status", exact: true }).click();
-  await install.getByRole("status").filter({ hasText: "Installation: selected" }).waitFor();
+  const selected = install.getByRole("status").filter({ hasText: "Installation: selected" });
+  const check = install.getByRole("button", { name: "Check installation status", exact: true });
+  const deadline = performance.now() + 30_000;
+  for (;;) {
+    const alerts = await install.getByRole("alert").allTextContents();
+    if (alerts.length > 0) throw new Error("installation-alert: " + alerts.join("; "));
+    const states = await install.getByRole("status").allTextContents();
+    if (states.some(state => state.includes("Installation: selected"))) break;
+    if (states.some(state => state.includes("Installation: refused"))) throw new Error("installation-refused");
+    if (states.some(state => state.includes("Installation: unavailable"))) throw new Error("installation-outcome-unavailable");
+    const remaining = Math.ceil(deadline - performance.now());
+    if (remaining <= 0) throw new Error("installation-selection-timeout");
+    // Observe the original operation; never submit the reviewed installation twice.
+    if (await check.isEnabled()) await check.click({ timeout: remaining });
+    await new Promise<void>(resolve => { setTimeout(resolve, 100); });
+  }
+  await selected.waitFor({ timeout: Math.max(1, Math.ceil(deadline - performance.now())) });
+  await check.click({ timeout: Math.max(1, Math.ceil(deadline - performance.now())) });
+  while (!(await check.isEnabled())) {
+    if (performance.now() >= deadline) throw new Error("installation-selection-timeout");
+    await new Promise<void>(resolve => { setTimeout(resolve, 100); });
+  }
+  const alerts = await install.getByRole("alert").allTextContents();
+  if (alerts.length > 0) throw new Error("installation-alert: " + alerts.join("; "));
+  await selected.waitFor({ timeout: Math.max(1, Math.ceil(deadline - performance.now())) });
   if (returnToNotes) await page.getByRole("tab", { name: "Notes", exact: true }).click();
 }
 
