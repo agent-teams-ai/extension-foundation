@@ -17,6 +17,13 @@ test("closure identifies changed and missing transitives with unchanged direct o
   await writeFile(join(nested, "index.js"), `export const value = 42`)
   assert.equal(await packageContent(owner), direct)
   assert.notDeepEqual(await packageClosure(owner, "@test/owner"), first)
+  await writeFile(join(nested, "package.json"), JSON.stringify({ name: "@test/nested", version: "1.0.1" }))
+  await assert.rejects(packageClosure(owner, "@test/owner"), /does not satisfy its declared range/u)
+  await writeFile(join(owner, "package.json"), JSON.stringify({ name: "@test/owner", version: "1.0.0", dependencies: { "@test/nested": "^1.0.0" } }))
+  assert.equal((await packageClosure(owner, "@test/owner"))[0]?.version, "1.0.1")
+  await writeFile(join(owner, "package.json"), JSON.stringify({ name: "@test/owner", version: "1.0.0", dependencies: { "@test/nested": "1.0.0" } }))
+  await writeFile(join(nested, "package.json"), JSON.stringify({ name: "@test/nested", version: "1.0.0+changed" }))
+  await assert.rejects(packageClosure(owner, "@test/owner"), /does not satisfy its declared range/u)
   await rm(nested, { recursive: true })
   await assert.rejects(packageClosure(owner, "@test/owner"), /not installed/u)
 })
@@ -49,4 +56,15 @@ test("static managed drift detects changed or missing transitive bytes", async (
   assert.deepEqual((await localContractProblems(root)).map((problem) => problem.code), ["contract-owner-drift"])
   await rm(nested, { recursive: true })
   assert.deepEqual((await localContractProblems(root)).map((problem) => problem.code), ["contract-owner-unreadable"])
+})
+
+
+test("owner closure records missing optional dependencies and rejects unsupported specs", async () => {
+  const root = await mkdtemp(join(tmpdir(), "owner-optional-"))
+  await writeFile(join(root, "package.json"), JSON.stringify({ name: "@test/owner", version: "1.0.0", dependencies: { "@test/optional": "2.0.0" }, optionalDependencies: { "@test/optional": "^1.0.0" }, peerDependencies: { "@test/peer": "^2.0.0" }, peerDependenciesMeta: { "@test/peer": { optional: true } } }))
+  assert.deepEqual(await packageClosure(root, "@test/owner"), [
+    { path: ["@test/owner", "@test/optional"], absent: true }, { path: ["@test/owner", "@test/peer"], absent: true },
+  ])
+  await writeFile(join(root, "package.json"), JSON.stringify({ name: "@test/owner", version: "1.0.0", dependencies: { "@test/other": "file:../other" } }))
+  await assert.rejects(packageClosure(root, "@test/owner"), /unsupported range/u)
 })

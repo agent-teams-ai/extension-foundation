@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { readdir, readFile, realpath, stat } from "node:fs/promises"
 import { dirname, join } from "node:path"
+import { satisfies, validRange } from "semver"
 import { canonicalJson, isVersion } from "@extension-foundation/core"
 import type { Json } from "@extension-foundation/core"
 
@@ -63,20 +64,28 @@ export async function packageClosure(folder: string, name: string): Promise<read
   const edges: import("@extension-foundation/core").ManifestContractDependency[] = []
   const identities = new Map<string, { readonly version: string; readonly digest: string }>()
   const contents = new Map<string, string>()
-  const readNames = (value: unknown): readonly string[] => typeof value === "object" && value !== null && !Array.isArray(value)
-    ? Object.keys(value).toSorted() : []
+  const readEntries = (value: unknown): readonly (readonly [string, string])[] => {
+    if (value === undefined) return []
+    if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("owner dependencies are not a package map")
+    return Object.entries(value).map(([name, specifier]) => {
+      if (typeof specifier !== "string" || validRange(specifier) === null) throw new Error(`owner dependency ${name} has an unsupported range`)
+      return [name, specifier] as const
+    })
+  }
   const optional = (value: unknown, key: string): boolean => {
     if (typeof value !== "object" || value === null || !(key in value)) return false
     const entry: unknown = Reflect.get(value, key)
     return typeof entry === "object" && entry !== null && "optional" in entry && Reflect.get(entry, "optional") === true
   }
   const walk = async (current: string, data: PackageData, path: readonly string[]): Promise<void> => {
-    const required = new Set(readNames(data.dependencies))
-    const optionalNames = new Set(readNames(data.optionalDependencies))
-    const peers = readNames(data.peerDependencies)
-    for (const peer of peers) if (!optional(data.peerDependenciesMeta, peer)) required.add(peer)
-    for (const optionalPeer of peers.filter((peer) => optional(data.peerDependenciesMeta, peer))) optionalNames.add(optionalPeer)
-    for (const name of [...new Set([...required, ...optionalNames])].toSorted()) {
+    const dependencies = readEntries(data.dependencies), optionals = readEntries(data.optionalDependencies), peers = readEntries(data.peerDependencies)
+    const optionalNames = new Set(optionals.map(([name]) => name))
+    // npm gives optionalDependencies precedence over a duplicate dependencies entry.
+    const effectiveDependencies = dependencies.filter(([name]) => !optionalNames.has(name))
+    const required = new Set(effectiveDependencies.map(([name]) => name))
+    for (const [peer] of peers) if (!optional(data.peerDependenciesMeta, peer)) required.add(peer)
+    const specs = [...effectiveDependencies, ...optionals, ...peers]
+    for (const name of [...new Set(specs.map(([dependency]) => dependency))].toSorted()) {
       const next = [...path, name]
       if (next.length > 16 || edges.length >= 256) throw new Error(`owner dependency closure exceeds its limit at ${name}`)
       if (path.includes(name)) throw new Error(`owner dependency cycle at ${name}`)
@@ -88,6 +97,11 @@ export async function packageClosure(folder: string, name: string): Promise<read
       }
       if (dependency.data.name !== name || typeof dependency.data.version !== "string" || !isVersion(dependency.data.version)) {
         throw new Error(`owner dependency ${name} has no exact package identity`)
+      }
+      const version = dependency.data.version
+      if (specs.some(([dependencyName, range]) => dependencyName === name &&
+        ((isVersion(range) && range !== version) || !satisfies(version, range)))) {
+        throw new Error(`owner dependency ${name} does not satisfy its declared range`)
       }
       const physical = await realpath(dependency.folder)
       const digest = contents.get(physical) ?? await packageContent(physical)

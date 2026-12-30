@@ -28,6 +28,7 @@
     "lightningcss": "catalog:",
     "node-or-bun": "catalog:",
     "oxc-parser": "catalog:",
+    "semver": "catalog:",
     "tar": "catalog:",
     "typebox": "catalog:"
   },
@@ -35,6 +36,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@types/semver": "catalog:",
     "playwright": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
