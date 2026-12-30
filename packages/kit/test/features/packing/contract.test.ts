@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { mkdtemp, mkdir, realpath, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { execFileSync } from "node:child_process"
 import { canonicalJson, manifestText, readManifest, withoutTexts } from "@extension-foundation/core"
 import test from "node:test"
@@ -162,8 +163,8 @@ test("local operation dependencies stay local and initialize before their consum
   assert.equal(rejected.ok, false)
   const root = await mkdtemp(join(tmpdir(), "local-contract-"))
   await mkdir(join(root, "node_modules/@extension-foundation"), { recursive: true })
-  await symlink(await realpath(resolve("packages/kit/node_modules/@extension-foundation/core")), join(root, "node_modules/@extension-foundation/core"), "dir")
-  await symlink(await realpath(resolve("packages/kit/node_modules/typebox")), join(root, "node_modules/typebox"), "dir")
+  await symlink(await realpath(fileURLToPath(new URL("../../../node_modules/@extension-foundation/core", import.meta.url))), join(root, "node_modules/@extension-foundation/core"), "dir")
+  await symlink(await realpath(fileURLToPath(new URL("../../../node_modules/typebox", import.meta.url))), join(root, "node_modules/typebox"), "dir")
   await writeFile(join(root, "package.json"), JSON.stringify({ type: "module" }))
   await writeFile(join(root, "index.js"), code)
   const observed = execFileSync(process.execPath, ["--input-type=module", "-e",

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { mkdtemp, mkdir, realpath, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 import test from "node:test"
 import { inspectOwnerTypes, verifyOwnerTypeEdges } from "../../../src/features/authoring/owner-type-graph.ts"
 
@@ -10,7 +11,8 @@ test("TS7 declaration graph resolves exported types and rejects missing transiti
   const modules = join(folder, "node_modules")
   const owner = join(modules, "@test/owner")
   await mkdir(owner, { recursive: true })
-  await symlink(resolve("node_modules/typescript"), join(modules, "typescript"), "dir")
+  const compiler = dirname(fileURLToPath(import.meta.resolve("typescript/package.json")))
+  await symlink(compiler, join(modules, "typescript"), "dir")
   await writeFile(join(owner, "package.json"), JSON.stringify({ name: "@test/owner", version: "1.0.0", type: "module", exports: { types: "./index.d.ts" } }))
   await writeFile(join(owner, "index.d.ts"), "export interface Value { label: string }\n")
   const files = await inspectOwnerTypes(folder, ["@test/owner"], 30000)

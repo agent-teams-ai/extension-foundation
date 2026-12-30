@@ -5,7 +5,8 @@ import { generateContract } from "../../../src/features/packing/index.ts"
 
 const manifest = (steps?: readonly { readonly name: string; readonly file: string }[]): Manifest => ({
   format: 1, id: "acme/projects", version: "1.2.0", title: "Projects", builtWith: "0.2.0",
-  contributes: [], needs: [], requires: [], settings: [], environment: [], files: [],
+  contributes: [], needs: [], requires: [], settings: [], environment: [],
+  files: (steps ?? []).map(({ file }) => ({ path: file, digest: `sha256:${"0".repeat(64)}`, size: 0, purpose: "logic" as const })),
   opens: { places: [], items: [], operations: [], events: [] },
   state: [{
     id: "acme/projects/board", exportName: "board", value: { type: "integer" }, initial: 0, keep: "always", for: "person",

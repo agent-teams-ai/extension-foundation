@@ -157,7 +157,7 @@ const prepare = async (root: string): Promise<string> => {
   project.dependencies["@test/chain-owner"] = `file:${join(ownerOut, ownerArchive)}`
   await writeFile(join(consumer, "pnpm-workspace.yaml"), `overrides:\n  "@extension-foundation/core": ${JSON.stringify(coreSpec)}\n  "@test/chain-owner": ${JSON.stringify(project.dependencies["@test/chain-owner"])}\n`)
   await save()
-  await pnpm(["install", "--offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], consumer)
+  await pnpm(["install", "--offline", "--no-frozen-lockfile", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], consumer)
   const installedOwner = await realpath(join(consumer, "node_modules/@test/chain-owner"))
   const digest = await packageContent(installedOwner), closure = await packageClosure(installedOwner, "@test/chain-owner")
   const found = await run(["--input-type=module", "-e", `
@@ -189,7 +189,7 @@ const prepare = async (root: string): Promise<string> => {
   project.dependencies["@acme/projects-contract"] = await packedContract(root, { ...projects, opens: { ...projects.opens, operations } })
   project.dependencies["@bob/history-contract"] = await packedContract(root, await readableHistory())
   await save()
-  await pnpm(["install", "--offline", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], consumer)
+  await pnpm(["install", "--offline", "--no-frozen-lockfile", "--ignore-scripts", "--ignore-pnpmfile", "--strict-peer-dependencies"], consumer)
   return consumer
 }
 

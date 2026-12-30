@@ -85,6 +85,9 @@ const inspect = async (folder: string, execution: ProjectExecution): Promise<Che
     "there is no displayName, so the plugin is shown by its ID", "add displayName")]
   const warnings = [...types.warnings, ...untitled]
   if (types.problems.length > 0) return refused(types.problems, warnings)
+  // Check the recorded archive before using it as an owner; retain the later check for changes during the probe.
+  const initialContracts = await localContractProblems(folder)
+  if (initialContracts.length > 0) return refused(initialContracts, warnings)
   let owners: Awaited<ReturnType<typeof ownerInputs>>
   try {
     owners = await ownerInputs(folder)

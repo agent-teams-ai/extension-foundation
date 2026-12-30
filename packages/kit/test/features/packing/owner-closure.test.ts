@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
-import { packageClosure, packageContent } from "../../../src/features/packing/owner-files.ts"
+import { packageClosure, packageContent } from "../../../src/features/packing/index.ts"
 
 test("closure identifies changed and missing transitives with unchanged direct owner bytes", async () => {
   const root = await mkdtemp(join(tmpdir(), "owner-closure-"))
@@ -31,7 +31,7 @@ test("closure identifies changed and missing transitives with unchanged direct o
 test("static managed drift detects changed or missing transitive bytes", async () => {
   const { mkdir, writeFile } = await import("node:fs/promises")
   const { packContract, contractInput } = await import("../../../src/features/packing/index.ts")
-  const { localContractProblems } = await import("../../../src/features/packing/drift.ts")
+  const { localContractProblems } = await import("../../../src/features/packing/index.ts")
   const root = await mkdtemp(join(tmpdir(), "owner-drift-"))
   const app = join(root, "node_modules/@test/app"), nested = join(app, "node_modules/@test/nested")
   const sdk = join(root, "node_modules/@acme/projects-contract"), stored = join(root, "contracts/owner-acme/plugin-projects/v-1.0.0")
