@@ -163,7 +163,13 @@ test("native Host Scope releases its storage writer before a fresh handle acquir
 })
 
 test("native smoke builds the actual Host root under failure, defect and interruption", async (context) => {
-  const steps = await Effect.runPromise(smoke({ compose: prepareHost, inputs: inputs() }))
+  let inputBuilds = 0
+  const steps = await Effect.runPromise(smoke({
+    compose: prepareHost,
+    // Each attempt needs a fresh handle after its predecessor's Scope closes.
+    get inputs() { inputBuilds += 1; return inputs() },
+  }))
+  assert.equal(inputBuilds, steps.length)
   const inputIds = new Set<string>([
     storageInputDeclaration, filesInputDeclaration, capabilitiesInputDeclaration, collectionsInputDeclaration,
     eventsInputDeclaration, sourcesInputDeclaration, networkAllowInputDeclaration,

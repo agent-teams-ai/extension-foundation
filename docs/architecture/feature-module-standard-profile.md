@@ -1132,9 +1132,9 @@ The hand-written Host and feature wiring oracles include both collection slots;
 the revision probes reject an incompatible provider and a missing required input.
 The native single-run Scope test checks exclusive storage writer handoff across
 two fresh handles. This is not the multi-attempt `@get-modular/effect` 0.4.0
-smoke: that helper reuses one input handle, whereas the storage contract fences
-each handle permanently after its Scope releases it. An input-factory-capable
-smoke and the final CMS run remain pending; writer fencing is not relaxed.
+smoke with a static input: the storage contract fences each handle permanently
+after its Scope releases it. The TEST smoke supplies a fresh input on every
+attempt; the final CMS run remains pending and writer fencing is not relaxed.
 
 ### Connection claim evidence
 
