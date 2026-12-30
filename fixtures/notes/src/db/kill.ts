@@ -14,17 +14,18 @@ const object = (value: unknown): value is Record<string, unknown> =>
 export function killing(ports: Ports, spec: string | undefined): Ports {
   if (spec === undefined) return ports;
   // Target the actual committed version change, not an ordinal shared with unrelated saves.
-  const [, boundary, action, target] = /^(before|after):(update|rollback|remove):([a-z0-9:/-]+)$/u.exec(spec) ?? [];
+  const [, boundary, action, target] = /^(before|after):(update|rollback|remove|reuse):([a-z0-9:/-]+)$/u.exec(spec) ?? [];
   if (boundary !== undefined && action !== undefined && target !== undefined) {
     return { ...ports, storage: { ...ports.storage, installationSlots: {
       ...ports.storage.installationSlots,
       compare: async record => {
         const value = record.value;
         const matches = object(value)
-          && (action === "remove" ? record.key === "notes/" + encodeURIComponent(target) + "/" && value.vacant === true : value.digest === target)
+          && (action === "remove" || action === "reuse" ? record.key === "notes/" + encodeURIComponent(target) + "/"
+            && (action === "remove" ? value.vacant === true : value.vacant !== true) : value.digest === target)
           && Array.isArray(value.receipts)
           && value.receipts.some((receipt: unknown) => object(receipt) && receipt.status === "committed"
-            && object(receipt.binding) && receipt.binding.action === action);
+            && object(receipt.binding) && (action === "reuse" ? receipt.binding.action === "install" && receipt.binding.choice === "reuse" : receipt.binding.action === action));
         if (matches && boundary === "before") process.kill(process.pid, "SIGKILL");
         const saved = await ports.storage.installationSlots.compare(record);
         if (matches && boundary === "after" && saved.saved) process.kill(process.pid, "SIGKILL");
