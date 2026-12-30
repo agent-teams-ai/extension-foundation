@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
@@ -41,7 +41,7 @@ test("static managed drift detects changed or missing transitive bytes", async (
   await writeFile(join(nested, "package.json"), JSON.stringify({ name: "@test/nested", version: "1.0.0" }))
   await writeFile(join(nested, "index.js"), "export const nested = 1")
   await writeFile(join(sdk, "package.json"), JSON.stringify({ name: "@acme/projects-contract", version: "1.0.0" }))
-  await writeFile(join(root, "package.json"), JSON.stringify({ dependencies: { "@acme/projects-contract": "file:contracts/owner-acme/plugin-projects/v-1.0.0/contract.tgz" } }))
+  await writeFile(join(root, "package.json"), JSON.stringify({ dependencies: { "@acme/projects-contract": "file:contracts/owner-acme/plugin-projects/v-1.0.0/contract.tgz", "@test/app": "1.0.0" } }))
   const id = "app/files.read"
   const reference = { id, kind: "capability" as const, package: "@test/app", version: "1.0.0", entry: "@test/app", path: ["read"],
     digest: await packageContent(app), closure: await packageClosure(app, "@test/app") }
@@ -52,6 +52,10 @@ test("static managed drift detects changed or missing transitive bytes", async (
   await writeFile(join(stored, "source.json"), contractInput(manifest))
   await writeFile(join(stored, "contract.tgz"), await packContract(manifest))
   assert.deepEqual(await localContractProblems(root), [])
+  const projectFile = join(root, "package.json"), original = await readFile(projectFile, "utf8")
+  await writeFile(projectFile, original.replace('"@test/app":"1.0.0"', '"@test/app":"1.0.1"'))
+  assert.deepEqual((await localContractProblems(root)).map((problem) => problem.code), ["contract-owner-drift"])
+  await writeFile(projectFile, original)
   await writeFile(join(nested, "index.js"), "export const nested = 2")
   assert.deepEqual((await localContractProblems(root)).map((problem) => problem.code), ["contract-owner-drift"])
   await rm(nested, { recursive: true })
@@ -67,4 +71,32 @@ test("owner closure records missing optional dependencies and rejects unsupporte
   ])
   await writeFile(join(root, "package.json"), JSON.stringify({ name: "@test/owner", version: "1.0.0", dependencies: { "@test/other": "file:../other" } }))
   await assert.rejects(packageClosure(root, "@test/owner"), /unsupported range/u)
+})
+
+test("direct owner declarations match the installed version or exact local archive bytes", async () => {
+  const { generateContract, packContract, verifyProjectOwner } = await import("../../../src/features/packing/index.ts")
+  const root = await mkdtemp(join(tmpdir(), "direct-owner-")), owner = join(root, "node_modules/@test/owner")
+  await mkdir(owner, { recursive: true })
+  const base = { format: 1 as const, id: "test/owner", version: "1.0.0", title: "Owner", builtWith: "0.2.0", contributes: [], needs: [], requires: [],
+    state: [], settings: [], environment: [], files: [], opens: { places: [], items: [], operations: [], events: [] } }
+  for (const [name, bytes] of generateContract(base)) await writeFile(join(owner, name), bytes)
+  const digest = await packageContent(owner), archive = join(root, "owner.tgz")
+  await writeFile(archive, await packContract(base))
+  const project = async (specifier: string, extra?: string): Promise<void> => writeFile(join(root, "package.json"), JSON.stringify({
+    dependencies: { "@test/owner": specifier }, ...(extra === undefined ? {} : { devDependencies: { "@test/owner": extra } }),
+  }))
+  await project("1.0.0")
+  await verifyProjectOwner(root, "@test/owner", "1.0.0", digest)
+  await assert.rejects(verifyProjectOwner(root, "@test/owner", "1.0.1", digest), /does not satisfy/u)
+  await project("^1.0.0")
+  await verifyProjectOwner(root, "@test/owner", "1.0.1", digest)
+  await project(`file:${archive}`)
+  await verifyProjectOwner(root, "@test/owner", "1.0.0", digest)
+  const altered = { ...base, opens: { ...base.opens, places: [{ id: "test/owner/p", exportName: "p", kind: "tab", input: { type: "object" } }] } }
+  await writeFile(archive, await packContract(altered))
+  await assert.rejects(verifyProjectOwner(root, "@test/owner", "1.0.0", digest), /archive differs/u)
+  await project("workspace:*")
+  await assert.rejects(verifyProjectOwner(root, "@test/owner", "1.0.0", digest), /unsupported declaration/u)
+  await project("1.0.0", "1.0.1")
+  await assert.rejects(verifyProjectOwner(root, "@test/owner", "1.0.0", digest), /conflicting declaration/u)
 })

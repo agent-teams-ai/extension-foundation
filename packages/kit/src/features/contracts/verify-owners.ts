@@ -1,9 +1,9 @@
-import { extname, join } from "node:path"
+import { extname } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { Manifest, ManifestContractReference, NeedUse, Problem } from "@extension-foundation/core"
 import { executionProblem, inspectOwnerGraph, matchesOwnerRuntime, problem, runProbe } from "../authoring/index.ts"
 import type { ProjectExecution } from "../authoring/index.ts"
-import { installedPackage, packageContent, readJson } from "../packing/index.ts"
+import { installedPackage, packageContent, verifyProjectOwner } from "../packing/index.ts"
 
 interface Item { readonly reference: ManifestContractReference; readonly use: NeedUse; readonly contract: string }
 const closureKey = (entries: ManifestContractReference["closure"]): string =>
@@ -35,11 +35,6 @@ export async function verifyOwners(folder: string, manifest: Manifest, execution
     uniqueByEntry.set(reference.entry, reference)
   }
   const unique = [...uniqueByEntry.values()]
-  const project = await readJson(join(folder, "package.json"))
-  const fields = [project?.dependencies, project?.devDependencies, project?.peerDependencies]
-  if (unique.some(({ package: name }) => !fields.some((field) => typeof field === "object" && field !== null && name in field))) {
-    return refused("an owner is not declared by this project")
-  }
   const graphs: Awaited<ReturnType<typeof inspectOwnerGraph>>[] = []
   const check = async () => {
     const all = []
@@ -47,6 +42,7 @@ export async function verifyOwners(folder: string, manifest: Manifest, execution
       const owner = await installedPackage(folder, ref.package)
       if (owner === undefined || owner.data.name !== ref.package || owner.data.version !== ref.version ||
         await packageContent(owner.folder) !== ref.digest) throw new Error("the installed owner differs from the archive")
+      await verifyProjectOwner(folder, ref.package, ref.version, ref.digest)
       const graph = await inspectOwnerGraph(folder, owner.folder, ref.package, ref.entry)
       if (closureKey(graph.closure) !== closureKey(ref.closure)) throw new Error("the owner dependency graph differs from the archive")
       all.push(graph)

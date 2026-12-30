@@ -49,6 +49,18 @@ const entriesOf = (tar: Uint8Array): Entries => {
 
 const sha256 = (bytes: Uint8Array | string): string => createHash("sha256").update(bytes).digest("hex")
 
+/** Bounded package files for comparing an explicit local owner archive to installed bytes. */
+export async function ownerArchiveFiles(file: string): Promise<ReadonlyMap<string, Uint8Array>> {
+  const info = await stat(file)
+  if (!info.isFile() || info.size > packageLimits.archiveBytes) throw new Error("owner archive is not a bounded regular file")
+  const archive = await readFile(file)
+  if (archive.length !== info.size || archive.length > packageLimits.archiveBytes) throw new Error("owner archive changed while reading")
+  const entries = entriesOf(await unzip(archive, { maxOutputLength: maximumTar }))
+  if ("code" in entries) throw new Error(`owner archive violates package format (${entries.code})`)
+  if ([...entries.files.keys()].some((path) => path.split("/").includes("node_modules"))) throw new Error("owner archive contains bundled dependencies")
+  return entries.files
+}
+
 /** Reads the same structural package format as the Host, without evaluating plugin code. */
 export async function readArchive(file: string): Promise<ArchiveReading> {
   try {
