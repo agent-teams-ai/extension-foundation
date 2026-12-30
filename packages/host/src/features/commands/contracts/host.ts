@@ -1,4 +1,4 @@
-import type { ChoiceReview } from "./commands.ts"
+export interface ChoiceReview { readonly target: string; readonly contribution?: string; readonly selected?: string; readonly preview: string; readonly expiresAt: number; readonly sources: readonly { readonly plugin: string; readonly digest: string }[]; readonly choices: readonly ("use" | "restore")[] }
 import type { ApplicationCollection } from "../../actions/index.ts"
 import type { OperationStatus } from "./operation.ts"
 import type { RollbackData } from "./version-choice.ts"

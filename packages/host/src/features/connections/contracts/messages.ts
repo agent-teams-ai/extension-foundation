@@ -1,4 +1,4 @@
-import type { ChoiceReview } from "../../commands/contracts/commands.ts"
+import type { ChoiceReview } from "../../commands/contracts/host.ts"
 import type { DraftMatch, Json, ManifestSetting, Prepared } from "@extension-foundation/core"
 import type { ActivityPage, HistoryFilter, InstallPreview, RemovalPreview, RollbackData, RollbackPreview, OperationStatus, Allowed, Changed, ObjectId, Permissions, PluginView, Questionnaire, QuestionAnswer, Wider } from "../../commands/contracts/host.ts"
 import type { ItemDescription } from "../../commands/contracts/view-data.ts"

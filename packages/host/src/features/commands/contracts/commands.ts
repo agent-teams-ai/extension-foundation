@@ -8,7 +8,7 @@ import type { PackageRefused } from "../../packages/contracts/errors.ts"
 import type { CallFailed } from "../../plugin-instance/contracts/errors.ts"
 import type { HostError } from "./host-error.ts"
 import type {
-  ActivityPage, Allowed, CallOptions, Changed, CleanupReport, DiagnosticEntry, HistoryFilter, InstallPreview, ObjectId,
+  ActivityPage, Allowed, CallOptions, Changed, ChoiceReview, CleanupReport, DiagnosticEntry, HistoryFilter, InstallPreview, ObjectId,
   Permissions, PlacedItem, PluginView, Questionnaire, QuestionAnswer as Answer, Relations, RemovalPreview, RollbackData, RollbackPreview, Wider,
 } from "./host.ts"
 import type { ViewCommands, SettingsPart } from "./view.ts"
@@ -20,8 +20,6 @@ export type CommandFailure =
 
 type Outcome<A> = Effect.Effect<A, CommandFailure>
 
-
-export interface ChoiceReview { readonly target: string; readonly contribution?: string; readonly selected?: string; readonly preview: string; readonly expiresAt: number; readonly sources: readonly { readonly plugin: string; readonly digest: string }[]; readonly choices: readonly ("use" | "restore")[] }
 
 export interface AreaCommands {
   readonly inspectChoice: (target: string, contribution: string | undefined, by: Subject, access: ReviewAccess) => Outcome<ChoiceReview>
