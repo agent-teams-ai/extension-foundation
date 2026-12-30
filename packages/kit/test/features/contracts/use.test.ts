@@ -1,5 +1,4 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import { join } from "node:path"
@@ -7,7 +6,7 @@ import test, { after, before } from "node:test"
 import { checkPlugin, createPlugin, packPlugin } from "../../../src/features/authoring/index.ts"
 import { useContract } from "../../../src/features/contracts/index.ts"
 import { packArchive } from "../../../src/features/packing/index.ts"
-import { codes, fixtureManifest, packedCore, packedHost, plugin, temporary, writer } from "./support.ts"
+import { codes, execute, fixtureManifest, packedCore, packedHost, plugin, temporary, writer } from "./support.ts"
 
 const PACKAGE = "@acme/projects-contract"
 
@@ -129,9 +128,8 @@ test("a plugin extends the plugin of a local archive after npm install", async (
   assert.deepEqual((await useContract({ folder, target: packed.file })).replaced, undefined)
 
   const npmArgs = ["install", "--ignore-scripts", "--no-audit", "--no-fund"]
-  const npmOptions = { cwd: folder, timeout: 180_000, maxBuffer: 4 * 1024 * 1024 }
-  if (process.platform === "win32") execFileSync("cmd.exe", ["/d", "/s", "/c", "npm", ...npmArgs], npmOptions)
-  else execFileSync("npm", npmArgs, npmOptions)
+  if (process.platform === "win32") await execute("cmd.exe", ["/d", "/s", "/c", "npm", ...npmArgs], folder)
+  else await execute("npm", npmArgs, folder)
 
   const { write } = writer(folder)
   const source = await readFile(join(folder, "plugin.ts"), "utf8")

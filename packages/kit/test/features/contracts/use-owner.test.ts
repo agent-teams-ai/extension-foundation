@@ -1,5 +1,4 @@
 import assert from "node:assert/strict"
-import { createHash } from "node:crypto"
 import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import test from "node:test"
@@ -60,7 +59,8 @@ test("trusted managed use checks exact owner bytes and the selected descriptor b
   const closure = await packageClosure(owner, "@test/owner")
   const id = "app/core/right"
   const shape = { input: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, output: { type: "string" } }
-  const contract = `sha256:${createHash("sha256").update(canonicalJson(shape)).digest("hex")}`
+  const digestBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonicalJson(shape)))
+  const contract = `sha256:${Buffer.from(digestBytes).toString("hex")}`
   const archive = async (member: string): Promise<string> => {
     const ref = { id, kind: "operation" as const, package: "@test/owner", version: "1.0.0", entry: "@test/owner", path: [member], digest, closure }
     const manifest = { format: 1 as const, id: "alice/sample", version: "1.0.0", title: "Sample", builtWith: "0.2.0", contributes: [],

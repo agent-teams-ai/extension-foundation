@@ -4,8 +4,9 @@ import { mkdtemp, mkdir, realpath, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { execFileSync } from "node:child_process"
 import { canonicalJson, manifestText, readManifest, withoutTexts } from "@extension-foundation/core"
+import { createProcessExecutor } from "node-or-bun"
+import { createNodeProcessAdapter } from "node-or-bun/node"
 import test from "node:test"
 import type { Manifest } from "@extension-foundation/core"
 import { generateContract } from "../../../src/features/packing/index.ts"
@@ -167,9 +168,12 @@ test("local operation dependencies stay local and initialize before their consum
   await symlink(await realpath(fileURLToPath(new URL("../../../node_modules/typebox", import.meta.url))), join(root, "node_modules/typebox"), "dir")
   await writeFile(join(root, "package.json"), JSON.stringify({ type: "module" }))
   await writeFile(join(root, "index.js"), code)
-  const observed = execFileSync(process.execPath, ["--input-type=module", "-e",
-    'import * as sdk from "./index.js"; console.log(JSON.stringify({ uses: sdk.outer.uses, same: sdk.outer.of[0] === sdk.inner }))'], { cwd: root, encoding: "utf8" })
-  assert.deepEqual(JSON.parse(observed), { uses: [{ id: inner.id }], same: true })
+  const environment = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined))
+  const observed = await createProcessExecutor(createNodeProcessAdapter()).run({ command: process.execPath, cwd: root, environment,
+    args: ["--input-type=module", "-e", 'import * as sdk from "./index.js"; console.log(JSON.stringify({ uses: sdk.outer.uses, same: sdk.outer.of[0] === sdk.inner }))'],
+    timeoutMs: 180_000, strictUtf8: true, maxCaptureBytesTotal: 4 * 1024 * 1024 })
+  assert.equal(observed.exitCode, 0, observed.stderr)
+  assert.deepEqual(JSON.parse(observed.stdout), { uses: [{ id: inner.id }], same: true })
 })
 
 test("cycles in local operation references fail before generation", () => {

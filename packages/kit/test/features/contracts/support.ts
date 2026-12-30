@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process"
 import assert from "node:assert/strict"
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, unlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -16,16 +15,18 @@ import { generateContract, packageClosure, packageContent } from "../../../src/f
 const repository = new URL("../../../../../", import.meta.url)
 const executor = createProcessExecutor(createNodeProcessAdapter())
 
-export const run = async (args: readonly string[], cwd: string): Promise<string> => {
+export const execute = async (command: string, args: readonly string[], cwd: string): Promise<string> => {
   const environment = Object.fromEntries(
     Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined))
   const result = await executor.run({
-    command: process.execPath, args: [...args], cwd, environment,
+    command, args: [...args], cwd, environment,
     timeoutMs: 180_000, strictUtf8: true, maxCaptureBytesTotal: 4 * 1024 * 1024,
   })
   assert.equal(result.exitCode, 0, `${args.join(" ")}\n${result.stdout}\n${result.stderr}`)
   return result.stdout
 }
+
+export const run = (args: readonly string[], cwd: string): Promise<string> => execute(process.execPath, args, cwd)
 
 export const pnpm = async (args: readonly string[], cwd: string): Promise<void> => {
   const executable = process.env["npm_execpath"]
@@ -172,12 +173,11 @@ export async function projectsWithOwner(folder: string, manifest: Manifest): Pro
     dependencies: { "@extension-foundation/core": "0.2.0", typebox: "1.4.12" } }))
   const source = await readFile(fileURLToPath(new URL("../../../../core/test/features/contract/chain/app.ts", import.meta.url)), "utf8")
   await writeFile(join(owner, "index.ts"), source.replace("../../../../src/features/contract/index.ts", "@extension-foundation/core"))
-  execFileSync(process.execPath, [join(folder, "node_modules/typescript/bin/tsc"), "--ignoreConfig", "--module", "nodenext",
-    "--moduleResolution", "nodenext", "--target", "es2024", "--declaration", "--outDir", "dist", "index.ts"], { cwd: owner })
+  await run([join(folder, "node_modules/typescript/bin/tsc"), "--ignoreConfig", "--module", "nodenext",
+    "--moduleResolution", "nodenext", "--target", "es2024", "--declaration", "--outDir", "dist", "index.ts"], owner)
   await unlink(join(owner, "index.ts"))
-  const observed = execFileSync(process.execPath, ["--input-type=module", "-e",
-    'import {issues} from "@test/chain-owner"; console.log(JSON.stringify({id:issues.create.id,kind:issues.create.kind}))'],
-  { cwd: folder, encoding: "utf8" })
+  const observed = await run(["--input-type=module", "-e",
+    'import {issues} from "@test/chain-owner"; console.log(JSON.stringify({id:issues.create.id,kind:issues.create.kind}))'], folder)
   assert.deepEqual(JSON.parse(observed), { id: "acme/issues.create", kind: "capability" })
   const digest = await packageContent(owner)
   const closure = await packageClosure(owner, "@test/chain-owner")
