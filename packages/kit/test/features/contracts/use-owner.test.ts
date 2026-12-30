@@ -7,7 +7,7 @@ import { canonicalJson } from "@extension-foundation/core"
 import { useContract } from "../../../src/features/contracts/index.ts"
 import { packArchive, packageClosure, packageContent } from "../../../src/features/packing/index.ts"
 import { packedCore, pnpm, temporary } from "./support.ts"
-import { ownerInputs } from "../../../src/features/authoring/owner-inputs.ts"
+import { ownerInputs } from "../../../src/features/authoring/index.ts"
 
 test("trusted managed use checks exact owner bytes and the selected descriptor before writing", async () => {
   const root = await temporary()
