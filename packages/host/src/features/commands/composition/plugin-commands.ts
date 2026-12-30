@@ -1,3 +1,5 @@
+import { inspectChoice } from "../application/use-cases/inspect-choice.ts"
+import { chooseReviewed } from "../application/use-cases/reviewed-choice.ts"
 import { choose } from "../application/use-cases/choose.ts"
 import { reviewedInstall } from "./submit-reviewed.ts"
 import { reviewedVersion } from "./submit-version.ts"
@@ -18,7 +20,7 @@ import { captureReviewAccess } from "../application/records/review-access.ts"
 
 const admission = (access: ReviewAccess) => captureReviewAccess(access.connection, access.current)
 
-type PluginCommands = Pick<AreaCommands, "preview" | "install" | "update" | "previewRollback" | "rollback" | "previewRemoval" | "enable" | "disable" | "remove" | "choose" | "order">
+type PluginCommands = Pick<AreaCommands, "preview" | "install" | "update" | "previewRollback" | "rollback" | "previewRemoval" | "enable" | "disable" | "remove" | "choose" | "order" | "inspectChoice" | "chooseReviewed">
 
 /** The commands that install, switch and choose plugins. */
 export function pluginCommands(wired: Wired, state: AreaState, { gate, changing }: Turns, submissions: Submissions): PluginCommands {
@@ -35,6 +37,8 @@ export function pluginCommands(wired: Wired, state: AreaState, { gate, changing 
     disable: (plugin, revision, by) => changing(setEnabled(wired, state, { plugin, revision, enabled: false, by })),
     previewRemoval: (plugin, by, access) => reading(gate, reviewRemoval(wired, state, { plugin, by: { ...by }, access: admission(access) })),
     remove: (preview, by, choice, access) => reading(gate, removal({ preview, by: { ...by }, choice, access: admission(access) })),
+    inspectChoice: (target, contribution, by, access) => reading(gate, inspectChoice(wired, state, target, contribution, by, admission(access))),
+    chooseReviewed: (preview, choice, by, access) => changing(chooseReviewed(wired, state, preview, choice, by, admission(access))),
     choose: (target, contribution, by) => {
       const what = contribution === undefined ? "choose none" : `choose ${contribution}`
       return changing(choose(wired, state, { by, target, what, change: picking(target, contribution) }))

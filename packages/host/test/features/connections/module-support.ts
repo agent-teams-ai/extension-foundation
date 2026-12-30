@@ -27,7 +27,7 @@ export function neighbours() {
   )
   const area: AreaCommands & ViewCommands = {
     closeReviews: () => {}, operation: unexpected, preview: unexpected, previewRemoval: unexpected, previewRollback: unexpected, rollback: unexpected, install: unexpected, update: unexpected, enable: unexpected, disable: unexpected, remove: unexpected,
-    choose: unexpected, order: unexpected, items: () => [], call: unexpected, emit: unexpected, relations: unexpected,
+    inspectChoice: unexpected, chooseReviewed: unexpected, choose: unexpected, order: unexpected, items: () => [], call: unexpected, emit: unexpected, relations: unexpected,
     diagnostics: unexpected, answer: unexpected, allow: unexpected, revoke: unexpected, trust: unexpected,
     settings: unexpected, saveSettings: unexpected, history: unexpected, objectRemoved: unexpected, objectRenamed: unexpected,
     list: () => Effect.succeed([]),

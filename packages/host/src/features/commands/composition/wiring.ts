@@ -2,6 +2,7 @@ import { createVersionPreparation } from "./version-preparation.ts"
 import type { StateSets as CommandStateSets } from "../application/ports/updates.ts"
 import type { VersionChanges } from "../../version-changes/contracts/version-changes.ts"
 import type { NewerVersions } from "../../newer-versions/contracts/newer-versions.ts"
+import type { InstallationCustody } from "../../installations/contracts/custody.ts"
 import type { InstallationSession } from "../../installations/contracts/selection.ts"
 import type { PlaceChoices } from "../../place-choices/contracts/place-choices.ts"
 import { CallFailed } from "../../plugin-instance/contracts/errors.ts"
@@ -34,6 +35,7 @@ import { pluginPorts } from "./plugin-ports.ts"
 export interface Dependencies {
   readonly "version-changes": VersionChanges
   readonly "newer-versions": NewerVersions
+  readonly custody: InstallationCustody
   readonly session: InstallationSession
   readonly "place-choices": PlaceChoices
   readonly archive: Archive
@@ -84,6 +86,7 @@ export function wire(dependencies: Dependencies) {
   }
   const { "place-choices": choices, "version-changes": versionChanges, "newer-versions": newerVersions } = dependencies
   return {
+    custody: dependencies.custody,
     installations,
     operationExecution: running.switchStatus,
     choices,

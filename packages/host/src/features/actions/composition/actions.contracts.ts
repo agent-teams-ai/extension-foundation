@@ -19,7 +19,7 @@ export { HistoryContract } from "../../history/composition/history.contracts.ts"
 export { PluginStorageContract } from "../../installations/composition/installations.contracts.ts"
 export { RunningContract } from "../../running/composition/running.contracts.ts"
 
-export const ActionsContract = defineContract<Actions>()({ id: "extension-foundation/host/actions", revision: 7 })
+export const ActionsContract = defineContract<Actions>()({ id: "extension-foundation/host/actions", revision: 8 })
 
 /** The events of the application, given to the module as its input. */
 export type ApplicationEvents = readonly { readonly id: string; readonly data: JsonSchema }[]

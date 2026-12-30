@@ -63,6 +63,8 @@ export function answerPage(context: PageContext, request: Ask): Effect.Effect<Js
     case "history": return plain(area.history(request.args.filter, request.args.limit, by))
     case "enable": return plain(area.enable(request.args.plugin, request.args.revision, by))
     case "disable": return plain(area.disable(request.args.plugin, request.args.revision, by))
+    case "inspectChoice": return plain(area.inspectChoice(request.args.target, request.args.contribution, by, context.reviewAccess))
+    case "chooseReviewed": return plain(area.chooseReviewed(request.args.preview, request.args.choice, by, context.reviewAccess))
     case "choose": return plain(area.choose(request.args.target, request.args.contribution, by))
     case "order": return plain(area.order(request.args.target, request.args.contributions, by))
     case "answer": return plain(area.answer(request.args.question, request.args.answer, by, request.args.wider))

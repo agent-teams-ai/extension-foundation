@@ -35,7 +35,7 @@ export function fixture() {
     status: live<"open">("open"), plugins: live([]),
     questions: { read: () => undefined, watch: () => () => {} }, commands: live([]),
     permissions: unused, settings: unused, place,
-    do: { preview: unused, install: unused, update: unused, previewRollback: unused, rollback: unused, previewRemoval: unused, remove: unused, operation: unused, history: unused, enable: unused, disable: unused, choose: unused, order: unused, answer: unused, allow: unused,
+    do: { preview: unused, install: unused, update: unused, previewRollback: unused, rollback: unused, previewRemoval: unused, remove: unused, operation: unused, history: unused, enable: unused, disable: unused, inspectChoice: unused, chooseReviewed: unused, choose: unused, order: unused, answer: unused, allow: unused,
       revoke: unused, trust: unused, saveSettings: unused, callFrom: unused, runPrepared: unused, arrange: unused },
     run: unused, runPrepared: unused, setOpen: () => {},
     viewFile: () => Promise.reject(new CallError("unavailable", "never")),

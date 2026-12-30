@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { planActions } from "../../../src/features/actions/domain/participants.ts"
+import { planActions, replacementEligible } from "../../../src/features/actions/domain/participants.ts"
 import type { ApplicationCollection } from "../../../src/features/actions/index.ts"
 import { contribution, manifest, operation } from "./manifests.ts"
 
@@ -44,4 +44,20 @@ test("a persisted add cannot reuse the built-in identity in a place", () => {
   assert.equal(plan.places.has("test/elsewhere/tabs"), false)
   assert.ok(plan.conflicts.some((entry) => entry.contributions.includes(builtIn.id)))
   assert.equal(plan.operations.get(id)?.application, point)
+})
+
+
+test("replacement eligibility uses the same filtered persisted entries as the published plan", () => {
+  const target = "acme/owner/operation"
+  const owner = manifest("acme/owner", { operations: [operation(target, { allow: ["replace"] })] })
+  const collision = manifest("test/document", { contributes: [contribution(builtIn.id, "replace", target)] })
+  const good = manifest("test/valid", { contributes: [contribution("test/valid/replace", "replace", target)] })
+  const plugins = [owner, collision, good]
+  assert.equal(replacementEligible(plugins, target, builtIn.id, [point]), false)
+  assert.equal(replacementEligible(plugins, target, "test/valid/replace", [point]), true)
+  const plan = planActions(plugins, { picked: { [target]: "test/valid/replace" }, order: {} }, [point])
+  assert.equal(plan.operations.get(target)?.replacement?.id, "test/valid/replace")
+  const blockedTarget = manifest("test/document", { contributes: [contribution(builtIn.id, "add", "test/elsewhere/tabs")] })
+  const orphan = manifest("test/valid", { contributes: [contribution("test/valid/replace", "replace", builtIn.id)] })
+  assert.equal(replacementEligible([blockedTarget, orphan], builtIn.id, "test/valid/replace", [point]), false)
 })

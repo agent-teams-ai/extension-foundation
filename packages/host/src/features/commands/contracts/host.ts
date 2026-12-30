@@ -1,3 +1,4 @@
+import type { ChoiceReview } from "./commands.ts"
 import type { ApplicationCollection } from "../../actions/index.ts"
 import type { OperationStatus } from "./operation.ts"
 import type { RollbackData } from "./version-choice.ts"
@@ -107,6 +108,8 @@ export interface Area<Display extends ConnectionDisplayPolicy = ConnectionDispla
   readonly disable: (plugin: string, revision: number, by: Subject) => Promise<Changed>
   readonly previewRemoval: (plugin: string, by: Subject) => Promise<RemovalPreview>
   readonly remove: (preview: string, by: Subject, choice?: "keep" | "delete") => Promise<OperationStatus>
+  readonly inspectChoice: (target: string, contribution: string | undefined, by: Subject) => Promise<ChoiceReview>
+  readonly chooseReviewed: (preview: string, choice: "use" | "restore", by: Subject) => Promise<Changed>
   readonly choose: (target: string, contribution: string | undefined, by: Subject) => Promise<Changed>
   readonly order: (target: string, contributions: readonly string[], by: Subject) => Promise<Changed>
   readonly list: () => Promise<readonly PluginView[]>

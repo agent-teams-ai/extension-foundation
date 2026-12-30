@@ -19,6 +19,7 @@ export interface CapturedOperation {
   readonly release: Effect.Effect<void>
 }
 export interface Actions {
+  readonly replacementEligible: (area: string, active: readonly ActivePlugin[], target: string, contribution: string) => boolean
   /** Prepare a bounded pre-capture wait for the current plan, without acquiring call authority. */
   readonly prepareWait: (request: AccessRequest) => { readonly current: () => boolean; readonly wait: Effect.Effect<boolean> } | undefined
   /** Capture the exact plan and physical participants before asynchronous authorization. */
