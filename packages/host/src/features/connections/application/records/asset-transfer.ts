@@ -110,4 +110,3 @@ export async function transferAsset(transfer: Transfer, options: { readonly expe
     if (transfer.cleanupFailed) throw new Error("asset-cleanup-failed")
   }
 }
-
