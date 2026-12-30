@@ -31,6 +31,9 @@ const prepare = (activity: Activity, operation: ReadyOperation, input: Json) =>
     return { answerers, checks: allowedChecks, wraps: allowedWraps }
   })
 
+/** Preserve the Json element type after the runtime array check. */
+const isJsonArray = (value: Json): value is readonly Json[] => Array.isArray(value)
+
 interface Run {
   readonly operation: ReadyOperation
   readonly request: AccessRequest
@@ -109,7 +112,7 @@ export function captureOperation(operations: Operations, request: AccessRequest,
   return {
     shape: { input: canonicalJson(withoutTexts(operation.declared.input)), output: canonicalJson(withoutTexts(operation.declared.allow.includes("collect") ? collectionOutput(operation.declared.output) : operation.declared.output)) },
     current,
-    ...(operation.collectOwner === undefined ? {} : { finalize: (value: Json): Json => !Array.isArray(value) ? value : value.filter((row) => {
+    ...(operation.collectOwner === undefined ? {} : { finalize: (value: Json): Json => !isJsonArray(value) ? value : value.filter((row) => {
       if (typeof row !== "object" || row === null || Array.isArray(row) || !("source" in row) || typeof row.source !== "string") {return false}
       if (row.source === operation.application?.builtIn.id) {return current()}
       return operation.collectAdmissions?.get(row.source)?.current === true && sourceCurrent(row.source) && (authorities.get(row.source)?.() ?? true)

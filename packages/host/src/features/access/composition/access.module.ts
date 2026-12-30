@@ -4,9 +4,13 @@ import { sha256 } from "../adapters/sha256.ts"
 import { decide } from "../application/use-cases/decide.ts"
 import type { Env } from "../application/decision/run.ts"
 import { visible } from "../application/use-cases/visible.ts"
-import type { Access } from "../contracts/access.ts"
+import type { Access, AccessRequest } from "../contracts/access.ts"
 import type { AccessDecisionPorts } from "./access.contracts.ts"
 import { accessDeclaration } from "./access.declaration.ts"
+
+/** Check the participant again at the point where its proof is used. */
+const matchesContribution = (request: AccessRequest, contribution: string): boolean =>
+  request.caller?.contribution === contribution
 
 export const accessModule = implement<AccessDecisionPorts>()(accessDeclaration, (dependencies) =>
   Effect.sync(() => {
@@ -31,9 +35,11 @@ export const accessModule = implement<AccessDecisionPorts>()(accessDeclaration, 
       decide: (request, authority) => {
         if (authority === undefined) {return decide(env, request)}
         const proof = proofs.get(authority)
+        const denied = { allowed: false, retry: "never", reason: "authority" } as const
         if (proof === undefined || proof.area !== request.area || proof.plugin !== request.caller?.plugin ||
-            proof.root !== request.cause.root || proof.contribution !== request.caller?.contribution || proof.installationId !== request.installationId ||
-            proof.subject !== JSON.stringify([request.cause.subject.kind, request.cause.subject.id, request.cause.subject.for ?? null]) || !authority()) {return Effect.succeed({ allowed: false, retry: "never", reason: "authority" } as const)}
+            proof.root !== request.cause.root) {return Effect.succeed(denied)}
+        if (!matchesContribution(request, proof.contribution) || proof.installationId !== request.installationId ||
+            proof.subject !== JSON.stringify([request.cause.subject.kind, request.cause.subject.id, request.cause.subject.for ?? null]) || !authority()) {return Effect.succeed(denied)}
         return decide(env, request, proof)
       },
       visible: (request, rows) => visible(env, request, rows),

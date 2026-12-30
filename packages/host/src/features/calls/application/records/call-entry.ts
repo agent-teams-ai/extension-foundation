@@ -183,6 +183,29 @@ function runAdmitted<Failure extends CallFailureShape>(
   })
 }
 
+/** The captured operation and the current declaration must both match a typed caller's schema. */
+function matchesExpected(target: Target, operation: { readonly shape: { readonly input: string; readonly output: string } } | undefined,
+  expected: { readonly input: string; readonly output: string } | undefined): boolean {
+  return expected === undefined || (target.kind === "operation" && operation !== undefined &&
+    operation.shape.input === expected.input && operation.shape.output === expected.output &&
+    canonicalJson(withoutTexts(target.input)) === expected.input && canonicalJson(withoutTexts(target.output)) === expected.output)
+}
+
+/** Refuse missing captures, incompatible schemas and unsupported collection routes in that order. */
+function captureRefusal(target: Target, operation: { readonly shape: { readonly input: string; readonly output: string }; readonly finalize?: (value: Json) => Json } | undefined,
+  binding: { readonly expected?: { readonly input: string; readonly output: string }; readonly allowCollect?: true }): Refusal | undefined {
+  if (target.kind === "operation" && operation === undefined) {return refusals.unavailable}
+  if (!matchesExpected(target, operation, binding.expected)) {return { ...refusals.failed, detail: { reason: "operation-shape-mismatch" } }}
+  if (operation?.finalize !== undefined && binding.allowCollect !== true) {return { code: "unsupported", retry: "never", detail: { reason: "collect-route" } }}
+  return
+}
+
+/** Read the revocation and captured operation only after the source remains current. */
+function stillCurrent(binding: { readonly authority?: () => boolean }, target: Target,
+  operation: { readonly current: () => boolean } | undefined): boolean {
+  return (binding.authority?.() ?? true) && (target.kind === "capability" || operation?.current() === true)
+}
+
 /** A view must retain this exact source and operation through every await. */
 export function captureCall<Failure extends CallFailureShape>(dependencies: CallDependencies<Failure>, binding: {
   readonly request: Request; readonly source: { readonly current: () => boolean }; readonly lifetime?: RootLease; readonly expected?: { readonly input: string; readonly output: string }; readonly allowCollect?: true; readonly authority?: () => boolean
@@ -206,16 +229,10 @@ export function captureCall<Failure extends CallFailureShape>(dependencies: Call
     const operation = yield* Effect.acquireRelease(Effect.sync(() => target.kind === "operation"
       ? dependencies.actions.capture(physical, nested === undefined ? {} : { lifetime: nested }) : undefined),
       (captured) => Effect.suspend(() => detached ? Effect.void : captured?.release ?? Effect.void))
-    if (target.kind === "operation" && operation === undefined) {return yield* Effect.fail(dependencies.refused(refusals.unavailable))}
-    const expected = binding.expected
-    if (expected !== undefined && (target.kind !== "operation" || operation === undefined ||
-      operation.shape.input !== expected.input || operation.shape.output !== expected.output ||
-      canonicalJson(withoutTexts(target.input)) !== expected.input || canonicalJson(withoutTexts(target.output)) !== expected.output)) {
-      return yield* Effect.fail(dependencies.refused({ ...refusals.failed, detail: { reason: "operation-shape-mismatch" } }))
-    }
     // Collection needs a post-scope publication sweep. View and nested routes
     // remain closed until their own response boundary can perform it.
-    if (operation?.finalize !== undefined && binding.allowCollect !== true) {return yield* Effect.fail(dependencies.refused({ code: "unsupported", retry: "never", detail: { reason: "collect-route" } }))}
+    const refusal = captureRefusal(target, operation, binding)
+    if (refusal !== undefined) {return yield* Effect.fail(dependencies.refused(refusal))}
     if (yield* dependencies.deadline.passed(request.cause.deadline)) {return yield* Effect.fail(dependencies.refused(refusals.timeout))}
     // A late acquired lease remains owned; the deadline fences dispatch, not restoration observation.
     const lifetime = nested ?? (yield* Effect.acquireRelease(
@@ -226,8 +243,7 @@ export function captureCall<Failure extends CallFailureShape>(dependencies: Call
     ))
     if (yield* dependencies.deadline.passed(request.cause.deadline)) {return yield* Effect.fail(dependencies.refused(refusals.timeout))}
     if (!source.current()) {return yield* Effect.fail(dependencies.refused(refusals.unavailable))}
-    const current = () => source.current() && (binding.authority?.() ?? true) &&
-      (target.kind === "capability" || operation?.current() === true)
+    const current = () => source.current() && stillCurrent(binding, target, operation)
     const entry = { target, current, ...(operation?.finalize === undefined ? {} : { finalize: operation.finalize }), detach: () => { detached = true }, release: operation?.release ?? Effect.void,
       run: (executing: Request, actual: RootLease) => operation?.run(executing, actual) ?? Effect.fail(dependencies.refused(refusals.unavailable)) }
     return { call: runAdmitted({ ...dependencies, entry, lifetime, executionDeadline, ...(binding.authority === undefined ? {} : { authority: binding.authority }) }, accepted), current,

@@ -16,6 +16,10 @@ export interface CollectionInput {
 }
 interface Work extends CollectionInput { readonly activity: Activity; readonly perRecipient: number }
 
+/** Check the same captured participant after every asynchronous admission or invocation. */
+const participantCurrent = (activity: Activity, participant: Participant, authority: () => boolean): boolean =>
+  activity.current(participant) && authority() && activity.captured.get(participant.plugin)?.current() === true
+
 const runParticipant = (work: Work, participant: Participant) => Effect.gen(function* () {
   const { activity, input, matches, effects, authorities, perRecipient } = work
   const result = (status: Exclude<Outcome["status"], "finding">): Outcome => ({ source: participant.id, status })
@@ -39,10 +43,10 @@ const runParticipant = (work: Work, participant: Participant) => Effect.gen(func
     if (!decision.allowed || !authority()) {return result(activity.current(participant) ? "denied" : "unavailable")}
     const response = yield* Effect.exit(invoke(activity, participant, { input: structuredClone(input), readOnly: true, authority }))
     if (Exit.hasInterrupts(response)) {return yield* Effect.interrupt}
-    if (!activity.current(participant) || !authority() || activity.captured.get(participant.plugin)?.current() !== true) {return result("unavailable")}
+    if (!participantCurrent(activity, participant, authority)) {return result("unavailable")}
     const stillAllowed = yield* permitted(activity, participant, input, authority)
     if (!stillAllowed.allowed) {return result(activity.current(participant) ? "denied" : "unavailable")}
-    if (!activity.current(participant) || !authority() || activity.captured.get(participant.plugin)?.current() !== true) {return result("unavailable")}
+    if (!participantCurrent(activity, participant, authority)) {return result("unavailable")}
     if (Exit.isFailure(response)) {return result("failed")}
     if (response.value === null) {return result("empty")}
     if (!matches(response.value)) {return result("invalid")}
@@ -98,7 +102,7 @@ const builtIn = (work: Work) => Effect.gen(function* () {
       return Promise.resolve().then(() => {
         if (signal.aborted || !current()) {throw new Error("application-review-unavailable")}
         return application.builtIn.run(structuredClone(input), signal)
-      }).finally(() => lease.release())
+      }).finally(() => { lease.release() })
     },
     catch: () => new Error("application-review-failed"),
   })
