@@ -16,7 +16,7 @@ export function sourceReferences() {
     const prior = bindings.get(reference)
     if (prior !== undefined) {sourceKeys.delete(keyOf(prior.item.source))}
     bindings.delete(reference)
-    if (prior !== undefined) {for (const listener of revoked) listener(reference)}
+    if (prior !== undefined) {for (const listener of revoked) { listener(reference) }}
   }
   const project = (place: string, items: readonly AuthorizedItem[]) => {
     if (!observed.has(place) && observed.size >= 1000) {throw new HostError("limited", undefined, "limited", "later")}

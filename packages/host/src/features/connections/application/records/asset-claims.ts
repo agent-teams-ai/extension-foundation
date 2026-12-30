@@ -88,8 +88,8 @@ export function assetClaims(session: Session) {
     if (flight !== undefined) { flight.entry.live = false; flight.transfer.abort.abort() }
   }
   const revoke = (reference: string): void => {
-    for (const [token, claim] of claims) {if (claim.request.from.reference === reference) claims.delete(token)}
-    for (const [token, flight] of active) {if (flight.transfer.request.from.reference === reference) stop(token)}
+    for (const [token, claim] of claims) {if (claim.request.from.reference === reference) { claims.delete(token) }}
+    for (const [token, flight] of active) {if (flight.transfer.request.from.reference === reference) { stop(token) }}
   }
   const detach = session.page.onSourceRevoked(revoke)
   const close = async (): Promise<void> => {

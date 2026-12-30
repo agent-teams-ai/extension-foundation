@@ -1,4 +1,4 @@
-import { Cause, Effect, Scope } from "effect"
+import { Cause, Effect, Exit, Scope } from "effect"
 import type { AssetRequest } from "../../domain/messages.ts"
 import type { Active, Session } from "../records/connection.ts"
 import { transferAsset, type Transfer } from "../records/asset-transfer.ts"
@@ -16,7 +16,7 @@ export function serveAsset(session: Session, entry: Active, request: AssetReques
     flight = transferAsset(transfer)
     const exit = yield* Effect.exit(Effect.tryPromise({ try: () => flight, catch: (error) => error }))
     if (!entry.live || session.closed) {return}
-    if (exit._tag === "Success") { entry.terminal = true; session.finish(entry) }
+    if (Exit.isSuccess(exit)) { entry.terminal = true; session.finish(entry) }
     else {session.refuse(entry, session.execution.refusal(Cause.squash(exit.cause)))}
   }).pipe(Effect.provideService(Scope.Scope, entry.scope))
 }
