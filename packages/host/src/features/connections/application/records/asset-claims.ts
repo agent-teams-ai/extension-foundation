@@ -9,6 +9,17 @@ type ClaimWriter = Pick<AssetDelivery, "sendFrame" | "onRetired">
 interface Claim { readonly request: AssetRequest; readonly file: PluginFile }
 interface Flight { readonly entry: { live: boolean }; readonly transfer: Transfer; readonly done: Promise<void>; readonly session: Session }
 
+function isRequested(value: unknown): value is Requested {
+  if (typeof value !== "object" || value === null) { return false }
+  const candidate = value as Record<string, unknown>
+  const from = candidate.from
+  if (typeof from !== "object" || from === null) { return false }
+  const reference = (from as Record<string, unknown>).reference
+  return typeof reference === "string" && reference.length > 0 && reference.length <= 200 &&
+    typeof candidate.view === "number" && Number.isSafeInteger(candidate.view) && candidate.view >= 0 &&
+    (candidate.part === "web" || candidate.part === "style")
+}
+
 /** Translate owner failures at the connection boundary without exposing source details. */
 function claimDelivery(owner: AssetDelivery, writer: ClaimWriter, session: Session): AssetDelivery {
   return { acquire: (size, maxFrame) => {
@@ -39,9 +50,7 @@ function claimIssuer(input: {
   return (requestInput: Requested): Promise<{ readonly claim: string; readonly size: number; readonly fileDigest: string }> => {
     if (isClosed() || session.closed || session.assets === undefined) {return Promise.reject(fail())}
     if (claims.size + active.size + pending.size >= 32) {return Promise.reject(session.execution.failure("limited", "later"))}
-    if (typeof requestInput !== "object" || requestInput === null || typeof requestInput.from !== "object" || requestInput.from === null ||
-        typeof requestInput.from.reference !== "string" || requestInput.from.reference.length === 0 || requestInput.from.reference.length > 200 ||
-        !Number.isSafeInteger(requestInput.view) || requestInput.view < 0 || (requestInput.part !== "web" && requestInput.part !== "style")) {return Promise.reject(fail())}
+    if (!isRequested(requestInput)) {return Promise.reject(fail())}
     const request: AssetRequest = { kind: "asset", id: 1, from: { reference: requestInput.from.reference }, view: requestInput.view, part: requestInput.part }
     const work = (async () => {
       const file = await checkedAssetFile(scoped, request)
@@ -86,11 +95,12 @@ export function assetClaims(session: Session) {
     try { delivery = claimDelivery(owner, writer, session) }
     catch { return Promise.reject(fail()) }
     const entry = { id: 1, live: true }
+    const claimCurrent = () => !closed && !session.closed && entry.live
     const child: Session = { ...scoped, assets: delivery, active: new Map(), assetAcks: new Map() }
     const transfer: Transfer = { session: child, entry, request: claim.request, abort: new AbortController(), cleanupFailed: false }
     const done = (async () => {
       const file = await checkedAssetFile(scoped, claim.request)
-      if (closed || session.closed || !entry.live || !sameAssetFile(file, claim.file)) {throw fail()}
+      if (!claimCurrent() || !sameAssetFile(file, claim.file)) {throw fail()}
       try { await transferAsset(transfer, { expected: claim.file, normalizeSource: true }) }
       catch (error) {
         if (transfer.cleanupFailed) {

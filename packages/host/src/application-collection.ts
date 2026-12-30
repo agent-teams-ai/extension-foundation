@@ -13,7 +13,7 @@ const freezeTree = (value: unknown): void => {
   Object.freeze(value)
 }
 
-export const isApplicationCollection = (value: ApplicationCollection): boolean =>
+export const isApplicationCollection = (value: unknown): boolean =>
   typeof value === "object" && value !== null && declaration in value
 
 /** One application-owned reviewer and its immutable collection declaration. */

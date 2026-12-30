@@ -24,7 +24,7 @@ function acknowledge(session: Session, id: number, offset: number, abort: AbortC
   return new Promise((resolve) => {
     const done = (): void => { session.assetAcks.delete(id); resolve() }
     // An invalid acknowledgement cancels delivery but cannot discharge custody.
-    session.assetAcks.set(id, { offset, armed: false, accept: done, reject: () => abort.abort() })
+    session.assetAcks.set(id, { offset, armed: false, accept: done, reject: () => { abort.abort() } })
   })
 }
 
@@ -33,6 +33,9 @@ export interface Transfer {
   cleanupFailed: boolean
 }
 interface FrameState { retired: boolean; wake?: () => void; pending?: Promise<void> }
+const retired = (state: FrameState): boolean => state.retired
+const unavailableNow = ({ session, entry, request, abort }: Transfer): boolean =>
+  abort.signal.aborted || !entry.live || session.closed || !session.page.sourceCurrent(request.from.reference)
 
 async function sendFrames(input: {
   readonly transfer: Transfer; readonly delivery: AssetDelivery; readonly state: FrameState
@@ -46,9 +49,10 @@ async function sendFrames(input: {
     const text = JSON.stringify({ kind: "asset-frame", id: entry.id, offset, total: bytes.length, digest: file.fileDigest, data })
     if (encodedSize(text) > FRAME_LIMIT) {throw session.execution.failure("too-large", "never")}
     const ack = acknowledge(session, entry.id, offset, abort).then(() => "ack" as const)
-    const retired = new Promise<"retired">((resolve) => { state.wake = () => resolve("retired"); if (state.retired) {state.wake()} })
-    const disposition = Promise.race([ack, retired])
+    const retirement = new Promise<"retired">((resolve) => { state.wake = () => { resolve("retired") }; if (state.retired) {state.wake()} })
+    const disposition = Promise.race([ack, retirement])
     let dispatched = false
+    const wasDispatched = () => dispatched
     state.pending = Promise.resolve().then(() => {
       if (abort.signal.aborted || state.retired || !session.page.sourceCurrent(request.from.reference)) {throw unavailable(session)}
       const waiting = session.assetAcks.get(entry.id)
@@ -58,7 +62,7 @@ async function sendFrames(input: {
       return delivery.sendFrame(text)
     })
     try { await state.pending } catch (error) {
-      if (dispatched) {await disposition}
+      if (wasDispatched()) {await disposition}
       else {session.assetAcks.delete(entry.id)}
       throw error
     }
@@ -75,9 +79,9 @@ export async function transferAsset(transfer: Transfer, options: { readonly expe
   const delivery = session.assets
   if (delivery === undefined) {throw unavailable(session)}
   const current = async (): Promise<PluginFile> => {
-    if (abort.signal.aborted || !entry.live || session.closed || !session.page.sourceCurrent(request.from.reference)) {throw unavailable(session)}
+    if (unavailableNow(transfer)) {throw unavailable(session)}
     const file = options.normalizeSource === true ? await checkedAssetFile(session, request) : await session.execution.run(session.page.assetFile(request))
-    if (abort.signal.aborted || !entry.live || session.closed || !session.page.sourceCurrent(request.from.reference)) {throw unavailable(session)}
+    if (unavailableNow(transfer)) {throw unavailable(session)}
     return file
   }
   const file = await current()
@@ -105,7 +109,7 @@ export async function transferAsset(transfer: Transfer, options: { readonly expe
     bytes = await lease.read(file, abort.signal)
     if (bytes.length !== file.size || !sameAssetFile(file, await current())) {throw unavailable(session)}
     await sendFrames({ transfer, delivery, state, file, bytes, current })
-    if (!sameAssetFile(file, await current()) || state.retired || !session.page.sourceCurrent(request.from.reference)) {throw unavailable(session)}
+    if (!sameAssetFile(file, await current()) || retired(state) || !session.page.sourceCurrent(request.from.reference)) {throw unavailable(session)}
     state.pending = delivery.sendFrame(JSON.stringify({ kind: "asset-complete", id: entry.id }))
     await state.pending
     delete state.pending
