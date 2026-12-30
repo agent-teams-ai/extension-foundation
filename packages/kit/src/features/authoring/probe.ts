@@ -24,7 +24,7 @@ export type Probed =
 
 export interface ProbeInput extends Pick<DescribeInput, "plugin" | "definitions" | "identity" | "installed"> {
   readonly marker: string
-  readonly owners?: readonly (OwnerInput & { readonly exports: Readonly<Record<string, unknown>> })[]
+  readonly owners?: readonly (Omit<OwnerInput, "runtime"> & { readonly exports: Readonly<Record<string, unknown>> })[]
 }
 
 type Loader = () => Promise<unknown>
@@ -72,7 +72,7 @@ const logicPath = (source: Source): string =>
 const viewPath = (source: Source): string | undefined =>
   source.kind === "step" ? undefined : `views/${source.contribution}.${source.view?.index ?? 1}.web.js`
 
-type OwnerExport = OwnerInput & { readonly exports: Readonly<Record<string, unknown>> }
+type OwnerExport = Omit<OwnerInput, "runtime"> & { readonly exports: Readonly<Record<string, unknown>> }
 
 /** Only inspect data properties of exports from imports already present in the source graph. */
 const publicPaths = (owner: OwnerExport): readonly { readonly value: unknown; readonly path: readonly string[] }[] => {

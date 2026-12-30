@@ -3,7 +3,8 @@ import { dirname, isAbsolute, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import { installedPackage, packageClosure, packageContent } from "../packing/index.ts"
 import type { ManifestContractDependency } from "@extension-foundation/core"
-import { inspectOwnerRuntime } from "./owner-runtime-graph.ts"
+import { ownerRuntimeGraph } from "./owner-runtime-graph.ts"
+import type { Metafile } from "esbuild"
 import { inspectOwnerTypes, verifyOwnerTypeEdges } from "./owner-type-graph.ts"
 import { typescriptVersion } from "./typecheck.ts"
 
@@ -31,12 +32,12 @@ const inside = (folder: string, file: string): boolean => {
 }
 
 /** Inspect static graph before trusted describe; callers must re-identify it after describe. */
-export async function inspectOwnerGraph(folder: string, ownerFolder: string, name: string, entry: string): Promise<readonly ManifestContractDependency[]> {
+export async function inspectOwnerGraph(folder: string, ownerFolder: string, name: string, entry: string): Promise<{ readonly closure: readonly ManifestContractDependency[]; readonly runtime: Metafile["inputs"] }> {
   const initial = await packageContent(ownerFolder)
   const closure = await packageClosure(ownerFolder, name)
   const roots = await rootsOf(ownerFolder, closure)
-  const runtime = await inspectOwnerRuntime(folder, entry)
-  for (const file of runtime) {
+  const runtime = await ownerRuntimeGraph(folder, entry)
+  for (const file of Object.keys(runtime)) {
     const actual = await realpath(isAbsolute(file) ? file : `${folder}/${file}`)
     if (!roots.some((root) => inside(root, actual))) throw new Error(`runtime file outside admitted owners: ${file}`)
   }
@@ -56,5 +57,5 @@ export async function inspectOwnerGraph(folder: string, ownerFolder: string, nam
   if (initial !== await packageContent(ownerFolder) || JSON.stringify(closure) !== JSON.stringify(await packageClosure(ownerFolder, name))) {
     throw new Error(`owner graph changed while reading ${entry}`)
   }
-  return closure
+  return { closure, runtime }
 }

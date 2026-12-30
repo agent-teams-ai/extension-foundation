@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, extname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { build } from "esbuild"
-import type { BuildOptions, Plugin as BuildPlugin } from "esbuild"
+import type { BuildOptions, Metafile, Plugin as BuildPlugin } from "esbuild"
 import { isBadPackagePath, isPluginId, isSegment } from "@extension-foundation/core"
 import type { Problem } from "@extension-foundation/core"
 import { problem } from "./answer.ts"
@@ -14,6 +14,7 @@ import type { ProjectExecution } from "./execution.ts"
 import { isProbed, isStepReport, matchesProject, readReport, stepPath } from "./reports.ts"
 import type { ExpectedStep, ProbeResult } from "./reports.ts"
 import { runNode } from "./process.ts"
+import { matchesOwnerRuntime } from "./owner-runtime-graph.ts"
 import type { NodeRun } from "./process.ts"
 import type { Probed, StepFinding, StepsOfState } from "./probe.ts"
 
@@ -56,21 +57,22 @@ const entryOf = async ({ folder, project }: Sandbox, marker: string): Promise<st
     `import plugin from "./plugin.ts"`,
     `await report({`,
     `  plugin, definitions: [${modules.map((name) => `...Object.entries(${name})`).join(", ")}],`,
-    `  owners: [${owners.map((owner, index) => `({ ...${JSON.stringify(owner)}, exports: $owner${index} })`).join(", ")}],`,
+    `  owners: [${owners.map(({ runtime: _runtime, ...owner }, index) => `({ ...${JSON.stringify(owner)}, exports: $owner${index} })`).join(", ")}],`,
     `  ...${JSON.stringify({ identity, installed, marker })},`,
     `})`,
   ].join("\n")
 }
 
 /** One script that runs without `node_modules` and records what it is not allowed to do. */
-const bundle = async (folder: string, contents: string, out: string, options: BuildOptions = {}): Promise<void> => {
-  await build({
+const bundle = async (folder: string, contents: string, out: string, options: BuildOptions = {}): Promise<Metafile["inputs"]> => {
+  const result = await build({
     ...options,
     stdin: { contents, resolveDir: folder, loader: "ts", sourcefile: "kit-probe.ts" },
     bundle: true, preserveSymlinks: true, format: "esm", platform: "node", outfile: out, absWorkingDir: folder, logLevel: "silent",
     banner: { js: "import { createRequire } from \"node:module\"; const require = createRequire(import.meta.url);" },
-    inject: [sibling("guard")],
+    inject: [sibling("guard")], metafile: true,
   })
+  return result.metafile.inputs
 }
 
 /** Defense in depth for cooperating projects. Node permissions do not contain untrusted code. */
@@ -111,13 +113,17 @@ export interface ProbeRun extends Imported, ProjectExecution {
   readonly limitMs: number
   /** `effects` is the module whose `effects` lists what the imported code tried to do. */
   readonly entry: (marker: string, effects: string) => string | Promise<string>
+  readonly checkGraph?: (inputs: Metafile["inputs"]) => boolean
 }
 
 const run = async (probe: ProbeRun, directory: string, imports: Set<string>): Promise<ProbeResult> => {
   const marker = `kit-${randomUUID()}:`
   const script = join(directory, "probe.mjs")
   const contents = await probe.entry(marker, sibling("guard"))
-  await bundle(probe.folder, contents, script, { plugins: [loaders(probe.folder, imports)] })
+  const inputs = await bundle(probe.folder, contents, script, { plugins: [loaders(probe.folder, imports)] })
+  if (probe.checkGraph !== undefined && !probe.checkGraph(inputs)) {
+    return { problems: [problem("owner-graph-mismatch", probe.at, "the sandbox resolved a different owner graph", "pin the same owner dependencies and retry")] }
+  }
   const result = await execute(directory, script, { limitMs: probe.limitMs, readable: [probe.folder], signal: probe.signal })
   if (result === undefined) {
     return { problems: [loadFailed(`importing ${probe.subject} did not end within ${probe.limitMs / 1000} seconds`, probe)] }
@@ -145,7 +151,10 @@ export async function runProbe(probe: ProbeRun, imports = new Set<string>()): Pr
 export async function describeInSandbox(sandbox: Sandbox): Promise<SandboxResult> {
   const { folder, limitMs, trustProject, signal } = sandbox
   const imports = new Set<string>()
-  const result = await runProbe({ ...plugin, folder, limitMs, trustProject, signal, entry: (marker) => entryOf(sandbox, marker) }, imports)
+  const guard = sibling("guard")
+  const checkGraph = (inputs: Metafile["inputs"]): boolean => (sandbox.project.owners ?? []).every((owner) =>
+    matchesOwnerRuntime(owner.runtime, inputs, guard))
+  const result = await runProbe({ ...plugin, folder, limitMs, trustProject, signal, checkGraph, entry: (marker) => entryOf(sandbox, marker) }, imports)
   if ("problems" in result) return result
   const probed = result.reported
   if (!isProbed(probed)) return { problems: [badReport(plugin.at)] }

@@ -2,6 +2,7 @@ import { readFile, realpath } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { build } from "esbuild"
+import type { Metafile } from "esbuild"
 import { parseSync } from "oxc-parser"
 import { installedPackage, packageContent, readJson } from "../packing/index.ts"
 
@@ -24,10 +25,10 @@ const declared = (data: unknown, name: string): boolean =>
   typeof data === "object" && data !== null && name in data
 
 /** Static runtime edges only. This does not establish the declaration graph. */
-export async function inspectOwnerRuntime(folder: string, entry: string): Promise<readonly string[]> {
+export async function ownerRuntimeGraph(folder: string, entry: string): Promise<Metafile["inputs"]> {
   const built = await build({ stdin: { contents: `import * as owner from ${JSON.stringify(entry)}; console.log(owner)`,
     resolveDir: folder, loader: "js" }, absWorkingDir: folder, bundle: true, write: false, metafile: true,
-    platform: "node", format: "esm", logLevel: "silent" })
+    platform: "node", format: "esm", preserveSymlinks: true, logLevel: "silent" })
   const files = Object.keys(built.metafile.inputs).filter((file) => file !== "<stdin>")
   const owners = new Map<string, Awaited<ReturnType<typeof packageRoot>>>()
   // Only Kit's own installed TypeBox bytes receive the pinned-base exception.
@@ -108,5 +109,18 @@ export async function inspectOwnerRuntime(folder: string, entry: string): Promis
       }
     }
   }
-  return files.toSorted()
+  return Object.fromEntries(files.toSorted().map((file) => [file, built.metafile.inputs[file]!]))
+}
+
+export async function inspectOwnerRuntime(folder: string, entry: string): Promise<readonly string[]> {
+  return Object.keys(await ownerRuntimeGraph(folder, entry))
+}
+
+/** Compare the admitted edges to the actual describe bundle before running it. */
+export function matchesOwnerRuntime(expected: Metafile["inputs"], actual: Metafile["inputs"], guard: string): boolean {
+  return Object.entries(expected).every(([file, input]) => {
+    const found = actual[file]
+    if (found === undefined) return false
+    return JSON.stringify(found.imports.filter((edge) => !(edge.external === true && edge.path === guard))) === JSON.stringify(input.imports)
+  })
 }
