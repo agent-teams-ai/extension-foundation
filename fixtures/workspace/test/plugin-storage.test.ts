@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { packageDigest } from '@extension-foundation/core'
+import type { Manifest, PackageContents } from '@extension-foundation/core'
 import { test } from 'node:test'
 import { Client } from 'pg'
 import { historyChecks, storageChecks } from '@extension-foundation/host/testing'
@@ -24,6 +27,69 @@ for (const check of historyChecks(async () => {
   await opened.reset()
   return { history: opened.history, dispose: opened.close }
 })) test(check.name, { timeout: 15000 }, check.run)
+
+const hash = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+const executable = new TextEncoder().encode("export default 'workspace-test';\n")
+const manifest: Manifest = {
+  format: 1, id: 'sample/workspace', version: '1.0.0', title: 'Workspace', builtWith: '0.2.0',
+  contributes: [], needs: [], opens: { places: [], items: [], operations: [], events: [] },
+  requires: [], state: [], settings: [], environment: [],
+  files: [{ path: 'logic/run.js', digest: `sha256:${hash(executable)}`, size: executable.length, purpose: 'logic' }],
+}
+const packageId = packageDigest(manifest, hash)
+const contents = (): PackageContents => ({ digest: packageId, manifest, files: new Map([['logic/run.js', Uint8Array.from(executable)]]) })
+const tuple = { packageDigest: packageId, path: 'logic/run.js', fileDigest: manifest.files[0]!.digest, size: executable.length }
+
+test('workspace files verify, detach, execute, revoke and clean the settled owner', { timeout: 15000 }, async () => {
+  const opened = await owner(true)
+  try {
+    await opened.reset()
+    const input = contents()
+    const writing = opened.files.put(input)
+    input.files.get('logic/run.js')![0] = 0
+    await writing
+    const read = await opened.files.read(tuple, new AbortController().signal)
+    assert.deepEqual(read, executable)
+    read[0] = 0
+    assert.deepEqual(await opened.files.read(tuple, new AbortController().signal), executable)
+    assert.equal((await opened.files.load(packageId, tuple.path) as { default: string }).default, 'workspace-test')
+    for (const bad of [{ ...tuple, path: '../bad' }, { ...tuple, fileDigest: 'sha256:' + 'b'.repeat(64) }, { ...tuple, size: tuple.size + 1 }]) {
+      await assert.rejects(opened.files.read(bad, new AbortController().signal), { code: 'resource-unavailable' })
+    }
+    const abort = new AbortController(); abort.abort()
+    await assert.rejects(opened.files.read(tuple, abort.signal))
+    await opened.files.remove(packageId)
+    await assert.rejects(opened.files.read(tuple, new AbortController().signal), { code: 'resource-unavailable' })
+    await assert.rejects(opened.files.load(packageId, tuple.path))
+    await assert.rejects(opened.cleanupExecution(), /owner-still-live/)
+  } finally { await opened.close(); await opened.cleanupExecution() }
+})
+
+test('workspace files survive reopen and refuse corrupt or partially committed rows', { timeout: 15000 }, async () => {
+  const first = await owner(true)
+  let second: Awaited<ReturnType<typeof owner>> | undefined
+  let inspector: Client | undefined
+  try {
+    await first.reset()
+    await first.files.put(contents())
+    await first.close(); await first.cleanupExecution()
+    second = await owner()
+    assert.deepEqual(await second.files.read(tuple, new AbortController().signal), executable)
+    inspector = new Client(config); await inspector.connect()
+    await inspector.query('UPDATE workspace_test_resource SET bytes=$1 WHERE digest=$2 AND path=$3', [Buffer.alloc(executable.length), packageId, tuple.path])
+    await assert.rejects(second.files.read(tuple, new AbortController().signal), { code: 'resource-unavailable' })
+    await assert.rejects(second.files.load(packageId, tuple.path), { code: 'resource-unavailable' })
+    await second.files.put(contents())
+    await inspector.query(`CREATE FUNCTION workspace_test_reject_resource() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test rejection'; END $$`)
+    await inspector.query('CREATE TRIGGER workspace_test_reject_resource BEFORE INSERT ON workspace_test_resource FOR EACH ROW EXECUTE FUNCTION workspace_test_reject_resource()')
+    await assert.rejects(second.files.put(contents()))
+    assert.deepEqual(await second.files.read(tuple, new AbortController().signal), executable)
+  } finally {
+    await inspector?.end()
+    await second?.close(); await second?.cleanupExecution()
+    await first.close(); await first.cleanupExecution()
+  }
+})
 
 test('history keeps all finishes and a pruned id remains reserved', { timeout: 15000 }, async () => {
   const opened = await owner(true)

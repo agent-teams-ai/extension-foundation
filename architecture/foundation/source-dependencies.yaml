@@ -81,6 +81,7 @@ boundaries:
         - node:assert/strict
         - node:crypto
         - node:fs/promises
+        - node:url
         - node:path
         - node:test
       packages:
