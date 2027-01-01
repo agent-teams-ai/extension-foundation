@@ -1,0 +1,6 @@
+--- a/package.json
++++ b/package.json
+@@ -23 +23,2 @@
+-    "ws": "8.23.4"
++    "ws": "8.23.4",
++    "@bob/history-contract": "file:../input/bob-sdk.tgz"

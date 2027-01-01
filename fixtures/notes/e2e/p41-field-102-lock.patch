@@ -1,0 +1,20 @@
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -25,0 +26,3 @@
++      '@bob/history-contract':
++        specifier: file:../input/bob-sdk.tgz
++        version: file:../input/bob-sdk.tgz(@extension-foundation/core@file:../input/ef-core.tgz(react@19.3.1))(typebox@1.4.12)
+@@ -111,0 +115,7 @@
++  '@bob/history-contract@file:../input/bob-sdk.tgz':
++    resolution: {integrity: sha512-HlSFIVJj85GixHeoJNibEz/daQJZwoKyfIpYByxdDYxG1BdmXtke0bER/bmgqqmIeGp3kqF0eybyyNfn+/rDbw==, tarball: file:../input/bob-sdk.tgz}
++    version: 1.0.2
++    peerDependencies:
++      '@extension-foundation/core': ^0.2.0
++      typebox: ^1.4.0
++
+@@ -759,0 +770,5 @@
++    dependencies:
++      '@extension-foundation/core': file:../input/ef-core.tgz(react@19.3.1)
++      typebox: 1.4.12
++
++  '@bob/history-contract@file:../input/bob-sdk.tgz(@extension-foundation/core@file:../input/ef-core.tgz(react@19.3.1))(typebox@1.4.12)':

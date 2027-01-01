@@ -1,0 +1,69 @@
+--- a/p41-history-field-102.test.ts
++++ b/p41-history-field-102.test.ts
+@@ -1 +1 @@
+-// P4.1 partial TEST: real installed Bob/GM through W1. No History Field or 3-renderer claim.
++// P4.1 partial TEST: installed Bob/GM and Field through W1. No 3-renderer claim.
+@@ -20 +20,3 @@
+-import { openI8bTransport } from './e2e/desktop-i8b-server.ts'
++import { openI8bTransport } from './e2e/desktop-p41-server.ts'
++import { observeBobSave } from './e2e/transport-gate.ts'
++import { resetAndFreshEdit } from './e2e/installed-field-assertions.ts'
+@@ -34,2 +36,3 @@
+-const packageDigest = 'sha256:af2922b436a91c70a3e6b01af64aea157a38e35e036716a4ed46515219886242'
+-const webDigest = 'sha256:fc53bea24ad71564b54ae3bee1e311c1aa790323fa3ed61fc0b76ebb6d8ef3a5'
++const completeAndSettled = (value: unknown): boolean => value !== null && typeof value === 'object' && 'complete' in value && value.complete === true && 'settled' in value && value.settled === true
++const packageDigest = 'sha256:1360951b76ba234742ff2b3a26481b9eda1b0a153b95f69662d99b91e27956f0'
++const webDigest = 'sha256:780711686c88d330292edc757137c9fc5e8c587f506c7f51361bd24806aefca8'
+@@ -46,0 +50 @@
++import { observeDelivery } from './e2e/browser-delivery-observer.ts'
+@@ -48 +52,2 @@
+-const client = createPluginClient({ transport: i8bBrowserTransport({ maxFrameBytes: budget, maxQueuedMessages: 16, maxQueuedBytes: 2*budget, maxBufferedBytes: 2*budget }), assets: { budgetBytes: 32*budget, maxTransfers: 1, crypto: crypto.subtle } })
++const observed = observeDelivery(i8bBrowserTransport({ maxFrameBytes: budget, maxQueuedMessages: 16, maxQueuedBytes: 2*budget, maxBufferedBytes: 2*budget }))
++const client = createPluginClient({ transport: observed.transport, assets: { budgetBytes: 32*budget, maxTransfers: 1, crypto: crypto.subtle } })
+@@ -63 +68 @@
+-    const mount = await verifiedKitMount(bytes, { webSize: 381717, webDigest: '${webDigest}' })
++    const mount = await verifiedKitMount(bytes, { webSize: 386378, webDigest: '${webDigest}' })
+@@ -72 +77,2 @@
+-root.render(createElement(PluginHost, { client, theme: theme.source, components: standardComponents(client, () => errors.push('component')), special: kind => kind === 'place' ? nested : undefined,
++const NativeField = ({ bindInput, label, disabled, readOnly }) => createElement('label', null, label, createElement('input', { type: 'text', ref: bindInput, disabled, readOnly }))
++root.render(createElement(PluginHost, { client, theme: theme.source, nativeField: NativeField, components: standardComponents(client, () => errors.push('component')), special: kind => kind === 'place' ? nested : undefined,
+@@ -76,0 +83,2 @@
++  processed: id => observed.processed(id),
++  stateObserved: revision => observed.stateObserved(revision),
+@@ -82,2 +90,2 @@
+-test('installed Bob P7 renders and refuses its captured source after revoke', { timeout: 120000 }, async () => {
+-  for (const [name, expected] of [['bob.plugin.tgz', 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750'], ['acme.plugin.tgz', '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453']] as const) {
++test('installed Bob 1.0.2 resets and saves a fresh label', { timeout: 120000 }, async () => {
++  for (const [name, expected] of [['bob.plugin.tgz', '303de001418216387b1a84d7f5b74ff1523d81c5071fc811e5203c08b18a5a72'], ['acme.plugin.tgz', '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453']] as const) {
+@@ -95,0 +104 @@
++    hostUncertain = true
+@@ -96,0 +106 @@
++    hostUncertain = false
+@@ -99,0 +110 @@
++    hostUncertain = true
+@@ -101,0 +113 @@
++    hostUncertain = false
+@@ -136 +148,2 @@
+-    transport = await openI8bTransport({ area, actors: [person], script: bytes, scriptSha256: createHash('sha256').update(bytes).digest('hex'),
++    let frames: ReturnType<typeof observeBobSave> | undefined
++    transport = await openI8bTransport({ observe: send => { if (frames !== undefined) throw new Error('p41-single-attachment-required'); frames = observeBobSave(send); return frames }, area, actors: [person], script: bytes, scriptSha256: createHash('sha256').update(bytes).digest('hex'),
+@@ -159,7 +172,6 @@
+-      authority.abort()
+-      let deadline: ReturnType<typeof setTimeout> | undefined
+-      try { await Promise.race([sawRevoke, new Promise<never>((_, reject) => { deadline = setTimeout(() => reject(new Error('p41-revoke-timeout')), 5000) })]) }
+-      finally { if (deadline !== undefined) clearTimeout(deadline) }
+-      const stale = await page.evaluate(() => (window as any).__p41.stale())
+-      assert.equal(stale.ok, false); assert.equal(stale.code, 'unavailable')
+-      assert.equal(gmReads, 1)
++      if (frames === undefined) throw new Error('p41-frame-observer-missing')
++      await resetAndFreshEdit({ page, area, person, frames }, {
++        processed: id => page.evaluate(value => (window as any).__p41.processed(value), id),
++        stateObserved: revision => page.evaluate(value => (window as any).__p41.stateObserved(value), revision),
++      })
++      assert.deepEqual((await page.evaluate(() => (window as any).__p41.status())).errors, [])
+@@ -173 +185 @@
+-    if (!report.complete || !report.settled) { hostUncertain = true; throw new Error('p41-host-cleanup-pending') }
++    if (!completeAndSettled(report)) { hostUncertain = true; throw new Error('p41-host-cleanup-pending') }
+@@ -183 +195 @@
+-      try { const report = await application.close(); if (!report.complete || !report.settled) { hostUncertain = true; cleanup.push(new Error('p41-host-cleanup-pending')) } }
++      try { const report = await application.close(); if (!completeAndSettled(report)) { hostUncertain = true; cleanup.push(new Error('p41-host-cleanup-pending')) } }
