@@ -51,6 +51,7 @@ approvals in disposable storage; ask mode grants nothing, and operations are nev
 replayed automatically after refusal. Cooperative project execution is not hostile
 code containment. See [the current consumer profile](../../architecture/host-consumer-profile.json)
 for the retained standard pin and exact fixture qualification scope.
+
 ## Conditional installation storage
 
 Reserve the exact installation attempt before staging manifest or package bytes: bytes
@@ -197,12 +198,12 @@ resources describe physical module scope; LMU and its lifecycle kernel own
 generation admission and native in-flight leases. The Host root owner adds only
 product cascade/delivery identity and durable retirement policy. It does not
 manage plugin generations or replace those owners. The root contract uses
-revision 4, Actions revision 3 and Grants revision 4; composition rejects older
+revision 4, Actions revision 8 and Grants revision 6; composition rejects older
 shapes. The required native root port joins acknowledgements enlisted before the
 original retirement dispatch. Actions awaits that same work before its root snapshot;
 it neither retries retirement nor waits active invocation or durable delivery leases.
 The existing Commands close observer remains bounded while its original cleanup task
-retains the dependencies. InstanceFactory and PluginPorts revision 3 carry a required scoped
+retains the dependencies. InstanceFactory and PluginPorts revision 4 carry a required scoped
 lifetime in the Host-private invocation envelope and nested-call port. The
 native invoker supplies a retained child; plugin-instance borrows it through
 actual completion. It never enters Cause, plugin input, the SDK context or a
@@ -220,7 +221,7 @@ installation identity revokes a same-manifest action policy before publication.
 A checked view call carries its checked installationId to Calls as well.
 Explicit current management reads remain separate from
 these required bound plugin inputs. Capabilities, ApplicationCapabilities
-and Network use revision 2; Access uses revision 3 and Running uses revision 4.
+and Network use revision 2; Access uses revision 6 and Running uses revision 6.
 Focused root, writer and actual Host nested/delivery tests accompany
 these boundaries. Qualification still requires their execution on the joined
 Host, native runtime and durable storage profile.
