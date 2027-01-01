@@ -221,6 +221,24 @@ test('installed Bob creates a task in Workspace and the Host reopens without cro
     assert.ok(seen.some(row => row.area === 'org-b' && row.person === 'local' && row.caller === 'bob/history'))
     assert.deepEqual(await db.listTasks('org-a', admin.id, 'P7'), [])
     assert.deepEqual(await db.listTasks('org-b', admin.id, 'P8'), [])
+    if (process.env['EF_WORKSPACE_JOIN_CASE'] === 'contender') {
+      if (process.send === undefined) throw new Error('workspace-test-ipc-required')
+      const resume = new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => { cleanup(); reject(new Error('workspace-test-contender-timeout')) }, 60000)
+        const onMessage = (value: unknown) => {
+          if (value !== 'contender-refused') { cleanup(); reject(new Error('workspace-test-contender-invalid')); return }
+          cleanup(); resolve()
+        }
+        const onDisconnect = () => { cleanup(); reject(new Error('workspace-test-owner-disconnected')) }
+        const cleanup = () => { clearTimeout(timer); process.off('message', onMessage); process.off('disconnect', onDisconnect) }
+        process.once('message', onMessage); process.once('disconnect', onDisconnect)
+      })
+      process.send({ kind: 'workspace-ready', pid: process.pid })
+      await resume
+      assert.deepEqual(await db.listTasks('org-a', admin.id, 'P7'), [])
+      assert.deepEqual(await db.listTasks('org-b', admin.id, 'P8'), [])
+      t.diagnostic('workspace-test-contender-refused-no-writes')
+    }
     const button = [...a.element.querySelectorAll('button')].find(value => value.textContent?.includes('Create a task'))
     assert.ok(button, 'installed Bob action must be visible')
     button.click()
@@ -233,6 +251,7 @@ test('installed Bob creates a task in Workspace and the Host reopens without cro
     assert.equal(stored.length, 1); assert.equal(stored[0]?.title, 'Review history')
     assert.ok(writes.some(row => row.area === 'org-a' && row.person === 'local' && row.caller === 'acme/projects'))
     assert.deepEqual(await db.listTasks('org-b', admin.id, 'P8'), [])
+    if (process.env['EF_WORKSPACE_JOIN_CASE'] === 'contender') t.diagnostic('workspace-test-first-action-after-contender')
     const context = a.context()
     if (typeof context !== 'object' || context === null || !('call' in context) || typeof context.call !== 'function') throw new Error('Bob typed call missing')
     const call = context.call
