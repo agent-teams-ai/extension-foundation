@@ -1,0 +1,37 @@
+{
+  "purpose": "C3.3 independently specified synthetic inputs and expected owner history; not a Host or replay implementation",
+  "projects": [
+    {
+      "projectId": "P7",
+      "seed": { "projectId": "P7", "name": "Маяк", "revision": 4, "history": [] },
+      "commands": [
+        { "projectId": "P7", "name": "Парус", "expectedRevision": 4 },
+        { "projectId": "P7", "name": "Берег", "expectedRevision": 5 }
+      ],
+      "commandResults": [ { "kind": "applied", "revision": 5 }, { "kind": "applied", "revision": 6 } ],
+      "historyAfterFirst": { "kind": "found", "projectId": "P7", "revision": 5, "entries": [
+        { "projectId": "P7", "previousName": "Маяк", "name": "Парус", "revision": 5 }
+      ] },
+      "historyAfterMissed": { "kind": "found", "projectId": "P7", "revision": 6, "entries": [
+        { "projectId": "P7", "previousName": "Маяк", "name": "Парус", "revision": 5 },
+        { "projectId": "P7", "previousName": "Парус", "name": "Берег", "revision": 6 }
+      ] }
+    },
+    {
+      "projectId": "P8",
+      "seed": { "projectId": "P8", "name": "Лес", "revision": 10, "history": [] },
+      "commands": [
+        { "projectId": "P8", "name": "Река", "expectedRevision": 10 },
+        { "projectId": "P8", "name": "Остров", "expectedRevision": 11 }
+      ],
+      "commandResults": [ { "kind": "applied", "revision": 11 }, { "kind": "applied", "revision": 12 } ],
+      "historyAfterFirst": { "kind": "found", "projectId": "P8", "revision": 11, "entries": [
+        { "projectId": "P8", "previousName": "Лес", "name": "Река", "revision": 11 }
+      ] },
+      "historyAfterMissed": { "kind": "found", "projectId": "P8", "revision": 12, "entries": [
+        { "projectId": "P8", "previousName": "Лес", "name": "Река", "revision": 11 },
+        { "projectId": "P8", "previousName": "Река", "name": "Остров", "revision": 12 }
+      ] }
+    }
+  ]
+}
