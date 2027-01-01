@@ -39,9 +39,27 @@ function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly a
     })
     setAttachment(owned)
     let active = true
-    const stop = (host.timer ?? browserTimer).after(10_000, () => { if (active) {timeout(true)} })
+    let stop: () => void
+    try {
+      stop = (host.timer ?? browserTimer).after(10_000, () => { if (active) {timeout(true)} })
+    } catch (error) {
+      active = false
+      try { owned.close() } catch (closeError) {
+        throw new AggregateError([error, closeError], "view timer setup and attachment close failed", { cause: closeError })
+      }
+      throw error
+    }
     saveTimer(() => stop)
-    return () => { active = false; stop(); owned.close() }
+    return () => {
+      active = false
+      try { stop() } catch (error) {
+        try { owned.close() } catch (closeError) {
+          throw new AggregateError([error, closeError], "view timer cancellation and attachment close failed", { cause: closeError })
+        }
+        throw error
+      }
+      owned.close()
+    }
   }, [host.client, host.timer, host.theme, identity])
   const ready = useCallback(() => { stopTimer() }, [stopTimer])
   const loaded = useMemo(() => builtInView(props.build, props.item, props.attempt),

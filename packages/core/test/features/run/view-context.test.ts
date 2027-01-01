@@ -3,7 +3,8 @@ import { JSDOM } from "jsdom"
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Type } from "typebox"
-import { defineReadableState } from "../../../src/features/contract/index.ts"
+import { definePoint, defineReadableState, tab } from "../../../src/features/contract/index.ts"
+import type { PageElement, Place, Ui } from "../../../src/features/contract/index.ts"
 import { CallError } from "../../../src/features/errors/index.ts"
 import { createViewContext } from "../../../src/features/run/index.ts"
 import type { Json } from "../../../src/features/manifest/index.ts"
@@ -175,4 +176,35 @@ test("view closes its theme subscriptions without closing the borrowed source", 
   assert.equal(listeners.size, 0)
   assert.equal(source.read().dark, false)
   assert.throws(() => view.ctx.ui.theme.watch(() => {}), refused)
+})
+
+test("view delegates a class UI's prototype accessors and place receiver", () => {
+  const point = definePoint("a/b/tabs", { kind: tab, input: Type.Object({ title: Type.String() }) })
+  const element = testDocument.createElement("div")
+  const calls: unknown[][] = []
+  const release = () => { calls.push(["released"]) }
+  class ClassUi implements Ui {
+    #document = testDocument
+    #calls = calls
+    readonly theme = ui.theme
+    get root() { return this.#document }
+    get styles() { return this.#document.head }
+    get overlay() { return this.#document.body }
+    place<I>(placed: PageElement, target: Place<I, unknown>, input: I) {
+      this.#calls.push([placed, target, input])
+      return release
+    }
+  }
+  const source = new ClassUi()
+  const view = createViewContext({ uses: [], input: {}, ui: source, from, signal: new AbortController().signal,
+    ports: { call: async () => null, state: () => ({ read: () => null, watch: () => () => {} }) } })
+  assert.equal(view.ctx.ui.root, testDocument)
+  assert.equal(view.ctx.ui.styles, testDocument.head)
+  assert.equal(view.ctx.ui.overlay, testDocument.body)
+  const input = { title: "Board" }
+  assert.equal(view.ctx.ui.place(element, point, input), release)
+  assert.deepEqual(calls, [[element, point, input]])
+  release()
+  assert.deepEqual(calls[1], ["released"])
+  view.close()
 })

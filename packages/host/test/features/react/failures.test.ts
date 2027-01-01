@@ -6,6 +6,53 @@ import { component, Text, Stack, Place as Nested } from "@extension-foundation/c
 import { Place } from "../../../src/react/index.ts"
 import { clock, deferred, Failure, fixture, item, page, plugin, point } from "./support.ts"
 
+test("timer setup failure closes the acquired attachment exactly once", async () => {
+  const f = fixture()
+  const failure = new Error("timer setup failed")
+  const built = plugin({ a: () => deferred<unknown>().promise })
+  f.place("app/main/tabs").write([item("a")])
+  const p = await page({ client: f.client, components: {}, timer: { after: () => { throw failure } },
+    builtIn: [{ plugin: built, version: "1.0.0", digest: "sha256:one" }], failure: Failure },
+  createElement(Place, { point, input: {} }))
+  try {
+    assert.match(p.container.textContent ?? "", /One:error/u)
+    assert.equal(f.attachments.length, 1)
+    assert.equal(f.attachments[0]!.closed, 1)
+  } finally { await p.close() }
+  assert.equal(f.attachments[0]!.closed, 1)
+})
+
+test("timer cancellation failure still closes the attachment once and preserves the error", async () => {
+  const f = fixture()
+  const failure = new Error("timer cancellation failed")
+  const built = plugin({ a: () => deferred<unknown>().promise })
+  f.place("app/main/tabs").write([item("a")])
+  const p = await page({ client: f.client, components: {}, timer: { after: () => () => { throw failure } },
+    builtIn: [{ plugin: built, version: "1.0.0", digest: "sha256:one" }], failure: Failure },
+  createElement(Place, { point, input: {} }))
+  assert.equal(f.attachments.length, 1)
+  await assert.rejects(p.close(), error => error === failure)
+  assert.equal(f.attachments[0]!.closed, 1)
+})
+
+test("timer cancellation and attachment close failures are both retained", async () => {
+  const f = fixture()
+  const failure = new Error("timer cancellation failed")
+  const closeFailure = new Error("attachment close failed")
+  const client: typeof f.client = { ...f.client, view: (...args) => {
+    const owned = f.client.view(...args)
+    return { ...owned, close: () => { owned.close(); throw closeFailure } }
+  } }
+  const built = plugin({ a: () => deferred<unknown>().promise })
+  f.place("app/main/tabs").write([item("a")])
+  const p = await page({ client, components: {}, timer: { after: () => () => { throw failure } },
+    builtIn: [{ plugin: built, version: "1.0.0", digest: "sha256:one" }], failure: Failure },
+  createElement(Place, { point, input: {} }))
+  await assert.rejects(p.close(), error => error instanceof AggregateError && error.cause === closeFailure &&
+    error.errors[0] === failure && error.errors[1] === closeFailure)
+  assert.equal(f.attachments[0]!.closed, 1)
+})
+
 test("one drawing failure and one timeout preserve their neighbor; repeat loads again", async () => {
   const f = fixture()
   const time = clock()

@@ -1,6 +1,6 @@
 import type { Json } from "../manifest/index.ts"
 import { canonicalJson } from "../manifest/canonical-json.ts"
-import type { Prepared, Signal, ReadonlyViewState, ViewSnapshot, Ui } from "../contract/index.ts"
+import type { PageElement, Place, Prepared, Signal, ReadonlyViewState, ViewSnapshot, Ui } from "../contract/index.ts"
 import type { CallError } from "../errors/index.ts"
 import { capabilityApi, frozenValue, stateIdOf, unreadableSettings } from "./context.ts"
 import { createAbort, refused, unavailable, whileLive } from "./signal.ts"
@@ -125,7 +125,12 @@ export function createViewContext(options: ViewContextOptions): { readonly ctx: 
       return Object.freeze({ prepared: canonicalJson({ from, target: operation.op, input }) })
     },
     state: stateHandles(ports, () => !closed, cleanups),
-    input: frozenValue(options.input), ui: Object.freeze({ ...options.ui, theme: {
+    input: frozenValue(options.input), ui: Object.freeze({
+      get root() { return options.ui.root },
+      get styles() { return options.ui.styles },
+      get overlay() { return options.ui.overlay },
+      place: <I>(element: PageElement, place: Place<I, unknown>, input: I) => options.ui.place(element, place, input),
+      theme: {
       read: () => { if (closed) throw unavailable(); return options.ui.theme.read() },
       watch: (listener: () => void) => {
         if (closed) throw unavailable()
