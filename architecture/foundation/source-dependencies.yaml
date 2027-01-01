@@ -320,6 +320,7 @@ boundaries:
       - fixtures/notes/e2e/shortcuts.test.ts
       - fixtures/notes/e2e/storage-owner.test.ts
       - fixtures/notes/e2e/storage.test.ts
+      - fixtures/notes/e2e/startup-unwind.test.ts
     entrypoints: []
     allow:
       boundaries:
