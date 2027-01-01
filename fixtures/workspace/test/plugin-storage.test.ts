@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Client } from 'pg'
-import { storageChecks } from '@extension-foundation/host/testing'
+import { historyChecks, storageChecks } from '@extension-foundation/host/testing'
 import { openWorkspaceStorage } from '../src/plugin-storage.ts'
 
 const socket = process.env['EF_WORKSPACE_TEST_SOCKET']
@@ -18,6 +18,59 @@ for (const check of storageChecks(async () => {
   await opened.reset()
   return { storage: opened.storage, dispose: opened.close }
 })) test(check.name, { timeout: 15000 }, check.run)
+
+for (const check of historyChecks(async () => {
+  const opened = await owner(true)
+  await opened.reset()
+  return { history: opened.history, dispose: opened.close }
+})) test(check.name, { timeout: 15000 }, check.run)
+
+test('history keeps all finishes and a pruned id remains reserved', { timeout: 15000 }, async () => {
+  const opened = await owner(true)
+  let reopened: Awaited<ReturnType<typeof owner>> | undefined
+  try {
+    await opened.reset()
+    const start = { kind: 'started', id: 's', area: 'team', at: 1, activity: 'a', root: 'root',
+      subject: { kind: 'person', id: 'ann' }, target: 'test/action', effect: 'read', objects: [] } as const
+    const finish = { kind: 'finished', id: 'f1', area: 'team', at: 2, activity: 'a',
+      plugin: 'test/one', result: 'done', objects: [] } as const
+    await opened.history.append(finish)
+    await opened.history.append(start)
+    await opened.history.append({ ...finish, id: 'f2', at: 3, plugin: 'test/two' })
+    const page = await opened.history.scan({ area: 'team', plugin: 'test/one' }, 1)
+    assert.deepEqual(page.lines.map(line => line.id), ['f1', 's', 'f2'])
+    await opened.history.prune({ area: 'team', decisions: false, before: 4, keep: 100, installed: [] })
+    assert.equal((await opened.history.query({ area: 'team' }, 10)).length, 0)
+    await opened.close()
+    reopened = await owner()
+    await reopened.history.append(start)
+    assert.equal((await reopened.history.query({ area: 'team' }, 10)).length, 0)
+  } finally { await reopened?.close(); await opened.close() }
+})
+
+test('history survives release, snapshots input and fences the old owner', { timeout: 15000 }, async () => {
+  const first = await owner(true)
+  let next: Awaited<ReturnType<typeof owner>> | undefined
+  try {
+    await first.reset()
+    const token = await first.storage.installationSlots.claim()
+    const line = { kind: 'decision', id: 'one', area: 'team', at: 1, plugin: 'test/one',
+      by: { kind: 'person', id: 'alice' }, what: 'allow', objects: [] } as const
+    const pending = first.history.append(line)
+    Object.assign(line, { what: 'mutated' })
+    await pending
+    await first.storage.installationSlots.release(token)
+    next = await owner()
+    assert.equal((await next.history.query({ area: 'team' }, 10))[0]?.kind, 'decision')
+    const restored = (await next.history.query({ area: 'team' }, 10))[0]
+    assert.equal(restored?.kind === 'decision' && restored.what, 'allow')
+    await assert.rejects(first.history.append(line), /owner-lost/)
+    assert.equal((await next.history.query({ area: 'team' }, 10)).length, 1)
+  } finally {
+    await next?.close()
+    await first.close()
+  }
+})
 
 test('release fences the old facet before another writer opens', { timeout: 15000 }, async () => {
   const first = await owner(true)
