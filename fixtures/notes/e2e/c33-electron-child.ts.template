@@ -69,6 +69,7 @@ hostStarted = true
 const settled = await main(directory, {
   ...opening,
   prepare: async area => {
+    // This witness owns one fresh disposable profile; reconnect and restart are unsupported.
     const archives = [
       { file: 'acme.plugin.tgz', id: 'acme/projects', sha: '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453' },
       { file: 'bob.plugin.tgz', id: 'bob/history', sha: 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750' },
