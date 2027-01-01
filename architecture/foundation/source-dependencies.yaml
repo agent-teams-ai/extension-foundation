@@ -66,17 +66,31 @@ governedRoots:
   - fixtures/plugins/eve-leak
   - fixtures/plugins/hana-desk
 boundaries:
+  # Only this TEST loader imports a file materialized from verified package bytes.
+  - id: repository.fixture-workspace-verified-loader
+    dependencyMode: development
+    roots:
+      - fixtures/workspace/src/verified-loader.ts
+    entrypoints:
+      - fixtures/workspace/src/verified-loader.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages: []
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-workspace-storage
     dependencyMode: development
     roots:
-      - fixtures/workspace/src
+      - fixtures/workspace/src/plugin-storage.ts
       - fixtures/workspace/test
     entrypoints:
       - fixtures/workspace/src/plugin-storage.ts
       - fixtures/workspace/test/plugin-storage.test.ts
       - fixtures/workspace/test/plugin-storage-input.test.ts
     allow:
-      boundaries: []
+      boundaries:
+        - repository.fixture-workspace-verified-loader
       builtins:
         - node:assert/strict
         - node:crypto
