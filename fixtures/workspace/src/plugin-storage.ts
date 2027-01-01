@@ -1,15 +1,21 @@
 import { randomUUID } from 'node:crypto'
-import { realpath } from 'node:fs/promises'
-import { basename, dirname } from 'node:path'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, resolve, relative, sep, isAbsolute } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { Client, type ClientConfig } from 'pg'
-import type { Json } from '@extension-foundation/core'
-import type { HistoryLine, PluginHistory, PluginStorage, StoredRecord } from '@extension-foundation/host'
+import { isBadPackagePath } from '@extension-foundation/core'
+import type { Json, PackageContents } from '@extension-foundation/core'
+import { pluginResourceLimit, snapshotPackage, validateResourceTuple, verifiedResource } from '@extension-foundation/host'
+import type { HistoryLine, PluginFiles, PluginHistory, PluginStorage, StoredRecord } from '@extension-foundation/host'
 import { createMemoryHistory } from '@extension-foundation/host/testing'
 
 /** A disposable TEST database only. This is not a production adapter or an E1 Host. */
 export interface WorkspaceStorage {
   readonly storage: PluginStorage
   readonly history: PluginHistory
+  readonly files: PluginFiles
+  /** Caller must have closed the Host and settled its work before invoking this. */
+  readonly cleanupExecution: () => Promise<void>
   /** Only the test runner may empty its own disposable database. */
   readonly reset: () => Promise<void>
   /** Bounded diagnostic used only to interrupt an actual active database query. */
@@ -69,6 +75,18 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
     }
     await client.query('SELECT kind,key,revision,value,condition,writer,deleted FROM workspace_test_records LIMIT 0')
     await client.query('SELECT seq,id,area,line,deleted FROM workspace_test_history LIMIT 0')
+    if (options.initialize === true) {
+      await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_package (
+        digest text COLLATE "C" PRIMARY KEY, manifest jsonb NOT NULL
+      )`)
+      await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_resource (
+        digest text COLLATE "C" NOT NULL REFERENCES workspace_test_package(digest) ON DELETE CASCADE,
+        path text COLLATE "C" NOT NULL, file_digest text NOT NULL, size bigint NOT NULL, bytes bytea NOT NULL,
+        PRIMARY KEY (digest,path)
+      )`)
+    }
+    await client.query('SELECT digest,manifest FROM workspace_test_package LIMIT 0')
+    await client.query('SELECT digest,path,file_digest,size,bytes FROM workspace_test_resource LIMIT 0')
     const pid = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
     const backendPid = pid.rows[0]?.pid
     if (!Number.isSafeInteger(backendPid) || backendPid === undefined) throw new Error('workspace-test-owner-pid-unavailable')
@@ -195,7 +213,78 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
         if (remove.length > 0) await client.query("UPDATE workspace_test_history SET deleted=true,line='null'::jsonb WHERE area=$1 AND id=ANY($2::text[])", [rule.area, remove])
       }),
     }
-    const reset = () => run(async () => { await client.query('TRUNCATE workspace_test_records,workspace_test_history RESTART IDENTITY') })
+    // Only this session uses this directory; no later owner reuses a path.
+    const executionRoot = join(dirname(dataDirectory), 'workspace-execution', randomUUID())
+    const inside = (directory: string, path: string): string => {
+      if (isBadPackagePath(path)) throw new TypeError('not a plugin file')
+      const local = relative(directory, resolve(directory, path))
+      if (local === '' || local === '..' || local.startsWith('..' + sep) || isAbsolute(local)) throw new TypeError('not a plugin file')
+      return join(directory, local)
+    }
+    const files: PluginFiles = {
+      put: async contents => {
+        const snapshot = snapshotPackage(contents)
+        return run(async () => {
+          await client.query('BEGIN')
+          try {
+            await client.query('INSERT INTO workspace_test_package (digest,manifest) VALUES ($1,$2::jsonb) ON CONFLICT (digest) DO UPDATE SET manifest=EXCLUDED.manifest',
+              [snapshot.digest, JSON.stringify(snapshot.manifest)])
+            await client.query('DELETE FROM workspace_test_resource WHERE digest=$1', [snapshot.digest])
+            for (const file of snapshot.manifest.files) {
+              await client.query('INSERT INTO workspace_test_resource (digest,path,file_digest,size,bytes) VALUES ($1,$2,$3,$4,$5)',
+                [snapshot.digest, file.path, file.digest, file.size, Buffer.from(snapshot.files.get(file.path)!)])
+            }
+            await client.query('COMMIT')
+          } catch (error) {
+            try { await client.query('ROLLBACK') } catch { /* disconnected session already revoked its transaction */ }
+            throw error
+          }
+        })
+      },
+      read: async (file, signal) => {
+        const request = { ...file }
+        validateResourceTuple(request, signal)
+        return run(async () => {
+          const row = await client.query<{ bytes: Uint8Array }>(`SELECT f.bytes FROM workspace_test_resource f
+            JOIN workspace_test_package p ON p.digest=f.digest WHERE f.digest=$1 AND f.path=$2 AND f.file_digest=$3
+            AND f.size=$4 AND octet_length(f.bytes)=$4 AND f.size <= $5`,
+          [request.packageDigest, request.path, request.fileDigest, request.size, pluginResourceLimit])
+          return verifiedResource(request, row.rows[0]?.bytes, signal)
+        })
+      },
+      load: (digest, path) => run(async () => {
+        if (!/^sha256:[0-9a-f]{64}$/.test(digest) || isBadPackagePath(path)) throw new TypeError('invalid plugin file')
+        const selected = await client.query<{ manifest: PackageContents['manifest'] }>('SELECT manifest FROM workspace_test_package WHERE digest=$1', [digest])
+        if (selected.rows[0] === undefined) throw new Error('workspace-test-package-unavailable')
+        const rows = await client.query<{ path: string; bytes: Uint8Array }>('SELECT path,bytes FROM workspace_test_resource WHERE digest=$1 ORDER BY path', [digest])
+        const snapshot = snapshotPackage({ digest, manifest: selected.rows[0].manifest,
+          files: new Map(rows.rows.map(row => [row.path, row.bytes])) })
+        if (!snapshot.files.has(path)) throw new Error('workspace-test-package-unavailable')
+        await mkdir(executionRoot, { recursive: true })
+        const directory = await mkdtemp(join(executionRoot, 'load-'))
+        const moduleRoot = join(directory, 'content')
+        for (const [name, bytes] of snapshot.files) {
+          const target = inside(moduleRoot, name)
+          await mkdir(dirname(target), { recursive: true })
+          await writeFile(target, bytes)
+        }
+        await writeFile(join(directory, 'package.json'), JSON.stringify({ type: 'module' }))
+        if (!live) throw new Error('workspace-test-owner-lost')
+        const module: unknown = await import(pathToFileURL(inside(moduleRoot, path)).href)
+        if (!live) throw new Error('workspace-test-owner-lost')
+        return module
+      }),
+      remove: digest => run(async () => {
+        if (!/^sha256:[0-9a-f]{64}$/.test(digest)) throw new TypeError('invalid plugin digest')
+        await client.query('DELETE FROM workspace_test_package WHERE digest=$1', [digest])
+      }),
+    }
+    const cleanupExecution = async () => {
+      if (live) throw new Error('workspace-test-owner-still-live')
+      await pending
+      await rm(executionRoot, { recursive: true, force: true })
+    }
+    const reset = () => run(async () => { await client.query('TRUNCATE workspace_test_records,workspace_test_history,workspace_test_package,workspace_test_resource RESTART IDENTITY') })
     const holdForTest = (seconds: number) => run(async () => {
       if (!Number.isInteger(seconds) || seconds < 1 || seconds > 15) throw new Error('workspace-test-hold-invalid')
       await client.query('SELECT pg_sleep($1)', [seconds])
@@ -206,7 +295,7 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
       closing = (async () => { await pending; await client.end() })()
       return closing
     }
-    return { storage, history, reset, holdForTest, backendPid, applicationName, lost, close }
+    return { storage, history, files, cleanupExecution, reset, holdForTest, backendPid, applicationName, lost, close }
   } catch (error) {
     live = false
     try { await client.end() } catch (closeError) {
