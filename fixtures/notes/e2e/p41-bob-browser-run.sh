@@ -32,6 +32,8 @@ aab43a315247050ac2315913bdbcbce6304196265b940d367d86042810266a7b  gm-node-resour
 80162c7428b5991eefc41158bc17a7571a79c576d1a6c6e32c442b217dbdf3e7  fixture.json
 SHA
 )
+printf '%s  %s\n' 36b3b03b78b9fb283af82a07fc097a2609cddb05f747066a127e4758aa7af373 "$EF_P41_INPUT/p41-app-source.sha256" | sha256sum -c -
+(cd "$EF_P41_APP" && sha256sum -c "$EF_P41_INPUT/p41-app-source.sha256")
 printf '%s  %s\n' 09aaf1062b5ae7b9b88298ee01f13bfb52c26ac6901f76e6e360498e16b3acc3 "$EF_P41_INPUT/gm-810.sha256" | sha256sum -c -
 (cd "$EF_P41_APP/gm" && sha256sum -c "$EF_P41_INPUT/gm-810.sha256")
 mkdir "$EF_P41_SCRATCH/parity"
