@@ -29,8 +29,9 @@ try {
         : storageOnly ? ['--test-name-pattern', '^(a second save|of two writers|remove expects|a range lists|kinds are separate|save, read|a numeric revision|stale numeric save|conditional slots|a lost publication|release fences|one writer excludes)']
           : filesOnly ? ['--test-name-pattern', '^workspace files']
           : secretsOnly ? ['--test-name-pattern', '^workspace secrets'] : []
-      const testFile = suite === 'application' ? 'test/application-data.test.ts' : 'test/plugin-storage.test.ts'
-      const result = await runFile(process.execPath, ['--test', ...selection, testFile], {
+      const testFiles = suite === 'application' ? ['test/application-data.test.ts']
+        : suite === undefined ? ['test/plugin-storage.test.ts', 'test/application-data.test.ts'] : ['test/plugin-storage.test.ts']
+      const result = await runFile(process.execPath, ['--test', ...selection, ...testFiles], {
         cwd: fixture, env: { ...environment, EF_WORKSPACE_TEST_SOCKET: socket, EF_WORKSPACE_TEST_DATA_DIR: join(database, 'data'), ...(keyNeeded ? { EF_WORKSPACE_TEST_KEY_FILE: keyFile } : {}) }, timeout: 120000, maxBuffer: 1024 * 1024,
       })
       process.stdout.write(result.stdout)
