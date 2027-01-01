@@ -235,6 +235,63 @@ and re-enable. If the view cannot read canonical history, mark that delivery
 separately pending: refresh time or Host activity is not proof. This optional
 connector does not gate the installed create-task journey.
 
+### C3.3 — Open installed History with verified project access
+
+This is the EF side of [GM C3.3](https://github.com/agent-teams-ai/get-modular/blob/main/docs/plans/modular-adoption/communication.md#c33--test-installed-history-through-host-admission).
+It is required for the joint installed History claim, independent of the
+optional P3.4 rename connector, native replacement and the full UI matrix.
+Use the existing installed path from P2.2 and P3.1. A prototype can exercise
+the contract while those inputs are missing. Keep the installed result pending
+until the actual archive answers. This does not admit a public SPI.
+
+1. **Select the opening in the application.** Resolve the subject from the
+   authenticated application session. Check access to the selected project and
+   bind its narrow history read port before exposing the point. The application
+   owns the project schema, policy and canonical store. A denied open yields
+   no reference, no project context sent to Bob and zero history reads.
+2. **Bind once in the Host.** Match the admitted point, operation and owner
+   contract to the selected installation and plugin generation. Give Bob a
+   typed reference for this opening only. The Host checks the caller, session
+   and binding on use. The reference alone grants no access. Kit derives the
+   type from the owner descriptor. Across isolation send only validated data,
+   including an opaque reference if needed. Keep ports, callbacks and cleanup
+   local. Never let a payload select another project or resolve an arbitrary
+   service. Keep project semantics out of the shared Host and Kit. If opening
+   is asynchronous, hold it before publication and close the requesting view.
+   Completing the open must expose nothing and release its resources once.
+3. **Protect both ends of an asynchronous read.** Check the live opening,
+   generation and current permissions before entering the port and again at
+   the last point before disclosure, including a cache hit or a queued reply.
+   Invalidate the binding before waiting for cleanup. Detach subscriptions,
+   signal cancellation and retain admitted work until it settles. Reject a
+   saved callback before any new effect. Closing twice must not release a
+   borrowed store or close another opening.
+4. **Exercise distinct failures.** Run the [shared opening matrix](https://github.com/agent-teams-ai/.github/blob/main/docs/plans/modular-integration.md#distinguish-the-project-the-opening-and-the-plugin-generation)
+   with the installed Bob archive. On a fresh run open the same project twice
+   and another project once. Hold a reply, revoke the first project's grant
+   for that subject, restore it **before** releasing the reply, then retry both
+   old references. Expect zero late deliveries and zero new port calls from
+   either old reference. A fresh opening succeeds and the other project stays
+   usable. Separately, present a valid reference from a different session
+   with the same project rights. Reject before the port and verify the original
+   session can still use its own reference. Use explicit barriers in the TEST
+   harness, never timing delays or public test switches.
+5. **Prove the installed path.** The EF integrator runs one composition with
+   GM's supplied public ports, expected complete histories and call observer.
+   Match the responding archive to its digest. Compare both the trusted
+   application read and Bob's delivered result with the expected history.
+   Withhold that archive in a clean control run. The application read must
+   still work and no Bob response may appear.
+   A built-in view, fixture callback or direct store query cannot replace it.
+
+Hand back one reproducible command with the source revisions, locked inputs,
+archive digest, selected point and operation, runtime profile, observed
+revisions, refusal reasons, call and delivery counts and final cleanup result.
+Report missing Host operations to EF, missing portable reads or expectations
+to GM, and missing grants to the fixture application. Reuse the existing
+Host lifetime and [execution guidance](plugin-authoring.md#current-execution).
+No new graph, project registry or LMU operation is needed for this check.
+
 ## P4. UI and portability
 
 ### P4.1 — Installed History in browser renderers
