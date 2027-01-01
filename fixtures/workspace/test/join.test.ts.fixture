@@ -212,6 +212,46 @@ test('installed Bob uses two Workspace areas with actual GM History and revocabl
     assert.equal(a.loads(), 1); assert.equal(b.loads(), 1)
     assert.ok(seen.some(row => row.area === 'org-a' && row.person === 'local' && row.caller === 'bob/history'))
     assert.ok(seen.some(row => row.area === 'org-b' && row.person === 'local' && row.caller === 'bob/history'))
+    if (process.env['EF_WORKSPACE_JOIN_CASE'] === 'isolation') {
+      // Observe the actual area-bound installation records; all mutation and
+      // admission above went through the public Host API.
+      const left = await ports.storage.read('installation', 'org-a/bob%2Fhistory/')
+      const right = await ports.storage.read('installation', 'org-b/bob%2Fhistory/')
+      const record = (value: Json | undefined): value is { readonly [key: string]: Json } =>
+        typeof value === 'object' && value !== null && !Array.isArray(value)
+      const selected = (value: Json | undefined, area: string) => {
+        if (!record(value) ||
+          typeof value['installationId'] !== 'string' || typeof value['digest'] !== 'string' ||
+          typeof value['data'] !== 'string') throw new Error('workspace-test-installation-record-invalid')
+        const key = value['key']
+        if (!record(key) || key['area'] !== area ||
+          key['plugin'] !== 'bob/history') throw new Error('workspace-test-installation-key-invalid')
+        return { installation: value['installationId'], digest: value['digest'], data: value['data'] }
+      }
+      const leftInstallation = selected(left?.value, 'org-a'), rightInstallation = selected(right?.value, 'org-b')
+      assert.notEqual(leftInstallation.installation, rightInstallation.installation)
+      assert.notEqual(leftInstallation.data, rightInstallation.data)
+      assert.equal(leftInstallation.digest, rightInstallation.digest)
+      const leftGrants = (await areaA.permissions('bob/history', admin)).grants
+      const rightGrants = (await areaB.permissions('bob/history', admin)).grants
+      assert.ok(leftGrants.length > 0 && rightGrants.length > 0)
+      const leftIds = new Set(leftGrants.map(grant => grant.id))
+      assert.ok(rightGrants.every(grant => !leftIds.has(grant.id)))
+      const guest = await connect(areaB, 'org-b', outsider, 'P8')
+      await waitText(guest.element, other.commands[0].name)
+      assert.deepEqual(await history(guest.context(), 'P8'), other.historyAfterFirst)
+      assert.ok(seen.some(row => row.area === 'org-b' && row.person === 'guest' && row.caller === 'bob/history'))
+      const readsBefore = gmReads
+      await assert.rejects(history(guest.context(), 'P7'))
+      assert.equal(gmReads, readsBefore)
+      assert.notEqual(first.commands[0].name, other.commands[0].name)
+      assert.ok(JSON.stringify(guest.frames).includes(other.commands[0].name))
+      assert.ok(!JSON.stringify(guest.frames).includes(first.commands[0].name))
+      assert.ok(!JSON.stringify(a.frames).includes(other.commands[0].name))
+      assert.ok(!guest.element.textContent?.includes(first.commands[0].name))
+      t.diagnostic('workspace-test-distinct-subjects-isolation-completed')
+      return
+    }
     const beforeDenied = gmReads
     await assert.rejects(areaA.call(contracts.readHistory.id, { projectId: 'P7' }, outsider))
     await assert.rejects(history(a.context(), 'P8'))

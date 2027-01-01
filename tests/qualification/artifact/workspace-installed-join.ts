@@ -13,7 +13,7 @@ const app = process.env['EF_WORKSPACE_JOIN_APP']
 const input = process.env['EF_C33_INPUT']
 const retainedLog = process.env['EF_WORKSPACE_JOIN_LOG']
 const scenario = process.env['EF_WORKSPACE_JOIN_CASE'] ?? 'read'
-if (scenario !== 'read' && scenario !== 'write' && scenario !== 'loss' && scenario !== 'contender') throw new Error('workspace-test-join-case-invalid')
+if (scenario !== 'read' && scenario !== 'write' && scenario !== 'loss' && scenario !== 'contender' && scenario !== 'isolation') throw new Error('workspace-test-join-case-invalid')
 if (!bin || !app || !input || !retainedLog || !isAbsolute(bin) || !isAbsolute(app) || !isAbsolute(input) || !isAbsolute(retainedLog)) throw new Error('verified TEST paths required')
 const root = await mkdtemp(join(tmpdir(), 'ef-workspace-postgres-'))
 const marker = join(root, 'workspace-join.unsettled')
@@ -37,7 +37,7 @@ try {
       await writeMetadata(marker, 'workspace join owner pending\n')
       const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PG') && name !== 'NODE_TEST_CONTEXT'))
       childMayExist = true
-      const child = spawn(process.execPath, [resolve(app, scenario === 'read' ? 'join.test.ts' : 'join-write.test.ts')], {
+      const child = spawn(process.execPath, [resolve(app, scenario === 'read' || scenario === 'isolation' ? 'join.test.ts' : 'join-write.test.ts')], {
         cwd: app, env: { ...environment, EF_WORKSPACE_TEST_SOCKET: socket, EF_WORKSPACE_TEST_DATA_DIR: join(root, 'data'),
           EF_WORKSPACE_TEST_KEY_FILE: key, EF_WORKSPACE_JOIN_MARKER: marker, EF_C33_INPUT: input },
         stdio: ['pipe', output.fd, output.fd, ...(scenario === 'contender' ? ['ipc' as const] : [])],
