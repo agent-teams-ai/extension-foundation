@@ -1,0 +1,490 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, open, readFile, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pairedInbox, pairedSend } from './paired-channel.ts'
+import { JSDOM } from 'jsdom'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createStyleOwner } from '@extension-foundation/host/dom'
+import { PluginHost, Place } from '@extension-foundation/host/react'
+import type { PlacePoint } from '@extension-foundation/host/react'
+import { createPluginClient } from '@extension-foundation/host/client'
+import type { Area, Capabilities, Subject } from '@extension-foundation/host'
+import { defineCapability, defineObject, describeCapability } from '@extension-foundation/core'
+import type { Json } from '@extension-foundation/core'
+import { Type } from 'typebox'
+import { readHistoryInput } from '@test/projects-history-contract'
+import { createTask, projectTabs } from '@acme/projects-contract'
+import { assemblyFor } from '@get-modular/assembly'
+import { composeProjectsBorrowed } from './gm/composition/projects-borrowed.root.ts'
+import { createProjectWriteAuthority } from './gm/features/projects/composition/write-authority.ts'
+import { ProjectSession, ProjectStore, type ProjectsCapabilities } from './gm/features/projects/composition/projects.contracts.ts'
+import { nodeProjectStoreFiles } from './gm/features/projects/adapters/outbound/store-file/node-project-store-files.ts'
+import { openFileProjectStore } from './gm/features/projects/composition/store-file-adapter.ts'
+import type { ProjectSnapshot } from './gm/features/projects/contracts/project-store.ts'
+import type { RenameInput, RenameResult } from './gm/features/projects/contracts/projects.ts'
+import { openWorkspaceStorage } from './workspace/plugin-storage.ts'
+import { openWorkspaceApplication } from './workspace/application.ts'
+import { workspacePolicy } from './workspace/application-policy.ts'
+import { contracts } from './contracts.ts'
+
+const required = (name: string): string => {
+  const value = process.env[name]
+  if (value === undefined || value === '') throw new Error('paired-test-input-invalid')
+  return value
+}
+const input = required('EF_C33_INPUT')
+const socket = required('EF_WORKSPACE_TEST_SOCKET')
+const database = required('EF_WORKSPACE_TEST_DATA_DIR')
+const key = required('EF_WORKSPACE_TEST_KEY_FILE')
+const marker = required('EF_WORKSPACE_JOIN_MARKER')
+const root = required('P43_CHILD_ROOT')
+const nonce = required('P43_CHILD_NONCE')
+const bobArchive = required('P43_BOB_ARCHIVE')
+const reopen = process.env['P43_WORKSPACE_REOPEN'] === '1'
+const incompatible = process.env['P43_BAD_OWNER'] === '1'
+const carolArchive = required('P43_RESTART_CAROL')
+const ownerPid = Number(process.env['P43_WORKSPACE_OWNER_PID'])
+if (process.env['P43_TEST_ONLY'] !== '1' || process.env['P43_APP'] !== 'workspace' ||
+  !/^[0-9a-f]{48}$/.test(nonce) || !bobArchive || ownerPid !== process.ppid) throw new Error('paired-test-input-invalid')
+const admin = { kind: 'person', id: 'local' } as const
+const outsider = { kind: 'person', id: 'guest' } as const
+const objectOf = (id: string) => ({ type: 'test/project', id: [id] })
+const waitFor = async <T>(live: { read(): T | undefined; watch(fn: () => void): () => void }, predicate: (value: T) => boolean): Promise<T> => {
+  const current = live.read(); if (current !== undefined && predicate(current)) return current
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => { stop(); reject(new Error('snapshot timed out')) }, 5000)
+    const stop = live.watch(() => { const value = live.read(); if (value !== undefined && predicate(value)) { clearTimeout(timer); stop(); resolve(value) } })
+  })
+}
+const inbox = pairedInbox(process.stdin, 1, true)
+const send = (frame: unknown) => pairedSend(process.stdout, frame)
+async function main() {
+  const runSignal = new AbortController().signal
+  let closeId: number | undefined
+  let data: string | undefined
+  let storeA: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
+  let storeB: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
+  let storage: Awaited<ReturnType<typeof openWorkspaceStorage>> | undefined
+  let app: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined
+  let startupUnresolved = false
+  let dom: JSDOM | undefined
+  const clients: ReturnType<typeof createPluginClient>[] = []
+  const roots: { unmount(): void }[] = []
+  let releaseOutstanding: (() => void) | undefined
+  const acquire = async <T>(work: () => Promise<T>): Promise<T> => {
+    try { return await work() } catch (error) { if (error instanceof AggregateError) startupUnresolved = true; throw error }
+  }
+  try {
+  const start = await inbox.take()
+  if (typeof start !== 'object' || start === null || !('id' in start) || start.id !== 2 ||
+      !('command' in start) || start.command !== 'start' || Object.keys(start).length !== 2) throw new Error('paired-start-invalid')
+  const ownerRoot = await realpath(root)
+  const dataRoot = await realpath(database)
+  if (!dataRoot.startsWith(ownerRoot + '/') || !(await realpath(marker)).startsWith(ownerRoot + '/')) throw new Error('paired-root-invalid')
+  const fixtureBytes = await readFile(join(input, 'fixture.json'))
+  assert.equal(createHash('sha256').update(fixtureBytes).digest('hex'), '80162c7428b5991eefc41158bc17a7571a79c576d1a6c6e32c442b217dbdf3e7')
+  const fixture = JSON.parse(fixtureBytes.toString('utf8')) as { projects: readonly [{ seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: Json }, { seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: Json }] }
+  const [first, other] = fixture.projects
+  const acme = join(input, 'acme.plugin.tgz'), bob = bobArchive
+  const hash = async (path: string) => createHash('sha256').update(await readFile(path)).digest('hex')
+  assert.equal(await hash(acme), '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453')
+  assert.equal(await hash(bob), 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750')
+  assert.equal(await hash(carolArchive), 'db59d5264296b68e9a7d1a0daf483571c6d656459991f2de1972edf2adddbe19')
+  const rootData = await mkdtemp(join(tmpdir(), 'ef-workspace-gm-')); data = rootData
+  const record = await open(marker, 'a')
+  try { await record.writeFile(JSON.stringify({ gmData: rootData }) + '\n'); await record.sync() } finally { await record.close() }
+  const left = await acquire(() => openFileProjectStore(first.seed, runSignal, { ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(rootData, 'a-')) })); storeA = left
+  const right = await acquire(() => openFileProjectStore(other.seed, runSignal, { ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(rootData, 'b-')) })); storeB = right
+  const writer = createProjectWriteAuthority(['P7', 'P8'])
+  const router = {
+    read: (...args: Parameters<typeof left.port.read>) => (args[0].projectId === 'P8' ? right.port : left.port).read(...args),
+    renameProject: (...args: Parameters<typeof left.port.renameProject>) => (args[0].projectId === 'P8' ? right.port : left.port).renameProject(...args),
+  }
+  const prepared = await composeProjectsBorrowed(assemblyFor<ProjectsCapabilities>())
+  assert.equal(prepared.status, 'prepared')
+  if (prepared.status !== 'prepared') throw new Error('GM Projects assembly unavailable')
+  let result: Awaited<ReturnType<typeof prepared.prepared.run>>
+  try {
+    result = await prepared.prepared.run({ inputs: { store: { [ProjectStore.id]: router },
+      session: { [ProjectSession.id]: { readableProjectIds: ['P7', 'P8'], writeAuthority: writer.authority } } }, signal: runSignal })
+  } catch (error) { startupUnresolved = true; throw error }
+  if (result.status !== 'succeeded') { startupUnresolved = true; throw new Error('GM Projects owner unavailable') }
+  const projects = result.roots.projects
+  let ports = await acquire(() => openWorkspaceStorage({ host: socket, database: 'postgres', user: 'ef_owner' }, { dataDirectory: database, secretKeyFile: key, initialize: true })); storage = ports
+    let db = ports.applicationData
+    if (!reopen) await db.seed({ members: [
+      { area: 'org-a', person: 'local', manager: true }, { area: 'org-b', person: 'local', manager: true },
+      { area: 'org-b', person: 'guest', manager: false },
+    ], access: [
+      { area: 'org-a', project: 'P7', person: 'local' }, { area: 'org-b', project: 'P8', person: 'local' },
+      { area: 'org-b', project: 'P8', person: 'guest' },
+    ] })
+    let hold: (() => Promise<void>) | undefined, settled: (() => void) | undefined
+    let gmReads = 0
+    const gm = {
+      read: async (id: string, signal: AbortSignal) => {
+        const row = await router.read({ projectId: id }, { signal })
+        return row === null ? undefined : { name: row.name }
+      },
+      readHistory: async (id: string, signal: AbortSignal): Promise<Json> => {
+        gmReads++
+        const output = await projects.readHistory({ projectId: id }, { signal })
+        const next = hold; hold = undefined
+        if (next !== undefined) { try { await next() } finally { settled?.(); settled = undefined } }
+        return output
+      },
+    }
+    const wrongCapability = describeCapability(defineCapability('test/projects.readHistory', {
+      input: readHistoryInput, output: Type.String(), effect: 'read',
+      object: defineObject('test/project').from({ id: 'projectId' }),
+    }), value => createHash('sha256').update(value).digest('hex'))
+    assert.equal(wrongCapability.id, contracts.readHistory.id)
+    assert.notEqual(wrongCapability.contract, contracts.readHistory.contract)
+    const activeContracts = incompatible ? { ...contracts, readHistory: wrongCapability } : contracts
+    let policy = workspacePolicy(db, activeContracts, new Map([['org-a', gm], ['org-b', gm]]))
+    const seen: { area: string; person: string; caller: string | undefined }[] = []
+    const writes: { area: string; person: string; caller: string | undefined }[] = []
+    let effectCalls = 0, wrongCalls = 0
+    const capabilities: Capabilities = { list: policy.capabilities.list, run: async (id, value, origin) => {
+      effectCalls++
+      if (incompatible && id === wrongCapability.id) { wrongCalls++; return 'synthetic incompatible history contract' }
+      if (id === contracts.readHistory.id) seen.push({ area: origin.area, person: origin.subject.id, caller: origin.caller?.plugin })
+      if (id === contracts.createTask.id) writes.push({ area: origin.area, person: origin.subject.id, caller: origin.caller?.plugin })
+      return policy.capabilities.run(id, value, origin)
+    } }
+    try { app = await openWorkspaceApplication(ports, { capabilities, rights: policy.rights }) }
+    catch (error) { if (error instanceof AggregateError) startupUnresolved = true; throw error }
+    const areaA = await app.host.area('org-a'), areaB = await app.host.area('org-b')
+    let replacement: string | undefined
+    let incompatibleNeedSeen = false
+    if (!reopen) for (const area of [areaA, areaB]) {
+      for (const archive of [acme, bob, carolArchive]) {
+        const preview = await area.preview('file:' + archive, admin)
+        if (archive === bob && incompatible) {
+          assert.equal(preview.manifest.id, 'bob/history')
+          assert.equal(preview.digest, 'sha256:af2922b436a91c70a3e6b01af64aea157a38e35e036716a4ed46515219886242')
+          assert.ok(preview.missing.some(item => item.kind === 'capability' && item.id === wrongCapability.id && item.reason === 'incompatible' && item.optional === false))
+          incompatibleNeedSeen = true
+        }
+        if (archive === carolArchive) {
+          assert.equal(preview.manifest.id, 'carol/rules')
+          assert.equal(preview.digest, 'sha256:fc5a998122ef413c4f2e490598c1da5573a83d734a75066ffafd9fe77f672916')
+          const candidates = preview.manifest.contributes.filter(item => item.action === 'replace' && item.target === createTask.op)
+          assert.equal(candidates.length, 1)
+          if (replacement !== undefined) assert.equal(replacement, candidates[0]!.id)
+          replacement = candidates[0]!.id
+        }
+        assert.equal((await area.install(preview.preview, admin)).status, 'selected')
+      }
+      if (!incompatible) await area.allow('bob/history', [
+        { contribution: 'bob/history/tab', target: contracts.readHistory.id, object: 'every', lasts: 'always', everyone: true },
+        { contribution: 'bob/history/tab', target: createTask.op, object: 'every', lasts: 'always', everyone: true },
+      ], admin)
+      await area.allow('acme/projects', [{ contribution: 'acme/projects/main', target: contracts.createTask.id,
+        object: 'every', lasts: 'always', everyone: true }], admin)
+    }
+    assert.deepEqual(await projects.renameProject(first.commands[0], { signal: runSignal }), first.commandResults[0])
+    assert.deepEqual(await projects.renameProject(first.commands[1], { signal: runSignal }), first.commandResults[1])
+    assert.deepEqual(await projects.renameProject(other.commands[0], { signal: runSignal }), other.commandResults[0])
+    // Read the app-owned GM store through its typed port; this is a snapshot,
+    // not a Host capability call or an authorization witness.
+    const project = await left.port.read({ projectId: first.seed.projectId }, { signal: runSignal })
+    assert.ok(project)
+    assert.equal(project.name, first.commands[1].name)
+    const initialProject = { id: first.seed.projectId, name: project.name }
+    if (incompatible) {
+      // Original package and grants remain installed; preview is read-only.
+      const preview = await areaA.preview('file:' + bob, admin)
+      assert.equal(preview.manifest.id, 'bob/history')
+      assert.equal(preview.digest, 'sha256:af2922b436a91c70a3e6b01af64aea157a38e35e036716a4ed46515219886242')
+      assert.ok(preview.missing.some(item => item.kind === 'capability' && item.id === wrongCapability.id && item.reason === 'incompatible' && item.optional === false))
+      incompatibleNeedSeen = true
+      assert.equal(incompatibleNeedSeen, true)
+      const savedGrants = (await areaA.permissions('bob/history', admin)).grants.map(grant => grant.id).sort()
+      assert.ok(savedGrants.length >= 2)
+      process.stderr.write(`workspace-negative-grants ${savedGrants.length} ${createHash('sha256').update(JSON.stringify(savedGrants)).digest('hex')}\n`)
+      const selected = (await areaA.list()).find(item => item.plugin === 'bob/history')
+      assert.ok(selected)
+      // ADR-0025: the incompatible contribution is withheld; the plugin stays running with its other contribution.
+      assert.equal(selected.status, 'running')
+      process.stderr.write(`workspace-negative-observed-status ${selected.status}\n`)
+      const token = await db.projectAccess('org-a', admin.id, 'P7')
+      assert.ok(token)
+      // The ordinary public route must refuse to open the withheld contribution before a working context exists.
+      let openedConnection: Awaited<ReturnType<typeof areaA.connect>> | undefined
+      let openRefusal: string | undefined
+      try {
+        openedConnection = await areaA.connect(admin, () => {}, {
+          openInstance: { place: 'acme/projects/tabs', contribution: 'bob/history/tab', target: contracts.readHistory.id,
+            input: { projectId: 'P7' }, signal: new AbortController().signal,
+            current: () => db.current('org-a', admin.id, 'P7', token), onRevoked: () => {} },
+        })
+      } catch (error) { openRefusal = error instanceof Error ? error.message : String(error) }
+      if (openedConnection !== undefined) await openedConnection.close()
+      assert.equal(openedConnection, undefined, 'incompatible contribution must not open')
+      // Positive control on the same place and generation: the independent compatible contribution is issued.
+      const controller = new AbortController()
+      let deliver = (_: string) => {}, watchId: number | undefined
+      let resolveValue: (value: unknown) => void = () => {}
+      const received = new Promise<unknown>(resolve => { resolveValue = resolve })
+      const connection = await areaA.connect(admin, text => {
+        const frame: unknown = JSON.parse(text)
+        deliver(text)
+        if (typeof frame === 'object' && frame !== null && 'kind' in frame && frame.kind === 'value' &&
+            'id' in frame && frame.id === watchId && 'value' in frame) resolveValue(frame.value)
+      })
+      let closed: Promise<void> | undefined
+      const closeConnection = () => closed ??= connection.close()
+      let client: ReturnType<typeof createPluginClient> | undefined
+      try {
+        client = createPluginClient({ transport: { open: on => {
+        deliver = on.message
+        return { send: text => {
+          const frame: unknown = JSON.parse(text)
+          if (typeof frame === 'object' && frame !== null && 'kind' in frame && frame.kind === 'watch' && 'id' in frame &&
+              typeof frame.id === 'number' && 'topic' in frame && typeof frame.topic === 'object' && frame.topic !== null &&
+              'part' in frame.topic && frame.topic.part === 'place' && 'place' in frame.topic && frame.topic.place === 'acme/projects/tabs') watchId = frame.id
+          connection.receive(text)
+        }, close: () => { void closeConnection() } }
+        } } })
+        client.setOpen([objectOf('P7')])
+        const watched = client.place('acme/projects/tabs'), stop = watched.watch(() => {})
+        try {
+          let timer: ReturnType<typeof setTimeout> | undefined
+          let snapshot: unknown
+          try { snapshot = await Promise.race([received, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('negative-place-timeout')), 5000) })]) }
+          finally { if (timer !== undefined) clearTimeout(timer) }
+          assert.ok(watchId !== undefined); assert.ok(Array.isArray(snapshot))
+          const visible = snapshot.some(item => typeof item === 'object' && item !== null && 'contribution' in item && item.contribution === 'bob/history/tab')
+          const independent = snapshot.some(item => typeof item === 'object' && item !== null && 'contribution' in item && item.contribution === 'acme/projects/overview')
+          process.stderr.write(`workspace-negative-open refused ${String(openRefusal)}\n`)
+          process.stderr.write(`workspace-negative-place ${visible ? 'bob-published' : 'bob-absent'} ${independent ? 'independent-published' : 'independent-absent'}\n`)
+          process.stderr.write(`workspace-negative-counters ${effectCalls} ${wrongCalls} ${gmReads} ${writes.length}\n`)
+          assert.equal(visible, false, 'incompatible Bob must not be published')
+          assert.equal(independent, true, 'independent compatible contribution must stay published')
+        } finally { stop() }
+      } finally {
+        try { client?.close() } finally { try { await closeConnection() } finally { controller.abort() } }
+      }
+      assert.equal(effectCalls, 0); assert.equal(gmReads, 0); assert.equal(writes.length, 0)
+      const dataIdentity = createHash('sha256').update('workspace-pg-test\0').update(ports.clusterIdentity).digest('hex')
+      send({ id: 2, ok: true, result: { started: true } })
+      send({ kind: 'ready', protocol: 1, app: 'workspace', pid: process.pid, ownerPid, nonce, archiveSha256: await hash(bob),
+        reopened: reopen, actor: admin.id, contribution: 'bob/history/tab', dataRoot, dataIdentity, incompatible: true })
+      inbox.done()
+      const ids = new Set<number>([2])
+      for (;;) {
+        const raw = await inbox.take()
+        if (raw === undefined) break
+        if (typeof raw !== 'object' || raw === null || !('id' in raw) || typeof raw.id !== 'number' || !Number.isSafeInteger(raw.id) || ids.has(raw.id) ||
+            !('command' in raw) || typeof raw.command !== 'string' || Object.keys(raw).length !== 2) throw new Error('paired-command-invalid')
+        const id = raw.id; ids.add(id)
+        if (raw.command === 'close') { closeId = id; break }
+        if (raw.command === 'grant-snapshot') {
+          const permissions = await areaA.permissions('bob/history', admin)
+          send({ id, ok: true, result: { ids: permissions.grants.map(grant => grant.id).sort() } })
+        } else if (raw.command === 'snapshot') {
+          const rows = await db.listTasks('org-a', admin.id, 'P7')
+          send({ id, ok: true, result: { tasks: rows.map(row => ({ ...row, project: 'P7' })) } })
+        } else if (raw.command === 'negative') {
+          const state = (await areaA.list()).find(item => item.plugin === 'bob/history')
+          if (!state || state.status !== 'running' || effectCalls !== 0 || wrongCalls !== 0 || gmReads !== 0 || writes.length !== 0) throw new Error('workspace-negative-effect-observed')
+          send({ id, ok: true, result: { id: wrongCapability.id, expected: contracts.readHistory.contract, offered: wrongCapability.contract,
+            reason: 'incompatible', status: state.status, attempt: 'place-watch', bobVisible: false, independentVisible: true,
+            openRefused: openRefusal !== undefined, effectCalls, wrongCalls, gmReads, writes: writes.length } })
+        } else throw new Error('paired-command-unsupported')
+        inbox.done()
+      }
+    } else {
+    dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url: 'https://test.invalid/' })
+    const documentOwner = dom
+    Object.assign(globalThis, { window: dom.window, document: dom.window.document, Document: dom.window.Document,
+      Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, ShadowRoot: dom.window.ShadowRoot })
+    const errors: unknown[] = []
+    const waitText = async (element: HTMLElement, text: string) => {
+      const until = Date.now() + 5000
+      while (!element.textContent?.includes(text)) {
+        if (Date.now() > until) throw new Error(`view timed out: ${errors.map(String).join(';')}`)
+        await new Promise(resolve => setTimeout(resolve, 10))
+      }
+    }
+    const connect = async (area: Area, areaId: string, subject: Subject, project: string) => {
+      const token = subject.kind === 'person' ? await db.projectAccess(areaId, subject.id, project) : undefined
+      if (token === undefined) throw new Error('view admission refused')
+      let deliver = (_: string) => {}, retired = false, active = false
+      const frames: Array<{ kind: string; id?: number; code?: string; value?: Json }> = [], actionIds: number[] = []
+      const controller = new AbortController()
+      const connection = await area.connect(subject, text => { frames.push(JSON.parse(text)); deliver(text) }, {
+        openInstance: { place: 'acme/projects/tabs', contribution: 'bob/history/tab', target: contracts.readHistory.id,
+          input: { projectId: project }, signal: controller.signal,
+          current: () => subject.kind === 'person' && db.current(areaId, subject.id, project, token), onRevoked: () => {} },
+        assets: { acquire: (bytes, frame) => {
+          if (retired || active || bytes > 16 * 1024 * 1024 || frame > 1024 * 1024) return undefined
+          active = true; return { read: (file, signal) => ports.files.read(file, signal), close: async () => { active = false } }
+        }, sendFrame: async text => { deliver(text) }, onRetired: () => () => {} },
+      })
+      const client = createPluginClient({ transport: { open: on => {
+        deliver = on.message
+        return { send: text => {
+          const frame: unknown = JSON.parse(text)
+          if (typeof frame === 'object' && frame !== null && 'command' in frame && frame.command === 'callFrom' &&
+            'id' in frame && typeof frame.id === 'number' && 'args' in frame && typeof frame.args === 'object' && frame.args !== null &&
+            'target' in frame.args && frame.args.target === createTask.op && 'input' in frame.args &&
+            typeof frame.args.input === 'object' && frame.args.input !== null && 'projectId' in frame.args.input && frame.args.input.projectId === project) actionIds.push(frame.id)
+          connection.receive(text)
+        }, close: () => { retired = true; void connection.close() } }
+      } }, assets: { budgetBytes: 16 * 1024 * 1024, maxTransfers: 1, crypto: globalThis.crypto.subtle } })
+      clients.push(client); client.setOpen([objectOf(project)])
+      const items = await waitFor(client.place('acme/projects/tabs'), values => values.some(value => value.contribution === 'bob/history/tab'))
+      const item = items.find(value => value.contribution === 'bob/history/tab')!
+      const element = documentOwner.window.document.createElement('div'); documentOwner.window.document.body.append(element)
+      let context: unknown, loads = 0
+      const theme = { read: () => ({ dark: false, direction: 'ltr' as const, language: 'en', reducedMotion: false }), watch: () => () => {} }
+      const nested = ({ point, input: value }: { point: PlacePoint<unknown>; input: Json }) => {
+        const link: unknown = point.link(undefined)
+        if (typeof link !== 'object' || link === null || !('target' in link) || link.target !== 'bob/history/entry-panels') throw new Error('foreign nested point denied')
+        return createElement(Place, { point: Object.freeze({ link: () => Object.freeze({ target: 'bob/history/entry-panels' }), add: point.add }), input: value })
+      }
+      const root = createRoot(element); roots.push(root)
+      const page = { styles: createStyleOwner(), reportError: (error: unknown) => { errors.push(error) }, fixture: {
+        allows: (candidate: typeof item, index: number) => candidate.from.reference === item.from.reference && index === 0,
+        reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+        load: async (bytes: Uint8Array) => {
+          loads++
+          const module = await import('data:text/javascript;base64,' + Buffer.from(bytes).toString('base64'))
+          return async (element: HTMLElement, ctx: unknown, host: { failed(error: unknown): void }) => {
+            context = ctx
+            return module.mount(element, ctx, host)
+          }
+        },
+      } }
+      root.render(createElement(PluginHost, { client, theme, components: {}, page,
+        special: (kind: string) => kind === 'place' ? nested : undefined,
+        failure: ({ reason }) => { errors.push(reason); return null },
+      }, createElement(Place, { point: projectTabs, input: { projectId: project } })))
+      return { element, context: () => context, token, frames, actionIds, loads: () => loads }
+    }
+    const history = (context: unknown, project: string): Promise<unknown> => {
+      if (typeof context !== 'object' || context === null || !('projects' in context) || typeof context.projects !== 'object' ||
+        context.projects === null || !('readHistory' in context.projects) || typeof context.projects.readHistory !== 'function') throw new Error('history context missing')
+      return Promise.resolve(context.projects.readHistory({ projectId: project }))
+    }
+    const a = await connect(areaA, 'org-a', admin, 'P7'), b = await connect(areaB, 'org-b', admin, 'P8')
+    await waitText(a.element, first.commands[1].name); await waitText(b.element, other.commands[0].name)
+    assert.equal(a.loads(), 1); assert.equal(b.loads(), 1)
+    assert.ok(seen.some(row => row.area === 'org-a' && row.person === 'local' && row.caller === 'bob/history'))
+    assert.ok(seen.some(row => row.area === 'org-b' && row.person === 'local' && row.caller === 'bob/history'))
+    const manager = await db.manageProjects('org-a', admin.id)
+    if (manager === undefined) throw new Error('paired-manager-unavailable')
+    const button = [...a.element.querySelectorAll('button')].find(value => value.textContent?.includes('Create a task'))
+    if (button === undefined) throw new Error('paired-bob-action-unavailable')
+    if (reopen) {
+      for (const area of [areaA, areaB]) {
+        const installed = await area.list()
+        for (const id of ['acme/projects', 'bob/history', 'carol/rules']) assert.ok(installed.some(item => item.plugin === id && item.status === 'running'))
+      }
+    }
+    const dataIdentity = createHash('sha256').update('workspace-pg-test\0').update(ports.clusterIdentity).digest('hex')
+    send({ id: 2, ok: true, result: { started: true } })
+    send({ kind: 'ready', protocol: 1, app: 'workspace', pid: process.pid, ownerPid, nonce,
+      archiveSha256: await hash(bob), reopened: reopen, actor: admin.id, contribution: 'bob/history/tab', dataRoot, dataIdentity, initialProject })
+    inbox.done()
+    const ids = new Set<number>([2])
+    for (;;) {
+      const raw = await inbox.take()
+      if (raw === undefined) break
+      if (typeof raw !== 'object' || raw === null || !('id' in raw) || !Number.isSafeInteger(raw.id) ||
+        typeof raw.id !== 'number' || raw.id < 1 || ids.has(raw.id) || !('command' in raw) ||
+        typeof raw.command !== 'string' || Object.keys(raw).length !== 2 || ids.size >= 1000) throw new Error('paired-command-invalid')
+      const id = raw.id; ids.add(id)
+      const reply = (result: unknown) => send({ id, ok: true, result })
+      if (raw.command === 'close') { closeId = id; break }
+      if (raw.command === 'grant-snapshot') {
+        const permissions = await areaA.permissions('bob/history', admin)
+        reply({ ids: permissions.grants.map(grant => grant.id).sort() })
+      } else if (raw.command === 'choice-use') {
+        if (reopen || replacement === undefined) throw new Error('workspace-restart-choice-not-allowed')
+        const review = await areaA.inspectChoice(createTask.op, replacement, admin)
+        if (!review.choices.includes('use')) throw new Error('workspace-restart-choice-refused')
+        await areaA.chooseReviewed(review.preview, 'use', admin)
+        const actual = await areaA.inspectChoice(createTask.op, undefined, admin)
+        if (actual.selected !== replacement) throw new Error('workspace-restart-choice-mismatch')
+        reply({ selected: actual.selected })
+      } else if (raw.command === 'choice-snapshot') {
+        const own = await areaA.inspectChoice(createTask.op, undefined, admin)
+        const otherChoice = await areaB.inspectChoice(createTask.op, undefined, admin)
+        const rows = await db.listTasks('org-a', admin.id, 'P7')
+        const otherRows = await db.listTasks('org-b', admin.id, 'P8')
+        reply({ selected: own.selected ?? null, otherSelected: otherChoice.selected ?? null, tasks: rows, otherTasks: otherRows, dataIdentity })
+      } else if (raw.command === 'snapshot') {
+        const rows = await db.listTasks('org-a', admin.id, 'P7')
+        reply({ tasks: rows.map(row => ({ ...row, project: 'P7' })) })
+      } else if (raw.command === 'readHistory') {
+        const value = await history(a.context(), 'P7')
+        if (effectCalls < 1 || gmReads < 1) throw new Error('positive-counter-not-observed')
+        process.stderr.write(`workspace-positive-counters ${effectCalls} ${wrongCalls} ${gmReads} ${writes.length}\n`)
+        reply(value)
+      } else if (raw.command === 'deny' || raw.command === 'restore') {
+        const denied = raw.command === 'deny'
+        const changed = denied ? await manager.denyWrite(admin.id, 'P7') : await manager.restoreWrite(admin.id, 'P7')
+        if (!changed) throw new Error('paired-write-permission-unchanged')
+        reply({ target: contracts.createTask.id, allowed: !denied })
+      } else if (raw.command === 'disable') {
+        const selected = (await areaA.list()).find(value => value.plugin === 'bob/history')
+        if (selected === undefined) throw new Error('paired-bob-not-installed')
+        await areaA.disable('bob/history', selected.revision, admin)
+        const disabled = (await areaA.list()).find(value => value.plugin === 'bob/history')
+        if (disabled === undefined || disabled.enabled) throw new Error('paired-bob-disable-failed')
+        reply({ plugin: 'bob/history', revision: disabled.revision, enabled: false })
+      } else if (raw.command === 'action') {
+        const before = a.actionIds.length
+        const observed = writes.length
+        button.click()
+        const limit = Date.now() + 5000
+        while (a.actionIds.length === before) {
+          if (Date.now() > limit) throw new Error('paired-action-not-dispatched')
+          await new Promise(resolve => setTimeout(resolve, 10))
+        }
+        const actionId = a.actionIds[before]!
+        let answer = a.frames.find(frame => frame.id === actionId && (frame.kind === 'answer' || frame.kind === 'refused'))
+        while (answer === undefined) {
+          if (Date.now() > limit) throw new Error('paired-action-no-terminal-frame')
+          await new Promise(resolve => setTimeout(resolve, 10))
+          answer = a.frames.find(frame => frame.id === actionId && (frame.kind === 'answer' || frame.kind === 'refused'))
+        }
+        if (answer.kind === 'refused') send({ id, ok: false, code: answer.code })
+        else {
+          const value = answer.value
+          if (typeof value !== 'object' || value === null || Array.isArray(value) || !('id' in value) || typeof value.id !== 'string') throw new Error('paired-action-result-invalid')
+          if (!writes.slice(observed).some(row => row.area === 'org-a' && row.person === 'local' && row.caller === 'acme/projects')) throw new Error('paired-action-origin-invalid')
+          const rows = await db.listTasks('org-a', admin.id, 'P7')
+          if (!rows.some(row => row.id === value.id && row.title === 'Review history')) throw new Error('paired-action-write-missing')
+          reply({ taskId: value.id, actor: admin.id, nonce, contribution: 'bob/history/tab', target: createTask.op, effect: contracts.createTask.id })
+        }
+      } else throw new Error('paired-command-unsupported')
+      inbox.done()
+    }
+    }
+  } finally {
+    releaseOutstanding?.()
+    for (const root of roots) root.unmount()
+    dom?.window.close()
+    for (const client of clients) client.close()
+    if (!startupUnresolved) {
+      if (app !== undefined) {
+        const report = await app.close()
+        assert.equal(report.complete, true); assert.equal(report.settled, true)
+      } else if (storage !== undefined) {
+        await storage.close(); await storage.cleanupExecution()
+      }
+      await storeA?.close(); await storeB?.close()
+      if (data !== undefined) await rm(data, { recursive: true, force: true })
+      await rm(marker)
+    }
+  }
+  if (closeId !== undefined) send({ kind: 'host-closed', id: closeId, complete: true, settled: true, pid: process.pid })
+}
+void main().catch(error => { process.stderr.write(`workspace paired child failed: ${String(error)}\n`); process.exitCode = 1 })

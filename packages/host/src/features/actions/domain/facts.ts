@@ -86,6 +86,7 @@ export function accessFacts(sources: FactSources) {
     action: entry.action,
     target: entry.target,
     uses: usesOf(manifest, entry),
+    needs: manifest.needs,
   })))
   const usesById = new Map(contributions.map((entry) => [entry.caller.contribution, entry]))
   const needsOf = ({ handler, replacement }: PlannedOperation): Target["needs"] => {

@@ -6,18 +6,22 @@ import type { Json } from "@extension-foundation/core"
 import type { AuthorizedItem, NestedItem, ResolvedSource, ViewOpen } from "../contracts/view.ts"
 import type { Subject } from "../../installations/contracts/subject.ts"
 import type { AreaState } from "../application/records/area-state.ts"
+import { withheldOf } from "../domain/missing.ts"
 import { resolveSource } from "../application/records/view-source.ts"
 import type { Wired } from "./wiring.ts"
 
 export const viewItems = (wired: Wired, state: AreaState, place: string, by: Subject) => Effect.gen(function* () {
   const items = wired.neighbours.actions.items(state.area, place)
   const layout = yield* wired.choices.read(state.area, by, place)
+  const contracts = new Map(wired.capabilities.list().map(({ id, contract }) => [id, contract]))
   const result: AuthorizedItem[] = []
   for (const item of items) {
     const active = state.active.find((entry) => entry.installation.key.plugin === item.plugin)
     const runtime = wired.neighbours.running.observe({ area: state.area, plugin: item.plugin })
     if (active === undefined || runtime === undefined) {continue}
     const { installation, manifest } = active
+    const matched = manifest.contributes.find((entry) => entry.id === item.contribution)
+    if (matched === undefined || withheldOf(manifest, matched, contracts).length > 0) {continue}
     const source: ResolvedSource = { area: state.area, plugin: item.plugin, contribution: item.contribution,
       revocation: wired.permissions.grants.revocation(installation.key), installationId: installation.installationId, generationId: installation.generationId, executionId: runtime.executionId }
     const found = yield* resolveSource(wired.viewSources, state, source)
@@ -25,7 +29,10 @@ export const viewItems = (wired: Wired, state: AreaState, place: string, by: Sub
     const settings = contribution.uses.some(({ id }) => id === "host/settings")
       ? yield* wired.permissions.settings.read(installation.key, by) : undefined
     yield* resolveSource(wired.viewSources, state, source)
-    const available = new Set([...wired.capabilities.list().map(({ id }) => id), ...state.active.flatMap(({ manifest: current }) => [
+    const available = new Set([...wired.capabilities.list().flatMap(({ id, contract }) => {
+      const need = manifest.needs.find((entry) => entry.id === id)
+      return need === undefined || need.contract === contract ? [id] : []
+    }), ...state.active.flatMap(({ manifest: current }) => [
       ...current.opens.operations.map(({ id }) => id), ...current.opens.events.map(({ id }) => id), ...current.state.filter(({ allow }) => allow.includes("read")).map(({ id }) => id),
     ])])
     const run = contribution.fields.run
@@ -48,11 +55,15 @@ export const openView = (wired: Wired, state: AreaState, request: ViewOpen, by: 
   const owners = state.active.flatMap(({ manifest }) => manifest.opens.places.filter(({ id }) => id === request.place))
   const owner = owners.at(0)
   if (owners.length !== 1 || owner === undefined || !Value.Check(Type.Unsafe(owner.input), request.input)) {return yield* Effect.fail(new HostError("bad-value"))}
-  const contributions = state.active.flatMap(({ manifest }) => manifest.contributes.filter(({ id }) => id === request.contribution))
-  const contribution = contributions.at(0)
-  if (contributions.length !== 1 || contribution?.action !== "add" || contribution.target !== request.place
-    || contribution.input !== undefined || (contribution.views?.length ?? 0) === 0
+  const offered = state.active.flatMap(({ manifest }) => manifest.contributes
+    .filter(({ id }) => id === request.contribution).map((contribution) => ({ manifest, contribution })))
+  const found = offered.at(0)
+  const contribution = found?.contribution
+  if (offered.length !== 1 || found === undefined || contribution === undefined || contribution.action !== "add"
+    || contribution.target !== request.place || contribution.input !== undefined || (contribution.views?.length ?? 0) === 0
     || !contribution.uses.some(({ id }) => id === request.target)) {return yield* Effect.fail(unavailable())}
+  const contracts = new Map(wired.capabilities.list().map(({ id, contract }) => [id, contract]))
+  if (withheldOf(found.manifest, contribution, contracts).length > 0) {return yield* Effect.fail(unavailable())}
   const items = yield* viewItems(wired, state, request.place, by)
   const matches = items.filter((item) => item.contribution === request.contribution && item.views.length > 0 && item.input === undefined)
   if (matches.length !== 1 || !request.current()) {return yield* Effect.fail(unavailable())}

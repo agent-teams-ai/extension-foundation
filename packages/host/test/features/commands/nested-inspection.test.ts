@@ -27,7 +27,7 @@ test("nested inspection refuses an earlier child retired during a later parent l
     neighbours: { actions: { items: () => [{ id: childContribution.id, plugin: childPlugin, contribution: childContribution.id, fields: {} }] }, running: { observe: ({ plugin }: { plugin: string }) => runtime(plugin) } },
     choices: { read: () => Effect.succeed({ hidden: [], order: [] }) },
     permissions: { grants: { revocation: () => 1 } }, capabilities: { list: () => [] },
-    viewSources: { revocation: () => 1, running: { observe: ({ plugin }: { plugin: string }) => runtime(plugin) },
+    viewSources: { revocation: () => 1, contracts: () => new Map(), running: { observe: ({ plugin }: { plugin: string }) => runtime(plugin) },
       fail: (code: string) => new HostError(code), installations: { get: ({ plugin }: { plugin: string }) => Effect.promise(async () => {
         if (plugin === parentPlugin && ++parentReads === 2) { entered.resolve(); await release.promise }
         return plugin === parentPlugin ? parentInstallation : childInstallation
