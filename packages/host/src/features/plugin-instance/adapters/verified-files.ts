@@ -7,6 +7,10 @@ import type { PluginFile } from "../contracts/files.ts"
 /** S9's per-resource limit, in the same binary units as the package limits. */
 export const pluginResourceLimit = 5 * 1024 * 1024
 const sha256 = (value: string | Uint8Array): string => createHash("sha256").update(value).digest("hex")
+const typedArrayPrototype = Object.getPrototypeOf(Uint8Array.prototype) as object
+const intrinsicLength = Object.getOwnPropertyDescriptor(typedArrayPrototype, "length")?.get
+const intrinsicTag = Object.getOwnPropertyDescriptor(typedArrayPrototype, Symbol.toStringTag)?.get
+const intrinsicSet = Uint8Array.prototype.set
 
 /** Copy and authenticate the complete inventory synchronously, before yielding to I/O. */
 export function snapshotPackage(input: PackageContents): PackageContents {
@@ -36,10 +40,15 @@ export function validateResourceTuple(file: PluginFile, signal: AbortSignal): vo
 /** Always returns a detached copy; no importer or pathname lookup is involved. */
 export function verifiedResource(file: PluginFile, bytes: Uint8Array | undefined, signal: AbortSignal): Uint8Array {
   validateResourceTuple(file, signal)
-  if (bytes === undefined || bytes.length !== file.size) {
-    throw new PluginFileUnavailable()
-  }
-  const detached = Uint8Array.from(bytes)
+  if (bytes === undefined || intrinsicLength === undefined || intrinsicTag === undefined) {throw new PluginFileUnavailable()}
+  let detached: Uint8Array
+  try {
+    if (Reflect.apply(intrinsicTag, bytes, []) !== "Uint8Array" || Reflect.apply(intrinsicLength, bytes, []) !== file.size) {
+      throw new PluginFileUnavailable()
+    }
+    detached = new Uint8Array(file.size)
+    intrinsicSet.call(detached, bytes)
+  } catch { throw new PluginFileUnavailable() }
   if (detached.length !== file.size || `sha256:${sha256(detached)}` !== file.fileDigest) {throw new PluginFileUnavailable()}
   if (signal.aborted) {throw signal.reason}
   return detached

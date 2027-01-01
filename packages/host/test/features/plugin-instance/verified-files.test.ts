@@ -13,3 +13,15 @@ test("verified resources return an authenticated private snapshot", () => {
   assert.deepEqual([...result], [1, 2, 3])
   assert.throws(() => verifiedResource(file, source, new AbortController().signal), { name: "PluginFileUnavailable" })
 })
+
+test("resource snapshot uses intrinsic bounds without invoking a supplied iterator", () => {
+  const source = new Uint8Array([1, 2, 3])
+  Object.defineProperty(source, "length", { get: () => { throw new Error("user length getter") } })
+  Object.defineProperty(source, Symbol.iterator, { value: () => { throw new Error("user iterator") } })
+  const file = { packageDigest: `sha256:${"1".repeat(64)}`, path: "view.js", size: 3,
+    fileDigest: `sha256:${createHash("sha256").update(new Uint8Array([1, 2, 3])).digest("hex")}` }
+  assert.deepEqual([...verifiedResource(file, source, new AbortController().signal)], [1, 2, 3])
+  const shorter = new Uint8Array([1, 2])
+  Object.defineProperty(shorter, "length", { value: 3 })
+  assert.throws(() => verifiedResource(file, shorter, new AbortController().signal), { name: "PluginFileUnavailable" })
+})
