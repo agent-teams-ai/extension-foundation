@@ -34,6 +34,12 @@ test("an installed Notes window reviews and updates an actual packed plugin thro
       await management.getByRole("status").filter({ hasText: "Installation: selected" }).waitFor();
       const plugin = page.getByRole("listitem", { name: "dave/sender", exact: true });
       await plugin.getByText("dave/sender 1.0.0: running", { exact: true }).waitFor();
+      await desktop.reconnect();
+      assert.equal(await preview.count(), 0, "reconnect cannot restore the old install review");
+      assert.equal(await management.getByRole("button", { name: "Preview package", exact: true }).isDisabled(), true);
+      await management.getByRole("button", { name: "Check installation status", exact: true }).click();
+      await management.getByRole("status").filter({ hasText: "Installation: selected" }).waitFor();
+      assert.equal(await management.getByRole("button", { name: "Preview package", exact: true }).isEnabled(), true);
       await management.getByLabel("Package file source", { exact: true }).fill("file:" + after.archive);
       await management.getByRole("button", { name: "Preview package", exact: true }).click();
       await preview.getByText("Digest: " + after.digest, { exact: true }).waitFor();
@@ -46,6 +52,7 @@ test("an installed Notes window reviews and updates an actual packed plugin thro
       await management.getByRole("button", { name: "Check update status", exact: true }).click();
       await management.getByRole("status").filter({ hasText: "Update: selected" }).waitFor();
       await desktop.reconnect();
+      assert.equal(await management.getByRole("button", { name: "Preview package", exact: true }).isDisabled(), true);
       await management.getByRole("button", { name: "Check update status", exact: true }).click();
       await management.getByRole("status").filter({ hasText: "Update: selected" }).waitFor();
       assert.equal(await preview.count(), 0, "reconnect must not recreate or resubmit the review");

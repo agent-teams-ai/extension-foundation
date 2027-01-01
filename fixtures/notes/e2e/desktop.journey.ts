@@ -72,6 +72,30 @@ test("installed Desk asks before writing, shares confirmed effects and reconnect
       const second = await desktop.newWindow();
       await second.getByRole("region", { name: "Note list", exact: true })
         .getByRole("button", { name: "Desk note", exact: true }).waitFor();
+      // The first view must stop preferring its saved local edit once the
+      // matching state arrives, so a later write from another view is visible.
+      const firstDraft = main.getByLabel("Desk draft", { exact: true });
+      const otherPanel = second.getByRole("region", { name: "Desk panel", exact: true })
+        .getByRole("article", { name: "Desk panel", exact: true });
+      const otherDraft = otherPanel.getByLabel("Desk draft", { exact: true });
+      await firstDraft.fill("saved in first view");
+      await main.getByRole("button", { name: "Save Desk draft", exact: true }).click();
+      await otherDraft.waitFor();
+      await second.waitForFunction(() => {
+        const field = document.querySelector('article[aria-label="Desk panel"] textarea');
+        return field instanceof HTMLTextAreaElement && field.value === "saved in first view";
+      });
+      await otherDraft.fill("updated in second view");
+      await otherPanel.getByRole("button", { name: "Save Desk draft", exact: true }).click();
+      await page.waitForFunction(() => {
+        const field = document.querySelector('article[aria-label="Desk panel"] textarea');
+        return field instanceof HTMLTextAreaElement && field.value === "updated in second view";
+      });
+      await desktop.reconnect();
+      await page.waitForFunction(() => {
+        const field = document.querySelector('article[aria-label="Desk panel"] textarea');
+        return field instanceof HTMLTextAreaElement && field.value === "updated in second view";
+      });
       for (const name of ["Desk pages", "Desk overview", "Note menu"]) {
         await page.getByRole("region", { name, exact: true }).waitFor();
       }

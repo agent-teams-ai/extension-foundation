@@ -36,3 +36,27 @@ test("independent authored contribution slots do not discard a neighboring edit"
   assert.equal(memory.restore("panel-1:p1", [{ field: "/text", match: "another-account" }]), undefined);
   assert.equal(memory.restore("panel-2:p1", [{ field: "/text", match: "viewer-contribution-2" }]), "Second edit");
 });
+
+test("a confirmed edit can be retired after its matching state is observed", () => {
+  const memory = draftMemory();
+  const offer = [{ field: "/text", match: "authorized-same-identity" }];
+  const saved = memory.remember("panel:p1", offer[0]!.match, "saved edit");
+  memory.confirm("panel:p1", saved);
+  assert.equal(memory.confirmed("panel:p1", saved), true);
+  assert.equal(memory.restore("panel:p1", offer), "saved edit");
+  memory.forget("panel:p1", saved);
+  assert.equal(memory.restore("panel:p1", offer), undefined);
+});
+
+test("a late confirmation cannot retire a newer edit with the same text", () => {
+  const memory = draftMemory();
+  const offer = [{ field: "/text", match: "authorized-same-identity" }];
+  const saved = memory.remember("panel:p1", offer[0]!.match, "edit");
+  const newer = memory.remember("panel:p1", offer[0]!.match, "edit");
+  assert.notEqual(saved, newer);
+  memory.confirm("panel:p1", saved);
+  memory.forget("panel:p1", saved);
+  assert.equal(memory.confirmed("panel:p1", newer), false);
+  assert.equal(memory.restore("panel:p1", offer), "edit");
+  assert.equal(memory.revision("panel:p1", offer[0]!.match), newer);
+});
