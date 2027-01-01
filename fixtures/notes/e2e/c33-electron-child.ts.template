@@ -60,7 +60,16 @@ const opening = c33TestProject({
     run: async (id, value, origin) => {
       if (id !== descriptor.id) return base.run(id, value, origin)
       if (!validate.Check(value) || origin.subject.kind !== 'person' || origin.subject.id !== 'local') return { kind: 'rejected', reason: 'forbidden' }
-      return projects.readHistory(value, { signal: origin.signal })
+      const response = await projects.readHistory(value, { signal: origin.signal })
+      // Bounded TEST receipt only after the real owner returns; no history payload is logged.
+      if (value.projectId === 'P7' && response.kind === 'found' && response.projectId === 'P7' &&
+          Number.isSafeInteger(response.revision) && origin.activity.length > 0 && origin.activity.length <= 200) {
+        try {
+          process.stderr.write('c33-history-read ' + JSON.stringify({ activity: origin.activity, project: 'P7',
+            subject: 'local', outcome: 'found', revision: response.revision }) + '\n')
+        } catch { /* Observation never changes the call result. */ }
+      }
+      return response
     },
   }),
 })
