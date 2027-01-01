@@ -2,6 +2,10 @@ import type { Json, PluginFile } from "@extension-foundation/core"
 import type { Effect, Scope } from "effect"
 import type { Ask, AssetRequest, Watched } from "../../domain/messages.ts"
 
+export const sourceAnswer = Symbol("source-answer")
+export interface SourceAnswer { readonly [sourceAnswer]: true; readonly reference: string; readonly value: Json; readonly current: () => boolean }
+export type PageAnswer = Json | SourceAnswer
+
 export interface Refusal {
   readonly code: string
   readonly retry: "never" | "later" | "after-grant"
@@ -16,7 +20,7 @@ export interface TopicObserver {
 export interface Page {
   readonly read: (topic: Watched) => Effect.Effect<Json, unknown>
   readonly observe: (topic: Watched, observer: TopicObserver) => Effect.Effect<void, unknown, Scope.Scope>
-  readonly ask: (request: Ask) => Effect.Effect<Json, unknown, Scope.Scope>
+  readonly ask: (request: Ask) => Effect.Effect<PageAnswer, unknown, Scope.Scope>
   readonly assetFile: (request: AssetRequest) => Effect.Effect<PluginFile, unknown>
   readonly claimFile: (request: AssetRequest) => Effect.Effect<PluginFile, unknown>
   readonly sourceCurrent: (reference: string) => boolean

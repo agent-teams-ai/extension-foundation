@@ -14,7 +14,7 @@ const cases = [
   { name: "actions", current: 8, previous: 7, declaration: actionsDeclaration },
   { name: "calls", current: 5, previous: 4, declaration: callsDeclaration },
   { name: "running", current: 6, previous: 5, declaration: runningDeclaration },
-  { name: "commands", current: 10, previous: 9, declaration: commandsDeclaration },
+  { name: "commands", current: 11, previous: 10, declaration: commandsDeclaration },
   { name: "names", current: 3, previous: 2, declaration: namesDeclaration },
   { name: "application-collections", current: 1, previous: 2, declaration: collectionsInputDeclaration },
 ] as const

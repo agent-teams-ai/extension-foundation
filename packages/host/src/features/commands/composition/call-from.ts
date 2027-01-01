@@ -25,7 +25,18 @@ export const callFrom = (wired: Wired, state: AreaState, request: { readonly fro
     const caller = { plugin: from.plugin, version: checked.installation.version, contribution: from.contribution }
     const captured = yield* wired.neighbours.calls.capture({ area: state.area, target: state.rename(target), input, cause, caller,
       installationId: checked.installation.installationId }, checked.runtime)
-    return { captured, input, cause, caller }
+    return { captured, runtime: checked.runtime }
   }))
-  return yield* admitted.captured.call
+  const value = yield* admitted.captured.call
+  yield* state.queue.withPermit(Effect.gen(function* () {
+    if (!admitted.runtime.current()) {return yield* Effect.fail(wired.viewSources.fail("unavailable", "later"))}
+    yield* resolveSource(wired.viewSources, state, request.from)
+    if (!admitted.runtime.current()) {return yield* Effect.fail(wired.viewSources.fail("unavailable", "later"))}
+  }))
+  const source = request.from
+  return { value, current: () => {
+    const active = state.active.find((entry) => entry.installation.key.plugin === source.plugin)
+    return admitted.runtime.current() && active !== undefined && active.installation.installationId === source.installationId
+      && active.installation.generationId === source.generationId
+  } }
 }))

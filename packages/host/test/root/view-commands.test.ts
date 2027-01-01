@@ -1,10 +1,15 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { canonicalJson } from "@extension-foundation/core"
+import { sourceAnswer } from "../../src/features/connections/application/ports/page.ts"
+import { harness, idlePage } from "../features/connections/session-support.ts"
 import type { DraftMatch, Json } from "@extension-foundation/core"
 import { Deferred, Effect } from "effect"
 import { HostRoots, prepareHost } from "../../src/composition/host.root.ts"
 import type { AreaCommands } from "../../src/features/commands/contracts/commands.ts"
 import type { ViewCommands } from "../../src/features/commands/contracts/view.ts"
+import type { Connections } from "../../src/features/connections/contracts/connections.ts"
+import type { AssetDelivery } from "../../src/features/connections/index.ts"
 import type { CapabilityOrigin } from "../../src/features/access/contracts/capabilities.ts"
 import { oneOwner } from "../../src/index.ts"
 import { createMemoryHistory, createMemorySecrets, createMemoryStorage } from "../../src/testing.ts"
@@ -31,7 +36,7 @@ const archive = (id = plugin) => {
   } })
 }
 const scenario = async <A, E>(body: (area: AreaCommands & ViewCommands, count: () => number, settingsReads: () => number,
-  origins: () => readonly CapabilityOrigin[]) => Effect.Effect<A, E>, recordInput: (input: Json) => void = () => {}) => {
+  origins: () => readonly CapabilityOrigin[], connections: Connections<AssetDelivery>) => Effect.Effect<A, E>, recordInput: (input: Json) => void = () => {}, hold?: () => Promise<void>) => {
   let effects = 0
   const origins: CapabilityOrigin[] = []
   let settingsReads = 0
@@ -48,8 +53,8 @@ const scenario = async <A, E>(body: (area: AreaCommands & ViewCommands, count: (
     storage: { "extension-foundation/host/storage": storage },
     files: { "extension-foundation/host/files": memoryFiles() },
     capabilities: { "extension-foundation/host/application-capabilities": {
-      list: () => [{ id: target, contract: "send-v1", effect: "change" as const, input: { type: "object" }, output: { type: "integer" } }],
-      run: async (_target: string, _input: Json, origin: CapabilityOrigin) => { recordInput(_input); origins.push(origin); effects += 1; return effects },
+      list: () => [{ id: target, contract: "send-v1", effect: hold === undefined ? "change" as const : "read" as const, input: { type: "object" }, output: { type: "integer" } }],
+      run: async (_target: string, _input: Json, origin: CapabilityOrigin) => { recordInput(_input); origins.push(origin); effects += 1; await hold?.(); return effects },
     } },
     events: { "extension-foundation/host/application-events": [] },
     sources: { "extension-foundation/host/package-sources": [{ name: "mem", read: async (source: string) => archive(source.slice(4)) }] },
@@ -59,9 +64,9 @@ const scenario = async <A, E>(body: (area: AreaCommands & ViewCommands, count: (
     secrets: { "extension-foundation/host/secret-store": createMemorySecrets() },
   }
   return Effect.runPromise(Effect.gen(function* () {
-    const { commands } = yield* HostRoots
+    const { commands, connections } = yield* HostRoots
     const area = yield* commands.area("team")
-    const value = yield* body(area, () => effects, () => settingsReads, () => origins)
+    const value = yield* body(area, () => effects, () => settingsReads, () => origins, connections)
     yield* commands.close
     return value
   }).pipe(Effect.provide(prepared.prepared.layer(HostRoots, { inputs: input }))))
@@ -93,7 +98,7 @@ test("a fresh view source passes its checked lifetime through Calls after a same
     yield* area.allow(plugin, [{ contribution: `${plugin}/send`, target, object: "every", lasts: "always" }], ann)
     const first = (yield* area.viewItems("host/commands", ann))[0]
     assert.ok(first)
-    assert.equal(yield* area.callFrom(first.source, target, { input: {}, open: [] }, ann), 1)
+    assert.equal((yield* area.callFrom(first.source, target, { input: {}, open: [] }, ann)).value, 1)
     assert.equal(origins()[0]?.installationId, first.source.installationId)
     const old = (yield* area.list()).find((entry) => entry.plugin === plugin)
     assert.ok(old)
@@ -106,7 +111,7 @@ test("a fresh view source passes its checked lifetime through Calls after a same
     assert.notEqual(fresh.source.installationId, first.source.installationId)
     assert.equal((yield* Effect.flip(area.callFrom(first.source, target, { input: {}, open: [] }, ann))).code, "unavailable")
     assert.equal(count(), 1)
-    assert.equal(yield* area.callFrom(fresh.source, target, { input: {}, open: [] }, ann), 2)
+    assert.equal((yield* area.callFrom(fresh.source, target, { input: {}, open: [] }, ann)).value, 2)
     assert.equal(origins()[1]?.installationId, fresh.source.installationId)
   }))
 })
@@ -127,7 +132,7 @@ test("real Host view call asks once, works after the grant, and old execution ca
     assert.ok(question !== undefined)
     assert.equal(question.caller.contribution, `${plugin}/send`)
     yield* area.answer(question, "always", ann)
-    assert.equal(yield* area.callFrom(item.source, target, { input: {}, open: [] }, ann), 1)
+    assert.equal((yield* area.callFrom(item.source, target, { input: {}, open: [] }, ann)).value, 1)
     const permissions = yield* area.permissions(plugin, ann)
     yield* area.revoke(plugin, permissions.grants.map(({ id }) => id), ann)
     // Regrant without delivering a new topic projection: the old reference stays retired.
@@ -136,7 +141,7 @@ test("real Host view call asks once, works after the grant, and old execution ca
     assert.equal(count(), 1)
     const refreshed = (yield* area.viewItems("host/commands", ann)).find(({ plugin: id }) => id === plugin)
     assert.ok(refreshed !== undefined)
-    assert.equal(yield* area.callFrom(refreshed.source, target, { input: {}, open: [] }, ann), 2)
+    assert.equal((yield* area.callFrom(refreshed.source, target, { input: {}, open: [] }, ann)).value, 2)
     const current = (yield* area.list()).find(({ plugin: id }) => id === plugin)
     assert.ok(current !== undefined)
     yield* area.disable(plugin, current.revision, ann)
@@ -241,9 +246,92 @@ test("a grouped view call snapshots data and cannot replace the scalar target or
     const calling = area.callFrom(item.source, target, packet, by)
     packet.input.text = "after"
     by.id = "other"
-    assert.equal(yield* calling, 1)
+    assert.equal((yield* calling).value, 1)
     assert.deepEqual(inputs, [{ text: "before" }])
     assert.equal(origins()[0]?.subject.id, ann.id)
     assert.equal(count(), 1)
   }), (input) => inputs.push(input))
+})
+
+
+test("a live connection never receives a held view result after revoke or disable", async () => {
+  for (const action of ["revoke", "disable"] as const) for (const command of ["callFrom", "runPrepared"] as const) {
+    const entered = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    let settled = false
+    await scenario((area, _count, _reads, _origins, connections) => Effect.gen(function* () {
+      yield* installed(area)
+      yield* area.allow(plugin, [{ contribution: `${plugin}/send`, target, object: "every", lasts: "always" }], ann)
+      const frames: Array<{ kind: string; id?: number; value?: unknown }> = []
+      let notify = () => {}
+      const waitFor = async (predicate: (frame: typeof frames[number]) => boolean) => {
+        for (;;) {
+          const found = frames.find(predicate)
+          if (found !== undefined) return found
+          await new Promise<void>(resolve => { notify = resolve })
+        }
+      }
+      const connection = yield* connections.open("team", ann, text => { frames.push(JSON.parse(text)); notify() })
+      connection.receive(JSON.stringify({ kind: "hello", format: 1 }))
+      yield* Effect.promise(() => waitFor(frame => frame.kind === "ready"))
+      connection.receive(JSON.stringify({ kind: "watch", id: 1, topic: { part: "commands" } }))
+      const shown = yield* Effect.promise(() => waitFor(frame => frame.kind === "value" && frame.id === 1))
+      const reference = /"reference":"([^"]+)"/u.exec(JSON.stringify(shown.value))?.[1]
+      assert.ok(reference)
+      const args = command === "callFrom" ? { from: { reference }, target, input: {}, open: [] }
+        : { prepared: { prepared: canonicalJson({ from: { reference, plugin, version: "1.0.0", contribution: `${plugin}/send` }, target, input: {} }) }, open: [] }
+      connection.receive(JSON.stringify({ kind: "ask", id: 2, command, args }))
+      yield* Effect.promise(() => entered.promise)
+      if (action === "revoke") {
+        const permissions = yield* area.permissions(plugin, ann)
+        yield* area.revoke(plugin, permissions.grants.map(({ id }) => id), ann)
+      } else {
+        const current = (yield* area.list()).find(entry => entry.plugin === plugin)
+        assert.ok(current)
+        yield* area.disable(plugin, current.revision, ann)
+      }
+      assert.equal(settled, false)
+      release.resolve()
+      const response = yield* Effect.promise(() => waitFor(frame => frame.id === 2))
+      assert.equal(settled, true)
+      assert.equal(response.kind, "refused")
+      assert.equal(frames.some(frame => frame.id === 2 && frame.kind === "answer"), false)
+      yield* Effect.promise(() => connection.close())
+    }), () => {}, async () => { entered.resolve(); await release.promise; settled = true })
+  }
+})
+
+
+test("dispatch rechecks the actual captured source after a grant or generation is retired", async () => {
+  for (const action of ["revoke", "disable"] as const) {
+    await scenario((area) => Effect.scoped(Effect.gen(function* () {
+      yield* installed(area)
+      yield* area.allow(plugin, [{ contribution: `${plugin}/send`, target, object: "every", lasts: "always" }], ann)
+      const item = (yield* area.viewItems("host/commands", ann))[0]
+      assert.ok(item)
+      const result = yield* area.callFrom(item.source, target, { input: {}, open: [] }, ann)
+      assert.equal(result.value, 1)
+      assert.equal(result.current(), true)
+      const detached = yield* harness({ ...idlePage(), sourceCurrent: () => false,
+        ask: () => Effect.succeed({ [sourceAnswer]: true as const, reference: "retired", ...result }) })
+      yield* detached.hello
+      detached.receive({ kind: "ask", id: 1, command: "callFrom", args: { from: { reference: "retired" }, target, input: {}, open: [] } })
+      assert.deepEqual(yield* detached.next, { kind: "refused", id: 1, code: "unavailable", retry: "later" })
+      if (action === "revoke") {
+        const permissions = yield* area.permissions(plugin, ann)
+        yield* area.revoke(plugin, permissions.grants.map(({ id }) => id), ann)
+      } else {
+        const current = (yield* area.list()).find(entry => entry.plugin === plugin)
+        assert.ok(current)
+        yield* area.disable(plugin, current.revision, ann)
+      }
+      assert.equal(result.current(), false)
+      // The real Host result crosses the dispatch seam only after lifecycle retirement.
+      // Keep the binding live so this tests the captured authority, not reprojection.
+      const client = yield* harness({ ...idlePage(), ask: () => Effect.succeed({ [sourceAnswer]: true as const, reference: "live", ...result }) })
+      yield* client.hello
+      client.receive({ kind: "ask", id: 1, command: "callFrom", args: { from: { reference: "live" }, target, input: {}, open: [] } })
+      assert.deepEqual(yield* client.next, { kind: "refused", id: 1, code: "unavailable", retry: "later" })
+    })))
+  }
 })

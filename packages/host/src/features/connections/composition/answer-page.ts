@@ -6,6 +6,8 @@ import type { AreaCommands } from "../../commands/contracts/commands.ts"
 import type { OrdinaryDraftField, ViewCommands } from "../../commands/contracts/view.ts"
 import type { Subject } from "../../installations/contracts/subject.ts"
 import type { Ask } from "../domain/messages.ts"
+import { sourceAnswer } from "../application/ports/page.ts"
+import type { SourceAnswer } from "../application/ports/page.ts"
 import { parsePrepared } from "../domain/messages.ts"
 import type { sourceReferences } from "./sources.ts"
 
@@ -32,7 +34,8 @@ function preparedCall(context: PageContext, request: Extract<Ask, { readonly com
     if (from.plugin !== item.plugin || from.version !== item.version || from.contribution !== item.contribution) {
       return Effect.fail(new HostError("unavailable", undefined, "unavailable", "later"))
     }
-    return context.area.callFrom(item.source, prepared.target, { input: prepared.input, open: request.args.open }, context.by)
+    return Effect.map(context.area.callFrom(item.source, prepared.target, { input: prepared.input, open: request.args.open }, context.by),
+      (result): SourceAnswer => ({ [sourceAnswer]: true, reference: from.reference, ...result }))
   })
 }
 type InstallationAsk = Extract<Ask, { readonly command: "preview" | "install" | "update" | "previewRollback" | "rollback" | "previewRemoval" | "remove" }>
@@ -55,7 +58,7 @@ function installationAnswer(context: PageContext, request: InstallationAsk): Eff
     case "remove": return plain(area.remove(request.args.preview, by, request.args.choice, context.reviewAccess))
   }
 }
-export function answerPage(context: PageContext, request: Ask): Effect.Effect<Json, unknown> {
+export function answerPage(context: PageContext, request: Ask): Effect.Effect<Json | SourceAnswer, unknown> {
   if (isInstallation(request)) { return installationAnswer(context, request) }
   const { area, by } = context
   switch (request.command) {
@@ -74,6 +77,8 @@ export function answerPage(context: PageContext, request: Ask): Effect.Effect<Js
     case "saveSettings": return plain(area.saveSettingsReviewed(request.args.plugin, request.args.edit, by).pipe(Effect.tap(() => Effect.sync(context.settingsChanged))))
     case "arrange": return plain(context.arrange(request.args.place, { hidden: request.args.hidden, order: request.args.order }))
     case "runPrepared": return preparedCall(context, request)
-    case "callFrom": return Effect.flatMap(context.sources.resolve(request.args.from.reference), (item) => area.callFrom(item.source, request.args.target, { input: request.args.input, open: request.args.open }, by))
+    case "callFrom": return Effect.flatMap(context.sources.resolve(request.args.from.reference), (item) => Effect.map(
+      area.callFrom(item.source, request.args.target, { input: request.args.input, open: request.args.open }, by),
+      (result): SourceAnswer => ({ [sourceAnswer]: true, reference: request.args.from.reference, ...result })))
   }
 }

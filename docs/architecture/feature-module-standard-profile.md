@@ -1100,10 +1100,10 @@ kernel is not selected and no second lifetime owner is introduced.
 
 ### Typed application calls (candidate)
 
-The Host's existing `commands` revision 6, `calls` revision 5 and `actions`
-revision 7 modules carry an optional
+The Host's `commands` revision 11, `calls` revision 5 and `actions`
+revision 8 modules carry an optional
 canonical input/output shape from a typed application call to the same captured
-operation generation. The shape is descriptive compatibility, not authorization. Actions revision 7 and Calls revision 5 reject the prior equal-numbered but structurally different typed-call and collection contracts; Running retains the reviewed collection revision 6.
+operation generation. The shape is descriptive compatibility, not authorization. Actions revision 8 and Calls revision 5 reject older incompatible contracts; Running retains the reviewed collection revision 6.
 The existing Host owns permissions, object policy, generation admission and
 cleanup; native Effect remains the executor, and no new resource owner or dynamic
 lifecycle mechanism is introduced. The raw string/JSON path remains available.
@@ -1112,11 +1112,24 @@ rejectors, and the Notes installed-archive call in `fixtures/notes/e2e/typed-app
 using `fixtures/notes/e2e/typed-app-call.integration.ts.template`.
 These checks do not by themselves qualify production adoption or a release.
 
+### Source-bound view delivery (TEST candidate)
+
+Commands revision 11 returns a private value and retained source-current check for a
+view call. The connection checks that authority and its own source binding
+synchronously at dispatch; ordinary application calls retain their existing
+semantics. The existing Host and native Effect execution own admission and
+settlement; no lifecycle owner is added. The optional lifecycle kernel is not
+selected for this bounded change. `packages/host/test/root/view-commands.test.ts`
+exercises held reads, revocation, disable and the dispatch seam; the Commands
+revision probe rejects revision 10. This synthetic Host evidence does not qualify
+production adoption. The pinned standard at `1f16208` is byte-identical to the
+current upstream document at `6f367312` as checked for this candidate.
+
 ### Application-owned collection (TEST candidate)
 
 The Host composition supplies an immutable application-collections input to
 the existing Actions and Names modules through required native Effect slots.
-Names revision 3 binds checks to an explicit area; Actions revision 7 consumes
+Names revision 3 binds checks to an explicit area; Actions revision 8 consumes
 the same area selection and refuses incompatible persisted contribution rows
 when rebuilding its plan. A Core manifest predicate compares the author target
 fingerprint for both admission and plan construction. The application owns its
@@ -1170,7 +1183,7 @@ the exact joined Host and Notes candidate.
 
 ### Reviewed choice TEST candidate
 
-Commands revision 10 groups the internal call context (actor, open objects and expected schemas) without changing the public Area or page protocol, and adds the existing installation-custody capability as a required slot. A guarded choice shares the existing owner of each target and contributor installation in deterministic order, checks the observed installation and Choices record, and releases custody before settlement. Effect scopes own these short holds; no additional lifetime owner or registry is introduced. Actions revision 8 exposes its own existing replacement eligibility policy to Commands, so the reviewed path and published plan use the same rule. The existing area review owner issues bounded, expiring references bound to actor and connection; no second registry is added. The application Rights port remains asynchronous: manage is checked before custody and is not atomic with external ACL changes. The checked connection is tested before dispatching the storage write. TEST-only; this does not qualify a UI or production rollout.
+Commands revision 11 retains the grouped internal call context (actor, open objects and expected schemas) without changing the public Area or page protocol, and adds the existing installation-custody capability as a required slot. A guarded choice shares the existing owner of each target and contributor installation in deterministic order, checks the observed installation and Choices record, and releases custody before settlement. Effect scopes own these short holds; no additional lifetime owner or registry is introduced. Actions revision 8 exposes its own existing replacement eligibility policy to Commands, so the reviewed path and published plan use the same rule. The existing area review owner issues bounded, expiring references bound to actor and connection; no second registry is added. The application Rights port remains asynchronous: manage is checked before custody and is not atomic with external ACL changes. The checked connection is tested before dispatching the storage write. TEST-only; this does not qualify a UI or production rollout.
 
 ### Application collection type entry
 
