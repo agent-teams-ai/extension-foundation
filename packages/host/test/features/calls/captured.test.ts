@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Deferred, Effect, Fiber } from "effect"
+import { Cause, Deferred, Effect, Exit, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 import { capability, neighbours, operation, request, withCalls } from "./support.ts"
 
@@ -162,4 +162,58 @@ test("collection publication holds its existing root lease through the post-scop
     assert.equal(yield* calls.call(request(operation)), 1)
     assert.equal(retired, true, "the retained publication lease was released")
   }))
+})
+
+
+test("a throwing settlement observer releases its root lease and permits the next capture", async () => {
+  let retired = 0
+  const expected = new Error("observer-failed")
+  const dependencies = neighbours({ effect: "read", onRootRetired: () => { retired += 1 } })
+  await withCalls(dependencies, (calls) => Effect.gen(function* () {
+    const failed = yield* Effect.scoped(Effect.exit(calls.capture(request(capability), {
+      current: () => true, observeSettlement: () => { throw expected },
+    })))
+    assert.ok(Exit.isFailure(failed))
+    assert.equal(Cause.squash(failed.cause), expected)
+    assert.equal(retired, 1)
+    assert.deepEqual(dependencies.seen.answered, [])
+    yield* Effect.scoped(Effect.gen(function* () {
+      const again = yield* calls.capture(request(capability), { current: () => true })
+      yield* again.call
+    }))
+    assert.equal(retired, 2)
+  }))
+})
+
+
+test("interruption during root acquisition observes and releases the acquired lease", { timeout: 10000 }, async () => {
+  const entered = Deferred.makeUnsafe<void>(), resume = Deferred.makeUnsafe<void>()
+  let first = true, retired = 0
+  let settlement: Promise<void> | undefined
+  const dependencies = neighbours({ effect: "read", onRootRetired: () => { retired += 1 }, rootOpening: () => Effect.suspend(() => {
+    if (!first) {return Effect.void}
+    first = false
+    return Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(resume)))
+  }) })
+  await withCalls(dependencies, (calls) => Effect.gen(function* () {
+    const flight = yield* Effect.forkChild(Effect.scoped(Effect.gen(function* () {
+      const captured = yield* calls.capture(request(capability), { current: () => true, observeSettlement: (done) => { settlement = done } })
+      return yield* captured.call
+    })))
+    yield* Deferred.await(entered)
+    const interrupt = yield* Effect.forkChild(Fiber.interrupt(flight))
+    yield* Effect.yieldNow
+    assert.equal(retired, 0)
+    yield* Deferred.succeed(resume, undefined)
+    yield* Fiber.join(interrupt)
+    assert.equal(retired, 1)
+    assert.ok(settlement)
+    yield* Effect.promise(() => settlement!)
+    assert.deepEqual(dependencies.seen.answered, [])
+    yield* Effect.scoped(Effect.gen(function* () {
+      const again = yield* calls.capture(request(capability), { current: () => true })
+      yield* again.call
+    }))
+    assert.equal(retired, 2)
+  }).pipe(Effect.ensuring(Deferred.succeed(resume, undefined).pipe(Effect.asVoid))))
 })

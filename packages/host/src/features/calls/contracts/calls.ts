@@ -12,5 +12,5 @@ export interface Calls {
   readonly callNested: (request: AccessRequest, lifetime: RootLease, authority?: () => boolean) => Effect.Effect<Json, CallFailed>
   readonly call: (request: AccessRequest, expected?: { readonly input: string; readonly output: string }) => Effect.Effect<Json, CallFailed>
   /** Required view admission: captures source and target before releasing the area permit. */
-  readonly capture: (request: AccessRequest, source: { readonly current: () => boolean }) => Effect.Effect<CapturedCall, CallFailed, Scope.Scope>
+  readonly capture: (request: AccessRequest, source: { readonly current: () => boolean; readonly observeSettlement?: (settled: Promise<void>) => void }) => Effect.Effect<CapturedCall, CallFailed, Scope.Scope>
 }

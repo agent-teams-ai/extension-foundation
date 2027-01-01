@@ -12,9 +12,9 @@ import { prepareHost } from "../../src/composition/host.root.ts"
 
 const cases = [
   { name: "actions", current: 8, previous: 7, declaration: actionsDeclaration },
-  { name: "calls", current: 5, previous: 4, declaration: callsDeclaration },
+  { name: "calls", current: 6, previous: 5, declaration: callsDeclaration },
   { name: "running", current: 6, previous: 5, declaration: runningDeclaration },
-  { name: "commands", current: 12, previous: 11, declaration: commandsDeclaration },
+  { name: "commands", current: 14, previous: 13, declaration: commandsDeclaration },
   { name: "names", current: 3, previous: 2, declaration: namesDeclaration },
   { name: "application-collections", current: 1, previous: 2, declaration: collectionsInputDeclaration },
 ] as const
@@ -46,7 +46,7 @@ test("the actual Host plan binds typed call edges at the intended exact revision
   const result = await prepareHost()
   if (result.status !== "prepared") assert.fail(JSON.stringify(result))
   const bindings = result.composition.plan.bindings
-  for (const [consumer, slot, revision] of [["calls", "actions", 8], ["commands", "actions", 8], ["commands", "calls", 5], ["actions", "running", 6], ["commands", "names", 3], ["names", "collections", 1], ["actions", "collections", 1]] as const) {
+  for (const [consumer, slot, revision] of [["calls", "actions", 8], ["commands", "actions", 8], ["commands", "calls", 6], ["actions", "running", 6], ["commands", "names", 3], ["names", "collections", 1], ["actions", "collections", 1]] as const) {
     const entry = bindings.find((binding) => binding.consumerImplementationId === `extension-foundation/host/${consumer}/default` && binding.slotId === slot)
     assert.ok(entry, `${consumer}/${slot}`)
     const contract = slot === "collections" ? "application-collections" : slot

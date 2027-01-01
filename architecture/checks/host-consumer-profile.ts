@@ -179,6 +179,7 @@ const BOUNDARIES = [
     "sourceRoot": "packages/host/src/dom/testing",
     "sources": [
       "packages/host/src/dom/testing/index.ts",
+      "packages/host/src/dom/testing/data-only-child.ts",
       "packages/host/src/dom/testing/fixtures.ts",
       "packages/host/src/dom/testing/flags.ts",
       "packages/host/src/dom/testing/inspect.ts",
@@ -186,7 +187,7 @@ const BOUNDARIES = [
       "packages/host/src/dom/testing/reopen.ts"
     ],
     "typesOnly": [],
-    "tests": ["packages/host/test/features/dom-testing/check-blocks.test.ts"],
+    "tests": ["packages/host/test/features/dom-testing/check-blocks.test.ts", "packages/host/test/features/react/data-only-child.test.ts"],
     "pending": "trusted fixture and three-browser qualification; no production or accessibility-tree audit claim",
     "forbiddenPackages": ["@get-modular/assembly", "@get-modular/core", "@get-modular/effect", "effect"]
   },

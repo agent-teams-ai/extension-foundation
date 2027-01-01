@@ -5,17 +5,19 @@ import { SourceAnswer } from "../../src/features/connections/application/ports/p
 import { openSession } from "../../src/features/connections/application/records/open-session.ts"
 import { refusalOf } from "../../src/features/connections/composition/refusal.ts"
 import { HostError } from "../../src/features/commands/index.ts"
+import { CallFailed } from "../../src/features/plugin-instance/contracts/errors.ts"
 import type { ServerMessage } from "../../src/features/connections/contracts/messages.ts"
 import type { DraftMatch, Json } from "@extension-foundation/core"
-import { Deferred, Effect, Exit, Queue, Scope } from "effect"
+import { Deferred, Effect, Exit, Fiber, Queue, Scope } from "effect"
 import { HostRoots, prepareHost } from "../../src/composition/host.root.ts"
 import type { AreaCommands } from "../../src/features/commands/contracts/commands.ts"
 import type { ViewCommands } from "../../src/features/commands/contracts/view.ts"
-import type { Connections } from "../../src/features/connections/contracts/connections.ts"
+import type { Connections, OpeningOwner } from "../../src/features/connections/contracts/connections.ts"
 import type { AssetDelivery } from "../../src/features/connections/index.ts"
 import type { CapabilityOrigin } from "../../src/features/access/contracts/capabilities.ts"
 import { oneOwner } from "../../src/index.ts"
-import { createMemoryHistory, createMemorySecrets, createMemoryStorage } from "../../src/testing.ts"
+import { createMemoryHistory, createMemorySecrets, createMemoryStorage, withTestOpening } from "../../src/testing.ts"
+import { areaConnection } from "../../src/composition/area-connection.ts"
 import { encode, packageBytes, sha256 } from "../features/packages/support.ts"
 import { nativeInputs, ann, memoryFiles } from "./host-support.ts"
 const target = "app/mail/send"
@@ -39,13 +41,26 @@ const archive = (id = plugin) => {
   } })
 }
 const boundPlace = "acme/view/tabs"
+const nestedPlace = "acme/view/inner"
 const boundArchive = () => {
   const view = encode("export function mount() {}\n")
   return packageBytes({ files: { "views/panel.js": view }, manifest: {
     id: plugin, title: plugin, needs: [{ id: target, contract: "send-v1" }],
     contributes: [{ id: `${plugin}/send`, action: "add", target: boundPlace, fields: { title: "History" },
       views: [{ web: "views/panel.js", styles: "shared", html: false }], uses: [{ id: target, on: { projectId: "projectId" } }] }],
-    opens: { places: [{ id: boundPlace, exportName: "tabs", kind: "tab", input: { type: "object", properties: { projectId: { type: "string" } }, required: ["projectId"], additionalProperties: false } }], items: [], operations: [], events: [] },
+    opens: { places: [{ id: boundPlace, exportName: "tabs", kind: "tab", input: { type: "object", properties: { projectId: { type: "string" } }, required: ["projectId"], additionalProperties: false } },
+      { id: nestedPlace, exportName: "inner", kind: "panel", input: { type: "object", properties: { entryId: { type: "string" } }, required: ["entryId"], additionalProperties: false } }], items: [], operations: [], events: [] },
+    files: [{ path: "views/panel.js", digest: `sha256:${sha256(view)}`, size: view.length, purpose: "view" }], state: [], settings: [],
+  } })
+}
+const nestedPlugin = "carol/risk"
+const nestedArchive = () => {
+  const view = encode("export function mount() {}\n")
+  return packageBytes({ files: { "views/panel.js": view }, manifest: {
+    id: nestedPlugin, title: nestedPlugin, needs: [{ id: target, contract: "send-v1" }],
+    contributes: [{ id: `${nestedPlugin}/panel`, action: "add", target: nestedPlace, fields: { title: "Risk" },
+      input: { entry: "entryId" }, views: [{ web: "views/panel.js", styles: "shared", html: false }], uses: [{ id: target, on: "every" }] }],
+    opens: { places: [], items: [], operations: [], events: [] },
     files: [{ path: "views/panel.js", digest: `sha256:${sha256(view)}`, size: view.length, purpose: "view" }], state: [], settings: [],
   } })
 }
@@ -71,7 +86,7 @@ const scenario = async <A, E>(body: (area: AreaCommands & ViewCommands, count: (
       run: async (_target: string, _input: Json, origin: CapabilityOrigin) => { recordInput(_input); origins.push(origin); effects += 1; await hold?.(); return effects },
     } },
     events: { "extension-foundation/host/application-events": [] },
-    sources: { "extension-foundation/host/package-sources": [{ name: "mem", read: async (source: string) => bound ? boundArchive() : archive(source.slice(4)) }] },
+    sources: { "extension-foundation/host/package-sources": [{ name: "mem", read: async (source: string) => bound ? (source.slice(4) === nestedPlugin ? nestedArchive() : boundArchive()) : archive(source.slice(4)) }] },
     networkAllow: { "extension-foundation/host/network-allow": [] },
     rights: { "extension-foundation/host/rights": oneOwner(ann.id) },
     history: { "extension-foundation/host/plugin-history": createMemoryHistory() },
@@ -503,4 +518,149 @@ test("app-opened views keep separate project authority through revoke and regran
     yield* Effect.promise(() => o3.connection.close())
     yield* Effect.promise(() => p8.connection.close())
   }), () => {}, async () => { if (held) { entered.resolve(); await release.promise; settled = true } }, true)
+})
+
+
+test("trusted opening inspection is source-bound, validates the point, and dies with its connection", async () => {
+  await scenario((area, _count, _reads, _origins, connections) => Effect.gen(function* () {
+    yield* installed(area)
+    yield* installed(area, nestedPlugin)
+    yield* area.allow(nestedPlugin, [{ contribution: `${nestedPlugin}/panel`, target, object: "every", lasts: "always" }], ann)
+    const signal = new AbortController()
+    let first: OpeningOwner | undefined
+    let second: OpeningOwner | undefined
+    const opening = { place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId: "P7" },
+      signal: signal.signal, current: () => !signal.signal.aborted, onRevoked: () => {} }
+    const publicArea = areaConnection({ run: Effect.runPromise, connections, area: "team" })
+    const a = yield* Effect.promise(() => publicArea.connect(ann, () => {}, withTestOpening({ openInstance: opening }, (owner) => { first = owner })))
+    const b = yield* Effect.promise(() => publicArea.connect(ann, () => {}, withTestOpening({ openInstance: opening }, (owner) => { second = owner })))
+    assert.ok(first !== undefined && second !== undefined)
+    assert.notEqual(first, second)
+    const shown = yield* first.inspectChildren(nestedPlace, { entryId: "latest" })
+    assert.equal(shown.length, 1)
+    assert.deepEqual(shown[0]?.input, { entry: "latest" })
+    const child = yield* first.openChild(nestedPlace, { entryId: "latest" }, `${nestedPlugin}/panel`)
+    const sibling = yield* second.openChild(nestedPlace, { entryId: "latest" }, `${nestedPlugin}/panel`)
+    assert.equal(child.presentation.contribution, `${nestedPlugin}/panel`)
+    assert.equal("from" in child.presentation, false)
+    assert.deepEqual(child.input, { entry: "latest" })
+    assert.notEqual(child, sibling)
+    assert.equal((yield* child.call(target, { projectId: "P7" }, [])).value, 1)
+    yield* Effect.promise(child.close)
+    assert.equal(child.current(), false)
+    assert.equal(child.signal.aborted, true)
+    assert.equal(sibling.signal.aborted, false)
+    assert.equal(sibling.current(), true)
+    assert.equal((yield* Effect.flip(child.call(target, { projectId: "P7" }, []))).code, "unavailable")
+    assert.equal((yield* sibling.call(target, { projectId: "P7" }, [])).value, 2)
+    // Revoking the parent target grant does not close its opening or transfer it to the child.
+    yield* area.allow(plugin, [{ contribution: `${plugin}/send`, target, object: "every", lasts: "always" }], ann)
+    const parentPermissions = yield* area.permissions(plugin, ann)
+    yield* area.revoke(plugin, parentPermissions.grants.map(({ id }) => id), ann)
+    signal.abort()
+    assert.equal(sibling.current(), true)
+    assert.equal((yield* sibling.call(target, { projectId: "P7" }, [])).value, 3)
+    const wrongPoint = yield* Effect.flip(first.inspectChildren("foreign/plugin/point", {}))
+    assert.ok(wrongPoint instanceof HostError)
+    assert.equal(wrongPoint.code, "unavailable")
+    const wrongInput = yield* Effect.flip(first.inspectChildren(nestedPlace, { entryId: 7 }))
+    assert.ok(wrongInput instanceof HostError)
+    assert.equal(wrongInput.code, "bad-value")
+    yield* Effect.promise(a.close)
+    assert.equal(first.connectionOpen(), false)
+    assert.equal(second.connectionOpen(), true)
+    const closedFirst = yield* Effect.flip(first.inspectChildren(nestedPlace, { entryId: "latest" }))
+    assert.ok(closedFirst instanceof HostError)
+    assert.equal(closedFirst.code, "unavailable")
+    assert.equal((yield* second.inspectChildren(nestedPlace, { entryId: "latest" })).length, 1)
+    const record = (yield* area.list()).find((entry) => entry.plugin === plugin)
+    assert.ok(record !== undefined)
+    yield* area.disable(record.plugin, record.revision, ann)
+    const disabledParent = yield* Effect.flip(second.inspectChildren(nestedPlace, { entryId: "latest" }))
+    assert.ok(disabledParent instanceof CallFailed)
+    assert.equal(disabledParent.code, "unavailable")
+    assert.equal(sibling.current(), false)
+    yield* Effect.promise(b.close)
+  }), () => {}, undefined, true)
+})
+
+
+test("a held child call cannot deliver after its own close while its sibling stays usable", { timeout: 10000 }, async () => {
+  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>()
+  let calls = 0, physicallySettled = false
+  try {
+    await scenario((area, _count, _reads, _origins, connections) => Effect.gen(function* () {
+      yield* installed(area)
+      yield* installed(area, nestedPlugin)
+      yield* area.allow(nestedPlugin, [{ contribution: `${nestedPlugin}/panel`, target, object: "every", lasts: "always" }], ann)
+      const signal = new AbortController()
+      let owner: OpeningOwner | undefined
+      const connection = yield* connections.open("team", ann, () => {}, { openInstance: {
+        place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId: "P7" }, signal: signal.signal,
+        current: () => !signal.signal.aborted, onRevoked: () => {},
+      } }, (value) => { owner = value })
+      assert.ok(owner !== undefined)
+      const child = yield* owner.openChild(nestedPlace, { entryId: "first" }, `${nestedPlugin}/panel`)
+      const sibling = yield* owner.openChild(nestedPlace, { entryId: "second" }, `${nestedPlugin}/panel`)
+      const flight = yield* Effect.forkChild(child.call(target, { projectId: "P7" }, []))
+      yield* Effect.promise(() => entered.promise)
+      let closed = false
+      const closing = child.close().then(() => { closed = true })
+      assert.equal(child.current(), false)
+      assert.equal((yield* Effect.flip(child.call(target, { projectId: "P7" }, []))).code, "unavailable")
+      assert.equal((yield* sibling.call(target, { projectId: "P7" }, [])).value, 2)
+      yield* Effect.yieldNow
+      assert.equal(closed, false, "child owner cannot settle while its real call is held")
+      release.resolve()
+      yield* Effect.promise(() => closing)
+      assert.equal(physicallySettled, true)
+      assert.equal(Exit.isFailure(yield* Fiber.await(flight)), true)
+      yield* Effect.promise(sibling.close)
+      yield* Effect.promise(connection.close)
+    }), () => {}, async () => {
+      if (++calls === 1) { entered.resolve(); await release.promise; physicallySettled = true }
+    }, true)
+  } finally { release.resolve() }
+})
+
+test("a timed out child remains physically owned until its held call settles", { timeout: 20000 }, async () => {
+  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>()
+  let calls = 0, physicallySettled = false
+  try {
+    await scenario((area, _count, _reads, _origins, connections) => Effect.gen(function* () {
+      yield* installed(area)
+      yield* installed(area, nestedPlugin)
+      yield* area.allow(nestedPlugin, [{ contribution: `${nestedPlugin}/panel`, target, object: "every", lasts: "always" }], ann)
+      const signal = new AbortController()
+      let owner: OpeningOwner | undefined
+      const connection = yield* connections.open("team", ann, () => {}, { openInstance: {
+        place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId: "P7" }, signal: signal.signal,
+        current: () => !signal.signal.aborted, onRevoked: () => {},
+      } }, (value) => { owner = value })
+      assert.ok(owner !== undefined)
+      const child = yield* owner.openChild(nestedPlace, { entryId: "first" }, `${nestedPlugin}/panel`)
+      const sibling = yield* owner.openChild(nestedPlace, { entryId: "second" }, `${nestedPlugin}/panel`)
+      const flight = yield* Effect.forkChild(child.call(target, { projectId: "P7" }, []))
+      yield* Effect.promise(() => entered.promise)
+      const timedOut = yield* Effect.flip(Fiber.join(flight))
+      assert.ok(timedOut instanceof CallFailed)
+      assert.equal(timedOut.code, "timeout")
+      assert.equal(physicallySettled, false)
+      let closed = false
+      const closing = child.close().then(() => { closed = true })
+      assert.equal(child.current(), false)
+      assert.equal((yield* Effect.flip(child.call(target, { projectId: "P7" }, []))).code, "unavailable")
+      assert.equal((yield* sibling.call(target, { projectId: "P7" }, [])).value, 2)
+      yield* Effect.yieldNow
+      assert.equal(closed, false, "child owner cannot settle while its real call is held")
+      release.resolve()
+      yield* Effect.promise(() => closing)
+      assert.equal(physicallySettled, true)
+      assert.equal(Exit.isFailure(yield* Fiber.await(flight)), true)
+      yield* Effect.promise(sibling.close)
+      yield* Effect.promise(connection.close)
+    }), () => {}, async () => {
+      if (++calls === 1) { entered.resolve(); await release.promise; physicallySettled = true }
+    }, true)
+  } finally { release.resolve() }
 })
