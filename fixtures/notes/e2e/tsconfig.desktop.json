@@ -1,6 +1,6 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "lib": ["ES2024", "DOM"], "types": ["node"], "skipLibCheck": false },
-  "include": ["desktop*.ts"],
+  "include": ["desktop*.ts", "c33-electron-wiring.ts", "c33-electron-wiring.test.ts"],
   "exclude": []
 }
