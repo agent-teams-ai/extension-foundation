@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { assemblyFor } from '@get-modular/assembly'
 import { describeCapability } from '@extension-foundation/core'
 import type { Capabilities } from '@extension-foundation/host'
@@ -10,6 +11,7 @@ import { projectTabs } from '@acme/projects-contract'
 import { readHistoryCapability, readHistoryInput } from '@test/projects-history-contract'
 import { Compile } from 'typebox/compile'
 import { main } from './src/main.ts'
+import { local } from './src/commands.ts'
 import { c33TestProject } from './c33-electron-wiring.ts'
 import { composeProjectsBorrowed } from './gm/composition/projects-borrowed.root.ts'
 import { createProjectWriteAuthority } from './gm/features/projects/composition/write-authority.ts'
@@ -64,7 +66,29 @@ const opening = c33TestProject({
 })
 // Do not close borrowed Projects resources if the Host reports debt or failed startup.
 hostStarted = true
-const settled = await main(directory, opening)
+const settled = await main(directory, {
+  ...opening,
+  prepare: async area => {
+    const archives = [
+      { file: 'acme.plugin.tgz', id: 'acme/projects', sha: '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453' },
+      { file: 'bob.plugin.tgz', id: 'bob/history', sha: 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750' },
+    ] as const
+    const existing = await area.list()
+    if (existing.some(plugin => archives.some(archive => archive.id === plugin.plugin))) throw new Error('c33-seed-requires-fresh-profile')
+    for (const archive of archives) {
+      const path = join(input, archive.file)
+      if (createHash('sha256').update(await readFile(path)).digest('hex') !== archive.sha) throw new Error('c33-seed-archive-mismatch:' + archive.id)
+      const preview = await area.preview(pathToFileURL(path).href, local)
+      if (preview.manifest.id !== archive.id || preview.manifest.version !== '1.0.0') throw new Error('c33-seed-preview-mismatch:' + archive.id)
+      if ((await area.install(preview.preview, local)).status !== 'selected') throw new Error('c33-seed-install-failed:' + archive.id)
+      process.stderr.write(`c33-seed-selected ${archive.id}\n`)
+    }
+    const installed = await area.list()
+    for (const archive of archives) {
+      if (!installed.some(plugin => plugin.plugin === archive.id && plugin.enabled && plugin.status === 'running')) throw new Error('c33-seed-not-running:' + archive.id)
+    }
+  },
+})
 if (settled) {
   lifetime.abort()
   const failures: unknown[] = []

@@ -68,6 +68,8 @@ export async function openApplication(directory: string, options: {
   readonly testProject?: {
     readonly capabilities: (base: Capabilities) => Capabilities;
     readonly opening: NonNullable<Parameters<typeof connectionLines>[0]["projectOpening"]>;
+    /** Optional synthetic setup uses the existing area before any connection is admitted. */
+    readonly prepare?: (area: Area) => Promise<void>;
   };
 } = {}): Promise<Application & { readonly connections: ReturnType<typeof connectionLines> | undefined }> {
   const account = connectionAccount(process.env["EF_NOTES_PROFILE"]);
@@ -128,6 +130,7 @@ export async function openApplication(directory: string, options: {
   const close = () => { borrowedLive = false; return closeOwned(); };
   try {
     const area = await host.area("notes");
+    await options.testProject?.prepare?.(area);
     // Synthetic failure point for observing the existing Host and SQLite owners.
     if (process.env["NOTES_FAULT"] === "startup-after-area") throw new Error("notes-test-startup-after-area");
     output = options.connections === true ? connectionOutput(process.stdout, () => {
