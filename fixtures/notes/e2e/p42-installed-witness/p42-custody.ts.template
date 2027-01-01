@@ -1,0 +1,64 @@
+/** Per-attachment TEST accounting. It tracks owned reservations, not JS GC or OS copies. */
+export function createTestCustody(limit: number) {
+  if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError("custody-limit")
+  let used = 0, closed = false
+  let closing: Promise<void> | undefined
+  const live = new Set<Promise<void>>()
+  const unavailable = () => new Error("custody-unavailable")
+  const reserve = (bytes: number) => {
+    if (closed || !Number.isSafeInteger(bytes) || bytes < 0 || bytes > limit - used) return undefined
+    used += bytes
+    let done!: () => void, active = true
+    const settled = new Promise<void>(resolve => { done = resolve })
+    live.add(settled)
+    return { release: () => {
+      if (!active) return
+      active = false; used -= bytes; live.delete(settled); done()
+    } }
+  }
+  /** This reservation belongs to the actual owner of the detached asset bytes. */
+  const reserveCopy = (bytes: number) => reserve(bytes)
+  /**
+   * Reserve before serializing and writing. The trusted writer resolves only
+   * after its local response write settles. Browser retirement must be reported
+   * by the app runner after its actual context close resolves, never by a page ACK.
+   * Failed or uncertain writes retain transport debt until explicit retirement.
+   */
+  const send = (maximumBodyBytes: number, encode: () => string, write: (body: string) => Promise<void>) => {
+    if (closed || !Number.isSafeInteger(maximumBodyBytes) || maximumBodyBytes <= 0 || maximumBodyBytes > Math.floor(Number.MAX_SAFE_INTEGER / 4)) throw unavailable()
+    // Conservative TEST quotas for the bounded UTF-8 response and its local JS
+    // serialization copies, and a separate browser-owned reservation.
+    const transport = reserve(maximumBodyBytes * 4)
+    if (transport === undefined) throw unavailable()
+    const browser = reserve(maximumBodyBytes * 4)
+    if (browser === undefined) { transport.release(); throw unavailable() }
+    let retired = false, dispatched = false, writeSettled = false, transportIsRetired = false, body: string
+    try {
+      body = encode()
+      if (typeof body !== "string" || Buffer.byteLength(body, "utf8") > maximumBodyBytes) throw unavailable()
+    } catch (error) { transport.release(); browser.release(); throw error }
+    const done = Promise.resolve().then(() => {
+      if (closed || retired) throw unavailable()
+      dispatched = true
+      return write(body)
+    }).then(() => { writeSettled = true; transport.release() }, error => {
+      writeSettled = true
+      if (!dispatched) { transport.release(); browser.release() }
+      else if (transportIsRetired) { transport.release() }
+      throw error
+    })
+    void done.catch(() => {})
+    return Object.freeze({ done,
+      /** Only after the actual response/transport owner has proved retirement. */
+      transportRetired: () => { transportIsRetired = true; if (writeSettled) transport.release() },
+      /** Only after the trusted runner observes its actual browser context close. */
+      browserRetired: () => { retired = true; browser.release() },
+    })
+  }
+  const close = () => {
+    closed = true
+    closing ??= Promise.all([...live]).then(() => {})
+    return closing
+  }
+  return Object.freeze({ reserveCopy, send, close, snapshot: () => Object.freeze({ closed, reservedBytes: used, reservations: live.size }) })
+}
