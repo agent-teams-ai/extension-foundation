@@ -9,10 +9,12 @@ import { pluginResourceLimit, snapshotPackage, validateResourceTuple, verifiedRe
 import type { HistoryLine, PluginFiles, PluginHistory, PluginStorage, SecretStore, StoredRecord } from '@extension-foundation/host'
 import { createMemoryHistory } from '@extension-foundation/host/testing'
 import { importVerifiedWorkspaceFile } from './verified-loader.ts'
+import { workspaceData, type WorkspaceData } from './application-data.ts'
 
 /** A disposable TEST database only. This is not a production adapter or an E1 Host. */
 export interface WorkspaceStorage {
   readonly storage: PluginStorage
+  readonly applicationData: WorkspaceData
   readonly history: PluginHistory
   readonly files: PluginFiles
   /** Present only when the disposable runner injects its private TEST key. */
@@ -91,6 +93,20 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
     }
     await client.query('SELECT digest,manifest FROM workspace_test_package LIMIT 0')
     await client.query('SELECT digest,path,file_digest,size,bytes FROM workspace_test_resource LIMIT 0')
+    if (options.initialize === true) {
+      await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_member (
+        area text COLLATE "C" NOT NULL, person text COLLATE "C" NOT NULL, manager boolean NOT NULL, PRIMARY KEY (area,person))`)
+      await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_access (
+        area text COLLATE "C" NOT NULL, project text COLLATE "C" NOT NULL, person text COLLATE "C" NOT NULL,
+        revision bigint NOT NULL, visible boolean NOT NULL, PRIMARY KEY (area,project,person),
+        FOREIGN KEY (area,person) REFERENCES workspace_test_member(area,person))`)
+      await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_task (
+        area text COLLATE "C" NOT NULL, id text COLLATE "C" NOT NULL, project text COLLATE "C" NOT NULL,
+        title text NOT NULL, PRIMARY KEY (area,id))`)
+    }
+    await client.query('SELECT area,person,manager FROM workspace_test_member LIMIT 0')
+    await client.query('SELECT area,project,person,revision,visible FROM workspace_test_access LIMIT 0')
+    await client.query('SELECT area,id,project,title FROM workspace_test_task LIMIT 0')
     if (options.initialize === true) await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_secret (
       ref text COLLATE "C" PRIMARY KEY, sealed bytea
     )`)
@@ -299,6 +315,7 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
       await pending
       await rm(executionRoot, { recursive: true, force: true })
     }
+    const applicationData = workspaceData(client, run, () => !claimed, () => live)
     const key = testKey
     const secrets: SecretStore | undefined = key === undefined ? undefined : {
       put: (ref, value) => run(async () => {
@@ -332,7 +349,7 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
       closing = (async () => { await pending; try { await client.end() } finally { key?.fill(0) } })()
       return closing
     }
-    return { storage, history, files, ...(secrets === undefined ? {} : { secrets }), cleanupExecution, reset, holdForTest, backendPid, applicationName, lost, close }
+    return { storage, history, files, applicationData, ...(secrets === undefined ? {} : { secrets }), cleanupExecution, reset, holdForTest, backendPid, applicationName, lost, close }
   } catch (error) {
     live = false
     testKey?.fill(0)
