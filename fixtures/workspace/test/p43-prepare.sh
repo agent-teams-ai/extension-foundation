@@ -1,0 +1,109 @@
+#!/bin/sh
+# Prepare-only synthetic P4.3 inputs. Never starts Host, PostgreSQL, or the pair.
+set -eu
+umask 077
+: "${P43_PARENT:?absolute private parent with input/, store/ and tmp/ required}"
+: "${P43_GM:?absolute pinned GM checkout required}"
+case "$P43_PARENT:$P43_GM" in /*:/*) ;; *) echo 'p43-absolute-path-required' >&2; exit 1;; esac
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+repo=$(CDPATH= cd -- "$here/../../.." && pwd -P)
+parent=$(CDPATH= cd -- "$P43_PARENT" && pwd -P)
+gm=$(CDPATH= cd -- "$P43_GM" && pwd -P)
+input="$parent/input"
+test "$parent" = "$P43_PARENT"
+for dir in "$parent" "$input" "$parent/store" "$parent/tmp" "$parent/cache" "$parent/cache/npm" "$parent/cache/xdg"; do
+  test ! -L "$dir" && test "$(realpath "$dir")" = "$dir"
+  test "$(stat -c '%u:%a:%F' "$dir")" = "$(id -u):700:directory"
+done
+test "$(node --version)" = v26.12.1
+test "$(pnpm --version)" = 11.20.0
+test "$(uname -s):$(uname -m)" = Linux:x86_64
+test -d "$parent/store" && test -d "$parent/tmp"
+test "$(git -C "$gm" rev-parse HEAD)" = 81093164c9743604c1a54bf3414bdb446d23f951
+test "$(git -C "$gm" rev-parse HEAD:tests/qualification/consumer-fixtures/projects-history/src)" = 843bf1abc95b910b0ae4186ab3e0aeeba2f8c1ab
+test "$(git -C "$gm" rev-parse HEAD:packages/assembly)" = 7221799d4a59accb9c3b66052063f6e75fd2139c
+git -C "$gm" diff --quiet HEAD -- tests/qualification/consumer-fixtures/projects-history/src packages/assembly
+(cd "$input" && sha256sum -c <<'SHA'
+d808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750  bob.plugin.tgz
+0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453  acme.plugin.tgz
+ca55159b573494597bd591575fcab2369de8758426d149630849da0c9db2c9f2  history-sdk.tgz
+c8b21def12ffbf462952425e823dbca9775fadc4d1dd65a1de12df9c72197807  acme-sdk.tgz
+00b086f9e67fb6091048d9daa89a3027f623466d30c49e4501551030cea0afff  notes-sdk.tgz
+a99fbe08eeb56fd74955dd6f4d5a7308173f94b0b7d5ca4f18485128bf9f7114  ef-core.tgz
+d44a0815664d570cf12f46d0426e7005e68c269fc94655f79a9ded63ca1abaa0  ef-host.tgz
+28af90220718db68f400362dfb081302631803ea37401ebf0c8e1d61326ff63f  gm-node-core.tgz
+bd57876e0db36776306764bad83717f615f0c1d2ac81ac6f8c3c1a008f228ede  gm-node-assembly.tgz
+aab43a315247050ac2315913bdbcbce6304196265b940d367d86042810266a7b  gm-node-resources.tgz
+80162c7428b5991eefc41158bc17a7571a79c576d1a6c6e32c442b217dbdf3e7  fixture.json
+SHA
+)
+(cd "$here" && sha256sum -c <<'SHA'
+9db92a0ebe938cfe3666d0a06ce8d0f6656fb14a4650e991571de1aff5df92fc  p43-inputs/notes/package.json.template
+51f7eae78f293ff55c51ba6c9009bd2aca4d0851ac16bbd143be6b01fda9574d  p43-inputs/notes/pnpm-lock.yaml
+6a037b42e58cdd0fa366008dc2be51ceeac30b8a6267c14653978cc2775b6945  p43-inputs/notes/pnpm-workspace.yaml
+dfcc4db5d8dd34e008c265804b5ab2c99e4010e3bc80a8431837efd92222541d  p43-inputs/workspace/package.json.template
+8834228d38e18557f10e7c88190ce2cff93e8871c90cf2fef0258722bad5d2f8  p43-inputs/workspace/pnpm-lock.yaml
+6a037b42e58cdd0fa366008dc2be51ceeac30b8a6267c14653978cc2775b6945  p43-inputs/workspace/pnpm-workspace.yaml
+a7923f46a2521c4bf53d10e43c57017c2bf57daa33da5bd56add88ea9826d1cc  paired-child.ts.fixture
+d219737f6cc43537a0e26a984ecdbf5a75f868e3b71d7eceb2d6ae2abc48ec0a  p43-supervisor.mjs.template
+SHA
+)
+(cd "$repo" && sha256sum -c <<'SHA'
+35c1a2d9b1e376095e68b39aa4b4ca79b670897a99ccc50cda56754cb26e7b8d  fixtures/notes/e2e/p43-notes-owner.ts.template
+81255e7fc109cab36f722b18d63a6be0c1e7a6ccd507da1e8429289ad40e2555  fixtures/workspace/test/contracts.ts.fixture
+aba5c4714828dbb48bc5bb6bdc4313bd07059212f9ae4760abd3da15cd857392  fixtures/workspace/src/plugin-storage.ts
+fa7fa6d837603ef21fcbf5eb37ea349422ea507022ec2da9b94b93417d056ef4  fixtures/workspace/src/application.ts
+f5aebae5a28728934b1edbd1f9e4f2ae04333a1a599b94a7b1d32c5a612c8b1e  fixtures/workspace/src/application-data.ts
+c3aca6393f388d3e18df476fae239a3cc806478427d76fb67162d748798bab7c  fixtures/workspace/src/application-policy.ts
+95dc18251d64b901a957fe648409e9e393aff42d0b4d3806ab8c2841d926ab46  fixtures/workspace/src/verified-loader.ts
+dba0fb9d2390e35b299d69222103c67b1ae9060d3d5c6ebe30acd7e25ce50a8d  tests/qualification/artifact/workspace-paired-channel.ts
+88bdb65f364ad05c29b950cf093bb9adda76cebca1f8705626de9d699dbcbd86  tests/qualification/artifact/workspace-paired-owner.ts
+SHA
+)
+# Refuse any existing output, including a partial earlier preparation.
+test ! -e "$parent/notes-app" && test ! -L "$parent/notes-app"
+test ! -e "$parent/workspace-app" && test ! -L "$parent/workspace-app"
+test ! -e "$parent/p43-supervisor.mjs" && test ! -L "$parent/p43-supervisor.mjs"
+mkdir -m 700 "$parent/notes-app" "$parent/workspace-app"
+export TMPDIR="$parent/tmp" PNPM_CONFIG_STORE_DIR="$parent/store" npm_config_cache="$parent/cache/npm" XDG_CACHE_HOME="$parent/cache/xdg"
+for role in notes workspace; do
+  app="$parent/$role-app"
+  cp "$here/p43-inputs/$role/package.json.template" "$app/package.json"
+  cp "$here/p43-inputs/$role/pnpm-lock.yaml" "$app/pnpm-lock.yaml"
+  cp "$here/p43-inputs/$role/pnpm-workspace.yaml" "$app/pnpm-workspace.yaml"
+  mkdir "$app/patches" "$app/gm"
+  git -C "$repo" show 457f4419a07c66b1be5f975bdc6eb132b597b081:patches/@mikro-orm__core@7.2.14.patch > "$app/patches/@mikro-orm__core@7.2.14.patch"
+  git -C "$gm" archive 81093164c9743604c1a54bf3414bdb446d23f951 tests/qualification/consumer-fixtures/projects-history/src | tar -xf - -C "$app/gm" --strip-components=5
+  if test "$role" = notes; then
+    mkdir "$app/src"
+    git -C "$repo" archive 457f4419a07c66b1be5f975bdc6eb132b597b081 fixtures/notes/src | tar -xf - -C "$app/src" --strip-components=3
+    cp "$repo/fixtures/notes/e2e/p43-notes-owner.ts.template" "$app/p43-notes-owner.ts"
+    (cd "$app/src" && printf '%s  %s\n' 2e3c3a26d9c7b2882dda91c906b1cb63366d598548436ac036b85245207ac930 application.ts | sha256sum -c)
+  else
+    mkdir "$app/workspace"
+    cp "$here/paired-child.ts.fixture" "$app/paired-child.ts"
+    cp "$here/contracts.ts.fixture" "$app/contracts.ts"
+    cp "$repo/tests/qualification/artifact/workspace-paired-channel.ts" "$app/paired-channel.ts"
+    for source in application.ts application-data.ts application-policy.ts plugin-storage.ts verified-loader.ts; do
+      cp "$repo/fixtures/workspace/src/$source" "$app/workspace/$source"
+    done
+  fi
+  (cd "$app" && pnpm install --offline --frozen-lockfile --ignore-scripts --ignore-pnpmfile --strict-peer-dependencies)
+  # pnpm's local file packages must be the exact archives; workspace links are not accepted.
+  verify=$(mktemp -d "$parent/tmp/p43-verify.XXXXXXXX")
+  trap 'rm -rf -- "$verify"' EXIT HUP INT TERM
+  for pair in '@extension-foundation/core:ef-core.tgz' '@extension-foundation/host:ef-host.tgz' '@get-modular/assembly:gm-node-assembly.tgz' '@get-modular/core:gm-node-core.tgz' '@get-modular/resources:gm-node-resources.tgz' '@test/projects-history-contract:history-sdk.tgz' '@acme/projects-contract:acme-sdk.tgz' '@notes/app-contract:notes-sdk.tgz'; do
+    name=${pair%:*}; archive=${pair#*:}
+    installed=$(realpath "$app/node_modules/$name")
+    case "$installed" in "$app/node_modules/.pnpm/"*) ;; *) echo 'p43-package-outside-install' >&2; exit 1;; esac
+    mkdir "$verify/unpacked"
+    tar -xzf "$input/$archive" -C "$verify/unpacked"
+    diff -qr --exclude=node_modules "$verify/unpacked/package" "$installed"
+    rm -rf -- "$verify/unpacked"
+  done
+  rm -rf -- "$verify"
+  trap - EXIT HUP INT TERM
+  printf '%s  %s\n' 1a03a2916dd210925f8a074d460f0f7a2a28b1aeed2a1c3e2bf1a3b0322276cf "$app/node_modules/.pnpm/better-sqlite3@13.2.0/node_modules/better-sqlite3/prebuilds/linux-x64.node" | sha256sum -c
+done
+cp "$here/p43-supervisor.mjs.template" "$parent/p43-supervisor.mjs"
+printf '%s\n' 'P4.3 TEST apps prepared; no Host or pair was started.'

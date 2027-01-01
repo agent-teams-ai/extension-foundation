@@ -15,4 +15,20 @@ Pin the paired supervisor template SHA-256 `d219737f6cc43537a0e26a984ecdbf5a75f8
 
 With those inputs already materialized and checked, create a new private `P43_SCRATCH_PARENT`, then invoke the copied supervisor using Node with `P43_TEST_ONLY=1`, absolute `P43_BOB_ARCHIVE`, `P43_NOTES_SCRIPT`, `P43_WORKSPACE_SCRIPT`, their exact `P43_NOTES_SCRIPT_SHA256` and `P43_WORKSPACE_SCRIPT_SHA256`, absolute `EF_C33_INPUT`, `EF_PROJECT_POSTGRES_BIN`, and `EF_WORKSPACE_JOIN_APP`. The existing receipt contains the exact worker-local command and runtime result.
 
-A single checked-in command that independently recreates the C3.3 clean-install Notes and Workspace app trees, verifies the full SDK/GM closure, and supplies disposable PostgreSQL is not yet available. This template and input list do not claim a fresh-install or portable rerun; no new runtime result follows from copying them. GM project-domain PostgreSQL/MikroORM ownership remains separate.
+The prepare-only command `P43_PARENT=/absolute/private-parent P43_GM=/absolute/gm-checkout sh fixtures/workspace/test/p43-prepare.sh` creates fresh `notes-app` and `workspace-app` directories. Before invoking it, provide the pinned archives in a private `input/`, a populated private offline `store/`, and private `tmp/`, `cache/npm/` and `cache/xdg/` directories, each owned by the invoking user with mode 0700. The parent must also be canonical and mode 0700. The script verifies exact source and archive pins, installs without lifecycle scripts, compares each installed local archive to its input and verifies the packaged Linux x64 SQLite prebuild. It does not run either Host or provision PostgreSQL. The source checkout must retain commit 457f4419a07c66b1be5f975bdc6eb132b597b081; the pinned GM checkout and reviewed external archives remain necessary. A single prepare-only Linux run passed; the new prepared directories were not used for the earlier pair, so that pair is not a fresh-install rerun. GM project-domain PostgreSQL/MikroORM ownership remains separate.
+
+After preparation, the following is the explicit runtime step. Set `P43_REPO` to this checkout, `P43_PARENT` to the prepared private parent, and `EF_PROJECT_POSTGRES_BIN` to the verified disposable PostgreSQL binary directory. It never reuses an existing run directory:
+
+```sh
+mkdir -m 700 "$P43_PARENT/pair-runs"
+export P43_TEST_ONLY=1 P43_SCRATCH_PARENT="$P43_PARENT/pair-runs"
+export P43_BOB_ARCHIVE="$P43_PARENT/input/bob.plugin.tgz"
+export P43_NOTES_SCRIPT="$P43_PARENT/notes-app/p43-notes-owner.ts"
+export P43_NOTES_SCRIPT_SHA256=35c1a2d9b1e376095e68b39aa4b4ca79b670897a99ccc50cda56754cb26e7b8d
+export P43_WORKSPACE_SCRIPT="$P43_REPO/tests/qualification/artifact/workspace-paired-owner.ts"
+export P43_WORKSPACE_SCRIPT_SHA256=88bdb65f364ad05c29b950cf093bb9adda76cebca1f8705626de9d699dbcbd86
+export EF_C33_INPUT="$P43_PARENT/input" EF_WORKSPACE_JOIN_APP="$P43_PARENT/workspace-app"
+node "$P43_PARENT/p43-supervisor.mjs"
+```
+
+The supervisor retains private handles and data when settlement is uncertain. The caller must preserve and investigate that output instead of killing or reusing its owners. The prepare and explicit runtime steps share the same reviewed inputs; the preceding successful staged run and the independent prepare-only run remain separate evidence until that sequence is actually executed.
