@@ -80,7 +80,7 @@ async function copySelected(
   }
 }
 
-async function installDependencies(destination: string, packageManager: unknown): Promise<void> {
+async function installDependencies(repositoryRoot: string, destination: string, packageManager: unknown): Promise<void> {
   if (typeof packageManager !== "string" || !/^pnpm@\d+\.\d+\.\d+$/u.test(packageManager)) {
     throw new Error("source fixture requires an exact pnpm packageManager pin");
   }
@@ -88,9 +88,9 @@ async function installDependencies(destination: string, packageManager: unknown)
   if (executable === undefined || !isAbsolute(executable)) {
     throw new Error("run source-boundary controls through the repository's pinned pnpm");
   }
-  const run = async (args: readonly string[]): Promise<string> => {
+  const run = async (args: readonly string[], cwd = destination): Promise<string> => {
     const result = await executor.run({ command: process.execPath, args: [executable, ...args],
-      cwd: destination, timeoutMs: 120_000, strictUtf8: true, maxCaptureBytesTotal: 4 * 1024 * 1024 });
+      cwd, timeoutMs: 120_000, strictUtf8: true, maxCaptureBytesTotal: 4 * 1024 * 1024 });
     if (result.exitCode !== 0 || result.signal !== null) {
       throw new Error(`isolated source fixture pnpm ${args[0]} failed: ${result.stderr}\n${result.stdout}`);
     }
@@ -99,7 +99,10 @@ async function installDependencies(destination: string, packageManager: unknown)
   if (`pnpm@${(await run(["--version"])).trim()}` !== packageManager) {
     throw new Error("source fixture pnpm does not match the repository's packageManager pin");
   }
-  await run(["install", "--offline", "--frozen-lockfile", "--ignore-scripts", "--ignore-pnpmfile",
+  // The temporary fixture may live on another volume with a different default store.
+  const store = (await run(["store", "path", "--silent"], repositoryRoot)).trim();
+  if (!isAbsolute(store) || /[\r\n]/u.test(store)) throw new Error("source fixture pnpm store path must be absolute");
+  await run(["install", "--store-dir", store, "--offline", "--frozen-lockfile", "--ignore-scripts", "--ignore-pnpmfile",
     "--strict-peer-dependencies"]);
 }
 
@@ -132,7 +135,7 @@ export async function createSourceBoundaryFixture(repositoryRoot: string): Promi
     for (const path of inputs) await copySelected(root, destination, path, copied);
     for (const path of patches) await copySelected(root, destination, path, copied, true);
     const manifest = object(JSON.parse(await readFile(join(destination, "package.json"), "utf8")), "root manifest");
-    await installDependencies(destination, manifest.packageManager);
+    await installDependencies(root, destination, manifest.packageManager);
     return destination;
   } catch (error) {
     await rm(destination, { recursive: true, force: true });
