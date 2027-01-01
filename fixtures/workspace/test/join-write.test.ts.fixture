@@ -307,6 +307,7 @@ test('installed Bob creates a task in Workspace and the Host reopens without cro
         await new Promise(resolve => setTimeout(resolve, 10))
       }
       assert.deepEqual(await db.listTasks('org-b', admin.id, 'P8'), [])
+      t.diagnostic('workspace-test-owner-loss-branch-completed')
     }
     assert.deepEqual(errors, [])
   } finally {
