@@ -1,0 +1,16 @@
+--- a/e2e/desktop-p41-server.ts
++++ b/e2e/desktop-p41-server.ts
+@@ -32,0 +33,2 @@
++  /** TEST-only: observe real frames and optionally hold a selected real answer. */
++  readonly observe?: (send: (text: string) => void) => { readonly received: (text: string) => void; readonly send: (text: string) => void };
+@@ -112 +114,3 @@
+-    const send = (text: string): void => { void sendFrame(text).catch(() => { socket.terminate(); }); };
++    const directSend = (text: string): void => { void sendFrame(text).catch(() => { socket.terminate(); }); };
++    const observer = input.observe?.(directSend);
++    const send = (text: string): void => { if (observer === undefined) directSend(text); else observer.send(text); };
+@@ -124 +128 @@
+-      for (const text of queued) value.receive(text);
++      for (const text of queued) { observer?.received(text); value.receive(text); }
+@@ -129 +133 @@
+-      if (connection !== undefined) { try { connection.receive(data.toString("utf8")); } catch { socket.terminate(); } return; }
++      if (connection !== undefined) { try { const text = data.toString("utf8"); observer?.received(text); connection.receive(text); } catch { socket.terminate(); } return; }
