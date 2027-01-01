@@ -2,9 +2,12 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { canonicalJson } from "@extension-foundation/core"
 import { sourceAnswer } from "../../src/features/connections/application/ports/page.ts"
-import { harness, idlePage } from "../features/connections/session-support.ts"
+import { openSession } from "../../src/features/connections/application/records/open-session.ts"
+import { refusalOf } from "../../src/features/connections/composition/refusal.ts"
+import { HostError } from "../../src/features/commands/index.ts"
+import type { ServerMessage } from "../../src/features/connections/contracts/messages.ts"
 import type { DraftMatch, Json } from "@extension-foundation/core"
-import { Deferred, Effect } from "effect"
+import { Deferred, Effect, Exit, Queue, Scope } from "effect"
 import { HostRoots, prepareHost } from "../../src/composition/host.root.ts"
 import type { AreaCommands } from "../../src/features/commands/contracts/commands.ts"
 import type { ViewCommands } from "../../src/features/commands/contracts/view.ts"
@@ -312,11 +315,29 @@ test("dispatch rechecks the actual captured source after a grant or generation i
       const result = yield* area.callFrom(item.source, target, { input: {}, open: [] }, ann)
       assert.equal(result.value, 1)
       assert.equal(result.current(), true)
-      const detached = yield* harness({ ...idlePage(), sourceCurrent: () => false,
-        ask: () => Effect.succeed({ [sourceAnswer]: true as const, reference: "retired", ...result }) })
-      yield* detached.hello
-      detached.receive({ kind: "ask", id: 1, command: "callFrom", args: { from: { reference: "retired" }, target, input: {}, open: [] } })
-      assert.deepEqual(yield* detached.next, { kind: "refused", id: 1, code: "unavailable", retry: "later" })
+      const dispatch = (bindingCurrent: boolean) => Effect.gen(function* () {
+        const context = yield* Effect.context<never>()
+        const scope = yield* Effect.scope
+        const frames = yield* Queue.unbounded<ServerMessage>()
+        const connection = openSession({
+          read: () => Effect.succeed([]), observe: () => Effect.void,
+          ask: () => Effect.succeed({ [sourceAnswer]: true as const, reference: "source", ...result }),
+          assetFile: () => Effect.fail(new HostError("unavailable")),
+          claimFile: () => Effect.fail(new HostError("unavailable")),
+          sourceCurrent: () => bindingCurrent, onSourceRevoked: () => () => {}, clear: () => {},
+        }, (text) => { Queue.offerUnsafe(frames, JSON.parse(text) as ServerMessage) }, {
+          newClaim: () => "unused", resourceUnavailable: () => false,
+          fork: (work) => { Effect.runForkWith(context)(Effect.forkIn(work, scope)) },
+          run: Effect.runPromiseWith(context), refusal: refusalOf, report: () => {},
+          failure: (code, retry) => new HostError(code, undefined, code, retry), released: () => {},
+        }, { claimsEnabled: false })
+        yield* Effect.addFinalizer(() => Effect.promise(connection.close))
+        connection.receive('{"kind":"hello","format":1}')
+        yield* Queue.take(frames)
+        connection.receive(JSON.stringify({ kind: "ask", id: 1, command: "callFrom", args: { from: { reference: "source" }, target, input: {}, open: [] } }))
+        return yield* Queue.take(frames)
+      })
+      assert.deepEqual(yield* dispatch(false), { kind: "refused", id: 1, code: "unavailable", retry: "later" })
       if (action === "revoke") {
         const permissions = yield* area.permissions(plugin, ann)
         yield* area.revoke(plugin, permissions.grants.map(({ id }) => id), ann)
@@ -328,10 +349,55 @@ test("dispatch rechecks the actual captured source after a grant or generation i
       assert.equal(result.current(), false)
       // The real Host result crosses the dispatch seam only after lifecycle retirement.
       // Keep the binding live so this tests the captured authority, not reprojection.
-      const client = yield* harness({ ...idlePage(), ask: () => Effect.succeed({ [sourceAnswer]: true as const, reference: "live", ...result }) })
-      yield* client.hello
-      client.receive({ kind: "ask", id: 1, command: "callFrom", args: { from: { reference: "live" }, target, input: {}, open: [] } })
-      assert.deepEqual(yield* client.next, { kind: "refused", id: 1, code: "unavailable", retry: "later" })
+      assert.deepEqual(yield* dispatch(true), { kind: "refused", id: 1, code: "unavailable", retry: "later" })
     })))
   }
+})
+
+
+test("each Host change subscription owns its lifetime when callbacks are identical", async () => {
+  await scenario((area) => Effect.gen(function* () {
+    const first = Scope.makeUnsafe()
+    const second = Scope.makeUnsafe()
+    let calls = 0
+    const listener = () => { calls += 1 }
+    try {
+      yield* Scope.provide(area.changes(listener), first)
+      yield* Scope.provide(area.changes(listener), second)
+      yield* area.choose("app/test/point", undefined, ann)
+      assert.equal(calls, 2)
+      yield* Scope.close(first, Exit.void)
+      yield* area.choose("app/test/point", undefined, ann)
+      assert.equal(calls, 3)
+      yield* Scope.close(second, Exit.void)
+      yield* area.choose("app/test/point", undefined, ann)
+      assert.equal(calls, 3)
+    } finally {
+      yield* Scope.close(first, Exit.void)
+      yield* Scope.close(second, Exit.void)
+    }
+  }))
+})
+
+test("closing one Host change subscription during delivery preserves its sibling", async () => {
+  await scenario((area) => Effect.gen(function* () {
+    const first = Scope.makeUnsafe()
+    const second = Scope.makeUnsafe()
+    let calls = 0
+    const listener = () => {
+      calls += 1
+      if (calls === 1) Effect.runSync(Scope.close(first, Exit.void))
+    }
+    try {
+      yield* Scope.provide(area.changes(listener), first)
+      yield* Scope.provide(area.changes(listener), second)
+      yield* area.choose("app/test/point", undefined, ann)
+      assert.equal(calls, 2)
+      yield* area.choose("app/test/point", undefined, ann)
+      assert.equal(calls, 3)
+    } finally {
+      yield* Scope.close(first, Exit.void)
+      yield* Scope.close(second, Exit.void)
+    }
+  }))
 })
