@@ -37,6 +37,22 @@ aab43a315247050ac2315913bdbcbce6304196265b940d367d86042810266a7b  gm-node-resour
 80162c7428b5991eefc41158bc17a7571a79c576d1a6c6e32c442b217dbdf3e7  fixture.json
 SHA
 )
+# Optional exact publication fixture: inputs are supplied privately, never rebuilt.
+case "${P43_PREPARE_PUBLICATION:-0}" in 0|1) ;; *) echo 'p43-publication-option-invalid' >&2; exit 1;; esac
+if test "${P43_PREPARE_PUBLICATION:-0}" = 1; then
+  node - "$here/publication-inputs.json" "$input" "$here/join-publication.test.ts.fixture" <<'NODE'
+const { readFileSync } = require('node:fs')
+const { createHash } = require('node:crypto')
+const { join } = require('node:path')
+const [manifest, input, fixture] = process.argv.slice(2)
+const pins = JSON.parse(readFileSync(manifest, 'utf8'))
+for (const [path, expected] of [[join(input, 'A.tgz'), pins.archives['A.tgz']], [join(input, 'B.tgz'), pins.archives['B.tgz']], [fixture, pins.prepared['join-publication.test.ts']]]) {
+  if (!/^[a-f0-9]{64}$/.test(expected) || createHash('sha256').update(readFileSync(path)).digest('hex') !== expected) {
+    throw new Error('p43-publication-input-mismatch')
+  }
+}
+NODE
+fi
 (cd "$here" && sha256sum -c <<'SHA'
 9db92a0ebe938cfe3666d0a06ce8d0f6656fb14a4650e991571de1aff5df92fc  p43-inputs/notes/package.json.template
 51f7eae78f293ff55c51ba6c9009bd2aca4d0851ac16bbd143be6b01fda9574d  p43-inputs/notes/pnpm-lock.yaml
@@ -85,6 +101,9 @@ for role in notes workspace; do
     mkdir "$app/workspace"
     cp "$here/paired-child.ts.fixture" "$app/paired-child.ts"
     cp "$here/contracts.ts.fixture" "$app/contracts.ts"
+    if test "${P43_PREPARE_PUBLICATION:-0}" = 1; then
+      cp "$here/join-publication.test.ts.fixture" "$app/join-publication.test.ts"
+    fi
     cp "$repo/tests/qualification/artifact/workspace-paired-channel.ts" "$app/paired-channel.ts"
     for source in application.ts application-data.ts application-policy.ts plugin-storage.ts verified-loader.ts; do
       cp "$repo/fixtures/workspace/src/$source" "$app/workspace/$source"
