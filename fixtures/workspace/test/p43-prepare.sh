@@ -23,6 +23,20 @@ test "$(git -C "$gm" rev-parse HEAD)" = 81093164c9743604c1a54bf3414bdb446d23f951
 test "$(git -C "$gm" rev-parse HEAD:tests/qualification/consumer-fixtures/projects-history/src)" = 843bf1abc95b910b0ae4186ab3e0aeeba2f8c1ab
 test "$(git -C "$gm" rev-parse HEAD:packages/assembly)" = 7221799d4a59accb9c3b66052063f6e75fd2139c
 git -C "$gm" diff --quiet HEAD -- tests/qualification/consumer-fixtures/projects-history/src packages/assembly
+# The 93e cohort is TEST-only and must be selected explicitly.
+case "${P43_HOST93E:-0}" in 0|1) ;; *) echo 'p43-host-option-invalid' >&2; exit 1;; esac
+if test "${P43_HOST93E:-0}" = 1; then
+  host_sha=93e02cc9e9c106f5b80424faa670b48eb3aa44afc53ef66756729c4866030d55
+  printf '%s  %s\n' 420fe202c990588ad7802b136b61c6902473ba2512ea86a6575a94096eb2f828 "$here/p43-inputs/workspace/p7-project.patch" | sha256sum -c
+  (cd "$repo" && sha256sum -c <<'SHA'
+84c84c1c474ff0d545eaf44d9bad639fb5deea77188a1e2ec9e54b626d6fad34  tests/fixtures/packaged-artifact/project-kit-profile.ts
+9ed79a79764d6d950145c31417a0c727e8573253455e2059ceb3b5d65a65814b  tests/fixtures/packaged-artifact/title-kit-profile.ts
+SHA
+  )
+else
+  host_sha=d44a0815664d570cf12f46d0426e7005e68c269fc94655f79a9ded63ca1abaa0
+fi
+printf '%s  %s\n' "$host_sha" "$input/ef-host.tgz" | sha256sum -c
 (cd "$input" && sha256sum -c <<'SHA'
 d808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750  bob.plugin.tgz
 0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453  acme.plugin.tgz
@@ -30,7 +44,6 @@ ca55159b573494597bd591575fcab2369de8758426d149630849da0c9db2c9f2  history-sdk.tg
 c8b21def12ffbf462952425e823dbca9775fadc4d1dd65a1de12df9c72197807  acme-sdk.tgz
 00b086f9e67fb6091048d9daa89a3027f623466d30c49e4501551030cea0afff  notes-sdk.tgz
 a99fbe08eeb56fd74955dd6f4d5a7308173f94b0b7d5ca4f18485128bf9f7114  ef-core.tgz
-d44a0815664d570cf12f46d0426e7005e68c269fc94655f79a9ded63ca1abaa0  ef-host.tgz
 28af90220718db68f400362dfb081302631803ea37401ebf0c8e1d61326ff63f  gm-node-core.tgz
 bd57876e0db36776306764bad83717f615f0c1d2ac81ac6f8c3c1a008f228ede  gm-node-assembly.tgz
 aab43a315247050ac2315913bdbcbce6304196265b940d367d86042810266a7b  gm-node-resources.tgz
@@ -39,6 +52,9 @@ SHA
 )
 # Optional exact publication fixture: inputs are supplied privately, never rebuilt.
 case "${P43_PREPARE_PUBLICATION:-0}" in 0|1) ;; *) echo 'p43-publication-option-invalid' >&2; exit 1;; esac
+if test "${P43_HOST93E:-0}" = 1 && test "${P43_PREPARE_PUBLICATION:-0}" = 1; then
+  echo 'p43-publication-host-incompatible' >&2; exit 1
+fi
 if test "${P43_PREPARE_PUBLICATION:-0}" = 1; then
   node - "$here/publication-inputs.json" "$input" "$here/join-publication.test.ts.fixture" <<'NODE'
 const { readFileSync } = require('node:fs')
@@ -87,6 +103,21 @@ for role in notes workspace; do
   app="$parent/$role-app"
   cp "$here/p43-inputs/$role/package.json.template" "$app/package.json"
   cp "$here/p43-inputs/$role/pnpm-lock.yaml" "$app/pnpm-lock.yaml"
+  if test "${P43_HOST93E:-0}" = 1; then
+    node - "$app/pnpm-lock.yaml" "$role" <<'NODE'
+const { readFileSync, writeFileSync } = require('node:fs')
+const { createHash } = require('node:crypto')
+const [path, role] = process.argv.slice(2)
+const old = 'sha512-27kZRDIJ4Ra7xNOXSmRlpTjvtEjIRXGGUIRzGFhe0P8BCIXqlMY+XK4xApeT/1vvw3SOdUfjhlmu+62daVslYQ=='
+const replacement = 'sha512-Kg6Aeb9jUXJmdyhiRMerBSnkfjg6t58RiVSsyxdLePx5XFDYkHMPr3UBgyoNm/60KEQp/X3OnuetDjPsFjum+g=='
+const original = readFileSync(path, 'utf8')
+if (original.split(old).length !== 2) throw new Error('p43-host-lock-input-mismatch')
+const updated = original.replace(old, replacement)
+const expected = { notes: '5b12ed142c64bdfcede785e560dd7ffe720f51aec82a8f3a2348a966618bc6d0', workspace: '49d37dd8fde2d745b43468358838d11e83d9763aeb93b5a16017b947bd1fe09c' }[role]
+if (!expected || createHash('sha256').update(updated).digest('hex') !== expected) throw new Error('p43-host-lock-output-mismatch')
+writeFileSync(path, updated)
+NODE
+  fi
   cp "$here/p43-inputs/$role/pnpm-workspace.yaml" "$app/pnpm-workspace.yaml"
   mkdir "$app/patches" "$app/gm"
   git -C "$repo" show 457f4419a07c66b1be5f975bdc6eb132b597b081:patches/@mikro-orm__core@7.2.14.patch > "$app/patches/@mikro-orm__core@7.2.14.patch"
@@ -100,6 +131,10 @@ for role in notes workspace; do
   else
     mkdir "$app/workspace"
     cp "$here/paired-child.ts.fixture" "$app/paired-child.ts"
+    if test "${P43_HOST93E:-0}" = 1; then
+      (cd "$app" && patch --batch --forward -p0 < "$here/p43-inputs/workspace/p7-project.patch")
+      printf '%s  %s\n' 11ef20f1dca930c3335bfa8e57ff175a4f00342ba3d00d935aacdb949acfaa84 "$app/paired-child.ts" | sha256sum -c
+    fi
     cp "$here/contracts.ts.fixture" "$app/contracts.ts"
     if test "${P43_PREPARE_PUBLICATION:-0}" = 1; then
       cp "$here/join-publication.test.ts.fixture" "$app/join-publication.test.ts"
