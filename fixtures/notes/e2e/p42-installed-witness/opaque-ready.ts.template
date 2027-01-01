@@ -1,0 +1,32 @@
+/**
+ * TEST-only filter for a non-authoritative ready hint. `event.source` identifies
+ * a browsing context, not its document or the sender inside it. The parent may
+ * only send public fixture bytes and ref-free metadata after trusted Node has
+ * independently admitted the actual child and rechecked its current lifetime.
+ * Opaque-origin outbound postMessage must use '*'; no secret or authority may be
+ * sent on that channel. This is not a physical cleanup or isolation witness.
+ */
+export function opaqueReady(frame: HTMLIFrameElement) {
+  let live = true
+  let used = false
+  const configured = (): boolean => {
+    const tokens = frame.getAttribute('sandbox')?.trim().split(/\s+/u).filter(Boolean) ?? []
+    return frame.isConnected && frame.getAttribute('srcdoc') === null && tokens.length === 1 && tokens[0] === 'allow-scripts'
+  }
+  return Object.freeze({
+    accept: (event: MessageEvent<unknown>): boolean => {
+      if (!live || used || !configured() || frame.contentWindow === null || event.source !== frame.contentWindow || event.origin !== 'null') return false
+      const value = event.data
+      if (value === null || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) return false
+      const keys = Reflect.ownKeys(value)
+      if (keys.length !== 1 || keys[0] !== 'kind') return false
+      const property = Object.getOwnPropertyDescriptor(value, 'kind')
+      if (property === undefined || !('value' in property) || property.value !== 'p42-ready') return false
+      used = true
+      return true
+    },
+    /** Called by the app before removing the corresponding frame. */
+    close: () => { live = false },
+    current: () => live && used && configured(),
+  })
+}
