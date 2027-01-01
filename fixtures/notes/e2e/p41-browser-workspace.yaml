@@ -1,0 +1,17 @@
+packages: []
+ignorePnpmfile: true
+engineStrict: true
+strictPeerDependencies: true
+minimumReleaseAge: 0
+allowBuilds:
+  better-sqlite3: false
+patchedDependencies:
+  '@mikro-orm/core@7.2.14': patches/@mikro-orm__core@7.2.14.patch
+overrides:
+  '@extension-foundation/core': file:../input/ef-core.tgz
+  '@get-modular/assembly': file:../input/gm-node-assembly.tgz
+  '@get-modular/core': file:../input/gm-node-core.tgz
+  '@get-modular/resources': file:../input/gm-node-resources.tgz
+  '@notes/app-contract': file:../input/notes-sdk.tgz
+  '@electron/get': 5.1.0
+  'lru-cache@^11': 11.6.6
