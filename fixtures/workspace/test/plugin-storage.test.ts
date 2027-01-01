@@ -29,7 +29,7 @@ for (const check of historyChecks(async () => {
 })) test(check.name, { timeout: 15000 }, check.run)
 
 const hash = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
-const executable = new TextEncoder().encode("export default 'workspace-test';\n")
+const executable = new TextEncoder().encode("export default 'workspace-test'; export const location = import.meta.url;\n")
 const manifest: Manifest = {
   format: 1, id: 'sample/workspace', version: '1.0.0', title: 'Workspace', builtWith: '0.2.0',
   contributes: [], needs: [], opens: { places: [], items: [], operations: [], events: [] },
@@ -63,6 +63,47 @@ test('workspace files verify, detach, execute, revoke and clean the settled owne
     await assert.rejects(opened.files.load(packageId, tuple.path))
     await assert.rejects(opened.cleanupExecution(), /owner-still-live/)
   } finally { await opened.close(); await opened.cleanupExecution() }
+})
+
+test('workspace files fence a lost owner and reopen at a new execution path', { timeout: 30000 }, async () => {
+  const first = await owner(true)
+  let second: Awaited<ReturnType<typeof owner>> | undefined
+  let inspector: Client | undefined
+  try {
+    await first.reset()
+    await first.files.put(contents())
+    const old = await first.files.load(packageId, tuple.path) as { location: string }
+    inspector = new Client(config); await inspector.connect()
+    const held = assert.rejects(first.holdForTest(15))
+    const deadline = Date.now() + 5000
+    for (;;) {
+      const row = await inspector.query<{ waiting: boolean }>(
+        "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND state='active' AND query LIKE 'SELECT pg_sleep%') AS waiting",
+        [first.backendPid, first.applicationName],
+      )
+      if (row.rows[0]?.waiting === true) break
+      if (Date.now() >= deadline) throw new Error('workspace-test-active-query-not-observed')
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    const ended = await inspector.query<{ ended: boolean }>("SELECT pg_terminate_backend(pid) AS ended FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND datname='postgres' AND usename='ef_owner' AND state='active' AND query LIKE 'SELECT pg_sleep%'", [first.backendPid, first.applicationName])
+    assert.equal(ended.rows[0]?.ended, true)
+    let stopTimer: ReturnType<typeof setTimeout> | undefined
+    try {
+      await Promise.race([first.lost, new Promise<never>((_, reject) => {
+        stopTimer = setTimeout(() => reject(new Error('workspace-test-owner-loss-not-observed')), 5000)
+      })])
+    } finally { if (stopTimer !== undefined) clearTimeout(stopTimer) }
+    await held
+    await assert.rejects(first.files.read(tuple, new AbortController().signal), /owner-lost/)
+    second = await owner()
+    assert.deepEqual(await second.files.read(tuple, new AbortController().signal), executable)
+    const current = await second.files.load(packageId, tuple.path) as { location: string }
+    assert.notEqual(current.location, old.location)
+  } finally {
+    await inspector?.end()
+    await second?.close(); await second?.cleanupExecution()
+    await first.close(); await first.cleanupExecution()
+  }
 })
 
 test('workspace files survive reopen and refuse corrupt or partially committed rows', { timeout: 15000 }, async () => {
