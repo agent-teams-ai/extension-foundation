@@ -64,7 +64,7 @@ test(
       }
       const fromNotes = createRequire(join(root, "fixtures/notes/package.json"));
       for (const exported of ["contract", "draft-memory", "draft-save"]) {
-        assert.equal(fromNotes.resolve(`@hana/desk/${exported}`),
+        assert.equal(await realpath(fromNotes.resolve(`@hana/desk/${exported}`)),
           await realpath(join(root, hana, `${exported}.ts`)));
       }
       assert.equal(await realpath(join(root, "fixtures/notes/node_modules/@hana/desk")),
