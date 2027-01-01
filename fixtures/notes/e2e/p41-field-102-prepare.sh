@@ -15,7 +15,7 @@ cp "$here/p41-bob-browser.test.ts.template" "$EF_P41_APP/p41-history-field-102.t
 cp "$here/p41-bob-browser-run.sh" "$EF_P41_APP/p41-history-field-102-run.sh"
 cp "$here/desktop-i8b-server.ts" "$EF_P41_APP/e2e/desktop-p41-server.ts"
 for name in installed-field-assertions.ts transport-gate.ts browser-delivery-observer.ts owner-storage-gate.ts; do
-  cp "$here/p41-field-102-$name" "$EF_P41_APP/e2e/$name"
+  cp "$here/p41-field-102-$name.template" "$EF_P41_APP/e2e/$name"
 done
 for part in package lock test run server; do
   patch --batch -p1 -d "$EF_P41_APP" < "$here/p41-field-102-$part.patch"
