@@ -6,6 +6,13 @@ type Dependencies = EffectDependenciesOf<typeof commandsModule>
 
 // Pin the previous slot-to-capability associations independently of the declaration.
 interface PreviousDependencies {
+  readonly "version-changes": CommandsPorts["extension-foundation/host/version-changes"]["value"]
+  readonly "newer-versions": CommandsPorts["extension-foundation/host/newer-versions"]["value"]
+  readonly session: CommandsPorts["extension-foundation/host/installation-session"]["value"]
+  readonly custody: CommandsPorts["extension-foundation/host/installation-custody"]["value"]
+  readonly archive: CommandsPorts["extension-foundation/host/archive"]["value"]
+  readonly "state-sets": CommandsPorts["extension-foundation/host/state-sets"]["value"]
+  readonly "place-choices": CommandsPorts["extension-foundation/host/place-choices"]["value"]
   readonly installations: CommandsPorts["extension-foundation/host/installations"]["value"]
   readonly "plugin-states": CommandsPorts["extension-foundation/host/plugin-states"]["value"]
   readonly running: CommandsPorts["extension-foundation/host/running"]["value"]
