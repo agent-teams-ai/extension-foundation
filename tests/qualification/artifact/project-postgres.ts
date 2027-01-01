@@ -118,7 +118,8 @@ async function installDurableProject(repository: string, directory: string, pnpm
 }
 
 /** Private socket-only PostgreSQL cluster: explicit start/stop owns this daemon. */
-export async function withPostgres<T>(bin: string, root: string, run: (socket: string) => Promise<T>): Promise<T> {
+export async function withPostgres<T>(bin: string, root: string, run: (socket: string) => Promise<T>,
+  options: { readonly retainOnUnsettled?: () => Promise<boolean> } = {}): Promise<T> {
   assert.ok(isAbsolute(bin));
   const directory = await realpath(root);
   const data = join(directory, "data");
@@ -133,6 +134,7 @@ export async function withPostgres<T>(bin: string, root: string, run: (socket: s
   const control = (args: readonly string[]) => runNativeFile(join(bin, "pg_ctl"), args,
     { env: environment, timeout: 30_000, maxBuffer: 1024 * 1024, encoding: "utf8" });
   let startAttempted = false;
+  let completed = false;
   try {
     await writeFile(join(directory, "socket-path.json"), JSON.stringify({ socket, data,
       log: join(directory, "server.log") }) + "\n", { flag: "wx", mode: 0o600 });
@@ -147,8 +149,20 @@ export async function withPostgres<T>(bin: string, root: string, run: (socket: s
       "--host", socket, "--username", "ef_owner", "--dbname", "postgres", "--set", "ON_ERROR_STOP=1",
       "--command", "SELECT current_setting('server_version_num'), current_setting('fsync'), current_setting('full_page_writes'), current_setting('synchronous_commit'), current_setting('listen_addresses')"]);
     assert.equal(native.stdout.trim(), "190000|on|on|on|");
-    return await run(socket);
+    const result = await run(socket);
+    completed = true;
+    return result;
   } finally {
+    // The optional TEST caller owns its settlement witness. Uncertainty retains
+    // the private endpoint; existing callers keep their original stop behavior.
+    let retain = false;
+    if (startAttempted && options.retainOnUnsettled !== undefined) {
+      try { retain = await options.retainOnUnsettled(); } catch { retain = true; }
+    }
+    if (retain) {
+      process.stderr.write(`Private PostgreSQL retained for unresolved TEST owner: ${directory}; socket: ${socket}\n`);
+      if (completed) throw new Error("workspace-test-unsettled-owner");
+    } else {
     if (startAttempted) {
       const status = () => control(["status", "--pgdata", data]).then(() => "running", (cause: unknown) => {
         if (cause instanceof Error && "code" in cause && cause.code === 3) return "stopped";
@@ -159,6 +173,7 @@ export async function withPostgres<T>(bin: string, root: string, run: (socket: s
       assert.equal(await status(), "stopped", "Private PostgreSQL shutdown must be confirmed before socket cleanup");
     }
     await rm(socket, { recursive: true });
+    }
   }
 }
 

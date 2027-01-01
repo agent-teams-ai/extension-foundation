@@ -876,6 +876,7 @@ boundaries:
       - tests/qualification/artifact/project-execution.ts
       - tests/qualification/artifact/project-postgres.ts
       - tests/qualification/artifact/workspace-storage-prerequisite.ts
+      - tests/qualification/artifact/workspace-installed-join.ts
       - tests/qualification/artifact/lmu-postgres-host-proxy.ts
       - tests/qualification/artifact/project-kit.ts
       - tests/qualification/artifact/project-packet.ts
