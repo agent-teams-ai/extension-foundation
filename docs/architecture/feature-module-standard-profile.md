@@ -1108,7 +1108,8 @@ The existing Host owns permissions, object policy, generation admission and
 cleanup; native Effect remains the executor, and no new resource owner or dynamic
 lifecycle mechanism is introduced. The raw string/JSON path remains available.
 The scoped candidate evidence includes `packages/host/test/root/typed-app-call.test.ts`, the revision and capture
-rejectors, and the Notes installed-archive call in `fixtures/notes/e2e/typed-app-call.integration.ts`.
+rejectors, and the Notes installed-archive call in `fixtures/notes/e2e/typed-app-call-staged.test.ts`
+using `fixtures/notes/e2e/typed-app-call.integration.ts.template`.
 These checks do not by themselves qualify production adoption or a release.
 
 ### Application-owned collection (TEST candidate)
@@ -1178,3 +1179,12 @@ The Actions feature exposes the existing application collection declaration thro
 by the feature facade. This lets the public Host declaration depend on that data
 contract without traversing the internal Effect-based Actions port. The entry adds
 no module, runtime owner or additional application registration mechanism.
+
+### Synthetic Notes startup cleanup
+
+The existing Host scope, Notes application closer and SQLite guard retain their
+respective ownership during startup failure. Notes closes the database only after
+the Host reports complete and settled; unresolved cleanup keeps the guard and
+original failure available to the existing caller. No second lifetime owner is
+introduced. A failed Host construction waits for its native scope unwind and
+disposer; bounded cancellation of startup is not claimed.
