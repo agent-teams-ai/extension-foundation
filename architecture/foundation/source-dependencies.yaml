@@ -269,6 +269,7 @@ boundaries:
     dependencyMode: development
     roots:
       - fixtures/notes/e2e/typed-app-call-staged.test.ts
+      - fixtures/notes/e2e/c33-installed.check.ts
       - fixtures/notes/e2e/combined-fixtures.test.ts
       - fixtures/notes/e2e/migration.test.ts
       - fixtures/notes/e2e/removal-recovery.test.ts
@@ -2538,6 +2539,7 @@ boundaries:
         - "@extension-foundation/core"
         - effect
         - semver
+        - typebox
       builtins:
         - node:crypto
       runtimeReferences: []

@@ -1202,7 +1202,6 @@ original failure available to the existing caller. No second lifetime owner is
 introduced. A failed Host construction waits for its native scope unwind and
 disposer; bounded cancellation of startup is not claimed.
 
-
 ### TEST-scoped application view opening
 
 Commands revision 12 and Connections revision 5 add a narrow, trusted application opening for one unmapped add-view on an installed place. The Commands owner resolves the active contribution and the place owner's input schema; the connection owner retains the validated, detached input and one monotonic application authority check for that connection. The same native Effect connection scope owns the reference and its subscriptions. The application aborts its signal when it revokes the scoped read and clears its own privileged cache through the supplied callback; this does not close the view or connection. Closing a connection detaches only its own listener. The callback cannot erase arbitrary copies retained by a plugin. Ordinary listings have no retained input and cannot satisfy object-bound calls. The application remains responsible for selecting and authorizing the object, and no client input confers authority. These are synthetic TEST boundaries, not a product SPI or rollout. Revision rejecting probes cover the prior Commands and Connections shapes.
