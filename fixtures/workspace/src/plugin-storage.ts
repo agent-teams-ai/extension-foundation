@@ -1,12 +1,12 @@
-import { randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
+import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve, relative, sep, isAbsolute } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Client, type ClientConfig } from 'pg'
 import { isBadPackagePath } from '@extension-foundation/core'
 import type { Json, PackageContents } from '@extension-foundation/core'
 import { pluginResourceLimit, snapshotPackage, validateResourceTuple, verifiedResource } from '@extension-foundation/host'
-import type { HistoryLine, PluginFiles, PluginHistory, PluginStorage, StoredRecord } from '@extension-foundation/host'
+import type { HistoryLine, PluginFiles, PluginHistory, PluginStorage, SecretStore, StoredRecord } from '@extension-foundation/host'
 import { createMemoryHistory } from '@extension-foundation/host/testing'
 
 /** A disposable TEST database only. This is not a production adapter or an E1 Host. */
@@ -14,6 +14,8 @@ export interface WorkspaceStorage {
   readonly storage: PluginStorage
   readonly history: PluginHistory
   readonly files: PluginFiles
+  /** Present only when the disposable runner injects its private TEST key. */
+  readonly secrets?: SecretStore
   /** Caller must have closed the Host and settled its work before invoking this. */
   readonly cleanupExecution: () => Promise<void>
   /** Only the test runner may empty its own disposable database. */
@@ -39,7 +41,7 @@ const encoded = (value: Json): string => JSON.stringify(value)
  * The caller owns one private socket-only PostgreSQL database. A session lock and
  * every operation use the same dedicated Client; there is no pooled reconnection.
  */
-export async function openWorkspaceStorage(config: ClientConfig, options: { readonly dataDirectory: string; readonly initialize?: boolean }): Promise<WorkspaceStorage> {
+export async function openWorkspaceStorage(config: ClientConfig, options: { readonly dataDirectory: string; readonly initialize?: boolean; readonly secretKeyFile?: string }): Promise<WorkspaceStorage> {
   if (typeof config.host !== 'string' || !/^\/tmp\/ef-pg-[A-Za-z0-9]+$/.test(config.host)
     || config.database !== 'postgres' || config.user !== 'ef_owner' || (config.port !== undefined && config.port !== 5432)) {
     throw new Error('workspace-test-private-socket-required')
@@ -54,6 +56,7 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
   const markLost = (): void => { live = false; signalLost() }
   client.on('error', markLost)
   client.on('end', markLost)
+  let testKey: Buffer | undefined
   try {
     await client.connect()
     const cluster = await client.query<{ data: string; listen: string }>("SELECT current_setting('data_directory') AS data, current_setting('listen_addresses') AS listen")
@@ -87,6 +90,17 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
     }
     await client.query('SELECT digest,manifest FROM workspace_test_package LIMIT 0')
     await client.query('SELECT digest,path,file_digest,size,bytes FROM workspace_test_resource LIMIT 0')
+    if (options.initialize === true) await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_secret (
+      ref text COLLATE "C" PRIMARY KEY, sealed bytea
+    )`)
+    await client.query('SELECT ref,sealed FROM workspace_test_secret LIMIT 0')
+    if (options.secretKeyFile !== undefined) {
+      const metadata = await lstat(options.secretKeyFile)
+      if (!metadata.isFile() || (metadata.mode & 0o7777) !== 0o600 || metadata.uid !== process.getuid?.()) throw new Error('workspace-test-secret-key-permissions')
+      if (await realpath(options.secretKeyFile) !== join(dirname(dataDirectory), 'workspace-test.key')) throw new Error('workspace-test-secret-key-path')
+      testKey = await readFile(options.secretKeyFile)
+      if (testKey.length !== 32) throw new Error('workspace-test-secret-key-size')
+    }
     const pid = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
     const backendPid = pid.rows[0]?.pid
     if (!Number.isSafeInteger(backendPid) || backendPid === undefined) throw new Error('workspace-test-owner-pid-unavailable')
@@ -284,7 +298,29 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
       await pending
       await rm(executionRoot, { recursive: true, force: true })
     }
-    const reset = () => run(async () => { await client.query('TRUNCATE workspace_test_records,workspace_test_history,workspace_test_package,workspace_test_resource RESTART IDENTITY') })
+    const key = testKey
+    const secrets: SecretStore | undefined = key === undefined ? undefined : {
+      put: (ref, value) => run(async () => {
+        const iv = randomBytes(12)
+        const cipher = createCipheriv('aes-256-gcm', key, iv).setAAD(Buffer.from(ref))
+        const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
+        const sealed = Buffer.concat([iv, cipher.getAuthTag(), encrypted])
+        await client.query('INSERT INTO workspace_test_secret (ref,sealed) VALUES ($1,$2) ON CONFLICT (ref) DO NOTHING', [ref, sealed])
+      }),
+      get: ref => run(async () => {
+        const result = await client.query<{ sealed: Buffer | null }>('SELECT sealed FROM workspace_test_secret WHERE ref=$1', [ref])
+        const sealed = result.rows[0]?.sealed
+        if (sealed === undefined || sealed === null) return undefined
+        const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, 12), { authTagLength: 16 })
+          .setAAD(Buffer.from(ref)).setAuthTag(sealed.subarray(12, 28))
+        return Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]).toString('utf8')
+      }),
+      remove: (ref, completion) => run(async () => {
+        if (completion === 'settled') await client.query('DELETE FROM workspace_test_secret WHERE ref=$1', [ref])
+        else await client.query('INSERT INTO workspace_test_secret (ref,sealed) VALUES ($1,NULL) ON CONFLICT (ref) DO UPDATE SET sealed=NULL', [ref])
+      }),
+    }
+    const reset = () => run(async () => { await client.query('TRUNCATE workspace_test_records,workspace_test_history,workspace_test_package,workspace_test_resource,workspace_test_secret RESTART IDENTITY') })
     const holdForTest = (seconds: number) => run(async () => {
       if (!Number.isInteger(seconds) || seconds < 1 || seconds > 15) throw new Error('workspace-test-hold-invalid')
       await client.query('SELECT pg_sleep($1)', [seconds])
@@ -292,12 +328,13 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
     const close = () => {
       if (closing !== undefined) return closing
       live = false
-      closing = (async () => { await pending; await client.end() })()
+      closing = (async () => { await pending; try { await client.end() } finally { key?.fill(0) } })()
       return closing
     }
-    return { storage, history, files, cleanupExecution, reset, holdForTest, backendPid, applicationName, lost, close }
+    return { storage, history, files, ...(secrets === undefined ? {} : { secrets }), cleanupExecution, reset, holdForTest, backendPid, applicationName, lost, close }
   } catch (error) {
     live = false
+    testKey?.fill(0)
     try { await client.end() } catch (closeError) {
       throw new AggregateError([error, closeError], 'workspace-test-open-cleanup-failed')
     }

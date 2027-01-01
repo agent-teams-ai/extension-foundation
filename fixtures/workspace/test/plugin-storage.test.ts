@@ -9,11 +9,12 @@ import { openWorkspaceStorage } from '../src/plugin-storage.ts'
 
 const socket = process.env['EF_WORKSPACE_TEST_SOCKET']
 const dataDirectory = process.env['EF_WORKSPACE_TEST_DATA_DIR']
+const keyFile = process.env['EF_WORKSPACE_TEST_KEY_FILE']
 const config = { host: socket, database: 'postgres', user: 'ef_owner' }
 const owner = async (initialize = false) => {
   if (socket === undefined) throw new Error('EF_WORKSPACE_TEST_SOCKET must name the private withPostgres socket')
   if (dataDirectory === undefined) throw new Error('EF_WORKSPACE_TEST_DATA_DIR must name the disposable cluster data directory')
-  return openWorkspaceStorage(config, { initialize, dataDirectory })
+  return openWorkspaceStorage(config, { initialize, dataDirectory, ...(keyFile === undefined ? {} : { secretKeyFile: keyFile }) })
 }
 
 for (const check of storageChecks(async () => {
@@ -39,6 +40,72 @@ const manifest: Manifest = {
 const packageId = packageDigest(manifest, hash)
 const contents = (): PackageContents => ({ digest: packageId, manifest, files: new Map([['logic/run.js', Uint8Array.from(executable)]]) })
 const tuple = { packageDigest: packageId, path: 'logic/run.js', fileDigest: manifest.files[0]!.digest, size: executable.length }
+
+test('workspace secrets encrypt, authenticate and survive owner reopen', { timeout: 15000 }, async () => {
+  const first = await owner(true)
+  let second: Awaited<ReturnType<typeof owner>> | undefined
+  let inspector: Client | undefined
+  try {
+    await first.reset()
+    const vault = first.secrets
+    if (vault === undefined) throw new Error('workspace-test-secret-key-required')
+    const synthetic = 'workspace synthetic sentinel'
+    await vault.put('sample/ref', synthetic)
+    await vault.put('sample/empty', '')
+    assert.ok(await vault.get('sample/ref') === synthetic)
+    assert.ok(await vault.get('sample/empty') === '')
+    inspector = new Client(config); await inspector.connect()
+    const raw = await inspector.query<{ sealed: Buffer }>('SELECT sealed FROM workspace_test_secret WHERE ref=$1', ['sample/ref'])
+    assert.ok(raw.rows[0] !== undefined && !raw.rows[0].sealed.includes(Buffer.from(synthetic)))
+    await first.close()
+    await assert.rejects(vault.put('sample/stale', synthetic), /owner-lost/)
+    second = await owner()
+    const reopened = second.secrets
+    if (reopened === undefined) throw new Error('workspace-test-secret-key-required')
+    assert.ok(await reopened.get('sample/ref') === synthetic)
+    await inspector.query("UPDATE workspace_test_secret SET sealed=set_byte(sealed,0,get_byte(sealed,0) # 255) WHERE ref=$1", ['sample/ref'])
+    await assert.rejects(reopened.get('sample/ref'))
+    assert.ok(await reopened.get('sample/empty') === '')
+  } finally {
+    await inspector?.end()
+    await second?.close(); await second?.cleanupExecution()
+    await first.close(); await first.cleanupExecution()
+  }
+})
+
+test('workspace secrets retirement fences queued and late puts after reopen', { timeout: 15000 }, async () => {
+  const first = await owner(true)
+  let second: Awaited<ReturnType<typeof owner>> | undefined
+  let inspector: Client | undefined
+  try {
+    await first.reset()
+    const vault = first.secrets
+    if (vault === undefined) throw new Error('workspace-test-secret-key-required')
+    const synthetic = 'workspace synthetic sentinel'
+    await vault.put('sample/retired', synthetic)
+    const held = first.holdForTest(1)
+    const removal = vault.remove('sample/retired')
+    const late = vault.put('sample/retired', synthetic)
+    await Promise.all([held, removal, late])
+    assert.ok(await vault.get('sample/retired') === undefined)
+    await vault.put('sample/settled', synthetic)
+    await vault.remove('sample/settled', 'settled')
+    inspector = new Client(config); await inspector.connect()
+    const raw = await inspector.query<{ ref: string; sealed: Buffer | null }>('SELECT ref,sealed FROM workspace_test_secret ORDER BY ref')
+    assert.ok(raw.rows.length === 1 && raw.rows[0]?.ref === 'sample/retired' && raw.rows[0]?.sealed === null)
+    await first.close()
+    second = await owner()
+    const reopened = second.secrets
+    if (reopened === undefined) throw new Error('workspace-test-secret-key-required')
+    await reopened.put('sample/retired', synthetic)
+    assert.ok(await reopened.get('sample/retired') === undefined)
+    await assert.rejects(vault.put('sample/stale', synthetic), /owner-lost/)
+  } finally {
+    await inspector?.end()
+    await second?.close(); await second?.cleanupExecution()
+    await first.close(); await first.cleanupExecution()
+  }
+})
 
 test('workspace files verify, detach, execute, revoke and clean the settled owner', { timeout: 15000 }, async () => {
   const opened = await owner(true)
