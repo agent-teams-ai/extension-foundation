@@ -33,7 +33,7 @@ function preparedCall(context: PageContext, request: Extract<Ask, { readonly com
     if (from.plugin !== item.plugin || from.version !== item.version || from.contribution !== item.contribution) {
       return Effect.fail(new HostError("unavailable", undefined, "unavailable", "later"))
     }
-    return Effect.map(context.area.callFrom(item.source, prepared.target, { input: prepared.input, open: request.args.open }, context.by),
+    return Effect.map(context.area.callFrom(item.source, prepared.target, { input: prepared.input, open: request.args.open, ...(context.sources.instance === undefined ? {} : { instance: context.sources.instance }) }, context.by),
       (result): SourceAnswer => new SourceAnswer(from.reference, result.value, result.current))
   })
 }
@@ -77,7 +77,7 @@ export function answerPage(context: PageContext, request: Ask): Effect.Effect<Js
     case "arrange": return plain(context.arrange(request.args.place, { hidden: request.args.hidden, order: request.args.order }))
     case "runPrepared": return preparedCall(context, request)
     case "callFrom": return Effect.flatMap(context.sources.resolve(request.args.from.reference), (item) => Effect.map(
-      area.callFrom(item.source, request.args.target, { input: request.args.input, open: request.args.open }, by),
+      area.callFrom(item.source, request.args.target, { input: request.args.input, open: request.args.open, ...(context.sources.instance === undefined ? {} : { instance: context.sources.instance }) }, by),
       (result): SourceAnswer => new SourceAnswer(request.args.from.reference, result.value, result.current)))
   }
 }
