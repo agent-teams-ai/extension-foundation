@@ -5,7 +5,9 @@ import { newReference } from "../adapters/reference.ts"
 import { Effect, Exit } from "effect"
 import type { Context } from "effect"
 import type { FactoryDependencies } from "@get-modular/assembly"
-import type { Connections, Connection } from "../contracts/connections.ts"
+import type { Connections, Connection, ConnectionDisplayPolicy } from "../contracts/connections.ts"
+import type { ViewOpen } from "../../commands/contracts/view.ts"
+import type { Subject } from "../../installations/contracts/subject.ts"
 import type { ConnectionsPorts } from "./connections.contracts.ts"
 import type { ClaimScope } from "../contracts/claim.ts"
 import type { connectionsDeclaration } from "./connections.declaration.ts"
@@ -67,53 +69,81 @@ function connectionLifecycle(sessions: Set<Connection>) {
   }
   return { close, isClosed: () => closed }
 }
-export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts, typeof connectionsDeclaration>, context: Context.Context<never>) {
+const noop = () => {}
+
+function invalidOpening(fields: { place: unknown; contribution: unknown; target: unknown; onRevoked: unknown; signal: unknown }): boolean {
+  return typeof fields.place !== "string" || typeof fields.contribution !== "string" || typeof fields.target !== "string"
+    || typeof fields.onRevoked !== "function" || !(fields.signal instanceof AbortSignal)
+}
+
+function prepareOpening(requested: ViewOpen | undefined) {
+  return Effect.gen(function* () {
+    const place = requested?.place
+    const contribution = requested?.contribution
+    const target = requested?.target
+    const signal = requested?.signal
+    const onRevoked = requested?.onRevoked
+    let liveInstance = true
+    let connectionLive = true
+    let detachAbort = noop
+    const ownerCurrent = requested?.current
+    const current = requested === undefined ? undefined : (() => {
+      if (!liveInstance || !connectionLive || signal?.aborted === true) {return false}
+      try { liveInstance = ownerCurrent?.call(requested) === true } catch { liveInstance = false }
+      return liveInstance
+    })
+    const input = requested === undefined ? undefined : yield* Effect.try({
+      try: () => freezeJson(JSON.parse(canonicalJson(requested.input)) as Json), catch: () => new HostError("bad-value"),
+    })
+    if (requested !== undefined && invalidOpening({ place, contribution, target, onRevoked, signal })) {return yield* Effect.fail(new HostError("bad-value"))}
+    const opening = requested === undefined || current === undefined || input === undefined || place === undefined || contribution === undefined || target === undefined || signal === undefined || onRevoked === undefined ? undefined
+      : { place, contribution, target, input, current, signal, onRevoked }
+    return { opening, close: () => { connectionLive = false; detachAbort() }, setDetach: (detach: () => void) => { detachAbort = detach } }
+  })
+}
+
+function prepareClaims(display: ConnectionDisplayPolicy<AssetDelivery> | undefined) {
+  return Effect.gen(function* () {
+    const owner = display?.assets
+    const receiveClaims = display?.claims
+    const requestedScope = display?.claimScope
+    if ((receiveClaims === undefined) !== (requestedScope === undefined) ||
+        (receiveClaims !== undefined && (typeof receiveClaims !== "function" || owner === undefined))) {return yield* Effect.fail(new HostError("bad-value"))}
+    const claimScope = requestedScope === undefined ? undefined : yield* Effect.try({ try: () => snapshotClaimScope(requestedScope), catch: () => new HostError("bad-value") })
+    const assets = owner === undefined ? undefined : Object.freeze({
+      acquire: owner.acquire.bind(owner), sendFrame: owner.sendFrame.bind(owner), onRetired: owner.onRetired.bind(owner),
+    })
+    return { receiveClaims, claimScope, assets }
+  })
+}
+
+interface OpenConnectionOptions {
+  dependencies: FactoryDependencies<ConnectionsPorts, typeof connectionsDeclaration>
+  context: Context.Context<never>
+  settings: ReturnType<typeof settingsSignals>
+  sessions: Set<Connection>
+  isClosed: () => boolean
+  id: string
+  subject: Subject
+  send: (text: string) => void
+  display: ConnectionDisplayPolicy<AssetDelivery> | undefined
+}
+
+function openConnection(options: OpenConnectionOptions) {
+  const { dependencies, context, settings, sessions, isClosed, id, subject, send, display } = options
   const commands = dependencies.commands
   const questions = dependencies.questions
   const grants = dependencies.grants
   const { "place-choices": choices } = dependencies
-  const settings = settingsSignals()
-  const sessions = new Set<Connection>()
   const run = Effect.runPromiseWith(context)
   const fork = Effect.runForkWith(context)
-  const { close, isClosed } = connectionLifecycle(sessions)
-  const port: Connections<AssetDelivery> = {
-    close,
-    open: (id, subject, send, display) => Effect.gen(function* () {
+  return Effect.gen(function* () {
       if (isClosed()) { return yield* Effect.fail(new HostError("host-closed")) }
-      // Snapshot the trusted app's input and permanently latch a revoked opening.
-      const requested = display?.openInstance
-      const place = requested?.place
-      const contribution = requested?.contribution
-      const target = requested?.target
-      const signal = requested?.signal
-      const onRevoked = requested?.onRevoked
-      let liveInstance = true
-      let connectionLive = true
-      let detachAbort = () => {}
-      const ownerCurrent = requested?.current
-      const current = requested === undefined ? undefined : (() => {
-        if (!liveInstance || !connectionLive || signal?.aborted === true) {return false}
-        try { liveInstance = ownerCurrent?.call(requested) === true } catch { liveInstance = false }
-        return liveInstance
-      })
-      const input = requested === undefined ? undefined : yield* Effect.try({
-        try: () => freezeJson(JSON.parse(canonicalJson(requested.input)) as Json), catch: () => new HostError("bad-value"),
-      })
-      if (requested !== undefined && (typeof place !== "string" || typeof contribution !== "string" || typeof target !== "string" || typeof onRevoked !== "function" || !(signal instanceof AbortSignal))) {return yield* Effect.fail(new HostError("bad-value"))}
-      const opening = requested === undefined || current === undefined || input === undefined || place === undefined || contribution === undefined || target === undefined || signal === undefined || onRevoked === undefined ? undefined
-        : { place, contribution, target, input, current, signal, onRevoked }
+      const view = yield* prepareOpening(display?.openInstance)
+      const { opening } = view
       if (opening !== undefined && !opening.current()) {return yield* Effect.fail(new HostError("unavailable"))}
       const ordinaryDraftFields = yield* Effect.try({ try: () => snapshotDraftFields(display?.ordinaryDraftFields ?? []), catch: () => new HostError("bad-value") })
-      const owner = display?.assets
-      const receiveClaims = display?.claims
-      const requestedScope = display?.claimScope
-      if ((receiveClaims === undefined) !== (requestedScope === undefined) ||
-          (receiveClaims !== undefined && (typeof receiveClaims !== "function" || owner === undefined))) {return yield* Effect.fail(new HostError("bad-value"))}
-      const claimScope = requestedScope === undefined ? undefined : yield* Effect.try({ try: () => snapshotClaimScope(requestedScope), catch: () => new HostError("bad-value") })
-      const assets = owner === undefined ? undefined : Object.freeze({
-        acquire: owner.acquire.bind(owner), sendFrame: owner.sendFrame.bind(owner), onRetired: owner.onRetired.bind(owner),
-      })
+      const { receiveClaims, claimScope, assets } = yield* prepareClaims(display)
       const by = Object.freeze({ ...subject })
       const area = yield* commands.area(id)
       if (isClosed()) { return yield* Effect.fail(new HostError("host-closed")) }
@@ -126,7 +156,7 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
         questions: (listener) => questions.changes(id, listener), grants: (listener) => grants.changes(id, listener),
         choices: (listener) => choices.changes(id, listener), settings: (listener) => settings.observe(id, listener).pipe(Effect.asVoid),
       }
-      const page = pagePort({ area, by, ordinaryDraftFields, reviewAccess, closeReviews: () => { live = false; connectionLive = false; detachAbort(); area.closeReviews(connectionId) }, sources: sourceReferences(selected === undefined || opening === undefined ? undefined : { selected, opening }), settingsChanged: () => { settings.changed(id) },
+      const page = pagePort({ area, by, ordinaryDraftFields, reviewAccess, closeReviews: () => { live = false; view.close(); area.closeReviews(connectionId) }, sources: sourceReferences(selected === undefined || opening === undefined ? undefined : { selected, opening }), settingsChanged: () => { settings.changed(id) },
         arrange: (place, value) => by.kind === "person" ? choices.save(id, by, place, value) : Effect.fail(new HostError("denied")),
       }, signals, claimScope)
       let connection: Connection
@@ -140,7 +170,7 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
           try { opening.onRevoked() } catch { fork(Effect.logWarning("connection-revocation-notify-failed")) }
         }
         opening.signal.addEventListener("abort", aborted, { once: true })
-        detachAbort = () => { opening.signal.removeEventListener("abort", aborted) }
+        view.setDetach(() => { opening.signal.removeEventListener("abort", aborted) })
         if (!opening.current()) {
           yield* Effect.tryPromise({ try: connection.close, catch: () => new HostError("connection-cleanup-pending") })
           return yield* Effect.fail(new HostError("unavailable"))
@@ -156,7 +186,16 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
         }
       }
       return connection
-    }),
+    })
+}
+
+export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts, typeof connectionsDeclaration>, context: Context.Context<never>) {
+  const settings = settingsSignals()
+  const sessions = new Set<Connection>()
+  const { close, isClosed } = connectionLifecycle(sessions)
+  const port: Connections<AssetDelivery> = {
+    close,
+    open: (id, subject, send, display) => openConnection({ dependencies, context, settings, sessions, isClosed, id, subject, send, display }),
   }
   return { port, close }
 }

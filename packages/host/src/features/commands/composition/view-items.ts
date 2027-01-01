@@ -2,10 +2,9 @@ import { Effect } from "effect"
 import { Type } from "typebox"
 import { Value } from "typebox/value"
 import { HostError } from "../contracts/host-error.ts"
-import type { ViewOpen } from "../contracts/view.ts"
+import type { AuthorizedItem, ResolvedSource, ViewOpen } from "../contracts/view.ts"
 import type { Subject } from "../../installations/contracts/subject.ts"
 import type { AreaState } from "../application/records/area-state.ts"
-import type { AuthorizedItem, ResolvedSource } from "../contracts/view.ts"
 import { resolveSource } from "../application/records/view-source.ts"
 import type { Wired } from "./wiring.ts"
 
@@ -40,9 +39,10 @@ export const viewItems = (wired: Wired, state: AreaState, place: string, by: Sub
     (position.get(left.item.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(right.item.id) ?? Number.MAX_SAFE_INTEGER) || left.index - right.index).map(({ item }) => item)
 })
 
+const unavailable = () => new HostError("unavailable", undefined, "unavailable", "later")
+
 /** Resolve the actual installed contribution and its owner's place schema, never a renderer ID. */
 export const openView = (wired: Wired, state: AreaState, request: ViewOpen, by: Subject) => Effect.gen(function* () {
-  const unavailable = () => new HostError("unavailable", undefined, "unavailable", "later")
   if (!request.current()) {return yield* Effect.fail(unavailable())}
   const owners = state.active.flatMap(({ manifest }) => manifest.opens.places.filter(({ id }) => id === request.place))
   if (owners.length !== 1 || !Value.Check(Type.Unsafe(owners[0]!.input), request.input)) {return yield* Effect.fail(new HostError("bad-value"))}
