@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline";
+import { pathToFileURL } from "node:url";
 import { HostError } from "@extension-foundation/host";
 import Type from "typebox";
 import { Compile } from "typebox/compile";
@@ -42,10 +43,10 @@ async function answer(commands: ReadonlyMap<string, Command>, line: string): Pro
   }
 }
 
-async function main(directory: string | undefined): Promise<void> {
+export async function main(directory: string | undefined, testProject?: NonNullable<Parameters<typeof openApplication>[1]>["testProject"]): Promise<boolean> {
   if (directory === undefined) throw new Error("usage: node main.ts <data directory>");
   let application: Awaited<ReturnType<typeof openApplication>>;
-  try { application = await openApplication(directory, { connections: process.argv[3] === "--connections" }); }
+  try { application = await openApplication(directory, { connections: process.argv[3] === "--connections", ...(testProject === undefined ? {} : { testProject }) }); }
   catch (error) {
     if (error instanceof StartupCleanupUnresolved) {
       process.stderr.write('{"code":"notes-startup-cleanup-unresolved"}\n');
@@ -67,6 +68,7 @@ async function main(directory: string | undefined): Promise<void> {
     throw error.cause;
   }
   const connections = application.connections;
+  let completed = false;
   try {
     const commands = commandTable(application);
     for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
@@ -75,11 +77,13 @@ async function main(directory: string | undefined): Promise<void> {
     }
   } finally {
     const report = await application.close();
+    completed = report.complete && report.settled;
     if (typeof report === "object" && report !== null && "settled" in report && report.settled !== true) {
       process.stderr.write('{"code":"notes-cleanup-pending"}\n');
       process.exitCode = 1;
     }
   }
+  return completed;
 }
 
-await main(process.argv[2]);
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv[2]);

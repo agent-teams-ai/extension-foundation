@@ -1,0 +1,68 @@
+// Synthetic child: copied into the verified C3.3 TEST installation beside src/ and gm/.
+// The Notes application remains the sole Host/ORM owner.
+import { createHash } from 'node:crypto'
+import { readFile, mkdtemp } from 'node:fs/promises'
+import { join } from 'node:path'
+import { assemblyFor } from '@get-modular/assembly'
+import { describeCapability } from '@extension-foundation/core'
+import type { Capabilities } from '@extension-foundation/host'
+import { projectTabs } from '@acme/projects-contract'
+import { readHistoryCapability, readHistoryInput } from '@test/projects-history-contract'
+import { Compile } from 'typebox/compile'
+import { main } from './src/main.ts'
+import { c33TestProject } from './c33-electron-wiring.ts'
+import { composeProjectsBorrowed } from './gm/composition/projects-borrowed.root.ts'
+import { createProjectWriteAuthority } from './gm/features/projects/composition/write-authority.ts'
+import { ProjectSession, ProjectStore, type ProjectsCapabilities } from './gm/features/projects/composition/projects.contracts.ts'
+import { nodeProjectStoreFiles } from './gm/features/projects/adapters/outbound/store-file/node-project-store-files.ts'
+import type { ProjectSnapshot } from './gm/features/projects/contracts/project-store.ts'
+import type { RenameInput } from './gm/features/projects/contracts/projects.ts'
+import { openFileProjectStore } from './gm/features/projects/composition/store-file-adapter.ts'
+
+const input = process.env['EF_C33_INPUT']
+const directory = process.argv[2]
+if (input === undefined || directory === undefined) throw new Error('c33-child-input-required')
+const fixture = JSON.parse(await readFile(join(input, 'fixture.json'), 'utf8')) as { projects: readonly [{ seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput] }, { seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput] }] }
+const lifetime = new AbortController()
+const stores = await Promise.all(fixture.projects.map(({ seed }) => openFileProjectStore(seed, lifetime.signal, {
+  ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(directory, 'c33-project-')),
+})))
+const first = stores[0]!, second = stores[1]!
+const router = {
+  read: (...args: Parameters<typeof first.port.read>) => (args[0].projectId === 'P8' ? second.port : first.port).read(...args),
+  renameProject: (...args: Parameters<typeof first.port.renameProject>) => (args[0].projectId === 'P8' ? second.port : first.port).renameProject(...args),
+}
+const writer = createProjectWriteAuthority(['P7', 'P8'])
+const prepared = await composeProjectsBorrowed(assemblyFor<ProjectsCapabilities>())
+if (prepared.status !== 'prepared') throw new Error('c33-projects-prepare-failed')
+const result = await prepared.prepared.run({ inputs: { store: { [ProjectStore.id]: router },
+  session: { [ProjectSession.id]: { readableProjectIds: ['P7', 'P8'], writeAuthority: writer.authority } } }, signal: lifetime.signal })
+if (result.status !== 'succeeded') throw new Error('c33-projects-start-failed')
+const projects = result.roots.projects
+await projects.renameProject(fixture.projects[0].commands[0], { signal: lifetime.signal })
+await projects.renameProject(fixture.projects[1].commands[0], { signal: lifetime.signal })
+const descriptor = describeCapability(readHistoryCapability, bytes => createHash('sha256').update(bytes).digest('hex'))
+const validate = Compile(readHistoryInput)
+const opening = c33TestProject({
+  contribution: 'bob/history/tab', readTarget: descriptor.id,
+  place: value => projectTabs.link(value),
+  admit: (_project, by) => by.kind === 'person' && by.id === 'local'
+    ? { signal: lifetime.signal, current: () => !lifetime.signal.aborted, onRevoked: () => {} } : undefined,
+  capabilities: (base: Capabilities): Capabilities => ({
+    list: () => [...base.list(), descriptor],
+    run: async (id, value, origin) => {
+      if (id !== descriptor.id) return base.run(id, value, origin)
+      if (!validate.Check(value) || origin.subject.kind !== 'person' || origin.subject.id !== 'local') return { kind: 'rejected', reason: 'forbidden' }
+      return projects.readHistory(value, { signal: origin.signal })
+    },
+  }),
+})
+// Do not close borrowed Projects resources if the Host reports debt or failed startup.
+const settled = await main(directory, opening)
+if (settled) {
+  lifetime.abort()
+  await first.close()
+  await second.close()
+} else {
+  process.stderr.write('{"code":"c33-project-owner-retained"}\n')
+}
