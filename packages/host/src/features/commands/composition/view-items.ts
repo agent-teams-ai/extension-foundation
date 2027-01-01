@@ -45,14 +45,15 @@ const unavailable = () => new HostError("unavailable", undefined, "unavailable",
 export const openView = (wired: Wired, state: AreaState, request: ViewOpen, by: Subject) => Effect.gen(function* () {
   if (!request.current()) {return yield* Effect.fail(unavailable())}
   const owners = state.active.flatMap(({ manifest }) => manifest.opens.places.filter(({ id }) => id === request.place))
-  if (owners.length !== 1 || !Value.Check(Type.Unsafe(owners[0]!.input), request.input)) {return yield* Effect.fail(new HostError("bad-value"))}
+  const owner = owners.at(0)
+  if (owners.length !== 1 || owner === undefined || !Value.Check(Type.Unsafe(owner.input), request.input)) {return yield* Effect.fail(new HostError("bad-value"))}
   const contributions = state.active.flatMap(({ manifest }) => manifest.contributes.filter(({ id }) => id === request.contribution))
-  const contribution = contributions[0]
+  const contribution = contributions.at(0)
   if (contributions.length !== 1 || contribution?.action !== "add" || contribution.target !== request.place
     || contribution.input !== undefined || (contribution.views?.length ?? 0) === 0
     || !contribution.uses.some(({ id }) => id === request.target)) {return yield* Effect.fail(unavailable())}
   const items = yield* viewItems(wired, state, request.place, by)
   const matches = items.filter((item) => item.contribution === request.contribution && item.views.length > 0 && item.input === undefined)
   if (matches.length !== 1 || !request.current()) {return yield* Effect.fail(unavailable())}
-  return matches[0]!
+  return matches.at(0)!
 })
