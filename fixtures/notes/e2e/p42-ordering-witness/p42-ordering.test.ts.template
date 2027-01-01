@@ -1,0 +1,270 @@
+// P4.1 partial TEST: real installed Bob/GM through W1. No History Field or 3-renderer claim.
+// Copy into the already-installed C3 TEST app, alongside src/, gm/ and e2e/.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { build } from 'esbuild'
+import { chromium, firefox, webkit, type BrowserContext, type Page, type Locator } from 'playwright'
+import { assemblyFor } from '@get-modular/assembly'
+import { Effect } from 'effect'
+import { withTestOpening } from '@extension-foundation/host/testing'
+import { describeCapability } from '@extension-foundation/core'
+import type { Capabilities, Subject } from '@extension-foundation/host'
+import { projectTabs } from '@acme/projects-contract'
+import { readHistoryCapability, readHistoryInput } from '@test/projects-history-contract'
+import { Compile } from 'typebox/compile'
+import { openApplication, StartupCleanupPending, StartupCleanupUnresolved, type TestApplicationBorrow } from './src/application.ts'
+import { c33TestProject } from './e2e/c33-electron-wiring.ts'
+import { testAssetOwner } from './e2e/asset-owner.ts'
+import { openI8bTransport } from './e2e/p42-server.ts'
+import { phase as logPhase, finishDiagnostic, retainedProfile, reportError } from './e2e/diagnostics.ts'
+import { composeProjectsBorrowed } from './gm/composition/projects-borrowed.root.ts'
+import { createProjectWriteAuthority } from './gm/features/projects/composition/write-authority.ts'
+import { ProjectSession, ProjectStore, type ProjectsCapabilities } from './gm/features/projects/composition/projects.contracts.ts'
+import { nodeProjectStoreFiles } from './gm/features/projects/adapters/outbound/store-file/node-project-store-files.ts'
+import { openFileProjectStore } from './gm/features/projects/composition/store-file-adapter.ts'
+import type { ProjectSnapshot } from './gm/features/projects/contracts/project-store.ts'
+import type { RenameInput } from './gm/features/projects/contracts/projects.ts'
+
+const app = process.env['EF_P41_APP'], input = process.env['EF_P41_INPUT']
+if (app === undefined || input === undefined) throw new Error('p41-installed-input-required')
+const engine = process.env['EF_KIT_BROWSER'] ?? 'chromium'
+if (!['chromium', 'firefox', 'webkit'].includes(engine)) throw new Error('p41-engine-invalid')
+const person = { kind: 'person', id: 'local' } as const
+const settled = (report: unknown): boolean => report !== null && typeof report === 'object' && 'complete' in report && report.complete === true && 'settled' in report && report.settled === true
+const packageDigest = 'sha256:af2922b436a91c70a3e6b01af64aea157a38e35e036716a4ed46515219886242'
+const webDigest = 'sha256:fc53bea24ad71564b54ae3bee1e311c1aa790323fa3ed61fc0b76ebb6d8ef3a5'
+// A timeout bounds only observation; it does not cancel or settle the work.
+async function bounded<T>(work: Promise<T>, milliseconds: number, code: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try { return await Promise.race([work, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(code)), milliseconds) })]) }
+  finally { if (timer !== undefined) clearTimeout(timer) }
+}
+test('real child lease settles before its parent connection while sibling works', { timeout: 120000 }, async () => {
+  for (const [name, expected] of [['bob.plugin.tgz', 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750'], ['acme.plugin.tgz', '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453'], ['carol.plugin.tgz', 'db59d5264296b68e9a7d1a0daf483571c6d656459991f2de1972edf2adddbe19']] as const) {
+    assert.equal(createHash('sha256').update(await readFile(join(input, name))).digest('hex'), expected)
+  }
+  const data = await mkdtemp(join(tmpdir(), 'p41-bob-'))
+  const lifetime = new AbortController(), authority = new AbortController()
+  let application: Awaited<ReturnType<typeof openApplication>> | undefined
+  let store: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
+  let transport: Awaited<ReturnType<typeof openI8bTransport>> | undefined
+  let siblingTransport: Awaited<ReturnType<typeof openI8bTransport>> | undefined
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
+  let browserClose: Promise<void> | undefined
+  // One browser shutdown owner: an exception or a bounded timeout still observes the original promise.
+  const closeBrowserOnce = (): Promise<void> => (browserClose ??= browser!.close())
+  let clean = false, hostUncertain = false, reads = 0, gmReads = 0
+  let failure: unknown
+  let transportUncertain = false
+  let startupOwner: { close(): Promise<void> } | undefined
+  let siblingOwner: { close(): Promise<void> } | undefined
+  let startupCloseA: Promise<void> | undefined, startupCloseB: Promise<void> | undefined
+  let releaseChild!: () => void
+  const childGate = new Promise<void>(resolve => { releaseChild = resolve })
+  try {
+    const fixture = JSON.parse(await readFile(join(input, 'fixture.json'), 'utf8')) as { projects: readonly [{ seed: ProjectSnapshot; commands: readonly [RenameInput] }] }
+    hostUncertain = true
+    store = await openFileProjectStore(fixture.projects[0].seed, lifetime.signal, { ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(data, 'projects-')) })
+    hostUncertain = false
+    const writer = createProjectWriteAuthority(['P7'])
+    const prepared = await composeProjectsBorrowed(assemblyFor<ProjectsCapabilities>())
+    if (prepared.status !== 'prepared') throw new Error('p41-projects-prepare-failed')
+    hostUncertain = true
+    const result = await prepared.prepared.run({ inputs: { store: { [ProjectStore.id]: store.port }, session: { [ProjectSession.id]: { readableProjectIds: ['P7'], writeAuthority: writer.authority } } }, signal: lifetime.signal })
+    if (result.status !== 'succeeded') throw new Error('p41-projects-start-failed')
+    hostUncertain = false
+    const projects = result.roots.projects
+    assert.equal((await projects.renameProject(fixture.projects[0].commands[0], { signal: lifetime.signal })).kind, 'applied')
+    const descriptor = describeCapability(readHistoryCapability, bytes => createHash('sha256').update(bytes).digest('hex'))
+    const validate = Compile(readHistoryInput)
+    let revoked!: () => void
+    const sawRevoke = new Promise<void>(resolve => { revoked = resolve })
+    const owner = c33TestProject({ contribution: 'bob/history/tab', readTarget: descriptor.id, place: value => projectTabs.link(value),
+      admit: (project, by) => project === 'P7' && by.kind === 'person' && by.id === 'local' ? { signal: authority.signal, current: () => !authority.signal.aborted, onRevoked: revoked } : undefined,
+      capabilities: (base: Capabilities): Capabilities => ({ list: () => [...base.list(), descriptor], run: async (id, value, origin) => {
+        if (id !== descriptor.id) return base.run(id, value, origin)
+        if (!validate.Check(value) || value.projectId !== 'P7' || origin.subject.kind !== 'person' || origin.subject.id !== 'local') return { kind: 'rejected', reason: 'forbidden' }
+        gmReads++
+        return projects.readHistory(value, { signal: origin.signal })
+      } }),
+    })
+    let borrowed: TestApplicationBorrow | undefined
+    try { application = await openApplication(data, { testProject: owner, borrow: value => { borrowed = value } }) }
+    catch (error) { hostUncertain = error instanceof StartupCleanupPending || error instanceof StartupCleanupUnresolved; throw error }
+    if (borrowed === undefined || borrowed.area !== application.area) throw new Error('p41-owner-borrow-missing')
+    const area = borrowed.area
+    for (const archive of ['acme.plugin.tgz', 'bob.plugin.tgz', 'carol.plugin.tgz']) {
+      const preview = await area.preview('file:' + join(input, archive), person)
+      if (archive.startsWith('bob')) assert.equal(preview.digest, packageDigest)
+      if (archive.startsWith('carol')) assert.equal(preview.digest, 'sha256:fc5a998122ef413c4f2e490598c1da5573a83d734a75066ffafd9fe77f672916')
+      assert.equal((await area.install(preview.preview, person)).status, 'selected')
+    }
+    await area.allow('bob/history', [{ contribution: 'bob/history/tab', target: descriptor.id, object: { type: 'test/project', id: ['P7'] }, lasts: 'session' }], person)
+    const script = await build({ absWorkingDir: app, entryPoints: ['e2e/p42-browser.tsx'], write: false, bundle: true, jsx: 'automatic', format: 'esm', platform: 'browser', target: 'es2024' })
+    const frame = await build({ absWorkingDir: app, entryPoints: ['e2e/carol-frame.ts'], define: { P42_APP_ORIGIN: JSON.stringify('__P42_APP_ORIGIN__') }, write: false, bundle: true, jsx: 'automatic', format: 'esm', platform: 'browser', target: 'es2024' })
+    const bytes = script.outputFiles[0]?.contents, frameBytes = frame.outputFiles[0]?.contents
+    if (bytes === undefined || frameBytes === undefined) throw new Error('p42-browser-bundle-missing')
+    const verifiedFiles = borrowed.files
+    const events: string[] = []
+    let markLease!: () => void
+    const leaseStarted = new Promise<void>(resolve => { markLease = resolve })
+    const firstOwner = testAssetOwner({ files: verifiedFiles, maxBytes: 40*1024*1024, maxReads: 2, writerFrameBytes: 1024*1024 })
+    const secondOwner = testAssetOwner({ files: verifiedFiles, maxBytes: 40*1024*1024, maxReads: 2, writerFrameBytes: 1024*1024 })
+    const neverRetired = () => () => {}
+    const firstAssets = firstOwner.forAttachment(neverRetired)
+    const observedAssets = {
+      onRetired: firstAssets.onRetired,
+      acquire: (bytes: number, maxFrame: number) => {
+        const lease = firstAssets.acquire(bytes, maxFrame)
+        if (lease === undefined) return undefined
+        let child = false
+        return {
+          read: (file: Parameters<typeof lease.read>[0], signal: AbortSignal) => {
+            if (file.packageDigest === 'sha256:fc5a998122ef413c4f2e490598c1da5573a83d734a75066ffafd9fe77f672916' &&
+                file.path === 'views/risk.1.web.js' && file.fileDigest === 'sha256:16993949c6d7360e2e6bec98320c0ba2cc4cebcad271e1bf48f4ef2341c0d860' && file.size === 79) child = true
+            return lease.read(file, signal)
+          },
+          close: async () => {
+            if (child) { events.push('child-lease-start'); markLease(); await childGate }
+            await lease.close()
+            if (child) events.push('child-lease-settled')
+          },
+        }
+      },
+    }
+    const opening = owner.opening('P7', person)
+    if (opening === undefined) throw new Error('p42-opening-unavailable')
+    const limits = { maxConnections: 1, maxIncomingBytes: 1048576, maxQueuedMessages: 16, maxQueuedBytes: 2097152, maxOutgoingBytes: 1048576, maxScriptBytes: 16777216 }
+    transportUncertain = true
+    try {
+      transport = await openI8bTransport({ area, actors: [person], script: bytes, frameScript: frameBytes, scriptSha256: createHash('sha256').update(bytes).digest('hex'), limits,
+        retainTransport: value => { if (startupOwner !== undefined) throw new Error('p42-owner-duplicate'); startupOwner = value },
+        onParentSettled: () => { events.push('parent-connection-settled') },
+        display: { openInstance: opening }, withOpening: withTestOpening, runChild: work => Effect.runPromise(work), assets: () => observedAssets })
+      if (startupOwner === undefined) throw new Error('p42-owner-missing')
+      siblingTransport = await openI8bTransport({ area, actors: [person], script: bytes, frameScript: frameBytes, scriptSha256: createHash('sha256').update(bytes).digest('hex'), limits,
+        retainTransport: value => { if (siblingOwner !== undefined) throw new Error('p42-owner-duplicate'); siblingOwner = value },
+        display: { openInstance: opening }, withOpening: withTestOpening, runChild: work => Effect.runPromise(work), assets: () => secondOwner.forAttachment(neverRetired) })
+      if (siblingOwner === undefined) throw new Error('p42-owner-missing')
+      transportUncertain = false
+    } catch (error) {
+      startupCloseA = startupOwner?.close(); startupCloseB = siblingOwner?.close()
+      const outcomes = await Promise.allSettled([startupCloseA === undefined ? Promise.resolve() : bounded(startupCloseA, 5000, 'p42-owner-unresolved'), startupCloseB === undefined ? Promise.resolve() : bounded(startupCloseB, 5000, 'p42-sibling-owner-unresolved')])
+      const errors = outcomes.flatMap(outcome => outcome.status === 'rejected' ? [outcome.reason] : [])
+      if (startupOwner !== undefined && siblingOwner !== undefined && errors.length === 0) transportUncertain = false
+      if (errors.length > 0) throw new AggregateError([error, ...errors], 'p42-startup-cleanup-failed')
+      throw error
+    }
+    browser = await firefox.launch({ headless: true })
+    const contexts: BrowserContext[] = []
+    let pageErrors = 0
+    let viewFailed = false, viewFailure: unknown
+    try {
+      const pages: Page[] = []
+      for (const currentTransport of [transport, siblingTransport]) {
+        const context = await browser.newContext({ serviceWorkers: 'block' }); contexts.push(context)
+        const session = currentTransport.sessions[0]
+        if (session === undefined) throw new Error('p42-session-missing')
+        await context.addCookies([{ name: currentTransport.cookieName, value: session.value, url: currentTransport.origin, httpOnly: true, sameSite: 'Strict' }])
+        const page = await context.newPage(); pages.push(page)
+        page.on('pageerror', () => { pageErrors++ })
+        await page.goto(currentTransport.origin + '/')
+        await page.getByText('Маяк → Парус', { exact: true }).waitFor({ timeout: 15000 })
+        let timer: ReturnType<typeof setTimeout> | undefined
+        try { await Promise.race([currentTransport.held, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('p42-held-timeout')), 10000) })]) }
+        finally { if (timer !== undefined) clearTimeout(timer) }
+        if (pages.length === 2) {
+          currentTransport.releaseHeld()
+          const risk = page.frameLocator('iframe[title="Risk TEST"]').getByText('Risk of latest', { exact: true })
+          await risk.waitFor({ state: 'attached', timeout: 10000 })
+          assert.equal(currentTransport.childCurrent(0), true)
+          await page.evaluate(() => (window as any).__p42.reveal())
+          await risk.waitFor({ state: 'visible', timeout: 5000 })
+        }
+      }
+      assert.equal(pages.length, 2); assert.equal(transport.nativeCurrent(0), true)
+      const close = transport.close(), repeated = transport.close()
+      assert.equal(close, repeated)
+      let closeSettled = false
+      void close.then(() => { closeSettled = true }, () => { closeSettled = true })
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try { await Promise.race([leaseStarted, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('p42-lease-not-started')), 500) })]) }
+      finally { if (timer !== undefined) clearTimeout(timer) }
+      assert.equal(transport.nativeCurrent(0), false)
+      assert.deepEqual(events, ['child-lease-start'])
+      assert.equal(closeSettled, false)
+      assert.equal(siblingTransport.childCurrent(0), true)
+      let siblingTimer: ReturnType<typeof setTimeout> | undefined
+      const sibling = pages[1]!.evaluate(() => (window as any).__p42.readHistory())
+      void sibling.catch(() => {})
+      let history: any
+      try { history = await Promise.race([sibling, new Promise<never>((_, reject) => { siblingTimer = setTimeout(() => reject(new Error('p42-sibling-timeout')), 400) })]) }
+      finally { if (siblingTimer !== undefined) clearTimeout(siblingTimer) }
+      assert.equal(history.kind, 'found'); assert.equal(history.projectId, 'P7')
+      assert.ok(history.entries.some((entry: { previousName: string; name: string }) => entry.previousName === 'Маяк' && entry.name === 'Парус'))
+      assert.deepEqual(events, ['child-lease-start']); assert.equal(closeSettled, false)
+      releaseChild()
+      // Node's HTTP server close waits out its 5 s idle keep-alive timeout, so this observation bound is wider than the Host's own 1 s cleanup observer.
+      try { await bounded(close, 15000, 'p42-parent-close-unresolved') }
+      catch (error) { transportUncertain = true; throw error }
+      assert.deepEqual(events, ['child-lease-start', 'child-lease-settled', 'parent-connection-settled'])
+      assert.equal(siblingTransport.childCurrent(0), true)
+      await pages[1]!.frameLocator('iframe[title="Risk TEST"]').getByText('Risk of latest', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+      assert.equal(gmReads, 3)
+    } catch (error) { viewFailed = true; viewFailure = error }
+    finally {
+      releaseChild(); transport.releaseHeld(); siblingTransport.releaseHeld()
+      const closed = await Promise.allSettled(contexts.map(context => bounded(context.close(), 5000, 'p42-context-close-unresolved')))
+      const retirements = await Promise.allSettled(closed.map((outcome, index) => outcome.status === 'fulfilled'
+        ? bounded(index === 0 ? transport!.retireContext(0) : siblingTransport!.retireContext(0), 5000, 'p42-retirement-unresolved') : Promise.resolve()))
+      const errors = [...closed, ...retirements].flatMap(outcome => outcome.status === 'rejected' ? [outcome.reason] : [])
+      if (pageErrors !== 0) errors.push(new Error('p42-browser-error'))
+      if (errors.length > 0) transportUncertain = true
+      if (viewFailed && errors.length > 0) throw new AggregateError([viewFailure, ...errors], 'p42-view-and-context-failed')
+      if (viewFailed) throw viewFailure
+      if (errors.length > 0) throw new AggregateError(errors, 'p42-context-close-failed')
+    }
+    try { await bounded(closeBrowserOnce(), 5000, 'p42-browser-close-unresolved'); browser = undefined }
+    catch (error) { transportUncertain = true; throw error }
+    try { await bounded(transport.close(), 5000, 'p42-transport-unresolved'); await bounded(siblingTransport.close(), 5000, 'p42-sibling-transport-unresolved') }
+    catch (error) { transportUncertain = true; throw error }
+    assert.deepEqual(transport.retainedCopies(), [0]); assert.deepEqual(siblingTransport.retainedCopies(), [0])
+    assert.ok([...transport.custodySnapshots(), ...siblingTransport.custodySnapshots()].every(value => value.closed && value.reservedBytes === 0 && value.reservations === 0))
+    transport = undefined; siblingTransport = undefined
+    assert.deepEqual(firstOwner.usage(), { active: 0, bytes: 0 }); assert.deepEqual(secondOwner.usage(), { active: 0, bytes: 0 })
+    hostUncertain = true
+    const report = await bounded(application.close(), 5000, 'p42-host-close-unresolved')
+    if (!settled(report)) throw new Error('p41-host-cleanup-pending')
+    application = undefined; hostUncertain = false
+    lifetime.abort(); hostUncertain = true
+    await bounded(store.close(), 5000, 'p42-store-close-unresolved'); store = undefined; hostUncertain = false
+    // Preserve the profile because this visual TEST does not establish copy retirement.
+    clean = false
+  } catch (error) { failure = error }
+  finally {
+    releaseChild(); transport?.releaseHeld(); siblingTransport?.releaseHeld()
+    const cleanup: unknown[] = []
+    try { if (browser !== undefined && (browserClose !== undefined || !transportUncertain)) { await bounded(closeBrowserOnce(), 5000, 'p42-browser-close-unresolved'); browser = undefined } } catch (error) { cleanup.push(error); transportUncertain = true }
+    try { if (transport !== undefined && !transportUncertain) await bounded(transport.close(), 5000, 'p42-transport-unresolved') } catch (error) { cleanup.push(error); transportUncertain = true }
+    try { if (siblingTransport !== undefined && !transportUncertain) await bounded(siblingTransport.close(), 5000, 'p42-sibling-transport-unresolved') } catch (error) { cleanup.push(error); transportUncertain = true }
+    if (transportUncertain) {
+      const outcomes = await Promise.allSettled([startupCloseA === undefined ? Promise.resolve() : bounded(startupCloseA, 5000, 'p42-owner-unresolved'), startupCloseB === undefined ? Promise.resolve() : bounded(startupCloseB, 5000, 'p42-sibling-owner-unresolved')])
+      for (const outcome of outcomes) if (outcome.status === 'rejected') cleanup.push(outcome.reason)
+    }
+    if (application !== undefined && !transportUncertain && !hostUncertain) {
+      try { const report = await bounded(application.close(), 5000, 'p42-host-close-unresolved'); if (!settled(report)) { hostUncertain = true; cleanup.push(new Error('p41-host-cleanup-pending')) } }
+      catch (error) { hostUncertain = true; cleanup.push(error) }
+    }
+    if (store !== undefined && !hostUncertain && !transportUncertain) { try { lifetime.abort(); await bounded(store.close(), 5000, 'p42-store-close-unresolved') } catch (error) { hostUncertain = true; cleanup.push(error) } }
+    if (clean && cleanup.length === 0) await rm(data, { recursive: true, force: true }); else retainedProfile(data)
+    try { await finishDiagnostic() } catch (error) { cleanup.push(error) }
+    if (transportUncertain || hostUncertain) setInterval(() => {}, 2147483647)
+    if (failure !== undefined && cleanup.length > 0) throw new AggregateError([failure, ...cleanup], 'p41-test-and-cleanup-failed')
+    if (failure !== undefined) throw failure
+    if (cleanup.length > 0) throw new AggregateError(cleanup, 'p41-cleanup-failed')
+  }
+})
