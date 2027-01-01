@@ -104,8 +104,9 @@ test('installed Bob reads two owner histories through scoped browser openings', 
   const [p7, p8] = fixture.projects
   const data = await mkdtemp(join(tmpdir(), 'c33-browser-history-'))
   const lifetime = new AbortController()
-  const initial7 = new AbortController(), initial8 = new AbortController()
-  const grants = new Map<string, { revision: number; signal: AbortSignal }>([['P7', { revision: 1, signal: initial7.signal }], ['P8', { revision: 1, signal: initial8.signal }]])
+  const initial7 = new AbortController(), initial8 = new AbortController(), guest8 = new AbortController()
+  const guest = { kind: 'person', id: 'guest' } as const
+  const grants = new Map<string, { revision: number; signal: AbortSignal }>([['local:P7', { revision: 1, signal: initial7.signal }], ['local:P8', { revision: 1, signal: initial8.signal }], ['guest:P8', { revision: 1, signal: guest8.signal }]])
   let application: Awaited<ReturnType<typeof openApplication>> | undefined
   let store7: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
   let store8: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
@@ -135,14 +136,16 @@ test('installed Bob reads two owner histories through scoped browser openings', 
     const validate = Compile(readHistoryInput)
     const owner = c33TestProject({ contribution: 'bob/history/tab', readTarget: descriptor.id, place: value => projectTabs.link(value),
       admit: (project, by) => {
-        const grant = grants.get(project)
-        if (grant === undefined || by.kind !== 'person' || by.id !== 'local') return undefined
-        return { signal: grant.signal, current: () => grants.get(project) === grant && !grant.signal.aborted, onRevoked: () => {} }
+        if (by.kind !== 'person') return undefined
+        const key = `${by.id}:${project}`
+        const grant = grants.get(key)
+        if (grant === undefined) return undefined
+        return { signal: grant.signal, current: () => grants.get(key) === grant && !grant.signal.aborted, onRevoked: () => {} }
       },
       capabilities: (base: Capabilities): Capabilities => ({ list: () => [...base.list(), descriptor], run: async (id, value, origin) => {
         if (id !== descriptor.id) return base.run(id, value, origin)
-        if (!validate.Check(value) || origin.subject.kind !== 'person' || origin.subject.id !== 'local') return { kind: 'rejected', reason: 'forbidden' }
-        const grant = grants.get(value.projectId)
+        if (!validate.Check(value) || origin.subject.kind !== 'person') return { kind: 'rejected', reason: 'forbidden' }
+        const grant = grants.get(`${origin.subject.id}:${value.projectId}`)
         if (grant === undefined || grant.signal.aborted) return { kind: 'rejected', reason: 'forbidden' }
         if (value.projectId === 'P7') reads7++; else if (value.projectId === 'P8') reads8++; else return { kind: 'rejected', reason: 'forbidden' }
         const response = await projects.readHistory(value, { signal: origin.signal })
@@ -155,7 +158,9 @@ test('installed Bob reads two owner histories through scoped browser openings', 
       } }),
     })
     let borrowed: TestApplicationBorrow | undefined
-    try { application = await openApplication(data, { testProject: owner, borrow: value => { borrowed = value } }) }
+    try { application = await openApplication(data, { testProject: owner, borrow: value => { borrowed = value },
+      rights: base => ({ ...base, may: async (subject, area, questions) => subject.id === 'local' ? base.may(subject, area, questions)
+        : questions.map(q => q.action !== 'host/manage' && (q.action !== descriptor.id || (q.object?.type === 'test/project' && q.object.id[0] === 'P8'))) }) }) }
     catch (error) {
       if (error instanceof StartupCleanupPending || error instanceof StartupCleanupUnresolved) { startupDebt = error; uncertain = true }
       throw error
@@ -168,6 +173,7 @@ test('installed Bob reads two owner histories through scoped browser openings', 
       assert.equal((await area.install(preview.preview, person)).status, 'selected')
     }
     await area.allow('bob/history', ['P7', 'P8'].map(id => ({ contribution: 'bob/history/tab', target: descriptor.id, object: { type: 'test/project', id: [id] }, lasts: 'session' as const })), person)
+    await area.allow('bob/history', [{ contribution: 'bob/history/tab', target: descriptor.id, object: { type: 'test/project', id: ['P8'] }, lasts: 'session' as const }], guest)
     const initial = (await area.list()).find(row => row.plugin === 'bob/history')
     assert.ok(initial)
     await area.disable('bob/history', initial.revision, person)
@@ -181,26 +187,29 @@ test('installed Bob reads two owner histories through scoped browser openings', 
     browser = engine === 'firefox' ? await firefox.launch({ headless: true }) : engine === 'webkit' ? await webkit.launch({ headless: true }) : await chromium.launch({ headless: true, chromiumSandbox: true })
     const verifiedFiles = borrowed.files
     const assetOwner = testAssetOwner({ files: { read: (file, signal) => { assetReads++; return verifiedFiles.read(file, signal) } }, maxBytes: 40*1024*1024, maxReads: 2, writerFrameBytes: 1024*1024 })
-    const open = async (project: 'P7' | 'P8', expected: readonly string[]) => {
+    const openAs = async (project: 'P7' | 'P8', expected: readonly string[], actors: readonly Subject[], who: string) => {
       const script = await build({ absWorkingDir: app, stdin: { contents: browserSource(project), resolveDir: app, sourcefile: 'c33-browser-bootstrap.ts', loader: 'tsx' }, write: false, bundle: true, jsx: 'automatic', format: 'esm', platform: 'browser', target: 'es2024' })
       const bytes = script.outputFiles[0]?.contents
       if (bytes === undefined) throw new Error('c33-browser-bundle-missing')
-      const opening = owner.opening(project, person)
+      const subject = actors.find(actor => actor.id === who)
+      if (subject === undefined) throw new Error('c33-actor-unknown')
+      const opening = owner.opening(project, subject)
       if (opening === undefined) throw new Error('c33-opening-unavailable')
       const neverRetired = () => () => {}
-      const transport = await openI8bTransport({ area, actors: [person], script: bytes, scriptSha256: createHash('sha256').update(bytes).digest('hex'),
+      const transport = await openI8bTransport({ area, actors: [...actors], script: bytes, scriptSha256: createHash('sha256').update(bytes).digest('hex'),
         limits: { maxConnections: 2, maxIncomingBytes: 1048576, maxQueuedMessages: 16, maxQueuedBytes: 2097152, maxOutgoingBytes: 1048576, maxScriptBytes: 16777216 },
         display: { openInstance: opening }, assets: () => assetOwner.forAttachment(neverRetired) })
       transports.push(transport)
-      const session = transport.sessions[0]
+      const session = transport.sessions.find(entry => entry.subject.id === who)
       if (session === undefined || browser === undefined) throw new Error('c33-browser-session-missing')
       const context = await browser.newContext({ serviceWorkers: 'block' }); contexts.push(context)
       await context.addCookies([{ name: transport.cookieName, value: session.value, url: transport.origin, httpOnly: true, sameSite: 'Strict' }])
       const page = await context.newPage()
       await page.goto(transport.origin + '/')
       for (const entry of expected) await page.waitForFunction(text => document.body.innerText.split(text).length === 2, entry, { timeout: 20000 })
-      return page
+      return { page, transport, context }
     }
+    const open = async (project: 'P7' | 'P8', expected: readonly string[]) => (await openAs(project, expected, [person], 'local')).page
     const page8 = await open('P8', ['Лес → Река']), page7 = await open('P7', ['Маяк → Парус']), other7 = await open('P7', ['Маяк → Парус']), sibling7 = await open('P7', ['Маяк → Парус'])
     assert.ok(assetReads >= 2, 'installed view bytes came through PluginFiles.read')
     await other7.evaluate(() => (window as any).__p41.close())
@@ -228,7 +237,7 @@ test('installed Bob reads two owner histories through scoped browser openings', 
     try { await Promise.race([started, new Promise<never>((_, reject) => { heldTimer = setTimeout(() => reject(new Error('c33-held-read-not-entered')), 5000) })]) }
     finally { if (heldTimer !== undefined) clearTimeout(heldTimer) }
     assert.deepEqual(held.result, p7.historyAfterFirst)
-    grants.delete('P7'); initial7.abort()
+    grants.delete('local:P7'); initial7.abort()
     assert.equal(await page7.getByText('Маяк → Парус', { exact: true }).count(), 1)
     const afterRevoke = reads7
     assert.equal((await page7.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
@@ -236,7 +245,7 @@ test('installed Bob reads two owner histories through scoped browser openings', 
     assert.equal((await sibling7.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
     assert.equal(reads7, afterRevoke)
     assert.deepEqual(await page8.evaluate(() => (window as any).__p41.read('P8')), { ok: true, value: p8.historyAfterFirst })
-    const fresh7 = new AbortController(); grants.set('P7', { revision: 2, signal: fresh7.signal })
+    const fresh7 = new AbortController(); grants.set('local:P7', { revision: 2, signal: fresh7.signal })
     const restored = await open('P7', ['Маяк → Парус'])
     assert.deepEqual(await restored.evaluate(() => (window as any).__p41.read('P7')), { ok: true, value: p7.historyAfterFirst })
     const afterFreshRead = reads7
@@ -262,6 +271,21 @@ test('installed Bob reads two owner histories through scoped browser openings', 
     assert.deepEqual(await recovered8.evaluate(() => (window as any).__p41.read('P8')), { ok: true, value: p8.historyAfterMissed })
     assert.deepEqual(await projects.readHistory({ projectId: 'P7' }, { signal: lifetime.signal }), p7.historyAfterMissed)
     assert.deepEqual(await projects.readHistory({ projectId: 'P8' }, { signal: lifetime.signal }), p8.historyAfterMissed)
+    // Second equal-rights subject: guest holds P8 only; the same opening point is shared.
+    const guest8View = await openAs('P8', ['Лес → Река', 'Река → Остров'], [guest], 'guest')
+    assert.deepEqual(await guest8View.page.evaluate(() => (window as any).__p41.read('P8')), { ok: true, value: p8.historyAfterMissed })
+    const guestP7Before = reads7
+    assert.equal((await guest8View.page.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
+    assert.equal(reads7, guestP7Before)
+    // Session substitution between two equal-rights subjects keeps the opening association.
+    const shared = await openAs('P8', ['Лес → Река', 'Река → Остров'], [person, guest], 'local')
+    const guestSession = shared.transport.sessions.find(entry => entry.subject.id === 'guest')
+    if (guestSession === undefined) throw new Error('c33-guest-session-missing')
+    await shared.context.addCookies([{ name: shared.transport.cookieName, value: guestSession.value, url: shared.transport.origin, httpOnly: true, sameSite: 'Strict' }])
+    await shared.page.goto(shared.transport.origin + '/')
+    await shared.page.waitForFunction(text => document.body.innerText.split(text).length === 2, 'Река → Остров', { timeout: 20000 })
+    assert.deepEqual(await shared.page.evaluate(() => (window as any).__p41.read('P8')), { ok: true, value: p8.historyAfterMissed })
+    assert.equal((await shared.page.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
   } catch (error) { failure = error }
   finally {
     releaseHeld?.()
