@@ -877,6 +877,9 @@ boundaries:
       - tests/qualification/artifact/project-postgres.ts
       - tests/qualification/artifact/workspace-storage-prerequisite.ts
       - tests/qualification/artifact/workspace-installed-join.ts
+      - tests/qualification/artifact/workspace-paired-owner.ts
+      - tests/qualification/artifact/workspace-paired-channel.ts
+      - tests/qualification/artifact/workspace-paired-channel.test.ts
       - tests/qualification/artifact/lmu-postgres-host-proxy.ts
       - tests/qualification/artifact/project-kit.ts
       - tests/qualification/artifact/project-packet.ts
@@ -1042,6 +1045,7 @@ boundaries:
         - node:vm
         - node:worker_threads
         - node:process
+        - node:stream
         - node:module
       runtimeReferences: []
   - id: repository.composed-review-consumer
