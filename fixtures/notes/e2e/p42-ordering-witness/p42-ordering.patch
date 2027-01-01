@@ -1,0 +1,48 @@
+--- a/e2e/p42-server.ts
++++ b/e2e/p42-server.ts
+@@ -36,6 +36,8 @@
+   readonly limits: I8bLimits;
+   /** TEST-only loopback port; omitted in normal use (OS chooses a free port). */
+   readonly testListenPort?: number;
++  /** TEST-only observation after the actual Connection.close fulfills. */
++  readonly onParentSettled?: () => void;
+   /** Synchronously retain this owner before network acquisition. */
+   readonly retainTransport: (owner: { readonly close: () => Promise<void> }) => void;
+   readonly display?: Omit<ConnectionDisplayPolicy, "assets">;
+@@ -242,7 +244,8 @@
+         if (state.scope === undefined) { try { await opened } catch { /* callback can precede failed connect */ } }
+         await state.scope?.close();
+       })();
+-      const results = await Promise.allSettled([fence, opened.then(value => value.close()), ...writes]);
++      const parent = opened.then(async value => { await value.close(); input.onParentSettled?.(); });
++      const results = await Promise.allSettled([fence, parent, ...writes]);
+       // Keep the scope and its separately charged copy as explicit retained debt.
+       state.opening = false;
+       results.forEach((result, index) => { if (result.status === 'rejected' && index < 2) reportError(index === 0 ? 'socket-fence' : 'connection-close', result.reason) });
+--- a/e2e/p42-browser.tsx
++++ b/e2e/p42-browser.tsx
+@@ -15,6 +15,7 @@
+ const root = createRoot(document.getElementById('root')!)
+ const errors: string[] = []
+ let frameNode: HTMLIFrameElement | undefined, gateClose: (() => void) | undefined, closed = false, loads = 0, disposed = 0, held = 0, foreign = 0
++let captured: any
+ const fixture = {
+   allows: (item: any, view: number) => !closed && item.plugin === 'bob/history' && item.contribution === 'bob/history/tab' && item.digest === 'sha256:af2922b436a91c70a3e6b01af64aea157a38e35e036716a4ed46515219886242' && view === 0,
+   reserve: (_part: unknown, maximum: number) => {
+@@ -25,7 +26,7 @@
+   },
+   load: async (bytes: Uint8Array) => {
+     const mount = await verifiedKitMount(bytes, { webSize: 381717, webDigest: 'sha256:fc53bea24ad71564b54ae3bee1e311c1aa790323fa3ed61fc0b76ebb6d8ef3a5' })
+-    return async (element: HTMLElement, ctx: any, host: any) => { loads++; const dispose = await mount(element, ctx, host); return () => { disposed++; if (typeof dispose === 'function') dispose() } }
++    return async (element: HTMLElement, ctx: any, host: any) => { captured = ctx; loads++; const dispose = await mount(element, ctx, host); return () => { disposed++; if (typeof dispose === 'function') dispose() } }
+   },
+ }
+ function Nested({ point, input }: { point: any; input: unknown }) {
+@@ -70,6 +71,7 @@
+   page: { styles: createStyleOwner(), fixture, reportError: () => errors.push('mount') }, failure: () => { errors.push('mount'); return null } },
+   createElement(Place, { point: projectTabs, input: { projectId: 'P7' } })))
+ ;(window as any).__p42 = {
++  readHistory: async () => { if (captured === undefined) throw new Error('p42-bob-context-unavailable'); return captured.projects.readHistory({ projectId: 'P7' }) },
+   reveal: () => { if (frameNode?.isConnected) frameNode.hidden = false },
+   status: () => ({ loads, disposed, foreign, errors: [...errors], frame: frameNode?.isConnected === true }),
+   close: () => { if (!closed) { closed = true; gateClose?.(); root.unmount(); client.close(); theme.close() } },
