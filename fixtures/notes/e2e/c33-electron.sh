@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Disposable one-window TEST only. Inputs and the reviewed desktop output are external.
+# Disposable one-window, fresh-profile TEST only; reconnect/restart are unsupported.
+# Put the pinned archives/fixture in PARENT/input and the reviewed 11-file portable
+# renderer in PARENT/desktop-out; the checks below name every required input.
+# Supply a qualified Electron 45.5.0 executable and its independently verified SHA.
+# On Linux supply a sandbox-capable display (for example, invoke through xvfb-run).
+# A prefilled private pnpm store and private TMPDIR are required; no network is used.
 set -euo pipefail
 : "${EF_C33_PARENT:?absolute fresh TEST parent with input/ and desktop-out/}"
 : "${EF_C33_GM:?absolute exact GM checkout}"
