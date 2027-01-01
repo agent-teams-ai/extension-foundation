@@ -8,11 +8,15 @@ export interface WorkspaceData {
   readonly membership: (area: string, person: string) => Promise<{ readonly manager: boolean } | undefined>
   readonly projectAccess: (area: string, person: string, project: string) => Promise<string | undefined>
   readonly current: (area: string, person: string, project: string, token: string) => boolean
+  readonly canWrite: (area: string, person: string, project: string) => Promise<boolean>
   /** Obtained only after an actual area-manager membership check. */
   readonly manageProjects: (area: string, manager: string) => Promise<{
     readonly revoke: (person: string, project: string) => Promise<boolean>
     readonly grant: (person: string, project: string) => Promise<boolean>
+    readonly denyWrite: (person: string, project: string) => Promise<boolean>
+    readonly restoreWrite: (person: string, project: string) => Promise<boolean>
   } | undefined>
+  readonly listTasks: (area: string, person: string, project: string) => Promise<readonly { readonly id: string; readonly title: string }[]>
   readonly createTask: (area: string, person: string, project: string, title: string, signal: AbortSignal) => Promise<{ readonly id: string; readonly title: string } | undefined>
 }
 type Run = <T>(work: () => Promise<T>) => Promise<T>
@@ -59,6 +63,12 @@ export function workspaceData(client: Client, run: Run, canSeed: () => boolean, 
       const current = admissions.get(key(area, person, project))
       return isLive() && current !== undefined && 'token' in current && current.token === token
     },
+    canWrite: (area, person, project) => run(async () => {
+      const result = await client.query(`SELECT 1 FROM workspace_test_access a
+        JOIN workspace_test_member m ON m.area=a.area AND m.person=a.person
+        WHERE a.area=$1 AND a.person=$2 AND a.project=$3 AND a.visible=true AND a.writable=true`, [area, person, project])
+      return result.rows.length === 1
+    }),
     manageProjects: (area, manager) => run(async () => {
       const result = await client.query<{ manager: boolean }>('SELECT manager FROM workspace_test_member WHERE area=$1 AND person=$2', [area, manager])
       if (result.rows[0]?.manager !== true) return undefined
@@ -80,7 +90,22 @@ export function workspaceData(client: Client, run: Run, canSeed: () => boolean, 
           }
         })
       }
-      return { revoke: (person, project) => change(person, project, false), grant: (person, project) => change(person, project, true) }
+      const changeWrite = (person: string, project: string, writable: boolean) => run(async () => {
+        const updated = await client.query(`UPDATE workspace_test_access SET writable=$5
+          WHERE area=$1 AND person=$2 AND project=$3 AND writable<>$5 AND EXISTS
+            (SELECT 1 FROM workspace_test_member WHERE area=$1 AND person=$4 AND manager=true) RETURNING writable`,
+        [area, person, project, manager, writable])
+        return updated.rows.length === 1
+      })
+      return { revoke: (person, project) => change(person, project, false), grant: (person, project) => change(person, project, true),
+        denyWrite: (person, project) => changeWrite(person, project, false), restoreWrite: (person, project) => changeWrite(person, project, true) }
+    }),
+    listTasks: (area, person, project) => run(async () => {
+      const result = await client.query<{ id: string; title: string }>(`SELECT t.id,t.title FROM workspace_test_task t
+        WHERE t.area=$1 AND t.project=$3 AND EXISTS (SELECT 1 FROM workspace_test_access a
+          JOIN workspace_test_member m ON m.area=a.area AND m.person=a.person
+          WHERE a.area=$1 AND a.person=$2 AND a.project=$3 AND a.visible=true) ORDER BY t.id`, [area, person, project])
+      return result.rows
     }),
     createTask: (area, person, project, title, signal) => run(async () => {
       if (signal.aborted) throw signal.reason
@@ -88,7 +113,7 @@ export function workspaceData(client: Client, run: Run, canSeed: () => boolean, 
       const result = await client.query<{ id: string; title: string }>(`INSERT INTO workspace_test_task (area,id,project,title)
         SELECT $1,$2,$3,$4 WHERE EXISTS (SELECT 1 FROM workspace_test_access a
           JOIN workspace_test_member m ON m.area=a.area AND m.person=a.person
-          WHERE a.area=$1 AND a.person=$5 AND a.project=$3 AND a.visible=true)
+          WHERE a.area=$1 AND a.person=$5 AND a.project=$3 AND a.visible=true AND a.writable=true)
         RETURNING id,title`, [area, id, project, title, person])
       return result.rows[0]
     }),

@@ -98,14 +98,14 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
         area text COLLATE "C" NOT NULL, person text COLLATE "C" NOT NULL, manager boolean NOT NULL, PRIMARY KEY (area,person))`)
       await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_access (
         area text COLLATE "C" NOT NULL, project text COLLATE "C" NOT NULL, person text COLLATE "C" NOT NULL,
-        revision bigint NOT NULL, visible boolean NOT NULL, PRIMARY KEY (area,project,person),
+        revision bigint NOT NULL, visible boolean NOT NULL, writable boolean NOT NULL DEFAULT true, PRIMARY KEY (area,project,person),
         FOREIGN KEY (area,person) REFERENCES workspace_test_member(area,person))`)
       await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_task (
         area text COLLATE "C" NOT NULL, id text COLLATE "C" NOT NULL, project text COLLATE "C" NOT NULL,
         title text NOT NULL, PRIMARY KEY (area,id))`)
     }
     await client.query('SELECT area,person,manager FROM workspace_test_member LIMIT 0')
-    await client.query('SELECT area,project,person,revision,visible FROM workspace_test_access LIMIT 0')
+    await client.query('SELECT area,project,person,revision,visible,writable FROM workspace_test_access LIMIT 0')
     await client.query('SELECT area,id,project,title FROM workspace_test_task LIMIT 0')
     if (options.initialize === true) await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_secret (
       ref text COLLATE "C" PRIMARY KEY, sealed bytea

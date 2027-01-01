@@ -16,7 +16,7 @@ const historyInput = Compile(readHistoryInput)
 const projectKinds = new Set([readProject.object?.type, createIssue.object?.type, readHistory.object?.type])
 export const contracts: WorkspaceContracts = {
   readProject, createTask: createIssue, readHistory,
-  permittedActions: [createTask.op],
+  permittedActions: [createTask.op], writeActions: [createTask.op, createIssue.id],
   projectObject: object => projectKinds.has(object.type) && object.id.length === 1 ? object.id[0] : undefined,
   projectInput: value => { if (!projectInput.Check(value)) throw new TypeError('invalid project input'); return value.id },
   taskInput: value => { if (!taskInput.Check(value)) throw new TypeError('invalid task input'); return value },

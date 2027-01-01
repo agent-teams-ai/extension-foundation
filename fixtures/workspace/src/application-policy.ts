@@ -13,6 +13,7 @@ export interface WorkspaceContracts {
   readonly historyInput: (input: Json) => string
   readonly historyForbidden: () => Json
   readonly permittedActions: readonly string[]
+  readonly writeActions: readonly string[]
 }
 /** Each area receives its own actual GM Projects owner, not a synthetic History implementation. */
 export interface WorkspaceProjectOwner {
@@ -32,9 +33,10 @@ export function workspacePolicy(data: WorkspaceData, contracts: WorkspaceContrac
         if (id === undefined || member === undefined) return false
         if (question.action === 'host/manage') return member.manager
         if (!allowed.has(question.action)) return false
-        if (question.object === undefined) return true
+        if (question.object === undefined) return !contracts.writeActions.includes(question.action)
         const project = contracts.projectObject(question.object)
-        return project !== undefined && await data.projectAccess(area, id, project) !== undefined
+        if (project === undefined || await data.projectAccess(area, id, project) === undefined) return false
+        return !contracts.writeActions.includes(question.action) || await data.canWrite(area, id, project)
       }))
     },
     containers: async () => [],
