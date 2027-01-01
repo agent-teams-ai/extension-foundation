@@ -11,12 +11,21 @@ export function ReviewedInstall({ client, active, visible }: { readonly client: 
   const [outcome, setOutcome] = useState<OperationStatus>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [scope, setScope] = useState(client);
   const epoch = useRef(0);
   const choiceFlight = useRef(false);
   const unresolved = operation !== undefined && outcome?.status !== "selected" && outcome?.status !== "refused" && outcome?.status !== "removed";
   useEffect(() => () => { epoch.current += 1; }, []);
-  useEffect(() => { if (!active) { epoch.current += 1; choiceFlight.current = false; setSource(""); setPreview(undefined); setOperation(undefined); setChoices(undefined); setOutcome(undefined); setBusy(false); setMessage(""); } }, [active]);
-  if (!active) return null;
+  // A different client may represent another actor or area. Hide the old scope
+  // immediately and discard its operation before showing the replacement.
+  useEffect(() => {
+    epoch.current += 1; choiceFlight.current = false;
+    setSource(""); setPreview(undefined); setOperation(undefined); setChoices(undefined); setOutcome(undefined); setBusy(false); setMessage(""); setScope(client);
+  }, [client]);
+  // Keep only the original operation identity across reconnects in this client scope.
+  // A review and its results belong to the lost connection and must be acquired again.
+  useEffect(() => { if (!active) { epoch.current += 1; choiceFlight.current = false; setSource(""); setPreview(undefined); setChoices(undefined); setOutcome(undefined); setBusy(false); setMessage(""); } }, [active]);
+  if (!active || scope !== client) return null;
   return <section hidden={!visible} aria-label="Install plugin"><h2>Install plugin</h2>
     <form onSubmit={event => {
       event.preventDefault(); if (!active || busy || unresolved) return;
