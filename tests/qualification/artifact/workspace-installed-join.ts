@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { constants } from 'node:fs'
 import { copyFile, lstat, mkdtemp, open, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,10 +13,11 @@ const app = process.env['EF_WORKSPACE_JOIN_APP']
 const input = process.env['EF_C33_INPUT']
 const retainedLog = process.env['EF_WORKSPACE_JOIN_LOG']
 const scenario = process.env['EF_WORKSPACE_JOIN_CASE'] ?? 'read'
-if (scenario !== 'read' && scenario !== 'write' && scenario !== 'loss') throw new Error('workspace-test-join-case-invalid')
+if (scenario !== 'read' && scenario !== 'write' && scenario !== 'loss' && scenario !== 'contender') throw new Error('workspace-test-join-case-invalid')
 if (!bin || !app || !input || !retainedLog || !isAbsolute(bin) || !isAbsolute(app) || !isAbsolute(input) || !isAbsolute(retainedLog)) throw new Error('verified TEST paths required')
 const root = await mkdtemp(join(tmpdir(), 'ef-workspace-postgres-'))
 const marker = join(root, 'workspace-join.unsettled')
+const contenderMarker = join(root, 'workspace-contender.unsettled')
 const key = join(root, 'workspace-test.key')
 const logPath = join(root, 'workspace-join.log')
 let complete = false
@@ -38,7 +40,7 @@ try {
       const child = spawn(process.execPath, [resolve(app, scenario === 'read' ? 'join.test.ts' : 'join-write.test.ts')], {
         cwd: app, env: { ...environment, EF_WORKSPACE_TEST_SOCKET: socket, EF_WORKSPACE_TEST_DATA_DIR: join(root, 'data'),
           EF_WORKSPACE_TEST_KEY_FILE: key, EF_WORKSPACE_JOIN_MARKER: marker, EF_C33_INPUT: input },
-        stdio: ['pipe', output.fd, output.fd],
+        stdio: ['pipe', output.fd, output.fd, ...(scenario === 'contender' ? ['ipc' as const] : [])],
       })
       const childInput = child.stdin
       if (childInput === null) throw new Error('workspace-test-child-stdin-missing')
@@ -48,6 +50,8 @@ try {
         child.once('exit', (code, signal) => ok({ code, signal }))
       })
       void outcome.catch(() => {})
+      const ready = scenario === 'contender' ? once(child, 'message') : undefined
+      void ready?.catch(() => {})
       await new Promise<void>((ok, reject) => { child.once('spawn', ok); child.once('error', reject) }).catch(async error => {
         // No child was created, so no borrowed resource could have been acquired.
         if (child.pid === undefined) { childMayExist = false; await rm(marker) }
@@ -67,6 +71,43 @@ try {
         throw new AggregateError([cause], `workspace-test-child-handle-write-failed: pid ${pid}; marker ${marker}; log ${logPath}`)
       }
       childInput.end('S')
+      if (scenario === 'contender') {
+        if (ready === undefined) throw new Error('workspace-test-ready-missing')
+        const bounded = async <T>(promise: Promise<T>): Promise<T> => {
+          let limit: ReturnType<typeof setTimeout> | undefined
+          try { return await Promise.race([promise, new Promise<never>((_, reject) => { limit = setTimeout(() => reject(new Error('workspace-test-ipc-timeout')), 60000) })]) }
+          finally { if (limit !== undefined) clearTimeout(limit) }
+        }
+        const [message] = await bounded(Promise.race([ready, outcome.then(() => { throw new Error('workspace-test-primary-exited-early') })]))
+        if (typeof message !== 'object' || message === null || !('kind' in message) || message.kind !== 'workspace-ready' ||
+          !('pid' in message) || message.pid !== pid) throw new Error('workspace-test-ready-invalid')
+        process.stderr.write(`Workspace TEST installed primary ready pid ${pid}\n`)
+        await writeMetadata(contenderMarker, 'workspace contender owner pending\n')
+        const contender = spawn(process.execPath, [resolve(app, 'owner-contender.ts')], {
+          cwd: app, env: { ...environment, EF_WORKSPACE_TEST_SOCKET: socket, EF_WORKSPACE_TEST_DATA_DIR: join(root, 'data'),
+            EF_WORKSPACE_TEST_KEY_FILE: key }, stdio: ['ignore', output.fd, output.fd, 'ipc'],
+        })
+        contender.unref()
+        const contenderOutcome = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((ok, reject) => {
+          contender.once('error', reject); contender.once('exit', (code, signal) => ok({ code, signal }))
+        })
+        void contenderOutcome.catch(() => {})
+        const response = once(contender, 'message'); void response.catch(() => {})
+        await bounded(new Promise<void>((ok, reject) => { contender.once('spawn', ok); contender.once('error', reject) }))
+        const contenderPid = contender.pid
+        if (contenderPid === undefined) throw new Error('workspace-test-contender-pid-missing')
+        process.stderr.write(`Workspace TEST contender pid ${contenderPid}; marker ${contenderMarker}\n`)
+        await writeMetadata(join(root, 'contender-handle.json'), JSON.stringify({ pid: contenderPid, marker: contenderMarker, log: logPath }) + '\n')
+        contender.send('start')
+        const [answer] = await bounded(Promise.race([response, contenderOutcome.then(() => { throw new Error('workspace-test-contender-exited-early') })]))
+        if (typeof answer !== 'object' || answer === null || !('kind' in answer) || answer.kind !== 'refused' ||
+          !('code' in answer) || answer.code !== 'workspace-test-owner-busy' || !('pid' in answer) || answer.pid !== contenderPid) throw new Error('workspace-test-contender-refusal-invalid')
+        const exited = await bounded(contenderOutcome)
+        if (exited.code !== 0 || exited.signal !== null) throw new Error('workspace-test-contender-exit-failed')
+        await rm(contenderMarker)
+        process.stderr.write('Workspace TEST second owner refused before Host startup\n')
+        child.send('contender-refused')
+      }
       let timer: ReturnType<typeof setTimeout> | undefined
       const result = await Promise.race([outcome, new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('workspace-test-child-unsettled')), 180000)
@@ -76,10 +117,12 @@ try {
     } finally { await output.close() }
   }, { retainOnUnsettled: async () => {
     if (!childMayExist) return false
-    try { await lstat(marker); return true } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false
-      throw error
+    for (const candidate of [marker, contenderMarker]) {
+      try { await lstat(candidate); return true } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
+      }
     }
+    return false
   } })
   complete = true
 } finally {
