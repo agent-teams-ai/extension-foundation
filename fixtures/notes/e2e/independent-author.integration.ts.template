@@ -1,0 +1,127 @@
+// Synthetic TEST only. Stage/run against the separately installed Notes application.
+// This source is unexecuted until a compatible Host and clean Notes installation are selected.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { spawn } from 'node:child_process'
+import { appendFile, mkdtemp, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import test from 'node:test'
+
+const inputs = [
+  ['EF_AUTHOR_ACME', '7f7183b07f858b87acc461bbd2f5393d8df5bc61c936b89f8f2daf27447878b0'],
+  ['EF_AUTHOR_BOB', 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750'],
+  ['EF_AUTHOR_JOURNAL', '8d9297cee3466bf37da63a4b3077065a0c513096f94059005d2ee58844f28b5b'],
+] as const
+interface Reply { readonly ok: boolean; readonly result?: unknown; readonly error?: { readonly code: string; readonly retry?: string } }
+interface Item { readonly id: string; readonly fields: { readonly title?: string } }
+interface View { readonly plugin: string; readonly revision: number; readonly enabled: boolean }
+interface Note { readonly title: string }
+
+test('installed independent author changes and restores Notes behavior', { timeout: 60000 }, async () => {
+  const application = process.env['EF_AUTHOR_NOTES_APP']
+  assert.ok(application, 'EF_AUTHOR_NOTES_APP names the clean installed synthetic Notes app')
+  const paths: string[] = []
+  for (const [variable, expected] of inputs) {
+    const path = process.env[variable]
+    assert.ok(path, `${variable} is required`)
+    assert.equal(createHash('sha256').update(await readFile(path)).digest('hex'), expected, variable)
+    paths.push(path)
+  }
+  const parent = process.env['EF_AUTHOR_DATA_PARENT']
+  assert.ok(parent && parent.startsWith('/'), 'EF_AUTHOR_DATA_PARENT names an owner-controlled TEST directory')
+  const data = await mkdtemp(join(parent, 'ef-author-replay-'))
+  console.log(`TEST evidence: ${data}`)
+  const child = spawn(process.execPath, [join(application, 'src/main.ts'), data], { stdio: ['pipe', 'pipe', 'inherit'] })
+  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
+    child.once('error', reject)
+    child.once('close', (code, signal) => resolve({ code, signal }))
+  })
+  void exited.catch(() => {}) // Observe immediate spawn failures before the finally block.
+  const stdinFailed = new Promise<never>((_, reject) => child.stdin.on('error', reject))
+  void stdinFailed.catch(() => {}) // EPIPE is retained and propagated by send.
+  // Preserve ownership if a child remains pending: do not signal it or remove its data.
+  const bounded = async <T>(promise: Promise<T>, label: string): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try { return await Promise.race([promise, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} pending; pid=${child.pid}; evidence=${data}`)), 10000) })]) }
+    finally { if (timer !== undefined) clearTimeout(timer) }
+  }
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+  let id = 0
+  async function send(cmd: string, args: object = {}): Promise<Reply> {
+    child.stdin.write(JSON.stringify({ id: ++id, cmd, args }) + '\n')
+    const line = await bounded(Promise.race([lines.next(), stdinFailed, exited.then(({ code, signal }) => { throw new Error(`Notes exited before ${cmd}: ${code}, ${signal}`) })]), `reply to ${cmd}`)
+    assert.equal(line.done, false, `Notes ended during ${cmd}`)
+    await appendFile(join(data, 'replies.jsonl'), line.value + '\n')
+    const reply = JSON.parse(line.value) as Reply & { id: number }
+    assert.equal(reply.id, id)
+    return reply
+  }
+  async function ok<T>(cmd: string, args: object = {}): Promise<T> {
+    const reply = await send(cmd, args)
+    assert.equal(reply.ok, true, JSON.stringify(reply.error))
+    return reply.result as T
+  }
+  async function install(path: string) {
+    const preview = await ok<{ preview: string; operation: string; choices: readonly string[] }>('preview', { source: `file:${path}` })
+    assert.ok(preview.choices.includes('fresh'))
+    const result = await ok<{ operation: string; status: string }>('install', { preview: preview.preview, choice: 'fresh' })
+    assert.equal(result.operation, preview.operation)
+    assert.equal(result.status, 'selected')
+  }
+  async function titles(): Promise<readonly (readonly [string, string | undefined])[]> {
+    const items = await ok<Item[]>('items', { place: 'acme/projects/tabs' })
+    return items.map(item => [item.id, item.fields.title] as const)
+  }
+  const storedTitles = async () => (await ok<Note[]>('note.list')).map(note => note.title).sort()
+  const call = (title: unknown) => send('call', { operation: 'acme/projects/create-task', input: { projectId: 'p1', title } })
+  let priorFailure: unknown
+  try {
+    await install(paths[0]!)
+    await install(paths[1]!)
+    await ok('allow', { plugin: 'acme/projects', grants: [{ contribution: 'acme/projects/main', target: 'app/issues.create', object: { type: 'app/project', id: ['p1'] }, lasts: 'always' }] })
+    assert.deepEqual(await titles(), [['acme/projects/overview', 'Overview'], ['bob/history/tab', 'History']])
+    const baseline = await call('Base')
+    assert.equal(baseline.ok, true, JSON.stringify(baseline.error))
+    assert.equal((baseline.result as { title: string }).title, 'Base')
+    assert.deepEqual(await storedTitles(), ['Base'])
+    await install(paths[2]!)
+    await ok('allow', { plugin: 'independent/journal', grants: [{ contribution: 'independent/journal/mark-task', target: 'acme/projects/create-task', object: 'every', lasts: 'always' }] })
+    assert.deepEqual(await titles(), [['acme/projects/overview', 'Overview'], ['bob/history/tab', 'Journal']])
+    const changed = await call('Task')
+    assert.equal(changed.ok, true, JSON.stringify(changed.error))
+    assert.equal((changed.result as { title: string }).title, '[Journal] Task')
+    assert.deepEqual(await storedTitles(), ['Base', '[Journal] Task'].sort())
+    const denied = await send('call', { operation: 'acme/projects/create-task', input: { projectId: 'p2', title: 'Denied' } })
+    assert.equal(denied.ok, false, 'p1 grant must not authorize p2')
+    assert.equal(denied.error?.code, 'denied')
+    assert.equal(denied.error?.retry, 'after-grant')
+    assert.deepEqual(await storedTitles(), ['Base', '[Journal] Task'].sort())
+    const refused = await call(42)
+    assert.equal(refused.ok, false, 'invalid operation input must be refused')
+    assert.ok(refused.error?.code, 'refusal must include a code')
+    assert.deepEqual(await storedTitles(), ['Base', '[Journal] Task'].sort())
+    const state = await ok<View[]>('state')
+    const journal = state.find(view => view.plugin === 'independent/journal')
+    assert.ok(journal?.enabled)
+    await ok('disable', { plugin: journal.plugin, revision: journal.revision })
+    assert.deepEqual(await titles(), [['acme/projects/overview', 'Overview'], ['bob/history/tab', 'History']])
+    const restored = await call('After')
+    assert.equal(restored.ok, true, JSON.stringify(restored.error))
+    assert.equal((restored.result as { title: string }).title, 'After')
+    assert.deepEqual(await storedTitles(), ['Base', '[Journal] Task', 'After'].sort())
+    const closed = await ok<{ complete: boolean; settled: boolean }>('close')
+    assert.equal(closed.complete, true)
+    assert.equal(closed.settled, true)
+  } catch (error) { priorFailure = error; throw error } finally {
+    if (!child.stdin.destroyed) child.stdin.end()
+    try {
+      const result = await bounded(exited, 'Notes process exit')
+      if (priorFailure === undefined) assert.equal(result.code, 0, `Notes process exit: ${result.code}, signal: ${result.signal}`)
+      else console.error(`Notes process exit after failure: ${result.code}, signal: ${result.signal}`)
+    } catch (error) {
+      if (priorFailure === undefined) throw error
+      console.error('Notes process exit not confirmed:', error)
+    }
+  }
+})
