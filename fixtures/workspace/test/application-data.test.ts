@@ -34,7 +34,18 @@ test('workspace authority separates areas, projects and persisted tasks', { time
     assert.ok(task)
     const sibling = await app.projectAccess('org-b', 'member-b', 'project-b')
     assert.ok(sibling)
-    const held = owner.holdForTest(1)
+    inspector = new Client(config); await inspector.connect()
+    const held = owner.holdForTest(2)
+    const deadline = Date.now() + 5000
+    for (;;) {
+      const row = await inspector.query<{ waiting: boolean }>(
+        "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND state='active' AND query LIKE 'SELECT pg_sleep%') AS waiting",
+        [owner.backendPid, owner.applicationName],
+      )
+      if (row.rows[0]?.waiting === true) break
+      if (Date.now() >= deadline) throw new Error('workspace-test-active-query-not-observed')
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
     const revoked = manager.revoke('member-a', 'project-a')
     assert.ok(before && !app.current('org-a', 'member-a', 'project-a', before))
     assert.ok(app.current('org-b', 'member-b', 'project-b', sibling))
@@ -50,7 +61,6 @@ test('workspace authority separates areas, projects and persisted tasks', { time
     const fresh = await app.projectAccess('org-a', 'member-a', 'project-a')
     assert.ok(fresh && fresh !== before && app.current('org-a', 'member-a', 'project-a', fresh))
     assert.ok(await app.projectAccess('org-b', 'member-b', 'project-b'))
-    inspector = new Client(config); await inspector.connect()
     const rows = await inspector.query<{ area: string; project: string; title: string }>('SELECT area,project,title FROM workspace_test_task')
     assert.deepEqual(rows.rows, [{ area: 'org-a', project: 'project-a', title: 'approved' }])
   } finally { await inspector?.end(); await owner.close(); await owner.cleanupExecution() }
