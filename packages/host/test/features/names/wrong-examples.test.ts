@@ -47,7 +47,7 @@ test("the wrong examples of the builder get the same decision from the manifest"
   const names = await namesOf([describeCapability(readNote, sha256), describeCapability(request, sha256)])
   const same = (wrong: ReturnType<typeof described>, given: ReturnType<typeof manifest>, active: readonly ReturnType<typeof manifest>[] = []) => {
     assert.ok(wrong.length > 0)
-    assert.deepEqual(found(names.check(given, active)).map(([code, at]) => [code, at]), wrong)
+    assert.deepEqual(found(names.check("test", given, active)).map(([code, at]) => [code, at]), wrong)
   }
   // @ts-expect-error the types ask for `.on(...)` as well
   const inner = defineOperation("a/b/open", { input: empty, output, uses: [readNote] })

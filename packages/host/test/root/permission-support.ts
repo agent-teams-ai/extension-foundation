@@ -95,7 +95,7 @@ export const opened = async (given: Fixture) => {
   const host = await open(given)
   return { host, area: await host.area("notes") }
 }
-export const installed = async (area: Area) => area.install(await area.preview("mem:acme/a"), ann)
+export const installed = async (area: Area, choice: "fresh" | "reuse" = "fresh") => area.install((await area.preview("mem:acme/a", ann)).preview, ann, choice)
 export const post = (area: Area, projectId = "p1", text = "hello") => area.call(write, { projectId, text }, ann)
 export const only = async (area: Area) => {
   const { items } = await area.questions(ann)

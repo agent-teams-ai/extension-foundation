@@ -1,3 +1,14 @@
+import { createVersionPreparation } from "./version-preparation.ts"
+import type { StateSets as CommandStateSets } from "../application/ports/updates.ts"
+import type { VersionChanges } from "../../version-changes/contracts/version-changes.ts"
+import type { NewerVersions } from "../../newer-versions/contracts/newer-versions.ts"
+import type { InstallationCustody } from "../../installations/contracts/custody.ts"
+import type { InstallationSession } from "../../installations/contracts/selection.ts"
+import type { PlaceChoices } from "../../place-choices/contracts/place-choices.ts"
+import { CallFailed } from "../../plugin-instance/contracts/errors.ts"
+import { nextGenerationId } from "../../installations/index.ts"
+import type { Archive } from "../../installations/contracts/archive.ts"
+import type { StateSets } from "../../installations/contracts/state-sets.ts"
 import { newActivity } from "../adapters/activity.ts"
 import type { Access } from "../../access/contracts/access.ts"
 import type { Capabilities } from "../../access/contracts/capabilities.ts"
@@ -22,6 +33,13 @@ import { failures } from "./failures.ts"
 import { pluginPorts } from "./plugin-ports.ts"
 
 export interface Dependencies {
+  readonly "version-changes": VersionChanges
+  readonly "newer-versions": NewerVersions
+  readonly custody: InstallationCustody
+  readonly session: InstallationSession
+  readonly "place-choices": PlaceChoices
+  readonly archive: Archive
+  readonly "state-sets": StateSets
   readonly installations: Installations
   readonly "plugin-states": PluginStates
   readonly running: Running
@@ -49,6 +67,10 @@ export function wire(dependencies: Dependencies) {
   const { "plugin-states": states, "relation-graph": relations, "guarded-states": guarded } = dependencies
   const { access, settings, names, "permission-summary": summary } = dependencies
   const { grants, questions, history, rights } = dependencies
+  const { "state-sets": ownedSets } = dependencies
+  // One custody owner: settings, exact state cleanup, physical empty proof, ACK last.
+  const stateSets: CommandStateSets = { stage: ownedSets.stage, pendingCleanup: ownedSets.pendingCleanup,
+    cleanupRejected: (key, target) => ownedSets.cleanupRejected(key, target, witness => settings.discardReuse(witness)) }
   const portsOf = (area: string, rename: (id: string) => string) =>
     pluginPorts(area, { calls, states: guarded, settings }, rename)
   const neighbours = {
@@ -62,8 +84,24 @@ export function wire(dependencies: Dependencies) {
     names,
     summary,
   }
+  const { "place-choices": choices, "version-changes": versionChanges, "newer-versions": newerVersions } = dependencies
   return {
+    custody: dependencies.custody,
     installations,
+    operationExecution: running.switchStatus,
+    choices,
+    guarded,
+    viewSources: { installations, running, revocation: grants.revocation, fail: (code: string, retry: CallFailed["retry"]) => new CallFailed({ code, retry }) },
+    selection: { pending: installations.pending, observe: installations.observe, reserveAdmitted: installations.reserveAdmitted,
+      completeAdmitted: installations.completeAdmitted, outcome: installations.outcome },
+    technicalSelection: { observe: installations.observe, outcome: installations.outcome, resume: installations.resume,
+      reject: (slot: Parameters<Installations["complete"]>[0], receipt: Extract<Parameters<Installations["complete"]>[1]["receipt"], { readonly status: "rejected" }>) => installations.complete(slot, { receipt }) },
+    session: dependencies.session,
+    versionPreparation: createVersionPreparation({ versionChanges,
+      stateSets: ownedSets, newerVersions }),
+    archive: dependencies.archive,
+    stateSets,
+    nextGeneration: nextGenerationId,
     neighbours,
     sources: { installations, packages, capabilities },
     files,

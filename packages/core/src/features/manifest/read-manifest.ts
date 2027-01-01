@@ -219,6 +219,29 @@ function steps(manifest: Manifest): Problem[] {
   })
 }
 
+/** Standard kinds are unqualified; special component names are explicitly owner-qualified. */
+function componentProblems(names: readonly string[], at: string): Problem[] {
+  const problems: Problem[] = []
+  let previous: string | undefined
+  let index = 0
+  for (const name of names) {
+    const path = `${at}/${index++}`
+    const parts = name.split("/")
+    if ((parts.length !== 2 && parts.length !== 3) || !parts.every(isSegment)) {
+      problems.push(problem("bad-shape", path, "a special component has an owner-qualified name", rebuild))
+    } else if (previous !== undefined && previous >= name) {
+      problems.push(problem("bad-shape", path, "special components must be sorted", rebuild))
+    }
+    previous = name
+  }
+  return problems
+}
+
+function viewComponents(manifest: Manifest): Problem[] {
+  return manifest.contributes.flatMap((entry, i) => (entry.views ?? []).flatMap((view, j) =>
+    componentProblems(view.components ?? [], `/contributes/${i}/views/${j}/components`)))
+}
+
 /** Public defaults enter generated readable contracts, so they must fit the declared value. */
 function initialValues(manifest: Manifest): Problem[] {
   return manifest.state.flatMap((state, index) => Value.Check(state.value, state.initial) ? [] : [
@@ -425,7 +448,7 @@ function contractReferences(manifest: Manifest): Problem[] {
 }
 
 function judge(manifest: Manifest): Problem[] {
-  for (const group of [sizeProblems, versions, schemas, initialValues, namespaces, duplicates, publicSettings, contractReferences, files, steps, presentation]) {
+  for (const group of [sizeProblems, versions, schemas, initialValues, namespaces, duplicates, publicSettings, contractReferences, files, steps, presentation, viewComponents]) {
     const problems = group(manifest)
     if (problems.length > 0) {
       return problems

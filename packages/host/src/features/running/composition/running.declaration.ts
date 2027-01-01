@@ -7,6 +7,9 @@ import {
   RightsContract,
   RunningContract,
   ScheduleContract,
+  InstallationsContract,
+  RootLifetimeContract,
+  StateSetsContract,
 } from "./running.contracts.ts"
 
 export const runningDeclaration = declareModule({
@@ -20,5 +23,8 @@ export const runningDeclaration = declareModule({
     RightsContract.slot("rights", required()),
     HistoryContract.slot("history", required()),
     DiagnosticsContract.slot("diagnostics", required()),
+    InstallationsContract.slot("installations", required()),
+    RootLifetimeContract.slot("root-lifetime", required()),
+    StateSetsContract.slot("state-sets", required()),
   ],
 })

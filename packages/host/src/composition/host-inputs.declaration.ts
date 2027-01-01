@@ -5,7 +5,7 @@ import { PluginHistoryContract } from "../features/history/composition/history.c
 import { NetworkAllowContract, NetworkSendContract } from "../features/network/composition/network.contracts.ts"
 import { RightsContract } from "../features/rights/composition/rights.contracts.ts"
 import { SecretStoreContract } from "../features/settings/composition/settings.contracts.ts"
-import { ApplicationEventsContract } from "../features/actions/composition/actions.contracts.ts"
+import { ApplicationCollectionsContract, ApplicationEventsContract } from "../features/actions/composition/actions.contracts.ts"
 import { PluginStorageContract } from "../features/installations/composition/installations.contracts.ts"
 import { PackageSourcesContract } from "../features/packages/composition/packages.contracts.ts"
 import { PluginFilesContract } from "../features/plugin-instance/composition/plugin-instance.contracts.ts"
@@ -89,4 +89,10 @@ export const scheduleInputDeclaration = declareModule({
   moduleId: "extension-foundation/host/schedule-source",
   implementationId: "extension-foundation/host/schedule-source/host",
   owner, provides: [ScheduleContract.provide()], slots: [],
+})
+
+export const collectionsInputDeclaration = declareModule({
+  moduleId: "extension-foundation/host/application-collections",
+  implementationId: "extension-foundation/host/application-collections/application",
+  owner, provides: [ApplicationCollectionsContract.provide()], slots: [],
 })

@@ -59,7 +59,12 @@ async function install(area: Area, previews: readonly InstallPreview[]): Promise
     const at = pending.findIndex(({ manifest }) => manifest.requires.every((need) => need.optional || installed.has(need.plugin)))
     const entry = pending.at(at)
     if (at < 0 || entry === undefined) { throw new HostError("requirements-missing") }
-    await area.install(await area.preview(entry.source), owner)
+    const review = await area.preview(entry.source, owner)
+    const result = await area.install(review.preview, owner, "fresh")
+    if (result.status === "refused") { throw new HostError(result.code) }
+    if (result.status !== "selected") { throw new HostError("plugin-busy") }
+    const firstFresh = result.action === "install" && review.update === undefined && review.reuse === undefined && review.choices.includes("fresh")
+    if (result.adoption !== "matched" && !(firstFresh && result.adoption === "not-established")) { throw new HostError("plugin-busy") }
     installed.add(entry.manifest.id); pending.splice(at, 1)
   }
 }
@@ -117,7 +122,7 @@ export async function runTrial(request: TrialRequest, observer: TrialObserver = 
   try {
     const area = await opened.host.area("trial")
     const paths = [...request.with ?? [], request.archive]
-    const previews = await Promise.all(paths.map((file) => area.preview(pathToFileURL(file).href)))
+    const previews = await Promise.all(paths.map((file) => area.preview(pathToFileURL(file).href, owner)))
     const { primary, manifests, actions } = describeSteps(previews, plan, request.events, problems)
     if (problems.length) { return trialAnswer(plan, [], problems, seen.retention()) }
     await install(area, previews)

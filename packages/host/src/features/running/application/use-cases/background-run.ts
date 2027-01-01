@@ -1,12 +1,12 @@
 import { Cause as Causes, Clock, Effect, Exit, Option } from "effect"
-import type { Background, CallFailure, Cause, Failures, Installation, ScheduledRun, Subject } from "../ports/instance.ts"
+import type { Background, CallFailure, Cause, Failures, Installation, RootLease, ScheduledRun, Subject } from "../ports/instance.ts"
 
 const answerWait = "5 seconds"
 
 export interface Job {
   readonly value: Installation
   readonly contribution: string
-  readonly call: (cause: Cause) => Effect.Effect<unknown, CallFailure>
+  readonly call: (cause: Cause, lifetime: RootLease) => Effect.Effect<unknown, CallFailure>
 }
 interface Deps {
   readonly background: Background
@@ -39,11 +39,16 @@ const recorded = (deps: Deps, job: Job, cause: Cause) => {
   const caller = { plugin: value.key.plugin, version: value.version, contribution }
   const { activity, subject, deadline } = cause
   const line = { area: value.key.area, activity, root: activity, subject, caller, target: contribution }
-  return Effect.acquireUseRelease(
+  const recordedCall = (lifetime: RootLease) => Effect.acquireUseRelease(
     history.start({ ...line, effect: "change", objects: [] }),
     () =>
-      Effect.flatMap(Clock.currentTimeMillis, (now) => call(cause).pipe(Effect.timeoutOption(deadline - now))),
+      Effect.flatMap(Clock.currentTimeMillis, (now) => call(cause, lifetime).pipe(Effect.timeoutOption(deadline - now))),
     (_, exit) => Effect.asVoid(history.finish(activity, { code: codeOf(deps.failures, exit) })),
+  )
+  return Effect.acquireUseRelease(
+    deps.background.rootLifetime.open(value.key.area, cause.root),
+    recordedCall,
+    (lifetime) => Effect.sync(lifetime.release),
   )
 }
 

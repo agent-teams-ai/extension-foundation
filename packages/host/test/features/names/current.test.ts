@@ -55,10 +55,10 @@ test("an old name that exists or is claimed twice is not renamed", async () => {
   const second = manifest("x/two", { opens: { operations: [operation("x/two/new", { renamedFrom: ["x/one/shared"] })] } })
   const { rename } = names.current([first, second])
   for (const id of ["x/one/kept", "x/one/shared", "app/a.read", "app/b.read"]) assert.equal(rename(id), id)
-  assert.deepEqual(found(names.check(first, [second])), [
+  assert.deepEqual(found(names.check("test", first, [second])), [
     ["name-taken", "x/one/new", "x/one/kept"], ["name-taken", "x/one/new", "x/one/shared"],
   ])
-  assert.deepEqual(found(names.check(second, [first])), [["name-taken", "x/two/new", "x/one/shared"]])
+  assert.deepEqual(found(names.check("test", second, [first])), [["name-taken", "x/two/new", "x/one/shared"]])
   // An update of an installed plugin does not clash with its older self.
-  assert.deepEqual(found(names.check(second, [second])), [])
+  assert.deepEqual(found(names.check("test", second, [second])), [])
 })

@@ -1,54 +1,28 @@
-import type { Json } from "@extension-foundation/core"
-import { Effect, Option } from "effect"
-import type { Caller, Cause, StateRef } from "../ports/neighbours.ts"
-import { allowed, pinned } from "../records/rights-check.ts"
+import { Effect } from "effect"
+import { authorizeForeign, resolveForeign } from "../records/foreign.ts"
+import type { Foreign } from "../records/foreign.ts"
 import type { Guard } from "../records/rights-check.ts"
-const answerWait = "5 seconds"
-
-export interface Foreign {
-  readonly area: string
-  readonly caller: Caller
-  readonly state: string
-  readonly itemKey: Json | undefined
-  readonly cause: Cause
-}
-
-// A refusal of `access` keeps its `retry`; an `access` that fails or does not answer refuses for good.
-const decide = (guard: Guard, foreign: Foreign) => {
-  const { area, caller, state, itemKey, cause } = foreign
-  return guard.access.decide({ area, target: state, input: itemKey ?? null, caller, cause }).pipe(
-    Effect.timeoutOption(answerWait),
-    Effect.catchDefect(() => Effect.succeed(Option.none())),
-    Effect.flatMap((found) => {
-      const decision = Option.getOrUndefined(found)
-      if (decision?.allowed === true) {
-        return Effect.void
-      }
-      return Effect.fail(guard.failures.call("denied", decision?.retry ?? "never"))
-    }),
-  )
-}
-
-// The owner of a state is named by the first two segments of its ID.
-const foreignRef = (foreign: Foreign): StateRef => {
-  const { area, state, itemKey, cause } = foreign
-  const plugin = state.split("/").slice(0, 2).join("/")
-  const ref = { key: { area, plugin }, state, subject: cause.subject }
-  return itemKey === undefined ? ref : { ...ref, itemKey }
-}
-
-export const readForeign = (guard: Guard, foreign: Foreign) =>
-  Effect.gen(function* () {
-    const ref = yield* pinned(guard, foreignRef(foreign))
-    yield* decide(guard, { ...foreign, itemKey: ref.itemKey })
-    const object = yield* guard.states.objectOf(ref)
-    if (object !== undefined && !(yield* allowed(guard, ref, { effect: "read", object }))) {
-      return yield* guard.failures.call("denied", "never")
-    }
-    return (yield* guard.states.read(ref)).value
-  }).pipe(
-    Effect.catchTags({
-      StorageFailed: () => Effect.fail(guard.failures.call("failed", "later")),
-      InvalidValue: () => Effect.fail(guard.failures.call("failed", "never")),
-    }),
-  )
+export type { Foreign } from "../records/foreign.ts"
+/** One target installation, data set and object mapping for the whole read. */
+export const readForeign = (guard: Guard, foreign: Foreign) => Effect.gen(function* () {
+  const key = { area: foreign.area, plugin: foreign.caller.plugin }
+  const revocation = foreign.revocation ?? guard.revocation(key)
+  const bound = yield* resolveForeign(guard, foreign)
+  yield* authorizeForeign(guard, foreign, bound)
+  const confirm = () => Effect.gen(function* () {
+    const current = yield* resolveForeign(guard, { ...foreign, bound })
+    yield* authorizeForeign(guard, foreign, current)
+    yield* resolveForeign(guard, { ...foreign, bound })
+    if (guard.revocation(key) !== revocation) {return yield* guard.failures.call("denied", "never")}
+  })
+  const value = (yield* guard.states.read(bound.ref).pipe(Effect.catchTag("StateCorrupt", () => Effect.gen(function* () {
+    // Corruption is an owner-issued fact, disclosed only while this same target remains authorized.
+    yield* confirm()
+    return yield* guard.failures.call("failed", "never")
+  })))).value
+  yield* confirm()
+  return value
+}).pipe(Effect.catchTags({
+  StorageFailed: () => Effect.fail(guard.failures.call("failed", "later")),
+  InvalidValue: () => Effect.fail(guard.failures.call("unavailable", "later")),
+}))

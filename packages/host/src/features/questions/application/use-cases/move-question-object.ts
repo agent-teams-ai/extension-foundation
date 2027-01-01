@@ -3,12 +3,17 @@ import type { AskedObject } from "../../domain/merge.ts"
 import { moveQuestion } from "../../domain/to-grants.ts"
 import { listQuestions, removeQuestion, saveQuestion } from "../records/records.ts"
 import type { Env, Held } from "../records/records.ts"
+import { finishQuietly } from "../records/finish.ts"
 
 const ATTEMPTS = 16
 
 const moveOne = (env: Env, held: Held, from: AskedObject, to: AskedObject | undefined) =>
   Effect.gen(function* () {
     const { record, question } = held
+    if (question.given !== undefined) {
+      yield* finishQuietly(env, held)
+      return true
+    }
     const next = moveQuestion(question, from, to)
     if (next === "same") {
       return true

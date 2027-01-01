@@ -1,154 +1,152 @@
-import { Context, Effect, Fiber } from "effect"
-import { createUpdateRuntime } from "live-module-updates"
-import type { InvocationOutcome, UpdateRuntime, UpdateRuntimeOptions } from "live-module-updates"
-import type { Cause, CallFailure, Failures, InstanceOwner, Invocation, PluginInstance } from "../application/ports/instance.ts"
+import { Context, Effect, Option } from "effect"
+import { createUpdateRuntime, type CloseSnapshot, type UpdateRuntime } from "live-module-updates"
+import type { InstanceOwner, OpenRuntime, PluginRuntime, Failures, Build } from "../application/ports/instance.ts"
+import type { SelectionStore } from "../application/ports/selection-store.ts"
+import { selectionAuthority, type SelectionAuthority } from "./authority.ts"
+import { invocationGate, type InvocationGate } from "./gate.ts"
+import { captureInvocation, generationEntry, invokeDirect } from "./invocation.ts"
+import type { Args, InvocationOwner } from "./invocation.ts"
+import { switchOperations } from "./switch-operations.ts"
+import { updateCustody, type UpdateCustody } from "./update-custody.ts"
+import type { RootLease } from "../application/ports/invocation.ts"
 
-type Args = [contribution: string, invocation: Invocation, cause: Cause, signal: AbortSignal]
-type Options = UpdateRuntimeOptions<Args, unknown>
-
-const grace = "5 seconds"
-const unsupported = "updates-not-supported"
-
-/** The answer of one call: the plugin's, or `cancelled` once its signal fired, at the latest 5 seconds later. */
-interface Custody {
+type Options = OpenRuntime & {
+  readonly installations: SelectionStore
+  readonly openOwner: (build: Build) => InstanceOwner
   readonly context: Context.Context<never>
   readonly failures: Failures
-  readonly abandoned: Set<unknown>
 }
 
-function entry(instance: PluginInstance, { context, failures, abandoned }: Custody) {
-  const cancelled = () => failures.call("cancelled", "later")
-  return async (_: unknown, ...[contribution, invocation, cause, signal]: Args): Promise<unknown> => {
-    const work = (async () => await instance.invoke(contribution, invocation, cause, signal))()
-    const left = Promise.withResolvers<"left">()
-    let timer: Fiber.Fiber<void> | undefined
-    const wait = Effect.sleep(grace).pipe(Effect.andThen(Effect.sync(() => {
-      left.resolve("left")
-    })))
-    const aborted = (): void => {
-      timer = Effect.runForkWith(context)(wait)
-    }
-    if (signal.aborted) {
-      aborted()
-    } else {
-      signal.addEventListener("abort", aborted, { once: true })
-    }
-    const settled = work.then(
-      () => "settled" as const,
-      () => "settled" as const,
-    )
-    const first = await Promise.race([settled, left.promise])
-    signal.removeEventListener("abort", aborted)
-    if (first === "left") {
-      const debt = Object.freeze({ kind: "call-still-running", contribution })
-      abandoned.add(debt)
-      void settled.then(() => abandoned.delete(debt))
-      throw cancelled()
-    }
-    if (timer !== undefined) {
-      Effect.runForkWith(context)(Fiber.interrupt(timer))
-    }
-    if (signal.aborted) {
-      throw cancelled()
-    }
-    return await work
-  }
+interface NativeState {
+  readonly initial: ReturnType<typeof generationEntry>
+  readonly authority: SelectionAuthority
+  readonly owner: InvocationOwner
+  readonly controllers: Map<string, AbortController>
+  readonly registrations: Map<string, string>
+  readonly candidates: Map<string, { readonly build: Build; readonly activate: () => void }>
 }
 
-const answer = (failures: Failures, outcome: InvocationOutcome<unknown>): Effect.Effect<unknown, CallFailure> => {
-  if (outcome.status === "returned") {
-    return Effect.succeed(outcome.value)
-  }
-  if (outcome.status === "failed") {
-    const { cause } = outcome
-    return Effect.fail(failures.isCall(cause) ? cause : failures.call("failed", "never"))
-  }
-  return Effect.fail(
-    outcome.reason === "work-capacity"
-      ? failures.call("limited", "later")
-      : failures.call("unavailable", "never"),
-  )
-}
-
-/** Every call has its own signal, linked to the signal of the plugin. */
-function call(
-  runtime: UpdateRuntime<Args, unknown>,
-  failures: Failures,
-  args: readonly [string, Invocation, Cause],
-  plugin: AbortSignal,
-) {
-  return Effect.promise((caller) => {
-    // Not `AbortSignal.any`: it keeps every call registered on the signal of the plugin until the plugin stops.
-    const controller = new AbortController()
-    const abort = (): void => {
-      controller.abort()
-    }
-    const sources = [caller, plugin]
-    for (const source of sources) {
-      source.addEventListener("abort", abort, { once: true })
-    }
-    if (sources.some((source) => source.aborted)) {
-      abort()
-    }
-    return runtime.invoke(...args, controller.signal).finally(() => {
-      for (const source of sources) {
-        source.removeEventListener("abort", abort)
-      }
-    })
-  }).pipe(Effect.flatMap((result) => answer(failures, result)))
-}
-
-/** Until updates exist there is one generation, named by the digest; every change of it is refused. */
-function fixedPorts(domainId: string, digest: string): Pick<Options, "domainId" | "authority" | "compatibility"> {
-  const head = Object.freeze({ generationId: digest, revision: "1" })
-  return {
+function nativeRuntime(options: Options, state: NativeState) {
+  const { domainId, value } = options
+  const { authority, owner, controllers, registrations, candidates, initial } = state
+  return createUpdateRuntime<Args, unknown>({
     domainId,
-    authority: {
-      read: () => ({ domainId, head, basis: "installed" }),
-      publish: (request) => ({ status: "refused", request, reason: unsupported }),
-      lookup: () => ({ status: "unknown" }),
+    authority: authority.authority,
+    compatibility: { check: () => ({ status: "compatible" }) },
+    initial: {
+      candidate: { generationId: value.generationId, closureId: value.digest, contract: { id: "extension-foundation/plugin", revision: "1" }, profile: "cooperative-operation-v1" },
+      invoke: initial.invoke,
+      release: () => { controllers.get(value.generationId)?.abort(); return options.owner.close() },
     },
-    compatibility: { check: () => ({ status: "refused", reason: unsupported }) },
-  }
+    preparation: { open: ({ request }) => {
+      const candidate = candidates.get(request.attemptId)
+      if (candidate === undefined) {throw new TypeError("Candidate has no reserved build")}
+      const next = options.openOwner(candidate.build)
+      const controller = new AbortController()
+      controllers.set(request.candidate.generationId, controller)
+      return {
+        prepare: async () => {
+          const entry = generationEntry(await next.prepare(), owner)
+          registrations.set(request.candidate.generationId, entry.executionId)
+          return { invoke: entry.invoke }
+        },
+        close: () => { controller.abort(); return next.close() },
+      }
+    } },
+    limits: { maxAttempts: 1000, maxCandidates: 1, maxRetainedPredecessors: 4, maxActiveWork: 1000 },
+  })
 }
 
-/** One runtime per plugin and start. Throws before it takes ownership of the instance. */
-export function openRuntime(options: {
-  readonly domainId: string
-  readonly digest: string
-  readonly instance: PluginInstance
-  readonly owner: InstanceOwner
-  readonly openOwner: () => InstanceOwner
-  readonly context: Context.Context<never>
-  readonly failures: Failures
-  readonly abandoned: Set<unknown>
-}) {
-  const { domainId, digest, instance, owner, context, failures, abandoned } = options
-  const custody = { context, failures, abandoned }
-  const runtime = createUpdateRuntime<Args, unknown>({
-    ...fixedPorts(domainId, digest),
-    preparation: {
-      // Required by the library, not called before updates exist.
-      open: () => {
-        const next = options.openOwner()
-        return { prepare: async () => ({ invoke: entry(await next.prepare(), custody) }), close: next.close }
-      },
-    },
-    initial: {
-      candidate: {
-        generationId: digest,
-        closureId: digest,
-        contract: { id: "extension-foundation/plugin", revision: "1" },
-        profile: "cooperative-operation-v1",
-      },
-      invoke: entry(instance, custody),
-      release: owner.close,
-    },
-    limits: { maxAttempts: 16, maxCandidates: 1, maxRetainedPredecessors: 1, maxActiveWork: 1000 },
+const closeReport = (snapshot: CloseSnapshot) => {
+  const debts = snapshot.snapshot.generations.flatMap(generation => {
+    const latest = generation.cleanup.latest
+    return latest.status === "settled" ? latest.report.debts : []
   })
-  return Object.freeze({
-    call: (contribution: string, invocation: Invocation, cause: Cause, plugin: AbortSignal) =>
-      call(runtime, failures, [contribution, invocation, cause], plugin),
-    close: () => runtime.close(),
-  })
+  return { complete: snapshot.complete, settled: true,
+    debts: snapshot.complete ? [] : debts.length > 0 ? debts : [{ kind: "runtime-cleanup", snapshot: snapshot.snapshot }] }
+}
+
+function runtimeLifetime(runtime: UpdateRuntime<Args, unknown>, gate: InvocationGate,
+  controllers: ReadonlyMap<string, AbortController>, host: { readonly context: Context.Context<never>; readonly custody: UpdateCustody; readonly holds: () => readonly { readonly operation: string; readonly phase: string }[] }) {
+  const { context, custody } = host
+  let closing: Promise<import("../application/ports/instance.ts").CleanupReport> | undefined
+  let retired: Promise<import("../application/ports/instance.ts").CleanupReport> | undefined
+  const close = () => {
+    if (closing !== undefined) {return closing}
+    custody.close()
+    gate.stop()
+    for (const controller of controllers.values()) {controller.abort()}
+    const native = runtime.close()
+    retired = Promise.all([native, custody.drained()]).then(([snapshot]) => {
+      const report = closeReport(snapshot)
+      const held = host.holds()
+      return { ...report, complete: report.complete && held.length === 0, debts: [...report.debts, ...held] }
+    })
+    closing = Effect.runPromiseWith(context)(Effect.promise(() => retired!).pipe(Effect.timeoutOption("5 seconds"), Effect.map(result => {
+      if (Option.isNone(result)) {return { complete: false, settled: false, debts: [
+        { kind: "runtime-still-owned", snapshot: runtime.inspect() }, ...custody.snapshot(), ...host.holds()] }}
+      return result.value
+    })))
+    return closing
+  }
+  return { close, retired: () => {
+    if (retired === undefined) {throw new TypeError("Retirement has not started")}
+    return retired
+  } }
+}
+
+/** One native LMU runtime owns all generations. EF supplies only its canonical selection and scopes. */
+export function openRuntime(options: Options): PluginRuntime {
+  const { domainId, value, context, failures, abandoned } = options
+  const installationId = value.installationId
+  const authority = selectionAuthority({ domainId, initial: value, installations: options.installations, context })
+  const gate = invocationGate()
+  const owner = { context, failures, abandoned, entered: gate.entered }
+  const initial = generationEntry(options.instance, owner)
+  const controllers = new Map([[value.generationId, new AbortController()]])
+  const registrations = new Map([[value.generationId, initial.executionId]])
+  const candidates = new Map<string, { readonly build: Build; readonly activate: () => void }>()
+  const runtime = nativeRuntime(options, { authority, owner, controllers, registrations, candidates, initial })
+  const selectedId = () => authority.authority.read().head.generationId
+  const matches = (selected: typeof value) => authority.matches(selected)
+  // The original native acquisition owns admission before its first canonical lookup.
+  // A copying hold may end after a bounded pending report, while that lookup is still in flight.
+  const current = (generationId: string) => !gate.blocked() && !authority.blocked() && !switches.admissionHeld() && selectedId() === generationId
+  const capture = (deadline: number, lifetime?: RootLease) => {
+    const nested = lifetime === undefined ? undefined : gate.continuation(lifetime.identity)
+    const generationId = nested?.generationId ?? selectedId()
+    const controller = controllers.get(generationId)
+    const admitted = (generation: string) => nested === undefined ? current(generation)
+      : controller?.signal.aborted !== true && generation === nested.generationId
+    return controller === undefined || !admitted(generationId) ? undefined
+      : captureInvocation({ installationId, runtime: nested ?? runtime, owner, deadline, plugin: controller.signal, current: admitted,
+        ...(nested === undefined || lifetime === undefined ? {} : { lifetime }) })
+  }
+  const custody = updateCustody()
+  const switches = switchOperations({ runtime, authority, context, candidates, custody })
+  const lifetime = runtimeLifetime(runtime, gate, controllers, { context, custody, holds: switches.holds })
+  return {
+    capture,
+    prepareWait: (deadline: number) => {
+      const generationId = selectedId()
+      if (!controllers.has(generationId)) {return}
+      return { current: () => current(generationId), wait: gate.wait({}, deadline) }
+    },
+    observe: () => {
+      const generationId = selectedId()
+      const executionId = registrations.get(generationId)
+      return executionId === undefined ? undefined : { executionId, current: () => current(generationId) }
+    },
+    matches, hold: gate.hold,
+    update: switches.update, inspect: switches.inspect, reconcile: switches.reconcile,
+    call: (contribution, invocation, cause, admission) => Effect.gen(function* () {
+      if (!(yield* gate.wait(admission.lifetime.identity, cause.deadline)) || !admission.admitted()) {return yield* failures.call("unavailable", "later")}
+      const nested = gate.continuation(admission.lifetime.identity)
+      const controller = controllers.get(nested?.generationId ?? selectedId())
+      if (controller === undefined || (nested === undefined && !current(selectedId()))) {return yield* failures.call("unavailable", "later")}
+      return yield* invokeDirect(owner, nested ?? runtime, controller.signal,
+        { contribution, invocation, admission: { cause, admitted: admission.admitted, lifetime: admission.lifetime } })
+    }),
+    ...lifetime,
+  }
 }

@@ -1,27 +1,18 @@
 import type { Json, ManifestSetting } from "@extension-foundation/core"
 import { Effect } from "effect"
 import { originOf, originsOf } from "../../domain/addresses.ts"
-import { entryOf, fitting, ownerOf, secretLength } from "../../domain/values.ts"
-import type { SettingsRecord } from "../../domain/values.ts"
-import type { PluginKey, StorageFailure, Subject } from "../ports/neighbours.ts"
-import { declaredSettings, inSecrets, keyOf, loadRecord, loadRecords, saveRecord, valueOf } from "../records/records.ts"
-import type { Sources } from "../records/records.ts"
+import { fitting, ownerOf, secretLength } from "../../domain/values.ts"
+import type { ReadBasis } from "../records/review-model.ts"
+import type { PluginKey, Subject } from "../ports/neighbours.ts"
+import { settingsSnapshot, loadRecord, loadSnapshots, valueOf } from "../records/records.ts"
+import type { Loaded, Sources } from "../records/records.ts"
 
-const writeAttempts = 16
+import { authorizeSave } from "../records/admission.ts"
+import { commitOwner } from "../records/commit.ts"
+import type { Change, NewSecret } from "../records/changes.ts"
 
 type Declared = ReadonlyMap<string, ManifestSetting>
-type Shown = { readonly [secret: string]: readonly string[] }
-/** One checked change of one setting. `value` is `null` to remove. */
-interface Change {
-  readonly setting: ManifestSetting
-  readonly owner: string
-  readonly value: Json
-}
-interface NewSecret {
-  readonly ref: string
-  readonly value: string
-  readonly sendTo: readonly string[]
-}
+type Shown = ReadonlyMap<string, readonly string[]>
 interface Request {
   readonly key: PluginKey
   readonly subject: Subject
@@ -70,7 +61,7 @@ const agreed = (shown: readonly string[] | undefined, sendTo: readonly string[])
 const secretsOf = (sources: Sources, request: Request, changes: readonly Change[]) =>
   Effect.gen(function* () {
     const { key, subject, declared, shown } = request
-    const records = yield* loadRecords(sources, key, subject, declared.values())
+    const records = yield* loadSnapshots(sources, key, subject, declared.values())
     const address = (name: string): Json | undefined => {
       const setting = declared.get(name)
       // Only an ordinary value is an address: the text of a secret never reaches `sendTo`.
@@ -79,7 +70,7 @@ const secretsOf = (sources: Sources, request: Request, changes: readonly Change[
       }
       const change = changes.find((entry) => entry.setting === setting)
       const owner = ownerOf(setting, subject)
-      const current = valueOf(setting, owner === undefined ? undefined : records.get(owner))
+      const current = valueOf(setting, owner === undefined ? undefined : records.get(owner)?.record)
       return change === undefined ? current : change.value ?? setting.default
     }
     const entered = new Map<string, NewSecret>()
@@ -87,115 +78,30 @@ const secretsOf = (sources: Sources, request: Request, changes: readonly Change[
     for (const { setting, value } of changes) {
       if (setting.kind === "secret" && typeof value === "string") {
         const sendTo = originsOf(setting.sendTo, address)
-        if (sendTo === undefined || !agreed(entryOf(shown, setting.name), sendTo)) {
+        if (sendTo === undefined || !agreed(shown.get(setting.name), sendTo)) {
           refused.push(setting.name)
         } else {
           entered.set(setting.name, { ref: sources.newRef(), value, sendTo })
         }
       }
     }
-    return { entered, refused }
+    return { entered, refused, records }
   })
 
-function applied(record: SettingsRecord, changes: readonly Change[], entered: ReadonlyMap<string, NewSecret>) {
-  const values = new Map(Object.entries(record.values))
-  const secrets = new Map(Object.entries(record.secrets))
-  for (const { setting, value } of changes) {
-    const { name, kind } = setting
-    const secret = entered.get(name)
-    if (kind === "value") {
-      if (value === null) {
-        values.delete(name)
-      } else {
-        values.set(name, value)
-      }
-    } else if (secret === undefined) {
-      secrets.delete(name)
-    } else {
-      secrets.set(name, { ref: secret.ref, sendTo: [...secret.sendTo] })
-    }
-  }
-  return { values: Object.fromEntries(values), secrets: Object.fromEntries(secrets) }
-}
-
-/** A secret that is already replaced stays replaced when its old value cannot be removed. */
-const discard = (sources: Sources, ref: string): Effect.Effect<void> =>
-  inSecrets(sources, "remove", () => sources.secrets.remove(ref)).pipe(
-    Effect.catchCause(() => Effect.logWarning("a secret without use could not be removed")),
-  )
-
-/**
- * A failed save may have been stored all the same, so a new secret is removed only when the record, read again, does
- * not hold it. If it cannot be read, the secret stays.
- */
-const discardUnheld = (
-  sources: Sources,
-  at: { readonly key: PluginKey; readonly owner: string },
-  ref: string,
-): Effect.Effect<void> =>
-  loadRecord(sources, at.key, at.owner).pipe(
-    Effect.flatMap(({ record }) =>
-      Object.values(record.secrets).some((held) => held.ref === ref) ? Effect.void : discard(sources, ref)),
-    Effect.catchCause(() => Effect.logWarning("a secret that may be without use was kept")),
-  )
-
-/** Writes one record; answers the references it no longer holds. */
-const writeOwner = (
-  sources: Sources,
-  at: { readonly key: PluginKey; readonly owner: string },
-  apply: (record: SettingsRecord) => SettingsRecord,
-): Effect.Effect<readonly string[], StorageFailure> =>
-  Effect.gen(function* () {
-    for (let tried = 0; tried < writeAttempts; tried += 1) {
-      const current = yield* loadRecord(sources, at.key, at.owner)
-      const record = apply(current.record)
-      if (yield* saveRecord(sources, { key: keyOf(at.key, at.owner), revision: current.revision, record })) {
-        return Object.entries(current.record.secrets)
-          .filter(([name, old]) => entryOf(record.secrets, name)?.ref !== old.ref)
-          .map(([, old]) => old.ref)
-      }
-    }
-    return yield* Effect.fail(sources.failures.storage(new Error("the settings keep changing")))
-  })
-
-/** Puts the secrets, then writes the records, then removes what was replaced. Unused new secrets never stay. */
-const commit = (
-  sources: Sources,
-  key: PluginKey,
-  changes: readonly Change[],
-  entered: ReadonlyMap<string, NewSecret>,
-): Effect.Effect<void, StorageFailure> =>
-  Effect.suspend(() => {
-    // The new references that no saved record holds yet, with the owner whose record would.
-    const unused = new Map<string, string>()
-    const work = Effect.gen(function* () {
-      for (const { setting, owner } of changes) {
-        const secret = entered.get(setting.name)
-        if (secret !== undefined) {
-          unused.set(secret.ref, owner)
-          yield* inSecrets(sources, "put", () => sources.secrets.put(secret.ref, secret.value))
-        }
-      }
-      for (const owner of new Set(changes.map((change) => change.owner))) {
-        const own = changes.filter((change) => change.owner === owner)
-        const replaced = yield* writeOwner(sources, { key, owner }, (record) => applied(record, own, entered))
-        for (const { setting } of own) {
-          const secret = entered.get(setting.name)
-          if (secret !== undefined) {
-            unused.delete(secret.ref)
-          }
-        }
-        yield* Effect.forEach(replaced, (ref) => discard(sources, ref), { discard: true })
-      }
-    })
-    const cleanup = Effect.suspend(() =>
-      Effect.forEach([...unused], ([ref, owner]) => discardUnheld(sources, { key, owner }, ref), { discard: true }))
-    return work.pipe(Effect.ensuring(cleanup), Effect.uninterruptible)
-  })
+const reviewMatches = (expected: ReadBasis, actual: {
+  readonly installation: { readonly installationId?: string; readonly revision?: number }
+  readonly owner: string
+  readonly current: Loaded
+  readonly records: ReadonlyMap<string, Loaded>
+}): boolean =>
+  expected.installation.id === actual.installation.installationId &&
+    expected.installation.revision === actual.installation.revision && expected.owner.revision === actual.current.revision &&
+    expected.owner.key === actual.owner && [...expected.dependencies].every(([dependency, revision]) =>
+      revision === (actual.records.get(dependency)?.revision ?? "absent"))
 
 export const saveSettings = (
   sources: Sources,
-  { key, subject }: { readonly key: PluginKey; readonly subject: Subject },
+  { key, subject, expected }: { readonly key: PluginKey; readonly subject: Subject; readonly expected?: ReadBasis },
   values: { readonly [name: string]: Json },
   shown: Shown,
 ) =>
@@ -204,18 +110,30 @@ export const saveSettings = (
     if (subject.kind !== "person") {
       return yield* refuse(["not a person"])
     }
-    const declared = yield* declaredSettings(sources, key)
-    if (declared === undefined) {
+    const snapshot = yield* settingsSnapshot(sources, key)
+    if (snapshot === undefined) {
       return yield* refuse(["not installed"])
     }
+    const { declared, installation } = snapshot
     const request = { key, subject, declared, shown }
     const { changes, refused } = changesOf(request, values)
     if (refused.length > 0) {
       return yield* refuse(refused)
     }
-    const secrets = yield* secretsOf(sources, request, changes)
-    if (secrets.refused.length > 0) {
-      return yield* refuse(secrets.refused)
+    if (new Set(changes.map(({ owner }) => owner)).size > 1) {
+      return yield* refuse(["mixed owners"])
     }
-    yield* commit(sources, key, changes, secrets.entered)
+    if (changes.length === 0 && expected === undefined) {return}
+    const secrets = yield* secretsOf(sources, request, changes)
+    const owner = changes.at(0)?.owner ?? (expected?.owner.key ?? `person:${subject.id}`)
+    const current = secrets.records.get(owner) ?? (yield* loadRecord(sources, key, owner))
+    if (current.record.closed === true) {return yield* refuse(["settings removed"])}
+    if (expected !== undefined) {
+      const matches = reviewMatches(expected, { installation, owner, current, records: secrets.records })
+      if (!matches) {return yield* refuse(["settings review changed"])}
+    }
+    if (secrets.refused.length > 0) {return yield* refuse(secrets.refused)}
+    if (changes.length === 0) {return}
+    const admitted = yield* authorizeSave(sources, key.plugin)
+    yield* commitOwner(admitted, { key, owner, current }, changes, secrets.entered)
   })

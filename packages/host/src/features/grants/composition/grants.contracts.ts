@@ -6,6 +6,7 @@ import type { Grants } from "../contracts/grants.ts"
 // The neighbour the module is composed with, for its own tests and its declaration.
 export { PluginStorageContract } from "../../installations/composition/installations.contracts.ts"
 
-export const GrantsContract = defineContract<Grants>()({ id: "extension-foundation/host/grants", revision: 1 })
+export const GrantsContract = defineContract<Grants>()({ id: "extension-foundation/host/grants", revision: 6 })
 
-export interface GrantsPorts extends CapabilitiesOf<typeof GrantsContract | typeof PluginStorageContract> {}
+export type GrantsContracts = typeof GrantsContract | typeof PluginStorageContract
+export interface GrantsPorts extends CapabilitiesOf<GrantsContracts> {}

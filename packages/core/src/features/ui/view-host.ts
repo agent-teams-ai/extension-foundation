@@ -1,4 +1,5 @@
 import type { PageElement, PageRoot } from "../contract/index.ts"
+import type { EditRender } from "./typed-edit.ts"
 
 /** The port through which generated code draws the standard components of an application. Members are only added. */
 export interface ViewHost {
@@ -6,6 +7,11 @@ export interface ViewHost {
   create(kind: string): DrawnComponent
   /** An error that React did not catch. The Host closes the view and shows the default content. */
   failed(error: unknown): void
+}
+
+/** Page-local field presentation supplied by the Kit bridge, not an author input. */
+export interface DrawnFieldPresentation {
+  readonly editTransition?: EditRender["transition"]
 }
 
 export interface DrawnComponent {

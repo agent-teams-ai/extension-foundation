@@ -75,7 +75,7 @@ const buildOne = async ({ folder, manifest }: Sources, source: Source, built: Bu
 const withViews = (manifest: Manifest, views: ReadonlyMap<string, BuiltView>): Manifest["contributes"] =>
   manifest.contributes.map((entry) => entry.views === undefined ? entry : {
     ...entry,
-    views: entry.views.map((view, index) => ({ ...views.get(`${entry.id}#${index + 1}`) ?? view, styles: view.styles })),
+    views: entry.views.map((view, index) => ({ ...views.get(`${entry.id}#${index + 1}`) ?? view, styles: view.styles, ...(view.components === undefined ? {} : { components: view.components }) })),
   })
 
 /** A loader may name a regular source in the admitted project. Check every component before bundling. */

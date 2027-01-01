@@ -5,24 +5,34 @@ import { openInstanceOwner } from "../adapters/instance-owner.ts"
 import { openRuntime } from "../adapters/runtime.ts"
 import { interval } from "../adapters/schedule.ts"
 import type { Build, Engine, Plugins } from "../application/ports/instance.ts"
-import { startPlugin } from "../application/use-cases/start-plugin.ts"
-import { recordId, shutdown } from "../application/records/plugin-records.ts"
-import { stopPlugin } from "../application/use-cases/stop-plugin.ts"
-import type { Running } from "../contracts/running.ts"
+import { shutdown } from "../application/records/plugin-records.ts"
 import { failures } from "./failures.ts"
 import type { RunningPorts } from "./running.contracts.ts"
 import { runningDeclaration } from "./running.declaration.ts"
+import { runningOf } from "./running.facade.ts"
+import type { Installations } from "../../installations/contracts/installations.ts"
+import type { StateSets } from "../../installations/contracts/state-sets.ts"
+import { generationPorts } from "../adapters/generation-ports.ts"
+import { selectionStore } from "./selection-store.ts"
 
 type Given = Pick<Engine<PluginPorts>, "factory" | "background" | "schedule">
 
-function engine(context: Context.Context<never>, { factory, background, schedule }: Given): Plugins<PluginPorts> {
+function engine(context: Context.Context<never>, { factory, background, schedule }: Given, selection: { readonly installations: Installations; readonly sets: StateSets }): Plugins<PluginPorts> {
   const openOwner = (build: Build) => openInstanceOwner(build, context, failures)
   return {
     failures,
+    bindPorts: (value, ports) => {
+      const bind = generationPorts(value)
+      const states = ports.states
+      return { ...ports, states: { ...states, read: ref => states.read(bind(ref)),
+        write: (ref, change) => states.write(bind(ref), change),
+        watch: (ref, listener) => states.watch(bind(ref), listener), objectOf: ref => states.objectOf(bind(ref)) } }
+    },
+    retain: value => selection.sets.retain(value.key, value.data, value.digest).pipe(Effect.mapError(error => failures.start("failed", error))),
     factory,
     background,
     openOwner,
-    openRuntime: (options) => openRuntime({ ...options, context, failures, openOwner: () => openOwner(options.build) }),
+    openRuntime: (options) => openRuntime({ ...options, context, failures, installations: selectionStore(selection.installations), openOwner }),
     interval,
     schedule,
     records: new Map(),
@@ -38,26 +48,12 @@ const closeAll = (plugins: Plugins<PluginPorts>) =>
     ),
   )
 
-function runningOf(plugins: Plugins<PluginPorts>): Running {
-  return Object.freeze({
-    start: (value, manifest, ports) => startPlugin(plugins, value, manifest, ports),
-    stop: (key) => stopPlugin(plugins, key),
-    status: (key) => plugins.records.get(recordId(key))?.state ?? "stopped",
-    invoke: (key, contribution, invocation, cause) =>
-      Effect.suspend(() => {
-        const record = plugins.records.get(recordId(key))
-        return record?.state === "running" && record.runtime !== undefined
-          ? record.runtime.call(contribution, invocation, cause, record.controller.signal)
-          : Effect.fail(failures.call("unavailable", "never"))
-      }),
-  } satisfies Running)
-}
 
 export const runningModule = implement<RunningPorts>()(runningDeclaration, (dependencies) =>
   Effect.gen(function* () {
-    const { "instance-factory": factory, rights, history, diagnostics, schedule } = dependencies
-    const background = { rights, history, diagnostics }
-    const plugins = engine(yield* Effect.context(), { factory, background, schedule: schedule.schedule })
+    const { "instance-factory": factory, rights, history, diagnostics, schedule, installations, "root-lifetime": rootLifetime, "state-sets": sets } = dependencies
+    const background = { rights, history, diagnostics, rootLifetime }
+    const plugins = engine(yield* Effect.context(), { factory, background, schedule: schedule.schedule }, { installations, sets })
     yield* Effect.addFinalizer(() => closeAll(plugins))
     const running = runningOf(plugins)
     return { instance: running, capabilities: { "extension-foundation/host/running": running } }

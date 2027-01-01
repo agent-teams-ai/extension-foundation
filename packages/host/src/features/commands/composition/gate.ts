@@ -4,6 +4,7 @@ import { asPublished } from "./failures.ts"
 
 /** Refuses once the Host is closed. */
 export interface Gate {
+  readonly current: () => boolean
   readonly open: Effect.Effect<void, CommandFailure>
 }
 export interface Turns {

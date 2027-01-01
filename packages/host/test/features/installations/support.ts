@@ -1,15 +1,20 @@
+import { installationOf } from "../../../src/features/installations/testing/installation.ts"
 import type { Manifest, ManifestState } from "@extension-foundation/core"
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect } from "effect"
 import {
+  ArchiveContract, StateSetsContract, InstallationCustodyContract,
   InstallationsContract,
   PluginStatesContract,
   PluginStorageContract,
 } from "../../../src/features/installations/composition/installations.contracts.ts"
 import type { InstallationsPorts } from "../../../src/features/installations/composition/installations.contracts.ts"
 import { installationsGroup } from "../../../src/features/installations/composition/installations.group.ts"
+import type { InstallationCustody } from "../../../src/features/installations/contracts/custody.ts"
+import type { Archive } from "../../../src/features/installations/contracts/archive.ts"
+import type { StateSets } from "../../../src/features/installations/contracts/state-sets.ts"
 import type { Installations } from "../../../src/features/installations/contracts/installations.ts"
 import type { PluginStates } from "../../../src/features/installations/contracts/plugin-states.ts"
 import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
@@ -27,6 +32,9 @@ export class Feature extends Context.Service<
   {
     readonly installations: Installations
     readonly states: PluginStates
+    readonly sets: StateSets
+    readonly archive: Archive
+    readonly custody: InstallationCustody
   }
 >()("test/Feature") {}
 
@@ -35,7 +43,7 @@ const rootDeclaration = declareModule({
   implementationId: "extension-foundation/host/test-root/default",
   owner: { authority: "extension-foundation", path: ["host"] },
   provides: [],
-  slots: [InstallationsContract.slot("installations", required()), PluginStatesContract.slot("states", required())],
+  slots: [InstallationsContract.slot("installations", required()), PluginStatesContract.slot("states", required()), StateSetsContract.slot("sets", required()), ArchiveContract.slot("archive", required()), InstallationCustodyContract.slot("custody", required())],
 })
 
 export const prepareFeature = (provider: Effect.Effect<PluginStorage, Error>) => {
@@ -58,14 +66,14 @@ export const prepareFeature = (provider: Effect.Effect<PluginStorage, Error>) =>
 export class Roots extends Context.Service<
   Roots,
   {
-    readonly feature: { readonly installations: Installations; readonly states: PluginStates }
+    readonly feature: { readonly installations: Installations; readonly states: PluginStates; readonly sets: StateSets; readonly archive: Archive; readonly custody: InstallationCustody }
   }
 >()("test/Roots") {}
 
 /** Runs the program over modules built on the given storage, inside one module lifetime. */
 export const withFeature = async <A, E>(
   storage: PluginStorage,
-  program: (feature: { readonly installations: Installations; readonly states: PluginStates }) => Effect.Effect<A, E>,
+  program: (feature: { readonly installations: Installations; readonly states: PluginStates; readonly sets: StateSets; readonly archive: Archive; readonly custody: InstallationCustody }) => Effect.Effect<A, E>,
 ): Promise<A> => {
   const result = await prepareFeature(Effect.succeed(storage))
   if (result.status !== "prepared") {
@@ -121,7 +129,7 @@ export const manifest: Manifest = {
   files: [],
 }
 
-export const installation = (plugin: string, area = "team") => ({
+export const installation = (plugin: string, area = "team") => installationOf({
   key: { area, plugin },
   version: "1.0.0",
   digest: `sha256:${plugin}`,

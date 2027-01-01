@@ -120,7 +120,7 @@ const sortedUses = (uses: readonly NeedUse[]): readonly NeedUse[] => {
 const sourced = (uses: readonly DescribedUse[], contribution: string): readonly Use[] =>
   uses.map(({ use, of }) => ({ use, source: of, contribution }))
 
-const viewOf = (scope: Scope, at: string, { load, styles }: DescribedView): readonly ManifestView[] => {
+const viewOf = (scope: Scope, at: string, { load, styles, components }: DescribedView): readonly ManifestView[] => {
   const built = scope.input.viewOf(load)
   if (built === undefined) {
     scope.report("unknown-loader", at, "a view has no built files")
@@ -129,6 +129,7 @@ const viewOf = (scope: Scope, at: string, { load, styles }: DescribedView): read
   const { web, shared, style, react, html } = built
   return [{
     web, styles, html,
+    ...(components === undefined ? {} : { components }),
     ...(shared === undefined ? {} : { shared }),
     ...(style === undefined ? {} : { style }),
     ...(react === undefined ? {} : { react }),
@@ -291,6 +292,10 @@ const manifestOf = (scope: Scope): Manifest => {
   const contributes = byId(plugin.contributes.map((described) => contributionOf(scope, described)))
   const uses = [
     ...plugin.contributes.flatMap(({ name, uses }) => sourced(uses, `${plugin.id}/${name}`)),
+    ...plugin.contributes.flatMap(({ action, target, refs, name }): readonly Use[] => {
+      const source = refs.at(0)
+      return action === "collect" && source !== undefined ? [{ use: { id: target }, source, contribution: `${plugin.id}/${name}` }] : []
+    }),
     ...innerUses(scope),
   ]
   return {

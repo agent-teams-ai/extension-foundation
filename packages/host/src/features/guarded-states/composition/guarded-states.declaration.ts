@@ -1,6 +1,6 @@
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
-import { AccessContract, GuardedStatesContract, PluginStatesContract, RightsContract } from "./guarded-states.contracts.ts"
+import { GrantsContract, AccessContract, GuardedStatesContract, PluginStatesContract, RightsContract } from "./guarded-states.contracts.ts"
 
 export const guardedStatesDeclaration = declareModule({
   moduleId: "extension-foundation/host/guarded-states",
@@ -9,6 +9,7 @@ export const guardedStatesDeclaration = declareModule({
   provides: [GuardedStatesContract.provide()],
   slots: [
     PluginStatesContract.slot("plugin-states", required()),
+    GrantsContract.slot("grants", required()),
     AccessContract.slot("access", required()),
     RightsContract.slot("rights", required()),
   ],

@@ -37,7 +37,7 @@ test("components of a shadow root stand outside it and keep the author's content
       import { useState } from "react"
       export default function View() {
         const [value, setValue] = useState("")
-        return <Stack><Section title="s"><p id="own">{value}</p></Section><Field label="f" value={value} onChange={setValue} /></Stack>
+        return <Stack><Section title="s"><p id="own">{value}</p></Section><Field label="f" value={value} onChange={setValue} {...({ editTransition: "reset" } as object)} /></Stack>
       }`,
   })
   context.after(plugin.remove)
@@ -45,6 +45,7 @@ test("components of a shadow root stand outside it and keep the author's content
   const page = await openPage(context, new Map([["web.js", text(files, ".web.js")], ["host.js", shadowHost]]))
   if (page === undefined) return
   await page.evaluate(start("web.js", "host.js"))
+  assert.equal(await page.evaluate("window.port.drawn.find(entry => entry.kind === 'field').presentation.marked"), false)
   assert.deepEqual(await page.evaluate(`(() => {
     const { drawn, shadow, outside } = window.port
     const of = (kind) => drawn.find((entry) => entry.kind === kind)
@@ -159,4 +160,44 @@ test("equal class and animation names of two plugins do not meet on one page", a
   assert.equal(one.animations.length, 1)
   assert.equal(two.animations.length, 1)
   assert.notEqual(one.animations[0], two.animations[0])
+})
+
+test("delayed field applies only the owner's current receipt or explicit reset", async (context) => {
+  const plugin = await author({
+    "view.tsx": `import { Field, Stack } from "@extension-foundation/core/ui/react"
+      import type { EditControls, EditIntent, EditReceipt } from "@extension-foundation/core/ui"
+      import { useRef, useState } from "react"
+      export default function View() {
+        const [snapshot, setSnapshot] = useState<{ value: string; intent?: EditIntent }>({ value: "" })
+        const receipts = useRef<EditReceipt[]>([])
+        const controls = useRef<EditControls>(null)
+        return <Stack><Field type="text" label="f" mode="delayed" value={snapshot.value} intent={snapshot.intent}
+          {...({ editTransition: "reset" } as object)} onReady={value => { controls.current = value }} onChange={(_value, receipt) => { receipts.current.push(receipt) }} />
+          <button id="old" onClick={() => setSnapshot({ value: "old", intent: { kind: "ack", receipt: receipts.current[0]! } })}>old</button>
+          <button id="latest" onClick={() => setSnapshot({ value: "corrected", intent: { kind: "ack", receipt: receipts.current[1]! } })}>latest</button>
+          <button id="reset" onClick={() => setSnapshot({ value: "reset", intent: { kind: "reset", reset: controls.current!.reset() } })}>reset</button>
+        </Stack>
+      }`,
+  })
+  context.after(plugin.remove)
+  const { files } = await plugin.build("view.tsx")
+  const page = await openPage(context, new Map([["web.js", text(files, ".web.js")], ["host.js", shadowHost]]))
+  if (page === undefined) return
+  await page.evaluate(start("web.js", "host.js"))
+  const input = page.locator("input")
+  const presentation = () => page.evaluate("window.port.drawn.find(entry => entry.kind === 'field').presentation")
+  assert.deepEqual(await presentation(), { value: "", transition: "unchanged", marked: true, leaked: false })
+  await input.press("a")
+  await input.press("b")
+  await page.click("#old")
+  assert.equal(await input.inputValue(), "ab")
+  assert.deepEqual(await presentation(), { value: "ab", transition: "unchanged", marked: true, leaked: false })
+  await page.click("#latest")
+  assert.equal(await input.inputValue(), "corrected")
+  assert.deepEqual(await presentation(), { value: "corrected", transition: "ack", marked: true, leaked: false })
+  await page.click("#reset")
+  assert.equal(await input.inputValue(), "reset")
+  assert.deepEqual(await presentation(), { value: "reset", transition: "reset", marked: true, leaked: false })
+  await page.evaluate("window.unmount()")
+  assert.deepEqual(await page.evaluate("window.port.failures"), [])
 })

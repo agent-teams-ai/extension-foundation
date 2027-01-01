@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { describeCapability } from "@extension-foundation/core";
+import { describeCapability, notify, type Json } from "@extension-foundation/core";
+import { Type } from "typebox";
 import { oneOwner, type Capabilities, type CapabilityInfo, type Rights } from "@extension-foundation/host";
 import { issues, projects, shapes } from "@notes/app-contract";
 import { Compile } from "typebox/compile";
@@ -33,10 +34,12 @@ function listOf(change: Change): readonly CapabilityInfo[] {
 }
 
 /** The capabilities that plugins may use: the projects are a fixed list, an issue is a note. */
-export function applicationCapabilities(notes: Notes, change?: Change): Capabilities {
-  const list = listOf(change);
+export function applicationCapabilities(notes: Notes, change?: Change, notification?: Capabilities["run"]): Capabilities {
+  const descriptor = describeCapability(notify, sha256);
+  const list = [...listOf(change), ...(notification === undefined ? [] : [descriptor])];
   const readInput = Compile(shapes.projectsRead.input);
   const createInput = Compile(shapes.issuesCreate.input);
+  const notificationInput = Compile(Type.Unsafe<Json>(descriptor.input));
   const create: Capabilities["run"] = async (_id, input) => {
     if (!createInput.Check(input)) throw new TypeError("invalid input");
     return notes.add({ project: input.project, title: input.title, text: "" });
@@ -54,6 +57,10 @@ export function applicationCapabilities(notes: Notes, change?: Change): Capabili
   return {
     list: () => list,
     async run(id, input, origin) {
+      if (id === "host/notify" && notification !== undefined) {
+        if (!notificationInput.Check(input)) throw new TypeError("invalid notification");
+        return notification(id, input, origin);
+      }
       const run = runs.get(id);
       if (run === undefined) throw new Error("no such capability: " + id);
       return run(id, input, origin);

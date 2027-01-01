@@ -1,6 +1,7 @@
 // The schemas are the single source of the data properties. Functions are not data and are typed beside them.
 import { Type, type Static, type TProperties } from "typebox"
 import type { Prepared } from "../contract/index.ts"
+import type { EditControls, EditReceipt, EditIntent } from "./typed-edit.ts"
 
 const closed = <P extends TProperties>(properties: P) => Type.Object(properties, { additionalProperties: false })
 
@@ -102,12 +103,21 @@ export type ActionProps = Omit<ComponentData["action"], "run"> &
 /** A value that the user changes, or one that is only read. */
 export type Editable<S, V> = Omit<S, "readOnly"> &
   ({ onChange: (value: V) => void; readOnly?: false } | { readOnly: true; onChange?: never })
-export type FieldProps =
+export type ImmediateFieldProps = { readonly mode?: never } & (
   | Editable<Extract<ComponentData["field"], { type: "text" | "long-text" }>, string>
   | Editable<Omit<Extract<ComponentData["field"], { type: "number" }>, "value"> & { value: number | undefined }, number | undefined>
   | Editable<Extract<ComponentData["field"], { type: "date" }>, string>
   | Editable<Extract<ComponentData["field"], { type: "switch" }>, boolean>
-  | Editable<Extract<ComponentData["field"], { type: "choice" }>, string>
+  | Editable<Extract<ComponentData["field"], { type: "choice" }>, string>)
+/** The owner publishes confirmed state with the receipt supplied for that edit. */
+export type DelayedTextFieldProps = Omit<Extract<ComponentData["field"], { type: "text" | "long-text" }>, "readOnly"> & {
+  readonly mode: "delayed"
+  readonly intent?: EditIntent
+  readonly onReady: (controls: EditControls) => void
+  readonly onChange: (value: string, receipt: EditReceipt) => void
+  readonly readOnly?: false
+}
+export type FieldProps = ImmediateFieldProps | DelayedTextFieldProps
 export type ListProps = ComponentData["list"] & { onMore?: () => void }
 export type SectionProps = ComponentData["section"]
 export type CardProps = ComponentData["card"] & { onPress?: () => void }
@@ -123,7 +133,7 @@ export type StatusProps = ComponentData["status"]
 
 /** All properties of each kind, functions included, content excluded. */
 export interface Props {
-  stack: StackProps; row: StackProps; text: TextProps; action: ActionProps; field: FieldProps; list: ListProps
+  stack: StackProps; row: StackProps; text: TextProps; action: ActionProps; field: ImmediateFieldProps; list: ListProps
   section: SectionProps; card: CardProps; form: FormProps; tabs: TabsProps; table: TableProps; image: ImageProps
   status: StatusProps
 }

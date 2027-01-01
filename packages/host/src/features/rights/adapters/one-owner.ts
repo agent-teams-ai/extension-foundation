@@ -4,6 +4,7 @@ import type { Rights } from "../contracts/rights.ts"
 export function oneOwner(personId: string): Rights {
   const owner = Object.freeze({ kind: "person" as const, id: personId })
   return Object.freeze({
+    revision: () => 0,
     may: async ({ kind, id, for: person }, _area, questions) => {
       const own = (kind === "person" && id === personId) || (kind === "agent" && person === personId)
       return questions.map(() => own)

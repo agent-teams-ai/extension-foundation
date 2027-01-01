@@ -1,13 +1,14 @@
 import type {
   DescribedCapability, Manifest, ManifestContribution, ManifestOpens, ManifestOperation, ManifestSetting, NeedUse,
 } from "@extension-foundation/core"
-import { declareModule } from "@get-modular/assembly"
+import { declareModule, input } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect } from "effect"
 import {
   CapabilitiesContract,
   NamesContract,
+  ApplicationCollectionsContract,
 } from "../../../src/features/names/composition/names.contracts.ts"
 import type { NamesPorts } from "../../../src/features/names/composition/names.contracts.ts"
 import { namesGroup } from "../../../src/features/names/composition/names.group.ts"
@@ -53,6 +54,10 @@ const rootDeclaration = declareModule({
   moduleId: "extension-foundation/host/test-root", implementationId: "extension-foundation/host/test-root/default",
   owner, provides: [], slots: [NamesContract.slot("names", required())],
 })
+const collectionsInput = input<NamesPorts>()(declareModule({
+  moduleId: "extension-foundation/host/test-collections", implementationId: "extension-foundation/host/test-collections/input",
+  owner, provides: [ApplicationCollectionsContract.provide()], slots: [],
+}))
 
 export class Roots extends Context.Service<Roots, { readonly feature: { readonly names: Names } }>()("test/names/Roots") {}
 
@@ -65,6 +70,7 @@ export const prepareFeature = (list: readonly DescribedCapability[]) => {
   return effectFor<NamesPorts>().prepare({
     profileId: "extension-foundation/host/names/test",
     modules: [host, group("extension-foundation/host/test", [namesGroup, root])],
+    inputs: { collections: collectionsInput },
     roots: { feature: root },
   })
 }
@@ -75,7 +81,7 @@ export const namesOf = async (list: readonly DescribedCapability[]): Promise<Nam
     throw new Error(JSON.stringify(result))
   }
   return Effect.runPromise(
-    Effect.map(Roots, ({ feature }) => feature.names).pipe(Effect.provide(result.prepared.layer(Roots))),
+    Effect.map(Roots, ({ feature }) => feature.names).pipe(Effect.provide(result.prepared.layer(Roots, { inputs: { collections: { "extension-foundation/host/application-collections": [] } } }))),
   )
 }
 

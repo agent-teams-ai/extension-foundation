@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Area } from "../../src/index.ts"
-import { ann, code, data, install, installAll, open, place, plugins, revisionOf, write } from "./host-support.ts"
+import { ann, code, data, install, installAll, open, place, plugins, remove, revisionOf, write } from "./host-support.ts"
 import type { Data } from "./host-support.ts"
 
 /** Throws at the n-th storage or files step while armed, once. */
@@ -14,6 +14,13 @@ function faulty(given: Data) {
     }
   }
   const storage: Data["storage"] = {
+    installationSlots: {
+      session: given.storage.installationSlots.session,
+      claim: given.storage.installationSlots.claim,
+      release: given.storage.installationSlots.release,
+      observe: async (...args) => (step(), given.storage.installationSlots.observe(...args)),
+      compare: async (...args) => (step(), given.storage.installationSlots.compare(...args)),
+    },
     read: async (kind, key) => (step(), given.storage.read(kind, key)),
     list: async (kind, range) => (step(), given.storage.list(kind, range)),
     save: async (record) => (step(), given.storage.save(record)),
@@ -21,7 +28,7 @@ function faulty(given: Data) {
   }
   const files: Data["files"] = {
     ...given.files,
-    put: async (digest, content) => (step(), given.files.put(digest, content)),
+    put: async (contents) => (step(), given.files.put(contents)),
   }
   return { armed, data: { ...given, storage, files } }
 }
@@ -58,8 +65,8 @@ const commands: readonly Command[] = [
     },
     run: revised((area, revision) => area.enable("bob/b", revision, ann)),
   },
-  { name: "remove keeping data", before: installAll, run: revised((area, revision) => area.remove("bob/b", revision, "keep", ann)) },
-  { name: "remove deleting data", before: installAll, run: revised((area, revision) => area.remove("bob/b", revision, "delete", ann)) },
+  { name: "remove keeping data", before: installAll, run: area => remove(area, "bob/b", "keep") },
+  { name: "remove deleting data", before: installAll, run: area => remove(area, "bob/b", "delete") },
   { name: "choose", before: installAll, run: (area) => area.choose(place, "acme/a/tab", ann) },
   { name: "order", before: installAll, run: (area) => area.order(place, ["carol/c/tab", "acme/a/tab"], ann) },
 ]
@@ -78,7 +85,7 @@ for (const command of commands) {
       const hit = world.armed.hit
       world.armed.left = 0
       await host.close()
-      const reopened = await open(given)
+      const reopened = await open({ ...given, storage: given.reopenStorage() })
       await agrees(await reopened.area("notes"))
       await reopened.close()
       if (!hit) {
@@ -99,17 +106,21 @@ test("data asked to be deleted is not read by a new install, wherever the remova
     const area = await host.area("notes")
     await install(area, "acme/a")
     await area.call(write, { text: "secret" }, ann)
-    const revision = await revisionOf(area, "acme/a")
+    const review = await area.previewRemoval("acme/a", ann)
     world.armed.left = step
-    await code(area.remove("acme/a", revision, "delete", ann))
+    await code(area.remove(review.preview, ann, "delete"))
     const hit = world.armed.hit
     world.armed.left = 0
-    if ((await area.list()).length > 0) {
-      await area.remove("acme/a", await revisionOf(area, "acme/a"), "delete", ann)
-    }
-    await install(area, "acme/a")
-    assert.equal(await area.call(write, {}, ann), "empty", `step ${step}`)
     await host.close()
+    const reopened = await open({ ...given, storage: given.reopenStorage() })
+    const recovered = await reopened.area("notes")
+    if ((await recovered.list()).length > 0) {
+      // A fault before acceptance needs fresh consent; an accepted attempt is resumed by cold maintenance.
+      await remove(recovered, "acme/a", "delete")
+    }
+    await install(recovered, "acme/a")
+    assert.equal(await recovered.call(write, {}, ann), "empty", `step ${step}`)
+    await reopened.close()
     if (!hit) {
       break
     }
