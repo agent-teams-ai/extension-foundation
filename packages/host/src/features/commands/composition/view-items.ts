@@ -2,7 +2,8 @@ import { Effect } from "effect"
 import { Type } from "typebox"
 import { Value } from "typebox/value"
 import { HostError } from "../contracts/host-error.ts"
-import type { AuthorizedItem, ResolvedSource, ViewOpen } from "../contracts/view.ts"
+import type { Json } from "@extension-foundation/core"
+import type { AuthorizedItem, NestedItem, ResolvedSource, ViewOpen } from "../contracts/view.ts"
 import type { Subject } from "../../installations/contracts/subject.ts"
 import type { AreaState } from "../application/records/area-state.ts"
 import { resolveSource } from "../application/records/view-source.ts"
@@ -56,4 +57,48 @@ export const openView = (wired: Wired, state: AreaState, request: ViewOpen, by: 
   const matches = items.filter((item) => item.contribution === request.contribution && item.views.length > 0 && item.input === undefined)
   if (matches.length !== 1 || !request.current()) {return yield* Effect.fail(unavailable())}
   return matches.at(0)!
+})
+
+/** A child point must be declared by this exact live parent generation. */
+export const nestedItems = (wired: Wired, state: AreaState, parent: ResolvedSource, place: string, input: Json, by: Subject) => Effect.gen(function* () {
+  // Parent lifetime is distinct from any one target grant; this refresh is used only to resolve its generation.
+  const resolveParent = () => resolveSource(wired.viewSources, state, { ...parent, revocation: wired.viewSources.revocation({ area: parent.area, plugin: parent.plugin }) })
+  yield* resolveParent()
+  const active = state.active.find((entry) => entry.installation.key.plugin === parent.plugin && entry.installation.installationId === parent.installationId && entry.installation.generationId === parent.generationId)
+  const points = active?.manifest.opens.places.filter((candidate) => candidate.id === place) ?? []
+  const point = points.at(0)
+  if (points.length !== 1 || point === undefined || point.kind !== "panel") {return yield* Effect.fail(unavailable())}
+  if (!Value.Check(Type.Unsafe(point.input), input)) {return yield* Effect.fail(new HostError("bad-value"))}
+  const items = yield* viewItems(wired, state, place, by)
+  const result: NestedItem[] = []
+  for (const item of items) {
+    if (item.views.length === 0) {continue}
+    const child = yield* resolveSource(wired.viewSources, state, item.source)
+    if (child.contribution.action !== "add" || child.contribution.target !== place) {continue}
+    let mapped = input
+    if (item.input !== undefined) {
+      if (input === null || typeof input !== "object" || Array.isArray(input)) {return yield* Effect.fail(unavailable())}
+      const values = input as { readonly [key: string]: Json }
+      const copy: { [name: string]: Json } = {}
+      for (const [field, from] of Object.entries(item.input)) {
+        if (Object.hasOwn(values, from)) {Object.defineProperty(copy, field, { value: values[from], enumerable: true })}
+      }
+      mapped = Object.freeze(copy)
+    }
+    const source = item.source
+    const current = () => {
+      const active = state.active.find((entry) => entry.installation.key.plugin === source.plugin)
+      return child.runtime.current() && active !== undefined && active.installation.installationId === source.installationId && active.installation.generationId === source.generationId
+    }
+    result.push({ item, input: mapped, sourceCurrent: current })
+  }
+  yield* resolveParent()
+  const parentCurrent = () => {
+    const active = state.active.find((entry) => entry.installation.key.plugin === parent.plugin)
+    const runtime = wired.neighbours.running.observe({ area: parent.area, plugin: parent.plugin })
+    return active !== undefined && active.installation.installationId === parent.installationId && active.installation.generationId === parent.generationId
+      && runtime !== undefined && runtime.executionId === parent.executionId && runtime.current()
+  }
+  if (!parentCurrent() || result.some((item) => !item.sourceCurrent())) {return yield* Effect.fail(unavailable())}
+  return { items: result, parentCurrent }
 })

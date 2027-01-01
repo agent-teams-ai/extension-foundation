@@ -8,3 +8,7 @@ export type { HistoryCheck } from "./features/history/testing/history-checks.ts"
 export type { HistoryLine, PluginHistory } from "./features/history/contracts/history.ts"
 
 export { readStoredInstallation } from "./features/installations/testing/read-stored-installation.ts"
+
+// Trusted synthetic application composition only; never expose to plugin or renderer code.
+export { withTestOpening } from "./composition/testing-opening.ts"
+export type { OpeningOwner } from "./composition/testing-opening.ts"

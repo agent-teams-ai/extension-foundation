@@ -20,7 +20,7 @@ function admit(session: Session, message: Extract<Incoming, { readonly kind: "wa
     return
   }
   // Reserve before forking: a stop in the next receive cannot race scope acquisition.
-  const scope = Scope.makeUnsafe()
+  const scope = Scope.forkUnsafe(session.scope)
   const entry: Active = { id: message.id, kind, scope, live: true }
   session.active.set(entry.id, entry)
   session.execution.fork(Effect.gen(function* () {
