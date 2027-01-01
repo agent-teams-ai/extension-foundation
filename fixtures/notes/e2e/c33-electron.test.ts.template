@@ -1,0 +1,88 @@
+// Synthetic Linux TEST: one real Electron window and one P7 opening.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { openDesktop, desktopsClosed } from './e2e/desktop-harness.ts'
+
+const app = process.env['EF_C33_TEST_APP']
+const input = process.env['EF_C33_INPUT']
+if (app === undefined || input === undefined) throw new Error('c33-test-input-required')
+const fixtures = [
+  { name: 'acme', id: 'acme/projects', sha: '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453' },
+  { name: 'bob', id: 'bob/history', sha: 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750' },
+] as const
+const packageDigest = 'sha256:af2922b436a91c70a3e6b01af64aea157a38e35e036716a4ed46515219886242'
+const webDigest = 'sha256:fc53bea24ad71564b54ae3bee1e311c1aa790323fa3ed61fc0b76ebb6d8ef3a5'
+
+test('installed Bob renders the real P7 Projects history in Electron', { timeout: 120000 }, async () => {
+  for (const item of fixtures) {
+    const actual = createHash('sha256').update(await readFile(join(input, item.name + '.plugin.tgz'))).digest('hex')
+    assert.equal(actual, item.sha)
+  }
+  const data = await mkdtemp(join(tmpdir(), 'ef-c33-electron-'))
+  let desktop: Awaited<ReturnType<typeof openDesktop>> | undefined
+  let complete = false
+  try {
+    desktop = await openDesktop(app, data, 'local', true)
+    const page = desktop.window
+    await page.getByRole('tab', { name: 'Plugins', exact: true }).click()
+    const panel = page.getByRole('region', { name: 'Install plugin', exact: true })
+    for (const item of fixtures) {
+      await panel.getByLabel('Package file source', { exact: true }).fill('file:' + join(input, item.name + '.plugin.tgz'))
+      await panel.getByRole('button', { name: 'Preview package', exact: true }).click()
+      const preview = panel.getByRole('article', { name: 'Installation preview', exact: true })
+      await preview.getByRole('heading', { name: item.id + ' 1.0.0', exact: true }).waitFor({ timeout: 15000 })
+      if (item.name === 'bob') await preview.getByText('Digest: ' + packageDigest, { exact: true }).waitFor()
+      await preview.getByRole('button', { name: 'Install fresh', exact: true }).click()
+      const selected = panel.getByRole('status').filter({ hasText: 'Installation: selected' })
+      const check = panel.getByRole('button', { name: 'Check installation status', exact: true })
+      const deadline = Date.now() + 20000
+      while (await selected.count() === 0) {
+        if (Date.now() >= deadline) throw new Error('c33-install-selection-timeout:' + item.id)
+        if (await check.isEnabled()) await check.click()
+        await page.waitForTimeout(100)
+      }
+      await page.getByRole('listitem', { name: item.id, exact: true }).getByText(item.id + ' 1.0.0: running', { exact: true }).waitFor()
+    }
+    await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+    const history = page.getByRole('region', { name: 'Projects', exact: true }).getByRole('article', { name: 'History', exact: true })
+    await history.waitFor({ timeout: 20000 })
+    const found = history.getByText('Маяк → Парус', { exact: true })
+    // If normal admission requests a decision, grant only this exact read and reopen the view once.
+    if (!(await found.isVisible())) {
+      const dialog = page.getByRole('dialog', { name: 'Important permission decision', exact: true })
+      if (await dialog.isVisible()) {
+        await dialog.getByRole('heading', { name: 'test/projects.readHistory', exact: true }).waitFor()
+        const all = dialog.getByRole('checkbox', { name: 'Apply this decision to everyone', exact: true })
+        if (await all.count()) throw new Error('c33-read-grant-not-personal')
+        await dialog.getByText('bob/history requests read', { exact: true }).waitFor()
+        await dialog.getByRole('button', { name: 'once test/projects.readHistory', exact: true }).click()
+      } else {
+        await page.getByRole('tab', { name: 'Needs your decision', exact: true }).click()
+        const question = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'test/projects.readHistory', exact: true }) })
+        await question.waitFor({ timeout: 10000 })
+        const all = question.getByRole('checkbox', { name: 'Apply this decision to everyone', exact: true })
+        if (await all.count()) throw new Error('c33-read-grant-not-personal')
+        await question.getByText('bob/history: read', { exact: true }).waitFor()
+        await question.getByRole('button', { name: 'once test/projects.readHistory', exact: true }).click()
+      }
+      await page.getByRole('tab', { name: 'Plugins', exact: true }).click()
+      await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+    }
+    await found.waitFor({ timeout: 20000 })
+    await desktop.close()
+    assert.ok(desktopsClosed())
+    const receipts = desktop.i8bReceipts(); desktop = undefined
+    const reads = receipts.filter(entry => entry.kind === 'notes-i8b-read').map(entry => entry.value as { packageDigest: string; fileDigest: string; size: number; bytes: number; active: number; held: number })
+    assert.ok(reads.some(read => read.packageDigest === packageDigest && read.fileDigest === webDigest && read.size === 381717 && read.bytes === 381717))
+    assert.ok(receipts.some(entry => entry.kind === 'notes-i8b-frame' && (entry.value as { kind?: string }).kind === 'asset-complete'))
+    complete = true
+  } finally {
+    if (desktop !== undefined) await desktop.close()
+    if (complete && desktopsClosed()) await rm(data, { recursive: true, force: true })
+    else process.stderr.write(`Retained C3 Electron TEST data: ${data}\n`)
+  }
+})
