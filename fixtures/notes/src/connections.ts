@@ -18,7 +18,7 @@ const claimRefusal = (error: unknown): { readonly code: "limited" | "unavailable
   return undefined;
 };
 const incoming = Type.Union([
-  Type.Object({ kind: Type.Literal("connect"), connection: id }, closed),
+  Type.Object({ kind: Type.Literal("connect"), connection: id, project: Type.Optional(Type.Union([Type.Literal("P7"), Type.Literal("P8")])) }, closed),
   Type.Object({ kind: Type.Literal("message"), connection: id, text: Type.String() }, closed),
   Type.Object({ kind: Type.Literal("disconnect"), connection: id }, closed),
   Type.Object({ kind: Type.Literal("claim-issue"), connection: id, request: id,
@@ -41,6 +41,8 @@ export function connectionLines(options: {
   readonly area: Pick<Area, "connect">;
   readonly by: Subject;
   readonly display?: Omit<ConnectionDisplayPolicy, "assets" | "claims" | "claimScope">;
+  /** TEST application owner admits the candidate; the native sender grants nothing. */
+  readonly projectOpening?: (project: "P7" | "P8", by: Subject) => NonNullable<ConnectionDisplayPolicy["openInstance"]> | undefined;
   readonly send: (message: object) => void;
   /** A qualified caller owns admission; Notes owns only the attachment's settled output. */
   readonly assets?: {
@@ -203,13 +205,27 @@ export function connectionLines(options: {
     const opening: Attachment = { active: true, pending: [], bytes: 0, issues: new Set(), flights: new Set(),
       operations: new Set(), lastClaimRequest: 0 };
     attachments.set(key, opening);
+    let instance: NonNullable<ConnectionDisplayPolicy["openInstance"]> | undefined;
+    if (value.project === undefined && options.projectOpening !== undefined) {
+      attachments.delete(key);
+      options.send({ kind: "closed", connection: key });
+      return;
+    }
+    if (value.project !== undefined) {
+      try { instance = options.projectOpening?.(value.project, by); } catch { instance = undefined; }
+      if (instance === undefined) {
+        attachments.delete(key);
+        options.send({ kind: "closed", connection: key });
+        return;
+      }
+    }
     const assets = options.assets;
-    let display: ConnectionDisplayPolicy | undefined = options.display;
+    let display: ConnectionDisplayPolicy | undefined = instance === undefined ? options.display : { ...options.display, openInstance: instance };
     if (assets !== undefined) {
       let custody: Pick<AssetDelivery, "acquire" | "onRetired">;
       try { custody = assets.forAttachment(key); }
       catch (error) { attachments.delete(key); throw error; }
-      display = { ...options.display, assets: {
+      display = { ...display, assets: {
         acquire: (bytes, maxFrame) => custody.acquire(bytes, maxFrame),
         onRetired: listener => custody.onRetired(listener),
         sendFrame: async (text: string): Promise<void> => {
