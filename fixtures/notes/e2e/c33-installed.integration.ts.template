@@ -1,0 +1,330 @@
+// Synthetic Linux/JSDOM installed History test; it does not qualify Electron or I8b.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { JSDOM } from 'jsdom'
+import { createStyleOwner } from '@extension-foundation/host/dom'
+import { PluginHost, Place } from '@extension-foundation/host/react'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { projectTabs } from '@acme/projects-contract'
+import type { Json } from '@extension-foundation/core'
+import type { PlacePoint } from '@extension-foundation/host/react'
+import { describeCapability } from '@extension-foundation/core'
+import { openHost, oneOwner } from '@extension-foundation/host'
+import type { Capabilities, Rights, Subject } from '@extension-foundation/host'
+import { createPluginClient } from '@extension-foundation/host/client'
+import { assemblyFor } from '@get-modular/assembly'
+import { Compile } from 'typebox/compile'
+import { readHistoryCapability, readHistoryInput } from '@test/projects-history-contract'
+import { applicationCapabilities } from './src/app.ts'
+import { pluginFiles } from './src/db/plugin-files.ts'
+import { pluginHistory } from './src/db/history.ts'
+import { notesIn } from './src/db/notes.ts'
+import { closeDatabase, openDatabase } from './src/db/orm.ts'
+import { pluginStorage } from './src/db/plugin-storage.ts'
+import { secretStore } from './src/db/secrets.ts'
+import { composeProjectsBorrowed } from './gm/composition/projects-borrowed.root.ts'
+import { createProjectWriteAuthority } from './gm/features/projects/composition/write-authority.ts'
+import { ProjectSession, ProjectStore, type ProjectsCapabilities } from './gm/features/projects/composition/projects.contracts.ts'
+import { nodeProjectStoreFiles } from './gm/features/projects/adapters/outbound/store-file/node-project-store-files.ts'
+import type { ProjectSnapshot } from './gm/features/projects/contracts/project-store.ts'
+import type { RenameInput, RenameResult } from './gm/features/projects/contracts/projects.ts'
+import { openFileProjectStore } from './gm/features/projects/composition/store-file-adapter.ts'
+
+const inputDirectory = process.env["EF_C33_INPUT"]
+assert.ok(inputDirectory, "EF_C33_INPUT must name the verified TEST input directory")
+const bob = join(inputDirectory, "bob.plugin.tgz")
+const acme = join(inputDirectory, "acme.plugin.tgz")
+const admin = { kind: 'person', id: 'local' } as const
+const guest = { kind: 'person', id: 'guest' } as const
+const objectOf = (id: string) => ({ type: 'test/project', id: [id] })
+const projectObject = objectOf('P7')
+const waitFor = async <T>(live: { read(): T | undefined; watch(fn: () => void): () => void }, predicate: (value: T) => boolean): Promise<T> => {
+  const current = live.read(); if (current !== undefined && predicate(current)) return current
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => { stop(); reject(new Error('timed out waiting for snapshot')) }, 5000)
+    const stop = live.watch(() => { const value = live.read(); if (value !== undefined && predicate(value)) { clearTimeout(timer); stop(); resolve(value) } })
+  })
+}
+test('installed Bob uses the shared History contract in the actual Notes Host', { timeout: 180000 }, async t => {
+  const phase = (name: string) => console.log(`phase:${name}`)
+  phase('begin')
+  const fixture = JSON.parse(await readFile(join(inputDirectory, 'fixture.json'), 'utf8')) as { projects: readonly [{ seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: unknown; historyAfterMissed: unknown }, { seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: unknown; historyAfterMissed: unknown }] }
+  const [first, other] = fixture.projects
+  const data = await mkdtemp(join(tmpdir(), 'ef-c33-notes-'))
+  const store = await openFileProjectStore(first.seed, t.signal, {
+    ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(data, 'projects-')),
+  })
+  const store2 = await openFileProjectStore(other.seed, t.signal, {
+    ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(data, 'projects-')),
+  })
+  const writer = createProjectWriteAuthority(['P7', 'P8'])
+  let holdNext: (() => Promise<void>) | undefined
+  let physicalSettlement: (() => void) | undefined
+  const router = {
+    read: (...args: Parameters<typeof store.port.read>) => (args[0].projectId === 'P8' ? store2.port : store.port).read(...args),
+    renameProject: (...args: Parameters<typeof store.port.renameProject>) => (args[0].projectId === 'P8' ? store2.port : store.port).renameProject(...args),
+  }
+  const orm = await openDatabase(data)
+  const prepared = await composeProjectsBorrowed(assemblyFor<ProjectsCapabilities>())
+  assert.equal(prepared.status, 'prepared')
+  if (prepared.status !== 'prepared') throw new Error('Projects assembly unavailable')
+  const result = await prepared.prepared.run({ inputs: { store: { [ProjectStore.id]: router },
+    session: { [ProjectSession.id]: { readableProjectIds: ['P7', 'P8'], writeAuthority: writer.authority } } }, signal: t.signal })
+  assert.equal(result.status, 'succeeded')
+  if (result.status !== 'succeeded') throw new Error('Projects owner unavailable')
+  const projects = result.roots.projects
+  const descriptor = describeCapability(readHistoryCapability, bytes => createHash('sha256').update(bytes).digest('hex'))
+  const validate = Compile(readHistoryInput), base = applicationCapabilities(notesIn(orm))
+  let reads = 0
+  const grants = new Map<string, number>([['local:P7', 1], ['local:P8', 1], ['guest:P8', 1]])
+  const cache = new Map<string, unknown>()
+  const capabilities: Capabilities = { list: () => [...base.list(), descriptor], run: async (id, input, origin) => {
+    if (id !== descriptor.id) return base.run(id, input, origin)
+    if (!validate.Check(input)) throw new Error('invalid History input')
+    const authorityKey = `${origin.subject.id}:${input.projectId}`
+    const revision = origin.subject.kind === 'person' ? grants.get(authorityKey) : undefined
+    if (revision === undefined) return { kind: 'rejected', reason: 'forbidden' }
+    reads++
+    const response = await projects.readHistory(input, { signal: origin.signal })
+    const hold = holdNext; holdNext = undefined
+    if (hold !== undefined) {
+      try { await hold() } finally { physicalSettlement?.(); physicalSettlement = undefined }
+    }
+    if (!origin.signal.aborted && grants.get(authorityKey) === revision) cache.set(authorityKey, { revision, response })
+    return response
+  } }
+  const owner = oneOwner(admin.id)
+  const rights: Rights = { ...owner, may: async (subject, area, questions) => subject.id === admin.id
+    ? owner.may(subject, area, questions) : questions.map(q => q.action !== 'host/manage' && (q.action !== descriptor.id || (q.object?.type === 'test/project' && q.object.id[0] === 'P8'))) }
+  const storage = pluginStorage(orm)
+  let disabledCommit: (() => void) | undefined
+  const observedStorage = { ...storage, installationSlots: { ...storage.installationSlots,
+    compare: async (input: Parameters<typeof storage.installationSlots.compare>[0]) => {
+      const outcome = await storage.installationSlots.compare(input)
+      const value = input.value
+      if (outcome.saved && typeof value === 'object' && value !== null && !Array.isArray(value) &&
+        'enabled' in value && value.enabled === false && 'key' in value && typeof value.key === 'object' &&
+        value.key !== null && !Array.isArray(value.key) && 'plugin' in value.key && value.key.plugin === 'bob/history') disabledCommit?.()
+      return outcome
+    },
+  } }
+  phase('owner-ready')
+  const files = pluginFiles(data, orm)
+  const host = await openHost({ storage: observedStorage, files, history: pluginHistory(orm), secrets: secretStore(orm, data), rights, capabilities })
+  const clients: ReturnType<typeof createPluginClient>[] = []
+  const mounted: { close(): void }[] = []
+  let dom: JSDOM | undefined
+  let releaseOutstanding: (() => void) | undefined
+  try {
+    phase('host-open')
+    const area = await host.area('notes')
+    phase('area-ready')
+    const digest = async (path: string) => createHash('sha256').update(await readFile(path)).digest('hex')
+    assert.equal(await digest(bob), 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750')
+    assert.equal(await digest(acme), '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453')
+    for (const archive of [acme, bob]) {
+      const preview = await area.preview('file:' + archive, admin)
+      assert.equal((await area.install(preview.preview, admin)).status, 'selected')
+      phase(archive === acme ? 'acme-installed' : 'bob-installed')
+    }
+    await area.allow('bob/history', [{ contribution: 'bob/history/tab', target: descriptor.id, object: 'every', lasts: 'always', everyone: true }], admin)
+    const initially = (await area.list()).find(entry => entry.plugin === 'bob/history')
+    assert.ok(initially)
+    await area.disable('bob/history', initially.revision, admin)
+    assert.deepEqual(await projects.renameProject(first.commands[0], { signal: t.signal }), first.commandResults[0])
+    assert.deepEqual(await projects.renameProject(other.commands[0], { signal: t.signal }), other.commandResults[0])
+    const disabled = (await area.list()).find(entry => entry.plugin === 'bob/history')
+    assert.ok(disabled)
+    await area.enable('bob/history', disabled.revision, admin)
+    phase('grants-and-renames-ready')
+    dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url: 'https://test.invalid/' })
+    const documentOwner = dom
+    Object.assign(globalThis, { window: dom.window, document: dom.window.document, Document: dom.window.Document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, ShadowRoot: dom.window.ShadowRoot })
+    const errors: unknown[] = []
+    const waitText = async (element: HTMLElement, text: string) => {
+      const until = Date.now() + 5000
+      while (!element.textContent?.includes(text)) {
+        if (Date.now() > until) throw new Error(`view did not display ${text}: ${element.textContent}`)
+        await new Promise(resolve => setTimeout(resolve, 10))
+      }
+    }
+    const connect = async (subject: Subject, projectId: string, authority: AbortController) => {
+      let deliver = (_: string) => {}
+      const frames: Array<{ kind: string; id?: number }> = []
+      const readIds: number[] = []
+      const watchedPlaces: string[] = []
+      let retired = false, assetActive = false, revocations = 0
+      const authorityKey = `${subject.id}:${projectId}`
+      const revision = grants.get(authorityKey)
+      const connection = await area.connect(subject, text => { frames.push(JSON.parse(text)); deliver(text) }, {
+        openInstance: { place: 'acme/projects/tabs', contribution: 'bob/history/tab', target: descriptor.id, input: { projectId },
+          signal: authority.signal, current: () => revision !== undefined && grants.get(authorityKey) === revision,
+          onRevoked: () => { revocations++; cache.delete(authorityKey) } },
+        assets: {
+          acquire: (bytes, maxFrame) => {
+            if (retired || assetActive || bytes > 16 * 1024 * 1024 || maxFrame > 1024 * 1024) return undefined
+            assetActive = true
+            return { read: (file, signal) => files.read(file, signal), close: async () => { assetActive = false } }
+          },
+          sendFrame: async text => { deliver(text) }, onRetired: () => () => {},
+        },
+      })
+      const client = createPluginClient({ transport: { open: on => {
+        deliver = on.message
+        return { send: text => {
+          const frame: unknown = JSON.parse(text)
+          if (typeof frame === 'object' && frame !== null && 'topic' in frame && typeof frame.topic === 'object' && frame.topic !== null && 'place' in frame.topic && typeof frame.topic.place === 'string') watchedPlaces.push(frame.topic.place)
+          if (typeof frame === 'object' && frame !== null && 'command' in frame && frame.command === 'callFrom'
+            && 'id' in frame && typeof frame.id === 'number' && 'args' in frame && typeof frame.args === 'object' && frame.args !== null
+            && 'target' in frame.args && frame.args.target === descriptor.id && 'input' in frame.args
+            && typeof frame.args.input === 'object' && frame.args.input !== null && 'projectId' in frame.args.input
+            && frame.args.input.projectId === projectId) readIds.push(frame.id)
+          connection.receive(text)
+        }, close: () => { retired = true; void connection.close() } }
+      } }, assets: { budgetBytes: 16 * 1024 * 1024, maxTransfers: 1, crypto: globalThis.crypto.subtle } })
+      clients.push(client); client.setOpen([objectOf('P7'), objectOf('P8')])
+      const items = await waitFor(client.place('acme/projects/tabs'), values => values.some(value => value.contribution === 'bob/history/tab'))
+      const item = items.find(value => value.contribution === 'bob/history/tab')!
+      const element = documentOwner.window.document.createElement('div'); documentOwner.window.document.body.append(element)
+      let loads = 0, disposals = 0
+      let capturedContext: unknown
+      const theme = { read: () => ({ dark: false, direction: 'ltr' as const, language: 'en', reducedMotion: false }), watch: () => () => {} }
+      const constrain = (point: PlacePoint<unknown>): PlacePoint<unknown> => {
+        const link: unknown = point.link(undefined)
+        if (typeof link !== 'object' || link === null || !('target' in link) || link.target !== 'bob/history/entry-panels') {
+          throw new Error('foreign nested point denied')
+        }
+        return Object.freeze({ link: () => Object.freeze({ target: 'bob/history/entry-panels' }), add: point.add })
+      }
+      const nested = ({ point, input }: { point: PlacePoint<unknown>; input: Json }) => createElement(Place, { point: constrain(point), input })
+      assert.throws(() => constrain({ link: () => ({ target: 'foreign/plugin/point' }), add: undefined }), /foreign nested point denied/)
+      let links = 0
+      const changing = constrain({ link: () => ({ target: ++links === 1 ? 'bob/history/entry-panels' : 'foreign/plugin/point' }), add: undefined })
+      assert.deepEqual(changing.link(undefined), { target: 'bob/history/entry-panels' })
+      assert.equal(links, 1)
+      const root = createRoot(element)
+      const page = { styles: createStyleOwner(), reportError: (error: unknown) => { errors.push(error) }, fixture: {
+        allows: (candidate: typeof item, index: number) => candidate.from.reference === item.from.reference && index === 0,
+        reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+        load: async (bytes: Uint8Array) => {
+          loads++
+          const module = await import('data:text/javascript;base64,' + Buffer.from(bytes).toString('base64'))
+          const original = module.mount
+          assert.equal(typeof original, 'function')
+          return async (element: HTMLElement, ctx: unknown, host: { failed(error: unknown): void }) => {
+            capturedContext = ctx
+            const traced = { ...host, failed: (error: unknown) => { errors.push(error); host.failed(error) } }
+            const dispose = await original(element, ctx, traced)
+            return () => { disposals++; if (typeof dispose === 'function') dispose() }
+          }
+        },
+      } }
+      root.render(createElement(PluginHost, { client, theme, components: {}, page,
+        special: (kind: string) => kind === 'place' ? nested : undefined,
+        failure: ({ reason }) => { errors.push(reason); return null },
+      }, createElement(Place, { point: projectTabs, input: { projectId } })))
+      let closed = false
+      const view = { close: () => { if (!closed) { closed = true; root.unmount() } } }
+      mounted.push(view)
+      return { client, view, element, frames, readIds, watchedPlaces, reference: item.from.reference, context: () => capturedContext, revocations: () => revocations, loads: () => loads, disposals: () => disposals }
+    }
+    const history = (context: unknown, projectId: string): Promise<unknown> => {
+      if (typeof context !== 'object' || context === null || !('projects' in context)
+        || typeof context.projects !== 'object' || context.projects === null || !('readHistory' in context.projects)
+        || typeof context.projects.readHistory !== 'function') throw new Error('History context unavailable')
+      return Promise.resolve(context.projects.readHistory({ projectId }))
+    }
+    const firstAuthority = new AbortController(), otherAuthority = new AbortController()
+    const firstView = await connect(admin, 'P7', firstAuthority)
+    const otherP7 = await connect(admin, 'P7', firstAuthority)
+    const sibling = await connect(admin, 'P8', otherAuthority)
+    await waitText(firstView.element, first.commands[0].name)
+    await waitText(otherP7.element, first.commands[0].name)
+    await waitText(sibling.element, other.commands[0].name)
+    assert.notEqual(firstView.reference, otherP7.reference)
+    otherP7.view.close()
+    otherP7.client.close()
+    assert.equal(otherP7.disposals(), 1)
+    await assert.rejects(history(otherP7.context(), 'P7'))
+    assert.equal(firstView.disposals(), 0)
+    assert.deepEqual(await history(firstView.context(), 'P7'), first.historyAfterFirst)
+    assert.deepEqual(cache.get('local:P7'), { revision: 1, response: first.historyAfterFirst })
+    assert.equal(firstView.loads(), 1); assert.equal(sibling.loads(), 1)
+    assert.equal(firstView.watchedPlaces.includes('foreign/plugin/point'), false)
+    assert.equal(sibling.watchedPlaces.includes('foreign/plugin/point'), false)
+    let release!: () => void; let entered!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const started = new Promise<void>(resolve => { entered = resolve })
+    const settled = new Promise<void>(resolve => { physicalSettlement = resolve })
+    releaseOutstanding = release
+    holdNext = async () => { entered(); await gate }
+    const beforeHeldRead = reads
+    const stale = history(firstView.context(), 'P7').then(
+      value => ({ ok: true as const, value }), error => ({ ok: false as const, error }),
+    )
+    await Promise.race([started, new Promise<never>((_, reject) => setTimeout(() => {
+      reject(new Error(`view read not reached; loaded=${firstView.loads()} html=${firstView.element.textContent} errors=${errors.map(String).join(';')}`))
+    }, 5000))])
+    assert.equal(reads, beforeHeldRead + 1, 'GM read completed before the delivery hold')
+    grants.delete('local:P7'); firstAuthority.abort()
+    assert.equal(cache.has('local:P7'), false, 'application clears its own privileged cached value')
+    grants.set('local:P7', 2)
+    assert.equal(firstView.revocations(), 1); assert.equal(firstView.disposals(), 0)
+    assert.deepEqual(await history(sibling.context(), 'P8'), other.historyAfterFirst)
+    const restored = await connect(admin, 'P7', new AbortController())
+    await waitText(restored.element, first.commands[0].name)
+    assert.deepEqual(cache.get('local:P7'), { revision: 2, response: first.historyAfterFirst })
+    release(); releaseOutstanding = undefined
+    await settled
+    const readId = firstView.readIds.at(-1)
+    assert.ok(readId !== undefined)
+    const deadline = Date.now() + 5000
+    while (!firstView.frames.some(frame => frame.id === readId && (frame.kind === 'answer' || frame.kind === 'refused'))) {
+      if (Date.now() > deadline) throw new Error('stale read produced no terminal response')
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    assert.equal(firstView.frames.find(frame => frame.id === readId && (frame.kind === 'answer' || frame.kind === 'refused'))?.kind, 'refused')
+    assert.equal((await stale).ok, false)
+    assert.deepEqual(cache.get('local:P7'), { revision: 2, response: first.historyAfterFirst })
+    assert.equal(firstView.disposals(), 0)
+    assert.ok(firstView.element.isConnected)
+    assert.deepEqual(await projects.readHistory({ projectId: 'P7' }, { signal: t.signal }), first.historyAfterFirst)
+    const running = (await area.list()).find(entry => entry.plugin === 'bob/history')
+    assert.ok(running)
+    await area.disable('bob/history', running.revision, admin)
+    assert.deepEqual(await projects.renameProject(first.commands[1], { signal: t.signal }), first.commandResults[1])
+    assert.deepEqual(await projects.renameProject(other.commands[1], { signal: t.signal }), other.commandResults[1])
+    const stopped = (await area.list()).find(entry => entry.plugin === 'bob/history')
+    assert.ok(stopped)
+    await area.enable('bob/history', stopped.revision, admin)
+    await assert.rejects(history(restored.context(), 'P7'))
+    await assert.rejects(history(sibling.context(), 'P8'))
+    const recovered7 = await connect(admin, 'P7', new AbortController())
+    const recovered8 = await connect(admin, 'P8', otherAuthority)
+    await waitText(recovered7.element, first.commands[1].name)
+    await waitText(recovered8.element, other.commands[1].name)
+    assert.deepEqual(await history(recovered7.context(), 'P7'), first.historyAfterMissed)
+    assert.deepEqual(await history(recovered8.context(), 'P8'), other.historyAfterMissed)
+    assert.deepEqual(errors, [])
+    phase('installed-view-scoped-revoke-ok')
+    for (const view of mounted.splice(0)) view.close()
+    assert.equal(firstView.disposals(), 1)
+    assert.equal(sibling.disposals(), 1)
+    dom.window.close(); dom = undefined
+
+  } finally {
+    console.log('phase:cleanup')
+    releaseOutstanding?.()
+    for (const view of mounted.splice(0)) view.close()
+    dom?.window.close()
+    for (const client of clients) client.close()
+    const closed = await host.close()
+    assert.equal(closed.complete, true); assert.equal(closed.settled, true)
+    await closeDatabase(orm); await store.close(); await store2.close(); await rm(data, { recursive: true, force: true })
+  }
+})
