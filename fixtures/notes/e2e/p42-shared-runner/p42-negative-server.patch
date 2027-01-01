@@ -1,0 +1,42 @@
+--- a/e2e/p42-server.ts
++++ b/e2e/p42-server.ts
+@@ -36,6 +36,8 @@
+   readonly limits: I8bLimits;
+   /** TEST-only loopback port; omitted in normal use (OS chooses a free port). */
+   readonly testListenPort?: number;
++  /** TEST-only marker from the exact intentional PluginFiles.read refusal. */
++  readonly expectedFileWithheld?: () => boolean;
+   /** Synchronously retain this owner before network acquisition. */
+   readonly retainTransport: (owner: { readonly close: () => Promise<void> }) => void;
+   readonly display?: Omit<ConnectionDisplayPolicy, "assets">;
+@@ -249,6 +251,10 @@
+       const rejected = results.filter((result, index) => {
+         if (result.status !== "rejected") return false;
+         const error: unknown = result.reason;
++        const withheld = index === 0 && input.expectedFileWithheld?.() === true && state.attempted === 0 && state.allocated === 0 &&
++          state.scope?.fenceSettled() === true && !state.scope.hostCurrent() && error instanceof AggregateError &&
++          error.errors.length === 1 && error.errors[0] instanceof Error && error.errors[0].message === "asset-read-failed";
++        if (withheld) return false;
+         return !(index === 0 && session === sessions[0] && frameHeld && releaseObserved && state.attempted === 0 &&
+           state.scope?.fenceSettled() === true && state.scope.writerRefused() && !state.scope.hostCurrent() &&
+           error instanceof AggregateError && error.errors.length === 1 && error.errors[0] instanceof Error && error.errors[0].message === "asset-writer-failed");
+@@ -310,6 +316,8 @@
+   }
+   return { origin, cookieName, sessions, connections: () => connections,
+     held, releaseHeld,
++    withheldProof: (index: number) => { const session = sessions[index]; const state = session === undefined ? undefined : states.get(session); return {
++      attempted: state?.attempted, allocated: state?.allocated, fenced: state?.scope?.fenceSettled(), current: state?.scope?.hostCurrent() }; },
+     heldProof: (index: number) => { const session = sessions[index]; const state = session === undefined ? undefined : states.get(session); return {
+       released: releaseObserved, attempted: state?.attempted, fenced: state?.scope?.fenceSettled(),
+       writerRefused: state?.scope?.writerRefused(), current: state?.scope?.hostCurrent() }; },
+@@ -326,6 +334,10 @@
+       if (scope === undefined) return
+       try { await scope.close() }
+       catch (error) {
++        const expectedWithheld = input.expectedFileWithheld?.() === true && state.attempted === 0 && state.allocated === 0 &&
++          scope.fenceSettled() && !scope.hostCurrent() && error instanceof AggregateError && error.errors.length === 1 &&
++          error.errors[0] instanceof Error && error.errors[0].message === "asset-read-failed";
++        if (expectedWithheld) return;
+         const expectedHeld = index === 0 && frameHeld && releaseObserved && state.attempted === 0 && state.allocated === 0 &&
+           scope.fenceSettled() && scope.writerRefused() && !scope.hostCurrent() && error instanceof AggregateError &&
+           error.errors.length === 1 && error.errors[0] instanceof Error && error.errors[0].message === "asset-writer-failed"
