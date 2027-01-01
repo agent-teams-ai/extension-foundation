@@ -1,0 +1,74 @@
+// Synthetic visual fixture only. The containing app owns Host admission and
+// forwards no authority, claim token, private input, or raw source reference.
+import type { ViewItem } from '@extension-foundation/host/client'
+import { browserTheme } from '@extension-foundation/host/client'
+import { createStyleOwner, type FixturePage } from '@extension-foundation/host/dom'
+import { mountDataOnlyChild } from '@extension-foundation/host/dom/testing'
+import { verifiedKitMount } from './desktop-w1-verified-loader.ts'
+
+declare const P42_APP_ORIGIN: string
+console.log('p42-phase frame-script')
+const expectedDigest = 'sha256:16993949c6d7360e2e6bec98320c0ba2cc4cebcad271e1bf48f4ef2341c0d860'
+const packageDigest = 'sha256:fc5a998122ef413c4f2e490598c1da5573a83d734a75066ffafd9fe77f672916'
+const object = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype
+const exactKeys = (value: Record<string, unknown>, keys: readonly string[]): boolean =>
+  Reflect.ownKeys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
+const noAuthority = (value: unknown): boolean => {
+  if (Array.isArray(value)) return value.every(noAuthority)
+  if (!object(value)) return value === null || ['string', 'number', 'boolean'].includes(typeof value)
+  return Object.entries(value).every(([key, entry]) => !['from', 'reference', 'claim', 'token', 'source'].includes(key) && noAuthority(entry))
+}
+const validPresentation = (value: unknown): value is Omit<ViewItem, 'from'> => {
+  if (!object(value) || !noAuthority(value) || typeof value.id !== 'string' || value.id.length === 0 || value.id.length > 200 ||
+      value.plugin !== 'carol/rules' || value.contribution !== 'carol/rules/risk' || value.version !== '1.0.0' ||
+      value.digest !== packageDigest || typeof value.pluginTitle !== 'string' || !object(value.fields) ||
+      value.fields.title !== 'Risk' || !Array.isArray(value.uses) || value.uses.length !== 0 || !Array.isArray(value.views) || value.views.length !== 1) return false
+  const view = value.views[0]
+  return object(view) && view.web === 'views/risk.1.web.js' && view.styles === 'shared' && view.html === false
+}
+const signal = new AbortController()
+const root = document.getElementById('root')
+if (root === null) throw new Error('p42-frame-root-missing')
+let phase: 'waiting' | 'mounted' | 'closed' = 'waiting'
+let close: (() => void) | undefined
+const theme = browserTheme(document, window)
+let reserved = 0
+const fixture: FixturePage = {
+  allows: (item, view) => phase !== 'closed' && view === 0 && item.plugin === 'carol/rules' && item.contribution === 'carol/rules/risk' && item.digest === packageDigest,
+  reserve: (_part, maximum) => {
+    const charge = 8 * 1024 * 1024
+    if (!Number.isSafeInteger(maximum) || maximum < 0 || maximum > charge || reserved !== 0) return undefined
+    reserved = charge
+    let active = true, retained = false
+    return { release: () => { if (!active) return; if (retained) throw new Error('p42-frame-realm-retained'); active = false; reserved = 0 },
+      retainUntilRealmRetired: () => { if (!active) throw new Error('p42-frame-reservation-closed'); retained = true } }
+  },
+  load: bytes => verifiedKitMount(bytes, { webSize: 79, webDigest: expectedDigest }),
+}
+window.addEventListener('message', event => {
+  if (event.source !== window.parent || event.origin !== P42_APP_ORIGIN || !object(event.data)) return
+  if (event.data.kind === 'p42-close' && exactKeys(event.data, ['kind'])) {
+    if (phase === 'closed') return
+    phase = 'closed'; signal.abort(); close?.(); theme.close(); return
+  }
+  if (phase !== 'waiting' || !exactKeys(event.data, ['kind', 'presentation', 'input', 'bytes']) || event.data.kind !== 'p42-show' ||
+      !validPresentation(event.data.presentation) || !object(event.data.input) || !exactKeys(event.data.input, ['entryId']) ||
+      event.data.input.entryId !== 'latest' || !(event.data.bytes instanceof Uint8Array) || event.data.bytes.byteLength !== 79) return
+  const bytes = event.data.bytes
+  const mounted = mountDataOnlyChild({ presentation: event.data.presentation, input: { entryId: 'latest' }, element: root,
+    page: { theme: theme.source, styles: createStyleOwner(), fixture, reportError: () => { console.error('p42-frame-view-error') } },
+    signal: signal.signal, current: () => phase !== 'closed',
+    read: async (view, part, readSignal) => {
+      if (view !== 0 || part !== 'web' || signal.signal.aborted || readSignal.aborted) throw new Error('p42-frame-read-unavailable')
+      return bytes.slice()
+    },
+    failed: () => { console.error('p42-frame-mount-failed') },
+  })
+  close = () => mounted.close()
+  phase = 'mounted'
+})
+// This is only a readiness hint; the parent must use event.source and must not
+// accept it as proof of authority or resource settlement.
+console.log('p42-phase frame-ready-sent')
+window.parent.postMessage({ kind: 'p42-ready' }, P42_APP_ORIGIN)

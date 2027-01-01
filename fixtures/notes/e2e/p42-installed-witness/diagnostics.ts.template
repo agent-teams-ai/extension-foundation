@@ -1,0 +1,43 @@
+const allowed = new Set(['sse-write-failed','sse-response-ok','sse-response-failed','copies-retained','frame-http','frame-script-http','sse-request','http-open-request','http-open-refused','owner-callback','connection-ready','child-open-start','child-open-done','projection-start','projection-done','claim-issue-start','claim-issue-done','claim-consume-start','claim-frame','held-frame','nested-created','frame-ready','post-start','post-refused','post-ok','child-open-error','sse-open','sse-error','frame-load','frame-script','frame-ready-sent','console-error','browser-error','frame-response-ok','frame-response-failed','frame-request-failed'])
+let failed = false
+const pending = new Set<Promise<void>>()
+process.stderr.on('error', () => { failed = true })
+function emit(text: string): void {
+  let resolve!: () => void
+  const done = new Promise<void>(finish => { resolve = finish })
+  pending.add(done)
+  try { process.stderr.write(text, error => { if (error) failed = true; pending.delete(done); resolve() }) }
+  catch { failed = true; pending.delete(done); resolve() }
+}
+export function phase(value: string): void {
+  if (!allowed.has(value)) { failed = true; return }
+  emit('p42-phase ' + value + '\n')
+}
+export function retainedProfile(path: string): void {
+  if (!/^\/srv\/workers\/adhoc\/iliya\/ef-p42-diagnostic\.[A-Za-z0-9]+\/tmp\/p41-bob-[A-Za-z0-9]+$/u.test(path)) { failed = true; return }
+  emit('Retained P41 TEST data: ' + path + '\n')
+}
+/** Called after browser, transport and owned resources have stopped producing. */
+export async function finishDiagnostic(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([Promise.all([...pending]), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('p42-diagnostic-unsettled')), 3000) })])
+  } finally { if (timer !== undefined) clearTimeout(timer) }
+  if (failed || pending.size !== 0) throw new Error('p42-diagnostic-failed')
+}
+const messages = new Set(['p42-attachment-close-failed','p42-child-asset-unavailable','p42-child-asset-cleanup-failed','asset-writer-failed','asset-cleanup-failed','asset-read-failed','asset-owner-failed','i8b-test-connection-cleanup-failed','i8b-test-cleanup-failed','unavailable','bad-message','limited','too-large'])
+const codes = new Set(['unavailable','bad-message','limited','too-large','bad-value','forbidden','internal'])
+const stages = new Set(['writer-refusal','child-work','child-fence','receiver-work','receiver-cleanup','socket-fence','connection-close','held-close'])
+function own(value: object, key: string): unknown { const field = Object.getOwnPropertyDescriptor(value, key); return field !== undefined && 'value' in field ? field.value : undefined }
+function shape(value: unknown, depth: number): unknown {
+  if (depth > 3 || !(value instanceof Error)) return { kind: 'other' }
+  const message = own(value, 'message'), code = own(value, 'code'), retry = own(value, 'retry')
+  const children = value instanceof AggregateError ? own(value, 'errors') : undefined
+  return { kind: value instanceof AggregateError ? 'aggregate' : 'error', message: typeof message === 'string' && messages.has(message) ? message : 'other',
+    code: typeof code === 'string' && codes.has(code) ? code : 'other', retry: retry === 'later' || retry === 'never' || retry === 'after-grant' ? retry : 'other',
+    ...(Array.isArray(children) ? { children: children.slice(0, 4).map(entry => shape(entry, depth + 1)), truncated: children.length > 4 } : {}) }
+}
+export function reportError(stage: string, value: unknown): void {
+  if (!stages.has(stage)) { failed = true; return }
+  try { emit('p42-error ' + JSON.stringify({ stage, error: shape(value, 0) }) + '\n') } catch { failed = true }
+}
