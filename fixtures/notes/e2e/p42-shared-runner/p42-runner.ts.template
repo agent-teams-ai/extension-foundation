@@ -1,0 +1,39 @@
+/** TEST-only composition: the caller owns the Area and its lifetime. Each
+ * invocation creates just one existing I8b transport and keeps its opening
+ * owner attached to that transport's own connection. */
+import { createHash } from 'node:crypto'
+import { build } from 'esbuild'
+import { openI8bTransport, type I8bTransportInput } from './p42-server.ts'
+
+type Binding = Omit<I8bTransportInput, 'script' | 'scriptSha256' | 'frameScript'>
+export interface P42Bundles {
+  readonly script: Uint8Array
+  readonly scriptSha256: string
+  readonly frameScript: Uint8Array
+  /** Hash of the pre-origin-substitution template, not the served JS digest. */
+  readonly frameScriptSha256: string
+}
+
+/** Compile the reviewed fixture against this app's installed dependencies. */
+export async function compileP42Bundles(app: string): Promise<P42Bundles> {
+  const shared = { absWorkingDir: app, write: false, bundle: true, jsx: 'automatic', format: 'esm', platform: 'browser', target: 'es2024' } as const
+  const script = await build({ ...shared, entryPoints: ['e2e/p42-browser.tsx'] })
+  const frame = await build({ ...shared, entryPoints: ['e2e/carol-frame.ts'], define: { P42_APP_ORIGIN: JSON.stringify('__P42_APP_ORIGIN__') } })
+  const scriptBytes = script.outputFiles[0]?.contents, frameBytes = frame.outputFiles[0]?.contents
+  if (scriptBytes === undefined || frameBytes === undefined) throw new Error('p42-browser-bundle-missing')
+  return Object.freeze({ script: scriptBytes, scriptSha256: createHash('sha256').update(scriptBytes).digest('hex'), frameScript: frameBytes, frameScriptSha256: createHash('sha256').update(frameBytes).digest('hex') })
+}
+
+/** The caller must close the returned transport before releasing its own app.
+ * This function neither creates nor closes an Area, database or plugin owner. */
+export function openP42App(binding: Binding, bundles: P42Bundles) {
+  // Detach both payloads before publishing the transport. The server retains
+  // frame bytes for later requests; the caller never holds this private copy.
+  const limit = binding.limits.maxScriptBytes
+  if (!Number.isSafeInteger(limit) || limit <= 0 || limit > 16 * 1024 * 1024 || bundles.script.byteLength > limit || bundles.frameScript.byteLength > limit) throw new Error('p42-bundle-invalid')
+  const script = Uint8Array.from(bundles.script), frameScript = Uint8Array.from(bundles.frameScript)
+  if (script.byteLength > limit || frameScript.byteLength > limit ||
+      createHash('sha256').update(script).digest('hex') !== bundles.scriptSha256 ||
+      createHash('sha256').update(frameScript).digest('hex') !== bundles.frameScriptSha256) throw new Error('p42-bundle-invalid')
+  return openI8bTransport({ ...binding, script, scriptSha256: bundles.scriptSha256, frameScript })
+}
