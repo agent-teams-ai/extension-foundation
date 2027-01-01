@@ -1,0 +1,73 @@
+--- p43-supervisor.mjs
++++ p43-supervisor.mjs
+@@ -170,6 +170,8 @@
+   const archive = await realpath(required('P43_BOB_ARCHIVE'))
+   const notesScript = await realpath(required('P43_NOTES_SCRIPT'))
+   const workspaceScript = await realpath(required('P43_WORKSPACE_SCRIPT'))
++  const carol = await realpath(required('P43_RESTART_CAROL'))
++  if (process.env.P43_WORKSPACE_RESTART !== '1' || await digest(carol) !== 'db59d5264296b68e9a7d1a0daf483571c6d656459991f2de1972edf2adddbe19') bad('restart-cohort-invalid')
+   if (notesScript === workspaceScript || basename(notesScript) === '' || basename(workspaceScript) === '') bad('distinct-endpoints-required')
+   const expectedNotes = process.env.P43_NOTES_SCRIPT_SHA256, expectedWorkspace = process.env.P43_WORKSPACE_SCRIPT_SHA256
+   if (!/^[a-f0-9]{64}$/.test(expectedNotes ?? '') || !/^[a-f0-9]{64}$/.test(expectedWorkspace ?? '')) bad('pinned-endpoints-required')
+@@ -184,7 +186,7 @@
+       const nonce = randomBytes(24).toString('hex'); nonces.set(role, nonce)
+       const folder = join(root, role); await mkdir(folder, { mode: 0o700 })
+       const stderr = await open(join(folder, 'stderr.log'), 'wx', 0o600)
+-      const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => ['PATH', 'HOME', 'TMPDIR', 'EF_C33_INPUT', 'EF_PROJECT_POSTGRES_BIN', 'EF_WORKSPACE_JOIN_APP'].includes(name)))
++      const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => ['PATH', 'HOME', 'TMPDIR', 'EF_C33_INPUT', 'EF_PROJECT_POSTGRES_BIN', 'EF_WORKSPACE_JOIN_APP', 'P43_RESTART_CAROL', 'P43_WORKSPACE_RESTART'].includes(name)))
+       const child = spawn(process.execPath, [script], { cwd: folder, env: { ...env, P43_TEST_ONLY: '1', P43_APP: role, P43_CHILD_ROOT: folder, P43_BOB_ARCHIVE: archive, P43_CHILD_NONCE: nonce }, stdio: ['pipe', 'pipe', stderr.fd] })
+       const endpoint = new Endpoint(role, child, stderr, folder); endpoints.push(endpoint)
+       if (!child.pid) bad(`${role}-spawn-failed`)
+@@ -220,7 +222,7 @@
+       const actual = await realpath(ready.dataRoot)
+       if (actual !== resolve(ready.dataRoot) || !within(await realpath(endpoint.folder), actual)) bad(`${role}-data-root-invalid`)
+     }
+-    if (await parentPid(w.pid) !== workspace.pid) bad('workspace-host-reparented')
++    if (w.reopened !== false || await parentPid(w.pid) !== workspace.pid) bad('workspace-host-reparented')
+     if (n.pid === w.pid || n.dataIdentity === w.dataIdentity || within(n.dataRoot, w.dataRoot) || within(w.dataRoot, n.dataRoot)) bad('owners-not-independent')
+     let a = tasks(await notes.request('snapshot')), b = tasks(await workspace.request('snapshot'))
+     a = await changed(notes, workspace, a, b)
+@@ -239,9 +241,41 @@
+     const finalAction = await workspace.request('action')
+     const final = tasks(await workspace.request('snapshot'))
+     assertAdded(b, final, finalAction)
+-    await workspace.close(w.pid)
++    const choice = await workspace.request('choice-use')
++    if (typeof choice.selected !== 'string' || choice.selected.length === 0) bad('restart-choice-missing')
++    const before = await workspace.request('choice-snapshot')
++    if (before.selected !== choice.selected || before.otherSelected !== null || !Array.isArray(before.tasks) || !Array.isArray(before.otherTasks) ||
++        before.tasks.length !== final.size || before.otherTasks.length !== 0 || before.dataIdentity !== w.dataIdentity) bad('restart-before-invalid')
++    const beforeTasks = new Map(before.tasks.map(row => [row.id, { id: row.id, project: 'P7', title: row.title }]))
++    if (beforeTasks.size !== before.tasks.length || !same(beforeTasks, final)) bad('restart-before-tasks-invalid')
++    const preparedAgain = await workspace.request('restart')
++    if (preparedAgain.prepared !== true || preparedAgain.ownerPid !== workspace.pid || preparedAgain.oldPid !== w.pid ||
++        preparedAgain.oldComplete !== true || preparedAgain.oldSettled !== true || !plain(preparedAgain.oldExit) ||
++        preparedAgain.oldExit.code !== 0 || preparedAgain.oldExit.signal !== null || preparedAgain.nonce !== nonces.get('workspace') ||
++        !Number.isSafeInteger(preparedAgain.hostPid) || preparedAgain.hostPid < 2 || preparedAgain.hostPid === w.pid) bad('restart-prepared-invalid')
++    try { process.kill(w.pid, 0); bad('restart-old-host-still-running') }
++    catch (error) { if (!plain(error) || error.code !== 'ESRCH') throw error }
++    const nextHandle = await ownedFile(preparedAgain.handle, workspace.folder), nextMarker = await ownedFile(preparedAgain.marker, workspace.folder)
++    const nextFile = await open(nextHandle, constants.O_RDONLY | constants.O_NOFOLLOW)
++    let nextNested
++    try {
++      const info = await nextFile.stat(); if (info.size > LIMIT) bad('restart-handle-too-large')
++      nextNested = JSON.parse(await nextFile.readFile('utf8'))
++    } finally { await nextFile.close() }
++    if (!plain(nextNested) || nextNested.pid !== preparedAgain.hostPid || nextNested.ownerPid !== workspace.pid ||
++        nextNested.nonce !== nonces.get('workspace') || nextNested.root !== workspace.folder || nextNested.marker !== nextMarker ||
++        nextNested.generation !== 2 || await parentPid(preparedAgain.hostPid) !== workspace.pid) bad('restart-handle-invalid')
++    await durable(join(workspace.folder, 'supervisor-restart-handle.json'), { ownerPid: workspace.pid, hostPid: preparedAgain.hostPid, handle: nextHandle, marker: nextMarker, nonce: preparedAgain.nonce })
++    const startedAgain = await workspace.request('restart-start')
++    const nextReady = startedAgain.ready
++    if (!plain(nextReady) || nextReady.kind !== 'ready' || nextReady.pid !== preparedAgain.hostPid || nextReady.ownerPid !== workspace.pid ||
++        nextReady.nonce !== nonces.get('workspace') || nextReady.reopened !== true || nextReady.archiveSha256 !== D808 ||
++        nextReady.dataIdentity !== w.dataIdentity || nextReady.dataRoot !== w.dataRoot || await parentPid(nextReady.pid) !== workspace.pid) bad('restart-ready-invalid')
++    const after = await workspace.request('choice-snapshot')
++    if (JSON.stringify(after) !== JSON.stringify(before)) bad('restart-durable-state-changed')
++    await workspace.close(nextReady.pid)
+     await durable(join(root, 'receipt.json'), { result: 'orchestration-assertions-passed', archiveSha256: D808, notesPid: n.pid, workspacePid: w.pid,
+-      notesDataIdentity: n.dataIdentity, workspaceDataIdentity: w.dataIdentity, scope: 'synthetic-logical-disable-then-host-close',
++      notesDataIdentity: n.dataIdentity, workspaceDataIdentity: w.dataIdentity, workspaceOldPid: w.pid, workspaceNewPid: nextReady.pid, selected: after.selected, taskCount: after.tasks.length, gmHistory: 'reset-per-process', scope: 'synthetic-workspace-process-restart',
+       limitation: 'physical-disable-cleanup-with-notes-host-open-not-proven' })
+     success = true
+     process.stdout.write(`Supervisor assertions passed; endpoint provenance and runtime qualification remain separate; evidence ${root}\n`)
