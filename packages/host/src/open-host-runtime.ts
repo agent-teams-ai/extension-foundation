@@ -141,7 +141,19 @@ export async function openHostRuntime<Services>(
   const toStderr = Layer.succeed(Logger.LogToStderr, true)
   const layer = prepared.prepared.layer(HostRoots, { inputs }).pipe(Layer.provideMerge(toStderr), Layer.provideMerge(services))
   const runtime = ManagedRuntime.make(layer)
-  const { commands, connections } = await runtime.runPromise(HostRoots)
+  const start = await runtime.runPromiseExit(HostRoots)
+  if (Exit.isFailure(start)) {
+    const cause = Cause.squash(start.cause)
+    const reasons = Cause.prettyErrors(start.cause)
+    // A failed build has already unwound its scope; the runtime still owns disposal.
+    try { await runtime.dispose() } catch (cleanup) {
+      throw new AggregateError([...reasons, cleanup], "Host startup cleanup failed", { cause: cleanup })
+    }
+    // A compound Cause can include a failed finalizer. Keep it visible to the caller.
+    if (reasons.length > 1) {throw new AggregateError(reasons, "Host startup cleanup failed", { cause })}
+    throw cause
+  }
+  const { commands, connections } = start.value
   let closing = false
   // Everything runs in the runtime; once it is gone, the answer is that the Host is closed.
   const run: Run = async (work, signal) => {
