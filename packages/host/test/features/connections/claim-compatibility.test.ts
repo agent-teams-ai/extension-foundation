@@ -11,15 +11,16 @@ const oldIssue = async () => "token"
 const invalidIssue: ClaimFacet["issue"] = oldIssue
 void invalidIssue
 
-test("the current connection capability rejects revision 2 and 3 providers before construction", async () => {
+test("the current connection capability rejects revision 2, 3 and 4 providers before construction", async () => {
   const old2 = defineContract<Connections<AssetDelivery>>()({ id: "extension-foundation/host/connections", revision: 2 })
+  const old4 = defineContract<Connections<AssetDelivery>>()({ id: "extension-foundation/host/connections", revision: 4 })
   const old3 = defineContract<Connections<AssetDelivery>>()({ id: "extension-foundation/host/connections", revision: 3 })
   const owner = { authority: "test", path: ["claims"] }
-  const provider = (stale: 2 | 3 | undefined) => declareModule({ moduleId: "test/connection-provider", implementationId: "test/connection-provider/default",
-    owner, provides: [stale === 2 ? old2.provide() : stale === 3 ? old3.provide() : ConnectionsContract.provide()], slots: [] })
+  const provider = (stale: 2 | 3 | 4 | undefined) => declareModule({ moduleId: "test/connection-provider", implementationId: "test/connection-provider/default",
+    owner, provides: [stale === 2 ? old2.provide() : stale === 3 ? old3.provide() : stale === 4 ? old4.provide() : ConnectionsContract.provide()], slots: [] })
   const consumer = declareModule({ moduleId: "test/connection-consumer", implementationId: "test/connection-consumer/default",
     owner, provides: [], slots: [ConnectionsContract.slot("connection", required())] })
-  const compile = async (stale: 2 | 3 | undefined) => {
+  const compile = async (stale: 2 | 3 | 4 | undefined) => {
     const source = provider(stale)
     return compileComposition({ declarations: [source, consumer], profile: {
       kind: "get-modular.composition-profile", schemaVersion: 1, profileId: "test/claim-contract", roots: [consumer.moduleId],
@@ -28,7 +29,7 @@ test("the current connection capability rejects revision 2 and 3 providers befor
     } })
   }
   assert.equal((await compile(undefined)).ok, true)
-  for (const revision of [2, 3] as const) {
+  for (const revision of [2, 3, 4] as const) {
     const mismatch = await compile(revision)
     assert.equal(mismatch.ok, false)
     assert.ok(mismatch.diagnostics.some(({ code }) => code === "binding.compatibility-mismatch"))

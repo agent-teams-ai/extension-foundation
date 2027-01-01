@@ -18,6 +18,7 @@ interface Target {
   readonly only?: DescribedCapability["only"]
   readonly capability?: DescribedCapability
   readonly operation?: ManifestOperation
+  readonly viewInput?: JsonSchema
 }
 
 /** One need as written, with what the outer operation receives. */
@@ -40,10 +41,12 @@ interface Known {
 }
 
 const targetsOf = (capabilities: readonly DescribedCapability[], manifests: readonly Manifest[]): ReadonlyMap<string, Target> => {
-  const plain = manifests.flatMap(({ opens, state }) => [...opens.places, ...opens.items, ...opens.events, ...state])
+  const plain = manifests.flatMap(({ opens, state }) => [...opens.items, ...opens.events, ...state])
+  const places = manifests.flatMap(({ opens }) => opens.places)
   const operations = manifests.flatMap(({ opens }) => opens.operations)
   return new Map<string, Target>([
     ...plain.map(({ id }): [string, Target] => [id, {}]),
+    ...places.map(({ id, input }): [string, Target] => [id, { viewInput: input }]),
     ...operations.map((operation): [string, Target] => {
       const { id, object } = operation
       return [id, { operation, ...(typeof object === "object" ? { object } : {}) }]
@@ -72,7 +75,9 @@ const writtenBy = (contribution: ManifestContribution, targets: Known["targets"]
   const none = action === "add" || action === "change" || (action === "replace" && !replacesOperation(contribution, offered))
     || (offered !== undefined && offered.operation === undefined)
   const input = offered?.operation?.input
-  const outer = none ? { outer: null } : input === undefined ? {} : { outer: input }
+  const viewInput = action === "add" && (contribution.views?.length ?? 0) > 0 && contribution.input === undefined
+    ? offered?.viewInput : undefined
+  const outer = viewInput === undefined ? (none ? { outer: null } : input === undefined ? {} : { outer: input }) : { outer: viewInput }
   const ignored = offered?.operation !== undefined && ownUsesIgnored(contribution, offered.operation)
   return uses.map((use) => ({ at: id, use, answers, ...outer, ...(ignored ? { ignored: true as const } : {}) }))
 }
