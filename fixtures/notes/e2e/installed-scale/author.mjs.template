@@ -1,0 +1,63 @@
+// Synthetic scale author: one independently named Kit archive per participant.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { statfsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { performance } from 'node:perf_hooks'
+
+const root = process.env.EF_SCALE_AUTHOR
+const dest = process.env.EF_SCALE_OUTPUT
+const requested = Number(process.env.EF_SCALE_COUNT ?? '3')
+const limit = Number(process.env.EF_SCALE_BUILD_BUDGET_MS ?? '1800000')
+const minFree = Number(process.env.EF_SCALE_MIN_FREE_BYTES ?? '3072000000')
+assert.ok(root && dest && isAbsolute(root) && isAbsolute(dest), 'absolute EF_SCALE_AUTHOR and EF_SCALE_OUTPUT required')
+assert.ok(Number.isSafeInteger(requested) && requested >= 1 && requested <= 200, 'count must be 1..200; 200 is explicit opt-in')
+assert.ok(Number.isSafeInteger(limit) && limit >= 1000 && limit <= 3600000, 'build budget must be 1s..1h')
+assert.ok(Number.isSafeInteger(minFree) && minFree >= 3072000000, 'minimum free space must be at least 3072000000 bytes')
+const author = await realpath(root), output = await realpath(dest)
+assert.notEqual(author, output)
+const relativeToAuthor = relative(author, output)
+assert.ok(relativeToAuthor === '..' || relativeToAuthor.startsWith('..' + sep), 'output must be outside the author installation')
+const cli = await realpath(join(author, 'node_modules/@extension-foundation/kit/dist/cli.js'))
+const core = await realpath(join(author, 'node_modules/@extension-foundation/core/package.json'))
+const kit = JSON.parse(await readFile(join(author, 'node_modules/@extension-foundation/kit/package.json'), 'utf8'))
+const coreInfo = JSON.parse(await readFile(core, 'utf8'))
+for (const installed of [cli, core]) { const rel = relative(author, installed); assert.ok(rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel), 'dependencies must resolve inside the author installation') }
+assert.equal(kit.version, '0.2.0'); assert.equal(coreInfo.version, '0.2.0')
+assert.ok(!author.includes(`${sep}node_modules${sep}`), 'author must be a clean consumer')
+// The caller supplies a dedicated disposable author installation. Sources are created below it,
+// so normal Node module resolution reaches the already-installed Kit/Core without a workspace link.
+const sources = await mkdtemp(join(author, 'scale-authors-'))
+const archives = await mkdtemp(join(output, 'scale-packs-'))
+const start = performance.now(), entries = []
+const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+for (let index = 0; index < requested; index++) {
+  const capacity = statfsSync(output); assert.ok(capacity.bavail * capacity.bsize >= minFree, 'scale-disk-floor')
+  const remaining = Math.floor(limit - (performance.now() - start))
+  if (remaining <= 0) throw new Error('scale-build-budget-exhausted')
+  const name = `p${String(index).padStart(4, '0')}`
+  const id = `scale/${name}`, operation = `${id}/ping`, folder = join(sources, name)
+  await mkdir(folder)
+  await writeFile(join(folder, 'package.json'), JSON.stringify({ name: `@scale/${name}`, version: '1.0.0', displayName: `Scale ${name}`, private: true, type: 'module', dependencies: { '@extension-foundation/core': '0.2.0', typebox: '1.4.12' }, devDependencies: { typescript: '7.0.2' } }))
+  await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2024', module: 'preserve', moduleResolution: 'bundler', lib: ['ES2024', 'DOM'], types: [], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, skipLibCheck: false, noEmit: true }, include: ['*.ts'] }))
+  await writeFile(join(folder, 'contract.ts'), `import { defineOperation } from '@extension-foundation/core';\nimport { Type } from 'typebox';\nexport const ping = defineOperation(${JSON.stringify(operation)}, { input: Type.Object({token: Type.String()}), output: Type.Object({plugin: Type.String(), token: Type.String()}), readOnly: true });\n`)
+  await writeFile(join(folder, 'plugin.ts'), `import { definePlugin } from '@extension-foundation/core';\nimport { ping } from './contract';\nexport default definePlugin({ id: ${JSON.stringify(id)}, contributes: [ping.handle('main', {run: () => import('./handler')})] });\n`)
+  await writeFile(join(folder, 'handler.ts'), `export async function run(input: { readonly token: string }) { return { plugin: ${JSON.stringify(id)}, token: input.token }; }\n`)
+  const text = execFileSync(process.execPath, [cli, 'pack', '--trust-project', '--out', archives, '--json'], { cwd: folder, encoding: 'utf8', timeout: Math.min(remaining, 90000), maxBuffer: 4 * 1024 * 1024 })
+  const packed = JSON.parse(text)
+  assert.equal(packed.ok, true, text); assert.equal(typeof packed.file, 'string'); assert.equal(typeof packed.digest, 'string')
+  const archive = await realpath(packed.file), rel = relative(archives, archive)
+  assert.ok(rel !== '' && rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel), 'pack must stay in owned output')
+  const bytes = await readFile(archive)
+  entries.push({ id, operation, archive, sha256: hash(bytes), packageDigest: packed.digest })
+  console.error(JSON.stringify({ phase: 'packed', count: index + 1, id, bytes: bytes.length, elapsedMs: performance.now() - start }))
+}
+assert.equal(new Set(entries.map(x => x.id)).size, requested)
+assert.equal(new Set(entries.map(x => x.sha256)).size, requested)
+assert.equal(new Set(entries.map(x => x.packageDigest)).size, requested)
+const manifest = { format: 1, kind: 'synthetic-kit-scale-input', count: requested, sources, archives, core, cli, node: process.version, buildMs: performance.now() - start, entries }
+const destination = join(archives, 'scale-inputs.json')
+await writeFile(destination, JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' })
+console.log(JSON.stringify({ status: 'prepared', manifest: destination, count: requested, buildMs: manifest.buildMs }))

@@ -1,0 +1,125 @@
+// Copy into the root of an isolated, installed synthetic Notes consumer.
+import assert from 'node:assert/strict'
+import { createHash, randomUUID } from 'node:crypto'
+import { statfsSync } from 'node:fs'
+import { mkdtemp, readFile, realpath } from 'node:fs/promises'
+import { isAbsolute, join, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { performance } from 'node:perf_hooks'
+import test from 'node:test'
+import { openApplication, StartupCleanupPending, StartupCleanupUnresolved } from './src/application.ts'
+
+const manifestPath = process.env.EF_SCALE_INPUT
+const dataParent = process.env.EF_SCALE_DATA_PARENT
+const maxMs = Number(process.env.EF_SCALE_RUN_BUDGET_MS ?? '1800000')
+const minFree = Number(process.env.EF_SCALE_MIN_FREE_BYTES ?? '3072000000')
+const subject = { kind: 'person', id: 'local' }
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+
+test('installed unique plugins each answer one call and the Host settles', async () => {
+  assert.ok(manifestPath && dataParent && isAbsolute(manifestPath) && isAbsolute(dataParent), 'absolute input and owned data parent required')
+  assert.ok(Number.isSafeInteger(maxMs) && maxMs >= 1000 && maxMs <= 3600000, 'run budget must be 1s..1h')
+  assert.ok(Number.isSafeInteger(minFree) && minFree >= 3072000000, 'minimum free space must be at least 3072000000 bytes')
+  const input = JSON.parse(await readFile(manifestPath, 'utf8'))
+  assert.equal(input.kind, 'synthetic-kit-scale-input')
+  assert.ok(Number.isSafeInteger(input.count) && input.count >= 1 && input.count <= 200)
+  assert.equal(input.entries.length, input.count)
+  assert.equal(new Set(input.entries.map(entry => entry.id)).size, input.count)
+  assert.equal(new Set(input.entries.map(entry => entry.sha256)).size, input.count)
+  assert.equal(new Set(input.entries.map(entry => entry.packageDigest)).size, input.count)
+  for (const [index, entry] of input.entries.entries()) {
+    const expected = `scale/p${String(index).padStart(4, '0')}`
+    assert.equal(entry.id, expected); assert.equal(entry.operation, `${expected}/ping`)
+    assert.ok(isAbsolute(entry.archive)); assert.equal(digest(await readFile(entry.archive)), entry.sha256)
+  }
+  const data = await mkdtemp(join(dataParent, 'scale-host-'))
+  let app, borrowed, closingWork, pending, startupFailure
+  const begin = performance.now()
+  const retainOwner = async (reason, owner) => {
+    // Keep the exact owner reachable and the process alive until an operator resolves uncertainty.
+    console.error(JSON.stringify({ status: 'cleanup-pending', reason, data }))
+    await new Promise(() => { setInterval(() => { if (owner instanceof StartupCleanupUnresolved) owner.keepGuard() }, 60000) })
+  }
+  const budget = () => { const capacity = statfsSync(dataParent); assert.ok(capacity.bavail * capacity.bsize >= minFree, 'scale-disk-floor'); const left = Math.floor(maxMs - (performance.now() - begin)); assert.ok(left > 0, 'scale-run-budget-exhausted'); return left }
+  const bounded = async work => {
+    let timer, settled = false
+    const current = Promise.resolve(work)
+    pending = current
+    void current.then(() => { settled = true }, () => { settled = true })
+    try { return await Promise.race([current, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('scale-run-budget-exhausted')), budget()) })]) }
+    finally { clearTimeout(timer); if (settled && pending === current) pending = undefined }
+  }
+  try {
+    const consumer = await realpath(import.meta.dirname)
+    for (const name of ['@extension-foundation/core', '@extension-foundation/host']) {
+      const resolved = await realpath(fileURLToPath(import.meta.resolve(name)))
+      const rel = relative(consumer, resolved)
+      assert.ok(rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel), `${name} must resolve inside the clean consumer`)
+    }
+    await bounded(openApplication(data, { borrow: value => { borrowed = value } }).then(value => { app = value; return value }, error => { startupFailure = error; throw error }))
+    assert.ok(borrowed, 'installed application must expose its verified file reader')
+    const area = app.area
+    assert.equal((await bounded(area.list())).length, 0, 'fixture must start without installed plugins')
+    const started = performance.now(), entryHashes = new Set()
+    for (const entry of input.entries) {
+      budget()
+      const review = await bounded(area.preview('file:' + entry.archive, subject))
+      assert.equal(review.manifest.id, entry.id); assert.equal(review.digest, entry.packageDigest)
+      assert.equal((await bounded(area.install(review.preview, subject))).status, 'selected')
+      const contribution = review.manifest.contributes.find(value => value.id === `${entry.id}/main` && value.target === entry.operation)
+      assert.ok(contribution && typeof contribution.file === 'string', 'one declared executable handler required')
+      const member = review.manifest.files.find(value => value.path === contribution.file && value.purpose === 'logic')
+      assert.ok(member, 'installed manifest must name the executable file')
+      const bytes = await bounded(borrowed.files.read({ packageDigest: review.digest, path: member.path, fileDigest: member.digest, size: member.size }, new AbortController().signal))
+      assert.equal(bytes.byteLength, member.size); assert.equal(`sha256:${digest(bytes)}`, member.digest)
+      assert.ok(new TextDecoder().decode(bytes).includes(entry.id), 'executable must contain its own identity')
+      entryHashes.add(member.digest)
+      console.log(JSON.stringify({ phase: 'installed', id: entry.id, count: entryHashes.size, elapsedMs: performance.now() - begin }))
+    }
+    const installMs = performance.now() - started
+    assert.equal(entryHashes.size, input.count, 'each installed handler must have a distinct file identity')
+    const listed = await bounded(area.list())
+    assert.equal(listed.length, input.count)
+    assert.equal(listed.filter(entry => entry.enabled && entry.status === 'running').length, input.count)
+    assert.equal(new Set(listed.map(entry => entry.plugin)).size, input.count)
+    const called = performance.now(), results = []
+    for (const entry of input.entries) {
+      budget()
+      const token = randomUUID()
+      const result = await bounded(area.call(entry.operation, { token }, subject))
+      assert.deepEqual(result, { plugin: entry.id, token })
+      results.push(result.plugin)
+      console.log(JSON.stringify({ phase: 'called', id: entry.id, count: results.length, elapsedMs: performance.now() - begin }))
+    }
+    const invokeMs = performance.now() - called
+    assert.equal(results.length, input.count); assert.equal(new Set(results).size, input.count)
+    const closing = performance.now(); closingWork = app.close(); const report = await bounded(closingWork)
+    const closeMs = performance.now() - closing
+    assert.equal(report.complete, true); assert.equal(report.settled, true); assert.deepEqual(report.debts, [])
+    app = undefined; budget()
+    console.log(JSON.stringify({ status: 'passed', classification: 'synthetic-installed-scale-test', count: input.count, uniqueEntries: entryHashes.size, uniqueCalls: results.length, installMs, invokeMs, closeMs, totalMs: performance.now() - begin, maxRssKiB: process.resourceUsage().maxRSS, node: process.version, data }))
+  } finally {
+    // A deadline rejects the result, but is not permission to abandon admitted work.
+    // Keep the original promise and owner until it settles, then close the same Host.
+    if (pending !== undefined) {
+      const keepAlive = setInterval(() => {}, 60000)
+      try { await pending } catch { /* preserve the primary failure */ } finally { clearInterval(keepAlive) }
+    }
+    if (startupFailure instanceof StartupCleanupUnresolved) {
+      startupFailure.keepGuard()
+      await retainOwner('startup-unresolved', startupFailure)
+    }
+    if (startupFailure instanceof StartupCleanupPending) {
+      let report
+      try { report = await startupFailure.close() }
+      catch { await retainOwner('startup-close-failed', startupFailure) }
+      if (!report?.complete || !report?.settled) await retainOwner('startup-close-pending', startupFailure)
+    }
+    if (app !== undefined) {
+      closingWork ??= app.close()
+      let report
+      try { report = await closingWork } catch { await retainOwner('host-close-failed', app) }
+      if (!report?.complete || !report?.settled) await retainOwner('host-close-pending', app)
+    }
+  }
+})
