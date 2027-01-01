@@ -32,6 +32,13 @@ observations below were made against EF `78926ef95b1d43010e35e56cde8866566c834af
 and Get Modular `f9b4a0e679505540c019cfe4a518c3af19698269`; verify all paths,
 contracts, pins and behavior against the selected current revisions before use.
 
+**Broad use.** Start P4.3 as soon as both applications have an installed
+operation. Work on P4.1a and P4.1b in parallel. Add visible portability to
+P4.3 when the first renderer works. Reuse the local authoring proof, the
+shared package selection and the existing qualification record. Finish each
+missing observation on its own boundary. No store, publication or live
+update service is required for these static trials.
+
 ## P1. Establish the shared inputs
 
 ### P1.1 — Map the example to the selected delivery
@@ -432,6 +439,40 @@ same archives and Host contract. Keep application policy and composition
 in their respective Hosts. Record any required product-specific workaround
 as a gap before claiming reuse.
 
+### P4.1b — Make the nested result independently verifiable
+
+Use P4.1a as the behavioral specification. The Host owner supplies checks
+at admission and revocation. The renderer owner observes the installed files,
+actual mounts and cleanup. The TEST integrator joins those observations using
+existing opening and generation identities. Keep the expected relationship
+in the test independent of the production resolver.
+
+1. Before opening anything, inspect the packed manifests and member hashes.
+   Write down the expected parent contribution, point owner, child entry and
+   allowed input. Verify the installed member used by the loader, then the
+   actual placement inside Bob. A matching label elsewhere proves nothing.
+2. Keep the normal `latest` case. For repeated rows use two valid, visibly
+   different child inputs under the same open parent if the contract permits.
+   Remove one row during its mount and restore it. Confirm the surviving row
+   keeps its input, state and registration. The new placement rejects the old
+   reference. If the existing fixture admits only one input, use a separate
+   typed TEST fixture for the two-row case and label its result separately.
+3. Record the order of subscribe, mount start, revoke, detach, late result,
+   child completion and parent release for the relevant P4.1a cases. Use
+   trusted observations and barriers. Compare with a useful sibling action
+   while the first close is held. After settlement, compare subscriptions,
+   open resources and outstanding finalizers to the initial counts. Report
+   any retained work with its owner. A timeout alone cannot pass this check.
+4. Reuse one set of scenario expectations across renderers. Keep file loading,
+   UI actions and visible assertions specific to the tested adapter. No
+   renderer may implement owner matching, infer a parent or approve a grant.
+   A missing Host operation belongs to the Host owner. A missing descriptor
+   belongs to its point owner and Kit consumes it directly.
+5. Report installed visibility, immediate loss of access and confirmed cleanup
+   separately. Preserve the failing control, artifact hashes, run target and
+   observed ordering. Repeat only the affected cases on corrected bytes.
+   Hand this same set to P4.3 without modifying either plugin for Workspace.
+
 ### P4.2 — Nested menus and native Electron window
 
 After P4.1 and accepted Y1/Y2/I8c point, menu, window and input-authority
@@ -457,21 +498,95 @@ browser traces separate.
 
 ### P4.3 — Same archive in a second independent Host
 
-After P4.1, use independent Notes and Workspace Hosts with distinct process
-lifetimes, storage, rights and UI, both consuming the same accepted public
-application contract. Three pages of one Host or a different scale fixture do
-not qualify as a second Host. Hash the exact History archive before each install;
-install the same bytes without rebuilding. The second application supplies its
-own adapter or accepted connector, never imports History internals or copies the
-first runtime to simulate independence.
+Start with P2.2 and a working installed operation in each application.
+A headless result may land first. Add P4.1a and P4.1b on the first supported
+browser without waiting for other engines or native windows. Use the package
+selection in the [shared procedure](https://github.com/agent-teams-ai/.github/blob/main/docs/plans/modular-integration.md).
+The EF integrator owns the joined run. The two fixture owners keep independent
+composition and independent checks of the application's data.
 
-Execute the same useful input in each: only that Host's storage changes and
-contribution order is correct. Deny the second Host and observe zero writes while
-the first still succeeds. Disable History and terminate the first process; the
-second remains usable with its own authority, state and lifetime. Repeat packed
-imports in a clean disposable second project. Attach P3.2 and P3.3 only when
-claiming live and data support there. A successful static result is TEST
-portability evidence, not production adoption or stable SPI admission.
+**P4.3a. Prepare two installations.**
+
+1. Use Notes and Workspace in separate application processes with distinct
+   roots, sessions, storage, subject policy, UI and close ownership. Record
+   both process identities and storage locations using synthetic labels.
+   Two pages, areas or connections of one process cannot prove this claim.
+2. Build the owner contracts, SDK and selected plugins once. Save the
+   immutable Acme, Bob and Carol archives and the exact descriptor and Host
+   packages used. Include another independent author only when exercised.
+   Record which versions and entries each consumer actually resolves.
+3. Install in two clean directories outside producer workspaces. Use the
+   same bytes for every shared artifact. Compare digests before installation
+   and the selected installed entries afterwards. Keep each application's
+   own lock and adapter dependencies. No linked sources, private imports,
+   repacking for Workspace or resolution through another checkout.
+4. Start both applications concurrently. Confirm each process reads its own
+   initial data through an independent application read. Use overlapping
+   local project IDs with distinguishable records. Establish expected values
+   before the plugin call. Compare the actual installed point order with
+   the owner declaration and explicit application ordering.
+
+**P4.3b. Prove a useful effect, refusal and independent close.**
+
+1. Select the same supported public operation in both applications. For a
+   shared task command reuse P3.1 with the default rule, without selecting
+   the replacement. Expect exactly one new local record per allowed call.
+   For a shared Projects rename use P3.4 and its actual revision and history
+   expectations. A read-only join can prove reading and refusal. Keep the
+   write claim open until both support the same real command.
+2. Call A, inspect both stores, then call B and inspect both again. Check
+   actual payloads, revision changes and owner call counts. Deny B at the
+   selected boundary, repeat with an otherwise valid fresh request and
+   require the specific refusal and zero additional writes. A separate A
+   call must still succeed. Restore B through its normal policy path.
+3. On a real renderer show the installed Bob and Carol views in both
+   applications. Check application data through the appropriate read path.
+   The same `Risk of latest` label in both views cannot prove isolation.
+   Hold an A reply, close its opening and release the reply. Confirm no
+   stale display or action in A and a fresh successful read in B.
+4. Disable History in A, check the dependent state from P3.1 and keep B
+   usable. Shut down A and await its process and owned resource settlement
+   while B serves another request. Restart A on its own state. Check the
+   saved user choice and data, reject stale references and enable History
+   again. Require one fresh contribution per placement. Close both cleanly.
+5. In a separate copy substitute one incompatible required owner contract.
+   Predict the refusal from the installed admission contract and require zero
+   protected effects. Use a P2.1 code only if that matcher actually runs.
+   Restore the original locked inputs and rerun the affected action. If the
+   mismatch fails at build time, record that boundary and keep runtime
+   refusal separate.
+
+**P4.3c. Review the cost of the second application.**
+
+Compare the actual imports and the changes needed from an empty second
+composition. List the files, manual edits, missing instructions, time to
+first working call and workarounds. Storage, policy, binding application
+ports, layout and presentation may differ. A copied owner schema, lifecycle
+coordinator, permission matcher, SDK generator or renderer resolver is a
+reuse failure. Identify its single owner, consume the supported entry from
+both Hosts and repeat the affected case. Do not share policy just to reduce
+the line count. Check that neither application imports its peer or plugin
+internals and that the plugin imports neither application implementation.
+Use a rejecting dependency test or an isolated build with the forbidden
+source absent. Keep shared TEST assertions outside application code.
+
+**P4.3d. Bound the adoption claim.**
+
+Record the actual number of installed packages, active contributions,
+simultaneous openings and repeated open and close cycles separately. Reuse
+the [delivery plan](../architecture/plugin-delivery-plan.md) P1.5 limits and
+qualified planner results. For an additional concurrency claim, choose
+the workload, baseline and resource budget before execution. Repeat an
+allowed action, denial and a close under that load. Record observed latency,
+peak resources where measured, leftover subscriptions and the first limit.
+Stop on a wrong result, lost cleanup ownership or exceeded limit. Separate
+catalog rows, GM graph size and active plugin execution. Only the measured
+profile qualifies. Leave larger tiers open without delaying the static pair.
+
+Return distinct results for installed read, write, browser placement,
+revocation, cleanup and reuse. Attach P3.2 and P3.3 only when claiming live
+or data support. A static pass establishes TEST portability for these inputs.
+Product onboarding, stable SPI admission and marketplace work remain separate.
 
 ### P4.4 — A third author uses the public menu contract
 

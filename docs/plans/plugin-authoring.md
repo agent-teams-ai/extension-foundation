@@ -50,6 +50,12 @@ loading (I8a–I8b). The Document advisory collection is a bounded parallel
 integration when its application-owned point is available (B4). Finish narrow
 blockers on these paths before expanding scope.
 
+**Reuse across applications.** Once the first installed action works, hand
+the original artifacts and owner inputs to [P4.3](plugin-integration.md#p43--same-archive-in-a-second-independent-host).
+Run the independent application and nested view checks in parallel. Record
+the actual second application changes and any copied logic before claiming
+the author workflow transfers. Keep the first author trial usable on its own.
+
 **External dependencies.** Get Modular owns neutral composition, contracts,
 resources and its Consumer Module Standard. LMU owns the qualified cooperative
 update operation. The application owns schemas, object checks, permissions,
