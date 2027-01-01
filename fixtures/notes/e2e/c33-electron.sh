@@ -14,10 +14,10 @@ set -euo pipefail
 for path in "$EF_C33_PARENT" "$EF_C33_GM" "$EF_ELECTRON_PATH" "$TMPDIR"; do
   case "$path" in /*) ;; *) echo 'absolute TEST paths required' >&2; exit 1;; esac
 done
-HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 REPO=$(git -C "$HERE" rev-parse --show-toplevel)
-PARENT=$(CDPATH= cd -- "$EF_C33_PARENT" && pwd -P)
-GM=$(CDPATH= cd -- "$EF_C33_GM" && pwd -P)
+PARENT=$(CDPATH='' cd -- "$EF_C33_PARENT" && pwd -P)
+GM=$(CDPATH='' cd -- "$EF_C33_GM" && pwd -P)
 INPUT="$PARENT/input"
 APP="$PARENT/app-electron"
 test "$(pnpm --version)" = 11.20.0
@@ -25,7 +25,7 @@ case "$(node --version)" in v26.12.1|v26.15.1) ;; *) echo 'pinned Node required'
 test "$(git -C "$GM" rev-parse HEAD)" = 81093164c9743604c1a54bf3414bdb446d23f951
 test "$(git -C "$GM" rev-parse HEAD:tests/qualification/consumer-fixtures/projects-history/src)" = 843bf1abc95b910b0ae4186ab3e0aeeba2f8c1ab
 git -C "$GM" diff --quiet HEAD -- tests/qualification/consumer-fixtures/projects-history/src
-git -C "$REPO" cat-file -e 72c13b819a65d32f24258d13027e1a5f547a7736^{commit}
+git -C "$REPO" cat-file -e '72c13b819a65d32f24258d13027e1a5f547a7736^{commit}'
 (
  cd "$HERE"
  shasum -a 256 -c <<'SHA'
