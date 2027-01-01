@@ -408,6 +408,23 @@ The end of a Host request alone says nothing about a pending renderer mount.
 If a close only signals cancellation, identify the missing completion
 observation there. Keep that claim pending until it can be measured.
 
+**Who can confirm release.** Revoke access immediately, independently of
+the cleanup result. Prefer direct observation by the trusted resource owner.
+If the plugin and the adapter share a renderer, a message available to both
+cannot prove who finished cleanup. Test the smallest isolated owner path
+only where direct observation is unavailable. A separate message name on
+the same channel is insufficient. The trusted owner must observe actual
+completion for the named resource, opening, generation and close attempt.
+Forwarding the plugin's own report does not establish completion.
+
+Hold the real finalizer. A plugin report, a prior attempt's reply, a timeout
+or a disconnect must leave release pending with the owner and the sibling
+usable. After actual completion, accept the matching result once. A repeated
+result cannot free the resource twice or affect a reopened view. If the
+profile cannot supply a trusted observation, report revocation and visible
+removal separately and retain cleanup responsibility. Keep this experiment
+independent of the installed panel test and the public author API.
+
 For the first supported renderer, retain a failing control with the child
 file withheld. Bob must remain usable and the child must not appear from
 a fallback. For another renderer or the second synthetic Host, reuse the
