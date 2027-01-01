@@ -36,10 +36,11 @@ export function validateResourceTuple(file: PluginFile, signal: AbortSignal): vo
 /** Always returns a detached copy; no importer or pathname lookup is involved. */
 export function verifiedResource(file: PluginFile, bytes: Uint8Array | undefined, signal: AbortSignal): Uint8Array {
   validateResourceTuple(file, signal)
-  if (bytes === undefined || bytes.length !== file.size || `sha256:${sha256(bytes)}` !== file.fileDigest) {
+  if (bytes === undefined || bytes.length !== file.size) {
     throw new PluginFileUnavailable()
   }
   const detached = Uint8Array.from(bytes)
+  if (detached.length !== file.size || `sha256:${sha256(detached)}` !== file.fileDigest) {throw new PluginFileUnavailable()}
   if (signal.aborted) {throw signal.reason}
   return detached
 }
