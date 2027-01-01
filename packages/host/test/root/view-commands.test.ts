@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { canonicalJson } from "@extension-foundation/core"
-import { sourceAnswer } from "../../src/features/connections/application/ports/page.ts"
+import { SourceAnswer } from "../../src/features/connections/application/ports/page.ts"
 import { openSession } from "../../src/features/connections/application/records/open-session.ts"
 import { refusalOf } from "../../src/features/connections/composition/refusal.ts"
 import { HostError } from "../../src/features/commands/index.ts"
@@ -321,7 +321,7 @@ test("dispatch rechecks the actual captured source after a grant or generation i
         const frames = yield* Queue.unbounded<ServerMessage>()
         const connection = openSession({
           read: () => Effect.succeed([]), observe: () => Effect.void,
-          ask: () => Effect.succeed({ [sourceAnswer]: true as const, reference: "source", ...result }),
+          ask: () => Effect.succeed(new SourceAnswer("source", result.value, result.current)),
           assetFile: () => Effect.fail(new HostError("unavailable")),
           claimFile: () => Effect.fail(new HostError("unavailable")),
           sourceCurrent: () => bindingCurrent, onSourceRevoked: () => () => {}, clear: () => {},

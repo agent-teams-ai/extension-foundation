@@ -23,4 +23,6 @@ test("resource snapshot uses intrinsic bounds without invoking a supplied iterat
   const shorter = new Uint8Array([1, 2])
   Object.defineProperty(shorter, "length", { value: 3 })
   assert.throws(() => verifiedResource(file, shorter, new AbortController().signal), { name: "PluginFileUnavailable" })
+  const longer = new Uint8Array([1, 2, 3, 4])
+  assert.throws(() => verifiedResource(file, longer, new AbortController().signal), { name: "PluginFileUnavailable" })
 })

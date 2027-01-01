@@ -6,8 +6,7 @@ import type { AreaCommands } from "../../commands/contracts/commands.ts"
 import type { OrdinaryDraftField, ViewCommands } from "../../commands/contracts/view.ts"
 import type { Subject } from "../../installations/contracts/subject.ts"
 import type { Ask } from "../domain/messages.ts"
-import { sourceAnswer } from "../application/ports/page.ts"
-import type { SourceAnswer } from "../application/ports/page.ts"
+import { SourceAnswer } from "../application/ports/page.ts"
 import { parsePrepared } from "../domain/messages.ts"
 import type { sourceReferences } from "./sources.ts"
 
@@ -35,7 +34,7 @@ function preparedCall(context: PageContext, request: Extract<Ask, { readonly com
       return Effect.fail(new HostError("unavailable", undefined, "unavailable", "later"))
     }
     return Effect.map(context.area.callFrom(item.source, prepared.target, { input: prepared.input, open: request.args.open }, context.by),
-      (result): SourceAnswer => ({ [sourceAnswer]: true, reference: from.reference, ...result }))
+      (result): SourceAnswer => new SourceAnswer(from.reference, result.value, result.current))
   })
 }
 type InstallationAsk = Extract<Ask, { readonly command: "preview" | "install" | "update" | "previewRollback" | "rollback" | "previewRemoval" | "remove" }>
@@ -79,6 +78,6 @@ export function answerPage(context: PageContext, request: Ask): Effect.Effect<Js
     case "runPrepared": return preparedCall(context, request)
     case "callFrom": return Effect.flatMap(context.sources.resolve(request.args.from.reference), (item) => Effect.map(
       area.callFrom(item.source, request.args.target, { input: request.args.input, open: request.args.open }, by),
-      (result): SourceAnswer => ({ [sourceAnswer]: true, reference: request.args.from.reference, ...result })))
+      (result): SourceAnswer => new SourceAnswer(request.args.from.reference, result.value, result.current)))
   }
 }

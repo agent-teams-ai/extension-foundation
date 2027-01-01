@@ -2,8 +2,16 @@ import type { Json, PluginFile } from "@extension-foundation/core"
 import type { Effect, Scope } from "effect"
 import type { Ask, AssetRequest, Watched } from "../../domain/messages.ts"
 
-export const sourceAnswer = Symbol("source-answer")
-export interface SourceAnswer { readonly [sourceAnswer]: true; readonly reference: string; readonly value: Json; readonly current: () => boolean }
+export class SourceAnswer {
+  readonly reference: string
+  readonly value: Json
+  readonly current: () => boolean
+  constructor(reference: string, value: Json, current: () => boolean) {
+    this.reference = reference
+    this.value = value
+    this.current = current
+  }
+}
 export type PageAnswer = Json | SourceAnswer
 
 export interface Refusal {
