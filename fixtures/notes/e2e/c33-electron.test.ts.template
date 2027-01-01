@@ -1,6 +1,7 @@
 // Synthetic Linux TEST: one real Electron window and one P7 opening.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -28,57 +29,55 @@ test('installed Bob renders the real P7 Projects history in Electron', { timeout
   try {
     desktop = await openDesktop(app, data, 'local', true)
     const page = desktop.window
-    await page.getByRole('tab', { name: 'Plugins', exact: true }).click()
-    const panel = page.getByRole('region', { name: 'Install plugin', exact: true })
-    for (const item of fixtures) {
-      await panel.getByLabel('Package file source', { exact: true }).fill('file:' + join(input, item.name + '.plugin.tgz'))
-      await panel.getByRole('button', { name: 'Preview package', exact: true }).click()
-      const preview = panel.getByRole('article', { name: 'Installation preview', exact: true })
-      await preview.getByRole('heading', { name: item.id + ' 1.0.0', exact: true }).waitFor({ timeout: 15000 })
-      if (item.name === 'bob') await preview.getByText('Digest: ' + packageDigest, { exact: true }).waitFor()
-      await preview.getByRole('button', { name: 'Install fresh', exact: true }).click()
-      const selected = panel.getByRole('status').filter({ hasText: 'Installation: selected' })
-      const check = panel.getByRole('button', { name: 'Check installation status', exact: true })
-      const deadline = Date.now() + 20000
-      while (await selected.count() === 0) {
-        if (Date.now() >= deadline) throw new Error('c33-install-selection-timeout:' + item.id)
-        if (await check.isEnabled()) await check.click()
+    // A fresh P7 view asks before navigation; answer only this input-bound personal request.
+    const modal = page.getByRole('dialog', { name: 'Important permission decision', exact: true })
+    await modal.waitFor({ timeout: 20000 })
+    await modal.getByRole('heading', { name: 'test/projects.readHistory', exact: true }).waitFor()
+    await modal.getByText('bob/history requests read', { exact: true }).waitFor()
+    if (await modal.getByRole('checkbox', { name: 'Apply this decision to everyone', exact: true }).count()) {
+      throw new Error('c33-read-grant-not-personal')
+    }
+    await modal.getByRole('button', { name: 'once test/projects.readHistory', exact: true }).click()
+    await modal.waitFor({ state: 'detached', timeout: 10000 })
+    const oracle = (mode: 'before' | 'after', id?: string) => spawnSync('python3', [join(app, 'c33-once-oracle.py'), data, mode, ...(id === undefined ? [] : [id])], { encoding: 'utf8', timeout: 3000 })
+    const poll = async (mode: 'before' | 'after', id?: string) => {
+      const deadline = Date.now() + 10000
+      while (Date.now() < deadline) {
+        const result = oracle(mode, id)
+        if (result.status === 0) return result.stdout.trim()
+        if (result.status !== 1) throw new Error('c33-once-oracle-failed:' + mode)
         await page.waitForTimeout(100)
       }
-      await page.getByRole('listitem', { name: item.id, exact: true }).getByText(item.id + ' 1.0.0: running', { exact: true }).waitFor()
+      throw new Error('c33-once-oracle-timeout:' + mode)
     }
-    await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+    const grant = await poll('before')
+    assert.ok(grant.length > 0)
+    process.stdout.write('C3 TEST once decision: confirmed\n')
+    // A person explicitly closes and reopens the existing view once after the decision.
     const history = page.getByRole('region', { name: 'Projects', exact: true }).getByRole('article', { name: 'History', exact: true })
-    await history.waitFor({ timeout: 20000 })
-    const found = history.getByText('Маяк → Парус', { exact: true })
-    // If normal admission requests a decision, grant only this exact read and reopen the view once.
-    if (!(await found.isVisible())) {
-      const dialog = page.getByRole('dialog', { name: 'Important permission decision', exact: true })
-      if (await dialog.isVisible()) {
-        await dialog.getByRole('heading', { name: 'test/projects.readHistory', exact: true }).waitFor()
-        const all = dialog.getByRole('checkbox', { name: 'Apply this decision to everyone', exact: true })
-        if (await all.count()) throw new Error('c33-read-grant-not-personal')
-        await dialog.getByText('bob/history requests read', { exact: true }).waitFor()
-        await dialog.getByRole('button', { name: 'once test/projects.readHistory', exact: true }).click()
-      } else {
-        await page.getByRole('tab', { name: 'Needs your decision', exact: true }).click()
-        const question = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'test/projects.readHistory', exact: true }) })
-        await question.waitFor({ timeout: 10000 })
-        const all = question.getByRole('checkbox', { name: 'Apply this decision to everyone', exact: true })
-        if (await all.count()) throw new Error('c33-read-grant-not-personal')
-        await question.getByText('bob/history: read', { exact: true }).waitFor()
-        await question.getByRole('button', { name: 'once test/projects.readHistory', exact: true }).click()
-      }
-      await page.getByRole('tab', { name: 'Plugins', exact: true }).click()
-      await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+    const old = await history.elementHandle(); assert.ok(old)
+    await page.getByRole('tab', { name: 'Plugins', exact: true }).click()
+    await page.waitForFunction(element => !element.isConnected, old)
+    await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+    await history.getByText('Маяк → Парус', { exact: true }).waitFor({ timeout: 20000 })
+    assert.equal(await poll('after', grant), 'consumed')
+    process.stdout.write('C3 TEST once grant: consumed; visible P7 history confirmed\n')
+    await page.getByRole('tab', { name: 'Plugins', exact: true }).click()
+    for (const item of fixtures) {
+      await page.getByRole('listitem', { name: item.id, exact: true })
+        .getByText(item.id + ' 1.0.0: running', { exact: true }).waitFor({ timeout: 15000 })
     }
-    await found.waitFor({ timeout: 20000 })
     await desktop.close()
     assert.ok(desktopsClosed())
     const receipts = desktop.i8bReceipts(); desktop = undefined
+    assert.equal(receipts.filter(entry => entry.kind === 'c33-close-complete').length, 1)
     const reads = receipts.filter(entry => entry.kind === 'notes-i8b-read').map(entry => entry.value as { packageDigest: string; fileDigest: string; size: number; bytes: number; active: number; held: number })
     assert.ok(reads.some(read => read.packageDigest === packageDigest && read.fileDigest === webDigest && read.size === 381717 && read.bytes === 381717))
     assert.ok(receipts.some(entry => entry.kind === 'notes-i8b-frame' && (entry.value as { kind?: string }).kind === 'asset-complete'))
+    const actualReads = receipts.filter(entry => entry.kind === 'c33-history-read').map(entry => entry.value as { activity?: unknown; project?: unknown; subject?: unknown; outcome?: unknown; revision?: unknown })
+    assert.equal(actualReads.length, 1)
+    assert.ok(typeof actualReads[0]?.activity === 'string' && actualReads[0].activity.length > 0)
+    assert.deepEqual({ project: actualReads[0]?.project, subject: actualReads[0]?.subject, outcome: actualReads[0]?.outcome, revision: actualReads[0]?.revision }, { project: 'P7', subject: 'local', outcome: 'found', revision: 5 })
     complete = true
   } finally {
     if (desktop !== undefined) await desktop.close()
