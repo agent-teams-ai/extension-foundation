@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { JSDOM } from 'jsdom'
 import { createPluginClient } from '@extension-foundation/host/client'
-import type { Area, Subject } from '@extension-foundation/host'
+import type { Area, Rights, Subject } from '@extension-foundation/host'
 import type { Ctx, Json } from '@extension-foundation/core'
 import { pages, saveDraft } from '@hana/desk-contract'
 import { draft } from './hana-contract.ts'
@@ -13,6 +13,20 @@ import type { WorkspaceStorage } from './workspace/plugin-storage.ts'
 
 export const withHana = (contracts: WorkspaceContracts): WorkspaceContracts => ({ ...contracts,
   permittedActions: [...contracts.permittedActions, saveDraft.op], writeActions: [...contracts.writeActions, saveDraft.op] })
+/** Explicit TEST policy for this owner's object-scoped state, not a wildcard. */
+export const hanaRights = (base: Rights, data: WorkspaceData, contracts: WorkspaceContracts): Rights => ({ ...base,
+  may: async (subject, area, questions) => {
+    const answers = await base.may(subject, area, questions)
+    return Promise.all(questions.map(async (question, index) => {
+      if (question.action !== 'hana/desk/draft') return answers[index] === true
+      if (subject.kind !== 'person' || question.object === undefined ||
+        (question.effect !== 'read' && question.effect !== 'change')) return false
+      const project = contracts.projectObject(question.object)
+      if (project === undefined || await data.projectAccess(area, subject.id, project) === undefined) return false
+      return question.effect === 'read' || await data.canWrite(area, subject.id, project)
+    }))
+  },
+})
 const local = { kind: 'person', id: 'local' } as const
 const guest = { kind: 'person', id: 'guest' } as const
 const record = (value: Json | undefined): value is { readonly [key: string]: Json } =>
@@ -34,7 +48,8 @@ const wait = async <T>(read: () => T | undefined, watch: (listener: () => void) 
       let context = 'unavailable'; try { context = detail() } catch { /* preserve the timeout */ }
       reject(new Error(`workspace-test-hana-timeout:${phase}:${context}`))
     }, 5000)
-    stop = watch(() => { const value = read(); if (!done && value !== undefined && accept(value)) { done = true; clearTimeout(timer); stop(); resolve(value) } })
+    try { stop = watch(() => { const value = read(); if (!done && value !== undefined && accept(value)) { done = true; clearTimeout(timer); stop(); resolve(value) } }) }
+    catch (error) { clearTimeout(timer); throw error }
     if (done) stop()
   })
 }

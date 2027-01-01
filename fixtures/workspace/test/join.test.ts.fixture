@@ -122,7 +122,8 @@ test('installed Bob uses two Workspace areas with actual GM History and revocabl
       if (id === contracts.readHistory.id) seen.push({ area: origin.area, person: origin.subject.id, caller: origin.caller?.plugin })
       return policy.capabilities.run(id, value, origin)
     } }
-    try { app = await openWorkspaceApplication(ports, { capabilities, rights: policy.rights }) }
+    const rights = hana === undefined ? policy.rights : hana.hanaRights(policy.rights, db, contracts)
+    try { app = await openWorkspaceApplication(ports, { capabilities, rights }) }
     catch (error) { if (error instanceof AggregateError) startupUnresolved = true; throw error }
     const areaA = await app.host.area('org-a'), areaB = await app.host.area('org-b')
     if (hana !== undefined) {
