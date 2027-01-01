@@ -50,6 +50,7 @@ SHA
 )
 (cd "$repo" && sha256sum -c <<'SHA'
 35c1a2d9b1e376095e68b39aa4b4ca79b670897a99ccc50cda56754cb26e7b8d  fixtures/notes/e2e/p43-notes-owner.ts.template
+dc67978a8081404d3504aadea76f7793687f9bc1e952e35208c62d971d3b2164  fixtures/notes/e2e/asset-owner.ts
 81255e7fc109cab36f722b18d63a6be0c1e7a6ccd507da1e8429289ad40e2555  fixtures/workspace/test/contracts.ts.fixture
 aba5c4714828dbb48bc5bb6bdc4313bd07059212f9ae4760abd3da15cd857392  fixtures/workspace/src/plugin-storage.ts
 fa7fa6d837603ef21fcbf5eb37ea349422ea507022ec2da9b94b93417d056ef4  fixtures/workspace/src/application.ts
@@ -75,9 +76,10 @@ for role in notes workspace; do
   git -C "$repo" show 457f4419a07c66b1be5f975bdc6eb132b597b081:patches/@mikro-orm__core@7.2.14.patch > "$app/patches/@mikro-orm__core@7.2.14.patch"
   git -C "$gm" archive 81093164c9743604c1a54bf3414bdb446d23f951 tests/qualification/consumer-fixtures/projects-history/src | tar -xf - -C "$app/gm" --strip-components=5
   if test "$role" = notes; then
-    mkdir "$app/src"
+    mkdir "$app/src" "$app/e2e"
     git -C "$repo" archive 457f4419a07c66b1be5f975bdc6eb132b597b081 fixtures/notes/src | tar -xf - -C "$app/src" --strip-components=3
     cp "$repo/fixtures/notes/e2e/p43-notes-owner.ts.template" "$app/p43-notes-owner.ts"
+    cp "$repo/fixtures/notes/e2e/asset-owner.ts" "$app/e2e/asset-owner.ts"
     (cd "$app/src" && printf '%s  %s\n' 2e3c3a26d9c7b2882dda91c906b1cb63366d598548436ac036b85245207ac930 application.ts | sha256sum -c)
   else
     mkdir "$app/workspace"
