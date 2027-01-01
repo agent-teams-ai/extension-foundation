@@ -5,9 +5,9 @@ import type { ObjectId } from "../../installations/contracts/object.ts"
 import type { CallFailed } from "../../plugin-instance/contracts/errors.ts"
 import type { SettingsReview } from "../../settings/contracts/review.ts"
 import type { CommandFailure } from "./commands.ts"
-import type { OrdinaryDraftField, ItemDescription } from "./view-data.ts"
+import type { OrdinaryDraftField, ItemDescription, ViewOpen } from "./view-data.ts"
 import type { PluginFile } from "../../plugin-instance/contracts/files.ts"
-export type { OrdinaryDraftField, ItemDescription } from "./view-data.ts"
+export type { OrdinaryDraftField, ItemDescription, ViewOpen } from "./view-data.ts"
 
 /** Host-internal source, resolved only from a connection-local reference. Never a page argument. */
 export interface ResolvedSource {
@@ -24,7 +24,6 @@ export interface AuthorizedItem extends ItemDescription { readonly source: Resol
 export interface SettingsPart extends SettingsReview { readonly fields: readonly ManifestSetting[] }
 /** A single app-admitted opening; current must remain false after its owner revokes it. */
 export interface ViewInstance { readonly target: string; readonly input: Json; readonly current: () => boolean }
-export interface ViewOpen { readonly place: string; readonly contribution: string; readonly target: string; readonly input: Json; readonly current: () => boolean; readonly signal: AbortSignal; readonly onRevoked: () => void }
 export interface ViewCallResult { readonly value: Json; readonly current: () => boolean }
 export interface ViewCommands {
   readonly changes: (listener: () => void) => Effect.Effect<void, never, Scope.Scope>

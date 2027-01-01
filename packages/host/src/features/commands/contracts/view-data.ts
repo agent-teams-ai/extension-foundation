@@ -1,5 +1,8 @@
 import type { Json, JsonSchema, ManifestView } from "@extension-foundation/core"
 
+/** A single app-admitted opening; current must remain false after its owner revokes it. */
+export interface ViewOpen { readonly place: string; readonly contribution: string; readonly target: string; readonly input: Json; readonly current: () => boolean; readonly signal: AbortSignal; readonly onRevoked: () => void }
+
 /** Application-admitted ordinary field; a display hint, never call authority. */
 export interface OrdinaryDraftField { readonly plugin: string; readonly state: string; readonly field: string }
 /** Authorized description before a connection adds its ephemeral reference. */

@@ -1,5 +1,5 @@
 import type { ConnectionDisplayPolicy as VisibilityPolicy } from "../../commands/contracts/connection.ts"
-import type { ViewOpen } from "../../commands/contracts/view.ts"
+import type { ViewOpen } from "../../commands/contracts/view-data.ts"
 import type { ClaimFacet, ClaimScope } from "./claim.ts"
 
 /** Server-only attachment policy; delivery remains owned by this connection. */
