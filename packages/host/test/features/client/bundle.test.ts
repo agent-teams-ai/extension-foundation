@@ -1,10 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { fileURLToPath } from "node:url"
 import { gzipSync } from "node:zlib"
 import { build } from "esbuild"
 
 test("the actual browser client bundles without framework, schema or Node runtime dependencies", async t => {
-  const bundle = await build({ entryPoints: [new URL("../../../src/client/index.ts", import.meta.url).pathname], bundle: true,
+  const bundle = await build({ entryPoints: [fileURLToPath(new URL("../../../src/client/index.ts", import.meta.url))], bundle: true,
     write: false, minify: true, platform: "browser", format: "esm", metafile: true, target: "es2024" })
   const inputs = Object.keys(bundle.metafile.inputs)
   assert.equal(inputs.some(input => /(?:^|\/)(?:effect|typebox|react)(?:\/|$)/.test(input)), false)
