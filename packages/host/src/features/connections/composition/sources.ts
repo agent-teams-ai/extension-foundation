@@ -21,7 +21,7 @@ export function sourceReferences(scope?: { readonly selected: AuthorizedItem; re
   const project = (place: string, items: readonly AuthorizedItem[]) => {
     if (scope !== undefined) {
       const same = keyOf(scope.selected.source)
-      items = place === scope.opening.place && scope.opening.current()
+      items = place === scope.opening.place
         ? items.filter((item) => keyOf(item.source) === same) : []
     }
     if (!observed.has(place) && observed.size >= 1000) {throw new HostError("limited", undefined, "limited", "later")}
@@ -46,12 +46,12 @@ export function sourceReferences(scope?: { readonly selected: AuthorizedItem; re
   }
   const resolve = (reference: string) => Effect.suspend(() => {
     const found = bindings.get(reference)
-    return found === undefined || (scope !== undefined && !scope.opening.current()) ? Effect.fail(new HostError("unavailable", undefined, "unavailable", "later")) : Effect.succeed(found.item)
+    return found === undefined ? Effect.fail(new HostError("unavailable", undefined, "unavailable", "later")) : Effect.succeed(found.item)
   })
   return {
     project, resolve,
     instance: scope?.opening,
-    current: (reference: string): boolean => bindings.has(reference) && (scope === undefined || scope.opening.current()),
+    current: (reference: string): boolean => bindings.has(reference),
     onRevoked: (listener: (reference: string) => void): (() => void) => { revoked.add(listener); return () => { revoked.delete(listener) } },
     clear: (): void => { for (const reference of Array.from(bindings.keys())) {forget(reference);} sourceKeys.clear(); observed.clear() },
   }
