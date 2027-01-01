@@ -1,0 +1,113 @@
+--- a/e2e/p42-server.ts
++++ b/e2e/p42-server.ts
+@@ -2,2 +2,3 @@
+-import { withTestOpening } from "@extension-foundation/host/testing";
+-import { p42Attachment } from "./attachment.ts";
++import type { withTestOpening } from "@extension-foundation/host/testing";
++import { p42Attachment, type RunP42Child } from "./attachment.ts";
++import { createTestCustody } from "./p42-custody.ts";
+@@ -31,0 +33,3 @@
++  /** These must come from this Area's own installed Host and Effect copies. */
++  readonly withOpening: typeof withTestOpening;
++  readonly runChild: RunP42Child;
+@@ -51,2 +55,2 @@
+-  type State = { scope?: ReturnType<typeof p42Attachment>; event?: import("node:http").ServerResponse; opening: boolean; connected: boolean; allocated: number; attempted: number };
+-  const states = new Map(sessions.map(session => [session, { opening: false, connected: false, allocated: 0, attempted: 0 } as State]));
++  type State = { scope?: ReturnType<typeof p42Attachment>; ticket?: ReturnType<ReturnType<typeof createTestCustody>["send"]>; custody: ReturnType<typeof createTestCustody>; event?: import("node:http").ServerResponse; opening: boolean; connected: boolean; allocated: number; attempted: number };
++  const states = new Map(sessions.map(session => [session, { opening: false, connected: false, allocated: 0, attempted: 0, custody: createTestCustody(32768) } as State]));
+@@ -119,4 +123,16 @@
+-          const result = JSON.stringify({ presentation: payload.presentation, input: payload.input, bytes: Buffer.from(payload.bytes).toString("base64") });
+-          if (!scope.current() || scope !== state.scope) throw new Error("p42-stale");
+-          state.attempted++; response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); response.end(result);
+-        } catch { phase('http-open-refused'); if (!response.destroyed) { response.writeHead(409); response.end(); } }
++          const ticket = state.custody.send(2048,
++            () => JSON.stringify({ presentation: payload.presentation, input: payload.input, bytes: Buffer.from(payload.bytes).toString("base64") }),
++            result => new Promise<void>((resolve, reject) => {
++              if (!scope.current() || scope !== state.scope || response.destroyed) { reject(new Error("p42-stale")); return; }
++              response.once("error", reject);
++              response.once("finish", resolve);
++              response.once("close", () => { if (!response.writableFinished) reject(new Error("p42-response-closed")); });
++              state.attempted++; response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); response.end(result);
++            }));
++          state.ticket = ticket;
++          await ticket.done;
++        } catch (error) {
++          phase('http-open-refused')
++          if (response.headersSent) { failures.push(error); response.destroy(); }
++          else if (!response.destroyed) { response.writeHead(409); response.end(); }
++        }
+@@ -193 +209 @@
+-      const display = withTestOpening({ ...input.display, assets }, owner => {
++      const display = input.withOpening({ ...input.display, assets }, owner => {
+@@ -195,2 +211,2 @@
+-        state.scope = p42Attachment({ owner, phase, crypto: webcrypto.subtle, onRetired: custody.onRetired,
+-          reserveCopy: amount => { if (amount !== 79 || state.allocated !== 0) return undefined; state.allocated = amount; let active = true; return { release: () => { if (active) { active = false; state.allocated = 0; } } }; },
++        state.scope = p42Attachment({ owner, runChild: input.runChild, phase, crypto: webcrypto.subtle, onRetired: custody.onRetired,
++          reserveCopy: amount => { if (amount !== 79 || state.allocated !== 0) return undefined; const lease = state.custody.reserveCopy(amount); if (lease === undefined) return undefined; state.allocated = amount; let active = true; return { release: () => { if (active) { active = false; lease.release(); state.allocated = 0; } } }; },
+@@ -262,0 +279,18 @@
++    custodySnapshots: () => [...states.values()].map(state => state.custody.snapshot()),
++    /** Trusted TEST runner calls this only after its corresponding context.close resolves. */
++    retireContext: async (index: number) => {
++      const session = sessions[index]; const state = session === undefined ? undefined : states.get(session)
++      if (state === undefined) throw new Error("p42-no-context")
++      state.ticket?.browserRetired()
++      const scope = state.scope
++      if (scope === undefined) return
++      try { await scope.close() }
++      catch (error) {
++        const expectedHeld = index === 0 && frameHeld && releaseObserved && state.attempted === 0 && state.allocated === 0 &&
++          scope.fenceSettled() && scope.writerRefused() && !scope.hostCurrent() && error instanceof AggregateError &&
++          error.errors.length === 1 && error.errors[0] instanceof Error && error.errors[0].message === "asset-writer-failed"
++        if (!expectedHeld) throw error
++        return
++      }
++      scope.releaseOwnerCopy()
++    },
+@@ -274 +308,7 @@
+-      if (failures.length > 0 || results.some(result => result.status === "rejected")) throw new Error("i8b-test-cleanup-failed");
++      if (results[0]?.status === "fulfilled") for (const state of states.values()) state.ticket?.transportRetired();
++      let timer: ReturnType<typeof setTimeout> | undefined;
++      const cleanup = results.flatMap(result => result.status === "rejected" ? [result.reason] : []);
++      try { await Promise.race([Promise.all([...states.values()].map(state => state.custody.close())), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("p42-custody-pending")), 3000); })]); }
++      catch (error) { cleanup.push(error); }
++      finally { if (timer !== undefined) clearTimeout(timer); }
++      if (failures.length > 0 || cleanup.length > 0) throw new AggregateError([...failures, ...cleanup], "i8b-test-cleanup-failed");
+--- a/e2e/attachment.ts
++++ b/e2e/attachment.ts
+@@ -1 +0,0 @@
+-import { Effect } from 'effect'
+@@ -7,0 +7,3 @@
++export type P42Child = Parameters<typeof projectCarol>[0] & Parameters<typeof receiveChildWeb>[0]['child'] & { readonly signal: AbortSignal; close(): Promise<void> }
++export type RunP42Child = (effect: ReturnType<OpeningOwner['openChild']>) => Promise<P42Child>
++
+@@ -11,0 +14 @@
++  runChild: RunP42Child
+@@ -20,2 +23 @@
+-  type Child = Parameters<typeof projectCarol>[0] & Parameters<typeof receiveChildWeb>[0]['child'] & { readonly signal: AbortSignal; close(): Promise<void> }
+-  let child: Child | undefined
++  let child: P42Child | undefined
+@@ -40 +42 @@
+-      const acquired = Effect.runPromise(options.owner.openChild('bob/history/entry-panels', { entryId: 'latest' }, 'carol/rules/risk'))
++      const acquired = options.runChild(options.owner.openChild('bob/history/entry-panels', { entryId: 'latest' }, 'carol/rules/risk'))
+--- a/p42.test.ts
++++ b/p42.test.ts
+@@ -11,0 +12,2 @@
++import { Effect } from 'effect'
++import { withTestOpening } from '@extension-foundation/host/testing'
+@@ -101 +103 @@
+-      display: { openInstance: opening }, assets: () => assetOwner.forAttachment(neverRetired) })
++      display: { openInstance: opening }, withOpening: withTestOpening, runChild: work => Effect.runPromise(work), assets: () => assetOwner.forAttachment(neverRetired) })
+@@ -158 +160,8 @@
+-    } finally { transport?.releaseHeld(); await Promise.all(contexts.map(context => context.close())) }
++    } finally {
++      transport?.releaseHeld()
++      const closed = await Promise.allSettled(contexts.map(context => context.close()))
++      const retired = await Promise.allSettled(closed.map((result, index) =>
++        result.status === "fulfilled" ? transport?.retireContext(index) : Promise.resolve()))
++      const failures = [...closed, ...retired].flatMap(result => result.status === "rejected" ? [result.reason] : [])
++      if (failures.length > 0) throw new AggregateError(failures, "p42-context-close-failed")
++    }
+@@ -161 +170,2 @@
+-    assert.deepEqual(transport.retainedCopies(), [0, 79, 79])
++    assert.deepEqual(transport.retainedCopies(), [0, 0, 0])
++    assert.ok(transport.custodySnapshots().every(value => value.closed && value.reservedBytes === 0 && value.reservations === 0))
