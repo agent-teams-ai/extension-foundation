@@ -1494,7 +1494,9 @@ boundaries:
         - "@get-modular/core"
         - "@get-modular/effect"
       builtins:
+        - node:buffer
         - node:crypto
+        - node:util
       runtimeReferences: []
   - id: package.extension.host.feature.running
     dependencyMode: runtime
