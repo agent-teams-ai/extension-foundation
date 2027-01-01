@@ -115,7 +115,8 @@ test('installed Bob uses two Workspace areas with actual GM History and revocabl
         return output
       },
     }
-    const policy = workspacePolicy(db, contracts, new Map([['org-a', gm], ['org-b', gm]]))
+    const hana = process.env['EF_HANA_STATE_ARCHIVE'] === '1' ? await import('./hana-state-case.ts') : undefined
+    const policy = workspacePolicy(db, hana === undefined ? contracts : hana.withHana(contracts), new Map([['org-a', gm], ['org-b', gm]]))
     const seen: { area: string; person: string; caller: string | undefined }[] = []
     const capabilities: Capabilities = { list: policy.capabilities.list, run: async (id, value, origin) => {
       if (id === contracts.readHistory.id) seen.push({ area: origin.area, person: origin.subject.id, caller: origin.caller?.plugin })
@@ -124,6 +125,11 @@ test('installed Bob uses two Workspace areas with actual GM History and revocabl
     try { app = await openWorkspaceApplication(ports, { capabilities, rights: policy.rights }) }
     catch (error) { if (error instanceof AggregateError) startupUnresolved = true; throw error }
     const areaA = await app.host.area('org-a'), areaB = await app.host.area('org-b')
+    if (hana !== undefined) {
+      await hana.exerciseHana({ a: areaA, b: areaB, data: db, ports })
+      t.diagnostic('workspace-test-hana-state-archive-isolation-completed')
+      return
+    }
     for (const area of [areaA, areaB]) {
       for (const archive of [acme, bob]) {
         const preview = await area.preview('file:' + archive, admin)
