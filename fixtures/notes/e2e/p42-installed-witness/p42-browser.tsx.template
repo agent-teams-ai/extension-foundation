@@ -1,0 +1,76 @@
+import { createRoot } from 'react-dom/client'
+import { createElement, useEffect, useRef } from 'react'
+import { browserTheme, createPluginClient } from '@extension-foundation/host/client'
+import { createStyleOwner } from '@extension-foundation/host/dom'
+import { PluginHost, Place } from '@extension-foundation/host/react'
+import { projectTabs } from '@acme/projects-contract'
+import { standardComponents } from '../desktop/components.tsx'
+import { i8bBrowserTransport } from './desktop-i8b-transport.ts'
+import { verifiedKitMount } from './desktop-w1-verified-loader.ts'
+import { opaqueReady } from './opaque-ready.ts'
+const budget = 1024 * 1024
+const client = createPluginClient({ transport: i8bBrowserTransport({ maxFrameBytes: budget, maxQueuedMessages: 16, maxQueuedBytes: 2*budget, maxBufferedBytes: 2*budget }), assets: { budgetBytes: 32*budget, maxTransfers: 1, crypto: crypto.subtle } })
+client.setOpen([{ type: 'test/project', id: ['P7'] }])
+const theme = browserTheme(document, window)
+const root = createRoot(document.getElementById('root')!)
+const errors: string[] = []
+let frameNode: HTMLIFrameElement | undefined, gateClose: (() => void) | undefined, closed = false, loads = 0, disposed = 0, held = 0, foreign = 0
+const fixture = {
+  allows: (item: any, view: number) => !closed && item.plugin === 'bob/history' && item.contribution === 'bob/history/tab' && item.digest === 'sha256:af2922b436a91c70a3e6b01af64aea157a38e35e036716a4ed46515219886242' && view === 0,
+  reserve: (_part: unknown, maximum: number) => {
+    const charge = 32*budget
+    if (!Number.isSafeInteger(maximum) || maximum < 0 || maximum > charge || held + charge > 64*budget) return undefined
+    held += charge; let active = true, retained = false
+    return { release: () => { if (!active) return; if (retained) throw new Error('p42-bob-retained'); active = false; held -= charge }, retainUntilRealmRetired: () => { if (!active) throw new Error('p42-bob-closed'); retained = true } }
+  },
+  load: async (bytes: Uint8Array) => {
+    const mount = await verifiedKitMount(bytes, { webSize: 381717, webDigest: 'sha256:fc53bea24ad71564b54ae3bee1e311c1aa790323fa3ed61fc0b76ebb6d8ef3a5' })
+    return async (element: HTMLElement, ctx: any, host: any) => { loads++; const dispose = await mount(element, ctx, host); return () => { disposed++; if (typeof dispose === 'function') dispose() } }
+  },
+}
+function Nested({ point, input }: { point: any; input: unknown }) {
+  const ref = useRef<HTMLIFrameElement>(null)
+  useEffect(() => {
+    const frame = ref.current
+    if (frame === null) return
+    const link = point.link(undefined)
+    console.log('p42-phase nested-created')
+    const gate = opaqueReady(frame)
+    frameNode = frame; gateClose = gate.close
+    let live = true
+    const neighbor = document.createElement('iframe')
+    neighbor.hidden = true; neighbor.sandbox.add('allow-scripts')
+    const events = new EventSource('/p42/events')
+    const revoke = () => { gate.close(); frame.hidden = true; frame.remove(); live = false }
+    events.addEventListener('revoked', revoke)
+    const ready = (event: MessageEvent<unknown>) => {
+      if (!gate.accept(event)) { if (event.source === neighbor.contentWindow && event.origin === 'null' && (event.data as any)?.kind === 'p42-ready') foreign++; return }
+      console.log('p42-phase frame-ready')
+      void (async () => {
+        console.log('p42-phase post-start')
+        const response = await fetch('/p42/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ point: link.target, input }) })
+        if (!response.ok) { console.log('p42-phase post-refused'); throw new Error('p42-open-refused') }
+        console.log('p42-phase post-ok')
+        const payload = await response.json()
+        if (!live || !gate.current()) return
+        const raw = atob(payload.bytes); const bytes = Uint8Array.from(raw, c => c.charCodeAt(0))
+        frame.contentWindow?.postMessage({ kind: 'p42-show', presentation: payload.presentation, input: payload.input, bytes }, '*')
+      })().catch(() => { errors.push('child-open'); console.log('p42-phase child-open-error') })
+    }
+    window.addEventListener('message', ready)
+    neighbor.src = '/p42/neighbor'; document.body.append(neighbor)
+    events.onopen = () => { console.log('p42-phase sse-open'); if (live) frame.src = '/p42/frame' }
+    events.onerror = () => { events.close(); errors.push('sse-error'); console.log('p42-phase sse-error') }
+    frame.addEventListener('load', () => { console.log('p42-phase frame-load') })
+    return () => { live = false; gate.close(); events.close(); neighbor.remove(); window.removeEventListener('message', ready) }
+  }, [])
+  return createElement('iframe', { ref, hidden: true, sandbox: 'allow-scripts', title: 'Risk TEST' })
+}
+root.render(createElement(PluginHost, { client, theme: theme.source, components: standardComponents(client, () => errors.push('component')), special: kind => kind === 'place' ? Nested : undefined,
+  page: { styles: createStyleOwner(), fixture, reportError: () => errors.push('mount') }, failure: () => { errors.push('mount'); return null } },
+  createElement(Place, { point: projectTabs, input: { projectId: 'P7' } })))
+;(window as any).__p42 = {
+  reveal: () => { if (frameNode?.isConnected) frameNode.hidden = false },
+  status: () => ({ loads, disposed, foreign, errors: [...errors], frame: frameNode?.isConnected === true }),
+  close: () => { if (!closed) { closed = true; gateClose?.(); root.unmount(); client.close(); theme.close() } },
+}

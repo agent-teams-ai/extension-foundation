@@ -1,0 +1,278 @@
+import { createHash, randomBytes, webcrypto } from "node:crypto";
+import { withTestOpening } from "@extension-foundation/host/testing";
+import { p42Attachment } from "./attachment.ts";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { IncomingMessage } from "node:http";
+import { WebSocket, WebSocketServer } from "ws";
+import type { Area, AssetDelivery, Connection, ConnectionDisplayPolicy, Subject } from "@extension-foundation/host";
+
+import { phase, reportError } from './diagnostics.ts';
+const cookieName = "i8b_test";
+const page = '<!doctype html><meta charset="utf-8"><title>Notes TEST</title><main id="root"></main><script type="module" src="/fixture.js"></script>';
+
+type Custody = Pick<AssetDelivery, "acquire" | "onRetired">;
+export interface I8bLimits {
+  readonly maxConnections: number;
+  readonly maxIncomingBytes: number;
+  readonly maxQueuedMessages: number;
+  readonly maxQueuedBytes: number;
+  readonly maxOutgoingBytes: number;
+  readonly maxScriptBytes: number;
+}
+export interface I8bTransportInput {
+  /** Already acquired actual Notes area; this adapter never opens another Host or database. */
+  readonly area: Pick<Area, "connect">;
+  /** Test-owned accounts; the peer never supplies a Subject. */
+  readonly actors: readonly Subject[];
+  /** Exact application-owned bootstrap bundle, never a plugin's file or a request path. */
+  readonly script: Uint8Array;
+  readonly scriptSha256: string;
+  readonly frameScript: Uint8Array;
+  readonly limits: I8bLimits;
+  readonly display?: Omit<ConnectionDisplayPolicy, "assets">;
+  /** The caller owns real PluginFiles.read, reservations and any proven retirement signal.
+   * Socket closure is not passed as proof of transport or browser realm retirement. */
+  readonly assets: (subject: Subject) => Custody;
+}
+interface Session { readonly socket: WebSocket; readonly done: Promise<void> }
+
+const validLimits = (limits: I8bLimits): boolean => [limits.maxConnections, limits.maxIncomingBytes, limits.maxQueuedMessages,
+  limits.maxQueuedBytes, limits.maxOutgoingBytes, limits.maxScriptBytes].every(value => Number.isSafeInteger(value) && value > 0);
+
+/** Disposable same-origin TEST route for an already-owned Notes Host. */
+export async function openI8bTransport(input: I8bTransportInput) {
+  if (!validLimits(input.limits) || input.actors.length === 0) throw new Error("i8b-test-input-invalid");
+  if (input.script.byteLength > input.limits.maxScriptBytes || !/^[0-9a-f]{64}$/u.test(input.scriptSha256)) throw new Error("i8b-test-script-invalid");
+  const script = Buffer.from(input.script);
+  if (createHash("sha256").update(script).digest("hex") !== input.scriptSha256) throw new Error("i8b-test-script-invalid");
+  const sessions = input.actors.map(subject => ({ subject: Object.freeze({ ...subject }), value: randomBytes(32).toString("hex") }));
+  const credentials = new Map(sessions.map(session => [session.value, session]));
+  type State = { scope?: ReturnType<typeof p42Attachment>; event?: import("node:http").ServerResponse; opening: boolean; connected: boolean; allocated: number; attempted: number };
+  const states = new Map(sessions.map(session => [session, { opening: false, connected: false, allocated: 0, attempted: 0 } as State]));
+  if (credentials.size !== sessions.length) throw new Error("i8b-test-session-collision");
+  const authenticate = (request: IncomingMessage): (typeof sessions)[number] | undefined => {
+    const entries = (request.headers.cookie ?? "").split(";").map(part => {
+      const at = part.indexOf("=");
+      return { name: (at < 0 ? part : part.slice(0, at)).trim(), value: at < 0 ? undefined : part.slice(at + 1).trim() };
+    }).filter(part => part.name === cookieName);
+    if (entries.length !== 1) return undefined;
+    const token = entries[0]?.value;
+    return token === undefined || !/^[0-9a-f]{64}$/u.test(token) ? undefined : credentials.get(token);
+  };
+  let markHeld!: () => void, releaseWait!: () => void;
+  const held = new Promise<void>(resolve => { markHeld = resolve; });
+  const released = new Promise<void>(resolve => { releaseWait = resolve; });
+  let releaseObserved = false;
+  const releaseHeld = () => { releaseObserved = true; releaseWait(); };
+  let frameHeld = false;
+  let origin = "";
+  let closing = false;
+  let connections = 0;
+  const clients = new Set<Session>();
+  const failures: unknown[] = [];
+  const sendRevoked = (state: State): void => {
+    try { state.event?.write("event: revoked\ndata: {}\n\n"); }
+    catch { phase('sse-write-failed'); failures.push(new Error('p42-sse-write-failed')); }
+  };
+  const server = createServer((request, response) => {
+    const host = origin === "" ? "" : new URL(origin).host;
+    if (!closing && request.headers.host === host && request.method === "GET") {
+      if (request.url === "/p42/neighbor") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": `default-src 'none'; script-src ${origin}` });
+        response.end('<!doctype html><script type="module" src="/p42/neighbor.js"></script>'); return;
+      }
+      if (request.url === "/p42/neighbor.js") {
+        response.writeHead(200, { "content-type": "text/javascript", "access-control-allow-origin": "*" });
+        response.end("parent.postMessage({kind:'p42-ready'}, '*')"); return;
+      }
+      if (request.url === "/p42/frame") {
+        phase('frame-http');
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": `default-src 'none'; script-src ${origin} blob:; style-src 'unsafe-inline'` });
+        response.end('<!doctype html><meta charset="utf-8"><main id="root"></main><script type="module" src="/p42/frame.js"></script>'); return;
+      }
+      if (request.url === "/p42/frame.js") {
+        phase('frame-script-http');
+        response.writeHead(200, { "content-type": "text/javascript", "access-control-allow-origin": "*", "cache-control": "no-store" });
+        response.end(Buffer.from(input.frameScript).toString("utf8").replaceAll("__P42_APP_ORIGIN__", origin)); return;
+      }
+    }
+    const session = authenticate(request);
+    const state = session === undefined ? undefined : states.get(session);
+    if (closing || request.headers.host !== host || session === undefined || state === undefined) {
+      response.writeHead(403, { "cache-control": "no-store" }); response.end(); return;
+    }
+    if (request.url === "/p42/open" && request.method === "POST" && request.headers.origin === origin) {
+      phase('http-open-request');
+      if (!state.connected || state.scope === undefined) { response.writeHead(409); response.end(); return; }
+      let body = "";
+      request.setEncoding("utf8");
+      request.on("data", chunk => { body += chunk; if (body.length > 512) request.destroy(); });
+      request.on("end", () => { void (async () => {
+        try {
+          const value: unknown = JSON.parse(body);
+          if (value === null || typeof value !== "object" || Array.isArray(value) || Reflect.ownKeys(value).length !== 2 || !("point" in value) || !("input" in value)) throw new Error("p42-input");
+          const scope = state.scope;
+          if (scope === undefined) throw new Error("p42-no-owner");
+          const payload = await scope.open(value.point, value.input);
+          if (!scope.current() || scope !== state.scope || response.destroyed) throw new Error("p42-stale");
+          const result = JSON.stringify({ presentation: payload.presentation, input: payload.input, bytes: Buffer.from(payload.bytes).toString("base64") });
+          if (!scope.current() || scope !== state.scope) throw new Error("p42-stale");
+          state.attempted++; response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); response.end(result);
+        } catch { phase('http-open-refused'); if (!response.destroyed) { response.writeHead(409); response.end(); } }
+      })(); });
+      return;
+    }
+    if (request.url === "/p42/events" && request.method === "GET" && (request.headers.origin === undefined || request.headers.origin === origin)) {
+      phase('sse-request');
+      if (state.event !== undefined) { response.writeHead(409); response.end(); return; }
+      state.event = response;
+      response.on("error", () => { if (state.event === response) state.event = undefined; phase('sse-write-failed'); failures.push(new Error('p42-sse-write-failed')); });
+      response.on("close", () => { if (state.event === response) state.event = undefined; });
+      try { response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); response.write(": ready\n\n"); }
+      catch { if (state.event === response) state.event = undefined; phase('sse-write-failed'); failures.push(new Error('p42-sse-write-failed')); response.destroy(); }
+      return;
+    }
+    if (request.method !== "GET") { response.writeHead(403); response.end(); return; }
+    if (request.url === "/") {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
+        "referrer-policy": "no-referrer", "x-content-type-options": "nosniff",
+        "content-security-policy": `default-src 'none'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://${host}; frame-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` });
+      response.end(page); return;
+    }
+    if (request.url === "/fixture.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+      response.end(script); return;
+    }
+    response.writeHead(404, { "cache-control": "no-store" }); response.end();
+  });
+  server.maxConnections = 16;
+  server.on("error", error => { failures.push(error); });
+  const webSockets = new WebSocketServer({ noServer: true, maxPayload: input.limits.maxIncomingBytes, perMessageDeflate: false });
+  webSockets.on("error", error => { failures.push(error); });
+
+  const attach = (socket: WebSocket, session: (typeof sessions)[number]): void => {
+    const subject = session.subject;
+    const state = states.get(session)!;
+    if (state.opening || state.scope !== undefined) { socket.terminate(); return; }
+    state.opening = true;
+    let alive = true;
+    socket.on("error", () => { socket.terminate(); });
+    let connection: Connection | undefined;
+    let queuedBytes = 0;
+    let outgoingBytes = 0;
+    const queued: string[] = [];
+    const writes = new Set<Promise<void>>();
+    const sendFrame = (text: string): Promise<void> => {
+      const bytes = Buffer.byteLength(text, "utf8");
+      if (!alive || socket.readyState !== WebSocket.OPEN || bytes > input.limits.maxOutgoingBytes - outgoingBytes) {
+        return Promise.reject(new Error("i8b-test-output-unavailable"));
+      }
+      outgoingBytes += bytes;
+      let finish: (error?: Error | null) => void = () => {};
+      let finished = false;
+      const settled = new Promise<void>((resolve, reject) => {
+        finish = error => {
+          if (finished) return;
+          finished = true; outgoingBytes -= bytes;
+          if (error == null) resolve(); else reject(error);
+        };
+      });
+      writes.add(settled);
+      void settled.then(() => { writes.delete(settled); }, () => { writes.delete(settled); });
+      try { socket.send(text, finish); } catch (error) { finish(error instanceof Error ? error : new Error("i8b-test-write-failed")); }
+      return settled;
+    };
+    const send = (text: string): void => { void sendFrame(text).catch(() => { socket.terminate(); }); };
+    const custody = input.assets(subject);
+    // Only the caller's separately owned onRetired may report retirement.
+    const assets: AssetDelivery = { acquire: (bytes, maxFrame) => custody.acquire(bytes, maxFrame),
+      onRetired: listener => custody.onRetired(listener), sendFrame };
+    const opened = Promise.resolve().then(() => {
+      connections += 1;
+      const display = withTestOpening({ ...input.display, assets }, owner => {
+        phase('owner-callback');
+        state.scope = p42Attachment({ owner, phase, crypto: webcrypto.subtle, onRetired: custody.onRetired,
+          reserveCopy: amount => { if (amount !== 79 || state.allocated !== 0) return undefined; state.allocated = amount; let active = true; return { release: () => { if (active) { active = false; state.allocated = 0; } } }; },
+          holdFrame: sessions[0] === session ? async () => { if (!frameHeld) { frameHeld = true; phase('held-frame'); markHeld(); await released; } } : undefined,
+          onRevoked: () => { sendRevoked(state); } });
+      });
+      return input.area.connect(subject, send, display);
+    });
+    void opened.then(value => {
+      connection = value;
+      if (!alive) return;
+      state.connected = true; phase('connection-ready');
+      for (const text of queued) value.receive(text);
+      queued.length = 0; queuedBytes = 0;
+    }).catch(() => { socket.terminate(); });
+    socket.on("message", (data, binary) => {
+      if (!alive || binary || !Buffer.isBuffer(data)) { socket.terminate(); return; }
+      if (connection !== undefined) { try { connection.receive(data.toString("utf8")); } catch { socket.terminate(); } return; }
+      if (queued.length >= input.limits.maxQueuedMessages || data.length > input.limits.maxQueuedBytes - queuedBytes) { socket.terminate(); return; }
+      queuedBytes += data.length; queued.push(data.toString("utf8"));
+    });
+    const closed = new Promise<void>(resolve => { socket.once("close", () => { resolve(); }); });
+    const done = closed.then(async () => {
+      alive = false; state.connected = false; queued.length = 0; queuedBytes = 0;
+      state.event?.end(); state.event = undefined;
+      const fence = (async () => {
+        if (state.scope === undefined) { try { await opened } catch { /* callback can precede failed connect */ } }
+        await state.scope?.close();
+      })();
+      const results = await Promise.allSettled([fence, opened.then(value => value.close()), ...writes]);
+      // Keep the scope and its separately charged copy as explicit retained debt.
+      state.opening = false;
+      results.forEach((result, index) => { if (result.status === 'rejected' && index < 2) reportError(index === 0 ? 'socket-fence' : 'connection-close', result.reason) });
+      const rejected = results.filter((result, index) => {
+        if (result.status !== "rejected") return false;
+        const error: unknown = result.reason;
+        return !(index === 0 && session === sessions[0] && frameHeld && releaseObserved && state.attempted === 0 &&
+          state.scope?.fenceSettled() === true && state.scope.writerRefused() && !state.scope.hostCurrent() &&
+          error instanceof AggregateError && error.errors.length === 1 && error.errors[0] instanceof Error && error.errors[0].message === "asset-writer-failed");
+      });
+      if (rejected.length > 0) throw new Error("i8b-test-connection-cleanup-failed");
+    });
+    const socketSession: Session = { socket, done };
+    clients.add(socketSession);
+    void done.then(() => { clients.delete(socketSession); }, error => { clients.delete(socketSession); failures.push(error); });
+  };
+  server.on("upgrade", (request, socket, head) => {
+    socket.on("error", () => { socket.destroy(); });
+    const session = authenticate(request);
+    const host = origin === "" ? "" : new URL(origin).host;
+    if (closing || request.url !== "/socket" || request.headers.host !== host || request.headers.origin !== origin
+      || session === undefined || clients.size >= input.limits.maxConnections) { socket.destroy(); return; }
+    try { webSockets.handleUpgrade(request, socket, head, connection => {
+      try { attach(connection, session); } catch { connection.terminate(); }
+    }); } catch { socket.destroy(); }
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (typeof address !== "object" || address === null) throw new Error("i8b-test-listen-failed");
+  origin = `http://127.0.0.1:${address.port}`;
+  let stopped: Promise<void> | undefined;
+  return { origin, cookieName, sessions, connections: () => connections,
+    held, releaseHeld,
+    heldProof: (index: number) => { const session = sessions[index]; const state = session === undefined ? undefined : states.get(session); return {
+      released: releaseObserved, attempted: state?.attempted, fenced: state?.scope?.fenceSettled(),
+      writerRefused: state?.scope?.writerRefused(), current: state?.scope?.hostCurrent() }; },
+    nativeCurrent: (index: number) => { const session = sessions[index]; return session !== undefined && states.get(session)?.scope?.hostCurrent() === true; },
+    retainedCopies: () => [...states.values()].map(state => state.allocated),
+    childCurrent: (index: number) => { const session = sessions[index]; return session !== undefined && states.get(session)?.scope?.current() === true; },
+    closeChild: (index: number) => { const session = sessions[index]; const scope = session === undefined ? undefined : states.get(session)?.scope; if (scope === undefined) throw new Error("p42-no-owner"); sendRevoked(states.get(session!)!); return scope.close(); },
+    close: (): Promise<void> => {
+    stopped ??= (async () => {
+      closing = true;
+      releaseHeld();
+      const active = [...clients];
+      for (const session of active) session.socket.terminate();
+      const serverClosed = new Promise<void>((resolve, reject) => server.close(error => { if (error === undefined) resolve(); else reject(error); }));
+      const socketServerClosed = new Promise<void>((resolve, reject) => webSockets.close(error => { if (error === undefined) resolve(); else reject(error); }));
+      const results = await Promise.allSettled([serverClosed, socketServerClosed, ...active.map(session => session.done)]);
+      if (failures.length > 0 || results.some(result => result.status === "rejected")) throw new Error("i8b-test-cleanup-failed");
+    })();
+    return stopped;
+  } };
+}
