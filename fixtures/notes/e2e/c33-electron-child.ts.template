@@ -67,8 +67,11 @@ hostStarted = true
 const settled = await main(directory, opening)
 if (settled) {
   lifetime.abort()
-  await first.close()
-  await second.close()
+  const failures: unknown[] = []
+  for (const store of stores.reverse()) {
+    try { await store.close() } catch (failure) { failures.push(failure) }
+  }
+  if (failures.length > 0) throw new AggregateError(failures, 'c33-project-close-failed')
 } else {
   process.stderr.write('{"code":"c33-project-owner-retained"}\n')
 }
