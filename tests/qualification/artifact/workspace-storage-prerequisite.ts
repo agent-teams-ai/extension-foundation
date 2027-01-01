@@ -14,7 +14,11 @@ try {
   await withPostgres(bin, database, async socket => {
     const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('PG') && key !== 'NODE_TEST_CONTEXT'))
     try {
-      const result = await runFile(process.execPath, ['--test', 'test/plugin-storage.test.ts'], {
+      const historyOnly = process.env['EF_WORKSPACE_TEST_SUITE'] === 'history'
+      const selection = historyOnly
+        ? ['--test-name-pattern', '^(a line appended|a query selects|activity pages|activities are pruned|decisions of an installed|history survives|history keeps)']
+        : []
+      const result = await runFile(process.execPath, ['--test', ...selection, 'test/plugin-storage.test.ts'], {
         cwd: fixture, env: { ...environment, EF_WORKSPACE_TEST_SOCKET: socket, EF_WORKSPACE_TEST_DATA_DIR: join(database, 'data') }, timeout: 120000, maxBuffer: 1024 * 1024,
       })
       process.stdout.write(result.stdout)

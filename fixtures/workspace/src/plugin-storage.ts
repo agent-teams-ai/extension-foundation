@@ -3,11 +3,13 @@ import { realpath } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import { Client, type ClientConfig } from 'pg'
 import type { Json } from '@extension-foundation/core'
-import type { PluginStorage, StoredRecord } from '@extension-foundation/host'
+import type { HistoryLine, PluginHistory, PluginStorage, StoredRecord } from '@extension-foundation/host'
+import { createMemoryHistory } from '@extension-foundation/host/testing'
 
 /** A disposable TEST database only. This is not a production adapter or an E1 Host. */
 export interface WorkspaceStorage {
   readonly storage: PluginStorage
+  readonly history: PluginHistory
   /** Only the test runner may empty its own disposable database. */
   readonly reset: () => Promise<void>
   /** Bounded diagnostic used only to interrupt an actual active database query. */
@@ -59,7 +61,14 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
         PRIMARY KEY (kind, key)
       )`)
     }
+    if (options.initialize === true) {
+      await client.query(`CREATE TABLE IF NOT EXISTS workspace_test_history (
+        seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        id text COLLATE "C" NOT NULL UNIQUE, area text COLLATE "C" NOT NULL, line jsonb NOT NULL, deleted boolean NOT NULL DEFAULT false
+      )`)
+    }
     await client.query('SELECT kind,key,revision,value,condition,writer,deleted FROM workspace_test_records LIMIT 0')
+    await client.query('SELECT seq,id,area,line,deleted FROM workspace_test_history LIMIT 0')
     const pid = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
     const backendPid = pid.rows[0]?.pid
     if (!Number.isSafeInteger(backendPid) || backendPid === undefined) throw new Error('workspace-test-owner-pid-unavailable')
@@ -143,7 +152,50 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
         return result.rows.length === 1
       }),
     }
-    const reset = () => run(async () => { await client.query('TRUNCATE workspace_test_records') })
+    // The same owner queue protects both ports; no second connection or lifetime.
+    const loadedHistory = async (area: string) => {
+      const rows = await client.query<{ id: string; line: HistoryLine }>(
+        'SELECT id,line FROM workspace_test_history WHERE area=$1 AND deleted=false ORDER BY seq', [area])
+      const memory = createMemoryHistory()
+      for (const row of rows.rows) await memory.append(row.line)
+      return { memory, ids: rows.rows.map(row => row.id) }
+    }
+    const history: PluginHistory = {
+      append: line => {
+        const snapshot = structuredClone(line)
+        return run(async () => {
+          await client.query('INSERT INTO workspace_test_history (id,area,line) VALUES ($1,$2,$3::jsonb) ON CONFLICT (id) DO NOTHING',
+            [snapshot.id, snapshot.area, JSON.stringify(snapshot)])
+        })
+      },
+      query: (filter, limit) => run(async () => (await loadedHistory(filter.area)).memory.query(filter, limit)),
+      scan: (filter, limit) => run(async () => {
+        if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error('invalid activity limit')
+        const rows = await client.query<{ lines: HistoryLine[] }>(`WITH starts AS (
+          SELECT s.*, row_number() OVER (PARTITION BY s.line->>'activity' ORDER BY s.seq) AS position
+          FROM workspace_test_history s WHERE s.area=$1 AND s.deleted=false AND s.line->>'kind'='started'
+        ) SELECT (SELECT jsonb_agg(f.line ORDER BY f.seq) FROM workspace_test_history f
+          WHERE f.area=s.area AND f.deleted=false AND f.line->>'kind' IN ('started','finished')
+            AND f.line->>'activity'=s.line->>'activity') AS lines
+          FROM starts s WHERE s.position=1
+            AND ($2::double precision IS NULL OR (s.line->>'at')::double precision < $2)
+            AND ($3::double precision IS NULL OR (s.line->>'at')::double precision < $3
+              OR ((s.line->>'at')::double precision = $3 AND (s.line->>'activity') COLLATE "C" < ($4::text) COLLATE "C"))
+          ORDER BY (s.line->>'at')::double precision DESC, (s.line->>'activity') COLLATE "C" DESC LIMIT $5`,
+        [filter.area, filter.before ?? null, filter.cursor?.at ?? null, filter.cursor?.id ?? null, limit + 1])
+        const memory = createMemoryHistory()
+        for (const row of rows.rows) for (const line of row.lines) await memory.append(line)
+        return memory.scan(filter, limit)
+      }),
+      prune: rule => run(async () => {
+        const { memory, ids } = await loadedHistory(rule.area)
+        await memory.prune(rule)
+        const kept = new Set((await memory.query({ area: rule.area }, Number.MAX_SAFE_INTEGER)).map(line => line.id))
+        const remove = ids.filter(id => !kept.has(id))
+        if (remove.length > 0) await client.query("UPDATE workspace_test_history SET deleted=true,line='null'::jsonb WHERE area=$1 AND id=ANY($2::text[])", [rule.area, remove])
+      }),
+    }
+    const reset = () => run(async () => { await client.query('TRUNCATE workspace_test_records,workspace_test_history RESTART IDENTITY') })
     const holdForTest = (seconds: number) => run(async () => {
       if (!Number.isInteger(seconds) || seconds < 1 || seconds > 15) throw new Error('workspace-test-hold-invalid')
       await client.query('SELECT pg_sleep($1)', [seconds])
@@ -154,7 +206,7 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
       closing = (async () => { await pending; await client.end() })()
       return closing
     }
-    return { storage, reset, holdForTest, backendPid, applicationName, lost, close }
+    return { storage, history, reset, holdForTest, backendPid, applicationName, lost, close }
   } catch (error) {
     live = false
     try { await client.end() } catch (closeError) {
