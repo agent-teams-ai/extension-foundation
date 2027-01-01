@@ -4,6 +4,7 @@ import { mkdtemp, open, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { Client } from 'pg'
 import { JSDOM } from 'jsdom'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -235,10 +236,42 @@ test('installed Bob creates a task in Workspace and the Host reopens without cro
     const context = a.context()
     if (typeof context !== 'object' || context === null || !('call' in context) || typeof context.call !== 'function') throw new Error('Bob typed call missing')
     const call = context.call
+    // Capture the real Bob-bound call, but do not dispatch this request until
+    // the old Host has settled and a new owner has opened the same database.
+    const delayedOld = () => call(createTask, { projectId: 'P7', title: 'stale owner write' })
     const beforeDenied = writes.length
     await assert.rejects(async () => call(createTask, { projectId: 'P8', title: 'forbidden' }))
     assert.equal(writes.length, beforeDenied)
     assert.deepEqual(await db.listTasks('org-b', admin.id, 'P8'), [])
+    if (process.env['EF_WORKSPACE_JOIN_CASE'] === 'loss') {
+      const inspector = new Client({ host: socket, database: 'postgres', user: 'ef_owner' })
+      await inspector.connect()
+      try {
+        const active = assert.rejects(ports.holdForTest(15))
+        const deadline = Date.now() + 5000
+        for (;;) {
+          const found = await inspector.query<{ waiting: boolean }>(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND state='active' AND query LIKE 'SELECT pg_sleep%') AS waiting",
+            [ports.backendPid, ports.applicationName],
+          )
+          if (found.rows[0]?.waiting === true) break
+          if (Date.now() >= deadline) throw new Error('workspace-test-active-query-not-observed')
+          await new Promise(resolve => setTimeout(resolve, 10))
+        }
+        const terminated = await inspector.query<{ ended: boolean }>(
+          "SELECT pg_terminate_backend(pid) AS ended FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND datname='postgres' AND usename='ef_owner' AND state='active' AND query LIKE 'SELECT pg_sleep%'",
+          [ports.backendPid, ports.applicationName],
+        )
+        assert.equal(terminated.rows[0]?.ended, true)
+        let timer: ReturnType<typeof setTimeout> | undefined
+        try {
+          await Promise.race([ports.lost, new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('workspace-test-owner-loss-not-observed')), 5000)
+          })])
+        } finally { if (timer !== undefined) clearTimeout(timer) }
+        await active
+      } finally { await inspector.end() }
+    }
     for (const root of roots.splice(0)) root.unmount()
     for (const client of clients.splice(0)) client.close()
     const closed = await app.close()
@@ -258,6 +291,23 @@ test('installed Bob creates a task in Workspace and the Host reopens without cro
     await waitText(reopened.element, first.commands[0].name)
     assert.equal(reopened.loads(), 1)
     assert.deepEqual(await db.listTasks('org-a', admin.id, 'P7'), stored)
+    if (process.env['EF_WORKSPACE_JOIN_CASE'] === 'loss') {
+      const effectsBefore = writes.length
+      await assert.rejects(async () => delayedOld())
+      assert.equal(writes.length, effectsBefore)
+      assert.deepEqual(await db.listTasks('org-a', admin.id, 'P7'), stored)
+      const freshButton = [...reopened.element.querySelectorAll('button')].find(value => value.textContent?.includes('Create a task'))
+      assert.ok(freshButton)
+      freshButton.click()
+      const deadline = Date.now() + 5000
+      for (;;) {
+        const tasks = await db.listTasks('org-a', admin.id, 'P7')
+        if (tasks.length === stored.length + 1) break
+        if (Date.now() >= deadline) throw new Error('workspace-test-fresh-task-not-committed')
+        await new Promise(resolve => setTimeout(resolve, 10))
+      }
+      assert.deepEqual(await db.listTasks('org-b', admin.id, 'P8'), [])
+    }
     assert.deepEqual(errors, [])
   } finally {
     releaseOutstanding?.()
