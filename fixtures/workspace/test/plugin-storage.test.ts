@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Client } from 'pg'
+import { storageChecks } from '@extension-foundation/host/testing'
+import { openWorkspaceStorage } from '../src/plugin-storage.ts'
+
+const socket = process.env['EF_WORKSPACE_TEST_SOCKET']
+const dataDirectory = process.env['EF_WORKSPACE_TEST_DATA_DIR']
+const config = { host: socket, database: 'postgres', user: 'ef_owner' }
+const owner = async (initialize = false) => {
+  if (socket === undefined) throw new Error('EF_WORKSPACE_TEST_SOCKET must name the private withPostgres socket')
+  if (dataDirectory === undefined) throw new Error('EF_WORKSPACE_TEST_DATA_DIR must name the disposable cluster data directory')
+  return openWorkspaceStorage(config, { initialize, dataDirectory })
+}
+
+for (const check of storageChecks(async () => {
+  const opened = await owner(true)
+  await opened.reset()
+  return { storage: opened.storage, dispose: opened.close }
+})) test(check.name, { timeout: 15000 }, check.run)
+
+test('release fences the old facet before another writer opens', { timeout: 15000 }, async () => {
+  const first = await owner(true)
+  let inspector: Client | undefined
+  let successor: Awaited<ReturnType<typeof owner>> | undefined
+  try {
+    await first.reset()
+    const token = await first.storage.installationSlots.claim()
+    const slot = await first.storage.installationSlots.observe('profile/slot', token, { vacant: true })
+    const saved = await first.storage.save({ kind: 'state', key: 'scope/item', value: 'first', expected: 'absent' })
+    assert.equal(saved.saved, true)
+    if (!saved.saved) throw new Error('first record missing')
+    inspector = new Client(config)
+    await inspector.connect()
+    const held = first.holdForTest(2)
+    const deadline = Date.now() + 5000
+    for (;;) {
+      const row = await inspector.query<{ waiting: boolean }>(
+        "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=$1 AND state='active' AND query LIKE 'SELECT pg_sleep%') AS waiting",
+        [first.backendPid],
+      )
+      if (row.rows[0]?.waiting === true) break
+      if (Date.now() >= deadline) throw new Error('workspace-test-active-query-not-observed')
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    let released = false
+    const closing = first.storage.installationSlots.release(token).then(() => { released = true })
+    const contention = await inspector.query<{ acquired: boolean }>('SELECT pg_try_advisory_lock($1::integer, $2::integer) AS acquired', [116223, 43301])
+    assert.equal(contention.rows[0]?.acquired, false)
+    assert.equal(released, false, 'physical lock must remain while an already started query is active')
+    await held
+    await closing
+    await inspector.end(); inspector = undefined
+    successor = await owner()
+    const freshToken = await successor.storage.installationSlots.claim()
+    assert.notEqual(freshToken, token)
+    const current = await successor.storage.save({ kind: 'state', key: 'scope/item', value: 'second', expected: saved.revision })
+    assert.equal(current.saved, true)
+    await assert.rejects(first.storage.save({ kind: 'state', key: 'scope/item', value: 'old', expected: saved.revision }), /owner-lost/)
+    await assert.rejects(first.storage.installationSlots.compare({ key: 'profile/slot', owner: token, condition: slot.condition, value: null }), /owner-lost/)
+    assert.equal((await successor.storage.read('state', 'scope/item'))?.value, 'second')
+  } finally {
+    await successor?.close()
+    await inspector?.end()
+    await first.close()
+  }
+})
+
+test('one writer excludes a second; lost session cannot write after durable reopen', { timeout: 30000 }, async () => {
+  const first = await owner(true)
+  let contender: Client | undefined
+  let successor: Awaited<ReturnType<typeof owner>> | undefined
+  try {
+    await first.reset()
+    const token = await first.storage.installationSlots.claim()
+    assert.equal((await first.storage.installationSlots.session()).owner, token)
+    await assert.rejects(first.storage.installationSlots.claim(), /writer-already-claimed/)
+    const saved = await first.storage.save({ kind: 'state', key: 'scope/item', value: 'first', expected: 'absent' })
+    assert.equal(saved.saved, true)
+    if (!saved.saved) throw new Error('first record missing')
+    await assert.rejects(owner(), /owner-busy/)
+    contender = new Client(config)
+    await contender.connect()
+    const active = assert.rejects(first.holdForTest(15))
+    const late = assert.rejects(first.storage.save({ kind: 'state', key: 'scope/item', value: 'queued-old', expected: saved.revision }))
+    const deadline = Date.now() + 5000
+    for (;;) {
+      const row = await contender.query<{ waiting: boolean }>(
+        "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=$1 AND state='active' AND query LIKE 'SELECT pg_sleep%') AS waiting",
+        [first.backendPid],
+      )
+      if (row.rows[0]?.waiting === true) break
+      if (Date.now() >= deadline) throw new Error('workspace-test-active-query-not-observed')
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    const terminated = await contender.query<{ ended: boolean }>("SELECT pg_terminate_backend(pid) AS ended FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND datname='postgres' AND usename='ef_owner' AND state='active' AND query LIKE 'SELECT pg_sleep%'", [first.backendPid, first.applicationName])
+    assert.equal(terminated.rows[0]?.ended, true)
+    let stopTimer: ReturnType<typeof setTimeout> | undefined
+    try {
+      await Promise.race([first.lost, new Promise<never>((_, reject) => {
+        stopTimer = setTimeout(() => reject(new Error('workspace-test-owner-loss-not-observed')), 5000)
+      })])
+    } finally { if (stopTimer !== undefined) clearTimeout(stopTimer) }
+    await active
+    await late
+    await assert.rejects(first.storage.save({ kind: 'state', key: 'scope/item', value: 'stale', expected: saved.revision }), /owner-lost/)
+    successor = await owner()
+    assert.equal((await successor.storage.read('state', 'scope/item'))?.value, 'first')
+    const current = await successor.storage.save({ kind: 'state', key: 'scope/item', value: 'second', expected: saved.revision })
+    assert.equal(current.saved, true)
+    await assert.rejects(first.storage.save({ kind: 'state', key: 'scope/item', value: 'late', expected: saved.revision }), /owner-lost/)
+    assert.equal((await successor.storage.read('state', 'scope/item'))?.value, 'second')
+  } finally {
+    await successor?.close()
+    await contender?.end()
+    await first.close()
+  }
+})
