@@ -14,6 +14,7 @@ const item = (generationId: string, contribution = "a/plugin/page"): AuthorizedI
 test("source references stay stable across unchanged observations and stopped watches, but never cross connections", async () => {
   const first = sourceReferences()
   const second = sourceReferences()
+  assert.equal(Exit.isSuccess(await Effect.runPromiseExit(first.resolve("local-data-only:1"))), false)
   const shown = first.project("page", [item("generation")])[0]
   assert.ok(shown)
   const again = first.project("page", [item("generation")])[0]

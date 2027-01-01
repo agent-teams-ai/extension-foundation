@@ -1,5 +1,6 @@
 import { Effect, Exit, Option, Scope } from "effect"
 import type { Execution, Page } from "../ports/page.ts"
+import type { PluginFile } from "@extension-foundation/core"
 import type { Active, Session } from "./connection.ts"
 import type { AssetDelivery } from "../../domain/asset.ts"
 import { assetClaims } from "./asset-claims.ts"
@@ -31,10 +32,11 @@ export function openSession(page: Page, send: (text: string) => void, execution:
   delivery: { readonly assets?: AssetDelivery; readonly claimsEnabled?: boolean } = {}) {
   const { assets, claimsEnabled = false } = delivery
   const closing = new Map<Scope.Closeable, Promise<void>>()
+  const scope = Scope.makeUnsafe("parallel")
   let actual: Promise<void> | undefined
   let cleanup: Promise<void> | undefined
   const session: Session = {
-    page, execution, send, ...(assets === undefined ? {} : { assets }), assetAcks: new Map(), active: new Map(), closed: false, ready: false, last: 0,
+    scope, page, execution, send, ...(assets === undefined ? {} : { assets }), assetAcks: new Map(), active: new Map(), closed: false, ready: false, last: 0,
     emit: (message) => emitter(session)(message),
     finish: (entry: Active) => {
       if (!entry.live) { return }
@@ -61,7 +63,10 @@ export function openSession(page: Page, send: (text: string) => void, execution:
         session.closed = true
         page.clear()
         for (const entry of session.active.values()) { session.finish(entry) }
-        actual = (async () => { await Promise.all([claims?.close(), ...closing.values()]) })()
+        actual = (async () => {
+          await Promise.all([claims?.close(), ...closing.values()])
+          await execution.run(Scope.close(scope, Exit.void))
+        })()
         void actual.then(execution.released, () => {})
       }
       if (cleanup !== undefined) { return Effect.promise(() => cleanup ?? Promise.resolve()) }
@@ -82,7 +87,30 @@ export function openSession(page: Page, send: (text: string) => void, execution:
     },
   }
   const claims = claimsEnabled && assets !== undefined ? assetClaims(session) : undefined
+  const closeOwned = (owned: Scope.Closeable): Promise<void> => {
+    const previous = closing.get(owned)
+    if (previous !== undefined) {return previous}
+    const release = execution.run(Scope.close(owned, Exit.void))
+    closing.set(owned, release)
+    void release.then(() => { closing.delete(owned) }, () => { execution.report("connection-cleanup-failed") })
+    return release
+  }
   return {
+    scope,
+    closeOwned,
+    childClaims: (input: { readonly current: () => boolean; readonly file: (view: number, part: "web" | "style") => Effect.Effect<PluginFile, unknown> }) => {
+      // This reference is private to the trusted child facet and is never exposed to the page.
+      const reference = execution.newClaim()
+      const permitted = (candidate: string) => !session.closed && candidate === reference && input.current()
+      const file: Page["assetFile"] = (request) => Effect.suspend(() => !permitted(request.from.reference)
+        ? Effect.fail(execution.failure("unavailable"))
+        : Effect.flatMap(input.file(request.view, request.part), (value) => permitted(request.from.reference)
+          ? Effect.succeed(value) : Effect.fail(execution.failure("unavailable"))))
+      const child = assetClaims({ ...session, page: { ...page, assetFile: file, claimFile: file,
+        sourceCurrent: permitted, onSourceRevoked: () => () => {} } })
+      return { issue: (view: number, part: "web" | "style") => child.issue({ from: { reference }, view, part }),
+        consume: child.consume, ack: child.ack, stop: child.stop, close: child.close }
+    },
     receive: (text: string): void => { receiveMessage(session, parseMessage(text)) },
     close: (): Promise<void> => { session.shutdown(); return cleanup ?? actual ?? Promise.resolve() },
     ...(claims === undefined ? {} : { claims: Object.freeze({ issue: claims.issue, consume: claims.consume, ack: claims.ack, stop: claims.stop }) }),

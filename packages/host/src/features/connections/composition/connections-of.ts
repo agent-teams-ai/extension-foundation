@@ -2,11 +2,13 @@ import type { AssetDelivery } from "../domain/asset.ts"
 import { canonicalJson } from "@extension-foundation/core"
 import type { Json } from "@extension-foundation/core"
 import { newReference } from "../adapters/reference.ts"
-import { Effect, Exit } from "effect"
+import { Effect, Exit, Fiber, Scope } from "effect"
 import type { Context } from "effect"
 import type { FactoryDependencies } from "@get-modular/assembly"
-import type { Connections, Connection, ConnectionDisplayPolicy } from "../contracts/connections.ts"
-import type { ViewOpen } from "../../commands/contracts/view.ts"
+import type { Connections, Connection, ConnectionDisplayPolicy, OpeningOwner, ChildOpening } from "../contracts/connections.ts"
+import type { ViewItem } from "../contracts/messages.ts"
+import type { NestedInspection, ViewOpen } from "../../commands/contracts/view.ts"
+import type { CommandFailure } from "../../commands/contracts/commands.ts"
 import type { Subject } from "../../installations/contracts/subject.ts"
 import type { ConnectionsPorts } from "./connections.contracts.ts"
 import type { ClaimScope } from "../contracts/claim.ts"
@@ -18,6 +20,7 @@ import { openSession } from "../application/records/open-session.ts"
 import { refusalOf } from "./refusal.ts"
 import { snapshotDraftFields } from "../domain/draft-policy.ts"
 import { HostError } from "../../commands/contracts/host-error.ts"
+import { CallFailed } from "../../plugin-instance/contracts/errors.ts"
 import { PluginFileUnavailable } from "../../plugin-instance/contracts/files.ts"
 
 const readField = (field: PropertyDescriptor | undefined): unknown => {
@@ -70,6 +73,13 @@ function connectionLifecycle(sessions: Set<Connection>) {
   return { close, isClosed: () => closed }
 }
 const noop = () => {}
+
+/** Final inspection fence after the asynchronous Commands boundary. */
+export const finishNestedInspection = (work: Effect.Effect<NestedInspection, CommandFailure>, connectionOpen: () => boolean) => Effect.gen(function* () {
+  const result = yield* work
+  if (!connectionOpen() || !result.parentCurrent() || result.items.some((item) => !item.sourceCurrent())) {return yield* Effect.fail(new HostError("unavailable"))}
+  return result.items
+})
 
 function invalidOpening(fields: { place: unknown; contribution: unknown; target: unknown; onRevoked: unknown; signal: unknown }): boolean {
   return typeof fields.place !== "string" || typeof fields.contribution !== "string" || typeof fields.target !== "string"
@@ -127,10 +137,11 @@ interface OpenConnectionOptions {
   subject: Subject
   send: (text: string) => void
   display: ConnectionDisplayPolicy<AssetDelivery> | undefined
+  owned: ((owner: OpeningOwner) => void) | undefined
 }
 
 function openConnection(options: OpenConnectionOptions) {
-  const { dependencies, context, settings, sessions, isClosed, id, subject, send, display } = options
+  const { dependencies, context, settings, sessions, isClosed, id, subject, send, display, owned } = options
   const commands = dependencies.commands
   const questions = dependencies.questions
   const grants = dependencies.grants
@@ -165,6 +176,94 @@ function openConnection(options: OpenConnectionOptions) {
         refusal: refusalOf, failure: (code, retry = "later") => new HostError(code, undefined, code, retry), report: (code) => { fork(Effect.logWarning(code)) }, released: () => { sessions.delete(connection) } }, { ...(assets === undefined ? {} : { assets }), claimsEnabled: claimScope !== undefined })
       connection = { receive: inner.receive, close: inner.close }
       sessions.add(connection)
+      if (owned !== undefined) {
+        if (selected === undefined || opening === undefined) {
+          yield* Effect.tryPromise({ try: inner.close, catch: () => new HostError("connection-cleanup-pending") })
+          return yield* Effect.fail(new HostError("unavailable"))
+        }
+        let children = 0
+        const owner: OpeningOwner = Object.freeze({
+          connectionOpen: () => live && !isClosed(),
+          inspectChildren: (place: string, input: Json) => Effect.gen(function* () {
+            if (!live || isClosed()) {return yield* Effect.fail(new HostError("unavailable"))}
+            const copy = yield* Effect.try({ try: () => freezeJson(JSON.parse(canonicalJson(input)) as Json), catch: () => new HostError("bad-value") })
+            return yield* finishNestedInspection(area.nestedItems(selected.source, place, copy, by), () => live && !isClosed())
+          }),
+          openChild: (place: string, input: Json, contribution: string) => Effect.gen(function* () {
+            if (!live || isClosed()) {return yield* Effect.fail(new HostError("unavailable"))}
+            const copy = yield* Effect.try({ try: () => freezeJson(JSON.parse(canonicalJson(input)) as Json), catch: () => new HostError("bad-value") })
+            const inspection = yield* area.nestedItems(selected.source, place, copy, by)
+            if (!live || isClosed() || !inspection.parentCurrent() || inspection.items.some((item) => !item.sourceCurrent())) {return yield* Effect.fail(new HostError("unavailable"))}
+            const matches = inspection.items.filter(({ item }) => item.contribution === contribution)
+            const match = matches.at(0)
+            if (matches.length !== 1 || match === undefined) {return yield* Effect.fail(new HostError("unavailable"))}
+            return yield* Effect.acquireUseRelease(
+              Effect.try({ try: () => {
+                if (children >= 1000) {throw new HostError("limited")}
+                const childScope = Scope.forkUnsafe(inner.scope)
+                children += 1
+                Effect.runSync(Scope.addFinalizer(childScope, Effect.sync(() => { children -= 1 })))
+                return childScope
+              }, catch: (error) => error instanceof HostError ? error : new HostError("unavailable") }),
+              (childScope) => Effect.gen(function* () {
+              let childLive = true
+              const retired = new AbortController()
+              const pending = new Set<Promise<void>>()
+              yield* Scope.addFinalizer(childScope, Effect.promise(() => Promise.all(pending).then(() => {})))
+              let cleanup: Promise<void> | undefined
+              const close = () => {
+                childLive = false
+                retired.abort()
+                cleanup ??= inner.closeOwned(childScope)
+                return cleanup
+              }
+              const current = () => {
+                if (!childLive) {return false}
+                let accepted = false
+                try { accepted = live && !isClosed() && inspection.parentCurrent() && match.sourceCurrent() } catch { accepted = false }
+                if (!accepted) {void close().catch(() => {})}
+                return accepted
+              }
+              // Existing connection signals fence this child immediately on parent or child retirement.
+              const recheck = () => { current() }
+              yield* Scope.provide(area.changes(recheck), childScope)
+              yield* Scope.provide(grants.changes(id, recheck), childScope)
+              // The projection and its reference remain in the trusted app owner, not page wire.
+              const childSources = sourceReferences()
+              const projected = childSources.project(place, [match.item]).at(0)
+              if (projected === undefined) {return yield* Effect.fail(new HostError("unavailable"))}
+              const { from: _from, ...description } = projected
+              const presentation = freezeJson(JSON.parse(JSON.stringify(description)) as Json) as unknown as Omit<ViewItem, "from">
+              yield* Scope.addFinalizer(childScope, Effect.sync(childSources.clear))
+              const claims = inner.childClaims({ current, file: (view, part) => area.assetFile(match.item.source, view, part) })
+              yield* Scope.addFinalizer(childScope, Effect.promise(claims.close))
+              yield* Scope.addFinalizer(childScope, Effect.sync(() => { childLive = false; retired.abort() }))
+              const child: ChildOpening = Object.freeze({
+                presentation, input: match.input, signal: retired.signal, current, close, assets: Object.freeze({ issue: claims.issue, consume: claims.consume, ack: claims.ack, stop: claims.stop }),
+                call: (target: string, value: Json, open: Parameters<ChildOpening["call"]>[2]) => Effect.gen(function* () {
+                  if (!current()) {return yield* Effect.fail(new CallFailed({ code: "unavailable", retry: "later" }))}
+                  const work = Effect.suspend(() => !current()
+                    ? Effect.fail(new CallFailed({ code: "unavailable", retry: "later" }))
+                    : area.callFrom(match.item.source, target, { input: value, open, instance: { target, input: match.input, current, observeSettlement: (settled) => { pending.add(settled); void settled.then(() => { pending.delete(settled) }) } } }, by))
+                  const fiber = yield* Effect.forkIn(work, childScope)
+                  const answer = yield* Fiber.join(fiber)
+                  if (!current() || !answer.current()) {return yield* Effect.fail(new CallFailed({ code: "unavailable", retry: "later" }))}
+                  return { value: answer.value, current: () => current() && answer.current() }
+                }),
+              })
+              if (!current()) {return yield* Effect.fail(new HostError("unavailable"))}
+              return child
+              }),
+              (childScope, exit) => Exit.isSuccess(exit) ? Effect.void : Effect.promise(() => inner.closeOwned(childScope)),
+            )
+          }),
+        })
+        const exposed = yield* Effect.exit(Effect.try({ try: () => owned(owner), catch: () => new HostError("bad-value") }))
+        if (Exit.isFailure(exposed)) {
+          yield* Effect.tryPromise({ try: inner.close, catch: () => new HostError("connection-cleanup-pending") })
+          return yield* Effect.fail(new HostError("bad-value"))
+        }
+      }
       if (opening !== undefined) {
         const aborted = () => {
           try { opening.onRevoked() } catch { fork(Effect.logWarning("connection-revocation-notify-failed")) }
@@ -195,7 +294,7 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
   const { close, isClosed } = connectionLifecycle(sessions)
   const port: Connections<AssetDelivery> = {
     close,
-    open: (id, subject, send, display) => openConnection({ dependencies, context, settings, sessions, isClosed, id, subject, send, display }),
+    open: (id, subject, send, display, owned) => openConnection({ dependencies, context, settings, sessions, isClosed, id, subject, send, display, owned }),
   }
   return { port, close }
 }
