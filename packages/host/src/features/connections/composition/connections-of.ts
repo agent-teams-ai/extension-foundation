@@ -138,7 +138,6 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
       if (opening !== undefined) {
         const aborted = () => {
           try { opening.onRevoked() } catch { fork(Effect.logWarning("connection-revocation-notify-failed")) }
-          void connection.close().catch(() => { fork(Effect.logWarning("connection-cleanup-pending")) })
         }
         opening.signal.addEventListener("abort", aborted, { once: true })
         detachAbort = () => { opening.signal.removeEventListener("abort", aborted) }

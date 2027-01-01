@@ -440,6 +440,7 @@ test("app-opened views keep separate project authority through revoke and regran
     const connect = (projectId: string, signal: AbortSignal) => Effect.gen(function* () {
       const frames: Array<{ kind: string; id?: number; value?: unknown }> = []
       let revoked = 0
+      let privilegedCache: string | undefined = `cache:${projectId}`
       let notify = () => {}
       const wait = async (predicate: (frame: typeof frames[number]) => boolean) => {
         for (;;) {
@@ -449,7 +450,7 @@ test("app-opened views keep separate project authority through revoke and regran
         }
       }
       const connection = yield* connections.open("team", ann, text => { frames.push(JSON.parse(text)); notify() }, {
-        openInstance: { place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId }, signal, current: () => !signal.aborted, onRevoked: () => { revoked += 1 } },
+        openInstance: { place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId }, signal, current: () => !signal.aborted, onRevoked: () => { revoked += 1; privilegedCache = undefined } },
       })
       connection.receive(JSON.stringify({ kind: "hello", format: 1 }))
       yield* Effect.promise(() => wait(frame => frame.kind === "ready"))
@@ -458,7 +459,7 @@ test("app-opened views keep separate project authority through revoke and regran
       const reference = /"reference":"([^"]+)"/u.exec(JSON.stringify(shown.value))?.[1]
       assert.ok(reference)
       const ask = (id: number, object: string) => { connection.receive(JSON.stringify({ kind: "ask", id, command: "callFrom", args: { from: { reference }, target, input: { projectId: object }, open: [] } })) }
-      return { connection, frames, wait, ask, reference, revoked: () => revoked }
+      return { connection, frames, wait, ask, reference, revoked: () => revoked, cache: () => privilegedCache }
     })
     const o1 = yield* connect("P7", grant7.signal)
     const o2 = yield* connect("P7", grant7.signal)
@@ -475,10 +476,13 @@ test("app-opened views keep separate project authority through revoke and regran
     held = true
     o2.ask(3, "P7")
     yield* Effect.promise(() => entered.promise)
+    assert.equal(count(), 3, "the synthetic owner computed the third result before publication")
     grant7.abort()
     assert.equal(o1.revoked(), 0)
     assert.equal(o2.revoked(), 1)
     assert.equal(p8.revoked(), 0)
+    assert.equal(o2.cache(), undefined)
+    assert.equal(p8.cache(), "cache:P8")
     const fresh7 = new AbortController()
     const o3 = yield* connect("P7", fresh7.signal)
     assert.notEqual(o3.reference, o2.reference)
@@ -486,7 +490,10 @@ test("app-opened views keep separate project authority through revoke and regran
     yield* Effect.promise(() => release.promise)
     // The physical owner settles even though its former connection cannot deliver.
     yield* Effect.promise(async () => { while (!settled) { await new Promise(resolve => setTimeout(resolve, 0)) } })
+    assert.equal((yield* Effect.promise(() => o2.wait(frame => frame.id === 3))).kind, "refused")
     assert.equal(o2.frames.some(frame => frame.id === 3 && frame.kind === "answer"), false)
+    o2.ask(4, "P7")
+    assert.equal((yield* Effect.promise(() => o2.wait(frame => frame.id === 4))).kind, "refused")
     held = false
     o3.ask(2, "P7")
     assert.equal((yield* Effect.promise(() => o3.wait(frame => frame.id === 2))).kind, "answer")
