@@ -147,10 +147,10 @@ export async function openHostRuntime<Services>(
     const reasons = Cause.prettyErrors(start.cause)
     // A failed build has already unwound its scope; the runtime still owns disposal.
     try { await runtime.dispose() } catch (cleanup) {
-      throw new AggregateError([...reasons, cleanup], "Host startup cleanup failed", { cause: cleanup })
+      throw new AggregateError([...reasons, start.cause, cleanup], "Host startup cleanup failed", { cause: cleanup })
     }
     // A compound Cause can include a failed finalizer. Keep it visible to the caller.
-    if (reasons.length !== 1 || Cause.hasInterrupts(start.cause)) {throw new AggregateError(reasons, "Host startup cleanup failed", { cause })}
+    if (reasons.length !== 1 || Cause.hasInterrupts(start.cause)) {throw new AggregateError([...reasons, start.cause], "Host startup cleanup failed", { cause })}
     throw cause
   }
   const { commands, connections } = start.value
