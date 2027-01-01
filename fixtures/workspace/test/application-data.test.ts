@@ -49,6 +49,11 @@ test('workspace authority separates areas, projects and persisted tasks', { time
     const revoked = manager.revoke('member-a', 'project-a')
     assert.ok(before && !app.current('org-a', 'member-a', 'project-a', before))
     assert.ok(app.current('org-b', 'member-b', 'project-b', sibling))
+    const stillHeld = await inspector.query<{ waiting: boolean }>(
+      "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND state='active' AND query LIKE 'SELECT pg_sleep%') AS waiting",
+      [owner.backendPid, owner.applicationName],
+    )
+    assert.equal(stillHeld.rows[0]?.waiting, true)
     assert.ok(await app.projectAccess('org-b', 'member-b', 'project-b'))
     await held
     assert.equal(await revoked, true)

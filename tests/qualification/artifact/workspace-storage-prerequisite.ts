@@ -31,7 +31,7 @@ try {
           : secretsOnly ? ['--test-name-pattern', '^workspace secrets'] : []
       const testFiles = suite === 'application' ? ['test/application-data.test.ts']
         : suite === undefined ? ['test/plugin-storage.test.ts', 'test/application-data.test.ts'] : ['test/plugin-storage.test.ts']
-      const result = await runFile(process.execPath, ['--test', ...selection, ...testFiles], {
+      const result = await runFile(process.execPath, ['--test', '--test-concurrency=1', ...selection, ...testFiles], {
         cwd: fixture, env: { ...environment, EF_WORKSPACE_TEST_SOCKET: socket, EF_WORKSPACE_TEST_DATA_DIR: join(database, 'data'), ...(keyNeeded ? { EF_WORKSPACE_TEST_KEY_FILE: keyFile } : {}) }, timeout: 120000, maxBuffer: 1024 * 1024,
       })
       process.stdout.write(result.stdout)
